@@ -9,7 +9,9 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
+import axe from 'axe-core';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { NavigationView } from '../types';
@@ -55,7 +57,18 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigationActions: () => ({ navigate: stubs.navigate }),
 }));
 
+vi.mock('../contexts/AuthContext', () => ({
+  useAuth: () => ({
+    provider: 'test',
+    user: { alias: 'alex', name: 'Alex Jordan' },
+  }),
+}));
+vi.mock('../hooks/useAccountPreview', () => ({
+  useAccountPreview: () => stubs.accountPreview(),
+}));
+
 const stubs = vi.hoisted(() => ({
+  accountPreview: vi.fn(() => false),
   notificationHistory: vi.fn(),
   telemetryTrack: vi.fn(),
   navigate: vi.fn(),
@@ -65,7 +78,7 @@ const stubs = vi.hoisted(() => ({
 }));
 
 vi.mock('../components/notifications/NotificationHistory', () => ({
-  NotificationHistory: (props: { isOpen: boolean }) => {
+  default: (props: { isOpen: boolean }) => {
     stubs.notificationHistory(props);
     return props.isOpen ? (
       <div data-testid="deferred-notification-history" />
@@ -89,7 +102,7 @@ vi.mock('../hooks/useActiveChatSessions', async () => {
 });
 
 vi.mock('../components/header/OverflowMenu', () => ({
-  OverflowMenu: (props: { isOpen: boolean }) => {
+  default: (props: { isOpen: boolean }) => {
     stubs.overflowMenu(props);
     return props.isOpen ? <div data-testid="deferred-overflow-menu" /> : null;
   },
@@ -125,6 +138,23 @@ function header(open: OpenState = {}, currentView?: NavigationView) {
   );
 }
 
+/**
+ * The overflow button by its exact name, after axe finds the name and every
+ * ARIA reference valid. axe reports a missing referenced id as `incomplete`,
+ * not as a violation, so both must be empty.
+ */
+async function overflowButton(name: string) {
+  const button = await screen.findByRole('button', { name });
+  const rules = ['aria-valid-attr-value', 'button-name', 'duplicate-id-aria'];
+  const results = await axe.run(button, { runOnly: rules });
+  expect(results.violations).toEqual([]);
+  expect(results.incomplete).toEqual([]);
+  expect(results.passes.map((rule) => rule.id)).toEqual(
+    expect.arrayContaining(['aria-valid-attr-value', 'button-name']),
+  );
+  return button;
+}
+
 const surfaces = [
   {
     name: 'notification history',
@@ -143,6 +173,7 @@ const surfaces = [
 describe('HeaderActions deferred dropdowns', () => {
   beforeEach(() => {
     for (const surface of surfaces) surface.stub.mockReset();
+    stubs.accountPreview.mockReset().mockReturnValue(false);
     stubs.launchChat.mockReset().mockResolvedValue('new-chat');
     stubs.releaseLaunchOwner.mockClear();
     stubs.navigate.mockClear();
@@ -177,6 +208,52 @@ describe('HeaderActions deferred dropdowns', () => {
       expect(surface.stub).not.toHaveBeenCalled();
     });
   }
+
+  test('names the overflow button More actions without the account preview', async () => {
+    render(header());
+    expect((await overflowButton('More actions')).textContent).toBe('⋯');
+  });
+
+  test('names the account button while its initials load, after they fail and once they arrive', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    stubs.accountPreview.mockReturnValue(true);
+    let rejectImport!: (error: Error) => void;
+    vi.doMock(
+      '../components/header/AccountIdentity',
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectImport = reject;
+        }),
+    );
+
+    try {
+      const view = render(header());
+      const loading = await overflowButton('Account and settings');
+      expect(loading.textContent).toBe('⋯');
+
+      await waitFor(() => expect(rejectImport).toBeTypeOf('function'));
+      await act(async () => {
+        rejectImport(new Error('Account chunk unavailable'));
+        await vi.dynamicImportSettled();
+      });
+      await waitFor(() => expect(consoleError).toHaveBeenCalled());
+      const failed = await overflowButton('Account and settings');
+      expect(failed.textContent).toBe('⋯');
+      view.unmount();
+
+      vi.doUnmock('../components/header/AccountIdentity');
+      render(header());
+      const loaded = await overflowButton('Account and settings AJ');
+      // The visible initials are an element of their own, apart from the
+      // hidden label.
+      expect(within(loaded).getByText('AJ').textContent).toBe('AJ');
+    } finally {
+      vi.doUnmock('../components/header/AccountIdentity');
+      consoleError.mockRestore();
+    }
+  });
 
   test('loads the Help prompts and launches once with the Project and Station Assistant', async () => {
     render(header({ showHelp: true }, { type: 'project', slug: 'alpha' }));

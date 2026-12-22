@@ -40,40 +40,58 @@ export function EngineNotInstalledStep({
   notice?: string | null;
 }) {
   const presentation = useDevicePresentation();
-  const [installItYourself, setInstallItYourself] = useState(false);
+  const [mode, setMode] = useState<InstallStepMode>('offer');
   return (
     <div className="engine-install-step">
-      <InstallItYourselfShown.Provider value={setInstallItYourself}>
+      <InstallStepContext.Provider value={setMode}>
         {installer}
-      </InstallItYourselfShown.Provider>
-      <HostAction
-        id="engine-install-command"
-        presentation={presentation}
-        command={recipe?.command}
-      />
-      <div className="engine-install-recheck">
-        <Button variant="secondary" disabled={checking} onClick={onCheckAgain}>
-          {checking ? 'Checking…' : 'Check again'}
-        </Button>
-        {installItYourself ? null : (
-          <p className="engine-install-recheck__line">
-            Installed it another way? Choose Check again.
-          </p>
-        )}
-      </div>
-      {notice ? (
-        <p className="editor-help" role="status">
-          {notice}
-        </p>
-      ) : null}
+      </InstallStepContext.Provider>
+      {mode !== 'managed' && (
+        <>
+          <HostAction
+            id="engine-install-command"
+            presentation={presentation}
+            command={recipe?.command}
+          />
+          <div className="engine-install-recheck">
+            <Button
+              variant="secondary"
+              disabled={checking}
+              onClick={onCheckAgain}
+            >
+              {checking ? 'Checking…' : 'Check again'}
+            </Button>
+            {mode === 'manual' ? null : (
+              <p className="engine-install-recheck__line">
+                Installed it another way? Choose Check again.
+              </p>
+            )}
+          </div>
+          {notice ? (
+            <p className="editor-help" role="status">
+              {notice}
+            </p>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }
 
-/** Set by `InstallItYourself` while it is on screen inside the step. */
-const InstallItYourselfShown = createContext<((shown: boolean) => void) | null>(
-  null,
-);
+type InstallStepMode = 'offer' | 'manual' | 'managed';
+const InstallStepContext = createContext<
+  ((mode: InstallStepMode) => void) | null
+>(null);
+
+/** The running installer and its lookup own recovery until they leave the step. */
+export function useInstallStepMode(mode: InstallStepMode) {
+  const setMode = useContext(InstallStepContext);
+  useLayoutEffect(() => {
+    if (mode === 'offer' || !setMode) return;
+    setMode(mode);
+    return () => setMode('offer');
+  }, [mode, setMode]);
+}
 
 /**
  * Where Station cannot run an installer for this engine from here (this device
@@ -89,11 +107,7 @@ export function InstallItYourself({
   recipe: ACPEngineInstallRecipe | undefined;
 }) {
   const presentation = useDevicePresentation();
-  const reportShown = useContext(InstallItYourselfShown);
-  useLayoutEffect(() => {
-    reportShown?.(true);
-    return () => reportShown?.(false);
-  }, [reportShown]);
+  useInstallStepMode('manual');
   return (
     <>
       <p className="editor-help">

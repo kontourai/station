@@ -16,7 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -45,6 +45,13 @@ function git(cwd: string, ...args: string[]): string {
     },
     windowsHide: true,
   });
+}
+
+function registeredPaths(workspace: string) {
+  return git(workspace, 'worktree', 'list', '--porcelain', '-z')
+    .split('\0')
+    .filter((field) => field.startsWith('worktree '))
+    .map((field) => resolve(field.slice('worktree '.length)));
 }
 
 async function fixture(options: { busy?: () => boolean } = {}) {
@@ -249,14 +256,36 @@ describe('a Task whose recorded worktree is gone is not stuck (#4507)', () => {
     });
 
     expect(existsSync(f.worktree.path)).toBe(true);
-    expect(git(f.workspace, 'worktree', 'list', '--porcelain')).toContain(
-      `worktree ${other}\n`,
-    );
+    expect(registeredPaths(f.workspace)).toContain(other);
     // Back in place, the other checkout is still a working worktree.
     renameSync(`${other}-away`, other);
     expect(git(other, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe(
       'other',
     );
+  });
+
+  test('a moved checkout with a relative Git pointer still owns its branch', async () => {
+    const f = await fixture();
+    git(f.workspace, 'config', 'worktree.useRelativePaths', 'true');
+    const moved = join(f.parent, 'moved-live');
+    git(f.workspace, 'worktree', 'move', f.worktree.path, moved);
+    writeFileSync(join(moved, 'draft.txt'), 'still here');
+
+    await expect(
+      new WorktreeProvisioningService().provisionForTask({
+        repoPath: f.workspace,
+        taskId: f.taskId,
+        providerKind: 'codex',
+        isolation: { mode: 'worktree' },
+        recorded: f.worktree,
+      }),
+    ).rejects.toMatchObject({
+      refusal: { code: 'task-worktree-branch-in-use' },
+    });
+
+    expect(readFileSync(join(moved, 'draft.txt'), 'utf8')).toBe('still here');
+    expect(registeredPaths(f.workspace)).toContain(moved);
+    expect(existsSync(f.worktree.path)).toBe(false);
   });
 
   test('a registration of its branch at another, missing folder is forgotten, with relative worktree paths', async () => {
@@ -277,9 +306,7 @@ describe('a Task whose recorded worktree is gone is not stuck (#4507)', () => {
 
     expect(again.metadata.path).toBe(f.worktree.path);
     expect(existsSync(f.worktree.path)).toBe(true);
-    expect(git(f.workspace, 'worktree', 'list', '--porcelain')).not.toContain(
-      `worktree ${moved}\n`,
-    );
+    expect(registeredPaths(f.workspace)).not.toContain(moved);
   });
 
   test('provisioning it again checks its own branch out at the same place', async () => {

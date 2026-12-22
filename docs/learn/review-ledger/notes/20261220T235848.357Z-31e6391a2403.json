@@ -1,0 +1,13 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Only addition: registerComputerTools beside registerDeviceTools; catalog profile and other registrations unchanged.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only addition: registerComputerTools beside registerDeviceTools; catalog profile and other registrations unchanged.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only addition: registerComputerTools beside registerDeviceTools; catalog profile and other registrations unchanged.","inputs":["src-server/tools/station-control-mcp-server.ts"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"Only addition: registerComputerTools beside registerDeviceTools; catalog profile and other registrations unchanged.","inputs":["src-server/tools/station-control-mcp-server.ts"]}
+  ]
+}

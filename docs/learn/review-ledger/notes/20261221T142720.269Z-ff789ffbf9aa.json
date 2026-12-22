@@ -1,0 +1,11 @@
+{
+  "revision": "fba4ba27eacc3f51c021628ee19f057f96048729",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed both branches of the existing Escape handler. The composer dismisses a visible suggestion or closes its own menu, consumes the key and keeps the dock open. Tab and Right Arrow still insert into an empty field. No documentation change needed.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed both branches of the existing Escape handler. The composer dismisses a visible suggestion or closes its own menu, consumes the key and keeps the dock open. Tab and Right Arrow still insert into an empty field. No documentation change needed.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The regression case mounts the real composer under a key listener and checks dismissal, focus and propagation. It covers the documented Esc behavior alongside the existing menu case.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

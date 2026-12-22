@@ -1,0 +1,19 @@
+{
+  "revision": "8d5b49ffb1ef8ede7ccd5c6fce86f67a743819be",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked SessionReadModelMeasurement.record and snapshot. Each reader contributes elapsed time. Joined readers contribute zero build time and threads considered, no cache outcomes and one joinedReads increment. The diagnostics totals include that count while OpenTelemetry records per-read measurements.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the CLI topic from its canonical source and checked the shipped topic set. The joinedReads explanation changes the diagnostics reference only. Discovery, credential-free access and topic selection remain unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"README.md","note":"Checked the root and CLI READMEs, abstraction review, triage design and integration guide against the diagnostics change. The additional per-purpose integer changes no command, target, credential lookup, triage bundle transport, home reset or integration steps.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the root and CLI READMEs, abstraction review, triage design and integration guide against the diagnostics change. The additional per-purpose integer changes no command, target, credential lookup, triage bundle transport, home reset or integration steps.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the root and CLI READMEs, abstraction review, triage design and integration guide against the diagnostics change. The additional per-purpose integer changes no command, target, credential lookup, triage bundle transport, home reset or integration steps.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the root and CLI READMEs, abstraction review, triage design and integration guide against the diagnostics change. The additional per-purpose integer changes no command, target, credential lookup, triage bundle transport, home reset or integration steps.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the root and CLI READMEs, abstraction review, triage design and integration guide against the diagnostics change. The additional per-purpose integer changes no command, target, credential lookup, triage bundle transport, home reset or integration steps.","inputs":["docs/reference/cli.md"]}
+  ]
+}

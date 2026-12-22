@@ -1,0 +1,7 @@
+{
+  "revision": "8cff6dc0681ec5b1b5797b5542f1542e0d25535a",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"answer-quotes.ts change only renumbers migrated legacy anchors; the 16-citation limit, sizes, [quote N] links and <station_citations> block described here are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/utils/answer-quotes.ts"]}
+  ]
+}

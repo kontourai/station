@@ -172,6 +172,7 @@ import {
   type ClientBootstrapReadiness,
 } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
+import { useBrowserAccessRequired } from './BrowserSessionContext';
 
 export interface AuthorityObservationRequest {
   apiBase: string;
@@ -295,6 +296,12 @@ export function AuthorityQueryProvider({
 
   const connectionId = activeConnection?.id ?? null;
   const credentialState = activeConnection?.credentialState ?? null;
+  const skipBoot = useBrowserAccessRequired();
+  // A protected read already rejected this direct browser's credential.
+  // The follow-up observation can verify a replacement cookie, but a
+  // throttle or outage cannot undo that rejection and restart the workspace.
+  const rejectedBrowser =
+    skipBoot && activeConnection?.displacedCredentialState !== undefined;
   const authorityGeneration = connectionId
     ? credentialAuthorityGeneration(connectionId)
     : 0;
@@ -376,8 +383,11 @@ export function AuthorityQueryProvider({
     // Re-reading a VERIFIED observation on the browser's `online` event would
     // unverify it for the length of the fetch and replace the whole protected
     // tree, so every Wi-Fi/cellular handoff discarded each mounted view's
-    // state. Only a FAILED observation is retried on reconnect.
-    refetchOnReconnect: (query) => query.state.status === 'error',
+    // state. Only retry a transient failure, never a refused credential.
+    refetchOnReconnect: (query) =>
+      query.state.status === 'error' &&
+      !rejectedBrowser &&
+      !isUnauthorizedObservationFailure(query.state.error),
   });
   const refetchObservation = observationQuery.refetch;
   const reobserve = useCallback(() => {
@@ -434,7 +444,8 @@ export function AuthorityQueryProvider({
     observationKey !== null && observationQuery.status === 'error';
   const unauthorized =
     observationFailed &&
-    isUnauthorizedObservationFailure(observationQuery.error);
+    (rejectedBrowser ||
+      isUnauthorizedObservationFailure(observationQuery.error));
 
   // One live client per verified namespace. Retirement happens the moment
   // this namespace stops being verified (switch starts, credential lapses) —
@@ -515,6 +526,8 @@ export function AuthorityQueryProvider({
     let cancelled = false;
     const startedAt = Date.now();
     const promise = (async () => {
+      // Only the authority read should recheck a refused browser session.
+      if (skipBoot) return null;
       try {
         const [boot, resolution] = await Promise.all([
           import('../../../packages/sdk/src/boot'),
@@ -544,7 +557,7 @@ export function AuthorityQueryProvider({
       cancelled = true;
       if (bootReadRef.current?.scope === scope) bootReadRef.current = null;
     };
-  }, [boundScope, profile.isTauri, localUiApiBase]);
+  }, [boundScope, profile.isTauri, localUiApiBase, skipBoot]);
 
   // Boot-payload seed (moved from `main.tsx`): the payload is fetched at the
   // EXACT captured origin — never a module-global resolved after a switch —

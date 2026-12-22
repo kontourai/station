@@ -1,0 +1,33 @@
+{
+  "revision": "aa9b107f00102d968ff8433223f1a58536922b7e",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Reviewed the updated Knowledge guide. The developer example still writes Kit records through the existing store API. A registration check changes neither the canonical store nor the derived index.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Compared the mutable capture state finding to both create calls and the late-response cases. They retain the selected registration, text and raw ID. No raw revision lock or live Agent evidence was introduced.","inputs":["docs/architecture/abstraction-review.md","examples/meeting-notes/src/CaptureModal.tsx"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Read the updated Learning source browser checks. They add contrast assertions to the same host-only personal source inspection, while operator refusal and replacement checks keep their prior scope.","inputs":["docs/architecture/modules/knowledge.md","tests/learning-source.spec.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Traced the Meeting Notes panes to the public list and SVG renderers and the same SDK detail component. The focused graph tests cover replacement invalidation and linked record selection. Neither renderer creates records.","inputs":["docs/design/knowledge-recall-ui.md","examples/meeting-notes/src/GraphPane.tsx","packages/sdk/src/components/KnowledgeRecall.css","tests/meeting-notes.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK reference link and authenticated integration guidance. Record styling does not change credentials, API contracts or client compatibility requirements.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Compared Capture, Library and Ask to the example, SDK and record route. Capture limits choices to registered Kit stores, pins both writes and preserves draft text on replacement. Narrow Library uses the same graph data. The separate catalog app and live providers are outside these checks.","inputs":["docs/guides/knowledge.md","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/meeting-notes.css","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the wide and narrow repository graph images and their dated manifest. The custom Library record list and selected canonical detail still illustrate the documented path. This review does not update the images or reproduce the historical dataset.","inputs":["docs/learn/walkthroughs.md","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Checked the Knowledge links against the live folder, source picker and memory plan. The developer example’s registration check and narrow graph do not alter those routes or the plan status.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified theme fallbacks and the public KnowledgeGraphRecordList export against the stylesheet and both example callers. The selected record action and learning source authorization contract are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Traced the read-only graph to KnowledgeGraphRecordList with its own kl-node classes. Canonical detail still resolves from the store, with updated SDK theme colors and wrapping. This does not qualify a live index.","inputs":["examples/knowledge-library/README.md","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Checked the example picker, both registration-pinned create calls, graph list, and the retained limitation on raw source edits. Focused tests exercise replacement, delayed writes, hidden read-only choices and linked navigation. Live compilation and Neo4j remain separate.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/CaptureModal.tsx","examples/meeting-notes/src/GraphPane.tsx","packages/sdk/src/components/KnowledgeRecall.css","examples/meeting-notes/src/RootPicker.tsx","examples/meeting-notes/src/__tests__/CaptureModal.test.tsx","examples/meeting-notes/src/__tests__/GraphPane.test.tsx","examples/meeting-notes/src/__tests__/RootPicker.test.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the reference route and SDK consumer guidance. Existing public components supply the narrow list and no package exports, cache authority rules or testing requirements changed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Inspected the wide side-by-side Library capture and dated manifest at ac9558c3ff. It shows KnowledgeStoreProvider and the custom record list. Updated shared theme fallbacks do not alter the illustrated selection path or historical counts. This is a source review of the existing image, with no new capture.","inputs":["docs/learn/media/repository-knowledge.png","packages/sdk/src/components/KnowledgeRecall.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Inspected the narrow wrapped title and stacked Library capture and dated manifest at ac9558c3ff. It shows KnowledgeStoreProvider and the custom record list. Updated shared theme fallbacks do not alter the illustrated selection path or historical counts. This is a source review of the existing image, with no new capture.","inputs":["docs/learn/media/repository-knowledge-narrow.png","packages/sdk/src/components/KnowledgeRecall.css"]}
+  ]
+}

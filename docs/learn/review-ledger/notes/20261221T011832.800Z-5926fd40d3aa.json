@@ -1,0 +1,19 @@
+{
+  "revision": "10b8724d58242efed270c8bbf096d25a6dac798d",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only change: the computer-access home root (opt-in settings and per-runtime Cua Driver manifests) is classified as state. Checked each citing page: none enumerates home roots; their claims cover media tools, engines, ACP profiles, checkpoint retention and rollback in general, and stay accurate.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

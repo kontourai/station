@@ -5,8 +5,10 @@ import type {
   TelemetryTier,
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
 import { PageCallout } from '../../components/PageCallout';
+import { ErrorState } from '../../components/state';
 import { TelemetryFeedbackPrompt } from '../../components/TelemetryFeedbackPrompt';
 import {
   canChooseTelemetryTier,
@@ -27,10 +29,15 @@ import { SettingsPageRow } from './SettingsPageRow';
 import { settingsRow } from './settings-catalog';
 import { TelemetryOutbox } from './TelemetryOutbox';
 
+export interface TelemetryStatusError {
+  retry: () => void;
+  retrying: boolean;
+}
+
 export function TelemetryTierSettings({
   config,
   savedChoices,
-  statusError = false,
+  statusError,
   onChange,
   publishers,
   onFeedback,
@@ -55,7 +62,7 @@ export function TelemetryTierSettings({
   counts?: SharingCounts;
   onDetailedIntent?: (publisher?: 'kontour' | 'operator') => void;
   savedChoices?: TelemetryTierChoices;
-  statusError?: boolean;
+  statusError?: TelemetryStatusError;
   onChange: (config: AppConfig) => void;
   publishers?: Partial<Record<TelemetryPublisherId, TelemetryPublisherStatus>>;
   onFeedback?: (
@@ -64,6 +71,7 @@ export function TelemetryTierSettings({
   ) => void;
   showOutbox?: boolean;
 }) {
+  const sharingRow = useRef<HTMLDivElement>(null);
   const [pending, setPending] = useState<{
     publisher: TelemetryPublisherId;
     tier: TelemetryTier;
@@ -109,11 +117,11 @@ export function TelemetryTierSettings({
     /* Settings validates the address. */
   }
   const choices: TelemetryTierChoices | undefined = config.telemetryTier;
+  const waitingForStatus = !publishers && !statusError;
   const savedChoice = (id: 'kontour' | 'operator') =>
     choices?.[id] ??
     publishers?.[id]?.userChoice ??
-    (publishers?.[id]?.reason === 'DNT' ? 'lite' : publishers?.[id]?.tier) ??
-    'lite';
+    (publishers?.[id]?.reason === 'DNT' ? 'lite' : publishers?.[id]?.tier);
   const kontourLiteOnly = kontourReceivesOnlyLite(publishers?.kontour);
   const savedKontourChoice = savedChoice('kontour');
   const kontourChoice =
@@ -121,8 +129,14 @@ export function TelemetryTierSettings({
       ? 'lite'
       : savedKontourChoice;
   const additionalChoice = savedChoice('operator');
+  const bothKnown =
+    !waitingForStatus &&
+    kontourChoice !== undefined &&
+    additionalChoice !== undefined;
   const primaryChoice =
-    kontourChoice === additionalChoice ? additionalChoice : undefined;
+    bothKnown && kontourChoice === additionalChoice
+      ? additionalChoice
+      : undefined;
   const rank = { off: 0, lite: 1, full: 2 };
   const dnt = Object.values(publishers ?? {}).some(
     (state) => state?.reason === 'DNT',
@@ -146,10 +160,11 @@ export function TelemetryTierSettings({
   return (
     <div
       {...settingsRow('usage-telemetry')}
+      ref={sharingRow}
       tabIndex={-1}
       className="telemetry-sharing"
     >
-      <section aria-label="Usage sharing choices">
+      <section aria-label="Usage sharing choices" aria-busy={waitingForStatus}>
         {publishers?.kontour?.installationManagement === 'active' && (
           <p>
             Linked installation reports are on for Kontour. Manage them in
@@ -158,6 +173,7 @@ export function TelemetryTierSettings({
         )}
         <UsageSharingChoices
           value={primaryChoice}
+          disabled={waitingForStatus}
           confirmPreselectedLite={!choices?.kontour || !choices?.operator}
           onChange={(tier) => {
             setPending(undefined);
@@ -202,22 +218,30 @@ export function TelemetryTierSettings({
               confirmation={detailedConfirmation(choiceAuthority)}
             />
           )}
-        {primaryChoice === undefined && (
+        {bothKnown && primaryChoice === undefined && (
           <p>
             Custom choices are set in Advanced. Choosing an option here applies
             to both destinations.
           </p>
         )}
         {statusError && (
-          <PageCallout
-            calloutId="usage-sharing-status-error"
-            tone="error"
-            role="alert"
-            ariaLabel="Sharing status error"
-          >
-            Couldn't load the sharing status. Detailed sharing is unavailable
-            until it loads.
-          </PageCallout>
+          <ErrorState
+            variant="compact"
+            title="Couldn't load the sharing status"
+            description="Detailed sharing is unavailable until it loads."
+            action={
+              <Button
+                aria-label="Retry sharing status"
+                pending={statusError.retrying}
+                onClick={() => {
+                  sharingRow.current?.focus({ preventScroll: true });
+                  statusError.retry();
+                }}
+              >
+                Retry
+              </Button>
+            }
+          />
         )}
       </section>
       <details className="telemetry-advanced">
@@ -298,7 +322,7 @@ export function TelemetryTierSettings({
                       <option
                         value="full"
                         disabled={
-                          statusError ||
+                          !!statusError ||
                           !status?.fullAvailable ||
                           !may('full', [publisher])
                         }

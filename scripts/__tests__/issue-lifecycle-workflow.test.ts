@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { JSON_SCHEMA, load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 
 describe('issue lifecycle workflow', () => {
-  const workflow = readFileSync(
-    '.github/workflows/issue-lifecycle.yml',
-    'utf8',
+  const workflow = resolveReviewedRunners(
+    readFileSync('.github/workflows/issue-lifecycle.yml', 'utf8'),
   );
   test('uses only issue events and grants the minimum label mutation permission', () => {
     expect(workflow).toContain(

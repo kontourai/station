@@ -452,7 +452,23 @@
 
     "src-ui/src/components/chat/MentionAutocomplete.tsx",
 
-    "src-ui/src/components/chat/chatMentionCandidates.ts"
+    "src-ui/src/components/chat/chatMentionCandidates.ts",
+
+    "src-ui/src/components/chat/PortableDraftsMenu.tsx",
+
+    "src-ui/src/contexts/chat-drafts-store.ts",
+
+    "src-ui/src/__tests__/chat-drafts-store.test.ts",
+
+    "tests/mobile-chat-composer.spec.ts",
+
+    "src-ui/src/contexts/portable-drafts-store.ts",
+
+    "src-ui/src/__tests__/IssueRefinement.test.tsx",
+
+    "src-ui/src/__tests__/answer-quotes.test.ts",
+
+    "src-ui/src/components/OfflineSavedCopies.tsx"
   ],
 
   "checks": [

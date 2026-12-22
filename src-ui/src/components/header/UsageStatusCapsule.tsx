@@ -81,7 +81,7 @@ function AllowanceWindow({
   );
 }
 
-export function HeaderAllowanceStatus({
+export default function HeaderAllowanceStatus({
   scope,
   warningId,
   onNavigate,

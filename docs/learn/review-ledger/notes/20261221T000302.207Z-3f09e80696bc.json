@@ -1,0 +1,11 @@
+{
+  "revision": "90ba699d1be0b8c8a618c3126a970f5a3329cd12",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md only gained the Computer access section and table row; pages that link to it for other settings are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md only gained the Computer access section and table row; pages that link to it for other settings are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md only gained the Computer access section and table row; pages that link to it for other settings are unaffected.","inputs":["docs/user/settings.md"]}
+  ]
+}

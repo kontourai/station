@@ -1,0 +1,7 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/first-release-projects.md","note":"Item 6 now says the Project created toast is withheld when a new Project opens on its Overview, whose ready card confirms it, and still shows on a chat draft or settings landing, never on a phone; this matches useNewProjectSubmit.ts and NewProjectModal.test.tsx on this branch. The rest of the document is unchanged.","inputs":["docs/design/first-release-projects.md"]}
+  ]
+}

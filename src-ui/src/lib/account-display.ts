@@ -7,9 +7,16 @@ export function readDisplay(key: string) {
 }
 
 export function saveDisplay(key: string, value: unknown) {
+  return updateDisplay(key, () => value);
+}
+
+export function updateDisplay(
+  key: string,
+  change: (raw: string | null) => unknown,
+) {
   deviceSettingsStore.update('accountDisplay', (current) => ({
     ...current,
-    [key]: JSON.stringify(value),
+    [key]: JSON.stringify(change(current?.[key] ?? null)),
   }));
   return !deviceSettingsStore.isPersistenceFailed();
 }

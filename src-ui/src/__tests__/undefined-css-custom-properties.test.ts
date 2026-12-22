@@ -356,16 +356,7 @@ const KNOWN_UNDEFINED: string[] = [];
  * token that exists and delete the fallback with it — removal is enforced in
  * both directions, exactly like the list above.
  */
-const UNTHEMED_FALLBACK: string[] = [
-  // The remaining names live in `packages/sdk/.../KnowledgeRecall.css`,
-  // a published SDK stylesheet written against a host-supplied vocabulary
-  // (`--background`, `--border`) that Station does not define.
-  // Retheming it is the SDK's contract to change, not this app's stylesheet
-  // sweep. Everything else this list once held — twelve names across
-  // twenty-odd sites — now resolves to a real, per-theme token.
-  '--background',
-  '--border',
-];
+const UNTHEMED_FALLBACK: string[] = [];
 
 /**
  * Whether a fallback is a colour, and therefore theme- and contrast-bearing.

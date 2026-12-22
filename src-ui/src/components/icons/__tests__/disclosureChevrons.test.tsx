@@ -58,12 +58,7 @@ test('converted disclosure surfaces draw no chevron as text', () => {
 
 test('a reasoning disclosure points right when closed and down when open', () => {
   render(
-    <ReasoningSection
-      content="Weighing two approaches"
-      fontSize={14}
-      show
-      hasAnswerText
-    />,
+    <ReasoningSection content="Weighing two approaches" fontSize={14} show />,
   );
   const toggle = screen.getByRole('button', { name: /Reasoning/ });
   const chevron = () =>

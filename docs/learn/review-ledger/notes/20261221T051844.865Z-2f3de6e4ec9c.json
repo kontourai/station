@@ -1,0 +1,9 @@
+{
+  "revision": "663ec4efe80c77ab293b062df3a62b0a3435cc64",
+
+  "notes": [
+    {"path":"docs/design/plugin-authority-model.md","note":"Checked the plugin authority model and desktop build guide against the registry test. The pinned fixture now returns a React element as required by the component contract. The installed asset locations, activation boundary and assertions for CSS, script and capability are unchanged.","inputs":["src-ui/src/__tests__/PluginRegistry.csp.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the plugin authority model and desktop build guide against the registry test. The pinned fixture now returns a React element as required by the component contract. The installed asset locations, activation boundary and assertions for CSS, script and capability are unchanged.","inputs":["src-ui/src/__tests__/PluginRegistry.csp.test.ts"]}
+  ]
+}

@@ -29,6 +29,7 @@ const temp = trackTempDirs({ base: path.join(ROOT, 'node_modules/.cache') });
 let browser: Awaited<ReturnType<typeof chromium.launch>>;
 let server: ReturnType<typeof createServer>;
 let origin: string;
+let readerAsset: string;
 let navigationFailure: 'disconnect' | 'unavailable' | undefined;
 const requests: { path: string; cookie?: string }[] = [];
 let selectUpdatedBuild: (updated: boolean) => void;
@@ -100,6 +101,13 @@ beforeAll(async () => {
   };
   const result = await build(buildOptions);
   if (!('output' in result)) throw new Error('Expected one build output');
+  const reader = result.output.find(
+    (output) =>
+      output.type === 'chunk' &&
+      output.facadeModuleId?.endsWith('/OfflineSavedCopies.tsx'),
+  );
+  if (!reader) throw new Error('Expected a separate saved-copy reader chunk');
+  readerAsset = '/' + reader.fileName;
   const initialOutputs = new Map(
     result.output.map((output) => [
       output.fileName,
@@ -312,6 +320,19 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
       .waitFor();
     expect(await page.getByRole('main').count()).toBe(1);
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+    // A first offline visit needs the reader even with Save-Data. Verify
+    // the worker has it before the page has ever requested its code.
+    expect(
+      await page.evaluate(
+        async (path) => ({
+          cached: !!(await caches.match(path)),
+          requested: performance.getEntriesByName(
+            new URL(path, location.href).href,
+          ).length,
+        }),
+        readerAsset,
+      ),
+    ).toEqual({ cached: true, requested: 0 });
     expect(await page.getByRole('switch').getAttribute('aria-checked')).toBe(
       'false',
     );
@@ -398,6 +419,54 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
       /tool-secret|private ambient/,
     );
     expect(await page.evaluate(() => window.liveNonceRan)).toBeUndefined();
+    // Settings and the reader both subscribe. Deny shelf reads until the
+    // reader reports the error. A storage error must not leave a
+    // previously expanded transcript readable, even without a network.
+    await page.evaluate(() => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = new Proxy(original, {
+        apply(target, database, args) {
+          if (
+            database.name === 'station-offline-reading' &&
+            args[1] === 'readonly'
+          ) {
+            throw new DOMException('Storage unavailable', 'InvalidStateError');
+          }
+          return Reflect.apply(target, database, args);
+        },
+      });
+      window.addEventListener(
+        'restore-storage',
+        () => {
+          IDBDatabase.prototype.transaction = original;
+        },
+        { once: true },
+      );
+      window.dispatchEvent(new Event('station:offline-reading-changed'));
+    });
+    const reader = page.locator('.offline-reading');
+    const unavailable = reader.getByText('Offline storage is unavailable.');
+    try {
+      await unavailable.waitFor();
+      expect(
+        await reader.getByText('Saved answer', { exact: true }).count(),
+      ).toBe(0);
+      expect(
+        await reader.getByText('Chat conversation-a', { exact: true }).count(),
+      ).toBe(0);
+    } finally {
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('restore-storage')),
+      );
+    }
+    // Restoring access does not emit a change event. Retry must re-read the
+    // local shelf without reconnecting, reloading or clearing it.
+    const retry = reader.getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    await retry.press('Enter');
+    await reader.getByText('Chat conversation-a', { exact: true }).click();
+    await reader.getByText('Saved answer', { exact: true }).waitFor();
+    expect(await unavailable.count()).toBe(0);
     const keys = await page.evaluate(async () =>
       Promise.all(
         (await caches.keys()).map(async (name) => ({
@@ -417,7 +486,9 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
         .every((r) => !r.cookie),
     ).toBe(true);
     expect(errors).toEqual([]);
-    await page.getByRole('button', { name: 'Clear saved copies' }).click();
+    await reader
+      .getByRole('button', { name: 'Clear copies and stop saving' })
+      .click();
     await page.getByText('Saved copies cleared.', { exact: true }).waitFor();
     await page.reload();
     await page.getByText(/No saved copies/).waitFor();

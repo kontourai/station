@@ -85,6 +85,7 @@ The optional [Durable Station Agent](#durable-station-agent) owner sits above th
 - <a id="browsersessionservice"></a>[BrowserSessionService](modules/workspace-surfaces.md#browsersessionservice)
 - <a id="shared-live-surface"></a>[Shared live surface](modules/workspace-surfaces.md#shared-live-surface)
 - <a id="mobiledevicehost"></a>[MobileDeviceHost](modules/workspace-surfaces.md#mobiledevicehost)
+- <a id="computeraccessservice"></a>[ComputerAccessService](modules/workspace-surfaces.md#computeraccessservice)
 - <a id="personal-board-authoring"></a>[Personal Board authoring](modules/workspace-surfaces.md#personal-board-authoring)
 - <a id="custom-appearance"></a>[Custom appearance](modules/workspace-surfaces.md#custom-appearance)
 - <a id="personal-work-board"></a>[Personal Work Board](modules/workspace-surfaces.md#personal-work-board)

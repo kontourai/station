@@ -1,14 +1,12 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
   expectNoBlockingAccessibilityViolations,
   getBlockingAccessibilityViolations,
 } from './helpers/accessibility';
 import { contrastRatio } from './helpers/color-contrast';
 import { firstRunEngines } from './helpers/first-run-engines-fixture';
-import {
-  fulfillStationShellRead,
-  mockShellRecoveryStatus,
-} from './helpers/station-shell-fixtures';
+import { test } from './helpers/fixture-audit';
+import { stageStoredInstruction } from './helpers/stored-station-instruction';
 
 const project = {
   id: 'project-a11y',
@@ -32,32 +30,11 @@ function json(data: unknown) {
 }
 
 async function mockCoreApp(page: Page, firstRun = false) {
-  await page.route('**/events', (route) => route.abort());
-  // A stored (`source: 'file'`) setting so the Settings reset dialog is in its
-  // actionable state: its confirm is disabled when nothing is stored, and a
-  // disabled button is not what the danger-button contrast audit below is
-  // about.
-  await page.route('**/config/app', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: { terminalShell: '/bin/zsh' },
-        provenance: { terminalShell: { source: 'file' } },
-      }),
-    }),
-  );
+  // Keep the managed Station's real boot, authority and inventory shapes.
+  // Only the project and first-run readiness are staged for these visits.
   await page.route('**/api/**', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
     const path = new URL(route.request().url()).pathname;
-    if (
-      route.request().method() === 'GET' &&
-      (path === '/api/usage-telemetry/disclosure' ||
-        path === '/api/usage-telemetry/status')
-    ) {
-      await route.fallback();
-      return;
-    }
     if (path === '/api/system/status') {
       await route.fulfill({
         status: 200,
@@ -104,21 +81,8 @@ async function mockCoreApp(page: Page, firstRun = false) {
       await route.fulfill(json([]));
       return;
     }
-    // The first-run Home reads a real, pristine Station for everything it
-    // does not stage here (identity, authority, work): empty lists in the
-    // wrong shape would leave it loading.
-    if (firstRun) {
-      await route.fallback();
-      return;
-    }
-    if (
-      path === '/api/auth/authority' &&
-      (await fulfillStationShellRead(route))
-    )
-      return;
-    await route.fulfill(json([]));
+    await route.fallback();
   });
-  if (!firstRun) await mockShellRecoveryStatus(page);
 }
 
 test.describe('core journey accessibility gate', () => {
@@ -154,15 +118,14 @@ test.describe('core journey accessibility gate', () => {
     {
       name: 'shell',
       path: `/projects/${project.slug}`,
-      // views/project-page/ProjectPageHeader.tsx:74
       ready: (page: Page) =>
         page.getByRole('heading', { name: project.name, level: 2 }),
     },
     {
       name: 'agents',
       path: '/agents',
-      // views/AgentsView.tsx — SplitPaneLayout searchPlaceholder
-      ready: (page: Page) => page.getByPlaceholder('Search agents…'),
+      ready: (page: Page) =>
+        page.getByRole('heading', { name: 'Agents', level: 1, exact: true }),
     },
     {
       name: 'customize',
@@ -172,12 +135,10 @@ test.describe('core journey accessibility gate', () => {
       ready: (page: Page) => page.locator('.customize-landing'),
     },
     {
-      name: 'guidance',
-      path: '/guidance',
-      // Guidance is one route with tabbed Skills and Commands content; this
-      // tablist is owned by the route, not the shell chrome.
+      name: 'skills',
+      path: '/skills',
       ready: (page: Page) =>
-        page.getByRole('tablist', { name: 'Agent resource type' }),
+        page.getByRole('tab', { name: 'Your skills', exact: true }),
     },
     {
       name: 'settings',
@@ -368,7 +329,8 @@ test.describe('core journey accessibility gate', () => {
     // transition, not this dialog-open animation.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockCoreApp(page);
-    await page.goto('/settings?view=system');
+    await stageStoredInstruction(page);
+    await page.goto('/settings?view=advanced');
     await expect(page.locator('.app-toolbar')).toBeVisible();
 
     const trigger = page.getByRole('button', {

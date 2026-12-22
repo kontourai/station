@@ -408,6 +408,16 @@ import {
   loadHostedTenantRegistryFromEnvironment,
 } from './runtime-tenant-context.js';
 
+/** A reload prepared against settings that changed before it could publish. */
+class RuntimeConfigurationChangedError extends Error {
+  constructor() {
+    super('Runtime configuration changed while agents were being reloaded.');
+  }
+}
+
+/** Reloads one plugin activation may use when settings change under it. */
+const PLUGIN_ACTIVATION_RELOAD_PASSES = 3;
+
 const CONFIGURATION_RECONCILIATION_DELAYS_MS = [250, 1_000, 5_000] as const;
 /**
  * How many reconciliation passes may go by without activating a slug before
@@ -554,6 +564,7 @@ import {
   createMCPToolProvenanceGeneration,
   type MCPToolProvenanceGeneration,
 } from '../../services/orchestration/mcp-tool-provenance.js';
+import { PromptSuggestions } from '../../services/orchestration/prompt-suggestions.js';
 import { disposeAllPluginPublicServerModules } from '../../services/plugins/plugin-public-server.js';
 import type { TaskBrowserRecording } from '../../services/projects/task-browser-recording.js';
 import {
@@ -928,6 +939,7 @@ export class StationRuntime {
   private readonly enginePrerequisitePrimingAbort = new AbortController();
   private configurationSourceUnsubscribers: Array<() => void> = [];
   private stopConversationTitleGeneration?: () => void;
+  private promptSuggestions?: PromptSuggestions;
   private stopTaskLifecycleEvents?: () => void;
   private taskWorktreeRetryAdmissionClosed = false;
   private readonly taskWorktreeRetries = new Set<Promise<void>>();
@@ -1020,6 +1032,9 @@ export class StationRuntime {
     );
   };
   private claudeAdapter = new ClaudeAdapter({
+    promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
+    onPromptSuggestion: (threadId, turnId, text) =>
+      this.promptSuggestions?.publish(threadId, turnId, text),
     isCoordinatorSession: (threadId) =>
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>
@@ -1145,6 +1160,7 @@ export class StationRuntime {
       selectCredentialFromSettings('codex', settings),
   };
   private codexAdapter = new CodexAdapter({
+    promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
     toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
     resolveBoundToolPolicy: (input) =>
       this.resolveExternalPreToolPolicy(input, 'authentic'),
@@ -2723,6 +2739,13 @@ export class StationRuntime {
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
       });
+      this.promptSuggestions = new PromptSuggestions(
+        () => this.configLoader.readAppConfigSync().promptSuggestions === true,
+        this.eventBus,
+        this.orchestrationEventStore,
+        (threadId, turnId) =>
+          this.codexAdapter.sampleNextPrompt(threadId, turnId),
+      );
       // Release a task's assignment claim when its orchestration session ends
       // (natural completion or `stopSession`/cancel — both surface as the
       // same canonical `session.exited` event). Never throws into the
@@ -2889,6 +2912,7 @@ export class StationRuntime {
         }
       });
     } catch (error) {
+      this.promptSuggestions?.stop();
       this.stopConversationTitleGeneration?.();
       this.taskWorktreeRetryAdmissionClosed = true;
       this.stopTaskLifecycleEvents?.();
@@ -3014,6 +3038,18 @@ export class StationRuntime {
       logger: this.logger,
     });
     return binding;
+  }
+
+  /**
+   * Finishes a first adoption's own write before a reload fences its inputs,
+   * as startup does. Recording it inside the fence made the reload refuse
+   * itself. An engine that becomes ready after this runs is used by the reload
+   * and recorded by the next one.
+   */
+  private async settleBuiltinEngineAdoption(): Promise<void> {
+    const appConfig = await this.configLoader.loadAppConfig();
+    if (appConfig.builtinAgentEngineConnectionId === undefined)
+      await this.resolveBuiltinEngineBinding(appConfig);
   }
 
   /**
@@ -3211,11 +3247,12 @@ export class StationRuntime {
                       operationError === undefined ? 'install' : 'compensation',
                     )
                   : undefined;
-                if (agentSlug && !composition)
-                  await this.reloadPersistedAgentFromDisk(agentSlug);
-                else await this.reloadConfigurationFromDisk(composition);
-                if (composition)
+                if (composition) {
+                  await this.reloadForPluginActivation(composition);
                   await completePluginActivationComposition(composition);
+                } else if (agentSlug)
+                  await this.reloadPersistedAgentFromDisk(agentSlug);
+                else await this.reloadConfigurationFromDisk();
               })(),
             );
             const outcome =
@@ -3831,6 +3868,7 @@ export class StationRuntime {
   private async reloadAgentsFromDisk(
     composition?: PluginActivationComposition,
   ): Promise<void> {
+    await this.settleBuiltinEngineAdoption();
     const configurationBefore =
       this.captureAgentConfigurationRevisions(composition);
     const registryPolicyApplication =
@@ -4000,6 +4038,36 @@ export class StationRuntime {
     }
     await this.reloadAgentsFromDisk(composition);
     this.loadedPluginSkillSourceRevision = requestedSkillRevision;
+  }
+
+  /**
+   * The reload a plugin's activation is waiting on. Any other change left
+   * behind by a refused reload is picked up by reconciliation, but a plugin's
+   * activation session closes with this pass, so a setting saved at the wrong
+   * moment would leave the plugin inactive until a person recovered it. Reload
+   * again instead: the runtime admits no work until a pass succeeds, and the
+   * caller admits the plugin once, after that.
+   *
+   * A pass abandoned at its deadline fails the same check. The epoch tells the
+   * two apart, because nothing may publish on its behalf any more.
+   */
+  private async reloadForPluginActivation(
+    composition: PluginActivationComposition,
+  ): Promise<void> {
+    const epoch = this.agentConfigurationActivationEpoch;
+    for (let pass = 1; ; pass += 1) {
+      try {
+        await this.reloadConfigurationFromDisk(composition);
+        return;
+      } catch (error) {
+        if (
+          !(error instanceof RuntimeConfigurationChangedError) ||
+          pass >= PLUGIN_ACTIVATION_RELOAD_PASSES ||
+          this.agentConfigurationActivationEpoch !== epoch
+        )
+          throw error;
+      }
+    }
   }
 
   /**
@@ -4464,9 +4532,7 @@ export class StationRuntime {
       (expected.activationEpoch !== undefined &&
         expected.activationEpoch !== current.activationEpoch)
     ) {
-      throw new Error(
-        'Runtime configuration changed while agents were being reloaded.',
-      );
+      throw new RuntimeConfigurationChangedError();
     }
   }
 
@@ -4526,6 +4592,7 @@ export class StationRuntime {
    */
   async reloadDefaultAgent(): Promise<void> {
     await this.mutateAgentConfiguration(async () => {
+      await this.settleBuiltinEngineAdoption();
       const appConfig = await this.configLoader.loadAppConfig();
       this.applyPersistedNetworkConfiguration(appConfig);
       const configurationBefore = this.captureAgentConfigurationRevisions();
@@ -4658,8 +4725,10 @@ export class StationRuntime {
     appConfig: AppConfig,
     composition?: PluginActivationComposition,
   ): Promise<void> {
-    const builtinEngineBinding =
-      await this.resolveBuiltinEngineBinding(appConfig);
+    const builtinEngineBinding = await this.computeBuiltinEngineBinding(
+      appConfig,
+      await this.listEngineConnections(),
+    );
     await bootstrapRuntimeDefaultAgent({
       observeModelContext: (
         observation: import('../types.js').ModelGenerationObservation,
@@ -5342,6 +5411,8 @@ export class StationRuntime {
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
+          promptSuggestionsEnabled: () =>
+            this.promptSuggestions?.enabled() ?? false,
           coordinatorSessionPreview: this.coordinatorSessionPreview,
           stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
@@ -7084,7 +7155,7 @@ export class StationRuntime {
       id: 'project-sharing-setting',
       label: 'Project sharing setting',
       description:
-        'Turn on Project sharing with local accounts from Settings → System. Applying it restarts Station.',
+        'Turn on Project sharing with local accounts in Settings → Advanced → System. Applying the change restarts Station.',
     });
   }
 
@@ -7228,6 +7299,7 @@ export class StationRuntime {
     this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();
     this.stopConversationTitleGeneration = undefined;
+    this.promptSuggestions?.stop();
     if (this.taskRecordings && !this.taskRecordingsShutdown) {
       this.taskRecordingsShutdown = this.taskRecordings.dispose();
       void this.taskRecordingsShutdown.catch(() => {});
