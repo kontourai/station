@@ -315,6 +315,7 @@ import {
   sweepStaleSkillOverlays,
 } from './claude-skills-overlay.js';
 import { resolveClaudeStationDocs } from './claude-station-docs.js';
+import { ClaudeSteerBackground } from './claude-steer-background.js';
 import { applyEngineProxyAuthPrerequisite } from './engine-proxy-auth-prerequisite.js';
 import {
   EngineWorkloadNotices,
@@ -963,6 +964,8 @@ type ClaudeSessionRecord = {
   stopWatchingWorkloadNotices?: () => void;
   promptQueue: AsyncUserMessageQueue;
   query: Query;
+  /** #6859: moves a long foreground call aside so a steer can be read. */
+  steerBackground?: ClaudeSteerBackground;
   stationDocs?: Awaited<ReturnType<typeof resolveClaudeStationDocs>>;
   mcpServers: Record<string, McpServerConfig>;
   tenantExecutionContext?: TenantExecutionContext;
@@ -3929,6 +3932,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // `is_error` result before `interrupt()` resolves. The mark is on this
     // turn's own ledger entry, so only its result is read as the receipt.
     recordClaudeTurnStopRequested(record, targetTurnId);
+    // #6859: a stopped turn moves nothing to the background.
+    record.steerBackground?.refresh();
     // #2324: read now — the receipt can clear the ledger entry before the
     // SDK's interrupt resolves.
     const terminalMetadata = claudeRunningTurnTerminalMetadata(record);
@@ -4060,6 +4065,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // #2324: the engine reports this message by its uuid when it takes it;
     // that is this turn continuing, never a new one.
     recordClaudeSteer(record, steerUuid, turnId);
+    this.steerBackground(record).steerSent(steerUuid, turnId);
     this.publish({
       eventId: crypto.randomUUID(),
       provider: this.provider,
@@ -4239,6 +4245,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // callback never hangs on a stopped session (mirrors acp-adapter, archive#148).
     this.cancelPendingRequests(record, threadId);
     record.stopping = true;
+    record.steerBackground?.dispose();
     this.endWorkloadNotices(record);
     record.promptQueue.close();
     try {
@@ -6063,6 +6070,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     try {
       await this.consumeMessagesInner(record);
     } finally {
+      record.steerBackground?.dispose();
       if (record.stationDocs) await record.stationDocs.close();
       record.streamEnded = true;
       // An exit nobody asked for, with no failure published for it yet: the
@@ -6382,6 +6390,29 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         void record.query.interrupt().catch(() => undefined);
       },
     });
+    this.steerBackground(record).observe(message);
+  }
+
+  private steerBackground(record: ClaudeSessionRecord): ClaudeSteerBackground {
+    record.steerBackground ??= new ClaudeSteerBackground({
+      backgroundTask: async (toolUseId) =>
+        record.query.backgroundTasks(toolUseId),
+      isTurnLive: (turnId) =>
+        record.activeTurnId === turnId &&
+        record.sdkTurns?.running?.stopRequested !== true &&
+        !record.engineExit,
+      reportsLifecycle: () => record.sdkTurns?.lifecycleMessages === true,
+      onGaveUp: ({ toolUseId, error }) =>
+        (this.options.logger ?? console).warn?.(
+          'Claude did not move a running call to the background; the steer waits for it to finish.',
+          {
+            threadId: record.session.threadId,
+            toolUseId,
+            ...(error !== undefined ? { error: errorMessage(error) } : {}),
+          },
+        ),
+    });
+    return record.steerBackground;
   }
 
   private publish(incoming: CanonicalRuntimeEvent): void {

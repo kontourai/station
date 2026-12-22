@@ -802,9 +802,13 @@ HTTP409 `inbox_stale_head` and `currentHead`, without a write.
   answers `inbox_stale_head`. If the target ends before placement, the entry
   is refused with `steer_turn_ended`. Native placement is
   engine-defined and disclosed, including OpenCode and ACP sessions whose
-  handshake selects a native channel. Other ACP sessions can interrupt the
-  active prompt, wait for its terminal answer, and re-prompt with a continuation
-  instruction on the same turn. Where Station owns the loop,
+  handshake selects a native channel. Claude reads a steer between tool calls.
+  While one is unread, Station asks Claude to move a shell command or subagent
+  to the background once Claude has reported it running for three seconds. The
+  work continues and its result still arrives. A call stays in the foreground
+  while a later call of the same message is waiting to start. Other ACP
+  sessions can interrupt the active prompt, wait for its terminal answer, and
+  re-prompt with a continuation instruction on the same turn. Where Station owns the loop,
   input waits for its next observed post-tool boundary in that turn.
   The current VoltAgent loop observes the boundary
   after the preceding step's tools settle. Prompt injection leaves the entry
