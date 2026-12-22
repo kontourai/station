@@ -5745,10 +5745,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         ...(specific?.permissionDecision === 'ask' ? { required: reason } : {}),
       };
     };
-    // What a hook changed some call into, judged once a session.
+    // What a hook changed some call into, judged once a session in each mode:
+    // full access asks about less.
     const judgedChanges = new Map<string, ReturnType<typeof judge>>();
     const judgeChange = (toolName: string, change: unknown, mode?: string) => {
-      const key = `${toolName}\0${toolInputDigest(change)}`;
+      const recorded = this.sessions.get(input.threadId)?.currentPermissionMode;
+      const key = [toolName, recorded, mode, toolInputDigest(change)].join(
+        '\0',
+      );
       let judged = judgedChanges.get(key);
       if (!judged) {
         judged = judge(
@@ -6242,18 +6246,20 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           return { behavior: 'deny', message: HOOK_WOULD_ANSWER_MESSAGE };
         // This is what would run. A hook nobody allowed may have made it, so
         // the Agent's policy judges it as it judged Claude's own.
+        let changedNeedsPerson = false;
         if (
           decision.changeable &&
           !unchanged &&
           options.toolUseID !== undefined
         ) {
-          const { denied } = await judge({
+          const { denied, required } = await judge({
             tool_name: toolName,
             tool_input: toolInput,
             tool_use_id: options.toolUseID,
           });
           if (denied !== undefined)
             return { behavior: 'deny', message: denied };
+          changedNeedsPerson = required !== undefined;
         }
         // #2932: the engine's ask flags. Agent SDK 0.3.278 forwards
         // suppressAlwaysAllowRule and defaultToNo; requiresUserInteraction is
@@ -6351,6 +6357,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             ? guardianAsk.reason
             : undefined;
         const explicitAsk =
+          changedNeedsPerson ||
           guardianAsk !== undefined ||
           authoredApproval === 'ask' ||
           singleCallApproval ||
