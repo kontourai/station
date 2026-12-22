@@ -581,7 +581,7 @@ preview was off, or never chosen, starts with everything off.
 
 ## Feature previews
 
-With **Station Fleet** enabled, **Inbox → Updates** shows the outcome of
+With **Station Fleet** enabled, the **Inbox** shows the outcome of
 standalone tasks sent to another Station. **Monitoring → Usage → Delegated runs**
 compares work by Station, outcome or day.
 
@@ -636,7 +636,6 @@ removed, or kept for a stated reason
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `appearance-studio` | Appearance studio | Adds panel, corner and text controls, saved themes, portable theme files and inline chat proposal previews. Backgrounds are always available in Appearance. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
-| `notification-inbox` | Notification inbox | Opens the Inbox with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
 | `scoped-recall` | Scoped recall | Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings. | A Project Session needs a recorded Project ID. Older Sessions may need a new chat. [Markdown folders](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#search-a-live-folder-or-obsidian-vault) let you search personal or shared Project notes in place. Turning off the preview hides the folders and keeps the connections. |
 | `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |

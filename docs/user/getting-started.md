@@ -2605,9 +2605,15 @@ promotion or retirement action.
 
 Open the bell to see the work that needs you and the latest updates. The badge
 counts pending decisions you can see on this Station. Choose **Open inbox** for
-the full list. Filter by Project or search, and switch between **All**,
-**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
-snooze preview is on.
+the full list.
+
+Inbox opens on **Needs attention**. Select a row to review it beside the list.
+On a phone, use **Back to list** to return. **All** includes your mentions and
+activity. Search, or choose **Filters** to narrow the list by Project,
+category or date. Choose **Group by Project** to keep related rows together.
+Opening a mention in its room marks it read. With the Attention snooze preview
+on, snoozed requests and updates are listed under **Snoozed** below the list,
+each with **Wake now**.
 
 For an approval that Station can verify, the row shows the command before
 **Allow once**. Expand a clipped command with **Show all** before allowing it.
@@ -2617,14 +2623,7 @@ declined. **Open chat** takes you to requests requiring fuller review. A
 confirmed answer stays in place in the list until it refreshes. Answer a local
 question by writing in its row.
 
-With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
-Inbox opens on **Needs attention**. Select a row to review it beside
-the list. On a phone, use **Back to list** to return. **All** includes your
-mentions and activity. Choose **Group by Project** to keep related rows
-together. Opening a mention in its room marks it read.
-
-With this preview, choose **Settings → Notifications → Show alerts** on each
-device. **Important only** keeps requests and failures. **Quiet** keeps
+Choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps
 approvals and Undo. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
@@ -2641,8 +2640,8 @@ how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
 notifications together.
 
-Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
-the bell’s visible updates. You can also mark a single update done from its
+Use **Mark all done** in the Inbox’s **Needs attention** list or **Mark updates
+done** on the bell’s visible updates. You can also mark a single update done from its
 row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
 Reloading, closing the tab, or changing Stations or accounts during the hold
 cancels the write. A failed chat and its matching failed turn share a row,
@@ -2658,7 +2657,7 @@ On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
 **Snooze** with the Attention snooze preview to set work aside until later.
 
-With **Station Fleet** enabled, look in **Updates** for the outcome of a
+With **Station Fleet** enabled, look in the Inbox for the outcome of a
 standalone task sent to a paired Station. Open the update to see the result.
 A subtask that reports back to its parent stays with that conversation.
 

@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   retryDevices: vi.fn(),
   mutate: vi.fn(),
   patch: vi.fn(),
+  featureSettings: {} as { toastMode?: 'all' | 'important' | 'quiet' },
+  updateFeatureSettings: vi.fn(),
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -42,6 +44,18 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
 }));
 
+// In-app alert choices are this device's feature settings; the page links on.
+vi.mock('../../../hooks/useFeatureSettings', () => ({
+  useFeatureSettings: () => ({
+    settings: state.featureSettings,
+    update: state.updateFeatureSettings,
+  }),
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
+
 import NotificationDeliverySettings from '../NotificationDeliverySettings';
 
 function saved(): NotificationPreferencesV1 {
@@ -59,6 +73,8 @@ function patched(): Record<string, unknown> {
 beforeEach(() => {
   state.mutate.mockReset();
   state.patch.mockReset();
+  state.featureSettings = {};
+  state.updateFeatureSettings.mockReset();
   state.deviceError = null;
   state.retryDevices.mockReset();
   state.preferences = {
@@ -74,6 +90,22 @@ beforeEach(() => {
 });
 
 describe('NotificationDeliverySettings', () => {
+  test('in-app alerts on this device save their choice without touching Station delivery', () => {
+    render(<NotificationDeliverySettings />);
+    const alerts = screen.getByRole('group', {
+      name: 'In-app alerts on this device',
+    });
+    expect(alerts).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Show alerts'), {
+      target: { value: 'important' },
+    });
+    expect(state.updateFeatureSettings).toHaveBeenCalledWith({
+      toastMode: 'important',
+    });
+    expect(state.mutate).not.toHaveBeenCalled();
+    expect(state.patch).not.toHaveBeenCalled();
+  });
+
   test('changing the agent level patches only that field', () => {
     render(<NotificationDeliverySettings />);
     fireEvent.change(screen.getByLabelText('Agent notifications'), {

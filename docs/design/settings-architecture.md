@@ -148,8 +148,8 @@ value and participates in account preferences.
 **Display** offers Mode. Under **Layout and motion**, Density defaults to
 Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
 to System and also offers Reduced and Expressive, to everyone. Expressive adds
-page and component transitions, and with the Notification inbox preview the
-alert celebration, all only while the device allows motion.
+page and component transitions and the alert celebration, all only while the
+device allows motion.
 The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).

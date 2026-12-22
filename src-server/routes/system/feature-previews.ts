@@ -88,6 +88,12 @@ const GRADUATED_PREVIEWS = [
       'Now part of Station, so it stays on. Settings opens to an overview of your account, this device and your Stations.',
   },
   {
+    id: 'notification-inbox',
+    label: 'Notification inbox',
+    description:
+      'Now part of Station, so it stays on. Review requests beside the list and group notifications by Project.',
+  },
+  {
     id: SIDE_CHATS_PREVIEW,
     label: 'Side chats',
     description:

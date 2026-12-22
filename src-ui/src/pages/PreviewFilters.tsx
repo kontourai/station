@@ -1,3 +1,4 @@
+import { Select } from '@kontourai/ui/react';
 import { ErrorState } from '../components/state';
 import { notificationCategoryLabel } from '../utils/notificationLabels';
 import {
@@ -8,10 +9,13 @@ import {
 } from './previewHistoryFilters';
 export function PreviewFilters({
   categories,
+  projects,
   filters,
   onChange,
 }: {
   categories: string[];
+  /** The Projects rows belong to, `none` included when a row has none. */
+  projects: readonly { slug: string; name: string }[];
   filters: NotificationHistoryFilters;
   onChange: (filters: NotificationHistoryFilters) => void;
 }) {
@@ -24,6 +28,24 @@ export function PreviewFilters({
       aria-label="Filter notifications"
     >
       <div className="notifications-page__filter-row">
+        <Select
+          aria-label="Project"
+          value={filters.project}
+          onChange={(event) =>
+            onChange({ ...filters, project: event.target.value })
+          }
+        >
+          <option value="">All projects</option>
+          {projects.map(({ slug, name }) => (
+            <option key={slug} value={slug}>
+              {name}
+            </option>
+          ))}
+          {filters.project &&
+            !projects.some(({ slug }) => slug === filters.project) && (
+              <option value={filters.project}>Selected project</option>
+            )}
+        </Select>
         <div className="notifications-page__date-filter">
           <label className="notifications-page__date-field">
             <span>From</span>

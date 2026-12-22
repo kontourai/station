@@ -4,6 +4,8 @@ import { attentionKindLabel } from '../utils/notificationLabels';
 
 export interface NotificationHistoryFilters {
   query: string;
+  /** A Project slug, `none` for rows with no Project, or empty for all. */
+  project: string;
   categories: string[];
   from: string;
   to: string;
@@ -11,10 +13,19 @@ export interface NotificationHistoryFilters {
 
 export const EMPTY_NOTIFICATION_HISTORY_FILTERS: NotificationHistoryFilters = {
   query: '',
+  project: '',
   categories: [],
   from: '',
   to: '',
 };
+
+/** The Project a stored notification declares, if any. */
+export function notificationProjectSlug(
+  notification: Notification,
+): string | undefined {
+  const slug = notification.metadata?.projectSlug;
+  return typeof slug === 'string' && slug ? slug : undefined;
+}
 
 export function readNotificationHistoryFilters(
   params: URLSearchParams,
@@ -28,6 +39,7 @@ export function readNotificationHistoryFilters(
   const reversed = from !== '' && to !== '' && from > to;
   return {
     query: params.get('q') ?? '',
+    project: params.get('project') ?? '',
     categories: [...new Set(params.getAll('category').filter(Boolean))].sort(),
     from: reversed ? to : from,
     to: reversed ? from : to,
@@ -39,9 +51,11 @@ export function writeNotificationHistoryFilters(
   filters: NotificationHistoryFilters,
 ): URLSearchParams {
   const next = new URLSearchParams(params);
-  for (const key of ['q', 'category', 'from', 'to']) next.delete(key);
+  for (const key of ['q', 'project', 'category', 'from', 'to'])
+    next.delete(key);
 
   if (filters.query.trim()) next.set('q', filters.query.trim());
+  if (filters.project) next.set('project', filters.project);
   for (const category of [...new Set(filters.categories)].sort()) {
     next.append('category', category);
   }
@@ -55,6 +69,7 @@ export function hasNotificationHistoryFilters(
 ): boolean {
   return Boolean(
     filters.query.trim() ||
+      filters.project ||
       filters.categories.length ||
       filters.from ||
       filters.to,
@@ -81,6 +96,7 @@ export function filterNotificationHistory(
     .filter(Boolean);
   const matches = (entry: FilterableHistoryEntry) => {
     if (
+      (filters.project && (entry.project ?? 'none') !== filters.project) ||
       !matchesCategory(entry.category, filters.categories) ||
       !matchesDate(entry.timestamp, filters)
     )
@@ -94,6 +110,7 @@ export function filterNotificationHistory(
     items: items.filter((item) =>
       matches({
         category: item.kind,
+        project: item.projectSlug,
         timestamp: item.updatedAt || item.createdAt,
         searchText:
           terms.length === 0
@@ -110,6 +127,7 @@ export function filterNotificationHistory(
     notifications: notifications.filter((notification) =>
       matches({
         category: notification.category,
+        project: notificationProjectSlug(notification),
         timestamp: notification.updatedAt || notification.createdAt,
         searchText:
           terms.length === 0
@@ -141,6 +159,7 @@ export function notificationHistoryCategories(
 
 interface FilterableHistoryEntry {
   category: string;
+  project?: string;
   timestamp: string;
   searchText: string;
 }

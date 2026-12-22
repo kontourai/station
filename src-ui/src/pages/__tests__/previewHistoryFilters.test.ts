@@ -6,7 +6,7 @@ import {
   filterNotificationHistory,
   readNotificationHistoryFilters,
   writeNotificationHistoryFilters,
-} from '../notificationHistoryFilters';
+} from '../previewHistoryFilters';
 
 const attention: AttentionItem = {
   id: 'session-failed:one',
@@ -35,12 +35,16 @@ describe('notification history filters', () => {
   test('writes filters without discarding Inbox navigation state', () => {
     const params = writeNotificationHistoryFilters(
       new URLSearchParams('approval=recorded&openedNotification=notice'),
-      { tab: 'snoozed', project: 'alpha', query: '  pixel  ' },
+      {
+        ...EMPTY_NOTIFICATION_HISTORY_FILTERS,
+        project: 'alpha',
+        query: '  pixel  ',
+      },
     );
     expect(params.get('approval')).toBe('recorded');
     expect(params.get('openedNotification')).toBe('notice');
     expect(readNotificationHistoryFilters(params)).toEqual({
-      tab: 'snoozed',
+      ...EMPTY_NOTIFICATION_HISTORY_FILTERS,
       project: 'alpha',
       query: 'pixel',
     });

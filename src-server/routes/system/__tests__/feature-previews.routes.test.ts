@@ -264,7 +264,7 @@ describe('feature preview routes', () => {
         data: { id: string; enabled: boolean; graduated?: boolean }[];
       }
     ).data;
-    const retired = ['settings-overview', 'side-chats'];
+    const retired = ['settings-overview', 'notification-inbox', 'side-chats'];
     for (const id of retired) {
       expect(catalog).toContainEqual(
         expect.objectContaining({ id, enabled: true, graduated: true }),

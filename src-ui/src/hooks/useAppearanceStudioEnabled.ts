@@ -21,10 +21,7 @@ export function useAppearancePreviews(
     !query.isError &&
     query.data?.some((preview) => preview.id === id && preview.enabled) ===
       true;
-  return {
-    studioEnabled: enabled('appearance-studio'),
-    notificationInboxEnabled: enabled('notification-inbox'),
-  };
+  return { studioEnabled: enabled('appearance-studio') };
 }
 
 export function useAppearanceStudioEnabled(
