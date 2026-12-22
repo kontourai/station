@@ -981,14 +981,30 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   it('keeps the existing row actions when the Inbox preview is off', () => {
     renderPanelHost(workItem({ conversationId: 'chat-id' }));
     const row = screen.getByRole('button', { name: /^Shared row title/ });
-    fireEvent.contextMenu(row);
-    fireEvent.keyDown(row, { key: 'ContextMenu' });
-    expect(screen.queryByRole('menu')).toBeNull();
+    const labels = () =>
+      within(screen.getByRole('menu', { name: 'Actions for Shared row title' }))
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent?.replace(', ', ''));
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for Shared row title' }),
     );
-    expect(screen.getByRole('menuitem', { name: 'Mark done' })).toBeTruthy();
-    expect(screen.queryByRole('menuitem', { name: 'Pin to top' })).toBeNull();
+    const dots = labels();
+    expect(dots).toContain('Mark done');
+    for (const previewOnly of [
+      'Pin to top',
+      'View details',
+      'Copy chat ID',
+      'Copy session ID',
+      'Close chat',
+    ])
+      expect(dots).not.toContain(previewOnly);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    // The right-click and the menu key open those same rows and no others.
+    fireEvent.contextMenu(row);
+    expect(labels()).toEqual(dots);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    expect(labels()).toEqual(dots);
   });
 
   it('opens a desktop row menu with right-click and keyboard, then shows details and suppresses the hover card', async () => {
