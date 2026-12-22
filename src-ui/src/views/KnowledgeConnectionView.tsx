@@ -407,7 +407,7 @@ export function KnowledgeConnectionView() {
                       </Button>
                       <span role="status">
                         {dirty && !saveMutation.isPending ? (
-                          <span className="knowledge-status__quiet">
+                          <span className="knowledge-view__test-result knowledge-status__quiet">
                             Save to test this directory.
                           </span>
                         ) : testIsCurrent && testError ? (

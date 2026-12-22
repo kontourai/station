@@ -9,6 +9,8 @@
   cursor: not-allowed;
 }
 /* The panel's prose is body type, not the page's inherited size. */
+.project-sources > p,
+.project-sources__diagnostics,
 .project-sources__form {
   font-size: var(--st-body);
 }

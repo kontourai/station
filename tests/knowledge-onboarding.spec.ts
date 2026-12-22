@@ -268,6 +268,8 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
     const path = section.getByText('/mock/knowledge/personal');
     await expect(summary).toBeVisible();
     await expect(path).toBeHidden();
+    // Settings moves focus to the linked section once, as it arrives.
+    await expect(section).toBeFocused();
     await summary.press('Enter');
     await expect(path).toBeVisible();
     await expect(summary).toBeFocused();
