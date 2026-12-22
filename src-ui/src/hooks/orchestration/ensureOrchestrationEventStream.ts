@@ -621,6 +621,29 @@ function refreshSessionReadModelNow(apiBase: string): void {
 }
 
 /**
+ * A paired Station's session read that failed during an outage would keep its
+ * "Could not read" notice until the next slow poll. Once the stream is live
+ * again, ask once more for the reads that are failed now, and only those. One
+ * that fails again stays failed, so its notice stays.
+ */
+function rereadFailedSessions(apiBase: string): void {
+  const station = streamConnections.get(apiBase);
+  if (!station) return;
+  const { authorityKey } = station.requestScope;
+  void currentStreamQueryClient(apiBase, authorityKey)?.refetchQueries({
+    // As `useOrchestrationSessionActivityQuery` keys a read of this Station.
+    queryKey: [
+      'orchestration-session-activity',
+      authorityKey,
+      station.runtimeKey,
+      station.targetApiBase,
+    ],
+    type: 'active',
+    predicate: (query) => query.state.status === 'error',
+  });
+}
+
+/**
  * Test-only: clears the module-global refresh throttle and client registrations,
  * so each test starts from a quiet window instead of inheriting the last
  * test's (#2310 review L3).
@@ -1066,6 +1089,7 @@ function connectOrchestrationEventStream(
             appliedCursors.set(apiBase, raw.id!);
           }
           requestSessionReadModelRefresh(apiBase);
+          rereadFailedSessions(apiBase);
           cancelRecovery();
           setStreamConnectionState(apiBase, 'caught-up');
           recordReplayConnection(apiBase, 'caught-up');

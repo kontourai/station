@@ -219,11 +219,20 @@ test('owner Device chats through a real Station delegation and keeps target refu
   await expect(reply.or(resync).first()).toBeVisible();
   if (!(await reply.isVisible())) await resync.click();
   await expect(reply).toBeVisible();
+  // The chat works again, so nothing may still say its record is unreadable.
+  await expect(
+    page.getByText("Could not read this Station's chat records", {
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await expect(composer).toBeEditable();
   expect(keyedSends).toHaveLength(1);
   expect(new Set(keyedSends).size).toBe(1);
   expect(streams).toHaveLength(5);
   await composer.fill('Keep this draft when the preview is off.');
+  await expect(
+    page.getByRole('button', { name: 'Send', exact: true }),
+  ).toBeEnabled();
   await stationJson(
     source,
     '/api/feature-previews/paired-station-chats',

@@ -3,10 +3,15 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
-import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
-import type {
-  FetchSseConnection,
-  FetchSseOptions,
+import {
+  ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
+  SERVER_EVENTS,
+} from '@kontourai/station-contracts/runtime-events';
+import { useOrchestrationSessionActivityQuery } from '@kontourai/station-sdk';
+import {
+  type FetchSseConnection,
+  type FetchSseOptions,
+  setClientCredentialResolver,
 } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
@@ -94,6 +99,8 @@ afterEach(() => {
   wire.open.mockReset();
   wire.connections = undefined;
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  setClientCredentialResolver(undefined);
 });
 
 async function setup() {
@@ -338,6 +345,71 @@ describe('Station state partitions', () => {
       activeChatsStore.getSnapshot()['same-session'].streamingMessage,
     ).toBeUndefined();
   });
+
+  it.each([
+    { read: 'succeeds', online: true, status: 'success' },
+    { read: 'fails again', online: false, status: 'error' },
+  ])(
+    'a session read that failed in an outage is asked for once when its stream catches up, and $read',
+    async ({ online, status }) => {
+      const { client, a, b } = await setup();
+      setClientCredentialResolver(() => ({
+        origin: 'https://source.test',
+        requestAuthority: { ...a.requestScope, isCurrent: () => true },
+      }));
+      let connected = false;
+      const reads: string[] = [];
+      vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+        const url = input instanceof Request ? input.url : String(input);
+        reads.push(url);
+        if (!connected) throw new TypeError('offline');
+        return Response.json({
+          success: true,
+          data: { protocolVersion: 1, session: { threadId: 'same-session' } },
+        });
+      });
+      const readsOf = (station: StationConnection) =>
+        reads.filter((url) => url.startsWith(`${station.targetApiBase}/`));
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children);
+      // The dock's own read, so this also pins the key the stream looks for.
+      const record = (station: StationConnection) =>
+        renderHook(
+          () =>
+            useOrchestrationSessionActivityQuery(
+              'same-session',
+              station.targetApiBase,
+              { readTarget: station, refetchInterval: 60_000 },
+            ),
+          { wrapper },
+        ).result;
+      const own = record(a);
+      const other = record(b);
+      await waitFor(() => {
+        expect(own.current.status).toBe('error');
+        expect(other.current.status).toBe('error');
+      });
+      expect([readsOf(a), readsOf(b)].map(({ length }) => length)).toEqual([
+        1, 1,
+      ]);
+
+      connected = online;
+      frame(a, ORCHESTRATION_STREAM_CAUGHT_UP_EVENT, {}, '30');
+      await waitFor(() => {
+        expect(readsOf(a)).toHaveLength(2);
+        expect(own.current.fetchStatus).toBe('idle');
+      });
+      expect(own.current.status).toBe(status);
+      expect(readsOf(b)).toHaveLength(1);
+      expect(other.current.status).toBe('error');
+
+      if (!online) return;
+      // A read that already succeeded is left to its ordinary poll.
+      frame(a, ORCHESTRATION_STREAM_CAUGHT_UP_EVENT, {}, '31');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(readsOf(a)).toHaveLength(2);
+    },
+  );
 
   it('a shared stream survives release of the reader whose lease first opened it', async () => {
     const { a, client, registry, leases } = await setup();
