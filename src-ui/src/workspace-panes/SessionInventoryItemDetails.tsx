@@ -15,7 +15,7 @@ import {
 } from '@kontourai/station-sdk/task-tool-results';
 import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
 import { Button } from '../components/Button';
-import { ErrorState, SkeletonBlock } from '../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useShowSurface } from '../contexts/useShowSurface';
 import { formatCost } from '../lib/cost-formatting';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -288,7 +288,8 @@ function ResourceDetails({ row }: { row: StationResourceSummaryRow }) {
           ),
     'Elapsed milliseconds': row.elapsedMs,
   }).filter(([, value]) => value !== undefined);
-  if (!facts.length) return <p>No usage reported.</p>;
+  if (!facts.length)
+    return <Empty variant="compact" label="Usage not reported" />;
   return (
     <dl className="session-inventory__resources">
       {facts.map(([label, value]) => (

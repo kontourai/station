@@ -506,7 +506,7 @@ describe('ConnectedSessionInventory', () => {
       );
       if (cost === undefined) {
         expect(details.queryByText('Reported cost')).toBeNull();
-        expect(details.getByText('No usage reported.')).toBeTruthy();
+        expect(details.getByText('Usage not reported')).toBeTruthy();
       } else {
         expect(details.getByText('Reported cost')).toBeTruthy();
         expect(details.getByText(cost)).toBeTruthy();
