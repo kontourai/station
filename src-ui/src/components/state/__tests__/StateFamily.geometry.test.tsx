@@ -8,7 +8,6 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
-import { FailedReadRailMark } from '../../project-sidebar/FailedReadRailMark';
 import { ErrorState } from '../ErrorState';
 import { HeldReadNote, ReadFailure } from '../ReadFailure';
 
@@ -68,7 +67,12 @@ function markup() {
         <HeldReadNote since={0} failed onRefresh={() => {}} />
       </div>
       <div data-case="rail-button" style={{ width: 40 }}>
-        <FailedReadRailMark thing="apps" failure={failure} onRetry={() => {}} />
+        <ReadFailure
+          thing="apps"
+          mark="rail"
+          failure={failure}
+          onRetry={() => {}}
+        />
       </div>
       {/* The project conversation list inside the sidebar is narrower than
           the sidebar's own body: live, it left the label 67px. */}
@@ -81,15 +85,17 @@ function markup() {
         />
       </div>
       <div data-case="rail-pending" style={{ width: 40 }}>
-        <FailedReadRailMark
+        <ReadFailure
           thing="apps"
+          mark="rail"
           failure={{ ...failure, retrying: true }}
           onRetry={() => {}}
         />
       </div>
       <div data-case="rail-mark" style={{ width: 40 }}>
-        <FailedReadRailMark
+        <ReadFailure
           thing="apps"
+          mark="rail"
           failure={{ ...failure, retryable: false }}
           onRetry={() => {}}
         />

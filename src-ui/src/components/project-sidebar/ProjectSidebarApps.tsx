@@ -15,7 +15,6 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import { usePendingUndoKeys } from '../undo/undoable-actions';
-import { FailedReadRailMark } from './FailedReadRailMark';
 import './ProjectSidebarBoards.css';
 
 // Empty sidebars need Discover and the list read, but no row menus or mutations.
@@ -142,23 +141,14 @@ export function ProjectSidebarApps({
           label="Loading apps"
         />
       )}
-      {online &&
-        failure &&
-        visibleRows.length === 0 &&
-        (collapsed ? (
-          <FailedReadRailMark
-            thing="apps"
-            failure={failure}
-            onRetry={() => void refetch()}
-          />
-        ) : (
-          <ReadFailure
-            thing="apps"
-            mark="glyph"
-            failure={failure}
-            onRetry={() => void refetch()}
-          />
-        ))}
+      {online && failure && visibleRows.length === 0 && (
+        <ReadFailure
+          thing="apps"
+          mark={collapsed ? 'rail' : 'glyph'}
+          failure={failure}
+          onRetry={() => void refetch()}
+        />
+      )}
       {!collapsed &&
         online &&
         Array.isArray(boards) &&

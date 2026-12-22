@@ -61,7 +61,6 @@ import {
   useRetainedReadFailure,
 } from '../state';
 import { ChatSidebarSlot } from './chat-sidebar-slots';
-import { FailedReadRailMark } from './FailedReadRailMark';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -452,20 +451,12 @@ function ProjectSidebarImpl() {
       {online && projectsFailure && projects.length === 0 ? (
         // One compact row, never a card: a 216px sidebar has no room
         // for one, and an empty-looking list would say there are none.
-        effectiveCollapsed ? (
-          <FailedReadRailMark
-            thing="projects"
-            failure={projectsFailure}
-            onRetry={() => void projectsRead.refetch()}
-          />
-        ) : (
-          <ReadFailure
-            thing="projects"
-            mark="glyph"
-            failure={projectsFailure}
-            onRetry={() => void projectsRead.refetch()}
-          />
-        )
+        <ReadFailure
+          thing="projects"
+          mark={effectiveCollapsed ? 'rail' : 'glyph'}
+          failure={projectsFailure}
+          onRetry={() => void projectsRead.refetch()}
+        />
       ) : null}
       {projects.map((project, index) => {
         const isActive = selectedProject === project.slug;
