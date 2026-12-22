@@ -624,37 +624,6 @@ test.each(['ready', 'pending'] as const)(
   },
 );
 
-// The runtime may reload more than once for one activation. The last step
-// checks the real package again, so an earlier approval cannot carry over.
-test.each(['changed', 'removed'] as const)(
-  'a prepared activation refuses a package %s before it is published',
-  async (event) => {
-    const f = fixture();
-    const session = createPluginActivationSession();
-    try {
-      await installPluginFromSource(f.source, [], f.deps, {
-        activationSession: session,
-      });
-      const composition = await preparePluginActivationComposition(session);
-      const captured = captureLocalPluginInstallation(
-        f.plugins,
-        f.journal,
-        'fixture',
-      )!;
-      if (event === 'changed')
-        writeFileSync(join(captured.root.packageRoot, 'added.js'), 'changed');
-      else await uninstallInstalledPlugin('fixture', f.deps);
-
-      await expect(
-        completePluginActivationComposition(composition),
-      ).rejects.toThrow();
-      expect(f.journal.admissionOpen(captured.installation!)).toBe(false);
-    } finally {
-      closePluginActivationSession(session);
-    }
-  },
-);
-
 test('a captured definition cannot start a child after another runtime withdraws it', async () => {
   const f = fixture();
   writeFileSync(
@@ -710,6 +679,37 @@ test('an explicit data reset remains bound to the installation revision the oper
     }),
   ).rejects.toThrow('Preview');
 });
+
+// The runtime may reload more than once for one activation. The last step
+// checks the real package again, so an earlier approval cannot carry over.
+test.each(['changed', 'removed'] as const)(
+  'a prepared activation refuses a package %s before it is published',
+  async (event) => {
+    const f = fixture();
+    const session = createPluginActivationSession();
+    try {
+      await installPluginFromSource(f.source, [], f.deps, {
+        activationSession: session,
+      });
+      const composition = await preparePluginActivationComposition(session);
+      const captured = captureLocalPluginInstallation(
+        f.plugins,
+        f.journal,
+        'fixture',
+      )!;
+      if (event === 'changed')
+        writeFileSync(join(captured.root.packageRoot, 'added.js'), 'changed');
+      else await uninstallInstalledPlugin('fixture', f.deps);
+
+      await expect(
+        completePluginActivationComposition(composition),
+      ).rejects.toThrow();
+      expect(f.journal.admissionOpen(captured.installation!)).toBe(false);
+    } finally {
+      closePluginActivationSession(session);
+    }
+  },
+);
 
 test('legacy dependency creation refuses a portable copy, then adopts an independently owned portable installation without rebuilding it', async () => {
   const f = fixture();
