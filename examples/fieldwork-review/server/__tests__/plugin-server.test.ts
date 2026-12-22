@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -493,14 +494,16 @@ describe('fieldwork-review server module', () => {
     },
   ])('$name', async ({ saved, status, error }) => {
     const { run } = await launchRun();
-    const file = join(
+    const runs = join(
       harness.projectHomeDir,
       'projects',
       PROJECT,
       'plugin-data/fieldwork-review/runs',
-      run.id,
-      'run.json',
     );
+    const [directory] = readdirSync(runs).filter((name) =>
+      existsSync(join(runs, name, 'run.json')),
+    );
+    const file = join(runs, directory, 'run.json');
     const stored = JSON.stringify({
       ...JSON.parse(readFileSync(file, 'utf8')),
       ...saved,

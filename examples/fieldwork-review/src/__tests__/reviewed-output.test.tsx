@@ -175,6 +175,7 @@ test('one outcome shows at a time, and a refused read gives its reason', async (
       });
     if (input.endsWith('/open') || input.endsWith('/reviewed-output'))
       return Response.json({ success: false, error: newer }, { status: 409 });
+    if (input.endsWith('/close')) return Response.json({ success: true });
     expect(input).toMatch(/\/review-project\/runs$/);
     if (init?.method !== 'POST') return Response.json({ runs });
     runs = [run];
