@@ -150,6 +150,10 @@ import {
   createConversationMessageReader,
 } from './conversation-message-reader.js';
 import { conversationOpenCallerAccess } from './conversation-open-caller-access.js';
+import {
+  mayReachRenameRoute,
+  requestedConversationName,
+} from './conversation-rename.js';
 import { gateSideChatMarker } from './side-chat-marker-gate.js';
 
 export { CONVERSATION_READ_MAX_SESSIONS } from './conversation-message-reader.js';
@@ -373,6 +377,16 @@ interface SessionMessageReader {
     id: string,
     authority: SessionReadAuthority,
   ): Promise<ConversationOpenResolution | null>;
+  canUserRenameConversation?(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): boolean;
+  /** Name a conversation an engine runs, or clear the name (`undefined`). */
+  renameConversation?(
+    conversationId: string,
+    name: string | undefined,
+    authority: SessionReadAuthority,
+  ): { title: string } | undefined;
   readForkConversationTranscript?(
     id: string,
     scope: SessionReadAuthority,
@@ -2126,9 +2140,20 @@ export function createConversationRoutes(
           conversation,
         ]),
       );
+      const mayRename = mayReachRenameRoute(c);
       const items = [...byId.values()]
         .sort(compareConversationRecency)
-        .slice(0, pageQuery.data.limit);
+        .slice(0, pageQuery.data.limit)
+        .map((item) => ({
+          ...item,
+          canRename:
+            mayRename &&
+            (item.source === 'store' ||
+              sessionMessageReader?.canUserRenameConversation?.(
+                item.id,
+                authority,
+              ) === true),
+        }));
       return c.json({
         success: true,
         data: {
@@ -2175,24 +2200,49 @@ export function createConversationRoutes(
             404,
           );
         }
+        // An engine's chat: Station keeps the person's name beside the
+        // automatic title. Decided before the Agent's file store, which a chat
+        // outlives and does not hold.
+        const runtime = await sessionMessageReader?.readSessionConversation(
+          conversationId,
+          authority,
+        );
+        if (runtime) {
+          const { title } = getBody(c) as { title?: string };
+          if (title === undefined)
+            return c.json(
+              {
+                success: false,
+                error: 'Only the name of this chat can be changed.',
+              },
+              409,
+            );
+          const requested = requestedConversationName(title);
+          if ('error' in requested)
+            return c.json({ success: false, error: requested.error }, 400);
+          const renamed = sessionMessageReader?.renameConversation?.(
+            runtime.id,
+            requested.name,
+            authority,
+          );
+          if (!renamed)
+            return c.json(
+              { success: false, error: "This chat can't be renamed here." },
+              403,
+            );
+          return c.json({
+            success: true,
+            data: {
+              ...runtime,
+              title: renamed.title,
+              ...(requested.name ? { titleSource: 'user' as const } : {}),
+            },
+          });
+        }
         const adapter = getAdapter(runtimeAgentKey(slug));
 
         if (!adapter) {
           return c.json({ success: false, error: 'Agent not found' }, 404);
-        }
-        if (
-          await sessionMessageReader?.readSessionConversation(
-            conversationId,
-            authority,
-          )
-        ) {
-          return c.json(
-            {
-              success: false,
-              error: 'Runtime conversation titles are managed by the runtime.',
-            },
-            409,
-          );
         }
 
         const body = await sanitizePublicConversationUpdate(
@@ -3498,6 +3548,10 @@ export function createGlobalConversationRoutes(
       authority: SessionReadAuthority,
     ): Promise<ConversationOpenResolution | null>;
     isRuntimeConversation?(conversationId: string): boolean;
+    canUserRenameConversation?(
+      conversationId: string,
+      authority: SessionReadAuthority,
+    ): boolean;
   },
   getUserId: () => string = () => getCachedUser().alias,
   acknowledgementStore?: ConversationAcknowledgementStore,
@@ -3697,6 +3751,17 @@ export function createGlobalConversationRoutes(
     });
   });
 
+  // A file-store chat is the caller's own; an engine's chat has its own rule.
+  const mayRenameItem = (
+    item: ConversationListItem,
+    authority: SessionReadAuthority,
+  ) =>
+    item.source === 'store' ||
+    sessionConversationReader.canUserRenameConversation?.(
+      item.id,
+      authority,
+    ) === true;
+
   // Global conversation-inventory endpoint. Hosted requests read only the
   // cursor-paged, authority-scoped runtime index. Personal requests also
   // expose one bounded, stable compatibility page that combines local file
@@ -3795,6 +3860,7 @@ export function createGlobalConversationRoutes(
           error: error instanceof Error ? error.name : 'unknown',
         });
       }
+      const mayRename = mayReachRenameRoute(c);
       const data = page.items.map((item) => {
         const acknowledgedAt = acknowledgements?.get(item.id);
         const readState = readStates?.get(item.id);
@@ -3811,6 +3877,7 @@ export function createGlobalConversationRoutes(
           ...(automation ? { automation } : {}),
           ...(acknowledgedAt ? { acknowledgedAt } : {}),
           ...(readState ? { readState } : {}),
+          canRename: mayRename && mayRenameItem(item, authority),
         };
       });
 

@@ -104,6 +104,7 @@ import { isRuntimeEventContentDigest } from '@kontourai/station-contracts/runtim
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
   type CanonicalRuntimeEvent,
+  CONVERSATION_RENAMED_REFRESH,
   ENGINE_MCP_SERVER_NAME_MAX_CHARS,
   isDeferredRetriableTurnError,
   ORCHESTRATION_STREAM_ACTIVITY_EVENT,
@@ -340,6 +341,7 @@ import {
   automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
+import { mayReachRenameRoute } from '../chat/conversation-rename.js';
 import {
   errorMessage,
   getBody,
@@ -3279,7 +3281,19 @@ export function createOrchestrationRoutes(
         signal,
         ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
       });
-      return c.json({ success: true, data });
+      const mayRename = mayReachRenameRoute(c);
+      return c.json({
+        success: true,
+        data: data.map((session) => ({
+          ...session,
+          canRename:
+            mayRename &&
+            orchestrationService.canUserRenameSession(
+              session.threadId,
+              authority,
+            ),
+        })),
+      });
     } catch (error) {
       // SessionInventoryReader rejects with the request's exact abort reason.
       // A store failure can race the disconnect and must still reach Hono.
@@ -10497,8 +10511,10 @@ export function createOrchestrationRoutes(
               threadId: updatedThreadId,
               data: JSON.stringify({
                 threadId: updatedThreadId,
-                ...(evt.data?.reason === ATTACHED_SESSION_CONTINUATION_REFRESH
-                  ? { reason: ATTACHED_SESSION_CONTINUATION_REFRESH }
+                ...(evt.data?.reason ===
+                  ATTACHED_SESSION_CONTINUATION_REFRESH ||
+                evt.data?.reason === CONVERSATION_RENAMED_REFRESH
+                  ? { reason: evt.data.reason }
                   : {}),
               }),
             });

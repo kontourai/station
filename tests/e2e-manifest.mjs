@@ -515,6 +515,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/composer-capabilities.spec.ts',
     // Registers a real ACP engine and releases its turns from the browser test.
     'tests/pending-message-queue.spec.ts',
+    'tests/chat-rename-engine.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
     'tests/device-pairing-mobile.spec.ts',
@@ -1405,6 +1406,16 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale: 'Promoted built-in runtime workflow lane.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/chat-rename-engine.spec.ts',
+    bucket: 'product',
+    surface: 'Chat',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A person renames a chat an engine runs through a real Station: the name shows everywhere the title does, survives later turns and a reload, and clearing it brings the automatic title back.',
     exceptions: [],
   },
   {
