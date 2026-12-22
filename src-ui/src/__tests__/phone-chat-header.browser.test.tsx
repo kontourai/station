@@ -1019,9 +1019,8 @@ function coveredBarControls(page: Page) {
       stackReach: Math.round(
         stack.top +
           Number.parseFloat(
-            getComputedStyle(
-              document.querySelector('.notification-container')!,
-            ).maxHeight,
+            getComputedStyle(document.querySelector('.notification-container')!)
+              .maxHeight,
           ),
       ),
       barTop: Math.round(bar.getBoundingClientRect().top),
