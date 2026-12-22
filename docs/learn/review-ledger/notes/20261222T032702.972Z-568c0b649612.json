@@ -1,0 +1,15 @@
+{
+  "revision": "cba3e9e7fef569ddd3696a59b8c39d9e7ffa966d",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Compared the monitor paragraphs with AutomationMonitor and the scheduler ledger. The measured duration is now labeled Run time and the guide uses the same words. The ledger subtracts recorded run time from its budget and sets the reservation deadline from the separate wall time limit. The page tests expect Run time to be absent while usage is unknown and Not reported when only that measure is missing. Those tests were read and edited, not run, in this review.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/AutomationMonitor.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new AutomationMonitor action entry against its wrapping row, 44px minimum height and the 320px monitor case in tests/schedule-runs.spec.ts. The entry states that the case does not measure target height. The guide's description of the inventory and the limits of its ratchet remains accurate.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the added monitor action entry. The row uses the shared Button and DisclosureToggle with existing spacing and touch tokens. It adds no theme, density or focus token, so the guide's shared control and token descriptions are unchanged.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the added monitor action entry. It records client layout evidence only. The scheduler composition, routes and receipts described here did not change with it.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the added monitor action entry against the styling guidance. The row reuses Button and DisclosureToggle, wraps at the section width and keeps the 44px floor. The inventory requirement and its evidence limits still read correctly.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
