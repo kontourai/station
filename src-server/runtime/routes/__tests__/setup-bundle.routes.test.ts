@@ -17,7 +17,6 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { automationOperatorProof } from '../../../routes/operations/automation-operator-proof.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import { SkillService } from '../../../services/agents/skill-service.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createSchedulerLedger } from '../../../services/scheduling/scheduler-ledger.js';
 import { SchedulerService } from '../../../services/scheduling/scheduler-service.js';

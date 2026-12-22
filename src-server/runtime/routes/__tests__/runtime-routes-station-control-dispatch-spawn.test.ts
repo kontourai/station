@@ -761,7 +761,6 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     );
     closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
-    if (options.privateMemories && !options.hosted)
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -1033,7 +1032,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
   test('a hosted composer dispatch cannot deliver the verified owner’s private root', async () => {
     const login = 'owner@example.test';
     const ownerId = `human:tailscale-serve:${login}`;
-    const { base, adapter, featurePreviews, eventStore } = await setup({
+    const { base, adapter, eventStore } = await setup({
       privateMemories: [privateNote(ownerId)],
       memoryOwner: ownerId,
       hosted: true,
@@ -1092,7 +1091,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         };
       },
     };
-    const { base, eventStore, featurePreviews } = await setup({
+    const { base, eventStore } = await setup({
       runtimeAgent,
       privateMemories: [
         claim({

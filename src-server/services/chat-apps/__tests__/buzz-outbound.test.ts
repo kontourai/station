@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { parseChatDeliveryLogEntry } from '@kontourai/station-contracts/chat-app';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { createLogger } from '../../../utils/logger.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { PluginBrowserRecovery } from '../../plugins/plugin-browser-recovery.js';
 import { computePluginContentDigest } from '../../plugins/plugin-content-integrity.js';

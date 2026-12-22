@@ -4770,19 +4770,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       };
       const request = (path: string, init: RequestInit = {}) =>
         app.request(path, init, REMOTE_TAILNET_ENV);
-      expect(
-        (
-          await request('/api/knowledge/memory/root', {
-            method: 'POST',
-            headers,
-          })
-        ).status,
-      ).toBe(404);
-      expect(
-        (await knowledgeProvider!.listRoots()).some(
-          (root) => root.adapterId === 'corpus-private-memory',
-        ),
-      ).toBe(false);
       const created = await request('/api/knowledge/memory/root', {
         method: 'POST',
         headers,
