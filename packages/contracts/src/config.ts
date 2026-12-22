@@ -334,6 +334,8 @@ export interface AppConfig {
   checkScriptsEnabled?: boolean;
   /** Runtime-derived, GET only: whether this host can run check scripts. */
   checkScriptsSupported?: boolean;
+  /** Offer a suggested follow-up in chat. Off unless explicitly enabled. */
+  promptSuggestions?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

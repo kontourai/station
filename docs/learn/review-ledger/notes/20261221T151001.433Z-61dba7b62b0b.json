@@ -1,0 +1,23 @@
+{
+  "revision": "52bc5eee950a5e5e0f80921a6b7102db7c6f4f91",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the empty-field condition, keyboard handling and Tab hint in the rendered composer. The shared Keycap preserves the shortcut and the textarea now marks the suggestion state directly. No change to controls, insertion or dismissal.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the empty-field condition, keyboard handling and Tab hint in the rendered composer. The shared Keycap preserves the shortcut and the textarea now marks the suggestion state directly. No change to controls, insertion or dismissal.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the field uses the same absolute positioning only while the follow-up is present. The selector is local to the textarea and the shared keycap owns hint metrics. Existing composer, layout and responsive guidance still applies.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the field uses the same absolute positioning only while the follow-up is present. The selector is local to the textarea and the shared keycap owns hint metrics. Existing composer, layout and responsive guidance still applies.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the field uses the same absolute positioning only while the follow-up is present. The selector is local to the textarea and the shared keycap owns hint metrics. Existing composer, layout and responsive guidance still applies.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified the field uses the same absolute positioning only while the follow-up is present. The selector is local to the textarea and the shared keycap owns hint metrics. Existing composer, layout and responsive guidance still applies.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the field uses the same absolute positioning only while the follow-up is present. The selector is local to the textarea and the shared keycap owns hint metrics. Existing composer, layout and responsive guidance still applies.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the field uses the same absolute positioning only while the follow-up is present. The selector is local to the textarea and the shared keycap owns hint metrics. Existing composer, layout and responsive guidance still applies.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/reference/session-api.md","note":"The observer now uses the shared person-authorship check against the latest own start and requires the same turn ID at sampling and publication. This also rejects delegated senders and stale predictions. The scoped event shape, no-replay behavior and latest-turn guidance are unchanged.","inputs":["src-server/services/orchestration/prompt-suggestions.ts"]}
+  ]
+}

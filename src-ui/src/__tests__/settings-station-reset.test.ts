@@ -207,6 +207,7 @@ describe('buildStationResetPlan', () => {
       // Chat
       'defaultChatFontSize',
       'titleModel',
+      'promptSuggestions',
       // Pairing: restore the Station's default-off LAN publication choice.
       'lanDiscoveryEnabled',
       'trustedConsentOrigin',

@@ -174,6 +174,7 @@ const STATION_SAFETY_KEYS = [
   // Whether Station reads files an agent names on the host into chat
   // storage that every device of the chat can fetch.
   'chatHostImages',
+  'promptSuggestions',
   'chatServerLogApproval',
   // A screen that stays on is one that does not lock itself.
   'keepComputerAwake',

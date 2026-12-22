@@ -263,8 +263,9 @@ test.each([
   { keepComputerAwake: true },
   { keepScreenAwake: true },
   { checkScriptsEnabled: true },
+  { promptSuggestions: true },
 ] satisfies Partial<AppConfig>[])(
-  'only an Owner can change Station tool UI, registry trust, chat log, keep awake and check script settings (%j)',
+  'only an Owner can change protected Station settings (%j)',
   async (patch) => {
     const f = await fixture();
     const member = f.pairPhone();
