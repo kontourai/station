@@ -2,6 +2,7 @@ import {
   markStationHistoryPage,
   pushStationHistoryEntry,
 } from '../contexts/station-history-bridge';
+import { hasChatMessageHash } from '../lib/chat-message-link';
 
 export const DIALOG_HISTORY_KEY = '__stationDialog';
 /** A navigation entry that shares a layer's marker and has its own index. */
@@ -150,6 +151,79 @@ const coveredReaders = new Set<string>();
 export function releaseCoveredReaders() {
   for (const id of coveredReaders) markOrphaned(id);
   coveredReaders.clear();
+}
+
+/** A reader whose chat was closed from its own menu (`closeReaderChat`). */
+interface ClosedReader {
+  id: string;
+  token: string;
+  entryKey?: string;
+  chats: readonly string[];
+  /** A later registration has its id, so the id no longer names its entry. */
+  reused: boolean;
+}
+
+const closedReaders: ClosedReader[] = [];
+
+/**
+ * Call before closing the chat a reader shows, with every id its address may
+ * carry. The reader's entry and the page entry beneath it still name the chat,
+ * and Back to either would open it again.
+ */
+export function closeReaderChat(id: string, chats: readonly string[]) {
+  const reader = entries.find((entry) => entry.id === id && entry.published);
+  if (!reader) return;
+  const { token, entryKey } = reader;
+  closedReaders.push({ id, token, entryKey, chats, reused: false });
+  if (closedReaders.length > MAX_ORPHANED_MARKERS) closedReaders.shift();
+}
+
+/**
+ * Whether the live entry leads back to a chat closed from its own menu. The
+ * page beneath the reader never shows a chat of its own: an ordinary Back
+ * clears its address too. The reader's entry may have moved on to another chat.
+ */
+function leadsToClosedChat(state: Record<string, unknown>, chat: string) {
+  const beneath = stampOf(state, DIALOG_BENEATH_KEY);
+  const marker = markerFromState(state);
+  const key = currentEntryKey();
+  return closedReaders.some(
+    (reader) =>
+      reader.token === beneath ||
+      (reader.chats.includes(chat) &&
+        (key !== undefined && reader.entryKey !== undefined
+          ? reader.entryKey === key
+          : reader.id === marker && !reader.reused)),
+  );
+}
+
+/**
+ * The store calls this before it reads the entry a traversal landed on: a
+ * closed chat's entry loses the chat's address. When that leaves the page the
+ * person is already on (`from`), and there is an entry beneath, it is passed
+ * like any closed layer's entry instead of costing a press that shows nothing.
+ */
+export function dropClosedReaderChat(from: string) {
+  const state = plainState(window.history.state);
+  const url = new URL(window.location.href);
+  const chat = url.searchParams.get('chat');
+  if (!state || !chat || !leadsToClosedChat(state, chat)) return;
+  url.searchParams.delete('chat');
+  if (hasChatMessageHash(url.hash)) url.hash = '';
+  const passed =
+    url.href === from && (positionOfEntry(currentEntryKey()) ?? 0) > 0;
+  try {
+    window.history.replaceState(
+      {
+        ...withoutLayerMarker(state),
+        ...(passed && { [DIALOG_CLOSED_KEY]: true }),
+      },
+      '',
+      url.href,
+    );
+  } catch {
+    // The entry then opens the chat, as it did before it was closed.
+  }
 }
 
 function markOrphaned(id: string) {
@@ -617,6 +691,8 @@ export function registerDialogHistory(
 
   if (!existing) {
     entries.push(entry);
+    for (const reader of closedReaders)
+      if (reader.id === id) reader.reused = true;
     // A push before the asynchronous cleanup Back lands can be traversed
     // away by that Back. Activate the dialog now and publish only after all
     // cleanup-owned traversals finish, preserving registration order.

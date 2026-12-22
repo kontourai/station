@@ -12,6 +12,7 @@ import {
   adoptDialogFragmentEntry,
   DIALOG_HISTORY_KEY,
   DIALOG_INDEXED_KEY,
+  dropClosedReaderChat,
   MOBILE_READER_HISTORY_PREFIX,
   releaseCoveredReaders,
   setCollapsedDialogEntryAdopter,
@@ -591,6 +592,7 @@ class NavigationStore {
 
   private handlePopState = (event: PopStateEvent) => {
     this.departedHistoryIndex = this.historyIndex;
+    if (event.isTrusted) dropClosedReaderChat(this.navigationHref);
     const browserDelta = observeStationHistoryPop(event);
     const targetIndex = historyIndex(event.state);
     if (targetIndex !== undefined && targetIndex !== this.historyIndex)
