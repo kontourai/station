@@ -1,10 +1,9 @@
-import '../../i18n/fonts.css';
 import { Select } from '@kontourai/ui/react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
-import { useLocale } from '../../i18n/LocaleContext';
+import { loadLanguageFonts, useLocale } from '../../i18n/LocaleContext';
 import { isTranslationLanguage } from '../../i18n/language';
 import { SettingsPageRow } from './SettingsPageRow';
 import {
@@ -14,6 +13,8 @@ import {
 } from './settings-catalog';
 
 export function LanguageSetting() {
+  // The picker displays native language names even when English is active.
+  loadLanguageFonts();
   const settings = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
   const locale = useLocale();

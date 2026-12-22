@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { preinit } from 'react-dom';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { enUSCatalog, type MessageKey } from './catalog.en-US';
 import { compareStrings, formatDate, formatNumber } from './formatters';
@@ -146,11 +147,15 @@ async function loadCatalog(language: Language | 'en-XA') {
       : enUSCatalog;
     return { language, catalog } as const;
   }
-  const [{ default: translation }] = await Promise.all([
-    loaders[language](),
-    language === 'es' ? undefined : import('./fonts.css'),
-  ]);
+  if (language === 'ja' || language === 'ar') loadLanguageFonts();
+  const { default: translation } = await loaders[language]();
   return { language, catalog: translation.messages, translation };
+}
+
+// Keep the stylesheet a standalone asset. The browser resolves its public
+// font URLs, and a missing font must not prevent a catalog from loading.
+export function loadLanguageFonts() {
+  preinit(new URL('./fonts.css', import.meta.url).href, { as: 'style' });
 }
 
 function preference() {
