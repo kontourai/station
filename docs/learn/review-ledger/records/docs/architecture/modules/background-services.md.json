@@ -28,7 +28,9 @@
 
     "src-server/services/scheduling/scheduled-project-runs.ts",
 
-    "src-server/services/scheduling/scheduled-conversation-runs.ts"
+    "src-server/services/scheduling/scheduled-conversation-runs.ts",
+
+    "src-server/services/scheduling/monitor-task-supervisor.ts"
   ],
 
   "checks": []
