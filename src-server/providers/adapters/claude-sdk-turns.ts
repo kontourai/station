@@ -396,9 +396,9 @@ export function unreadClaudeSteer(
   const running = ledger?.running;
   if (!ledger?.unreadSteers.size || !running || running.stopRequested)
     return undefined;
-  const uuid = [...ledger.unreadSteers].findLast(
-    (steer) => ledger.steers.get(steer) === running.turnId,
-  );
+  const uuid = [...ledger.unreadSteers]
+    .filter((steer) => ledger.steers.get(steer) === running.turnId)
+    .at(-1);
   return uuid === undefined ? undefined : { uuid, turnId: running.turnId };
 }
 
