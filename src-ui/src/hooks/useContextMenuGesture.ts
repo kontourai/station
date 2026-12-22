@@ -37,9 +37,10 @@ export interface ContextMenuGestureHandlers {
 
 /** Refuses the text selection a platform long-press starts in the item. */
 function refuseSelection(event: Event) {
-  const node = event.target;
-  const target = node instanceof Element ? node : node?.parentElement;
-  if (target && !isTextEntry(target)) event.preventDefault();
+  const { target } = event;
+  if (!(target instanceof Node)) return;
+  const element = target instanceof Element ? target : target.parentElement;
+  if (element && !isTextEntry(element)) event.preventDefault();
 }
 
 /**

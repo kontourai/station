@@ -11,10 +11,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-  ChatWorkspacePreviewContext,
-  DEFAULT_CHAT_WORKSPACE_PREVIEW,
-} from '../../../app-shell/chat-workspace-preview';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { HomeWorkItem } from '../../../views/home/home-view-model';
 import {
   draggedConversationReference,
@@ -28,7 +25,6 @@ const NOW = Date.parse('2026-12-22T10:00:00.000Z');
 const scope = { apiBase: 'http://station.test' };
 const chat: HomeWorkItem = {
   id: 'chat-1',
-  source: 'recent',
   kind: 'chat',
   kindLabel: 'Direct chat',
   title: 'Plan the release',
@@ -59,6 +55,8 @@ afterEach(() => {
   cleanup();
   release();
   endConversationReferenceDrag();
+  deviceSettingsStore.set('experimentalInboxRowActionsEnabled', false);
+  deviceSettingsStore.set('developerToolsEnabled', false);
   vi.useRealTimers();
 });
 
@@ -156,20 +154,19 @@ it.each([
   [
     'task',
     () => {
+      // A Task row holds only with this developer setting on.
+      deviceSettingsStore.set('developerToolsEnabled', true);
+      deviceSettingsStore.set('experimentalInboxRowActionsEnabled', true);
       render(
-        // A Task row holds only with Chat Workspace on.
-        <ChatWorkspacePreviewContext.Provider
-          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: true }}
-        >
-          <InboxTaskRow
-            item={task}
-            now={NOW}
-            facts={undefined}
-            chrome="touch"
-            onActivate={onActivate}
-            onHoldRow={onHoldRow}
-          />
-        </ChatWorkspacePreviewContext.Provider>,
+        <InboxTaskRow
+          item={task}
+          now={NOW}
+          facts={undefined}
+          isSnoozed={false}
+          chrome="touch"
+          onActivate={onActivate}
+          onHoldRow={onHoldRow}
+        />,
       );
       return screen.getByRole('button', { name: /Plan the release/ });
     },
