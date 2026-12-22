@@ -48,6 +48,7 @@ beforeAll(async () => {
     import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
     import {OfflineReadingBoundary} from '${ROOT}/src-ui/src/components/OfflineReadingBoundary';
     import {WebOfflineShell} from '${ROOT}/src-ui/src/components/WebOfflineShell';
+    import {Button} from '${ROOT}/src-ui/src/components/Button';
     import '${ROOT}/src-ui/src/index.css';
     import {OfflineReadingSection} from '${ROOT}/src-ui/src/views/settings/OfflineReadingSection';
     import * as reading from '${ROOT}/src-ui/src/lib/offlineReading';
@@ -55,7 +56,13 @@ beforeAll(async () => {
     window.openWarm=()=>import('./warm-surface');
     import {ConnectionsProvider,useConnections} from '@kontourai/station-connect';
     function Probe(){window.connections=useConnections(); useEffect(()=>{window.fixtureMounted=true},[]); return null;}
-    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}><main><h1>Live app</h1><OfflineReadingSection/></main></QueryClientProvider></OfflineReadingBoundary></>}
+    function App(){return <><WebOfflineShell/><OfflineReadingBoundary><QueryClientProvider client={new QueryClient()}>
+      <main className="app" style={{padding:'var(--k-space-4)'}}>
+        <h1>Live app</h1>
+        <OfflineReadingSection/>
+        <Button style={{marginTop:'auto',alignSelf:'end'}}>Link chat</Button>
+      </main>
+    </QueryClientProvider></OfflineReadingBoundary></>}
     createRoot(document.getElementById('root')).render(<ConnectionsProvider defaultUrl={location.origin}><Probe/><App/></ConnectionsProvider>);
 
   `,
@@ -217,7 +224,8 @@ afterAll(async () => {
 
 test('a real worker update and offline-reading action coexist and reload the new build', async () => {
   const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
+    viewport: { width: 320, height: 740 },
+    hasTouch: true,
   });
   context.setDefaultTimeout(5000);
   try {
@@ -233,13 +241,7 @@ test('a real worker update and offline-reading action coexist and reload the new
       exact: true,
     });
     await reload.waitFor({ state: 'visible' });
-    await context.setOffline(true);
-    const read = page.getByRole('button', {
-      name: 'Read saved copies',
-      exact: true,
-    });
-    await read.waitFor({ state: 'visible' });
-    const reloadHit = await reload.evaluate((button) => {
+    const hitTarget = (button: Element) => {
       const box = button.getBoundingClientRect();
       return button.contains(
         document.elementFromPoint(
@@ -247,8 +249,22 @@ test('a real worker update and offline-reading action coexist and reload the new
           box.y + box.height / 2,
         ),
       );
+    };
+    const link = page.getByRole('button', { name: 'Link chat' });
+    await page.locator('summary').first().press('Tab');
+    expect(await link.evaluate((el) => el.matches(':focus-visible'))).toBe(
+      true,
+    );
+    expect(await link.evaluate(hitTarget)).toBe(true);
+    await context.setOffline(true);
+    const read = page.getByRole('button', {
+      name: 'Read saved copies',
+      exact: true,
     });
-    expect(reloadHit).toBe(true);
+    await read.waitFor({ state: 'visible' });
+    expect(await read.evaluate(hitTarget)).toBe(true);
+    expect(await reload.evaluate(hitTarget)).toBe(true);
+    expect(await link.evaluate(hitTarget)).toBe(true);
     await read.click();
     await page.getByRole('heading', { name: 'Station is offline' }).waitFor();
     // An open workspace is still behind the reader, so returning is primary.
