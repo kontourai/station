@@ -59,6 +59,22 @@ function extractProvidersAddLabel(file: string): string {
   return match[1];
 }
 
+/** Reads the page-header action's label, whichever control renders it. */
+function extractPageActionLabel(file: string): string {
+  const actions = extractBetween(
+    readFileSync(file, 'utf8'),
+    '<PageFrameActions>',
+    '</PageFrameActions>',
+  );
+  const match =
+    actions.match(/triggerText="([^"]+)"/) ??
+    actions.match(/\{mobile \? '[^']+' : '([^']+)'\}/);
+  if (!match) {
+    throw new Error(`no page-header action label found in ${file}`);
+  }
+  return match[1];
+}
+
 /** Reads the label text off ScheduleView's page-header primary `<Button>`. */
 function extractScheduleAddLabel(file: string): string {
   const content = readFileSync(file, 'utf8');
@@ -83,9 +99,11 @@ function extractScheduleAddLabel(file: string): string {
 
 describe('primary page-action label grammar (station#4463 slice 5)', () => {
   test('Agents: "New agent"', () => {
-    expect(extractAddLabel('src-ui/src/views/AgentsView.tsx')).toBe(
-      'New agent',
-    );
+    expect(
+      extractPageActionLabel(
+        'src-ui/src/views/agent-editor/AgentsListPage.tsx',
+      ),
+    ).toBe('New agent');
   });
 
   test('Plugins: "Install plugin"', () => {
@@ -101,7 +119,7 @@ describe('primary page-action label grammar (station#4463 slice 5)', () => {
   });
 
   test('Skills: "New skill"', () => {
-    expect(extractAddLabel('src-ui/src/views/SkillsView.tsx')).toBe(
+    expect(extractPageActionLabel('src-ui/src/views/SkillsView.tsx')).toBe(
       'New skill',
     );
   });
@@ -114,10 +132,12 @@ describe('primary page-action label grammar (station#4463 slice 5)', () => {
 
   test('all five read as "Verb noun" (capitalized first word, lowercase rest)', () => {
     const labels = [
-      extractAddLabel('src-ui/src/views/AgentsView.tsx'),
+      extractPageActionLabel(
+        'src-ui/src/views/agent-editor/AgentsListPage.tsx',
+      ),
       extractAddLabel('src-ui/src/views/PluginManagementView.tsx'),
       extractScheduleAddLabel('src-ui/src/views/ScheduleView.tsx'),
-      extractAddLabel('src-ui/src/views/SkillsView.tsx'),
+      extractPageActionLabel('src-ui/src/views/SkillsView.tsx'),
       extractProvidersAddLabel('src-ui/src/views/CustomizeSectionFrame.tsx'),
     ];
     for (const label of labels) {

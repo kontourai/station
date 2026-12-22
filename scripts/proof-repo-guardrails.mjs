@@ -1739,7 +1739,7 @@ for (const requiredHook of [
 }
 
 const settingsView = readRequiredSource('../src-ui/src/views/SettingsView.tsx');
-if (settingsView.includes('fetch(')) {
+if (hasRawFetchCall(settingsView)) {
   errors.push('SettingsView must not issue raw fetch() calls.');
 }
 if (!settingsView.includes('useConfigProvenanceQuery')) {
