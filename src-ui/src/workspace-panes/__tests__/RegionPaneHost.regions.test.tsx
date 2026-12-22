@@ -651,11 +651,12 @@ test('choosing Agents in an empty Right region places it there and renders it', 
   const list = within(rightShell).getByRole('list', {
     name: 'Add to Right region',
   });
+  // Device graduated with the device developer loop (2026-12-21).
   expect(
     within(list)
       .getAllByRole('button')
       .map((row) => row.querySelector('.region-chooser__title')?.textContent),
-  ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents']);
+  ).toEqual(['Files', 'Changes', 'Terminal', 'Chat', 'Agents', 'Device']);
   expect(
     within(list)
       .getByRole('button', {

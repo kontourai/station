@@ -103,6 +103,12 @@ vi.mock('../hooks/useTTS', () => ({
     cancel: vi.fn(),
   }),
 }));
+// Station Voice graduated, so every composer offers a voice call. The app
+// root provides speech; here, as with useSTT and useTTS above, none is active.
+vi.mock('../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => null,
+  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+}));
 vi.mock('../hooks/orchestration/useActiveChatTranscript', () => ({
   useActiveChatTranscript: () => ({
     enabled: false,

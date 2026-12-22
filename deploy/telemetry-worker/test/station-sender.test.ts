@@ -118,7 +118,6 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
   const worker = fakeReceiver();
   const env = testEnv(worker, { INSTALLATION_ANALYTICS_ENABLED: 'true' });
   const home = makeTempDir('station-cohorts-');
-  let enabled = false;
   const deliveries: string[] = [];
   let loseReceipt = true;
   let wrongReceipt = true;
@@ -135,10 +134,8 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
         structureModel: 'fixture',
         telemetryTier: { kontour: 'lite', operator: 'off' },
       },
-      installationPreview: {
-        select: (branches) =>
-          enabled ? branches.enabled() : branches.disabled(),
-      },
+      // A personal Station offers it; it still needs its own consent.
+      installationAnalytics: true,
       fetch: async (input, init) => {
         const path = new URL(String(input)).pathname;
         const res = await call(env, path, init);
@@ -193,8 +190,6 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
       (await api().request('/installation', { method: 'POST', body: '{}' }))
         .status,
     ).toBe(403);
-    expect((await send('enroll')).status).toBe(404);
-    enabled = true;
     expect((await send('enroll', 'stale')).status).toBe(409);
     await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
     expect((await send('enroll')).status).toBe(200);
@@ -236,17 +231,14 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
       history: [{ day: '2026-12-01', completed: 1 }],
     });
     expect(JSON.stringify(status)).not.toMatch(/secret|eventId|code/);
-    enabled = false;
     await live.flushDaily();
     expect(deliveries).toHaveLength(3);
-    enabled = true;
     vi.setSystemTime('2026-12-03T12:00:00Z');
     await live.flushDaily();
     expect(deliveries).toHaveLength(3);
     await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
     expect((await send('stop')).status).toBe(200);
     expect((await send('enroll')).status).toBe(409);
-    enabled = false;
     expect((await send('erase')).status).toBe(503);
     expect((await (await send('status')).json()).data).toMatchObject({
       enrolled: true,
@@ -254,7 +246,6 @@ test('opt-in survives a lost receipt and restart, stops on withdrawal and erases
     });
     expect((await send('erase')).status).toBe(200);
     expect(worker.rows('SELECT * FROM installation_days')).toHaveLength(0);
-    enabled = true;
     expect((await send('enroll')).status).toBe(200);
     await live.track('engine_turn', { engine: 'codex', outcome: 'completed' });
     const choose = async (kontour: 'off' | 'lite') => {
