@@ -100,7 +100,7 @@ const drag = (row: HTMLElement) =>
   });
 /** Whether the platform may select the row's text. */
 const selectable = (row: HTMLElement) =>
-  getComputedStyle(row.closest('.inbox-row')!).userSelect !== 'none';
+  row.closest<HTMLElement>('.inbox-row')!.style.webkitUserSelect !== 'none';
 
 it("refuses the drag Android starts from a finger's hold, so the hold completes", () => {
   const row = chatRow();

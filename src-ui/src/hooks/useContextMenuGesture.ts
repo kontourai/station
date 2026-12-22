@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import {
-  isTextEntry,
-  wantsNativeContextMenu,
-} from '../lib/native-context-menu';
+import { wantsNativeContextMenu } from '../lib/native-context-menu';
 
 /** The hold that opens an item's menu on touch; `useLongPress`'s number. */
 const HOLD_MS = 500;
@@ -33,19 +30,6 @@ export interface ContextMenuGestureHandlers {
   onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
   onClickCapture: (event: React.MouseEvent<HTMLElement>) => void;
   onDragStartCapture: (event: React.DragEvent<HTMLElement>) => void;
-}
-
-/**
- * Makes the item's text unselectable until the returned call. iOS and Android
- * otherwise select the text under a hold and show their Copy menu over the
- * item's own; iOS does so without a `selectstart` that could be refused.
- */
-function holdSelection(item: HTMLElement): () => void {
-  const names = ['user-select', '-webkit-user-select'];
-  for (const name of names) item.style.setProperty(name, 'none');
-  return () => {
-    for (const name of names) item.style.removeProperty(name);
-  };
 }
 
 /**
@@ -109,8 +93,12 @@ export function useContextMenuGesture({
   /** A finger is down on the item (for `touchHold: false`). */
   const touchDown = useRef(false);
   const suppressUntil = useRef(0);
-  /** Lets text on the item be selected again once the finger lifts. */
-  const allowSelection = useRef<(() => void) | null>(null);
+  /**
+   * The item under a finger, its text unselectable until the finger lifts. iOS
+   * and Android otherwise select the text under a hold and show their Copy menu
+   * over the item's own; iOS raises no `selectstart` that could be refused.
+   */
+  const held = useRef<HTMLElement | null>(null);
 
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -118,26 +106,15 @@ export function useContextMenuGesture({
     origin.current = null;
   }, []);
 
-  const freeSelection = useCallback(() => {
-    allowSelection.current?.();
-    allowSelection.current = null;
-  }, []);
-
-  useEffect(
-    () => () => {
-      cancel();
-      freeSelection();
-    },
-    [cancel, freeSelection],
-  );
+  useEffect(() => cancel, [cancel]);
 
   const end = useCallback(() => {
     cancel();
-    freeSelection();
+    held.current?.style.removeProperty('-webkit-user-select');
     if (holding.current) suppressUntil.current = Date.now() + SUPPRESS_CLICK_MS;
     holding.current = false;
     touchDown.current = false;
-  }, [cancel, freeSelection]);
+  }, [cancel]);
 
   return {
     onContextMenu: (event) => {
@@ -185,15 +162,16 @@ export function useContextMenuGesture({
       suppressUntil.current = 0;
       if (!inItem(event)) return;
       holding.current = false;
-      freeSelection();
       touchDown.current = event.pointerType === 'touch';
       if (!enabled || !touchHold) return;
       if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
       if (event.button !== 0) return;
       cancel();
       const item = event.currentTarget;
-      if (touchDown.current && !isTextEntry(event.target as Element))
-        allowSelection.current = holdSelection(item);
+      if (touchDown.current && !wantsNativeContextMenu(event)) {
+        held.current = item;
+        item.style.webkitUserSelect = 'none';
+      }
       const point = { x: event.clientX, y: event.clientY };
       origin.current = point;
       timer.current = setTimeout(() => {
@@ -224,7 +202,7 @@ export function useContextMenuGesture({
     // the menu's; a mouse on the same device still drags. Captured, so the
     // item's own drag never begins.
     onDragStartCapture: (event) => {
-      if (!touchHold || !touchDown.current || !inItem(event)) return;
+      if (!touchHold || !touchDown.current) return;
       event.preventDefault();
       event.stopPropagation();
     },

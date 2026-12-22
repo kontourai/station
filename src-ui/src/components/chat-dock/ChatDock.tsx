@@ -50,7 +50,6 @@ import {
 } from '../conversation-stats/ContextPercentage';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import {
-  closeReaderChat,
   DIALOG_HISTORY_KEY,
   MOBILE_READER_HISTORY_PREFIX,
   registerDialogHistory,
@@ -5470,7 +5469,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'settings' as const,
             label: 'Close chat',
             onSelect: () => {
-              closeReaderChat(
+              navigationStore.closeReaderChat(
                 mobileReaderHistoryId,
                 [
                   activeChat,

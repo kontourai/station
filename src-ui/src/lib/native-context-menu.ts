@@ -18,11 +18,6 @@ const NATIVE_MENU_TARGETS = [
   '[contenteditable]:not([contenteditable="false"])',
 ].join(', ');
 
-/** A target whose own menu and text selection belong to the platform. */
-export function isTextEntry(target: Element): boolean {
-  return target.closest(NATIVE_MENU_TARGETS) !== null;
-}
-
 /**
  * Whether a `contextmenu` belongs to the platform rather than to Station.
  *
@@ -52,7 +47,7 @@ export function wantsNativeContextMenu(event: {
   if (event.shiftKey && event.button === 2) return true;
   const target = event.target;
   if (!(target instanceof Element)) return false;
-  if (isTextEntry(target)) return true;
+  if (target.closest(NATIVE_MENU_TARGETS)) return true;
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed) return false;
   // The keyboard's menu key has no pointer (engines report 0, 0): it acts on

@@ -153,74 +153,64 @@ export function releaseCoveredReaders() {
   coveredReaders.clear();
 }
 
-/** A reader whose chat was closed from its own menu (`closeReaderChat`). */
-interface ClosedReader {
-  id: string;
+/**
+ * Readers whose chat was closed from its own menu: the registration, the
+ * browser's key for its entry (its id where there is no key), and every id the
+ * chat's address may carry.
+ */
+const closedReaders: {
   token: string;
-  entryKey?: string;
+  entry: string;
   chats: readonly string[];
-  /** A later registration has its id, so the id no longer names its entry. */
-  reused: boolean;
-}
-
-const closedReaders: ClosedReader[] = [];
+}[] = [];
 
 /**
- * Call before closing the chat a reader shows, with every id its address may
- * carry. The reader's entry and the page entry beneath it still name the chat,
- * and Back to either would open it again.
+ * Call before closing the chat a reader shows. The reader's entry and the page
+ * entry beneath it still name the chat, and Back to either would open it again.
  */
 export function closeReaderChat(id: string, chats: readonly string[]) {
-  const reader = entries.find((entry) => entry.id === id && entry.published);
+  const reader = entries.find((entry) => entry.id === id);
   if (!reader) return;
-  const { token, entryKey } = reader;
-  closedReaders.push({ id, token, entryKey, chats, reused: false });
+  closedReaders.push({
+    token: reader.token,
+    entry: reader.entryKey ?? id,
+    chats,
+  });
   if (closedReaders.length > MAX_ORPHANED_MARKERS) closedReaders.shift();
 }
 
 /**
- * Whether the live entry leads back to a chat closed from its own menu. The
- * page beneath the reader never shows a chat of its own: an ordinary Back
- * clears its address too. The reader's entry may have moved on to another chat.
- */
-function leadsToClosedChat(state: Record<string, unknown>, chat: string) {
-  const beneath = stampOf(state, DIALOG_BENEATH_KEY);
-  const marker = markerFromState(state);
-  const key = currentEntryKey();
-  return closedReaders.some(
-    (reader) =>
-      reader.token === beneath ||
-      (reader.chats.includes(chat) &&
-        (key !== undefined && reader.entryKey !== undefined
-          ? reader.entryKey === key
-          : reader.id === marker && !reader.reused)),
-  );
-}
-
-/**
- * The store calls this before it reads the entry a traversal landed on: a
- * closed chat's entry loses the chat's address. When that leaves the page the
- * person is already on (`from`), and there is an entry beneath, it is passed
- * like any closed layer's entry instead of costing a press that shows nothing.
+ * The store calls this before it reads the entry a traversal landed on: an
+ * entry that leads back to a closed chat loses the chat's address. The page
+ * beneath a reader never shows a chat of its own (an ordinary Back clears it
+ * too); the reader's entry may have moved on to another chat. When that leaves
+ * the page the person is already on (`from`), and there is an entry beneath,
+ * it is passed like any closed layer's instead of costing a press that shows
+ * nothing.
  */
 export function dropClosedReaderChat(from: string) {
   const state = plainState(window.history.state);
   const url = new URL(window.location.href);
   const chat = url.searchParams.get('chat');
-  if (!state || !chat || !leadsToClosedChat(state, chat)) return;
+  const key = currentEntryKey();
+  if (
+    !state ||
+    !chat ||
+    !closedReaders.some(
+      (reader) =>
+        reader.token === state[DIALOG_BENEATH_KEY] ||
+        (reader.entry === (key ?? state[DIALOG_HISTORY_KEY]) &&
+          reader.chats.includes(chat)),
+    )
+  )
+    return;
   url.searchParams.delete('chat');
   if (hasChatMessageHash(url.hash)) url.hash = '';
-  const passed =
-    url.href === from && (positionOfEntry(currentEntryKey()) ?? 0) > 0;
+  const kept = withoutLayerMarker(state);
+  if (url.href === from && (positionOfEntry(key) ?? 0) > 0)
+    kept[DIALOG_CLOSED_KEY] = true;
   try {
-    window.history.replaceState(
-      {
-        ...withoutLayerMarker(state),
-        ...(passed && { [DIALOG_CLOSED_KEY]: true }),
-      },
-      '',
-      url.href,
-    );
+    window.history.replaceState(kept, '', url.href);
   } catch {
     // The entry then opens the chat, as it did before it was closed.
   }
@@ -691,8 +681,9 @@ export function registerDialogHistory(
 
   if (!existing) {
     entries.push(entry);
+    // Without a browser key, the id now names this registration's entry.
     for (const reader of closedReaders)
-      if (reader.id === id) reader.reused = true;
+      if (reader.entry === id) reader.entry = '';
     // A push before the asynchronous cleanup Back lands can be traversed
     // away by that Back. Activate the dialog now and publish only after all
     // cleanup-owned traversals finish, preserving registration order.

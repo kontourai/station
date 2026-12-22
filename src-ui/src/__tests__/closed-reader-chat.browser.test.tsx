@@ -11,7 +11,7 @@ const fixture = `
 import React, {useLayoutEffect, useState, useSyncExternalStore} from 'react';
 import {createRoot} from 'react-dom/client';
 import {ResponsiveDialogSurface} from './src-ui/src/components/ResponsiveDialogSurface';
-import {closeReaderChat, registerDialogHistory} from './src-ui/src/components/dialog-history';
+import {registerDialogHistory} from './src-ui/src/components/dialog-history';
 import {navigationStore} from './src-ui/src/contexts/navigation-store';
 const probe = window.probe = {shown: []};
 probe.open = (chat, intent) => navigationStore.setActiveChat(chat, intent);
@@ -31,7 +31,7 @@ function App() {
   useLayoutEffect(() => {probe.shown.push(chat ?? 'list')}, [chat]);
   const close = () => {
     setMenu(false);
-    closeReaderChat(READER, [chat]);
+    navigationStore.closeReaderChat(READER, [chat]);
     navigationStore.setActiveChat(next, 'replace');
   };
   return <>
@@ -153,4 +153,58 @@ test('Back from a chat that covers a closed one returns to the list, not to the 
     await settled(page);
     expect(await probe(page, 'shown')).toEqual([]);
   });
+});
+
+/** Safari before 26.2 cannot say where entries sit. */
+const withoutPositions = (page: Page) =>
+  page.evaluate(() =>
+    Object.defineProperty(window, 'navigation', { value: undefined }),
+  );
+
+test('without entry positions, Back never shows the closed chat', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  page.setDefaultTimeout(5000);
+  try {
+    await withoutPositions(page);
+    await page.getByRole('button', { name: 'Open A' }).click();
+    await heading(page, 'A');
+    await closeFromMenu(page);
+    await heading(page, 'Chats');
+    await settled(page);
+    await probe(page, 'shown.splice(0)');
+    // A press may show nothing new here.
+    for (let press = 0; press < 2; press++) {
+      await go(page, -1);
+      await settled(page);
+    }
+    await at(page, '/projects');
+    expect(await probe(page, 'shown')).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('without entry positions, Back from a menu keeps a chat that was closed and opened again', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  page.setDefaultTimeout(5000);
+  try {
+    await withoutPositions(page);
+    await page.getByRole('button', { name: 'Open A' }).click();
+    await heading(page, 'A');
+    await closeFromMenu(page);
+    await heading(page, 'Chats');
+    await settled(page);
+    await page.getByRole('button', { name: 'Open A' }).click();
+    await heading(page, 'A');
+    await page.getByRole('button', { name: 'Chat actions' }).click();
+    await go(page, -1);
+    await settled(page);
+    await heading(page, 'A');
+    await go(page, -1);
+    await heading(page, 'Chats');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
 });
