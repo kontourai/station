@@ -558,7 +558,7 @@ test.describe('Review confirmation at large text', () => {
   ] as const) {
     test(`keeps the full revision readable and cancels without a write at ${width}`, async ({
       page,
-    }, info) => {
+    }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
       const fixture = await mount(page, 'github');
       await page.evaluate((mode) => {
@@ -570,7 +570,7 @@ test.describe('Review confirmation at large text', () => {
         review.getByRole('heading', { name: 'Handle an empty selection' }),
       ).toBeVisible();
       await page.screenshot({
-        path: info.outputPath(`large-review-${width}.png`),
+        path: testInfo.outputPath(`large-review-${width}.png`),
       });
       expect(
         await review.evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -594,7 +594,7 @@ test.describe('Review confirmation at large text', () => {
         dialog.getByRole('button', { name: 'Cancel' }),
       ).toBeFocused();
       await page.screenshot({
-        path: info.outputPath(`large-confirm-${width}.png`),
+        path: testInfo.outputPath(`large-confirm-${width}.png`),
         animations: 'disabled',
       });
       expect(
