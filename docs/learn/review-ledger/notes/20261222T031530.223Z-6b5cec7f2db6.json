@@ -1,0 +1,15 @@
+{
+  "revision": "70b465178574fd7b053ed9ff80985f41c5925c00",
+
+  "notes": [
+    {"path":"README.md","note":"One sentence: the audit log also records refused destructive commands and approved Claude workspace rules with the preview off. Checked against both writers. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"One sentence: the audit log also records refused destructive commands and approved Claude workspace rules with the preview off. Checked against both writers. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"One sentence: the audit log also records refused destructive commands and approved Claude workspace rules with the preview off. Checked against both writers. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One sentence: the audit log also records refused destructive commands and approved Claude workspace rules with the preview off. Checked against both writers. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"One sentence: the audit log also records refused destructive commands and approved Claude workspace rules with the preview off. Checked against both writers. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/cli.md"]}
+  ]
+}
