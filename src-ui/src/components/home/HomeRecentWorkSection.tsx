@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -45,9 +46,18 @@ const loadHomeRepeatedTasks = () =>
     default: module.HomeRepeatedTasks,
   }));
 
-const SETTLED_PAGE_SIZE = 5;
+const SETTLED_PAGE_SIZE = 3;
 /** Rows a live or finished lane shows before "Show more". */
 const LANE_PREVIEW_ROWS = 3;
+
+/** Shows a lane's other rows, and moves focus off the button that leaves. */
+function revealRows(button: HTMLElement, show: (all: boolean) => void) {
+  const list = button.previousElementSibling;
+  flushSync(() => show(true));
+  list?.children[LANE_PREVIEW_ROWS]
+    ?.querySelector<HTMLElement>('button, a')
+    ?.focus();
+}
 
 /** One heading per live lane (`workStatus`) — the pulse counts reveal them. */
 const LIVE_LANES: readonly {
@@ -239,7 +249,7 @@ export function HomeNeedsYou({
   const ref = useRef<HTMLDivElement>(null);
   useRowFocusPreservation(ref, '.chat-dock-inbox__item');
   return (
-    <div ref={ref} tabIndex={-1}>
+    <div ref={ref} tabIndex={-1} className="home-dash__needs">
       <HomeLiveLane
         lane={{ ...LIVE_LANES[0], label }}
         controller={controller}
@@ -691,6 +701,8 @@ function HomeLiveLane({
       agents,
       onOpen,
       onSnooze: (task, wakeAt) => controller.lanes.snooze(task.id, wakeAt),
+      // Idle work reads as one line; what is moving or waiting keeps its card.
+      size: lane.id === 'idle' ? 'slim' : 'card',
       headline,
       context,
     });
@@ -703,11 +715,11 @@ function HomeLiveLane({
         ?.some((member) => workStatus(member, context.now).lane === 'needsYou'),
     ),
   );
-  // What needs the person is never behind a press.
-  const visible =
-    showAll || lane.id === 'needsYou'
-      ? folds
-      : folds.slice(0, LANE_PREVIEW_ROWS);
+  const visible = showAll ? folds : folds.slice(0, LANE_PREVIEW_ROWS);
+  const count =
+    lane.id === 'needsYou'
+      ? workAttentionCount(items, context.now, controller.lanes.childrenById)
+      : items.length;
   return (
     <section aria-labelledby={lane.headingId}>
       {/* `tabIndex={-1}`: the lane's count reveals this lane, and a reveal
@@ -719,15 +731,7 @@ function HomeLiveLane({
           // The work listed here (Tasks and chats, with their folded
           // members) that waits on the person. Not the bell's number: that
           // is the Notifications list's pending items (`pendingCount`).
-          count={
-            lane.id === 'needsYou'
-              ? workAttentionCount(
-                  items,
-                  context.now,
-                  controller.lanes.childrenById,
-                )
-              : items.length
-          }
+          count={count}
         />
       </h3>
       <ul className="home-view__task-list">
@@ -781,9 +785,11 @@ function HomeLiveLane({
         <button
           type="button"
           className="home-view__show-more"
-          onClick={() => setShowAll(true)}
+          onClick={(event) => revealRows(event.currentTarget, setShowAll)}
         >
-          Show {folds.length - visible.length} more
+          {lane.id === 'needsYou'
+            ? `Show all ${count}`
+            : `Show ${folds.length - visible.length} more`}
         </button>
       )}
     </section>
@@ -826,6 +832,7 @@ function HomeRecentlyFinishedLane({
             isWoken: false,
             agents,
             onOpen,
+            size: 'slim',
             context,
           }),
         )}
@@ -834,7 +841,7 @@ function HomeRecentlyFinishedLane({
         <button
           type="button"
           className="home-view__show-more"
-          onClick={() => setShowAll(true)}
+          onClick={(event) => revealRows(event.currentTarget, setShowAll)}
         >
           Show {recentlyFinished.length - visible.length} more
         </button>

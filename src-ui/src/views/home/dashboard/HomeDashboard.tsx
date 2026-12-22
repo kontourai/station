@@ -13,7 +13,7 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { Button } from '../../../components/Button';
 import { HomeNeedsYou } from '../../../components/home/HomeRecentWorkSection';
 import { InlineLink } from '../../../components/InlineLink';
@@ -65,7 +65,7 @@ import {
 import './HomeDashboard.css';
 
 const PERIOD = `Last ${DASHBOARD_DAYS} days`;
-const CHART_ROWS = 5;
+const CHART_ROWS = 4;
 /** Home stays open for hours; its figures need not follow every turn. */
 const USAGE_READ = {
   staleTime: 60_000,
@@ -149,25 +149,54 @@ export interface HomeDashboardProps {
   continueId?: string;
   model: ReturnType<typeof useHomeViewModel>;
   resolveProjectOpen: (row: HeatRow) => (() => void) | null;
+  /** Whether every chart is drawn as its table. */
+  tables: boolean;
+  onTables: (tables: boolean) => void;
 }
 
 /**
  * Home's figures and charts: what needs the person, what is running, and what
  * the last two weeks used. Loaded after the first view with its own reads, so
  * a cold Home never waits on it.
+ *
+ * It mounts in two parts with Continue, which Home draws at once, between
+ * them: `lead` is the figures, what needs the person and the tokens chart;
+ * `rest` is the other charts. Home's board (`.home-view__board`) places them.
  */
 export function HomeDashboard({
+  part,
+  ...props
+}: HomeDashboardProps & { part: 'lead' | 'rest' }) {
+  if (part === 'lead') return <HomeDashboardLead {...props} />;
+  const { lanes, model, resolveProjectOpen, tables } = props;
+  return (
+    <div className="home-dash">
+      <div className="home-dash__stack">
+        <TasksCard projects={model.projects} tables={tables} />
+        <AutomationsCard tables={tables} />
+      </div>
+      <ActivityCard
+        lanes={lanes}
+        onOpen={model.continueWork}
+        resolveProjectOpen={resolveProjectOpen}
+        tables={tables}
+      />
+    </div>
+  );
+}
+
+function HomeDashboardLead({
   lanes,
   listedLanes,
   continueId,
   model,
-  resolveProjectOpen,
+  tables,
+  onTables,
 }: HomeDashboardProps) {
   const { usage, split } = useDashboardUsage();
   const usageFailure = useRetainedReadFailure(usage, { held: true });
   const online = useOnline();
   const showEstimates = useShowEstimatedCosts();
-  const [tables, setTables] = useState(false);
   const totals = useMemo(
     () => usageTotals(usage.data?.rows ?? []),
     [usage.data],
@@ -210,59 +239,61 @@ export function HomeDashboard({
 
   return (
     <section className="home-dash" aria-labelledby="home-dash-heading">
-      <div className="home-view__section-heading">
-        <h2 id="home-dash-heading">At a glance</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={tables}
-          onClick={() => setTables(!tables)}
-        >
-          {tables ? 'Show charts' : 'Show tables'}
-        </Button>
+      <div className="home-dash__top">
+        <div className="home-view__section-heading">
+          <h2 id="home-dash-heading">At a glance</h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={tables}
+            onClick={() => onTables(!tables)}
+          >
+            {tables ? 'Show charts' : 'Show tables'}
+          </Button>
+        </div>
+        <ul className="home-dash__figures">
+          <Figure
+            label={WORK_STATUS_WORDS.needsYou}
+            value={needsYou.toLocaleString()}
+            detail={nowDetail}
+            attention={needsYou > 0}
+            onOpen={
+              needsYou > 0
+                ? () =>
+                    jump(listedLanes.needsYou.length, 'home-needs-you-heading')
+                : undefined
+            }
+          />
+          <Figure
+            label={WORK_STATUS_WORDS.working}
+            value={lanes.running.length.toLocaleString()}
+            detail={nowDetail}
+            onOpen={
+              lanes.running.length > 0
+                ? () => jump(listedLanes.running.length, 'home-running-heading')
+                : undefined
+            }
+          />
+          <Figure
+            label="Tokens"
+            value={usageValue(
+              totals.tokens === undefined
+                ? undefined
+                : formatTokenCount(totals.tokens),
+            )}
+            detail={PERIOD}
+            note={note}
+            to="/usage"
+          />
+          <Figure
+            label="Reported cost"
+            value={usageValue(reported)}
+            detail={PERIOD}
+            note={estimated}
+            to="/usage"
+          />
+        </ul>
       </div>
-      <ul className="home-dash__figures">
-        <Figure
-          label={WORK_STATUS_WORDS.needsYou}
-          value={needsYou.toLocaleString()}
-          detail={nowDetail}
-          attention={needsYou > 0}
-          onOpen={
-            needsYou > 0
-              ? () =>
-                  jump(listedLanes.needsYou.length, 'home-needs-you-heading')
-              : undefined
-          }
-        />
-        <Figure
-          label={WORK_STATUS_WORDS.working}
-          value={lanes.running.length.toLocaleString()}
-          detail={nowDetail}
-          onOpen={
-            lanes.running.length > 0
-              ? () => jump(listedLanes.running.length, 'home-running-heading')
-              : undefined
-          }
-        />
-        <Figure
-          label="Tokens"
-          value={usageValue(
-            totals.tokens === undefined
-              ? undefined
-              : formatTokenCount(totals.tokens),
-          )}
-          detail={PERIOD}
-          note={note}
-          to="/usage"
-        />
-        <Figure
-          label="Reported cost"
-          value={usageValue(reported)}
-          detail={PERIOD}
-          note={estimated}
-          to="/usage"
-        />
-      </ul>
       {listedLanes.needsYou.length > 0 && (
         <HomeNeedsYou
           lanes={listedLanes}
@@ -276,44 +307,35 @@ export function HomeDashboard({
           onOpen={model.continueWork}
         />
       )}
-      <div className="home-dash__charts">
-        <ChartCard
-          title="Tokens by engine"
-          period={`${PERIOD}, by UTC day`}
-          to="/usage"
-          linkLabel="Usage"
-          busy={usagePending}
-          tall
-        >
-          {!online && <HeldReadNote since={usage.dataUpdatedAt} />}
-          {usageFailure && !usage.data && online ? (
-            <ReadFailure
-              thing="usage"
-              failure={usageFailure}
-              onRetry={() => void usage.refetch()}
-            />
-          ) : usage.data ? (
-            <TokensChart
-              usage={usage.data}
-              split={split.data}
-              splitFailed={split.isError}
-              stale={online && usageFailure !== null}
-              note={note}
-              tables={tables}
-            />
-          ) : (
-            online && <SkeletonBlock count={1} label="Loading tokens" />
-          )}
-        </ChartCard>
-        <TasksCard projects={model.projects} tables={tables} />
-        <AutomationsCard tables={tables} />
-        <ActivityCard
-          lanes={lanes}
-          onOpen={model.continueWork}
-          resolveProjectOpen={resolveProjectOpen}
-          tables={tables}
-        />
-      </div>
+      <ChartCard
+        title="Tokens by engine"
+        period={`${PERIOD}, by UTC day`}
+        to="/usage"
+        linkLabel="Usage"
+        busy={usagePending}
+        lead
+        tall={usagePending || (Boolean(usage.data) && !tables)}
+      >
+        {!online && <HeldReadNote since={usage.dataUpdatedAt} />}
+        {usageFailure && !usage.data && online ? (
+          <ReadFailure
+            thing="usage"
+            failure={usageFailure}
+            onRetry={() => void usage.refetch()}
+          />
+        ) : usage.data ? (
+          <TokensChart
+            usage={usage.data}
+            split={split.data}
+            splitFailed={split.isError}
+            stale={online && usageFailure !== null}
+            note={note}
+            tables={tables}
+          />
+        ) : (
+          online && <SkeletonBlock count={1} label="Loading tokens" />
+        )}
+      </ChartCard>
     </section>
   );
 }
@@ -347,13 +369,15 @@ function Figure({
       >
         {value ?? <span className="sr-only">Loading</span>}
       </strong>{' '}
-      <span className="home-dash__figure-detail">{detail}</span>
-      {note && (
-        <>
-          {' '}
-          <span className="home-dash__figure-detail">{note}</span>
-        </>
-      )}
+      <span className="home-dash__figure-detail">
+        {detail}
+        {note && (
+          <>
+            <span className="home-dash__figure-dot"> · </span>
+            <span className="home-dash__figure-note">{note}</span>
+          </>
+        )}
+      </span>
     </>
   );
   return (
@@ -379,8 +403,8 @@ function ChartCard({
   to,
   linkLabel,
   busy,
+  lead,
   tall,
-  short,
   children,
 }: {
   title: string;
@@ -388,10 +412,10 @@ function ChartCard({
   to?: string;
   linkLabel?: string;
   busy?: boolean;
+  /** The chart beside the figures (`HomeView.css` places it). */
+  lead?: boolean;
   /** Holds the height of a chart over days while its read is on its way. */
   tall?: boolean;
-  /** One line of words: not stretched to the height of the chart beside it. */
-  short?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -399,8 +423,8 @@ function ChartCard({
       className="home-dash__card"
       aria-label={title}
       aria-busy={busy || undefined}
+      data-lead={lead || undefined}
       data-tall={tall || undefined}
-      data-short={short || undefined}
     >
       <div className="home-dash__card-heading">
         <h3>{title}</h3>
@@ -686,7 +710,6 @@ function AutomationsCard({ tables }: { tables: boolean }) {
       to="/automations"
       linkLabel="Automations"
       busy={!jobs.data && !failure && online}
-      short={run.length === 0}
     >
       {!online && <HeldReadNote since={jobs.dataUpdatedAt} />}
       {failure && !jobs.data && online ? (

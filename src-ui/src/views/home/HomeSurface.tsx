@@ -1,4 +1,4 @@
-import { type CSSProperties, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -49,6 +49,8 @@ const loadHomeDashboard = () =>
     default: module.HomeDashboard,
   }));
 const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
+/** Work items past which Home's action cards leave the page. */
+const PLENTY_OF_WORK = 6;
 /** How long Home waits to learn whether this is a first run. */
 const FIRST_RUN_ANSWER_WAIT_MS = 3_000;
 
@@ -124,6 +126,7 @@ export function HomeSurface({
   // moment later. Only the first answer is waited for, and not for long: once
   // a Home has shown it stays, so a composer is never taken away.
   const [homeShown, setHomeShown] = useState(false);
+  const [tables, setTables] = useState(false);
   const firstAnswer = useDegradedQueryState({
     isPending: !homeShown && awaitingFirstRun,
     timeoutMs: FIRST_RUN_ANSWER_WAIT_MS,
@@ -260,27 +263,39 @@ export function HomeSurface({
       />
     </AfterFirstView>
   );
-  // The figures count every item; what needs the person is listed under them,
-  // so Recent work leaves that lane out.
-  const dashboard = (
-    <div
-      className="home-view__dash"
-      style={{ '--needs': listedLanes.needsYou.length } as CSSProperties}
-    >
-      <AfterFirstView>
-        <LazyBoundary
-          load={loadHomeDashboard}
-          pending={null}
-          surface={{ id: 'home-dashboard', label: 'your figures' }}
-          componentProps={{
-            lanes,
-            listedLanes,
-            continueId: continueCard ? CONTINUE_SECTION_ID : undefined,
-            model,
-            resolveProjectOpen: openProject,
-          }}
-        />
-      </AfterFirstView>
+  // The figures count every item; what needs the person is listed beside them,
+  // so Recent work leaves that lane out. Continue is drawn at once, between
+  // the two parts that load after the first view.
+  const dashboard = (part: 'lead' | 'rest') => (
+    <AfterFirstView>
+      <LazyBoundary
+        load={loadHomeDashboard}
+        shareAcrossMounts
+        pending={null}
+        surface={{ id: `home-dashboard-${part}`, label: 'your figures' }}
+        componentProps={{
+          part,
+          lanes,
+          listedLanes,
+          continueId: continueCard ? CONTINUE_SECTION_ID : undefined,
+          model,
+          resolveProjectOpen: openProject,
+          tables,
+          onTables: setTables,
+        }}
+      />
+    </AfterFirstView>
+  );
+  const board = (
+    <div className="home-view__dash">
+      <div
+        className="home-view__board"
+        data-calm={listedLanes.needsYou.length === 0 || undefined}
+      >
+        {dashboard('lead')}
+        {continueCard}
+        {dashboard('rest')}
+      </div>
     </div>
   );
 
@@ -330,10 +345,14 @@ export function HomeSurface({
       {hasWork ? (
         <>
           {card}
-          {continueCard}
-          {dashboard}
+          {board}
           {recentWork}
-          {actions}
+          {/* The cards are ways in for a Station with little on it. With
+              plenty of work, the sidebar's Projects, its New Project and
+              Customize already hold everything they open. */}
+          {(model.workItems.length < PLENTY_OF_WORK ||
+            model.projects.length === 0) &&
+            actions}
           <HomeCoordinatorCard />
         </>
       ) : (

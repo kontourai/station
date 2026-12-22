@@ -617,6 +617,36 @@ describe('HomeSurface composition', () => {
     ).toHaveLength(1);
   });
 
+  test('Needs you lists three and says how many more; the rest open in place', async () => {
+    await renderHome({
+      workItems: [1, 2, 3, 4, 5].map((n) =>
+        item(`n${n}`, `Decision ${n}`, 'Station', n, 'Needs attention'),
+      ),
+    });
+    expect(screen.getByRole('heading', { name: 'Needs you · 5' })).toBeTruthy();
+    expect(screen.queryByText('Decision 4')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 5' }));
+    const fourth = screen.getByText('Decision 4');
+    expect(screen.getByText('Decision 5')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show all 5' })).toBeNull();
+    // The pressed button is gone, so focus lands on the first row it opened.
+    expect(fourth.closest('li')?.contains(document.activeElement)).toBe(true);
+  });
+
+  test.each([
+    [5, true],
+    [6, false],
+  ])('with %i work items, the action cards show: %s', async (count, shown) => {
+    await renderHome({
+      workItems: Array.from({ length: count }, (_, n) =>
+        item(`w${n}`, `Work ${n}`, 'Station', n + 1, 'Ready'),
+      ),
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Work actions' }) !== null,
+    ).toBe(shown);
+  });
+
   test('keeps unattributed activity visible without calling its groups projects', async () => {
     await renderHome({
       workItems: [

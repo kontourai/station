@@ -1511,7 +1511,7 @@ button:hover:where(:not(:disabled)) {
 
 .home-route-skeleton__start {
   display: grid;
-  grid-template-rows: 146px 126px 44px;
+  grid-template-rows: 52px 126px 28px;
   row-gap: var(--k-space-3);
   align-items: center;
   justify-items: center;
@@ -5474,7 +5474,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .home-route-skeleton__start {
-    grid-template-rows: 98px 178px 44px;
+    grid-template-rows: 82px 126px 68px;
   }
 
   /* Where a header stacks, an action's outcome chip takes its own line under

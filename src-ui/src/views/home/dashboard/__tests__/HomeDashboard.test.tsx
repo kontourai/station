@@ -5,6 +5,7 @@ import type {
 } from '@kontourai/station-contracts/usage-rollup';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const reads = vi.hoisted(() => ({
@@ -153,25 +154,36 @@ function mount(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  // Home mounts the two parts around Continue and owns the table switch.
+  const Board = () => {
+    const [tables, setTables] = useState(false);
+    const props: HomeDashboardProps = {
+      lanes: { ...noLanes, ...lanes },
+      listedLanes: { ...noLanes, ...listed },
+      continueId: 'continue',
+      model: {
+        projects: [{ slug: 'web', name: 'Web' }],
+        agents: [],
+        remoteUnavailable: [],
+        remoteAuthenticationRequired: [],
+        continueWork: vi.fn(),
+        ...model,
+      } as never,
+      resolveProjectOpen: () => null,
+      tables,
+      onTables: setTables,
+    };
+    return (
+      <>
+        <HomeDashboard part="lead" {...props} />
+        <section id="continue" tabIndex={-1} aria-label="Continue" />
+        <HomeDashboard part="rest" {...props} />
+      </>
+    );
+  };
   return render(
     <QueryClientProvider client={client}>
-      <section id="continue" tabIndex={-1} aria-label="Continue" />
-      <HomeDashboard
-        lanes={{ ...noLanes, ...lanes }}
-        listedLanes={{ ...noLanes, ...listed }}
-        continueId="continue"
-        model={
-          {
-            projects: [{ slug: 'web', name: 'Web' }],
-            agents: [],
-            remoteUnavailable: [],
-            remoteAuthenticationRequired: [],
-            continueWork: vi.fn(),
-            ...model,
-          } as never
-        }
-        resolveProjectOpen={() => null}
-      />
+      <Board />
     </QueryClientProvider>,
   );
 }
@@ -195,7 +207,7 @@ describe('Home’s figures', () => {
   test('state their period, keep currencies and estimates apart, and open Usage', async () => {
     mount();
     const cost = await screen.findByRole('link', {
-      name: /^Reported cost \$4\.50 · €2\.00 Last 14 days \$9\.25 est\.$/,
+      name: /^Reported cost \$4\.50 · €2\.00 Last 14 days · \$9\.25 est\.$/,
     });
     expect(
       screen.getByRole('link', { name: /^Tokens 5\.2k Last 14 days$/ }),
@@ -251,7 +263,7 @@ describe('Home’s figures', () => {
     mount();
     expect(
       await screen.findByRole('link', {
-        name: /^Tokens 5\.2k Last 14 days 41 of 52 turns reported usage$/,
+        name: /^Tokens 5\.2k Last 14 days · 41 of 52 turns reported usage$/,
       }),
     ).toBeTruthy();
   });

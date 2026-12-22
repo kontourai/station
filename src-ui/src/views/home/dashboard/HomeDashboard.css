@@ -13,10 +13,8 @@
   --series-acp: #ec4647;
   --mark: var(--k-text-muted);
 
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--k-space-3);
-  margin-block-start: var(--k-space-5);
+  /* Home's board places the parts beside Continue (HomeView.css). */
+  display: contents;
 }
 
 [data-theme="dark"] .home-dash {
@@ -87,7 +85,7 @@
   inline-size: 100%;
   block-size: 100%;
   min-block-size: var(--st-touch);
-  padding: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-3);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);
@@ -111,6 +109,15 @@ button.home-dash__figure {
 .home-dash__figure-detail {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+/* Beside its period where figures are wide, under it where they are not. */
+.home-dash__figure-note {
+  display: block;
+}
+
+.home-dash__figure-dot {
+  display: none;
 }
 
 .home-dash__figure-value {
@@ -142,10 +149,45 @@ button.home-dash__figure {
 
 /* ── Charts ── */
 
-.home-dash__charts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.home-dash__top {
+  grid-area: figures;
+}
+
+.home-dash__top > .home-view__section-heading {
+  margin-block-end: var(--k-space-2);
+}
+
+.home-dash__needs {
+  grid-area: needs;
+  align-self: start;
+  min-inline-size: 0;
+}
+
+.home-dash__needs .home-view__group-label {
+  padding-block-start: 0;
+}
+
+.home-dash__stack {
+  grid-area: stack;
+  display: flex;
+  flex-direction: column;
   gap: var(--k-space-3);
+  min-inline-size: 0;
+}
+
+.home-dash > .home-dash__card {
+  grid-area: activity;
+  align-self: start;
+}
+
+.home-dash > .home-dash__card[data-lead] {
+  grid-area: tokens;
+}
+
+.home-dash > .home-dash__card[data-tall] {
+  align-self: stretch;
+  /* Fills its row, up to where a taller chart would say no more. */
+  max-block-size: 24rem;
 }
 
 .home-dash__card {
@@ -162,10 +204,6 @@ button.home-dash__figure {
 .home-dash__card[data-tall] {
   min-block-size: 19.5rem;
   box-sizing: border-box;
-}
-
-.home-dash__card[data-short] {
-  align-self: start;
 }
 
 .home-dash__card-heading {
@@ -253,7 +291,7 @@ button.home-dash__figure {
 .home-dash__row {
   align-items: center;
   column-gap: var(--k-space-3);
-  min-block-size: var(--k-space-6);
+  min-block-size: 28px;
   color: var(--k-text);
   font-size: var(--k-text-sm);
   text-decoration: none;
@@ -341,8 +379,15 @@ a.home-dash__row:hover .home-dash__bar-name {
   font-size: var(--k-text-sm);
 }
 
+/* The plot takes whatever height the card beside it gives the row. */
+.home-dash__card > .day-columns {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
 .day-columns__frame {
   display: grid;
+  grid-template-rows: minmax(9rem, 1fr) auto;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--k-space-2);
 }
@@ -370,9 +415,10 @@ a.home-dash__row:hover .home-dash__bar-name {
 .day-columns__plot {
   position: relative;
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  block-size: 9rem;
+  min-block-size: 9rem;
   border-block-end: var(--k-border-thin) solid var(--k-line-strong);
   cursor: crosshair;
   touch-action: pan-y;
@@ -433,11 +479,11 @@ a.home-dash__row:hover .home-dash__bar-name {
   .home-dash__figures {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .home-dash__charts {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .home-dash__figure-note {
+    display: inline-block;
   }
-  .home-dash__card:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
+  .home-dash__figure-dot {
+    display: inline;
   }
 }
 

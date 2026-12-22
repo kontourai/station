@@ -427,26 +427,122 @@
 
 /* --- The figures and charts, which load after the first view ------------- */
 
-/* The width they answer to, and the height they will need, held from the
-   first paint so nothing below moves when they arrive. */
+/* The board: the figures, what needs the person, Continue and the charts. It
+   answers to the width Home has, and holds each row's height from the first
+   paint, so Continue never moves when the rest arrives. */
 .home-view__dash {
-  display: grid;
-  margin-block-end: var(--k-space-5);
   container: home-dash / inline-size;
+  margin-block: var(--k-space-4) var(--k-space-5);
 }
-.home-view__dash > *,
-.home-view__dash::before {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
+.home-view__board {
+  --hold: 1;
+  display: grid;
+  gap: var(--k-space-4);
+  grid-template:
+    "figures" minmax(calc(13rem * var(--hold)), auto)
+    "needs" minmax(calc(17rem * var(--hold)), auto)
+    "tokens" minmax(calc(19.5rem * var(--hold)), auto)
+    "continue"
+    "stack"
+    "activity" / minmax(0, 1fr);
 }
-.home-view__dash:not(:has(.home-dash))::before {
-  content: "";
-  block-size: calc(68rem + var(--needs) * 5rem);
+.home-view__board[data-calm] {
+  grid-template:
+    "figures" minmax(calc(13rem * var(--hold)), auto)
+    "tokens" minmax(calc(19.5rem * var(--hold)), auto)
+    "continue"
+    "stack"
+    "activity" / minmax(0, 1fr);
+}
+/* Loaded, each part holds its own height. */
+.home-view__board:has(> .home-dash) {
+  --hold: 0;
+}
+.home-view__board > .home-view__continue {
+  grid-area: continue;
+  align-self: start;
+  min-width: 0;
+  margin: 0;
+}
+.home-view__board > .home-view__continue,
+.home-dash__needs {
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.home-view__board .home-view__task-list {
+  border: 0;
+}
+.home-view__board .home-view__task-list > :last-child {
+  border: 0;
+}
+.home-view__board .home-view__task-list .inbox-row {
+  --inbox-row-pad-inline: 0px;
+}
+.home-view__board h2:not(#home-dash-heading),
+.home-view__board .home-view__group-label {
+  font-size: var(--k-text-sm);
 }
 @container home-dash (inline-size >= 40rem) {
-  .home-view__dash:not(:has(.home-dash))::before {
-    block-size: calc(41rem + var(--needs) * 5rem);
+  .home-view__board {
+    grid-template:
+      "figures figures" minmax(calc(7.5rem * var(--hold)), auto)
+      "tokens stack" minmax(calc(19.5rem * var(--hold)), auto)
+      "needs continue"
+      "activity activity" / minmax(0, 1.2fr) minmax(0, 1fr);
   }
+  .home-view__board[data-calm] {
+    grid-template:
+      "figures figures" minmax(calc(7.5rem * var(--hold)), auto)
+      "tokens stack" minmax(calc(19.5rem * var(--hold)), auto)
+      "continue continue"
+      "activity activity" / minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+@container home-dash (inline-size >= 60rem) {
+  .home-view__board {
+    grid-template:
+      "figures figures figures" minmax(calc(7.5rem * var(--hold)), auto)
+      "tokens stack needs" minmax(calc(19.5rem * var(--hold)), auto)
+      "activity activity continue" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
+  }
+  .home-view__board[data-calm] {
+    grid-template:
+      "figures figures figures" minmax(calc(7.5rem * var(--hold)), auto)
+      "tokens stack continue" minmax(calc(19.5rem * var(--hold)), auto)
+      "activity activity activity" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
+  }
+}
+/* With a board, Home takes the width it has; the composer keeps the column
+   the boot placeholder holds for it. */
+@media (min-width: 769px) and (min-height: 541px) {
+  .home-view:has(.home-view__board) {
+    --home-gutter: clamp(24px, 5vw, 64px);
+    width: min(1240px, 100%);
+    padding-inline: var(--k-space-5);
+  }
+  .home-view:has(.home-view__board) .home-view__start {
+    width: min(
+      960px -
+      2 *
+      var(--home-gutter),
+      100% -
+      2 *
+      (var(--home-gutter) - var(--k-space-5))
+    );
+    margin-inline: auto;
+  }
+}
+/* The question is one quiet line above the box, with its Project beside it;
+   a first run keeps the large one. `.home-route-skeleton__start` copies this
+   height. */
+.home-view__start--compact .start-composer__destination {
+  padding-block: var(--k-space-1);
+}
+.home-view__start--compact .start-composer__destination :is(h1, h2) {
+  flex-basis: auto;
+  font-size: var(--st-title);
 }
 
 /* ── Home role (archive#3122) ─────────────────────────────────── */
