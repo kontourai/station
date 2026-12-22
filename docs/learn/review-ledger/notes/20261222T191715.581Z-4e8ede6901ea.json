@@ -1,0 +1,21 @@
+{
+  "revision": "d412bf7c1885ad70cc2a8a2188da638480ac8846",
+
+  "notes": [
+    {"path":"packages/monument/CONTEXT.md","note":"Named the off-by-default Crash-durable Station Agent setting (durableStationAgent) where it still said preview, matching packages/agent-runtime/README.md and the settings registry.","inputs":["packages/monument/CONTEXT.md","packages/agent-runtime/README.md"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"The test now constructs UsageTelemetryService with installationAnalytics: true, as a personal Station does, instead of toggling the retired preview selector. Read the worker README's installation routes and limiter rows, release-rings.md's Qualify installation analytics command list, and usage-telemetry.md's Installation analytics section: none describes a preview switch in the sender path; usage-telemetry.md already states the 2026-12-21 graduation and the one-time stop for a saved off, and the README's preview routes are the Worker's own routes.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The test now constructs UsageTelemetryService with installationAnalytics: true, as a personal Station does, instead of toggling the retired preview selector. Read the worker README's installation routes and limiter rows, release-rings.md's Qualify installation analytics command list, and usage-telemetry.md's Installation analytics section: none describes a preview switch in the sender path; usage-telemetry.md already states the 2026-12-21 graduation and the one-time stop for a saved off, and the README's preview routes are the Worker's own routes.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The test now constructs UsageTelemetryService with installationAnalytics: true, as a personal Station does, instead of toggling the retired preview selector. Read the worker README's installation routes and limiter rows, release-rings.md's Qualify installation analytics command list, and usage-telemetry.md's Installation analytics section: none describes a preview switch in the sender path; usage-telemetry.md already states the 2026-12-21 graduation and the one-time stop for a saved off, and the README's preview routes are the Worker's own routes.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Read docs/contexts/agent-runtime/CONTEXT.md, which already names the off-by-default Crash-durable Station Agent setting and links the README and durable owner, and packages/monument/CONTEXT.md, corrected here to the setting. The README change only replaced 'this preview' with 'this setting'.","inputs":["packages/agent-runtime/README.md"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"Read docs/contexts/agent-runtime/CONTEXT.md, which already names the off-by-default Crash-durable Station Agent setting and links the README and durable owner, and packages/monument/CONTEXT.md, corrected here to the setting. The README change only replaced 'this preview' with 'this setting'.","inputs":["packages/agent-runtime/README.md"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Read docs/contexts/agent-runtime/CONTEXT.md, which already names the off-by-default Crash-durable Station Agent setting and links the README and durable owner, and packages/monument/CONTEXT.md, corrected here to the setting. The README change only replaced 'this preview' with 'this setting'.","inputs":["packages/agent-runtime/README.md"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"docs/contexts/agent-runtime/CONTEXT.md cites the package CONTEXT for the agent-turn protocol and owner; it already names the setting, so the package CONTEXT's switch from 'preview' to the durableStationAgent setting leaves it accurate.","inputs":["packages/agent-runtime/CONTEXT.md"]}
+  ]
+}

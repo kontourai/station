@@ -1,0 +1,15 @@
+{
+  "revision": "89a7d003af6afe677c0c4b3fae3b37e9b3434c8e",
+
+  "notes": [
+    {"path":"packages/agent-runtime/README.md","note":"The recovery paragraph said only text turns are admitted by this preview; Station now gates the agent-turn protocol on the durableStationAgent setting, as the opening paragraph of the same README already says, so it now reads 'this setting'.","inputs":["packages/agent-runtime/README.md","scripts/benchmark-agent-runtime.mts"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"Two sentences described Station consuming the protocol behind an off-by-default preview; they now name the off-by-default durableStationAgent setting, matching the README and the settings registry. No other claim changed.","inputs":["packages/agent-runtime/CONTEXT.md","packages/agent-runtime/README.md","scripts/benchmark-agent-runtime.mts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Read the Verify a room move between computers section of home-transfer-controller.md: the temporary Project and home on each computer, STATION_ROOM_LIVE_PORT and STATION_ROOM_LIVE_KEY, and the target and source commands. The script change only removed the retired preview and generation options from room standby setup in loadStation; the modes, environment variables and commands the guide gives are unchanged.","inputs":["scripts/room-copy-live.mts"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"Read the benchmark paragraphs in packages/agent-runtime/CONTEXT.md and README.md: quiescent home bytes, separate sidecar bytes, the in-process chat/SSE route with 0, 5 and 20 ms pacing, and the reported ratios and budgets. The script change only replaced the durable owner's retired preview selector with enabled: () => durable, so what it measures is unchanged. Both documents still called the durable agent a preview; that wording is corrected in this change.","inputs":["scripts/benchmark-agent-runtime.mts"]},
+
+    {"path":"packages/agent-runtime/README.md","note":"Read the benchmark paragraphs in packages/agent-runtime/CONTEXT.md and README.md: quiescent home bytes, separate sidecar bytes, the in-process chat/SSE route with 0, 5 and 20 ms pacing, and the reported ratios and budgets. The script change only replaced the durable owner's retired preview selector with enabled: () => durable, so what it measures is unchanged. Both documents still called the durable agent a preview; that wording is corrected in this change.","inputs":["scripts/benchmark-agent-runtime.mts"]}
+  ]
+}
