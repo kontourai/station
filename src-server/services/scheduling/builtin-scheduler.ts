@@ -35,6 +35,7 @@ import { createScheduleRunId } from '../orchestration/run-projection.js';
 import type { IntegrationSecretResolver } from '../secrets/secret-binding-administration.js';
 import {
   announceSchedulerJobFailure,
+  type CheckHeldAttempt,
   executeSchedulerJobAttempt,
   type SchedulerExecutionResult,
 } from './builtin-scheduler-execution.js';
@@ -1284,7 +1285,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
    */
   private async checkFor(
     receipt: SchedulerDispatchReceipt,
-  ): Promise<CheckScriptResult | Readonly<{ heldFor: string }>> {
+  ): Promise<CheckScriptResult | CheckHeldAttempt> {
     const { job } = receipt;
     // First, so a retry never reuses an answer while check scripts are off.
     const hold = this.checkScriptHold(job);
@@ -1299,9 +1300,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
         (!stored?.enabled ||
           JSON.stringify(stored.check) !== JSON.stringify(job.check))
       )
-        return checkNotStarted(
-          new Error('the automation was changed or paused before its retry.'),
-        );
+        return {
+          heldFor: 'The automation was changed or paused before its retry.',
+          final: true,
+        };
       const logs = this.ledger.logs(job.name, 50);
       const earlier =
         logs.kind === 'available'

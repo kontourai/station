@@ -27,6 +27,14 @@ import {
   type StoredSchedulerJob,
 } from './scheduler-ledger.js';
 
+/** An attempt whose check did not run, and that is no failure of the job. */
+export type CheckHeldAttempt = Readonly<{
+  /** Why, in words. */
+  heldFor: string;
+  /** Its other attempts would not run either. */
+  final?: true;
+}>;
+
 export interface SchedulerExecutionDeps {
   job: StoredSchedulerJob;
   id: string;
@@ -48,7 +56,7 @@ export interface SchedulerExecutionDeps {
    * #6862: the job's check script, run once the attempt is authorized (so a
    * crash during it is recorded, never repeated) and before any agent.
    */
-  runCheck?: () => Promise<CheckScriptResult | Readonly<{ heldFor: string }>>;
+  runCheck?: () => Promise<CheckScriptResult | CheckHeldAttempt>;
   /** Asked again after the check, right before the agent: why not to start. */
   heldBeforeAgent?: () => string | undefined;
   /** Record the conversation a dedicated target's first run started. */
@@ -196,7 +204,7 @@ export async function executeSchedulerJobAttempt({
   let check: CheckScriptResult['record'] | undefined;
   try {
     const ran = refusal ? undefined : await runCheck?.();
-    const checkHeld = ran && 'heldFor' in ran ? ran.heldFor : undefined;
+    const checkHeld = ran && 'heldFor' in ran ? ran : undefined;
     const checked = ran && 'record' in ran ? ran : undefined;
     check = checked?.record;
     if (check?.outcome === 'nothing-to-do') {
@@ -267,7 +275,7 @@ export async function executeSchedulerJobAttempt({
     let turn: ScheduledTurnOutcome;
     let held: string | undefined;
     try {
-      held = refusal ? undefined : (checkHeld ?? heldBeforeAgent?.());
+      held = refusal ? undefined : (checkHeld?.heldFor ?? heldBeforeAgent?.());
       const notStarted = refusal ?? held;
       const invocation: Promise<ScheduledTurnOutcome> = notStarted
         ? Promise.resolve({ kind: 'definitely-not-invoked', error: notStarted })
@@ -337,7 +345,7 @@ export async function executeSchedulerJobAttempt({
           ? {}
           : {
               held: true as const,
-              ...(manual ? { final: true as const } : {}),
+              ...(manual || checkHeld?.final ? { final: true as const } : {}),
             }),
       };
       let recorded = receipt.recordNotInvoked(notInvoked);

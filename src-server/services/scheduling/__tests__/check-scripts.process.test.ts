@@ -527,6 +527,39 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     expect(existsSync(join(cwd, 'ran'))).toBe(false);
   });
 
+  test('a job changed while its retry was held ends that run as skipped, not failed', async () => {
+    const { scheduler, invoke, schedule, state, add, job } = setup();
+    let found = false;
+    invoke.mockImplementationOnce(async () => {
+      state.enabled = false;
+      found = true;
+      return { kind: 'definitely-not-invoked', error: 'busy' } as never;
+    });
+    await add('exit 0', { cron: '* * * * *', retryCount: 3 });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
+    scheduler.start();
+    await vi.waitFor(() => expect(found).toBe(true));
+    await vi.waitFor(async () =>
+      expect((await scheduler.getJobLogs('digest')).at(-1)?.waitingFor).toEqual(
+        expect.any(String),
+      ),
+    );
+    schedule.mockClear();
+    await scheduler.editJob('digest', { check: { script: 'exit 42' } });
+    state.enabled = true;
+    await vi.waitFor(
+      async () =>
+        expect((await scheduler.getJobLogs('digest'))[1]).toMatchObject({
+          skipped: 'held',
+          error: 'The automation was changed or paused before its retry.',
+        }),
+      { timeout: 10_000 },
+    );
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(schedule).not.toHaveBeenCalled();
+    expect((await job()).consecutiveFailures).toBe(0);
+  }, 20_000);
+
   test('a scheduled retry is held while off, across a restart, and runs once it is on', async () => {
     const first = setup();
     first.invoke.mockImplementationOnce(async () => {

@@ -563,8 +563,9 @@ export interface SchedulerLogEntry {
    * last successful run as it was, and of the failures before it clears only
    * those of the check script, which it proves works again.
    *
-   * `held`: check scripts became unavailable after this attempt began, so its
-   * agent did not start; `error` says why. Not a failure: it neither notifies
+   * `held`: check scripts became unavailable after this attempt began, or its
+   * job was changed or paused before a held retry, so no agent started;
+   * `error` says why. Not a failure: it neither notifies
    * nor counts toward fatigue. A retry the run still has waits.
    */
   skipped?: 'late' | 'nothing-to-do' | 'held';

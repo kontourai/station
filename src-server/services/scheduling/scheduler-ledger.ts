@@ -173,9 +173,9 @@ function failureReasons(
 const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
   'announcement skipped: late occurrence recorded missed, not failed';
 
-/** Why an attempt that check scripts being unavailable stopped is not one. */
+/** Why an attempt a hold stopped is not announced. */
 const ANNOUNCEMENT_SKIPPED_HELD =
-  'announcement skipped: check scripts became unavailable, not failed';
+  'announcement skipped: held before its agent started, not failed';
 
 /**
  * How many recent runs the fatigue count reads. Larger than the threshold so
