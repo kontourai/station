@@ -2,8 +2,10 @@
  * #6862: a check script is a command on Station's computer, so the routes
  * ask for the authority to run commands there on top of the job's own.
  */
+
 import { join } from 'node:path';
 import { PAIRING_SCOPE_CODING_EXEC } from '@kontourai/station-contracts/environment-security';
+import type { SchedulerManualRunReceipt } from '@kontourai/station-contracts/scheduler';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -27,10 +29,12 @@ function setup(
     name: 'digest',
   }));
   const editJob = vi.fn(async (..._args: unknown[]) => 'updated');
-  const runJob = vi.fn(async (..._args: unknown[]) => ({
-    outcome: 'completed',
-    message: 'done',
-  }));
+  const runJob = vi.fn(
+    async (..._args: unknown[]): Promise<SchedulerManualRunReceipt> => ({
+      outcome: 'completed',
+      message: 'done',
+    }),
+  );
   const enableJob = vi.fn(async (..._args: unknown[]) => undefined);
   const disableJob = vi.fn(async (..._args: unknown[]) => undefined);
   const removeJob = vi.fn(async (..._args: unknown[]) => undefined);

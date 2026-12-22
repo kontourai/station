@@ -1,0 +1,7 @@
+{
+  "revision": "81d63cc44ee61fc2388950788260e18612bcd506",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Check scripts moved from a Feature Preview to the checkScriptsEnabled setting; held runs are skipped or waiting; detached processes are ended. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["src-ui/src/__tests__/AutomationPage.test.tsx"]}
+  ]
+}

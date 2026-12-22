@@ -51,7 +51,8 @@ describe('followDescendants', () => {
 });
 
 test('a Linux stat line is read past a name with spaces and parentheses', () => {
-  const rest = `S 7 8 9 ${Array.from({ length: 15 }, () => 0).join(' ')} 1 0 4242 1 2`;
+  // Fields 3 to 6, 15 more, then field 22: the start time.
+  const rest = `S 7 8 9 ${Array.from({ length: 15 }, () => 0).join(' ')} 4242 1 2`;
   expect(parseLinuxStat(`31 (a) b (c) ${rest}\n`)).toEqual({
     pid: 31,
     ppid: 7,

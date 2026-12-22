@@ -455,7 +455,7 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
     scheduler.start();
     await vi.waitFor(async () =>
-      expect(await scheduler.getJobLogs('digest')).toHaveLength(1),
+      expect((await scheduler.getJobLogs('digest'))[0]?.state).toBe('failed'),
     );
     const [log] = await scheduler.getJobLogs('digest');
     expect(log).toMatchObject({
