@@ -1296,6 +1296,9 @@ of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
 
+Each rule names its action, **Start a Task** or **Isolated repair**, beside its
+mode. An `observe` rule only records what matched; it does not run that action.
+
 With **Automation steps** on, expand **Steps** to inspect a rule. For
 [team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
 to see the owner, reviewer and limits. Only the assigned reviewer can
