@@ -381,7 +381,7 @@ interface ProjectRouteDeps {
     remove(job: ProjectSchedule): Promise<void>;
   };
   /** #5069: what Delete keeps, for its confirmation. */
-  countProjectTasks?: (projectId: string) => number;
+  countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
   /**
    * archive#3778 — `OperatingStateService.hasBuilderRun`, the ONE Builder-run
@@ -1772,7 +1772,7 @@ export function createProjectRoutes(
             deps.projectLifecycle?.runningThreadIds(slug).length ?? 0,
         },
         keeps: {
-          tasks: deps.countProjectTasks?.(project.id) ?? 0,
+          tasks: deps.countProjectTasks?.(project) ?? 0,
           sessions: deps.countProjectSessions?.(slug) ?? 0,
         },
       };

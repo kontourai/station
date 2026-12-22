@@ -4349,6 +4349,52 @@ The `linux-bubblewrap-kernel` profile pins the kernel legs of
   `claude` on PATH, or else the Agent SDK's own binary for the platform,
   which `npm run dependencies:ci` installs.
 
+The local host trust evidence items S3, S4 and S7
+([design](../design/local-host-trust.md#evidence-plan-for-the-implementing-slices),
+#6019) each have a repeatable check. None uses the real home, a keychain or
+a real credential; each fixture is a temporary directory.
+
+- **S3, spawn-environment absence:**
+  `npm run test:focused -- src-server/security/__tests__/spawn-environment-absence.process.test.ts`.
+  It plants canaries under every reserved credential name and in a
+  synthetic Station home ([fixture](../../src-server/__test-utils__/spawn-canaries.ts)),
+  drives each covered spawn site so it starts a real child that records its
+  environment and argv, and traces every other launch at runtime. Its first
+  case is the positive control: an inheriting child carries the canaries and
+  both checks report them. Covered: the child workload launcher with no
+  environment, git, in-process PTY and command terminals, the vended bash
+  tool, stdio MCP, the Claude and Codex engine spawns, a Project's Veritas
+  CLI and the plugin draft build worker; `/api/coding/exec` has its own case
+  in `coding-exec-grant.routes.test.ts`. Not covered here: Muse, ACP engines
+  and sign-in, the OpenCode serve pool, supervisor-hosted terminals, the
+  Strands loader, plugin workers, PowerShell and log or telemetry scans.
+  The suite skips on Windows, where these sites are not verified.
+- **S4, confined agents:**
+  `npm run test:focused -- src-server/security/confinement/__tests__/host-trust-confinement.process.test.ts`.
+  An in-process Station with the real pinned listener and enrollment routes
+  serves a synthetic home; each case runs a real child under this host's
+  production confinement and has an unconfined positive control. It runs
+  under Seatbelt on a Mac whose `sandbox-exec` applies the profile, and
+  under bubblewrap on Linux where the `bubblewrap.process.test.ts`
+  prerequisites hold (run there in the same kind of container). It skips
+  loudly elsewhere, and no CI profile pins its legs yet, so a skip there is
+  not evidence. Codex's own sandbox, the keychain or Secret Service from
+  inside, and the terminal, project library, plugin and browser deputies are
+  not exercised by it.
+- **S7, keychain custody on signed builds:** NOT_VERIFIED. It needs a
+  signed and notarized macOS build, a signed Windows build (none exists) and
+  a real GNOME or KDE session, and it reads and prompts on a real keychain,
+  so it is a manual check on a disposable account, never a test run on a
+  developer's own login. On macOS: `codesign --verify --deep --strict` and
+  `spctl --assess --type execute` on the app; after enrollment,
+  `security find-generic-password -s io.kontourai.station` from Terminal
+  must prompt or be refused; install an update signed by the same identity
+  and confirm the app still reads the item without a prompt. On Linux:
+  `secret-tool search service io.kontourai.station` shows the item, and
+  after `secret-tool lock --collection=login` the app reports
+  `credential-store-unavailable`. Record each outcome with the build's
+  version and signing identity.
+
 ### Connected Agents Checklist
 
 - Adapter changes update the provider contract tests in `src-server/providers/__tests__/`

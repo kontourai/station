@@ -179,6 +179,48 @@ async function renderHome(
   return { model: m, onNavigate };
 }
 
+test('Home refreshes from the page top and leaves nested scrolling to the list', async () => {
+  const run = vi.fn();
+  const work = item('a', 'Review current work', 'Station', 2, 'Running');
+  const { container } = render(
+    <HomeSurface
+      model={model({
+        workItems: [work],
+        refreshWork: { run, phase: 'idle', recovering: false },
+      })}
+      continuation={null}
+      onNavigate={vi.fn()}
+    />,
+  );
+  await settleRecentWork();
+  container.style.overflowY = 'auto';
+  Object.defineProperty(container, 'scrollHeight', { value: 1000 });
+  const row = screen.getByText(work.title);
+  const list = row.closest('ul')!;
+  const pull = (target: Element) => {
+    const point = { identifier: 1, clientX: 10, clientY: 0 };
+    const end = { ...point, clientY: 100 };
+    fireEvent.touchStart(target, { touches: [point] });
+    const unclaimed = fireEvent.touchMove(target, { touches: [end] });
+    fireEvent.touchEnd(target, { touches: [], changedTouches: [end] });
+    return unclaimed;
+  };
+
+  container.scrollTop = 100;
+  expect(pull(row)).toBe(true);
+  container.scrollTop = 0;
+  list.style.overflowY = 'auto';
+  Object.defineProperty(list, 'scrollHeight', { value: 200 });
+  expect(pull(row)).toBe(true);
+  expect(run).not.toHaveBeenCalled();
+
+  list.style.overflowY = 'visible';
+  expect(pull(row)).toBe(false);
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(pull(screen.getByRole('form', { name: 'Start work' }))).toBe(false);
+  expect(run).toHaveBeenCalledTimes(2);
+});
+
 describe('HomeSurface live-lane focus', () => {
   beforeEach(() => localStorage.clear());
 

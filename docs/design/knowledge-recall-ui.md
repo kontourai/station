@@ -34,9 +34,10 @@ The SDK owns:
 
 The shared browser accepts a graph-renderer boundary. Knowledge Library uses
 the SDK's accessible record list inside its own scroll and focus shell. Meeting
-Notes supplies its existing radial
-SVG renderer so K5's geometry, keyboard behavior, Files/Neo4j switch, and sync
-controls remain product-owned while selection and record detail converge.
+Notes uses the same list in narrow panes and its radial SVG on wider
+screens. Both renderers share selection and canonical detail. Meeting Notes
+owns the Files/Neo4j switch and sync controls. Changing the selected store
+returns the pane to Files.
 
 The two example plugins may keep their own loading, error, empty, toolbar, and
 page-shell presentation. Those are product state and composition, not the
