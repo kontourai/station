@@ -867,8 +867,8 @@ vi.mock('../hooks/useFeatureSettings', () => ({
 vi.mock('../contexts/PushNotificationsContext', () => ({
   usePushNotificationsState: () => ({ supported: false }),
 }));
-vi.mock('../contexts/VoiceProviderContext', () => ({
-  useVoiceProviderContext: () => ({
+vi.mock('../contexts/VoiceProviderContext', () => {
+  const voice = {
     availableSTT: [],
     availableTTS: [],
     activeSTT: null,
@@ -880,8 +880,12 @@ vi.mock('../contexts/VoiceProviderContext', () => ({
     stationName: 'Studio',
     setSTTProvider: vi.fn(),
     setTTSProvider: vi.fn(),
-  }),
-}));
+  };
+  return {
+    useVoiceProviderContext: () => voice,
+    useOptionalVoiceProviderContext: () => voice,
+  };
+});
 vi.mock('../contexts/MessageContextContext', () => ({
   useMessageContextContext: () => ({ providers: [], toggleProvider: vi.fn() }),
 }));

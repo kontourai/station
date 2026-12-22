@@ -11,6 +11,8 @@
  *  - Context provider toggles (geolocation, timezone) render and toggle
  *  - Exactly one floating mic (the S2S pill) on mobile when voice is enabled
  *  - Dictation preserves a draft through permission denial and retry
+ *  - The microphone test hears a real signal, plays it back and sends nothing
+ *  - The transcription test shows its words in Settings only
  *  - Station Voice starts only on request and reviews speech before sending
  *  - /api/system/capabilities response populates provider dropdowns
  */
@@ -223,6 +225,73 @@ test.describe('Voice Providers — Settings UI', () => {
     });
     expect(stored).toBe('webspeech');
   });
+
+  for (const width of [390, 1440])
+    test(`microphone and transcription are tested apart at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      await installSpeechInput(page);
+      // The recognizer double hands out a silent stream. This test needs sound
+      // for the browser's own recorder and analyser.
+      await page.addInitScript(() => {
+        const silent = navigator.mediaDevices.getUserMedia;
+        let tests = 0;
+        navigator.mediaDevices.getUserMedia = async (constraints) => {
+          if (tests++) return silent(constraints);
+          const audio = new AudioContext();
+          const tone = audio.createOscillator();
+          const output = audio.createMediaStreamDestination();
+          tone.connect(output);
+          tone.start();
+          return output.stream;
+        };
+      });
+      await openSettings(page);
+      const microphone = page.getByRole('button', { name: 'Test microphone' });
+      await expect(microphone).toBeEnabled();
+      const writes: string[] = [];
+      page.on('request', (request) => {
+        if (request.method() !== 'GET') writes.push(request.url());
+      });
+
+      await microphone.focus();
+      await page.keyboard.press('Enter');
+      const stop = page.getByRole('button', { name: 'Stop test' });
+      await expect(stop).toBeFocused();
+      await expect
+        .poll(() =>
+          page
+            .locator('.call-activity > span')
+            .last()
+            .evaluate((bar) => bar.getBoundingClientRect().height),
+        )
+        .toBeGreaterThan(8);
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Your microphone works.')).toBeVisible();
+      const clip = page.getByLabel('Your microphone test');
+      await expect
+        .poll(() =>
+          clip.evaluate((audio: HTMLAudioElement) => audio.readyState),
+        )
+        .toBeGreaterThan(0);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
+        ),
+      ).toBe(true);
+
+      await page.getByRole('button', { name: 'Test transcription' }).click();
+      await page.getByRole('button', { name: 'Stop and transcribe' }).click();
+      await expect(page.getByText('the release notes')).toBeVisible();
+      expect(writes).toEqual([]);
+      await page.getByText('Recognized words').scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(`voice-tests-${width}.png`),
+      });
+    });
 
   test('context provider toggle changes enabled state', async ({ page }) => {
     // The row moved to Chat; its old Voice link still lands on it.
