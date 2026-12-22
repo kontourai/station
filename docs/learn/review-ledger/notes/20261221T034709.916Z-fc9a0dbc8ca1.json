@@ -1,0 +1,439 @@
+{
+  "revision": "1a4a55355e8475a90a3f77fa13da7f14e326319a",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the off default, Owner write, keyboard controls and restart guidance against the registry, both native adapters and ChatInputArea. Mounted the Chat toggle and checked off to on in Chromium. No live quota measurements.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the empty field and running turn rules against ConversationBody and ChatInputArea. Inspected phone and desktop Chromium captures in both themes and the tap to edit transition. No physical device claim.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/chat.css","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/promptSuggestions.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced promptSuggestions from the app schema and registry through StationRuntime, initialization and the person-authored turn context. Native requests are optional and the default is off.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/routes/orchestration/orchestration.ts","src-server/routes/system/config.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the ephemeral prediction from adapter to the authorized event stream and the client cache. The frame has no cursor, durable history entry or effect on session completion.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-types.ts","src-server/providers/adapters/codex-adapter.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/prompt-suggestions.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the added Owner setting with the config route protected fields and its same-value handling. The existing endpoint and response contract remain applicable.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","packages/contracts/src/runtime-events.ts","src-server/routes/orchestration/orchestration.ts","src-server/routes/system/config.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the scoped event name, plain text limit, Unicode exclusions and the live feed link against runtime-events and the stream route.","inputs":["docs/reference/contracts.md","packages/contracts/src/runtime-events.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/orchestration-service.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the new optional chat setting, text restrictions and live event against the linked topics. Existing operations, vocabulary, configuration defaults for other keys and replay semantics are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new Station boolean and its Chat catalog entry against the registry and generated output. No Project override, preview enrollment, telemetry choice or change to existing setting IDs.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the added Owner-only setting check. It uses the existing protected write path and leaves credential, policy and telemetry checks intact.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the optional prompt setting through bootstrap and shutdown. The new observer and callback leave engine selection, event persistence, startup gates, tool registration and existing service lifecycles in place.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the added model-facing context on opted-in personal turns. Person-only engines and background dispatch are excluded. Approval admission, pending request inspection, including the Inbox captures, and completion policy are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the opt-in SDK flag and post-result prediction handling against the documented Claude launch, tool policy and turn boundary. Suggestions do not open a turn or grant tools. Source review only.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/adapters/codex-adapter-types.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the experimental handshake and thread/sample binding to the completed native turn. The optional request uses the existing engine and leaves turn dispatch, resume, tool policy and credentials unchanged. No live Codex claim.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the session read check, thread filter and authority-bound cache. Predictions are scoped live frames without a sequence, so event replay, general broadcasts, approval delivery and durable receipts keep their existing contracts.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Compared the empty, idle host composer with existing draft, paired chat, running turn and focus rules. The suggestion uses the normal send path and yields to existing input. Phone and desktop component captures are Chromium evidence only.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
