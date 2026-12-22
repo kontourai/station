@@ -256,7 +256,7 @@ test('names a dependency beside its permission and approves the original scope',
   ).toMatchObject([{ id: 'child', permissions: ['tools.invoke'] }]);
 });
 
-test('cancelled permission review performs no recovery mutation', async () => {
+test('declining recovery keeps its review and button, without a write', async () => {
   state.approve.mockResolvedValue(false);
   render(<PluginRecoveryPanel plugin={plugin} onRemove={vi.fn()} />);
   await reviewLoaded();
@@ -264,6 +264,12 @@ test('cancelled permission review performs no recovery mutation', async () => {
     await screen.findByRole('button', { name: 'Recover plugin' }),
   );
   await waitFor(() => expect(state.approve).toHaveBeenCalledOnce());
+  // The same button asks again, so the first answer has settled.
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Recover plugin' }));
+  await waitFor(() => expect(state.approve).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('button', { name: 'Review recovery' })).toBeNull();
+  expect(state.refetch).toHaveBeenCalledOnce();
   expect(state.recover).not.toHaveBeenCalled();
 });
 

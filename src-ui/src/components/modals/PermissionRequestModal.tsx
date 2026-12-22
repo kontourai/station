@@ -123,6 +123,10 @@ export function PermissionRequestModal({
                   background: style.bg,
                   color: style.color,
                   border: `1px solid ${style.border}`,
+                  // The widest tier sets the column, so the names line up.
+                  minWidth: '4.75rem',
+                  boxSizing: 'border-box',
+                  textAlign: 'center',
                   textTransform: 'uppercase',
                   letterSpacing: '0.5px',
                 }}
