@@ -1,0 +1,23 @@
+{
+  "revision": "9841001345559a3b3d0e7b74a4aee05c7adb6250",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the sidebar popup dismissal and mobile drawer contract. The Project Delete regression covers a portal that retires on presentation change during the preview read. Focus returns to Toggle menu without a deletion. Project layout navigation, Board permissions and sidebar ownership stay the same.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified that all four lanes keep their order, accessible labels and counts at 360 and 320 pixels with enlarged type. Layout changes preserve the existing Board, List and New task entry points.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the phone and first Task instructions against the responsive Project controls. The layout preserves the actions, launch targets and order. No extra setup or keyboard command is needed.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced Project row focus through the portalled Delete dialog and presentation change. A closed drawer still uses the existing header toggle. The sidebar, workspace map and Stations focus reviews retain their pinned observations. The Apps menu, Board and draft behavior, branding and focus styles, layout loading and device storage are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Traced Project row focus through the portalled Delete dialog and presentation change. A closed drawer still uses the existing header toggle. The sidebar, workspace map and Stations focus reviews retain their pinned observations. The Apps menu, Board and draft behavior, branding and focus styles, layout loading and device storage are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Traced Project row focus through the portalled Delete dialog and presentation change. A closed drawer still uses the existing header toggle. The sidebar, workspace map and Stations focus reviews retain their pinned observations. The Apps menu, Board and draft behavior, branding and focus styles, layout loading and device storage are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Traced Project row focus through the portalled Delete dialog and presentation change. A closed drawer still uses the existing header toggle. The sidebar, workspace map and Stations focus reviews retain their pinned observations. The Apps menu, Board and draft behavior, branding and focus styles, layout loading and device storage are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Traced Project row focus through the portalled Delete dialog and presentation change. A closed drawer still uses the existing header toggle. The sidebar, workspace map and Stations focus reviews retain their pinned observations. The Apps menu, Board and draft behavior, branding and focus styles, layout loading and device storage are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Traced Project row focus through the portalled Delete dialog and presentation change. A closed drawer still uses the existing header toggle. The sidebar, workspace map and Stations focus reviews retain their pinned observations. The Apps menu, Board and draft behavior, branding and focus styles, layout loading and device storage are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}

@@ -2,7 +2,13 @@ import { basename, resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
+
+const branch =
+  'station/task/task-96c7d1de-2534-4224-a1df-e6c7a18c6372-bd903e4e';
 
 const app = `
   import { useState } from 'react';
@@ -20,6 +26,7 @@ const app = `
   const task = {
     id: 'fixture-task', projectId: 'fixture-project', title: 'Review the release checklist',
     description: '', createdBy: 'operator', priority: 'normal', status: 'review',
+    taskWorktree: { path: '/fixture/worktree', branch: '${branch}' },
     createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-11-01T00:00:00Z',
   };
   const pr = {
@@ -183,6 +190,80 @@ async function expectAppLink(page: Page, name: string) {
   expect(style.slice(0, 2)).toEqual(style.slice(2));
 }
 
+test('the worktree branch fits in both the Task header and Board card at phone and desktop widths', async () => {
+  const { browser, page, errors } = await taskLayoutPage();
+  try {
+    const header = page.locator('.task-room-attention');
+    const lane = page.getByRole('region', { name: 'In review', exact: true });
+    await lane.getByText(branch, { exact: true }).waitFor();
+    const out = process.env.STATION_TASK_HEADER_SCREENSHOTS;
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      // The media query changes the layout before the selected lane scrolls
+      // into place. Its branch is in the DOM throughout that transition.
+      const layout = width === 1440 ? 'board' : 'swipe';
+      await page
+        .locator(`.project-task-board[data-layout="${layout}"]`)
+        .waitFor();
+      if (width === 320) {
+        await page.evaluate(() => {
+          document.documentElement.dataset.density = 'compact';
+          document.documentElement.style.setProperty('--st-font-scale', '1.25');
+        });
+      }
+      if (layout === 'swipe') {
+        await expect
+          .poll(() =>
+            lane.evaluate((section) => {
+              const box = section.getBoundingClientRect();
+              return box.left >= 0 && box.right <= window.innerWidth;
+            }),
+          )
+          .toBe(true);
+      }
+      if (out) {
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((mode) => {
+            document.documentElement.dataset.theme = mode;
+          }, theme);
+          await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
+        }
+      }
+      for (const [name, surface] of Object.entries({ header, lane })) {
+        const label = surface.getByText(branch, { exact: true });
+        const row = await surface.boundingBox();
+        if (!row) throw new Error(`Missing ${name} at ${width}px`);
+        const bounds = await label.evaluate((tag) => {
+          const range = document.createRange();
+          range.selectNodeContents(tag);
+          const text = range.getBoundingClientRect();
+          const box = tag.getBoundingClientRect();
+          return {
+            left: box.left,
+            right: box.right,
+            textFits:
+              text.left >= box.left &&
+              text.right <= box.right &&
+              text.top >= box.top &&
+              text.bottom <= box.bottom,
+          };
+        });
+        const context = `${name} at ${width}px`;
+        expect
+          .soft(bounds.left, context)
+          .toBeGreaterThanOrEqual(Math.max(row.x, 0));
+        expect
+          .soft(bounds.right, context)
+          .toBeLessThanOrEqual(Math.min(row.x + row.width, width));
+        expect.soft(bounds.textFits, context).toBe(true);
+      }
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
 test('on a phone the status and actions meet the touch floor and the selected lane fits', async () => {
   const { browser, page, errors } = await taskLayoutPage();
   try {
@@ -301,7 +382,7 @@ test('the Share reason stays inside 390 px without resizing the Task header', as
   }
 }, 60_000);
 
-test('the 360 px lane picker keeps labels and counts apart and can reach Done', async () => {
+test('phone lane counts stay readable and Done opens by touch and keyboard', async () => {
   const { browser, page, errors } = await taskLayoutPage(360);
   try {
     const picker = page.getByRole('group', { name: 'Task lanes' });
@@ -315,6 +396,8 @@ test('the 360 px lane picker keeps labels and counts apart and can reach Done', 
         return {
           left: button.left,
           right: button.right,
+          top: button.top,
+          bottom: button.bottom,
           labelRight: label.right,
           countLeft: count.left,
           countRight: count.right,
@@ -325,19 +408,73 @@ test('the 360 px lane picker keeps labels and counts apart and can reach Done', 
     for (const [index, item] of layout.entries()) {
       expect(item.labelRight).toBeLessThan(item.countLeft);
       expect(item.countRight).toBeLessThan(item.right);
-      if (index)
-        expect(item.left).toBeGreaterThanOrEqual(layout[index - 1].right);
+      for (const previous of layout.slice(0, index)) {
+        expect(item.top >= previous.bottom || item.left >= previous.right).toBe(
+          true,
+        );
+      }
     }
-    await page.getByRole('button', { name: 'Done · 0' }).click();
-    expect(
-      await page
-        .getByRole('region', { name: 'Done', exact: true })
-        .getByText('Nothing here')
-        .isVisible(),
-    ).toBe(true);
+    const done = picker.getByRole('button', { name: 'Done · 0' });
+    await done.tap();
+    const doneLane = page.getByRole('region', { name: 'Done', exact: true });
+    await expect
+      .poll(() =>
+        doneLane.evaluate((lane) => {
+          const rect = lane.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= innerWidth;
+        }),
+      )
+      .toBe(true);
+    expect(await doneLane.getByText('Nothing here').isVisible()).toBe(true);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(360);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const first = picker.getByRole('button', { name: 'To do · 0' });
+    await first.tap();
+    expect(
+      await picker.evaluate((strip) => strip.scrollWidth - strip.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await picker.getByRole('button', { name: 'In review · 1' }).focus();
+    await page.keyboard.press('Tab');
+    expect(
+      await done.evaluate((button) => button === document.activeElement),
+    ).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => done.getAttribute('aria-pressed')).toBe('true');
+
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect
+        .poll(() =>
+          done.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            const strip = button.closest('fieldset')!.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring =
+              Number.parseFloat(style.outlineWidth) +
+              Number.parseFloat(style.outlineOffset);
+            return (
+              button === document.activeElement &&
+              ring > 0 &&
+              rect.right + ring <= strip.right &&
+              rect.bottom + ring <= strip.bottom &&
+              button.contains(
+                document.elementFromPoint(
+                  rect.right - 4,
+                  rect.top + rect.height / 2,
+                ),
+              )
+            );
+          }),
+        )
+        .toBe(true);
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

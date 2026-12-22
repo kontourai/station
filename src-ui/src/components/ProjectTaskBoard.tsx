@@ -529,7 +529,9 @@ function TaskCard({
       ) : (
         <div className="task-card__footer">
           <p className="task-card__meta">
-            {branch && branch !== projectBranch && <Tag>{branch}</Tag>}
+            {branch && branch !== projectBranch && (
+              <Tag className="tag--wrap">{branch}</Tag>
+            )}
             {task.taskWorktreeUnknown && <Tag>Worktree unknown</Tag>}
             {task.taskWorktree?.kept && <Tag>Worktree kept</Tag>}
             {task.agentId && <span>{task.agentId}</span>}
