@@ -466,7 +466,7 @@ Browser authority and **Let agents run JavaScript in this Project's pages**
 (`browserEvaluate`), and returns
 bounded pages of the same metadata.
 
-With the same preview enabled, **Annotate** in **⋯** opens Select, Box, Draw
+**Annotate** in **⋯** opens Select, Box, Draw
 and Erase tools over the streamed page. S, B, D and E select them; Escape
 cancels and Enter attaches. Select inspects an element on the server. Selecting
 elements inside iframes, including same-origin iframes, is not supported. Box and
@@ -504,7 +504,7 @@ media-tools resolver. A missing tool refuses the recording; downloading one
 requires the operator's separate consent. The clip may contain sensitive page
 content. **Attach frames to chat** stages four time-sampled JPEGs with provenance through the same intake path. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
 
-The server rechecks Browser view authority, preview state and session generation
+The server rechecks Browser view authority and session generation
 periodically while capturing, on stop and before returning a clip. Navigation can continue while the Browser generation remains the same. Closing the Browser surface or
 stopping Station cancels in-progress work. The server retains up to four completed results for at most one minute; an
 older result may be discarded sooner. The open viewer owns the downloaded Blob until
