@@ -296,15 +296,18 @@ test('linkedom parses and queries pages with a patched domutils', async () => {
     const { version } = JSON.parse(readFileSync(manifest!, 'utf8'));
     expect(gte(version, '4.1.0'), `${caller} resolves ${version}`).toBe(true);
   }
-  const { parseHTML } = await import('linkedom');
-  const { document } = parseHTML(
+  const { DOMParser } = await import('linkedom');
+  const parser = new DOMParser();
+  const document = parser.parseFromString(
     '<!doctype html><html><head><title>A &amp; B</title></head><body><main id="a"><p class="q">one<br>two</p><script>if(a<b){}</script></main></body></html>',
+    'text/html',
   );
   expect(document.title).toBe('A & B');
   expect(document.querySelector('#a > .q')?.textContent).toBe('onetwo');
   expect(document.querySelector('script')?.textContent).toBe('if(a<b){}');
-  const { document: deep } = parseHTML(
+  const deep = parser.parseFromString(
     `<html><body>${'<b>'.repeat(2000)}x${'</b>'.repeat(2000)}</body></html>`,
+    'text/html',
   );
   expect(deep.querySelectorAll('b')).toHaveLength(2000);
 });
