@@ -180,8 +180,8 @@
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-.personal-board-workspace input:where(:not([type="radio"], [type="checkbox"])),
-.personal-board-workspace textarea {
+.personal-board-workspace
+  :where(input:not([type="radio"], [type="checkbox"]), textarea) {
   width: 100%;
   min-height: 44px;
   padding: var(--k-space-2) var(--k-space-3);

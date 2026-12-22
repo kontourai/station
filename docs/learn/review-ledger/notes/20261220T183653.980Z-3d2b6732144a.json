@@ -1,0 +1,9 @@
+{
+  "revision": "39346537be7341bd79fea11e78a97258bfd18eb1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the active-turn record and browser steps after aligning the stream and session fixtures. The real conversation still supplies the current execution and observed tool state. Only the test models a single open turn.","inputs":["docs/architecture/module-map.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the preview against session ownership, the active turn and the current action indicator. The display follows live activity. No permission, acquisition or viewing behavior changed in the fixture corrections.","inputs":["docs/guides/browser-workspace.md","tests/inline-browser-activity.spec.ts"]}
+  ]
+}

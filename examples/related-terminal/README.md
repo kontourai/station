@@ -40,7 +40,7 @@ Station requires a Git URL for installation.
    ../../station plugin install .
    ```
 
-2. Open a Project, choose **Add pane**, and open **Terminal launcher**.
+2. Open a Project, choose **Files** → **Add a pane**, then select **Terminal launcher**.
 3. Choose **Open a terminal**. On desktop the shell opens in Tools. Use
    **Show terminal** to reveal it. **Close terminal pane** leaves it running.
    Exit the shell when you finish.

@@ -166,11 +166,22 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
-and **Terminal** for a shell. These controls sit in the right-hand rail. Chat
-and its inbox remain available alongside them. A successful answer to a file
-question and a successful Station tool call establish different capabilities;
-check both before relying on the Agent for work.
+To browse a Project folder in Chats, open the Project’s **Files** tab and
+choose **Browse files**. To open the Files pane from the Project instead,
+choose **Add a pane**, then **Files**. If the row says **In rail**, select it
+to show the existing pane. If the folder is missing, choose **Select
+workspace** and set **Working Directory** in Project settings. Select a file
+to preview it. If the preview replaces the tree, choose **Up to Files** to
+return to the selected file. On a phone, **Back** leaves the docked file
+browser. If the tree stays visible, you can hide the preview alongside it.
+
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
+either from **Files → Add a pane** requires an existing Coding layout.
+If the Project has none, select it in the dock and use the dock’s pane
+chooser to open **Changes** or **Terminal**.
+
+Check that the Agent can both answer a question about a file and run a
+Station tool before you rely on it for work.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
@@ -806,8 +817,9 @@ review, ready to land or merged pull requests. The Task page and Tasks view show
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title. Chats filters the loaded list. Use
-Search to include older local chats, or Search Project to limit results to one
-Project. When several pull requests are linked, the matching one appears first.
+Search to include older local chats. For results in one Project, choose
+**Search** in its view bar or tap **Search project** beside the tabs on a phone.
+When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
@@ -2428,7 +2440,7 @@ explanation alongside any work it could load locally.
 
 ## Arrange Work You Already Own
 
-In a Project, use **Add Pane** and choose **Work Board** to arrange exact
+In a Project, select **Files**, then **Add a pane** and **Work Board** to arrange exact
 references to current work. It does not replace Home or create a new route.
 See [Work Board](work-board.md) for pinning, keyboard controls, recovery, and
 the meaning of linked-work states.
