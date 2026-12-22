@@ -892,7 +892,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Provider fallback order',
     help: 'Choose the providers to try after a retryable refusal.',
     description:
-      'Ordered fallback providers for each primary provider in the Provider failover preview.',
+      'Ordered fallback providers for each primary provider, tried after a retryable refusal.',
     userFacing: false,
   }),
   defineSetting({

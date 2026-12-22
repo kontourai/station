@@ -13,6 +13,7 @@ import {
   liftRetiredPreviewChoice,
   RETIRED_PREVIEW_SETTINGS,
   retiredPreviewSetting,
+  settleRetiredFailoverChoice,
 } from '../retired-preview-choices.js';
 
 vi.mock(
@@ -224,5 +225,35 @@ describe.each(RETIRED_PREVIEW_SETTINGS)(
         'not currently offered',
       );
     });
+  },
+);
+
+test.each([
+  ['on', true, true],
+  ['off', false, false],
+  ['never saved', undefined, false],
+] as const)(
+  'Provider failover: a saved preview choice (%s) decides once whether saved fallbacks are kept',
+  async (_state, enabled, kept) => {
+    const { home, configLoader } = await homeWithSavedChoice(
+      'provider-failover',
+      enabled,
+    );
+    const fallbacks = { primary: ['alternate'] };
+    await configLoader.updateAppConfig({ modelConnectionFallbacks: fallbacks });
+    const stored = () =>
+      configLoader.readAppConfigSync().modelConnectionFallbacks;
+
+    expect(await settleRetiredFailoverChoice(home, configLoader)).toBe(
+      'settled',
+    );
+    expect(stored()).toEqual(kept ? fallbacks : {});
+
+    // Configured again after the upgrade, the list stays at the next start.
+    await configLoader.updateAppConfig({ modelConnectionFallbacks: fallbacks });
+    expect(await settleRetiredFailoverChoice(home, configLoader)).toBe(
+      'already-settled',
+    );
+    expect(stored()).toEqual(fallbacks);
   },
 );

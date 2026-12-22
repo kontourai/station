@@ -259,6 +259,7 @@ import {
   liftRetiredPreviewChoice,
   RETIRED_PREVIEW_SETTINGS,
   retiredPreviewSetting,
+  settleRetiredFailoverChoice,
 } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
@@ -1596,12 +1597,9 @@ export class StationRuntime {
   };
   /** Bound during composition, then selected at the fleet-routing branch. */
   private fleetConsumerProbesPreview!: FeaturePreviewSelector;
-  private providerFailoverPreview?: FeaturePreviewSelector;
-  private readonly providerFailoverEnabled = () =>
-    this.providerFailoverPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  /** Personal Stations serve provider failover; hosted ones do not. */
+  private servesProviderFailover = false;
+  private readonly providerFailoverEnabled = () => this.servesProviderFailover;
   /** Chat images from the host (`AppConfig.chatHostImages`), graduated. */
   private chatHostImages!: ChatHostImagesSetting;
   private memberPasskeysPreview!: FeaturePreviewSelector;
@@ -2458,12 +2456,7 @@ export class StationRuntime {
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
-        this.providerFailoverPreview = this.featurePreviews.bind({
-          id: 'provider-failover',
-          label: 'Provider failover',
-          description:
-            'Try another Model Connection after an explicit availability refusal. The next connection receives the request and may incur charges.',
-        });
+        this.servesProviderFailover = true;
       }
       this.composeChatHostImagesSetting();
       this.bindMemberPasskeysPreview();
@@ -5498,6 +5491,18 @@ export class StationRuntime {
                 this.logger.warn(
                   'Could not carry a retired preview choice into its setting.',
                   { error, previewId, settingKey },
+                );
+              });
+            // Provider failover graduated on 2026-12-21. Its preview being
+            // off kept saved fallbacks unused, so they are cleared once.
+            if (this.servesProviderFailover)
+              await settleRetiredFailoverChoice(
+                projectHomeDir,
+                this.configLoader,
+              ).catch((error: unknown) => {
+                this.logger.warn(
+                  'Could not settle the provider failover preview choice.',
+                  { error },
                 );
               });
           },

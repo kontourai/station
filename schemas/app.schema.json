@@ -358,7 +358,7 @@
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
         }
       },
-      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order when the Provider failover preview is enabled."
+      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order after an explicit availability refusal on a personal Station."
     },
     "defaultLLMProvider": {
       "type": "string",

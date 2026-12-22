@@ -1343,10 +1343,7 @@ export function createConfigRoutes(
               if (!isOperatorInPersonNotAgent(c.req.raw))
                 throw new Error('MODEL_FAILOVER_OPERATOR_REQUIRED');
               if (!modelFailover?.enabled())
-                throw new FeaturePreviewDisabledError(
-                  'provider-failover',
-                  'Provider failover',
-                );
+                throw new Error('MODEL_FAILOVER_NOT_SERVED');
               const problem = appConfigSemanticError({
                 modelConnectionFallbacks: fallbacks,
               });
@@ -1934,6 +1931,17 @@ export function createConfigRoutes(
               'Only this Station’s operator can configure Model Connection fallbacks.',
           },
           403,
+        );
+      if (
+        error instanceof Error &&
+        error.message === 'MODEL_FAILOVER_NOT_SERVED'
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Provider failover is not available on this Station.',
+          },
+          404,
         );
       if (error instanceof FeaturePreviewDisabledError)
         return c.json(error.refusal, 404);

@@ -85,7 +85,7 @@ const mockLogger = {
 };
 
 describe('Config Routes', () => {
-  test('provider failover config requires a human operator, an enabled preview, and Model Connections', async () => {
+  test('provider failover config requires a human operator, a Station that serves it, and Model Connections', async () => {
     const saved = { primary: ['fallback'] };
     const loader = createMockConfigLoader({ modelConnectionFallbacks: saved });
     let enabled = false;
@@ -126,8 +126,8 @@ describe('Config Routes', () => {
     const disabled = await write(operator, reordered);
     expect(disabled.status).toBe(404);
     expect(await json(disabled)).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'provider-failover',
+      success: false,
+      error: 'Provider failover is not available on this Station.',
     });
     expect(loader.updateAppConfig).not.toHaveBeenCalled();
     expect((await write(operator, saved)).status).toBe(200);
