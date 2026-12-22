@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 /**
- * Home's finished chats offer Mark done and Snooze in the row's own
+ * Home's finished chats offer Mark done, Rename and Snooze in the row's own
  * menu, under the limits those actions have where they come from.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+const rename = vi.hoisted(() => vi.fn());
 const change = vi.hoisted(() => vi.fn(async () => undefined));
 const work = vi.hoisted(() => ({
   supported: false,
@@ -25,6 +26,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   useProjectsQuery: () => ({ data: [], isSuccess: true }),
+  useRenameConversationMutation: () => ({
+    mutate: rename,
+    isPending: false,
+    isError: false,
+  }),
 }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -60,6 +66,7 @@ import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection'
 import { toastStore } from '../contexts/ToastContext';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
+import type { WorkFactsById } from '../views/home/work-facts';
 
 const now = Date.now();
 const chat = (overrides: Partial<HomeWorkItem> = {}): HomeWorkItem => ({
@@ -79,11 +86,18 @@ const chat = (overrides: Partial<HomeWorkItem> = {}): HomeWorkItem => ({
   ...overrides,
 });
 
-function Home({ item }: { item: HomeWorkItem }) {
+function Home({
+  item,
+  workFacts,
+}: {
+  item: HomeWorkItem;
+  workFacts?: WorkFactsById;
+}) {
   return (
     <HomeRecentWorkSection
       lanes={useHomeWorkLanes([item])}
       workItems={[item]}
+      workFacts={workFacts}
       workLoading={false}
       workDegraded={false}
       workError={false}
@@ -95,10 +109,12 @@ function Home({ item }: { item: HomeWorkItem }) {
     />
   );
 }
-const mount = (item = chat()) =>
+const renameable = (named = false): WorkFactsById =>
+  new Map([['conv-1', { rename: { named } }]]);
+const mount = (item = chat(), workFacts?: WorkFactsById) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Home item={item} />
+      <Home item={item} workFacts={workFacts} />
     </QueryClientProvider>,
   );
 const row = () =>
@@ -156,6 +172,42 @@ test('where done is kept on the Station, it is written there', () => {
     conversationId: 'conv-1',
     settled: true,
   });
+});
+
+test('Rename opens the chat header’s own form and writes that chat', async () => {
+  mount(chat(), renameable());
+  open();
+  expect(labels().slice(0, 3)).toEqual(['Open chat', 'Mark done', 'Rename']);
+  choose('Rename');
+  const dialog = await screen.findByRole('dialog', { name: 'Rename chat' });
+  const name = within(dialog).getByLabelText('Chat name');
+  expect(document.activeElement).toBe(name);
+  const save = within(dialog).getByRole<HTMLButtonElement>('button', {
+    name: 'Save',
+  });
+  fireEvent.change(name, { target: { value: '' } });
+  expect(save.disabled).toBe(true);
+  fireEvent.change(name, { target: { value: 'Tide tables' } });
+  fireEvent.click(save);
+  expect(rename).toHaveBeenCalledWith(
+    { conversationId: 'conv-1', agentSlug: 'station', title: 'Tide tables' },
+    expect.anything(),
+  );
+});
+
+test('an empty name clears one a person gave', async () => {
+  mount(chat(), renameable(true));
+  open();
+  choose('Rename');
+  const dialog = await screen.findByRole('dialog', { name: 'Rename chat' });
+  fireEvent.change(within(dialog).getByLabelText('Chat name'), {
+    target: { value: '' },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(rename).toHaveBeenCalledWith(
+    { conversationId: 'conv-1', agentSlug: 'station', title: '' },
+    expect.anything(),
+  );
 });
 
 test('Snooze moves the chat to the Snoozed shelf', () => {

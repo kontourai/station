@@ -766,7 +766,7 @@ success.
 
 A right-click, the keyboard's context-menu key, or a touch hold on an item opens
 the menu that item already has, at the pointer. It adds no item actions that are
-not reachable another way. There are three ways to wire it:
+not reachable another way. There are four ways to wire it:
 
 - **The item has a `⋯`.** Give
   [`ActionOverflowMenu`](../../src-ui/src/components/ActionOverflowMenu.tsx) a
@@ -775,6 +775,10 @@ not reachable another way. There are three ways to wire it:
   point, so the menu opens at the `⋯`; closing returns focus there. Chat
   messages open their own `⋯` menus
   ([`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
+- **A list draws the row in its own loop.** Mark the row or card
+  `data-row-menu` and the `⋯` inside it answers a right-click and the menu key.
+  It adds no touch hold. `PageRow` is marked already; Task outputs, Library
+  files, saved themes and notification toasts mark theirs.
 - **The item has no `⋯` to open.** `useItemContextMenu` in
   [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) takes the item's
   actions and returns the gesture and the menu: Task cards, agents, Inbox
@@ -787,9 +791,10 @@ An item's menu may repeat an action from the item's own page. Your own agent
 offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
 header's moves and Copy link. Reuse the action's owner, so its limits and its
 confirmation come with it: Task moves are `taskStatusMoves` and
-`useTaskStatusMove`. A finished chat on Home takes Mark done and Snooze from
-`useFinishedChatActions`, on mouse-sized rows only. A phone inbox row's hold
-opens its Details sheet; in the phone Chats list it selects the row.
+`useTaskStatusMove`. A finished chat on Home takes Mark done, Snooze and, where
+the Station says `canRename`, Rename from `useFinishedChatActions`, on
+mouse-sized rows only. A phone inbox row's hold opens its Details sheet; in the
+phone Chats list it selects the row.
 
 A menu opened at a point closes on Escape, an outside press or scrolling. A
 right-click elsewhere closes it and opens that item's menu instead.
@@ -818,6 +823,11 @@ the touch. A mouse on the same device still drags. Set `touchHold: false` on mos
 selectable text: chat messages and Inbox messages open their menu only on a
 mouse right-click, because a held finger there selects text. `useLongPress` is a different
 gesture: one control whose click it owns, plus a second act behind a hold.
+
+A link inside an item keeps its own menu when it leads somewhere else, such as a
+pull request in an Inbox card. The link that opens the item itself is marked
+`data-item-link` and opens the item's menu. A finger's hold does not look at
+links.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),

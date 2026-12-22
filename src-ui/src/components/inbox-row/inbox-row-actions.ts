@@ -10,8 +10,8 @@ interface ActionLabel {
 
 export interface InboxRowCommand extends ActionLabel {
   kind: 'command';
-  id: 'open' | 'done' | 'discard-unsent';
-  icon: 'open' | 'done' | 'reopen' | 'discard';
+  id: 'open' | 'done' | 'rename' | 'discard-unsent';
+  icon: 'open' | 'done' | 'reopen' | 'rename' | 'discard';
   pending?: boolean;
   danger?: boolean;
   select: SelectAction;
@@ -39,7 +39,7 @@ export type InboxRowAction =
 
 /**
  * The row menu, in its one order: Open chat, Mark done (Reopen once done),
- * Snooze (Wake now once snoozed), then Discard draft. Mark done is one verb
+ * Rename where the host offers it, Snooze (Wake now once snoozed), then Discard draft. Mark done is one verb
  * whatever the host does underneath (settle, hide on the host, or dismiss on
  * this device); the host decides which, so the words never do.
  */
@@ -49,6 +49,7 @@ export function inboxRowActions({
   open,
   task = false,
   done,
+  rename,
   snooze,
   discardUnsent,
   discard,
@@ -59,6 +60,8 @@ export function inboxRowActions({
   /** A Task row opens a task, not a chat. */
   task?: boolean;
   done?: { done: boolean; pending?: boolean; select: SelectAction };
+  /** Home's finished chats. Elsewhere a chat is renamed in its own menu. */
+  rename?: SelectAction;
   snooze?: {
     isSnoozed: boolean;
     choose: InboxRowSnoozeAction['choose'];
@@ -89,6 +92,16 @@ export function inboxRowActions({
       icon: done.done ? 'reopen' : 'done',
       pending: done.pending,
       select: done.select,
+    });
+  }
+  if (rename) {
+    actions.push({
+      kind: 'command',
+      id: 'rename',
+      label: 'Rename',
+      accessibleLabel: `Rename ${title}`,
+      icon: 'rename',
+      select: rename,
     });
   }
   if (snooze) {
