@@ -15,7 +15,7 @@
     "@kontourai/station-contracts": "workspace:*",
     "@kontourai/station-shared": "workspace:*",
     "@hono/node-server": "2.1.11",
-    "hono": "4.13.26",
+    "hono": "5.0.5",
     "pg": "8.23.1"
   },
   "devDependencies": {
