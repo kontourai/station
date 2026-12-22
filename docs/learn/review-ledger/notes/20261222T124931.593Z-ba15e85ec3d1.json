@@ -1,0 +1,27 @@
+{
+  "revision": "d0b1798fd7a94805ed7bffbd22ab82d4785179df",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked against DiffPanel: only useWorkingTreeLineCounts, the line-count hook the removed inspector's Now running row used, is gone; DiffPanel's own diff rendering and the context's claims about it are unchanged.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/components/coding-layout/DiffPanel.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked against ChatMessageList: the transcript no longer portals Work into an inspector outlet (the outlet had no producer); the reader's bridge surfaces this page describes are unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against ChatMessageList and the Details journey's renamed helper: Details still holds Setup, Usage and Work, and Work's description matches ChatDetailsWork; the removed outlet carried no composer behaviour.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Edited: in Chats, Details opens in the inspector beside the conversation; the More → Work row and the inspector's Work tab are gone (Work is a Details section). Checked the rest of the header passage against ChatWorkspaceHeader.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked against responsive-action-surfaces.txt: the removed ChatWork row covered only the retired inspector Work view; the page's Chats and Details claims (edited earlier in this change) still hold.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked against tests/helpers/orchestration.ts: openChatRegion now consults the workbench's Chat page only when it exists, which is the preview-off case; the guide's E2E helper guidance is unchanged.","inputs":["docs/guides/testing.md","tests/helpers/orchestration.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked against responsive-action-surfaces.txt: only the retired ChatWork row is removed; no theming claim cites it.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked against responsive-action-surfaces.txt: only the retired ChatWork row is removed; no backend pattern cites it.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked against responsive-action-surfaces.txt: only the retired ChatWork row is removed; the frontend pattern for action surfaces is unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited: Work keeps Whole chat, Latest answer, produced items and Changed files (ChatDetailsWork); Before handoff was the retired inspector Work view's and is dropped; First new message is in Jump to a turn (TurnWork). Checked SessionReaderBinding: only the Work outlet is removed.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDetailsWork.tsx","src-ui/src/components/conversation/SessionReaderBinding.tsx","src-ui/src/components/chat/ChatWork.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked against ChatMessageList: the chat-workspace row's claims (Details, Switch agent, Start fresh, local commands, Jump to a turn) are unchanged by the outlet removal.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}
