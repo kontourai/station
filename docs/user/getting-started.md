@@ -702,8 +702,8 @@ show what **Start** will use:
   installed), and **Copy link to this draft** while
   [**Prompt links**](settings.md#feature-previews) is on.
 
-With [**Start on several models**](settings.md#feature-previews) enabled, open
-**Run settings** in the chat dock and choose **Add model** next to **Model**.
+To start one request on several models, open **Run settings** in the chat
+dock and choose **Add model** next to **Model**.
 In a worktree Project on this Station, you can pick up to four models for
 the same request. If the current branch has no commit, make a first commit
 to use **Add model**.

@@ -53,7 +53,7 @@ import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
-  ModelComparisonPreview,
+  ShowModelComparison,
 } from '../chat-start/startChatSelection';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
@@ -590,7 +590,7 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
 }
 
 function ComparedChatModel({ item }: { item: HomeWorkItem }) {
-  const enabled = useContext(ModelComparisonPreview);
+  const enabled = useContext(ShowModelComparison);
   if (!enabled || !item.chatSessionId) return null;
   return (
     <ComparedChatLabelForChat
@@ -629,9 +629,8 @@ function ComparedChatModelLabel({
   model: string;
   effort?: string;
 }) {
-  const previews = useSurfaceVisibilityFlags();
   const label = comparisonModelLabel(model, effort);
-  return previews.has('several-model-start') && label ? (
+  return label ? (
     <span className="inbox-row__comparison-model">{label}</span>
   ) : null;
 }

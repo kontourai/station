@@ -356,9 +356,8 @@ for a short name, a route and model id and a 40-character name.
 Toggle between **New worktree** and **Current checkout** before starting. A new
 worktree requires a Git commit. The chip explains when a worktree is unavailable
 or the organization has locked the choice.
-The **Start on several models** preview adds **Add model** in **Run settings** so
-one request can start up to four chats in order. With **Chat workspace choice**
-enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
+**Add model** in **Run settings** lets one request start up to four chats in
+order. The draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.

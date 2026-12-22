@@ -104,6 +104,14 @@ const GRADUATED_PREVIEWS = [
     enabled: true,
     graduated: true,
   },
+  {
+    id: 'several-model-start',
+    label: 'Start on several models',
+    description:
+      'Now part of Station, so it stays on. Choose Add model in Run settings. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

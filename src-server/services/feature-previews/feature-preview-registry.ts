@@ -134,12 +134,6 @@ export class FeaturePreviewRegistry {
         'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
     });
     this.rememberConsumer({
-      id: 'several-model-start',
-      label: 'Start on several models',
-      description:
-        'Start one request on up to four model and effort choices in a worktree Project.',
-    });
-    this.rememberConsumer({
       id: 'send-and-start-another',
       label: 'Send and start another',
       description:

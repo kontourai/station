@@ -32,7 +32,7 @@ import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
-  ModelComparisonPreview,
+  ShowModelComparison,
   readStartChatSelection,
   type SeveralModelStart,
   type StartAnother,
@@ -1657,9 +1657,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // #3042/#3043: the inbox rows' status facts, derived beside `taskItems`
   // (never carried on them).
   const sideChatsEnabled = previewFlags.has(SIDE_CHATS_PREVIEW);
-  const severalModelsEnabled = previewFlags.has('several-model-start');
   const startAnotherEnabled = previewFlags.has('send-and-start-another');
-  const severalModelsEnabledRef = useRef(severalModelsEnabled);
   const startAnotherEnabledRef = useRef(startAnotherEnabled);
   const severalStartLifetime = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
@@ -1672,9 +1670,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     };
   }, [requestAuthority]);
   useLayoutEffect(() => {
-    severalModelsEnabledRef.current = severalModelsEnabled;
     startAnotherEnabledRef.current = startAnotherEnabled;
-  }, [severalModelsEnabled, startAnotherEnabled]);
+  }, [startAnotherEnabled]);
   const workFactSources = useMemo(
     () => ({ tasks: durableTasks.data ?? [], inventoryById }),
     [durableTasks.data, inventoryById],
@@ -2721,7 +2718,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const activeComparison = useSyncExternalStore(
     activeChatsStore.subscribe,
     () => {
-      if (!severalModelsEnabled || !activeSessionId) return undefined;
+      if (!activeSessionId) return undefined;
       const chat = activeChatsStore.getSnapshot()[activeSessionId];
       return comparisonModelEffort(chat);
     },
@@ -6379,7 +6376,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const canStart = () =>
       Boolean(
         requestAuthority?.isCurrent() &&
-          (starts.length === 1 || severalModelsEnabledRef.current) &&
           (!another ||
             reports.firstFinished ||
             startAnotherEnabledRef.current) &&
@@ -7658,10 +7654,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                       );
                                     finishStartedDraft(sessionId);
                                   },
-                                  onSelectSeveral:
-                                    severalModelsEnabled && requestAuthority
-                                      ? startSeveralModels
-                                      : undefined,
+                                  onSelectSeveral: requestAuthority
+                                    ? startSeveralModels
+                                    : undefined,
                                   onStartAnother:
                                     startAnotherEnabled && requestAuthority
                                       ? startSeveralModels
@@ -8472,9 +8467,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     </TranscriptPrefetchTargetProvider>
   );
   const comparisonPane = (
-    <ModelComparisonPreview.Provider value={severalModelsEnabled}>
+    <ShowModelComparison.Provider value={true}>
       {pane}
-    </ModelComparisonPreview.Provider>
+    </ShowModelComparison.Provider>
   );
   return (
     <OwningAutomations.Provider value={owningAutomations}>
