@@ -9169,7 +9169,7 @@ export function configureRuntimeRoutes(
         ),
       // Opt-in resolution: a delegation result reports the exact reply,
       // even one EventStore stored out of line (event-content-spill).
-      turnEvents: (threadId, turnId, methods, limit, invocationId) =>
+      turnEvents: (threadId, turnId, methods, limit, invocationId, keep) =>
         eventStore
           .resolveEventContent(
             eventStore.listTurnEventsByMethods(
@@ -9178,6 +9178,8 @@ export function configureRuntimeRoutes(
               methods,
               limit,
               invocationId,
+              0,
+              keep,
             ),
           )
           .map((stored) => ({

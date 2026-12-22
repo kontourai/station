@@ -70,6 +70,37 @@ function buildRecord(
 }
 
 describe('codex-adapter-notifications', () => {
+  test('#6856 marks where the last of several agent messages starts, and nothing for a single one', () => {
+    const complete = (deltas: Array<[string, string]>) => {
+      const events: any[] = [];
+      const record = buildRecord({ activeTurnId: 'turn-1' });
+      const notify = (method: string, params: unknown) =>
+        handleCodexNotification({
+          record,
+          notification: { method, params },
+          nowIso: () => '2026-01-02T00:00:00.000Z',
+          publish: (event) => events.push(event),
+        });
+      for (const [itemId, delta] of deltas)
+        notify('item/agentMessage/delta', { turnId: 'turn-1', itemId, delta });
+      notify('turn/completed', { turn: { id: 'turn-1', status: 'completed' } });
+      return events.find((event) => event.method === 'turn.completed');
+    };
+    const several = complete([
+      ['note', 'Looking '],
+      ['note', 'around.'],
+      ['answer', 'The fix '],
+      ['answer', 'works.'],
+    ]);
+    expect(several.outputText).toBe('Looking around.\n\nThe fix works.');
+    expect(several.outputText.slice(several.finalMessageStart)).toBe(
+      'The fix works.',
+    );
+    expect(complete([['answer', 'Done.']])).not.toHaveProperty(
+      'finalMessageStart',
+    );
+  });
+
   test.each([
     [
       'commandExecution',

@@ -163,9 +163,17 @@ function harness(
         : store.readInputlessTurnDisposition(threadId),
     readInvocationTerminal: (threadId, invocationId, turnId) =>
       store.readInvocationTerminal(threadId, invocationId, turnId),
-    turnEvents: (threadId, turnId, methods, limit, invocationId) =>
+    turnEvents: (threadId, turnId, methods, limit, invocationId, keep) =>
       store
-        .listTurnEventsByMethods(threadId, turnId, methods, limit, invocationId)
+        .listTurnEventsByMethods(
+          threadId,
+          turnId,
+          methods,
+          limit,
+          invocationId,
+          0,
+          keep,
+        )
         .map((stored) => ({
           ...(stored.turnId ? { turnId: stored.turnId } : {}),
           method: stored.method,
@@ -2589,7 +2597,7 @@ describe('delegated task result delivery (#3158)', () => {
   });
 
   // Fix round 2, P3-4: the output read is bounded and says so.
-  test('a turn streamed in more chunks than the bound is quoted up to it, with a clip line', async () => {
+  test('a turn streamed in more chunks than the bound is quoted from its end, and says so', async () => {
     const h = setup();
     await routes(h, PARENT, () => 'running').delegate();
     emit(h, CHILD, 'turn.started', { turnId: 'child-turn-1' });
@@ -2602,7 +2610,7 @@ describe('delegated task result delivery (#3158)', () => {
         itemId: 'streamed',
         createdAt: new Date(Date.UTC(2026, 9, 12, 1)).toISOString(),
         method: 'content.text-delta',
-        delta: 'x',
+        delta: index === 0 ? 'FIRST' : 'x',
       } as unknown as CanonicalRuntimeEvent);
     emit(h, CHILD, 'turn.completed', { turnId: 'child-turn-1' });
     await h.delivery.idle();
@@ -2615,9 +2623,10 @@ describe('delegated task result delivery (#3158)', () => {
     if (inner === undefined) throw new Error('Verified child frame missing');
     const lines = inner.split('\n');
     expect(lines[1]).toBe(`> ${'x'.repeat(2_000)}`);
-    expect(lines[2]).toBe(
-      "[Station: output clipped at 2000 streamed chunks; the rest is in the task's Session.]",
+    expect(lines[0]).toContain(
+      "The end of its output follows; the earlier part is in the task's Session.",
     );
+    expect(lines).toHaveLength(2);
   });
 
   // Fix round 6, P2: the interrupt's cancel follows what the orchestration

@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   closeSync,
   mkdirSync,
   mkdtempSync,
   openSync,
+  readFileSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -14,6 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { foldUsageEvents } from '@kontourai/station-shared/usage-fold';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -116,6 +119,134 @@ afterEach(() => {
   for (const root of roots.splice(0)) {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+/** What Codex does to an idle session: `x.jsonl` becomes `x.jsonl.zst`. */
+function compressRollout(file: string, keepPlain = false): string {
+  const compressed = `${file}.zst`;
+  writeFileSync(compressed, zstdCompressSync(readFileSync(file)));
+  if (!keepPlain) rmSync(file);
+  return compressed;
+}
+
+function longSession(messages: number): string {
+  return [
+    line(meta()),
+    line(envelope('event_msg', { type: 'task_started', turn_id: 'turn-1' })),
+    ...Array.from({ length: messages }, (_, index) =>
+      line(
+        envelope('response_item', {
+          type: 'message',
+          role: 'assistant',
+          id: `message-${index}`,
+          content: [
+            { type: 'output_text', text: `${index} ${'text '.repeat(40)}` },
+          ],
+        }),
+      ),
+    ),
+    line(envelope('event_msg', { type: 'task_complete', turn_id: 'turn-1' })),
+  ].join('');
+}
+
+describe('#6854 compressed Codex rollouts', () => {
+  test('a compressed session imports the same events, with the same ids, across byte windows', async () => {
+    const homeDir = fixtureRoot();
+    const file = rolloutPath(homeDir);
+    writeFileSync(file, longSession(60));
+    const options = { homeDir, maxBytes: 4096 };
+    const before = new CodexRolloutSessionSource(options);
+    const plainSession = await discoverOne(before);
+    const plain = await drain(before, plainSession);
+    expect(plain.events.length).toBeGreaterThan(60);
+    expect(plain.outcomes).toContain('byte_limit');
+
+    compressRollout(file);
+    const after = new CodexRolloutSessionSource(options);
+    const session = await discoverOne(after);
+    expect(session.threadId).toBe(plainSession.threadId);
+    const compressed = await drain(after, session);
+    expect(compressed.events).toEqual(plain.events);
+    expect(compressed.cursor).toEqual(plain.cursor);
+    // A read at the end stays at the end.
+    await expect(after.read(session, compressed.cursor)).resolves.toMatchObject(
+      { outcome: 'ok', events: [], cursor: compressed.cursor },
+    );
+  });
+
+  test('a session present in both forms is listed once, from the plain file', async () => {
+    const homeDir = fixtureRoot();
+    const file = rolloutPath(homeDir);
+    writeFileSync(file, longSession(1));
+    compressRollout(file, true);
+    appendFileSync(
+      file,
+      line(envelope('event_msg', { type: 'task_started', turn_id: 'turn-2' })) +
+        line(
+          envelope('event_msg', { type: 'task_complete', turn_id: 'turn-2' }),
+        ),
+    );
+    const source = new CodexRolloutSessionSource({ homeDir });
+    const { events } = await drain(source, await discoverOne(source));
+    expect(
+      events.some((event) => 'turnId' in event && event.turnId === 'turn-2'),
+    ).toBe(true);
+  });
+
+  test('damaged compressed files are reported and do not hide the other sessions', async () => {
+    const homeDir = fixtureRoot();
+    writeFileSync(rolloutPath(homeDir), longSession(1));
+    writeFileSync(
+      rolloutPath(homeDir, 'rollout-b.jsonl.zst'),
+      Buffer.from('not zstd'),
+    );
+    const discovery = await new CodexRolloutSessionSource({
+      homeDir,
+    }).discover();
+    expect(discovery.sessions).toHaveLength(1);
+    expect(discovery.outcome).toBe('malformed_record');
+  });
+
+  test('a file damaged past its head is listed, and its read is refused without moving the cursor', async () => {
+    const homeDir = fixtureRoot();
+    const file = rolloutPath(homeDir);
+    // Incompressible text: the damage lands well past the first record.
+    const noise = Array.from({ length: 3000 }, (_, index) =>
+      line(
+        envelope('event_msg', {
+          type: 'note',
+          text: createHash('sha512').update(String(index)).digest('hex'),
+        }),
+      ),
+    ).join('');
+    writeFileSync(file, longSession(1) + noise);
+    const compressed = compressRollout(file);
+    truncateSync(compressed, realFs.statSync(compressed).size - 5000);
+    const source = new CodexRolloutSessionSource({ homeDir });
+    const session = await discoverOne(source);
+    await expect(source.read(session)).resolves.toEqual({
+      outcome: 'rejected_candidate',
+      events: [],
+      cursor: 0,
+    });
+  });
+
+  test('a first record past one compressed block is read, and one past the line limit is not', () => {
+    const path = join(fixtureRoot(), 'head.jsonl.zst');
+    const noise = (bytes: number) => {
+      let out = '';
+      for (let index = 0; out.length < bytes; index += 1)
+        out += createHash('sha512').update(String(index)).digest('base64');
+      return out.slice(0, bytes);
+    };
+    const first = noise(120 * 1024);
+    writeFileSync(
+      path,
+      zstdCompressSync(Buffer.from(`${first}\n${noise(600 * 1024)}`)),
+    );
+    expect(readLeadingLine(path, 128 * 1024)).toBe(first);
+    expect(readLeadingLine(path, 64 * 1024)).toBeNull();
+  });
 });
 
 describe('CodexRolloutSessionSource', () => {

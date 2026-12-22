@@ -30,6 +30,12 @@ import {
 const STDERR_TAIL_LENGTH = 2048;
 /** How long an exit waits for stderr to close (the SDK's own grace). */
 const STDERR_DRAIN_GRACE_MS = 200;
+/**
+ * #6858: how long a stopped Claude may take to exit before it is killed. It
+ * may be saving a refreshed login, which a kill would lose. With the kill
+ * confirmation below this stays under the 5 s `station stop` allows Station.
+ */
+const TERMINATE_GRACE_MS = 3_000;
 /** Delivered to `exit` listeners once stderr has drained. */
 const EXIT_AFTER_STDERR_DRAINED = 'station-exit-after-stderr-drained';
 
@@ -309,7 +315,7 @@ export function createClaudeEngineProcess(
       await Promise.all(
         [...children].map((child) =>
           terminateProcessTree(child, {
-            graceMs: 100,
+            graceMs: TERMINATE_GRACE_MS,
             killConfirmMs: 1_000,
             processGroup: false,
           }),

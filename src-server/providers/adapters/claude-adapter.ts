@@ -1194,6 +1194,25 @@ function claudeSpawnConfigHome(
 }
 
 /**
+ * #6857: the ambient environment for a launch on a saved account. Claude
+ * prefers `CLAUDE_CODE_OAUTH_TOKEN` over the login in its config home, so an
+ * inherited one would run on, and bill, another account. Only the ambient
+ * value is dropped: one set on the connection is layered on afterwards.
+ * Windows variable names ignore case.
+ */
+function withoutAmbientClaudeLogin(
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(env).filter(
+      ([key]) =>
+        (process.platform === 'win32' ? key.toUpperCase() : key) !==
+        'CLAUDE_CODE_OAUTH_TOKEN',
+    ),
+  );
+}
+
+/**
  * station#2072: the connection env's config-home key applies only to
  * spawns whose config root is Station's to choose (fresh sessions,
  * discovery). Adoption and source-affinity resume deliberately pin the
@@ -2077,7 +2096,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           : await this.resolveConnectionEnv(),
         !sourceCursor,
       );
-      const augmentedEnv = await this.resolveAugmentedSpawnEnv();
+      const spawnEnv = await this.resolveAugmentedSpawnEnv();
+      const augmentedEnv = resolvedHome?.profileRef
+        ? withoutAmbientClaudeLogin(spawnEnv ?? process.env)
+        : spawnEnv;
       const artifactsEnv = await this.resolveArtifactsEnv();
       const preToolPolicy = await this.resolvePreToolPolicy(input);
       const oauthTokens = await this.options.resolveMcpOAuth?.(input);

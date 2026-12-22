@@ -143,6 +143,7 @@ import {
   decodeChatAttachments,
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
+import { isCodexRolloutName } from '../sessions/codex-rollout-file.js';
 import {
   isSessionSourceAffinity,
   snapshotSessionSourceAffinity,
@@ -756,7 +757,7 @@ function readCodexAdoptionRolloutHeader(
   candidatePath: string,
 ): { id: string; forkedFromId: string; threadSource: string } | null {
   try {
-    if (!isAbsolute(candidatePath) || !candidatePath.endsWith('.jsonl')) {
+    if (!isAbsolute(candidatePath) || !isCodexRolloutName(candidatePath)) {
       return null;
     }
     const sessionsPath = join(sourceHome, 'sessions');
@@ -4099,6 +4100,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       markCodexTurnTerminal(record, targetTurnId);
       record.turnOutput.delete(targetTurnId);
       record.turnOutputItemId?.delete(targetTurnId);
+      record.turnFinalMessageStart?.delete(targetTurnId);
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,

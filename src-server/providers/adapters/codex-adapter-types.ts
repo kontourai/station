@@ -215,6 +215,8 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
    * fixtures stay valid; created on first use.
    */
   turnOutputItemId?: Map<string, string>;
+  /** #6856: `turnId → index` where that last agent message starts. */
+  turnFinalMessageStart?: Map<string, number>;
   toolNames: Map<string, string>;
   /**
    * `itemId → { toolName, turnId }` for tool items whose `tool.started` has

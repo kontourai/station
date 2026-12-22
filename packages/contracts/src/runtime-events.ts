@@ -633,6 +633,12 @@ export interface TurnCompletedEvent extends CanonicalRuntimeEventBase {
   stopReason?: string;
   outputText?: SpillableText;
   /**
+   * #6856: where the turn's last assistant message starts in the full
+   * `outputText` (a string index), set when `outputText` joins several
+   * messages. A reader that wants only the conclusion slices from here.
+   */
+  finalMessageStart?: number;
+  /**
    * station#1182: additive, back-compat (absent on every event persisted
    * before this field existed). Carries `reportedModel` when an adapter can
    * confirm what the runtime actually ran for this turn (e.g. the Claude

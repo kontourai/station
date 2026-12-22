@@ -2571,7 +2571,8 @@ own profile. Codex writes each child thread to its own rollout file under the
 `CODEX_HOME` the session's app-server ran with,
 `sessions/YYYY/MM/DD/rollout-*-<thread id>.jsonl`; the reference names the
 thread id and that home, the server looks only in the day directories the
-id's own time names (then the most recent 31), and refuses a file whose first
+id's own time names (then the most recent 31), reads the `.jsonl.zst` file
+Codex leaves after compressing an idle session, and refuses a file whose first
 `session_meta` record names another thread. Symbolic links below either home
 are refused by checks made immediately before the file is opened; the checks
 are not atomic against a concurrent swap by a process running as the same

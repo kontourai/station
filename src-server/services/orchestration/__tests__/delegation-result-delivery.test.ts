@@ -1135,6 +1135,7 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
     steer: DelegationResultDeliveryPortsSteer,
     starts: string[],
     mayShareKnowledge?: DelegationResultDeliveryPorts['mayShareKnowledge'],
+    texts: string[] = [],
   ) {
     return new DelegationResultDelivery({
       store: world.eventStore.delegationResultStore(),
@@ -1148,9 +1149,17 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
           })),
       headSequence: (threadId) =>
         world.eventStore.readSessionInventoryHighWater(threadId),
-      turnEvents: (threadId, turnId, methods, limit) =>
+      turnEvents: (threadId, turnId, methods, limit, invocationId, keep) =>
         world.eventStore
-          .listTurnEventsByMethods(threadId, turnId, methods, limit)
+          .listTurnEventsByMethods(
+            threadId,
+            turnId,
+            methods,
+            limit,
+            invocationId,
+            0,
+            keep,
+          )
           .map((stored) => ({
             ...(stored.turnId ? { turnId: stored.turnId } : {}),
             method: stored.method,
@@ -1167,8 +1176,9 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
       coordinatorBusy: () => false,
       sessionOwnerId: (threadId) =>
         world.service.sessionRecordedOwnerId(threadId),
-      start: async ({ clientTurnId }) => {
+      start: async ({ clientTurnId, text }) => {
         starts.push(clientTurnId);
+        texts.push(text);
         return {
           outcome: 'started',
           conversationId: 'parent',
@@ -1312,6 +1322,85 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
       second.eventStore.close();
     }
   });
+
+  test.each([
+    {
+      name: 'the final message of several',
+      fields: {
+        outputText: `${'progress '.repeat(2_000)}CONCLUSION`,
+        finalMessageStart: 'progress '.length * 2_000,
+      },
+      ends: '> CONCLUSION',
+      clipped: false,
+      omits: 'progress',
+    },
+    {
+      name: 'the end of one long message',
+      fields: { outputText: `OPENING ${'detail '.repeat(2_000)}CONCLUSION` },
+      ends: 'CONCLUSION',
+      clipped: true,
+      omits: 'OPENING',
+    },
+    {
+      name: 'the end of a long streamed output',
+      deltas: 2_100,
+      fields: {},
+      ends: '[2099]',
+      clipped: true,
+      omits: '[0]',
+    },
+    {
+      name: 'a short output whole',
+      fields: { outputText: 'All done.' },
+      ends: '> All done.',
+      clipped: false,
+      omits: 'earlier part',
+    },
+  ])(
+    '#6856 the parent receives $name',
+    async ({ fields, deltas = 0, ends, clipped, omits }) => {
+      const world = open(
+        join(makeTempDir('delegate-output-'), 'orchestration.sqlite'),
+      );
+      world.eventStore.delegationResultStore().arm({
+        childConversationId: 'child',
+        taskId: 'child',
+        parentConversationId: 'parent',
+        actor: { userId: 'human:local:owner', attribution: 'verified-bound' },
+      });
+      world.append('child', 'turn.started', { turnId: 'child-turn' });
+      for (let index = 0; index < deltas; index += 1)
+        world.append('child', 'content.text-delta', {
+          turnId: 'child-turn',
+          itemId: 'message',
+          delta: `[${index}]`,
+        });
+      world.append('child', 'turn.completed', {
+        turnId: 'child-turn',
+        ...fields,
+      });
+      const texts: string[] = [];
+      const delivery = coordinator(
+        world,
+        async () => ({ outcome: 'unsupported-engine' }),
+        [],
+        undefined,
+        texts,
+      );
+      try {
+        await delivery.reconcile();
+        expect(texts).toHaveLength(1);
+        const text = texts[0]!;
+        expect(text.endsWith(ends)).toBe(true);
+        expect(text.includes('The end of its output follows')).toBe(clipped);
+        expect(text).not.toContain(omits);
+        expect(text.length).toBeLessThan(8_500);
+      } finally {
+        delivery.stop();
+        world.eventStore.close();
+      }
+    },
+  );
 
   async function steerLostThenRestart(options: {
     /** The engine took the steer before its answer was lost. */

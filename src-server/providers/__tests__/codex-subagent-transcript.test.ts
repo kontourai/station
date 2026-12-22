@@ -2,8 +2,16 @@
  * A Codex child thread's transcript, read from a rollout laid out as Codex
  * writes it (`codex-subagent-rollout-fixture.ts`).
  */
-import { mkdirSync, renameSync, symlinkSync } from 'node:fs';
+import {
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
 import { CHILD_WORK_TRANSCRIPT_TEXT_MAX_CHARS } from '@kontourai/station-contracts/child-work';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -35,6 +43,36 @@ async function readAll(home: string, threadId?: string) {
 }
 
 describe('Codex subagent transcript (rollout file)', () => {
+  test('#6854 reads the same once Codex has compressed the rollout, also when it was read before', async () => {
+    const { home, file } = installCodexSubagentRollout(makeTempDir);
+    const plain = await readAll(home);
+    expect(plain.entries.length).toBeGreaterThan(0);
+    writeFileSync(`${file}.zst`, zstdCompressSync(readFileSync(file)));
+    // Both forms exist while Codex compresses; then the plain one goes.
+    expect(await readAll(home)).toEqual(plain);
+    rmSync(file);
+    expect(await readAll(home)).toEqual(plain);
+    const tail = await readCodexSubagentTranscriptPage(ref(home), {
+      offset: 0,
+      limit: 1,
+      tail: true,
+    });
+    expect(tail).toMatchObject({
+      status: 'found',
+      page: { entries: [{ text: 'Findings: the fixture is clean.' }] },
+    });
+  });
+
+  test('#6854 a damaged compressed rollout is unavailable', async () => {
+    const { home, file } = installCodexSubagentRollout(makeTempDir);
+    const bytes = zstdCompressSync(readFileSync(file));
+    writeFileSync(`${file}.zst`, bytes.subarray(0, bytes.length - 40));
+    rmSync(file);
+    await expect(
+      readCodexSubagentTranscriptPage(ref(home), { offset: 0, limit: 50 }),
+    ).resolves.toEqual({ status: 'unavailable' });
+  });
+
   test('reads the child conversation in order; injected context, developer text and reasoning left out', async () => {
     const { home } = installCodexSubagentRollout(makeTempDir);
     const page = await readAll(home);

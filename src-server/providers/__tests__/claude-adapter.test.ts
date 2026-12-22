@@ -11036,6 +11036,56 @@ describe('ClaudeAdapter', () => {
     });
   });
 
+  describe('#6857: an inherited Claude login token', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    async function launchedToken(options: {
+      profileRef: string | null;
+      connectionEnv?: Record<string, string>;
+    }) {
+      vi.stubEnv('CLAUDE_CODE_OAUTH_TOKEN', 'ambient-token');
+      mockQuery.mockReturnValue(createMockQuery([]));
+      const adapter = new ClaudeAdapter({
+        getAppHomeEnv: async () => ({
+          env: { CLAUDE_CONFIG_DIR: '/station/app-homes/claude' },
+          profileRef: options.profileRef,
+        }),
+        getConnectionEnv: async () => options.connectionEnv,
+      });
+      await adapter.startSession({
+        provider: 'claude',
+        threadId: 'thread-inherited-token',
+        cwd: '/workspace/project',
+      });
+      const env = mockQuery.mock.calls.at(-1)?.[0].options.env;
+      expect(env.PATH).toBeTruthy();
+      return env.CLAUDE_CODE_OAUTH_TOKEN;
+    }
+
+    test('does not reach a launch on a saved account', async () => {
+      await expect(
+        launchedToken({ profileRef: 'work' }),
+      ).resolves.toBeUndefined();
+    });
+
+    test('a token set on the connection still reaches a saved account', async () => {
+      await expect(
+        launchedToken({
+          profileRef: 'work',
+          connectionEnv: { CLAUDE_CODE_OAUTH_TOKEN: 'configured-token' },
+        }),
+      ).resolves.toBe('configured-token');
+    });
+
+    test('still reaches a launch on the default account', async () => {
+      await expect(launchedToken({ profileRef: null })).resolves.toBe(
+        'ambient-token',
+      );
+    });
+  });
+
   describe('#896: app-home profile env layering', () => {
     test('startSession passes the app-home env to the SDK query and preserves the process env', async () => {
       mockQuery.mockReturnValue(createMockQuery([]));

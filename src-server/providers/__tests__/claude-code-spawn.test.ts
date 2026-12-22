@@ -68,9 +68,41 @@ describe('createClaudeEngineProcess', () => {
       () => null,
       (error) => error,
     );
-    await vi.advanceTimersByTimeAsync(1500);
+    await vi.advanceTimersByTimeAsync(4_500);
     expect(await outcome).toBeInstanceOf(Error);
   });
+
+  test('#6858 a Claude that exits within the grace is never force-killed', async () => {
+    vi.useFakeTimers();
+    const { engine, child } = start();
+    const kill = vi.fn((_signal?: NodeJS.Signals | number) => true);
+    child.kill = kill;
+    const retirement = engine.terminate();
+    await vi.advanceTimersByTimeAsync(2_500);
+    child.exit(0);
+    await vi.advanceTimersByTimeAsync(100);
+    await retirement;
+    expect(kill.mock.calls).toEqual([['SIGTERM']]);
+  });
+
+  test('#6858 a Claude that ignores the request is killed inside the 5 s Station is allowed to stop', async () => {
+    vi.useFakeTimers();
+    const { engine, child } = start();
+    const kill = vi.fn((signal?: NodeJS.Signals | number) => {
+      if (signal === 'SIGKILL') child.exit(null, 'SIGKILL');
+      return true;
+    });
+    child.kill = kill;
+    let retired = false;
+    const retirement = engine.terminate().then(() => {
+      retired = true;
+    });
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(retired).toBe(true);
+    await retirement;
+    expect(kill.mock.calls).toEqual([['SIGTERM'], ['SIGKILL']]);
+  });
+
   test("spawns as the SDK's default spawn does: piped stdio, the forwarded signal, the given env, no shell, windowsHide", () => {
     const env = { PATH: '/bin', TMPDIR: '/tmp/station' };
     const { child, signal } = start(env);

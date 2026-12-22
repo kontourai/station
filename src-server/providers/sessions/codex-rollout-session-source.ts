@@ -24,6 +24,11 @@ import type {
   AttachedSessionSource,
   AttachedSessionSourceOutcome,
 } from './attached-session-source.js';
+import {
+  isCodexRolloutName,
+  isCompressedCodexRollout,
+  plainCodexRolloutName,
+} from './codex-rollout-file.js';
 import { isSessionSourceAffinity } from './session-source-affinity.js';
 import {
   asRecord,
@@ -34,6 +39,7 @@ import {
 } from './session-source-values.js';
 import {
   deriveConfigHomeAffinity,
+  readCompressedWindow,
   readLeadingLine,
   readWindow,
   resolveConfigHomeAffinity,
@@ -122,7 +128,8 @@ interface CodexRolloutSessionSourceOptions {
 }
 
 /**
- * Read-only, bounded importer for CODEX_HOME/sessions JSONL rollouts.
+ * Read-only, bounded importer for CODEX_HOME/sessions JSONL rollouts, plain
+ * or zstd-compressed (`codex-rollout-file.ts`).
  * Each rollout is discovered independently in this first slice: sidechain
  * lineage and control of the original Codex process are deliberately absent.
  */
@@ -411,7 +418,7 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
             const canonical = canonicalInside(root, candidate);
             if (canonical) await visit(canonical, depth + 1);
             else rejected = true;
-          } else if (stat.isFile() && entry.name.endsWith('.jsonl')) {
+          } else if (stat.isFile() && isCodexRolloutName(entry.name)) {
             const canonical = canonicalRegularFile(root, candidate);
             if (canonical) {
               candidates.push({ path: canonical, modifiedAt: stat.mtimeMs });
@@ -426,10 +433,18 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
       }
     };
     await visit(root, 0);
+    // #6854: while Codex compresses a rollout both forms exist. They are one
+    // session, and the plain one is the one still written to.
+    const plain = new Set(candidates.map(({ path }) => path));
+    const rollouts = candidates.filter(
+      ({ path }) =>
+        !isCompressedCodexRollout(path) ||
+        !plain.has(plainCodexRolloutName(path)),
+    );
     return {
-      candidates: candidates.sort(compareCandidates).slice(0, limit),
+      candidates: rollouts.sort(compareCandidates).slice(0, limit),
       limitSeen:
-        candidateLimitSeen || traversalExhausted || candidates.length > limit,
+        candidateLimitSeen || traversalExhausted || rollouts.length > limit,
       rejected,
     };
   }
@@ -493,7 +508,10 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     let fileSize: number;
     let content: Buffer;
     try {
-      fileSize = lstatSync(canonical).size;
+      const decoded = isCompressedCodexRollout(canonical)
+        ? await readCompressedWindow(canonical, cursor.offset, this.maxBytes)
+        : undefined;
+      fileSize = decoded?.size ?? lstatSync(canonical).size;
       if (cursor.offset > fileSize) {
         return {
           outcome: 'rejected_candidate',
@@ -501,11 +519,13 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
           cursor: previousCursor,
         };
       }
-      content = readWindow(
-        canonical,
-        cursor.offset,
-        Math.min(this.maxBytes, fileSize - cursor.offset),
-      );
+      content =
+        decoded?.content ??
+        readWindow(
+          canonical,
+          cursor.offset,
+          Math.min(this.maxBytes, fileSize - cursor.offset),
+        );
       if (filesystemIdentity(canonical) !== registration.fileIdentity) {
         return {
           outcome: 'rejected_candidate',
@@ -715,7 +735,9 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
       const sessionId = boundedText(payload?.id);
       const cwd = boundedPathText(payload?.cwd);
       if (!sessionId || !cwd) return { outcome: 'malformed_record' };
-      const relativePath = relative(root, file);
+      // The plain name for both forms: event ids are derived from it, so a
+      // session re-read after compression repeats its events' ids.
+      const relativePath = plainCodexRolloutName(relative(root, file));
       if (!relativePath || relativePath.startsWith(`..${sep}`)) {
         return { outcome: 'rejected_candidate' };
       }

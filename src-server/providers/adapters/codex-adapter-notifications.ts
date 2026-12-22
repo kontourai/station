@@ -279,6 +279,16 @@ export function handleCodexNotification(
         !/\n\n$/.test(priorOutput)
           ? '\n\n'
           : '';
+      if (
+        priorOutput.length > 0 &&
+        record.turnOutputItemId.get(turnId) !== itemId
+      ) {
+        record.turnFinalMessageStart ??= new Map();
+        record.turnFinalMessageStart.set(
+          turnId,
+          priorOutput.length + separator.length,
+        );
+      }
       record.turnOutputItemId.set(turnId, itemId);
       const text = `${separator}${delta}`;
       record.turnOutput.set(turnId, `${priorOutput}${text}`);
@@ -466,6 +476,7 @@ export function handleCodexNotification(
           (!alreadyTerminal || record.terminalPublishedForTurnId === turnId));
       if (alreadyTerminal && !ownsSettlement) return;
       const outputText = record.turnOutput.get(turnId);
+      const finalMessageStart = record.turnFinalMessageStart?.get(turnId);
       if (active) {
         if (record.activeTurnStartedAt) {
           adapterTurnDuration.record(Date.now() - record.activeTurnStartedAt, {
@@ -549,6 +560,7 @@ export function handleCodexNotification(
         turnId,
         finishReason: mapTurnFinishReason(turn.status),
         outputText,
+        ...(finalMessageStart ? { finalMessageStart } : {}),
       });
       providerOps.add(1, {
         operation: 'adapter-turn-complete',

@@ -183,6 +183,11 @@ saved accounts and marks the account currently in use. Picking an account change
 what you view; it does not change the account used by runs. Existing account
 application controls remain under **Advanced**.
 
+A Claude run on a saved account ignores a `CLAUDE_CODE_OAUTH_TOKEN` that
+Station inherited from its own environment, because Claude would use that token
+instead of the account. A token set in the Claude connection's `env` still
+applies.
+
 Choose **Add account**, name it, and select **Sign in**. A signed-out default
 account of Claude or Codex has its own **Sign in** as well; a device without
 sign-in permission reads "Sign-in access is disabled for this device." for every
