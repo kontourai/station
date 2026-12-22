@@ -7,7 +7,6 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { HandoffRequestOutcome } from '../../../runtime/bootstrap/supervisor-link.js';
 import { createStationOriginPolicy } from '../../../security/station-browser-origins.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { accountSharingOriginOptions } from '../../../services/identity/account-sharing-origins.js';
 import {
   accountSharingSettingPath,
@@ -17,7 +16,6 @@ import {
   stageAccountSharingChange,
 } from '../../../services/identity/account-sharing-setting.js';
 import {
-  ACCOUNT_SHARING_PREVIEW_ID,
   type AccountSharingRuntimeState,
   createAccountSharingRoutes,
 } from '../account-sharing-routes.js';
@@ -29,27 +27,12 @@ const OPERATOR = 'operator';
 
 async function harness(
   options: {
-    previewOff?: boolean;
     state?: Partial<AccountSharingRuntimeState>;
     supervised?: boolean;
     handoff?: HandoffRequestOutcome;
   } = {},
 ) {
   const homeDirectory = makeTempDir('station-sharing-route-');
-  // The real registry, persisted in this home, as runtime composition binds it.
-  const registry = new FeaturePreviewRegistry(homeDirectory, {
-    debug() {},
-    info() {},
-    warn() {},
-    error() {},
-  } as never);
-  const preview = registry.bind({
-    id: ACCOUNT_SHARING_PREVIEW_ID,
-    label: 'Project sharing setting',
-    description: 'Fixture definition.',
-  });
-  if (!options.previewOff)
-    await registry.setEnabled(ACCOUNT_SHARING_PREVIEW_ID, true);
   const requestHandoff = vi.fn(
     async (): Promise<HandoffRequestOutcome> =>
       options.handoff ?? { status: 'draining' },
@@ -75,7 +58,6 @@ async function harness(
         throw new Error('forbidden');
     },
     state: () => state,
-    preview,
     origins: async () =>
       accountSharingOriginOptions({
         allowedOrigins: [OFFERED, 'http://192.168.1.20:3000'],
@@ -142,7 +124,6 @@ async function harness(
     requestHandoff,
     file,
     state,
-    registry,
   };
 }
 const enable = { enabled: true, publicOrigin: OFFERED };
@@ -159,29 +140,6 @@ describe('Project sharing settings route (#4305)', () => {
     expect(existsSync(h.file)).toBe(false);
     expect(h.requestHandoff).not.toHaveBeenCalled();
   });
-  test('with the Feature Preview off, both routes refuse with the preview envelope and nothing is staged', async () => {
-    const h = await harness({ previewOff: true });
-    for (const response of [await h.call('GET'), await h.call('PUT', enable)]) {
-      expect(response.status).toBe(404);
-      expect(await response.json()).toEqual({
-        success: false,
-        error:
-          'Enable Project sharing setting in Settings → Advanced → Feature previews.',
-        code: 'feature_preview_disabled',
-        previewId: ACCOUNT_SHARING_PREVIEW_ID,
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      });
-    }
-    expect(existsSync(h.file)).toBe(false);
-    expect(h.requestHandoff).not.toHaveBeenCalled();
-    // A caller that is not the operator still learns only that.
-    const stranger = await h.call('GET', undefined, 'paired-device');
-    expect((await readJson<{ code: string }>(stranger)).code).toBe(
-      'operator_required',
-    );
-  });
-
   test('the operator reads the active state, stored choice and offered origins', async () => {
     const h = await harness();
     const response = await h.call('GET');
@@ -351,18 +309,6 @@ describe('Project sharing settings route (#4305)', () => {
     expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual({
       enabled: false,
     });
-  });
-
-  test('turning the Feature Preview off after review was requested refuses approval', async () => {
-    const h = await harness();
-    const response = await h.call('PUT', enable);
-    await h.registry.setEnabled(ACCOUNT_SHARING_PREVIEW_ID, false);
-    expect(await h.approve(response)).toMatchObject({
-      ok: false,
-      reason: 'target_changed',
-    });
-    expect(existsSync(h.file)).toBe(false);
-    expect(h.requestHandoff).not.toHaveBeenCalled();
   });
 
   test('the operator explicitly turns committed sharing off through review and the next boot adopts it', async () => {

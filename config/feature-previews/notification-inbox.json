@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-15",
-  "reviewBy": "2027-01-29",
-  "promotionCriteria": "Compare the original Notifications page with the split inbox on desktop and phone. Verify exact requests, project grouping, private mentions, partial reads, keyboard return and undo across Stations.",
-  "extensions": []
-}

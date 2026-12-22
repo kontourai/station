@@ -403,19 +403,16 @@ describe('Task code review starts a reviewer only on an explicit, current reques
     expect(f.execute).toHaveBeenCalledTimes(1);
   });
 
-  it('a preview switched off after the request is admitted starts nothing, and the same request runs once after it is back on', async () => {
+  it('access lost after the request is admitted starts nothing, and the same request runs once after it is back', async () => {
     const f = await fixture();
     let enabled = true;
     const assertCurrent = f.scope.assertCurrent.bind(f.scope);
     f.scope.assertCurrent = () => {
       if (!enabled)
-        throw new TaskCodeReviewError(
-          'feature_preview_disabled',
-          'Enable Task review in Settings → Advanced → Feature previews.',
-        );
+        throw new TaskCodeReviewError('forbidden', 'Access changed.');
       assertCurrent();
     };
-    // Switched off once the request passed authority, reviewer choice and
+    // Lost once the request passed authority, reviewer choice and
     // the duplicate check, while the checkout is about to be read.
     const hasTaskRequest = f.store.hasTaskRequest.bind(f.store);
     let switchOff = true;
@@ -425,7 +422,7 @@ describe('Task code review starts a reviewer only on an explicit, current reques
       return existing;
     };
     await expect(f.module.run(f.scope, f.request)).rejects.toMatchObject({
-      code: 'feature_preview_disabled',
+      code: 'forbidden',
     });
     expect(f.execute).not.toHaveBeenCalled();
     expect(await f.store.list(f.scope.project.slug)).toEqual([]);

@@ -13,7 +13,6 @@ import { PageSection } from '../../components/PageSection';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { AppConfig } from '../../types';
 import {
   APPROVAL_MODE_OPTIONS,
@@ -82,14 +81,16 @@ export function PermissionsSettings({
   const { devices } = useDevicesWithAccess();
   const autopilot = useAutopilotStatus(!readOnly);
   const delegation = useDelegationStatus(!readOnly);
-  const preview = useSurfaceVisibilityFlags().has('permissions-preview');
-  // Only a Station where agents can ask in chat to read the server logs lists
-  // this graduated entry; hosted Stations never offer that card.
-  const chatLogRequestsServed =
-    useFeaturePreviewsQuery().data?.some(
-      ({ id, graduated }) =>
-        id === 'chat-server-log-approval' && graduated === true,
+  // A Station lists each retired preview as graduated only where its
+  // setting applies: hosted Stations never offer the chat log card or Station
+  // tools in chats, and an older Station still shows its preview switch.
+  const previews = useFeaturePreviewsQuery().data;
+  const settingServed = (previewId: string) =>
+    previews?.some(
+      ({ id, graduated }) => id === previewId && graduated === true,
     ) === true;
+  const chatLogRequestsServed = settingServed('chat-server-log-approval');
+  const stationToolsServed = settingServed('station-default-tools');
   const stationDefault =
     savedConfig.defaultApprovalMode ?? 'connection-default';
   const exceptions: PermissionException[] = [];
@@ -274,13 +275,11 @@ export function PermissionsSettings({
             </li>
           ))}
         </ol>
-        {preview && (
-          <PermissionsPreview
-            projects={projects}
-            agents={agents}
-            stationDefault={stationDefault}
-          />
-        )}
+        <PermissionsPreview
+          projects={projects}
+          agents={agents}
+          stationDefault={stationDefault}
+        />
       </PageSection>
 
       <PageSection
@@ -368,11 +367,13 @@ export function PermissionsSettings({
           </p>
           <StationConfigSection
             {...settingProps}
-            settingKeys={
-              chatLogRequestsServed
-                ? ['approvalGuardian', 'chatServerLogApproval']
-                : ['approvalGuardian']
-            }
+            settingKeys={[
+              'approvalGuardian',
+              ...(chatLogRequestsServed
+                ? (['chatServerLogApproval'] as const)
+                : []),
+              ...(stationToolsServed ? (['stationDefaultTools'] as const) : []),
+            ]}
             readOnly={readOnly}
           />
           {!readOnly && (

@@ -35,6 +35,7 @@ import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -844,7 +845,7 @@ function DeviceInventory({
       />
       <PendingAccessRequests focusRequest={request} />
       {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
+        <ConversationMcpSetup local={hasLocalStationForProfile(platform)} />
       ) : null}
       {body}
       {!query.isError && devices && devices.length > 0 ? (
@@ -900,14 +901,18 @@ function DeviceInventory({
 const loadConversationMcpAccess = () => import('./ConversationMcpAccess');
 const mcpSurface = { id: 'conversation-mcp', label: 'Station in other apps' };
 
-function ConversationMcpPreview({ local }: { local: boolean }) {
+/**
+ * Station in other apps graduated on 2026-12-21. A Station from before then
+ * still lists its preview and refuses MCP apps while that preview is off.
+ */
+function ConversationMcpSetup({ local }: { local: boolean }) {
   const scope = useHostRequestAuthorityScope();
   const enabled = !!scope?.isCurrent();
   const previews = useFeaturePreviewsQuery(scope?.apiBase, { enabled }, scope);
   if (
     !enabled ||
     previews.isError ||
-    !previews.data?.some((p) => p.id === mcpSurface.id && p.enabled)
+    !graduatedOn(previews.data, mcpSurface.id)
   )
     return null;
   return (

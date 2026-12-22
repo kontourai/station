@@ -10,7 +10,6 @@ import {
   inboxFailedReads,
 } from '../components/chat-dock/inboxRetry';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import type { ListRefresh } from '../components/refresh/ListRefresh';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -49,18 +48,16 @@ const healthy = { failed: false, error: null };
 function withWarnings(node: ReactNode) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <HiddenWarningsPreviewContext.Provider value={true}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'inbox-warning-test',
-            observation: null,
-          }}
-        >
-          {node}
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'inbox-warning-test',
+          observation: null,
+        }}
+      >
+        {node}
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
 }

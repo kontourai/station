@@ -85,12 +85,17 @@ async function seedOneOfEach(request: AuthenticatedE2ERequest) {
   return ((await activity.json()).data as { id: string }).id;
 }
 
-function attentionRegion(page: Page) {
-  return page.getByRole('region', { name: /^Needs you/ });
+function views(page: Page) {
+  return page.getByRole('tablist', { name: 'Notification views' });
 }
 
-function updatesRegion(page: Page) {
-  return page.getByRole('region', { name: /^Updates/ });
+/** A row in the Inbox list, named by its title. */
+function listRow(page: Page, title: string) {
+  return page.getByRole('button', { name: title, exact: true });
+}
+
+function details(page: Page) {
+  return page.getByRole('region', { name: 'Notification details' });
 }
 
 function bell(page: Page) {
@@ -127,21 +132,7 @@ test.describe('Inbox with persisted Station updates', () => {
     expect(before.ok()).toBe(true);
     const original = (await before.json()).data.values;
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
-    await capture('inbox-before-1440.png');
-    await page.goto('/settings?view=feature-previews');
-    const toggle = page.getByRole('switch', {
-      name: 'Enable Notification inbox',
-      exact: true,
-    });
-    await expect(toggle).not.toBeChecked();
     try {
-      await toggle.click();
-      await expect(toggle).toBeChecked();
-      await page.reload();
-      await expect(toggle).toBeChecked();
       await page.goto('/settings?view=notifications');
       const alerts = page.getByRole('combobox', { name: 'Show alerts' });
       await expect(alerts).toHaveValue('all');
@@ -327,22 +318,14 @@ test.describe('Inbox with persisted Station updates', () => {
         await page.setViewportSize({ width: 1440, height: 900 });
       }
     } finally {
-      const off = await authenticatedRequest.put(
-        `${API}/api/feature-previews/notification-inbox`,
-        { data: { enabled: false } },
-      );
       const restored = await authenticatedRequest.patch(preferences, {
         data: {
           theme: original.theme ?? null,
           motion: original.motion ?? null,
         },
       });
-      expect(off.ok()).toBe(true);
       expect(restored.ok()).toBe(true);
     }
-    await page.goto('/inbox');
-    await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
   });
 
   test('Mark all done leaves server-side approval state and the bell count intact', async ({
@@ -353,17 +336,19 @@ test.describe('Inbox with persisted Station updates', () => {
     const initial = await readAttention(authenticatedRequest);
     await page.goto('/notifications');
     await expect(page).toHaveURL(/\/inbox$/);
-    await expect(attentionRegion(page)).toHaveAccessibleName(
-      `Needs you · ${initial.needsYouCount}`,
-    );
-    const approval = attentionRegion(page)
-      .getByRole('article')
-      .filter({ hasText: APPROVAL_TITLE });
-    await expect(approval.getByText('Needs approval')).toBeVisible();
-    await expect(updatesRegion(page).getByText(APPROVAL_TITLE)).toHaveCount(0);
-    await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+    await expect(
+      views(page).getByRole('tab', {
+        name: new RegExp(`^Needs attention\\s*${initial.needsYouCount}$`),
+      }),
+    ).toBeVisible();
+    const approval = listRow(page, APPROVAL_TITLE);
+    await expect(approval).toBeVisible();
+    // Needs attention lists the request, never the update.
+    await expect(listRow(page, UPDATE_TITLE)).toHaveCount(0);
     const bellName = `Inbox, ${initial.needsYouCount} ${initial.needsYouCount === 1 ? 'needs' : 'need'} you`;
     await expect(bell(page)).toHaveAccessibleName(bellName);
+    await views(page).getByRole('tab', { name: 'All', exact: true }).click();
+    await expect(listRow(page, UPDATE_TITLE)).toBeVisible();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === 'DELETE' &&
@@ -393,10 +378,9 @@ test.describe('Inbox with persisted Station updates', () => {
   }) => {
     const updateId = await seedOneOfEach(authenticatedRequest);
     await page.goto('/inbox');
-    const row = updatesRegion(page)
-      .locator('.notification-history__row')
-      .filter({ hasText: UPDATE_TITLE });
-    await row.getByRole('button', { name: 'More actions' }).click();
+    await views(page).getByRole('tab', { name: 'All', exact: true }).click();
+    await listRow(page, UPDATE_TITLE).click();
+    await details(page).getByRole('button', { name: 'More actions' }).click();
     const saved = page.waitForResponse(
       (response) =>
         response.request().method() === 'DELETE' &&
@@ -419,21 +403,22 @@ test.describe('Inbox with persisted Station updates', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seedOneOfEach(authenticatedRequest);
     await page.goto('/inbox');
+    await views(page).getByRole('tab', { name: 'All', exact: true }).click();
+    const bulk = page.getByRole('button', { name: 'Mark all done' });
+    await expect(bulk).toBeVisible();
+    await listRow(page, UPDATE_TITLE).click();
     for (const control of [
-      page.getByRole('button', { name: 'Mark all done' }),
-      updatesRegion(page)
-        .locator('.notification-history__row')
-        .filter({ hasText: UPDATE_TITLE })
-        .getByRole('button', { name: 'More actions' }),
+      details(page).getByRole('button', { name: 'More actions' }),
     ]) {
       await expect(control).toBeVisible();
       const box = await control.boundingBox();
       expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
       expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     }
-    expect((await attentionRegion(page).boundingBox())!.y).toBeLessThan(
-      (await updatesRegion(page).boundingBox())!.y,
-    );
+    await page.getByRole('button', { name: /Back to list/ }).click();
+    const box = await bulk.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -441,6 +426,19 @@ test.describe('Inbox with persisted Station updates', () => {
     ).toBe(true);
   });
 });
+
+/**
+ * The exact request in the Inbox's details. A wide Inbox selects the first
+ * request by itself; a phone lists first, so the person opens the row.
+ */
+async function openRequest(page: Page) {
+  const request = page.getByTestId('exact-request-inline');
+  const row = page.locator('[data-split-pane-nav^="item:attention:"]').first();
+  await expect(request.or(row).first()).toBeVisible();
+  if (!(await request.isVisible())) await row.click();
+  await expect(request).toBeVisible();
+  return request;
+}
 
 async function allowAfterReading(scope: Page | Locator) {
   const approval = scope.getByRole('button', {
@@ -487,7 +485,7 @@ for (const viewport of [
       await page.setViewportSize(viewport);
       await expect.poll(() => backend.current().state).toBe('found');
       await page.goto('/inbox');
-      const request = page.getByTestId('exact-request-inline');
+      const request = await openRequest(page);
       const approve = request.getByRole('button', {
         name: 'Allow once',
         exact: true,
@@ -527,7 +525,7 @@ for (const viewport of [
       await page.setViewportSize(viewport);
       await expect.poll(() => backend.current().state).toBe('found');
       await page.goto('/inbox');
-      const request = page.getByTestId('exact-request-inline');
+      const request = await openRequest(page);
       const approve = await allowAfterReading(request);
       await expect(request.getByText(/fixture_read/)).toBeVisible();
       await page.screenshot({
@@ -588,10 +586,9 @@ for (const [width, theme, escalated] of [
         );
       });
       await page.goto('/inbox');
+      const request = await openRequest(page);
       expect((await inspection).ok()).toBe(true);
-      const approval = await allowAfterReading(
-        page.getByTestId('exact-request-inline'),
-      );
+      const approval = await allowAfterReading(request);
       const quotation = page.locator('q').filter({ hasText: reason });
       if (escalated) {
         await expect(
@@ -672,13 +669,18 @@ for (const width of [390, 1440]) {
       const rail = mobile
         ? drawer
         : page.getByRole('navigation', { name: 'Primary navigation' });
-      const project = rail.getByRole('button', { name: /^Approval project/ });
-      const other = rail.getByRole('button', { name: /^Unaffected project/ });
+      // Each row also has its own ⋯ actions button.
+      const project = rail.getByRole('button', {
+        name: /^Approval project(?! actions)/,
+      });
+      const other = rail.getByRole('button', {
+        name: /^Unaffected project(?! actions)/,
+      });
       await expect(project).toHaveAccessibleName(/Needs you: 1/);
       await expect(other).not.toHaveAccessibleName(/Needs you/);
       if (mobile)
         await drawer.getByRole('button', { name: 'Close navigation' }).click();
-      const allow = await allowAfterReading(attentionRegion(page));
+      const allow = await allowAfterReading(await openRequest(page));
       await allow.click();
       await expect.poll(() => backend.effects.length).toBe(1);
       if (mobile) await toggle.click();

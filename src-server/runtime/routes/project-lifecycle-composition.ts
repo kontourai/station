@@ -10,10 +10,11 @@
  * - A Project job's run becomes a Task in its Project (`ScheduledProjectRuns`),
  *   acting as the job's creator (#5126).
  */
-import type {
-  FeaturePreviewRegistry,
-  FeaturePreviewSelector,
-} from '../../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  type BooleanSettingSwitch,
+  booleanSettingSwitch,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
@@ -26,11 +27,9 @@ import { ScheduledProjectRuns } from '../../services/scheduling/scheduled-projec
 import type { Logger } from '../../utils/logger.js';
 import { runWithUnattendedPrincipal } from '../agents/unattended-principal-context.js';
 
-const enabled = (preview: FeaturePreviewSelector) =>
-  preview.select({ enabled: () => true, disabled: () => false });
-
 export function composeProjectLifecycle(context: {
   featurePreviews: FeaturePreviewRegistry;
+  configLoader: Parameters<typeof booleanSettingSwitch>[0];
   projectService: Pick<
     ProjectService,
     'getProject' | 'listProjects' | 'setProjectLifecycle'
@@ -45,21 +44,22 @@ export function composeProjectLifecycle(context: {
 }): {
   lifecycle: ProjectLifecycleService;
   projectHold: ScheduledProjectHold;
-  /** Gates starting a Pause or Archive; Resume and Unarchive stay open. */
-  pauseArchivePreview: FeaturePreviewSelector;
   /** Gates creating, proposing and running Project schedules. */
-  schedulesPreview: FeaturePreviewSelector;
+  schedulesSetting: BooleanSettingSwitch;
 } {
-  const pauseArchivePreview = context.featurePreviews.bind({
-    id: 'project-pause-archive',
-    label: 'Pause Projects',
-    description: 'Pause a project.',
-  });
-  const schedulesPreview = context.featurePreviews.bind({
+  // The default-off `projectSchedules` setting replaced its preview.
+  const schedulesSetting = booleanSettingSwitch(
+    context.configLoader,
+    'projectSchedules',
+  );
+  // Clients from before the retirement, and current ones, offer Project
+  // schedules only while this entry reads as on.
+  context.featurePreviews.keepGraduated({
     id: 'project-schedules',
     label: 'Project schedules',
     description:
-      'Schedules that run as a new Task in a Project. Each run starts an agent and can spend model credits.',
+      'Now a setting in Settings → Agent runs. This switch can no longer be changed.',
+    enabled: () => schedulesSetting.enabled(),
   });
   const service = context.orchestrationService;
   const lifecycle = new ProjectLifecycleService({
@@ -86,11 +86,11 @@ export function composeProjectLifecycle(context: {
       context.projectService
         .listProjects()
         .some((project) => project.id === projectId),
-    // Read at each claim: turning the preview off holds every Project job
+    // Read at each claim: turning the setting off holds every Project job
     // (none is claimed, and Run now is refused) until it is on again.
-    projectRunsEnabled: () => enabled(schedulesPreview),
+    projectRunsEnabled: () => schedulesSetting.enabled(),
   };
-  return { lifecycle, projectHold, pauseArchivePreview, schedulesPreview };
+  return { lifecycle, projectHold, schedulesSetting };
 }
 
 export function composeScheduledProjectRuns(context: {

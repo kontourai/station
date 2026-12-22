@@ -73,7 +73,7 @@ test('a Station without the Session groups capability is never sent a group muta
   vi.stubGlobal('fetch', fetchMock);
 
   await expect(createCliSessionGroup(apiBase, input())).rejects.toThrow(
-    'does not support the Session groups preview',
+    'does not support Session groups',
   );
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });

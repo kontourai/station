@@ -21,7 +21,7 @@ import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store
 import { createMemoryBriefProvider } from '../../../knowledge-store/memory-brief-provider.js';
 import { MemoryReviewService } from '../../../knowledge-store/memory-review.js';
 import { MemoryRootManager } from '../../../knowledge-store/memory-root.js';
-import { createMemoryRoutes } from '../memory-routes.js';
+import { createMemoryRoutes, MEMORY_UNAVAILABLE } from '../memory-routes.js';
 
 const makeTempDir = trackTempDirs();
 const owner = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
@@ -537,7 +537,7 @@ test('a correction is recalled with the reviewer’s value and keeps what was ex
   });
 });
 
-test('every new route refuses a missing identity, another person and a disabled preview, and runs the delivery guard', async () => {
+test('every new route refuses a missing identity, another person and a Station that does not offer private memory, and runs the delivery guard', async () => {
   const h = await contradiction();
   const [item] = (await h.json(await h.get('/memory/queue'))).items;
   const routes: [string, string, unknown?][] = [
@@ -576,10 +576,8 @@ test('every new route refuses a missing identity, another person and a disabled 
     h.state.allowRead = true;
     h.state.enabled = false;
     const off = await call(method, path, h.as('human'), body);
-    expect(off.status, `${method} ${path} preview off`).toBe(404);
-    expect(await off.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-    });
+    expect(off.status, `${method} ${path} not offered`).toBe(404);
+    expect(await off.json()).toEqual(MEMORY_UNAVAILABLE);
     h.state.enabled = true;
   }
   // No decision leaked through any refused call.

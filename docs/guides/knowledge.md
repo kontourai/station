@@ -12,7 +12,7 @@ Add **Station Knowledge** in an agent’s Tools tab to read and capture records.
 The Station role includes it by default. This small MCP contains
 `list_knowledge_roots`, `list_knowledge_records`, `get_knowledge_record`,
 `add_knowledge_record`, and `search_knowledge`. Search normally needs an embedding
-connection. [Scoped recall](#scoped-recall-preview) adds direct text search.
+connection. [Scoped recall](#scoped-recall-preview) also offers direct text search.
 Listing and reading records work without embeddings.
 The default-off [S3 feature](#experimental-read-only-s3-prefixes) adds
 `list_project_s3_sources`, `list_project_s3_objects` and `read_project_s3_object`
@@ -52,10 +52,13 @@ The [data tool registrations](../../src-server/tools/station-knowledge-tools.ts)
 and [native caller bridge](../../src-server/runtime/mcp/station-knowledge-native-tools.ts)
 own these paths.
 
-## Scoped recall preview
+<a id="scoped-recall-preview"></a>
 
-Turn on **Scoped recall** in Settings → Advanced → Feature previews.
-Open **Customize → Knowledge**. You can start without a model.
+## Scoped recall
+
+Agent Knowledge tools are limited to the current Project or your personal
+stores, and you can search local records without a model. Open
+**Customize → Knowledge**. You can start without a model.
 
 - **Start notes** creates a local store when you have no file sources and can manage them. Choose **Add note** to type or import one.
 - **Connect a source** opens **Your knowledge** for existing files. [Connect a read-only folder](#search-a-live-folder-or-obsidian-vault) to see edits where you already write.
@@ -115,7 +118,7 @@ It leaves out expired and retired records, private memories, chats and Tasks.
 It shows saved references and supported inline links, so two notes about the
 same topic can appear without a link.
 
-The preview also narrows the Knowledge tools. Project agents can list, read,
+Scoped recall also narrows the Knowledge tools. Project agents can list, read,
 search and capture only in stores attached to their recorded Project ID, subject
 to the existing permissions. Start a new chat if the old one only has a slug.
 Agents without a Project can use permitted personal roots. The operator's own
@@ -124,11 +127,10 @@ and Project S3 reads. It does not isolate shell tools, external providers,
 earlier transcripts or other context delivered to the model.
 
 **Delegated work.** A local child agent receives no personal brief or personal
-sources. With Scoped recall on, it can use registered sources in its verified
-Project. Before sending findings to the parent, Station checks that both
+sources. It can use registered sources in its verified Project. Before sending findings to the parent, Station checks that both
 sessions still belong to the same person and Project, that they have access,
-and that the same sources are still connected. A disconnected source or a
-disabled preview blocks the result, even after restart. Reconnecting the same
+and that the same sources are still connected. A disconnected source blocks
+the result, even after restart. Reconnecting the same
 folder creates a new registration. Start fresh work to use it.
 
 This check covers automatic local delivery and the parent agent’s
@@ -142,7 +144,7 @@ or other tools.
 **Project and Task rooms.** Room agents use the Project recorded for the
 session, including in named Project channels. They cannot read your
 personal sources through Knowledge, receive a private memory brief or
-contribute room messages to private memory, even with Scoped recall off.
+contribute room messages to private memory.
 
 When a Task is done, choose **Promote…** on a decision or dead end. Edit
 the lesson, check the Project and destination, then choose **Promote**.
@@ -204,13 +206,11 @@ to scanning the text. This adds no files or separate index to maintain.
 A folder-only search stays local. Mixed searches send the query to the
 model. Filters and queries longer than 1,024 characters skip direct reads.
 If only the index can search a source, text fallback cannot include it.
-Turning off the preview hides connected folders, keeps their registrations
-and restores the original tool scope and embedding requirement.
 See the [rollout and evidence plan](../plans/memory-and-sources.md).
 
 ### Search a live folder or Obsidian vault
 
-With **Scoped recall** on, choose a folder on the Station host. The folder
+Choose a folder on the Station host. The folder
 can coexist with a store for saved notes. Choose a dedicated notes folder.
 People with access will see future edits and new files in its subfolders.
 
@@ -237,9 +237,9 @@ data. The folder adapter never writes files or sends file bodies for indexing.
 Agents can receive matching text through Knowledge tools. A read-only
 connection does not restrict shell access or other tools. Connecting the
 same folder separately to a Project shares those notes with that Project.
-Each registration has its own audience and disconnect action. Disabling
-the preview blocks future folder reads. An open chat may retain its existing
-tools and previous results.
+Each registration has its own audience and disconnect action.
+Disconnecting it blocks future folder reads. An open chat may retain its
+existing tools and previous results.
 
 ### Copy one item from another system
 
@@ -416,13 +416,13 @@ flowchart LR
 The arrows show data flow. They do not imply automatic indexing or that every
 caller may read or rebuild every root.
 
-## Private memory preview
+<a id="private-memory-preview"></a>
 
-**Private memory** is off by default in Settings → Advanced → Feature previews.
-With the preview on, the host operator can create their author-private memory
-root through `POST /api/knowledge/memory/root`. Disabling the preview hides the
-root and refuses memory operations; saved records and proposals remain on disk.
-Project membership and delegation do not grant access to this root.
+## Private memory
+
+On a personal Station, the host operator can create their author-private
+memory root through `POST /api/knowledge/memory/root`. Hosted Stations do not
+offer it. Project membership and delegation do not grant access to this root.
 
 On Windows, Corpus can recover interrupted private memory writes when Station
 restarts while Windows keeps running. Corpus flushes files, but Node.js cannot
@@ -444,9 +444,8 @@ Proposals submitted through this route are attributed to the operator; Corpus
 refuses that same person as an approver. Corpus permits the proposer to reject a
 proposal, but rejection retains its content. Proposal content remains in the
 store until erased through a separately authorized flow.
-With the preview enabled, open **Your knowledge → Look up a memory or
-proposal by ID**. Choose a proposal or enter an ID. The preview identifies
-the target. Affected claims are
+Open **Your knowledge → Look up a memory or proposal by ID**. Choose a
+proposal or enter an ID. The lookup identifies the target. Affected claims are
 unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
 Corpus provides a cascade preview, but Station does not show it yet.
 Erasure remains unavailable until index cleanup and recovery are fenced
@@ -500,7 +499,7 @@ appears, choose **Review** or open **Your saved memories** later. Choose
 
 This works for a fresh message typed by the host operator. It skips Project,
 Task, delegated and Orbit work, quoted text, messages with recognized
-credentials and duplicate facts. The preview does not scan chat history
+credentials and duplicate facts. Station does not scan chat history
 or schedule background extraction.
 
 Say `Actually, my timezone is CET.` to propose a correction to one current
@@ -543,7 +542,7 @@ For memories from other sources:
   rejected, superseded, inferred and hidden claims. The entry budget is 6 KB.
   Before sending the first turn, Station checks your access again and
   compares the brief with the current reviewed entries. If access changed,
-  the preview is off or the entries changed, your message goes ahead
+  or the entries changed, your message goes ahead
   without the reserved brief. Earlier turns remain in the engine’s history.
 
 Only the owner at the host or on a qualifying paired device can confirm a
@@ -933,8 +932,7 @@ Scope it to one root with `--root`, same flag as `reindex`:
 
 Each result names the matched record's root, title, category, score, and a text excerpt — the same
 `POST /api/knowledge/index/search` route the Ask tab (below) and the `search_knowledge` station-control
-MCP tool both call. With [Scoped recall](#scoped-recall-preview) and no
-embedder, the CLI reports a local text search on standard error and warns
+MCP tool both call. With no embedder, the CLI reports a local text search on standard error and warns
 when sources were skipped or the record limit was reached.
 
 For an indexed search, the route re-reads each record through its adapter
@@ -947,10 +945,7 @@ The following rules apply to indexed hits.
   the indexed text withholds it. Withheld records are counted in
   `index.staleRecords`, and the CLI warns about them. Reindex for current
   semantic matches. Live text results can include the edited version.
-- With Scoped recall on, Station excludes retired and expired records from
-  indexed results too. With the preview off, an indexed excerpt can still
-  match an unchanged record after retirement or expiry. Open the source
-  record to check its status.
+- Station excludes retired and expired records from indexed results too.
 - Hits the caller may not read, and withheld hits, do not shrink the answer.
   The route reads further down the ranking, up to 1,000 hits, until it has
   `topK` results. If it stops at that bound first, `index.scanLimitReached` is
@@ -1013,7 +1008,7 @@ built-in Kit default-store adapter. Once it exists, the section shows its locati
 adapter instead of the create action.
 
 **Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
-you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
+you already keep in Obsidian, via **Connect a writable Obsidian store**. This is only
 offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
 checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
@@ -1243,14 +1238,14 @@ with a temporary model and no approval hooks cannot receive Project additions;
 a Project with no additions keeps the existing recovery behavior.
 
 Knowledge MCP access retains the session owner's store permissions. Adding it
-because a Project store exists does not itself confine access. With Scoped recall off,
-ordinary agents retain the owner’s store permissions. Delegated children have
-no Knowledge tool access until Scoped recall is enabled. Project MCP choices are delivery defaults, not new approval or credential grants.
+because a Project store exists does not itself confine access; Scoped recall
+limits each session to its verified Project or the owner's personal stores.
+Project MCP choices are delivery defaults, not new approval or credential grants.
 `list_knowledge_roots` returns each Project store's durable Project ID and, when
 the verified session has a recorded Project identity, marks matching stores
 with `isCurrentProject`. The current Project ID and slug accompany that marker.
 For a question about this Project, use its marked store rather than a similarly
-named policy from another accessible Project. The marker is a hint. The [Scoped recall preview](#scoped-recall-preview) separately enforces Project scope. Legacy sessions without a recorded Project ID receive no
+named policy from another accessible Project. The marker is a hint. [Scoped recall](#scoped-recall-preview) separately enforces Project scope. Legacy sessions without a recorded Project ID receive no
 current-Project hint. A caller revoked during hint resolution receives a refusal
 instead of the already-read roots.
 
@@ -1472,10 +1467,9 @@ until the next refresh to appear. The
 [search route](../../src-server/routes/knowledge/knowledge-index-routes.ts)
 checks access independently.
 
-**Search without a model.** [Scoped recall](#scoped-recall-preview) can
-return direct matches from eligible file sources. With the preview off and no
-embedding connection, Ask shows “No embedding model configured” and links to
-**Customize → Providers**. For semantic matches, run
+**Search without a model.** [Scoped recall](#scoped-recall-preview) returns
+direct matches from eligible file sources when no embedding connection is set.
+For semantic matches, run
 `./station knowledge reindex` after capturing, compiling or editing records.
 The index does not rebuild automatically.
 
@@ -1605,8 +1599,13 @@ Those require their own configured service or device observation.
 
 ## Reviewed learning lifecycle
 
-With **Learning lifecycle review** enabled, open a done Task and find
-**Lessons for the Project**. Choose **Review as learning** on a standing
+On a personal Station on macOS or Linux, open a done Task and find
+**Lessons for the Project**. Windows hosts do not offer the review, and its
+routes answer 404 there. The review graduated from the **Learning lifecycle
+review** Feature Preview on 2026-12-21; the preview catalog keeps a
+`graduated` `learning-lifecycle-review` entry on hosts that offer it, which
+clients read before showing the review. Owner-reviewed activation can change
+future Task context; it does not install or deploy a Skill. Choose **Review as learning** on a standing
 decision or dead end. **Promote** writes a separate raw knowledge record.
 
 Edit the title and instructions, describe the expected effect and choose

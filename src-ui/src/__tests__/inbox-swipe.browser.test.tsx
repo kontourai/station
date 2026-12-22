@@ -1021,9 +1021,9 @@ const taskFixture = `
         : <div style={{width:350}}><ChatDockInboxPanel {...props} items={items} maxWidth={350} onOpenHistory={()=>{}} /></div>}
     </>;
   }
-  window.mountTasks = ({mobile,enabled=true,at=createdAt,namespace='home',count=2}) => {
+  window.mountTasks = ({mobile,at=createdAt,namespace='home',count=2}) => {
     window.fixtureRequestScope = {apiBase:location.origin, authorityKey:namespace, isCurrent:()=>true};
-    client.setQueryData(['feature-previews','default'], [{id:'task-inbox-actions',enabled},{id:'task-review',enabled}]);
+    client.setQueryData(['feature-previews','default'], [{id:'task-review',enabled:true}]);
     root.render(<QueryClientProvider client={client}><NavigationProvider>
       <AuthorityPersistenceContext.Provider value={{namespace,status:'verified'}}>
         <ConversationWorkStateProvider><Inbox mobile={mobile} at={at} count={count}/></ConversationWorkStateProvider>
@@ -1056,12 +1056,7 @@ test.each([false, true])(
         content: `${css}\n#root {display:flex; flex-direction:column; height:100dvh;}`,
       });
       const mountTasks = (
-        props: {
-          enabled?: boolean;
-          namespace?: string;
-          at?: string;
-          count?: number | null;
-        } = {},
+        props: { namespace?: string; at?: string; count?: number | null } = {},
       ) =>
         page.evaluate((options) => Reflect.get(window, 'mountTasks')(options), {
           mobile,
@@ -1158,12 +1153,6 @@ test.each([false, true])(
       ).toHaveCount(1);
       await expectBrowser(button('Mark reviewed')).toBeVisible();
       await expectBrowser(count).toHaveText('2');
-      await mountTasks({ enabled: false });
-      await expectBrowser(
-        page.getByText('Some Task questions may be missing'),
-      ).toHaveCount(0);
-      await expectBrowser(button('2 open questions')).toBeVisible();
-      await expectBrowser(button('Mark reviewed')).toHaveCount(0);
       await mountTasks();
       await expectBrowser(button('View questions')).toBeVisible();
       await expectBrowser(count).toHaveText('3');
@@ -1256,9 +1245,9 @@ test.each([false, true])(
       await button('Mark reviewed').press('Enter');
       await expectBrowser(count).toHaveText('2');
       await expectBrowser(button('Mark reviewed')).toHaveCount(0);
-      await mountTasks({ enabled: false });
-      await expectBrowser(count).toHaveText('3');
-      await mountTasks();
+      // Collapse the rows opened above.
+      while ((await button('Hide').count()) > 0)
+        await button('Hide').first().click();
       await expectBrowser(count).toHaveText('2');
       await button('View questions').click();
       await expectBrowser(page.getByText('Ship the CLI?')).toBeVisible();

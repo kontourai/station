@@ -79,16 +79,14 @@ Use `station walkthrough import <file> --project <slug>`, then list/show, or
 `list_walkthroughs` and `get_walkthrough` on station-control. Reads need Project
 view authority; imports need drive. MCP returns images in pages of at most four.
 Missing media tools or speech models refuse the import and list the consented
-downloads. Walkthroughs is a default-off Feature Preview: enable it in
-Settings → Advanced → Feature previews, then consent with
-`station media-tools download --yes`. CLI and MCP calls preserve the typed
-`feature_preview_disabled` refusal while off. MCP tools remain advertised and
-recheck through the live server routes at call time. The personal-host runtime
-shares one downloader and recognizer; hosted and published behavior remain unverified. See [Walkthrough imports](../guides/walkthroughs.md).
+downloads. Consent with `station media-tools download --yes`. MCP tools call
+the live server routes at call time. Walkthroughs are served on a personal
+Station, whose runtime shares one downloader and recognizer; a hosted Station
+does not serve them. See [Walkthrough imports](../guides/walkthroughs.md).
 
 The sensitive `browser_record_to_task` tool can also save a silent Browser clip
-to the bound lead Session's Task. With Walkthroughs and Task review previews on,
-open it under Review's Screens. Cancelling the call, closing the Browser, or
+to the bound lead Session's Task. Open it under Review's Screens.
+Cancelling the call, closing the Browser, or
 stopping Station cancels an in-progress recording and removes its staging.
 This path uses Task-scoped reads, separate from Project imports; see
 [Task clips](../guides/walkthroughs.md#record-a-task-clip).
@@ -113,7 +111,7 @@ inspect any enabled S3 prefixes. Use **Knowledge libraries** to register or
 attach a library and import documents. Use **Knowledge** for document
 categories and project rules.
 
-Repositories appear as provider and owner/repository links. Used for new chats names the selected repository; checkout details name the owning Station beside local paths. Source and Station access can show bounded operator-only GitHub CLI observations with the Repository sign-in details preview enabled. CLI sign-in and scopes do not prove repository permissions. Source registration does not grant execution or expose connector credentials. Project Knowledge registrations bind to the durable Project ID; an older unbound registration needs explicit operator attachment. Experimental S3 sources remain disabled by default pending AWS acceptance. See the [Knowledge guide](../guides/knowledge.md) and [Project membership](../design/project-membership.md).
+Repositories appear as provider and owner/repository links. Used for new chats names the selected repository; checkout details name the owning Station beside local paths. Source and Station access can show bounded operator-only GitHub CLI observations. CLI sign-in and scopes do not prove repository permissions. Source registration does not grant execution or expose connector credentials. Project Knowledge registrations bind to the durable Project ID; an older unbound registration needs explicit operator attachment. Experimental S3 sources remain disabled by default pending AWS acceptance. See the [Knowledge guide](../guides/knowledge.md) and [Project membership](../design/project-membership.md).
 
 Project resource resolution and a Task's captured workspace are different
 records. The Task topic below describes the latter. See the
@@ -180,9 +178,9 @@ list.
 A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
 
 Startup adopts Claude Code, Codex and Muse with their default Agents when it
-finds both the command and a local sign-in. With the `copilot-sdk-engine`
-Feature Preview on, startup also registers GitHub Copilot (SDK) when
-`copilot` is on `PATH`. That preview checks sign-in after registration.
+finds both the command and a local sign-in. On a personal Station, startup
+also registers GitHub Copilot (SDK) when `copilot` is on `PATH` and checks
+sign-in after registration.
 Removing an engine stops automatic adoption. Check chat readiness in
 [Getting started](../user/getting-started.md) or [Connections](../guides/connections.md).
 
@@ -259,8 +257,8 @@ The Inbox groups a Task's authorized work chats beneath its outcome, including i
 
 The Task workspace opens on **Overview**, with status, completion criteria, recent Activity, Linked chats and subtasks. **Chat** is the shared Task discussion. **Plan** holds the autosaved document. **Linked chats** opens separately authorized Agent conversations. **Details** retains workspace bindings, changed files, on-demand Basis, receipts and exact Session correlation. Opening the Task makes the viewer present. Explicit Agent requests can publish answers into the personal Task conversation. The Project shared-work projection includes human messages and the document, not Agent answers. An admitted member of the exact shared Task can also read the personal Task room's published history, including room-published Agent answers; private Session access remains separately authorized. Linking a child Task or work chat does not publish it, grant access or complete its parent.
 
-Expand **Details → Written to the issue** on a verified GitHub issue Task
-with **GitHub Task updates** enabled or on a Task imported with [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear).
+On a personal Station, expand **Details → Written to the issue** on a verified
+GitHub issue Task or on a Task imported with [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear).
 Review tracker changes from **Plan**. The log records attempts and linked
 retries. Existing unbound PR actions and external `gh` commands do not
 populate this log. See [Task guidance](../guides/starter-work.md#start-your-first-task).
@@ -273,7 +271,7 @@ readiness, ownership, admission, and durable reservation checks; an uncertain
 remote start is not automatically safe to retry. See the
 [work board](../user/work-board.md) and [Session API](session-api.md).
 
-A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. With Task answer handoff enabled, a person answering an open question can include that answer in new Task sessions. While that preview is on, switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question adds the Waiting on you flag until a person answers it. The Task stays in the group for its stored status. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
+A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups setting is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. A person answering an open question can include that answer in new Task sessions. Switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question adds the Waiting on you flag until a person answers it. The Task stays in the group for its stored status. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups setting on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
 
 An agent on any engine can declare a pull request it opened with the Station Control `declare_pull_request` tool; a person keeps the declared pull request onto a Task. A person can also opt a Task in to closing when its pull requests merge: with that opt-in, the Task moves to done once every pull request kept on it is merged at its provider. A pull request closed without merging does not complete the Task, a Task in todo, ready, triage or blocked never closes by itself, and no agent tool sets the opt-in. Station checks when someone with permission to change Task status refreshes the conversation's pull request links; nothing polls. A declaration is recorded when the turn completes and is lost if Station restarts first.
 
@@ -360,7 +358,7 @@ GitHub Copilot SDK engine: `list_conversations`, `read_conversation`,
 the **Station tools** row in an Agent's Tools tab, where a person can remove
 it or choose its tools. A delegated task, a chat an agent started
 and a hosted Station never get it. It is off by default: an operator turns on
-**Station tools in chats** in Settings › Advanced › Feature previews, and an
+**Station tools in chats** in Settings › Permissions and safety, and an
 Agent without it stores `tools.stationDefaults: false`. Visual replies are not in
 the set.
 
@@ -627,8 +625,7 @@ INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_pl
 VERIFY THE SCREEN. Give the person the expected Station name and one safe,
 recognizable result to check with sample data. Check the Station menu before
 opening Apps › Library. Project panes open through Add pane. For a standalone
-pane with the Plugin apps preview enabled, choose What it adds → Add to my
-apps, then open the sidebar entry. If extensions are off, the person can
+pane, choose What it adds → Add to my apps, then open the sidebar entry. If extensions are off, the person can
 choose Review and enable in the pane or Apps › Discover. Explain that this
 trusts every extension from that Station on this device. Leave that choice
 to the person. If multiple apps fail together, check the host version and

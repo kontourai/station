@@ -24,6 +24,10 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import type { OpenChatIdentity } from '../../contexts/open-chats-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
+import {
+  afterInitialStartup,
+  initialStartupIsActive,
+} from '../../lib/startup-presentation';
 import { Button } from '../Button';
 import type { CommandFrecencyEntry } from '../command-frecency';
 import {
@@ -113,6 +117,11 @@ interface Row {
   messageExcerpt?: string;
   secondary?: boolean;
   disabled?: boolean;
+  /**
+   * Why a command row cannot run here (a pane that needs its layout, a
+   * desktop-only setting): shown on the row, and announced when chosen.
+   */
+  unavailable?: string;
   /** Linked pull requests preview: the chat's linked pull request mark. */
   pullRequest?: { link: ConversationPullRequestLinkObservation; extra: number };
   activate: (beside?: boolean) => void;
@@ -242,6 +251,15 @@ export function GlobalFind({
   const position = useRef(0);
   const listId = useId();
   const [selected, setSelected] = useState<string | null>(null);
+  const [unavailableNotice, setUnavailableNotice] = useState<string | null>(
+    null,
+  );
+  // Opened while the desktop launch dialog still held focus: search gets it
+  // back when startup hands off.
+  useLayoutEffect(() => {
+    if (initialStartupIsActive())
+      return afterInitialStartup(() => input.current?.focus());
+  }, []);
   const prefixed = query.trimStart().startsWith('>');
   const kind = prefixed ? 'Commands' : filter;
   const needle = (prefixed ? query.trimStart().slice(1) : query).trim();
@@ -294,6 +312,9 @@ export function GlobalFind({
       shortcut: command.shortcut,
       kind: command.kind,
       disabled: command.disabled,
+      ...((command.disabled || command.closeOnRun === false) && command.detail
+        ? { unavailable: command.detail }
+        : {}),
       action: command.disabled
         ? 'Unavailable'
         : group === CHATS_GROUP
@@ -512,7 +533,15 @@ export function GlobalFind({
     if (list.current) list.current.scrollTop = 0;
   }
   function open(row: Row, beside = false) {
-    if (opening || row.disabled) return;
+    if (opening) return;
+    if (row.disabled) {
+      setSelected(row.id);
+      setUnavailableNotice(
+        `${row.title}: ${row.unavailable ?? 'Unavailable here.'}`,
+      );
+      return;
+    }
+    setUnavailableNotice(null);
     setSelected(row.id);
     position.current = list.current?.scrollTop ?? 0;
     row.activate(beside);
@@ -625,6 +654,7 @@ export function GlobalFind({
           ))}
         </Select>
       )}
+      {unavailableNotice && <p role="status">{unavailableNotice}</p>}
       {shell.notice && <p role="status">{shell.notice}</p>}
       {notice && <p role="status">{notice}</p>}
       {(opening || (workPending && scope?.isCurrent())) && (
@@ -765,6 +795,12 @@ export function GlobalFind({
                       row,
                       needle,
                       !guided && !prefixed && row.id !== ask?.id,
+                    )}
+                    {row.unavailable && (
+                      <small className="global-find__context global-find__unavailable">
+                        {' '}
+                        {row.unavailable}
+                      </small>
                     )}
                     {row.shortcut && shell.keyboardLegend ? (
                       <kbd className="command-palette__key">{row.shortcut}</kbd>

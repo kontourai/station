@@ -22,7 +22,6 @@ import {
 } from '../../../runtime/native-output-turn-grant.js';
 import { loadLspTools } from '../../../runtime/tools/lsp-tools.js';
 import type { ITool, RuntimeContext } from '../../../runtime/types.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LspPoolService } from '../../../services/lsp/lsp-pool-service.js';
 import { createProjectNativeToolLoader } from '../../../services/projects/project-native-tools.js';
 import {
@@ -468,16 +467,10 @@ describe('Chat Routes', () => {
     },
   );
 
-  test('a native Project chat loads LSP tools only while the preview is enabled', async () => {
+  test('a native Project chat loads LSP tools only where a language server is configured', async () => {
     const home = makeTempDir('station-lsp-chat-');
     const logger = createLogger({ name: 'lsp-chat-test' });
-    const registry = new FeaturePreviewRegistry(home, logger);
-    const preview = registry.bind({
-      id: 'lsp-code-intelligence',
-      label: 'LSP code intelligence',
-      description: 'Fixture',
-    });
-    const pool = new LspPoolService(undefined);
+    let pool = new LspPoolService(undefined);
     const authority = createNativeOutputGrantAuthority();
     const wrapper = await new VoltAgentFramework().createTempAgent({
       purpose: 'agent-run',
@@ -493,7 +486,7 @@ describe('Chat Routes', () => {
       activeAgents: new Map([['default', wrapper.raw]]),
       agentSpecs: new Map(),
       memoryAdapters: new Map(),
-      loadProjectTools: async () => loadLspTools(preview, pool),
+      loadProjectTools: async () => loadLspTools(pool),
       storageAdapter: {
         getProject: (id: string) => ({
           id,
@@ -521,7 +514,7 @@ describe('Chat Routes', () => {
     );
     try {
       for (const enabled of [false, true]) {
-        await registry.setEnabled('lsp-code-intelligence', enabled);
+        pool = new LspPoolService(enabled ? '[]' : undefined);
         const correlation = createAuthorizedTurnCorrelation({
           accountId: 'owner',
           sessionId: 'project-chat-session',

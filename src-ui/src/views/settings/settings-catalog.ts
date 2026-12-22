@@ -662,6 +662,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['mcpUiHost'],
   },
   {
+    id: 'private-local-connection',
+    title: 'Private connection for the Station app',
+    section: 'host-runtime',
+    keywords: ['pinned local host tls listener identity station open cli'],
+    configKeys: ['pinnedLocalHost'],
+  },
+  {
     id: 'surface-trust',
     conditional: 'experimental-trust',
     title: 'Surface trust from Veritas evidence',
@@ -674,6 +681,20 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['activity claude code codex transcripts no project attached'],
     configKeys: ['attachedSessionsOutsideProjects'],
+  },
+  {
+    id: 'conversation-retention',
+    title: 'Archive older conversations',
+    section: 'host-runtime',
+    keywords: ['retention database archive sqlite compaction disk'],
+    configKeys: ['conversationRetention'],
+  },
+  {
+    id: 'desktop-nearby-discovery',
+    title: 'Desktop nearby discovery',
+    section: 'host-runtime',
+    keywords: ['nearby local network bonjour mdns find stations desktop'],
+    configKeys: ['desktopNearbyDiscovery'],
   },
   {
     id: 'external-session-history',
@@ -705,6 +726,35 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['java jdk java_home android avdmanager emulator'],
     configKeys: ['javaHomePath'],
+  },
+  // Retired Feature Previews that became settings (2026-12-21).
+  {
+    id: 'dynamic-route-publications',
+    title: 'Dynamic HTTPS routes',
+    section: 'host-runtime',
+    keywords: ['tailscale', 'approval origin', 'nearby', 'routes', 'https'],
+    configKeys: ['dynamicRoutePublications'],
+  },
+  {
+    id: 'local-v1-gateway',
+    title: 'Local API gateway',
+    section: 'host-runtime',
+    keywords: ['openai', 'anthropic', 'v1', 'inference', 'gateway', 'api'],
+    configKeys: ['localV1Gateway'],
+  },
+  {
+    id: 'member-passkeys',
+    title: 'Member passkeys',
+    section: 'host-runtime',
+    keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
+    configKeys: ['memberPasskeys'],
+  },
+  {
+    id: 'storage-size-samples',
+    title: 'Daily database size samples',
+    section: 'host-runtime',
+    keywords: ['storage', 'database', 'size', 'growth', 'diagnostics'],
+    configKeys: ['storageSizeSamples'],
   },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
@@ -844,6 +894,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatServerLogApproval'],
   },
   {
+    id: 'station-default-tools',
+    title: 'Station tools in chats',
+    section: 'permissions',
+    keywords: ['station control', 'delegate', 'fork', 'default tools'],
+    configKeys: ['stationDefaultTools'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',
@@ -946,6 +1003,75 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['image', 'screenshot', 'picture', 'reply', 'temporary folder'],
   },
   {
+    id: 'continue-unattended-after-restart',
+    title: 'Continue unattended work after restart',
+    section: 'agent-runs',
+    configKeys: ['continueUnattendedAfterRestart'],
+    keywords: ['restart', 'interrupted', 'resume', 'task', 'delegated'],
+  },
+  {
+    id: 'coordinator-chat',
+    title: 'Coordinator chat',
+    section: 'agent-runs',
+    configKeys: ['coordinatorChat'],
+    keywords: [
+      'coordinator',
+      'houston',
+      'personal agent',
+      'supervision',
+      'wake',
+    ],
+  },
+  {
+    id: 'project-schedules',
+    title: 'Project schedules',
+    section: 'agent-runs',
+    configKeys: ['projectSchedules'],
+    keywords: ['schedule', 'cron', 'recurring', 'project', 'run now'],
+  },
+  {
+    id: 'github-automation-observations',
+    title: 'GitHub automation observations',
+    section: 'agent-runs',
+    configKeys: ['githubAutomationObservations'],
+    keywords: [
+      'github',
+      'automation',
+      'workflow',
+      'issue',
+      'pull request',
+      'poll',
+    ],
+  },
+  {
+    id: 'github-automation-tasks',
+    title: 'GitHub automation Tasks',
+    section: 'agent-runs',
+    configKeys: ['githubAutomationTasks'],
+    keywords: ['github', 'automation', 'rule', 'steps', 'task'],
+  },
+  {
+    id: 'isolated-github-repairs',
+    title: 'Isolated GitHub repairs',
+    section: 'agent-runs',
+    configKeys: ['isolatedGitHubRepairs'],
+    keywords: ['github', 'repair', 'docker', 'draft pull request'],
+  },
+  {
+    id: 'pull-request-agent-feedback',
+    title: 'Pull request agent feedback',
+    section: 'agent-runs',
+    configKeys: ['pullRequestAgentFeedback'],
+    keywords: ['github', 'checks', 'review', 'merge', 'head review', 'settle'],
+  },
+  {
+    id: 'task-tracker-follow-ups',
+    title: 'Task tracker follow-ups',
+    section: 'agent-runs',
+    configKeys: ['taskTrackerFollowUps'],
+    keywords: ['github', 'issue', 'comments', 'tracker', 'lead'],
+  },
+  {
     id: 'review-guides',
     title: 'Review guides',
     section: 'agent-runs',
@@ -962,6 +1088,48 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Review guide instructions',
     section: 'agent-runs',
     configKeys: ['reviewGuideInstructions'],
+  },
+  // Retired Feature Previews that became settings (2026-12-21).
+  {
+    id: 'codex-bound-browser-device-tools',
+    title: 'Codex browser and device tools',
+    section: 'agent-runs',
+    keywords: [
+      'codex',
+      'browser',
+      'device',
+      'bound channel',
+      'station control',
+    ],
+    configKeys: ['codexBoundTools'],
+  },
+  {
+    id: 'durable-station-agent',
+    title: 'Resume agent turns after a crash',
+    section: 'agent-runs',
+    keywords: ['durable', 'restart', 'resume', 'journal', 'disconnect'],
+    configKeys: ['durableStationAgent'],
+  },
+  {
+    id: 'peer-delegation-recovery',
+    title: 'Remote delegation recovery',
+    section: 'agent-runs',
+    keywords: ['paired station', 'delegation', 'recover', 'restart'],
+    configKeys: ['peerDelegationRecovery'],
+  },
+  {
+    id: 'fleet-consumer-probes',
+    title: 'Check fleet models before use',
+    section: 'agent-runs',
+    keywords: ['fleet', 'probe', 'peer model', 'contributed model'],
+    configKeys: ['fleetConsumerProbes'],
+  },
+  {
+    id: 'plugin-tool-gateway',
+    title: 'Plugin tools for external engines',
+    section: 'agent-runs',
+    keywords: ['plugin', 'gateway', 'codex', 'opencode', 'acp', 'tools'],
+    configKeys: ['pluginToolGateway'],
   },
   // ── Chat (#2144 decision 2) ──────────────────────────────────────────────
   // These two MOVED here from 'appearance'. Their ids are unchanged, so every
@@ -1280,6 +1448,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'knowledge',
     keywords: ['chat history', 'search', 'root:conversations'],
     configKeys: ['knowledgeStores'],
+  },
+  {
+    id: 'private-memory-brief',
+    title: 'Start new chats with Private memory',
+    section: 'knowledge',
+    keywords: ['private memory', 'brief', 'memory', 'model provider'],
+    configKeys: ['privateMemoryBrief'],
   },
   // ── About ── appended last so earlier rows keep their order.
   {

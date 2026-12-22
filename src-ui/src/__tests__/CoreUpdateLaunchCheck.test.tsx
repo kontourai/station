@@ -8,7 +8,6 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   type UpdateNotice,
   useOpenUpdatesRequest,
@@ -92,19 +91,17 @@ test('hides a server update until a different target is offered', async () => {
     updateAvailable: true,
   };
   const ui = () => (
-    <HiddenWarningsPreviewContext.Provider value={true}>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: 'update-warning-test',
-          observation: null,
-        }}
-      >
-        <CoreUpdateLaunchCheck apiBase="http://station.test" />
-        <HideUpdateNotice />
-        <HiddenWarnings />
-      </AuthorityPersistenceContext.Provider>
-    </HiddenWarningsPreviewContext.Provider>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'update-warning-test',
+        observation: null,
+      }}
+    >
+      <CoreUpdateLaunchCheck apiBase="http://station.test" />
+      <HideUpdateNotice />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
   );
   const view = render(ui());
   const hide = { name: 'Hide until it changes' };
@@ -140,23 +137,21 @@ test('hides a mobile update until the release version changes', async () => {
     feedResponse(version),
   );
   const ui = (feedId: number) => (
-    <HiddenWarningsPreviewContext.Provider value={true}>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: 'mobile-update-warning-test',
-          observation: null,
-        }}
-      >
-        <CoreUpdateLaunchCheck
-          key={feedId}
-          apiBase="http://station.test"
-          {...feedProps}
-        />
-        <HideUpdateNotice target="desktop" />
-        <HiddenWarnings />
-      </AuthorityPersistenceContext.Provider>
-    </HiddenWarningsPreviewContext.Provider>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'mobile-update-warning-test',
+        observation: null,
+      }}
+    >
+      <CoreUpdateLaunchCheck
+        key={feedId}
+        apiBase="http://station.test"
+        {...feedProps}
+      />
+      <HideUpdateNotice target="desktop" />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
   );
   const view = render(ui(1));
   const hide = { name: 'Hide until it changes' };

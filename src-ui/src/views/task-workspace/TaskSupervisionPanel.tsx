@@ -141,7 +141,7 @@ function SupervisionControls({
       const response = await getJson(path, { requestScope: authority });
       if (response.status === 404 || response.status === 501)
         throw new Error(
-          'Project supervision is unavailable. Enable its Feature Preview or update this Station.',
+          'Project supervision is unavailable. Turn on Coordinator chat or update this Station.',
         );
       return readEnvelopeOrThrow<ProjectSupervisionView>(response);
     },

@@ -278,6 +278,8 @@ function isTaskNotFound(error: unknown): boolean {
 
 export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const previews = useSurfaceVisibilityFlags();
+  // Task review graduated; the host lists its entry only where it serves
+  // the review routes (not on hosted Stations).
   const reviewEnabled = previews.has('task-review');
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();
@@ -360,13 +362,8 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           graph={graph}
           projectSlug={taskProject.slug}
           projectId={taskProject.id}
-          question={
-            tab === 'Plan' && previews.has('task-inbox-actions')
-              ? question
-              : null
-          }
+          question={tab === 'Plan' ? question : null}
           reviewEnabled={reviewEnabled}
-          collaborationEnabled={previews.has('task-collaboration')}
           tab={tab}
           linkedChatAddress={requestedView === 'work-chats'}
           setTab={setTab}
@@ -593,7 +590,6 @@ function TaskWorkspaceContent({
   projectSlug,
   projectId,
   reviewEnabled,
-  collaborationEnabled,
   question,
   tab,
   linkedChatAddress,
@@ -605,7 +601,6 @@ function TaskWorkspaceContent({
   projectSlug: string;
   projectId: string;
   reviewEnabled: boolean;
-  collaborationEnabled: boolean;
   question: string | null;
   tab: string;
   linkedChatAddress: boolean;
@@ -702,6 +697,9 @@ function TaskWorkspaceContent({
     (reference) => reference.kind === 'external',
   );
   const flags = useSurfaceVisibilityFlags();
+  // `github-task-updates` and `tracker-issues` graduated: the host lists them
+  // (always on) only where it serves issue write-back, so they stay the
+  // capability check for these controls.
   const canSendGitHubUpdate =
     flags.has('github-task-updates') &&
     graph.task.workItemProvenance === 'project-board' &&
@@ -778,7 +776,6 @@ function TaskWorkspaceContent({
     <div className="page page--full task-workspace">
       <TaskRoomHeader
         task={graph.task}
-        collaborationEnabled={collaborationEnabled}
         projectSlug={projectSlug}
         projectId={projectId}
         derivation={derivation}

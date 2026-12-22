@@ -14,7 +14,7 @@
 
 ## Cross-route conversation access (#546, owner decision)
 
-The **Linked conversation history** preview is an opt-in, read-only view on a
+**Linked conversation history** is an opt-in, read-only view on a
 personal Station. A current paired device with orchestration read and operate
 access submits one confirmation over verified Tailscale ingress. The Station
 derives the device and account from the credential and attested WhoIs result.

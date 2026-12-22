@@ -135,8 +135,8 @@ const ASKS_FIRST_OUTSIDE_PROJECT: ReadonlySet<string> = new Set([
  * and other ACP engines, Muse, the Copilot SDK), approved or not. The read
  * model says which, so the row does not promise a question the engine's
  * chats never get. A Codex whose credential is in process (the
- * `codex-bound-browser-device-tools` preview) asks as Claude Code does; the
- * row cannot see that preview and describes the header credential.
+ * `codexBoundTools` setting) asks as Claude Code does; the row cannot see
+ * that setting and describes the header credential.
  */
 function outsideProjectApproval(subject: StationToolsSubject): string {
   return subject.provider === 'claude'
@@ -376,7 +376,7 @@ const UNAVAILABLE: Record<
   'switch-off': {
     reason: 'switch-off',
     message: 'Station tools in chats is off for this Station.',
-    action: { kind: 'feature-previews', label: 'Open Feature previews' },
+    action: { kind: 'station-tools-setting', label: 'Open the setting' },
   },
   'no-tools': {
     reason: 'no-tools',

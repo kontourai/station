@@ -29,7 +29,7 @@ import { terminalSafeText } from './terminal-safe.js';
  * an agent, without that tool's scope rule, which holds only agents.
  *
  * `station conversation settle|reopen <conversationId>` moves it between
- * Open and Settled in your own inbox (the Open and Settled inbox preview),
+ * Open and Settled in your own inbox,
  * through the route the inbox row and Station Control's
  * `settle_conversation` use.
  */

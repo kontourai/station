@@ -1104,32 +1104,23 @@ describe('ChatMessageList', () => {
     };
     const mounted = render(tree());
     expect(await screen.findByText('First answer')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
-    previewFlags.add('task-collaboration');
-    try {
-      mounted.rerender(tree());
-      const triggers = await screen.findAllByRole('button', {
-        name: /View profile/,
-      });
-      expect(triggers).toHaveLength(1);
-      fireEvent.click(
-        screen.getByRole('button', { name: 'View profile for Investigator' }),
-      );
+    const triggers = await screen.findAllByRole('button', {
+      name: /View profile/,
+    });
+    expect(triggers).toHaveLength(1);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View profile for Investigator' }),
+    );
+    expect(
+      await screen.findByRole('dialog', { name: 'Agent profile' }),
+    ).toBeTruthy();
+    for (const kind of ['direct', 'relay', 'record'] as const) {
+      mounted.rerender(tree(kind));
+      expect(await screen.findByText('First answer')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
       expect(
-        await screen.findByRole('dialog', { name: 'Agent profile' }),
-      ).toBeTruthy();
-      for (const kind of ['direct', 'relay', 'record'] as const) {
-        mounted.rerender(tree(kind));
-        expect(await screen.findByText('First answer')).toBeTruthy();
-        expect(
-          screen.queryByRole('button', { name: /View profile/ }),
-        ).toBeNull();
-        expect(
-          screen.queryByRole('dialog', { name: 'Agent profile' }),
-        ).toBeNull();
-      }
-    } finally {
-      previewFlags.clear();
+        screen.queryByRole('dialog', { name: 'Agent profile' }),
+      ).toBeNull();
     }
   });
 

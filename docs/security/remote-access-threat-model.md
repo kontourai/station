@@ -51,7 +51,7 @@ answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 
 The separate **Accept connections from this Wi-Fi** setting
-(`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
+(`lanListenerEnabled`, default off)
 does widen it, deliberately and only on a loopback-only host: it adds one
 plain-HTTP listener on the default route interface's private IPv4 address,
 never a wildcard, another interface or a tunnel, VPN, bridge or virtual
@@ -81,7 +81,8 @@ not scan subnets. Native iOS and Android 14+ use the
 system service browser, with bounded foreground scans and cancellation.
 Windows and macOS desktop use the native DNS-SD provider only after the selected, already-authorized
 Station admits preparation and browsing under the separate, default-off
-`desktop-nearby` Feature Preview. Admission checks that controller's exact origin;
+`desktopNearbyDiscovery` setting (formerly the `desktop-nearby` Feature
+Preview). Admission checks that controller's exact origin;
 an advertisement never supplies credential authority. Disabling or unavailable
 admission starts no scan, while QR and address entry remain available. The
 foreground browse and shutdown are bounded; unconfirmed shutdown blocks another
@@ -158,7 +159,7 @@ repository-owned private-tailnet deployment described in the
 untrusted network.
 
 Consent decisions are served by a separate listener on its own origin. The
-`dynamic-route-publications` preview is off by default; while off, legacy
+`dynamicRoutePublications` setting (Dynamic HTTPS routes) is off by default; while off, legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
 enabled, requests resolve the current approval publication: a persisted operator
 HTTPS origin, the legacy environment fallback when no persisted value exists,
@@ -398,7 +399,7 @@ per-caller session reader. Registry/path management and HTTP member writes
 remain denied. No additional index, migration or host-path capability follows
 from this read allowlist.
 
-The default-off Private memory preview uses an author-private root. The
+Private memory, offered on personal Stations only, uses an author-private root. The
 operator creates proposals through its explicit endpoint; pending proposals are
 not records or search inputs. Project membership and delegation do not grant
 access. The owner or an approved personal-account device may read under the
@@ -903,7 +904,7 @@ Task capability and incarnation; a paired route-family grant alone is insufficie
 
 Task Review Walkthrough list, manifest, frame and video reads inherit the Task
 family's `orchestration:read` tier and independently recheck person-review
-authority, the Task incarnation and the live Walkthroughs preview. They refuse
+authority and the Task incarnation. They refuse
 Station-internal requests and use `no-store`; video reads verify the retained
 length and digest. The sensitive Browser recording tool requires a bound lead
 Session and publishes only after authority and clean-workspace rechecks. A clip
@@ -919,7 +920,7 @@ attachment includes a screenshot and app logs, so Task readers can see those
 contents. A lost response after installation or Task publication may leave the
 effect unconfirmed; the caller must inspect the device or Task before retrying.
 
-The default-off Browser artifacts preview admits element picking only from a
+Browser artifacts admit element picking only from a
 current person with Browser view authority. Requests that may originate from
 an Agent are refused, even when page evaluation is enabled. A pick can expose
 element attributes and computed styles beyond visible pixels, so sharing its
@@ -1708,7 +1709,7 @@ attempt. A managed machine's engine policy decides which installers may run.
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts
 and repository code leave the host, and confinement and approval do not apply
-there. The `/remote-task-engines` routes are behind a Feature Preview, the
+there. The `/remote-task-engines` routes are behind the
 managed policy's `limits.engines.remoteTasks` (off on a managed machine unless
 it names the vendor), and a per-connection acknowledgement that names the
 vendor. Reads are `orchestration:read` and changes `orchestration:operate`.
@@ -2042,11 +2043,7 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     execution. A save that changes the launch target or execution environment
     also requires the caller to re-enter the values they want to keep. A
     program value sent back unchanged, including the empty value a read shows
-    for an invalid saved path, is not a change and is kept as saved. The
-    `engine-launch-settings` Feature Preview gates choosing a program (a
-    change answers 404 `feature_preview_disabled` while it is off); it grants
-    nothing, and the command check above applies the same way with it on or
-    off. Environment writes are not part of the preview.
+    for an invalid saved path, is not a change and is kept as saved.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are
@@ -2367,7 +2364,7 @@ machines have GPUs.
 
 ### Local model gateway and language servers
 
-The `local-v1-gateway` preview admits the three exact model gateway paths
+The default-off `localV1Gateway` setting admits the three exact model gateway paths
 through runtime HTTP admission. All require a current `inference:invoke`
 bearer grant, a directly connected loopback socket, and a loopback Host.
 Forwarding evidence, cookie-only authentication, internal attestation, and
@@ -2377,7 +2374,7 @@ verification as a bearer. An enabled gateway can spend credits on the default
 models of configured connections. Station resolves the model again at
 execution, and gateway responses and observations omit provider credentials.
 
-The `lsp-code-intelligence` preview uses the native Project turn's private
+LSP code intelligence uses the native Project turn's private
 workspace binding. The operator chooses an absolute server command and a root
 that resolves to the session workspace in the Station process environment. Tool callers
 cannot select either one. Station confines requested files and returned
@@ -2893,9 +2890,10 @@ host confirming a one-time pairing request. Revealing the operator credential
 into Station Connect's masked advanced field is the recovery fallback, not
 normal browser onboarding.
 
-### Pinned local listener and host enrollment (preview, 2026-12-18)
+### Pinned local listener and host enrollment (setting, 2026-12-21)
 
-With the `pinned-local-host` Feature Preview on, a personal Station also
+With the default-off `pinnedLocalHost` setting on (the `pinned-local-host`
+Feature Preview until 2026-12-21), a personal Station also
 listens on `127.0.0.1` over TLS 1.3. Its certificate is signed by an identity
 key kept in `<STATION_HOME>/security`, so a client that pins that key learns
 from the handshake that it reached this Station and not another program
@@ -2904,7 +2902,7 @@ is the design; [What is built](../design/local-host-trust.md#what-is-built)
 lists the implementation and its tests.
 
 Two public routes on that listener issue a credential through
-[host enrollment](../reference/api.md#enroll-a-local-client-preview). The
+[host enrollment](../reference/api.md#enroll-a-local-client). The
 caller proves that it can write to the owner-only Station home: it places a
 single-use nonce there and proves it twice within 60 seconds. The routes
 refuse the plain listener, any request that carries a credential, an
@@ -2940,8 +2938,8 @@ A Station peer grant is separate from the browser or native Device grant. The
 [enrollment routes](../../src-server/routes/environments/peer-credential-routes.ts)
 start, observe, complete and locally cancel a retained enrollment under
 `/api/environments/peers/enrollments`. Direct credential writes, replacement
-and removal require the operator. The **Local task connections** preview on
-personal Stations lets a home-possession Device with a current `local-grant`
+and removal require the operator. **Local task connections** on personal
+Stations let a home-possession Device with a current `local-grant`
 or `ui-bootstrap` mint request an add-only [sender review](../../src-server/routes/environments/peer-enrollment-review.ts).
 An ordinary paired Device, an agent or a Device with inventory access alone
 cannot use that path. The native dialog requires the native host. The browser

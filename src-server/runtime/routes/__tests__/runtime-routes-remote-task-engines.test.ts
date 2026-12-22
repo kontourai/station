@@ -1,9 +1,8 @@
 /**
  * The remote task engine routes as `configureRuntimeRoutes` composes them,
- * behind the real runtime auth boundary: the `remote-task-engines` preview
- * the runtime binds gates them, and the runtime's own managed policy reaches
- * the service. A composition that passed no policy, or bound another preview
- * id, would fail here even though the route suites pass.
+ * behind the real runtime auth boundary: they answer the operator, and the
+ * runtime's own managed policy reaches the service. A composition that passed
+ * no policy would fail here even though the route suites pass.
  */
 import type { AddressInfo } from 'node:net';
 import { serve } from '@hono/node-server';
@@ -169,32 +168,24 @@ describe('configureRuntimeRoutes: remote task engines', () => {
         },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
-    return { call, registry };
+    return { call };
   }
 
-  test('the routes are gated by the preview the runtime binds', async () => {
-    const { call, registry } = await setup(null);
-    const off = await call('GET', '/remote-task-engines/connections');
-    expect(off.status).toBe(404);
-    expect(await off.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'remote-task-engines',
-    });
-    await registry.setEnabled('remote-task-engines', true);
+  test('the runtime serves the routes to the operator', async () => {
+    const { call } = await setup(null);
     const on = await call('GET', '/remote-task-engines/connections');
     expect(on.status).toBe(200);
     expect(await on.json()).toMatchObject({ success: true, data: [] });
   });
 
   test("the runtime's managed policy reaches the service", async () => {
-    const { call, registry } = await setup(
+    const { call } = await setup(
       managed({
         schemaVersion: 1,
         organization: 'Example Corp',
         limits: { engines: { remoteTasks: ['cursor'] } },
       }),
     );
-    await registry.setEnabled('remote-task-engines', true);
     const refused = await call('POST', '/remote-task-engines/connections', {
       vendor: 'devin',
       settings: { orgId: 'org-abc123def456' },

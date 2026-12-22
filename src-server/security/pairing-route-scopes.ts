@@ -4540,9 +4540,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // to a provider. The draft read uses the family read tier; the export
     // and file check are POSTs and take operate, so a read-tier device cannot
     // carry Task content out as files. The handlers also require the
-    // operator in person and not an agent, current Task read access and the
-    // `open-factory-benchmarks` Feature Preview; no station-control tool
-    // names them.
+    // operator in person and not an agent and current Task read access; no
+    // station-control tool names them.
     { method: 'GET', path: '/api/tasks/:taskId/benchmark/open-factory' },
     {
       method: 'POST',
@@ -5663,8 +5662,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // and the model and approval mode the caller's own last chat here
     // started with, plus whether the Project has a commit to start from.
     { method: 'GET', path: '/api/projects/:slug/chat-defaults' },
-    // #5065: the Project's memory notes, behind the `project-coordination`
-    // preview. Project-scoped notes in this Station's own Project data; every
+    // #5065: the Project's memory notes. Project-scoped notes in this Station's own Project data; every
     // leaf separately requires the current operator. No peer or other-Station
     // data, no model call, and no execution grant.
     { method: 'GET', path: '/api/projects/:slug/memory' },
@@ -5706,13 +5704,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // How far the Project's checkout is behind its upstream, from local git
     // refs: its branch, upstream name, commit counts and an update command
     // naming the working directory `GET /:slug` already returns. A read that
-    // never fetches or writes, behind the `stale-project-checkout` preview.
+    // never fetches or writes.
     { method: 'GET', path: '/api/projects/:slug/checkout-freshness' },
     // #6582: what the Project's factory.yaml declares, read on request from
     // its verified checkout root through the Flow Agents inspector: names,
     // references, digests and bounded prompt text, never secret values. A
-    // read that never runs, fetches or writes, behind the
-    // `open-factory-inspection` preview and the current Project operator.
+    // read that never runs, fetches or writes, for the current Project
+    // operator only.
     { method: 'GET', path: '/api/projects/:slug/open-factory' },
     // archive#1502 — the resolution surface. BOTH of its leaves take
     // the `/api/projects` family tier (read for `resolution`, operate for

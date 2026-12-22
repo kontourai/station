@@ -1,7 +1,9 @@
+import { isNeedsYouAttentionItem } from '@kontourai/station-contracts/attention';
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../components/attention/AttentionCard';
 import { unavailableSourcesNotice } from '../components/attention/AttentionSection';
 import {
@@ -37,6 +39,7 @@ import {
   SkeletonList,
 } from '../components/state';
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
+import { useProjects } from '../contexts/ProjectsContext';
 import type { AttentionInboxController } from '../hooks/useAttentionInbox';
 import { useStackedListDetail } from '../hooks/useIsMobile';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -52,12 +55,40 @@ import {
   hasNotificationHistoryFilters,
   type NotificationHistoryFilters,
   notificationHistoryCategories,
+  notificationProjectSlug,
   readNotificationHistoryFilters,
   writeNotificationHistoryFilters,
 } from './previewHistoryFilters';
 import './NotificationInbox.css';
 
 const VIEWS = 'notification-views';
+
+/**
+ * The URL mirrors the filters for links and Back. WebKit (Tauri on macOS and
+ * iOS) rate-limits `history.replaceState` and throws a SecurityError past its
+ * budget, so a typed query is written once typing pauses; any other filter
+ * change, and leaving the page, writes at once.
+ */
+const QUERY_URL_WRITE_DELAY_MS = 300;
+
+/** Replaces the page's own entry; a page already left keeps none. */
+function writeFiltersToUrl(
+  filters: NotificationHistoryFilters,
+  pathname: string,
+) {
+  if (window.location.pathname !== pathname) return;
+  const url = new URL(window.location.href);
+  url.search = writeNotificationHistoryFilters(
+    url.searchParams,
+    filters,
+  ).toString();
+  if (url.href === window.location.href) return;
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    // Rate-limited. The page keeps its filters; the next write carries them.
+  }
+}
 const emptyLabels: Record<string, string> = {
   attention: 'Nothing needs your attention',
   mentions: 'No mentions yet',
@@ -116,15 +147,56 @@ export function NotificationInbox({
   const [filters, setFilters] = useState(() =>
     readNotificationHistoryFilters(new URLSearchParams(window.location.search)),
   );
-  function onChange(next: NotificationHistoryFilters) {
-    const url = new URL(window.location.href);
-    url.search = writeNotificationHistoryFilters(
-      url.searchParams,
-      next,
-    ).toString();
-    window.history.replaceState(window.history.state, '', url);
+  const pendingUrlWrite = useRef<{
+    filters: NotificationHistoryFilters;
+    pathname: string;
+    timer: number;
+  } | null>(null);
+  const cancelUrlWrite = () => {
+    const pending = pendingUrlWrite.current;
+    pendingUrlWrite.current = null;
+    if (pending) window.clearTimeout(pending.timer);
+    return pending;
+  };
+  const flushUrlWrite = () => {
+    const pending = cancelUrlWrite();
+    if (pending) writeFiltersToUrl(pending.filters, pending.pathname);
+  };
+  const flushUrlWriteRef = useRef(flushUrlWrite);
+  flushUrlWriteRef.current = flushUrlWrite;
+  // Leaving the page writes a typed query that is still waiting.
+  useEffect(() => () => flushUrlWriteRef.current(), []);
+  useEffect(() => {
+    // Back and Forward: the entry navigated to carries its own filters.
+    const sync = () => {
+      const pending = pendingUrlWrite.current;
+      pendingUrlWrite.current = null;
+      if (pending) window.clearTimeout(pending.timer);
+      setFilters(
+        readNotificationHistoryFilters(
+          new URLSearchParams(window.location.search),
+        ),
+      );
+    };
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  // Only the search box types; any other change writes the URL at once.
+  function onChange(next: NotificationHistoryFilters, typing = false) {
     setFilters(next);
+    cancelUrlWrite();
+    const pathname = window.location.pathname;
+    if (!typing) {
+      writeFiltersToUrl(next, pathname);
+      return;
+    }
+    pendingUrlWrite.current = {
+      filters: next,
+      pathname,
+      timer: window.setTimeout(flushUrlWrite, QUERY_URL_WRITE_DELAY_MS),
+    };
   }
+  const { projects: knownProjects } = useProjects();
   const update = (item: AttentionItem) => ({
     kind: 'attention' as const,
     id: item.id,
@@ -134,7 +206,7 @@ export function NotificationInbox({
     (item) => !completion.phase(update(item)),
   );
   const pendingTotal = countPendingAttention(pendingRequests);
-  const { items: attention, notifications: activity } =
+  const { items: matching, notifications: activity } =
     filterNotificationHistory(
       pendingRequests,
       notices.filter(
@@ -143,14 +215,51 @@ export function NotificationInbox({
       ),
       filters,
     );
+  // An exact link keeps its request in view whatever the filters hide.
+  const linkedRequest = linked
+    ? pendingRequests.find(
+        (item) => `attention:${requestInstanceKey(item)}` === linked,
+      )
+    : undefined;
+  const attention =
+    linkedRequest && !matching.includes(linkedRequest)
+      ? [linkedRequest, ...matching]
+      : matching;
   const eligible = (item: AttentionItem) =>
     completion.eligible(update(item)) &&
     (item.kind !== 'session-failed' || inbox.notificationsComplete);
-  const bulk = attention.filter(eligible).map(update);
+  // Mark all done completes the updates this view shows; requests stay.
+  const bulk = [
+    ...(tab === 'attention' || tab === 'all'
+      ? attention.filter(eligible).map(update)
+      : []),
+    ...(tab === 'activity' || tab === 'all'
+      ? activity
+          .map((item) => ({ kind: 'notification' as const, id: item.id, item }))
+          .filter((row) => completion.eligible(row))
+      : []),
+  ];
   const filtered = hasNotificationHistoryFilters(filters);
   const advanced = Boolean(
-    filters.categories.length || filters.from || filters.to,
+    filters.project || filters.categories.length || filters.from || filters.to,
   );
+  const projectSlugs = new Set([
+    ...requests.map((item) => item.projectSlug ?? 'none'),
+    ...[...notices, ...mentions].map(
+      (item) => notificationProjectSlug(item) ?? 'none',
+    ),
+  ]);
+  const projectOptions = [
+    ...[...projectSlugs]
+      .filter((slug) => slug !== 'none')
+      .sort()
+      .map((slug) => ({
+        slug,
+        name:
+          knownProjects.find((project) => project.slug === slug)?.name ?? slug,
+      })),
+    ...(projectSlugs.has('none') ? [{ slug: 'none', name: 'No project' }] : []),
+  ];
   const rows = notificationRows(
     tab === 'attention' || tab === 'all' ? attention : [],
     tab === 'activity' || tab === 'all' ? activity : [],
@@ -195,12 +304,28 @@ export function NotificationInbox({
       tab === 'all' || name === (tab === 'attention' ? 'requests' : tab),
   );
   const initialSelection = linked === undefined ? undefined : null;
-  const changeFilters = (next: NotificationHistoryFilters) =>
+  const changeFilters = (next: NotificationHistoryFilters, typing = false) =>
     change(() => {
-      onChange(next);
+      onChange(next, typing);
       setView({ tab, selection: initialSelection });
     });
+  // A failed chat is marked done only once its related notifications are read.
+  const updateCompletion = {
+    ...completion,
+    eligible: (row: Parameters<typeof completion.eligible>[0]) =>
+      row.kind === 'attention' ? eligible(row.item) : completion.eligible(row),
+  };
   function detail(row: NotificationRow) {
+    if (row.kind === 'attention' && !isNeedsYouAttentionItem(row.item))
+      // An update, not a decision: the same row the bell shows, with its
+      // recovery step (sign in, Send again) and Mark done in its menu.
+      return (
+        <InboxUpdateRows
+          inbox={inbox}
+          completion={updateCompletion}
+          rows={[update(row.item)]}
+        />
+      );
     if (row.kind === 'attention') {
       const item = row.item;
       return (
@@ -306,6 +431,7 @@ export function NotificationInbox({
       {expanded && (
         <PreviewFilters
           filters={filters}
+          projects={projectOptions}
           onChange={changeFilters}
           categories={notificationHistoryCategories(
             requests,
@@ -360,7 +486,7 @@ export function NotificationInbox({
           onDeselect={() => change(() => setView({ tab, selection: null }))}
           searchPlaceholder="Search notifications…"
           searchValue={filters.query}
-          onSearch={(query) => changeFilters({ ...filters, query })}
+          onSearch={(query) => changeFilters({ ...filters, query }, true)}
           listEmptyTitle={
             failed || reportGaps
               ? 'No notifications to show from available sources'
@@ -380,7 +506,7 @@ export function NotificationInbox({
             ) : undefined
           }
           sidebarActions={
-            tab === 'attention' && bulk.length > 0 && edit === 'clean' ? (
+            bulk.length > 0 && edit === 'clean' ? (
               <Button
                 size="sm"
                 variant="secondary"

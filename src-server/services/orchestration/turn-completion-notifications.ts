@@ -68,7 +68,6 @@ import { readNotificationEnvelope } from '@kontourai/station-shared/notification
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import { turnCompletionNotificationOps } from '../../telemetry/metrics.js';
 import { errorMessage } from '../../utils/error-message.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import { FINISH_ALERT_WINDOW_MS } from '../notifications/agent-activity-card.js';
 import { ON_ACTIVITY_CARD_METADATA_KEY } from '../notifications/delivery/card-alerted-categories.js';
 import {
@@ -149,7 +148,6 @@ type Cancel = () => void;
 export interface TurnCompletionNotificationOptions {
   peerTasks?: {
     store: Pick<EventStore, 'firstEventByMethod'> | undefined;
-    preview: FeaturePreviewSelector;
   };
   /**
    * #5072: the local Project (`ProjectConfig.id`) the session recorded at
@@ -437,8 +435,7 @@ async function notifyPeerTask(
   if (
     event.transitionSource !== 'system_recovery' ||
     event.transitionReason !== 'manual_update' ||
-    (status !== 'completed' && status !== 'failed' && status !== 'canceled') ||
-    !peerTasks.preview.select({ enabled: () => true, disabled: () => false })
+    (status !== 'completed' && status !== 'failed' && status !== 'canceled')
   )
     return;
   const start = peerTasks.store?.firstEventByMethod(

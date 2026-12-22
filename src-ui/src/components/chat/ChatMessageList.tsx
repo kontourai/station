@@ -38,7 +38,6 @@ import { useSendMessage } from '../../hooks/useActiveChatSessions';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { scaledPx } from '../../lib/font-preferences';
@@ -3792,13 +3791,7 @@ function ChatMessageListComponent({
 }
 
 function ProjectChatMessageList(props: ChatMessageListProps) {
-  const flags = useSurfaceVisibilityFlags();
-  return (
-    <LiveChatMessageList
-      {...props}
-      showAgentProfiles={flags.has('task-collaboration')}
-    />
-  );
+  return <LiveChatMessageList {...props} showAgentProfiles />;
 }
 
 function LiveChatMessageList(

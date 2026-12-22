@@ -1,6 +1,6 @@
 # Strands Agents SDK Migration
 
-The off-by-default **Crash-durable Station Agent** preview now journals native
+The off-by-default **Crash-durable Station Agent** setting now journals native
 model streams, tool outcomes and approval decisions above the existing Strands
 loop. It stages identified memory writes and reconstructs entry history on
 recovery. Internal tracing UUIDs are excluded from provider-input equality;

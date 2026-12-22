@@ -38,7 +38,6 @@ import {
   SESSION_LOCAL_PROJECT_ID_REFUSED_METADATA_KEY,
 } from './session-project-identity.js';
 
-const PREVIEW_OFF = 'The Orbit preview is off.';
 const BINDING_UNAVAILABLE =
   'This routine is no longer connected to an available Orbit agent.';
 const HOME_FULL_ACCESS =
@@ -83,7 +82,6 @@ type Ports = {
   homeDir: string;
   scheduler(): SchedulerService | undefined;
   receipt?(conversationId: string, key: string): OrbitRunReceipt | null;
-  enabled(): boolean;
   peers(): { id: string; name: string }[];
   peerStatus?(agent: StandingAgentRecord): Promise<StandingAgentPeerStatus>;
   webhookSources?(): { id: string; name: string }[];
@@ -98,7 +96,14 @@ type Ports = {
   ): string | null | undefined;
   chatHasFullAccess(conversationId: string): boolean;
   start(agent: StandingAgentRecord, person: Person): Promise<void>;
+  /**
+   * True until startup has settled the retired Orbit preview's saved choice
+   * (`pauseRoutinesForRetiredPreview`): no routine runs before then.
+   */
+  routinesHeld?(): boolean;
 };
+
+const ROUTINES_HELD = 'Orbit routines wait for Station to finish starting.';
 
 export function standingAgentHomeProject(
   sessions: Pick<
@@ -464,7 +469,6 @@ export class StandingAgentsService {
         : { kind: 'ordinary' };
     if (
       (expectedAgentId && expectedAgentId !== agent.id) ||
-      !this.ports.enabled() ||
       agent.removing ||
       !agent.home.started ||
       agent.ownerId !== userId ||
@@ -918,7 +922,7 @@ export class StandingAgentsService {
   }
 
   wakeWebhookRoutine(routineId: string, tokenId: string) {
-    if (!this.ports.enabled() || !standingAgentIdForRoutine(routineId)) return;
+    if (!standingAgentIdForRoutine(routineId)) return;
     return this.scheduler().startWebhookEvent(routineId, {
       tokenId,
       allows: (job) =>
@@ -937,7 +941,7 @@ export class StandingAgentsService {
   ): string | undefined {
     const id = standingAgentIdForRoutine(job.name);
     if (!id) return undefined;
-    if (!this.ports.enabled()) return PREVIEW_OFF;
+    if (this.ports.routinesHeld?.()) return ROUTINES_HELD;
     let agent: StoredAgent | undefined;
     try {
       agent = this.store.read()[id];
@@ -961,6 +965,23 @@ export class StandingAgentsService {
       return HOME_FULL_ACCESS;
   }
 
+  /**
+   * Orbit graduated on 2026-12-21. Its preview being off kept every routine
+   * from running, so a home whose saved choice was off pauses each enabled
+   * routine once, as new routines start paused: graduating never starts
+   * routine turns the owner had held back. Returns how many it paused.
+   */
+  async pauseRoutinesForRetiredPreview(): Promise<number> {
+    const scheduler = this.scheduler();
+    let paused = 0;
+    for (const job of await scheduler.listBuiltinJobs()) {
+      if (!job.enabled || !standingAgentIdForRoutine(job.name)) continue;
+      await scheduler.disableJob(job.name, job);
+      paused += 1;
+    }
+    return paused;
+  }
+
   routinePrompt(jobName: string, prompt: string): string {
     const id = standingAgentIdForRoutine(jobName);
     if (!id) return prompt;
@@ -980,19 +1001,12 @@ export class StandingAgentsService {
     message: string,
   ):
     | {
-        reasonCode:
-          | 'standing_agent_preview_disabled'
-          | 'standing_agent_binding_unavailable';
+        reasonCode: 'standing_agent_binding_unavailable';
         reason: string;
       }
     | undefined {
     const id = standingAgentIdForRoutineTurn(clientTurnId);
     if (!id) return undefined;
-    if (!this.ports.enabled())
-      return {
-        reasonCode: 'standing_agent_preview_disabled',
-        reason: PREVIEW_OFF,
-      };
     const unavailable = {
       reasonCode: 'standing_agent_binding_unavailable',
       reason: BINDING_UNAVAILABLE,

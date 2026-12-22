@@ -9,6 +9,7 @@ import { GateTestAdapter } from '../../__test-utils__/orchestration-gate-test-ha
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-choices.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -135,7 +136,6 @@ test('the actual compaction route confirms only fresh launchable capacity for th
     sessionTaskAccess: async () => ({ kind: 'no-task' }),
   })!;
   cleanups.push(() => runtime.close());
-  await previews.setEnabled('context-compaction', true);
   const measured: ModelGenerationObservation = {
     source: 'voltagent-step',
     invocation: {
@@ -180,9 +180,9 @@ test('the actual compaction route confirms only fresh launchable capacity for th
   listLaunchableModelInventory.mockClear();
   const disabled = await inspect();
   expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'context-cache-inspector',
+  expect(await disabled.json()).toEqual({
+    success: false,
+    error: 'The context inspector is not available here.',
   });
   expect(listLaunchableModelInventory).not.toHaveBeenCalled();
   inspector = true;
@@ -430,7 +430,6 @@ test.each([false, true])(
         }) as never,
     })!;
     cleanups.push(() => runtime.close());
-    await previews.setEnabled('context-compaction', true);
     const placement = store.sessionTurnBoundaryAuthority().claim(session, now);
     expect(placement.kind).toBe('owner');
     const held = await app.request(
@@ -501,7 +500,7 @@ test.each([false, true])(
   },
 );
 
-test('project supervision also needs the coordinator-session preview, and its route names that preview', async () => {
+test('project supervision follows the coordinatorChat setting, and its route names that setting', async () => {
   const home = temp('context-runtime-supervision-'),
     store = new EventStore(join(home, 'events.sqlite'));
   cleanups.push(() => {
@@ -511,6 +510,7 @@ test('project supervision also needs the coordinator-session preview, and its ro
   const app = new Hono(),
     previews = new FeaturePreviewRegistry(home, logger);
   const readTaskView = vi.fn(() => null);
+  const saved: { coordinatorChat?: boolean } = {};
   const context = {
     app,
     orchestrationEventStore: store,
@@ -519,11 +519,10 @@ test('project supervision also needs the coordinator-session preview, and its ro
     orchestrationService: new Proxy({}, { get: () => () => undefined }),
     eventBus: new EventBus(),
     featurePreviews: previews,
-    coordinatorSessionPreview: previews.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description: 'test',
-    }),
+    coordinatorChatSetting: booleanSettingSwitch(
+      { readAppConfigSync: () => saved },
+      'coordinatorChat',
+    ),
     logger,
     taskGraphService: { readTaskView },
   } as unknown as ConfigureRuntimeRoutesContext;
@@ -549,14 +548,13 @@ test('project supervision also needs the coordinator-session preview, and its ro
     sessionTaskAccess: async () => ({ kind: 'no-task' }),
   })!;
   cleanups.push(() => runtime.close());
-  await previews.setEnabled('project-supervision', true);
   const read = () =>
     app.request('/api/tasks/task-1/supervision?taskCreatedAt=1');
   const off = await read();
   expect(off.status).toBe(404);
   expect(await off.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'coordinator-session',
+    code: 'setting_disabled',
+    setting: 'coordinatorChat',
   });
   // A supervision configured earlier is not observed while it is off.
   store.projectSupervisionStore().configure(
@@ -580,12 +578,90 @@ test('project supervision also needs the coordinator-session preview, and its ro
   readTaskView.mockClear();
   await runtime.reconcile();
   expect(readTaskView).not.toHaveBeenCalled();
-  await previews.setEnabled('coordinator-session', true);
+  saved.coordinatorChat = true;
   await runtime.reconcile();
   expect(readTaskView).toHaveBeenCalled();
-  // Past both previews, the ordinary Task check answers.
+  // Past the setting, the ordinary Task check answers.
   expect(await (await read()).json()).toEqual({
     success: false,
     error: 'Task not found',
   });
 });
+
+test.each([
+  ['off', false, false],
+  ['never saved', undefined, false],
+  ['on', true, true],
+] as const)(
+  'Context compaction graduation: a saved preview choice (%s) decides once whether saved auto-compaction keeps running',
+  async (_state, enabled, keepsAuto) => {
+    const home = temp('context-runtime-compaction-'),
+      store = new EventStore(join(home, 'events.sqlite'));
+    cleanups.push(() => {
+      store.close();
+    });
+    const logger = createLogger({ name: 'context-runtime-compaction-test' });
+    if (enabled !== undefined) {
+      // The choice an older build saved through its own preview.
+      const olderBuild = new FeaturePreviewRegistry(home, logger);
+      olderBuild.bind({
+        id: 'context-compaction',
+        label: 'Context compaction',
+        description: 'An older build.',
+      });
+      await olderBuild.setEnabled('context-compaction', enabled);
+    }
+    const policies = store.contextCompactionStore();
+    expect(
+      policies.updatePolicy(
+        {
+          conversationId: 'chat-a',
+          actorId: 'human:local:owner',
+          revision: 1,
+          threshold: 80,
+          autoEnabled: true,
+          updatedForSessionId: 'session-a',
+        },
+        0,
+      ),
+    ).toBe(true);
+    const context = {
+      app: new Hono(),
+      orchestrationEventStore: store,
+      orchestrationService: new Proxy({}, { get: () => () => undefined }),
+      eventBus: new EventBus(),
+      featurePreviews: new FeaturePreviewRegistry(home, logger),
+      configLoader: { getProjectHomeDir: () => home },
+      getLiveAppConfig: () => ({}),
+      logger,
+      taskGraphService: { readTaskView: () => null },
+    } as unknown as ConfigureRuntimeRoutesContext;
+    const runtime = composeContextEfficiencyRuntime(context, {
+      hosted: false,
+      inbox: {} as never,
+      person: () => undefined as never,
+      authority: () =>
+        sessionReadAuthorityFromRequest(
+          'human:local:owner',
+          undefined,
+          undefined,
+        ),
+      currentRequest: () => true,
+      questionWake: () => undefined,
+      taskRequestMayRead: () => true,
+      taskBrief: async () => ({ kind: 'unbound' }),
+      sessionTaskAccess: async () => ({ kind: 'no-task' }),
+    })!;
+    cleanups.push(() => runtime.close());
+    await runtime.reconcile();
+    expect(policies.policy('chat-a')?.autoEnabled).toBe(keepsAuto);
+    // Turned on again after the upgrade, it stays on at the next pass.
+    const current = policies.policy('chat-a')!;
+    policies.updatePolicy(
+      { ...current, autoEnabled: true, revision: current.revision + 1 },
+      current.revision,
+    );
+    await runtime.reconcile();
+    expect(policies.policy('chat-a')?.autoEnabled).toBe(true);
+  },
+);

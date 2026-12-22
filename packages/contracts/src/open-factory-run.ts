@@ -1,6 +1,6 @@
 /**
  * #6584: run a supported Open Factory Spec 0.2.0 Blueprint from a Project's
- * checkout, behind the off-by-default `open-factory-runs` Feature Preview.
+ * checkout, on personal Stations only.
  *
  * These are the HTTP shapes of `/api/open-factory-runs`. The flow is
  * preview → grant → launch, then human responses, resume or cancel. A preview
@@ -37,7 +37,10 @@ const MAX_WORKERS = 16;
 const MAX_GATES = 64;
 const MAX_NAME_CHARS = 128;
 
-/** Typed refusals; `feature_preview_disabled` is the Feature Preview 404. */
+/**
+ * Typed refusals; `feature_preview_disabled` is the Feature Preview 404 of a
+ * host released before `open-factory-runs` graduated (2026-12-21).
+ */
 export const OPEN_FACTORY_RUN_REFUSAL_CODES = [
   'open_factory_operator_required',
   'open_factory_invalid_request',

@@ -29,6 +29,27 @@ async function goToSettings(page: import('@playwright/test').Page) {
 }
 
 /**
+ * A topic in the Settings rail. Overview repeats some topic names as its own
+ * links, so a click on a topic goes through the rail.
+ */
+function settingsTopic(page: import('@playwright/test').Page, name: string) {
+  return page
+    .getByRole('navigation', { name: 'Settings sections', exact: true })
+    .getByRole('link', { name, exact: true });
+}
+
+/** Settings opens on Overview: what follows you, this device and your Stations. */
+async function expectOverview(page: import('@playwright/test').Page) {
+  await expect(settingsTopic(page, 'Overview')).toHaveAttribute(
+    'aria-current',
+    'location',
+  );
+  await expect(
+    page.getByRole('region', { name: 'This device', exact: true }),
+  ).toBeVisible();
+}
+
+/**
  * Navigate to "Agent runs", where Default Model, Default Region, Default Agent
  * Instructions, and Template Variables live. They used to sit behind a closed
  * <details> disclosure that had to be opened first; they now render directly
@@ -39,7 +60,7 @@ async function openAgentDefaults(page: import('@playwright/test').Page) {
   // promoted to its own top-level scope, and is now "Agent runs" — a name for
   // the thing the values apply to rather than for the precedence rule. The
   // leaf DOM id follows the section id (`section-<id>`), so it moved too.
-  await page.getByRole('link', { name: 'General', exact: true }).click();
+  await settingsTopic(page, 'General').click();
   await page.locator('#section-agent-runs .agent-defaults__panel').waitFor();
 }
 
@@ -229,7 +250,8 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    await expect(nav.getByRole('link')).toHaveCount(11);
+    // Overview first, then the eleven topics.
+    await expect(nav.getByRole('link')).toHaveCount(12);
     await expect(
       nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
     ).toHaveAttribute('href', '/settings?view=permissions');
@@ -278,7 +300,7 @@ test.describe('Settings', () => {
       .click();
     await page.getByRole('menuitem', { name: 'Open settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.locator('#section-agent-runs')).toBeVisible();
+    await expectOverview(page);
   });
 
   test('Apps keeps Settings easy to return to, outside Customize', async ({
@@ -287,7 +309,7 @@ test.describe('Settings', () => {
     await page.goto('/apps');
     await expect(page).toHaveURL(/\/apps$/);
     await expect(
-      page.getByRole('heading', { name: 'Apps', exact: true }),
+      page.getByRole('heading', { name: 'Apps', exact: true, level: 1 }),
     ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
     // Apps is not a Customize item, so no Customize list stands beside it.
     await expect(
@@ -301,16 +323,16 @@ test.describe('Settings', () => {
       .click();
     await page.getByRole('menuitem', { name: 'Open settings' }).click();
     await expect(page).toHaveURL(/\/settings$/);
-    await expect(page.locator('#section-agent-runs')).toBeVisible();
+    await expectOverview(page);
   });
 
-  test('page load shows General instead of every setting', async ({ page }) => {
+  test('page load shows Overview instead of every setting', async ({
+    page,
+  }) => {
+    await expectOverview(page);
     await expect(
       page.getByRole('heading', { name: 'Agent runs', exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('heading', { name: 'Your account', exact: true }),
-    ).toBeVisible();
+    ).toHaveCount(0);
     const permissions = page.getByRole('heading', {
       name: 'Permissions and safety',
       exact: true,
@@ -318,9 +340,7 @@ test.describe('Settings', () => {
     await expect(permissions).toHaveCount(0);
     await expect(page.locator('#section-system')).toHaveCount(0);
     await expect(page.locator('#section-appearance')).toHaveCount(0);
-    await page
-      .getByRole('link', { name: 'Permissions and safety', exact: true })
-      .click();
+    await settingsTopic(page, 'Permissions and safety').click();
     await expect(page).toHaveURL(/\/settings\?view=permissions$/);
     await expect(permissions).toBeVisible();
   });
@@ -328,22 +348,21 @@ test.describe('Settings', () => {
   test('topic navigation keeps persistence scopes visible beside the controls', async ({
     page,
   }) => {
+    await settingsTopic(page, 'General').click();
     const controlScope = page
       .getByRole('region', { name: 'Control settings', exact: true })
       .getByTitle('Saved on the connected Station.', { exact: true });
     await expect(controlScope).toBeVisible();
     await expect(controlScope).toHaveText('Station');
 
-    await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+    await settingsTopic(page, 'Appearance').click();
     const deviceScope = page
       .locator('[data-catalog-id="terminal-screen-reader"]')
       .getByTitle('Saved only on this device.', { exact: true });
     await expect(deviceScope).toBeVisible();
     await expect(deviceScope).toHaveText('This device');
 
-    await page
-      .getByRole('link', { name: 'Your knowledge', exact: true })
-      .click();
+    await settingsTopic(page, 'Your knowledge').click();
     const knowledgeScope = page
       .getByRole('region', { name: 'Knowledge settings', exact: true })
       .getByTitle('Saved on the connected Station.', { exact: true });
@@ -355,7 +374,7 @@ test.describe('Settings', () => {
   test('section query survives reload and browser history', async ({
     page,
   }) => {
-    await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+    await settingsTopic(page, 'Advanced').click();
     await expect(page).toHaveURL(/[?&]view=advanced/);
     await expect(page.locator('#section-system')).toBeInViewport();
     await page.reload();
@@ -364,7 +383,7 @@ test.describe('Settings', () => {
     ).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
     await expect(page.locator('#section-system')).toBeInViewport();
 
-    await page.getByRole('link', { name: 'General', exact: true }).click();
+    await settingsTopic(page, 'General').click();
     await expect(page).toHaveURL(/[?&]view=general/);
     await page.goBack();
     await expect(page).toHaveURL(/[?&]view=advanced/);
@@ -379,12 +398,7 @@ test.describe('Settings', () => {
       .getByRole('navigation', { name: 'Settings sections', exact: true })
       .waitFor();
     await expect(page).toHaveURL('/settings?keep=1');
-    await expect(
-      page.getByRole('link', { name: 'General', exact: true }),
-    ).toHaveAttribute('aria-current', 'location');
-    await expect(
-      page.getByRole('heading', { name: 'Agent runs', exact: true }),
-    ).toBeVisible();
+    await expectOverview(page);
   });
 
   for (const width of [320, 390]) {
@@ -436,9 +450,7 @@ test.describe('Settings', () => {
   });
 
   test('Approval guardian has a click-safe explanation', async ({ page }) => {
-    await page
-      .getByRole('link', { name: 'Permissions and safety', exact: true })
-      .click();
+    await settingsTopic(page, 'Permissions and safety').click();
     await page
       .getByRole('button', { name: 'More about Approval guardian' })
       .click();
@@ -490,7 +502,7 @@ test.describe('Settings', () => {
     test.setTimeout(90_000);
     await openAgentDefaults(page);
     const original = await page.inputValue('#systemPrompt');
-    await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+    await settingsTopic(page, 'Advanced').click();
     const originalLogLevel = await page.inputValue('#logLevel');
     const targetLogLevel = originalLogLevel === 'debug' ? 'trace' : 'debug';
     await page.selectOption('#logLevel', targetLogLevel);
@@ -502,14 +514,14 @@ test.describe('Settings', () => {
     ).toBeVisible();
     await saveSettingsAndVerifyPersistence(page, edited, targetLogLevel);
     await page.reload();
-    await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+    await settingsTopic(page, 'Advanced').click();
     await expect(page.locator('#logLevel')).toHaveValue(targetLogLevel);
     await openAgentDefaults(page);
     // Restore the original through the same proven persistence path; the
     // causal readback inside the helper asserts the server again matches the
     // original, so restoration is verified rather than assumed.
     await page.fill('#systemPrompt', original);
-    await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+    await settingsTopic(page, 'Advanced').click();
     await page.selectOption('#logLevel', originalLogLevel);
     await openAgentDefaults(page);
     await saveSettingsAndVerifyPersistence(page, original, originalLogLevel);
@@ -522,7 +534,7 @@ test.describe('Settings', () => {
     const original = await page.inputValue('#systemPrompt');
     const edited = `${original} [partial-save]`;
     await page.fill('#systemPrompt', edited);
-    await page.getByRole('link', { name: 'Advanced', exact: true }).click();
+    await settingsTopic(page, 'Advanced').click();
     const originalLogLevel = await page.inputValue('#logLevel');
     const targetLogLevel = originalLogLevel === 'debug' ? 'trace' : 'debug';
     await page.selectOption('#logLevel', targetLogLevel);
@@ -655,7 +667,7 @@ test.describe('Settings', () => {
       data: AccountPreferencesView;
     };
     try {
-      await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+      await settingsTopic(page, 'Appearance').click();
       const themeBtn = page.locator('.theme-toggle').first();
       await expect(themeBtn).toBeVisible();
       const root = page.locator('html');
@@ -689,9 +701,7 @@ test.describe('Settings', () => {
   test('captures and resolves a shortcut conflict before persisting', async ({
     page,
   }) => {
-    await page
-      .getByRole('link', { name: 'Keyboard shortcuts', exact: true })
-      .click();
+    await settingsTopic(page, 'Keyboard shortcuts').click();
     const settingsShortcut = page.getByRole('button', {
       name: 'Shortcut for Toggle settings',
     });
@@ -785,9 +795,10 @@ test.describe('Settings', () => {
     await expect(page.locator('#section-appearance')).toBeVisible();
     await expect(page.locator('#section-agent-runs')).not.toBeVisible();
     await expect(page.locator('#section-system')).not.toBeVisible();
-    // Clear restores General
+    // Clear restores Overview
     await page.fill('.settings__search', '');
-    await expect(page.locator('#section-agent-runs')).toBeVisible();
+    await expectOverview(page);
+    await expect(page.locator('#section-agent-runs')).toHaveCount(0);
     await expect(page.locator('#section-system')).toHaveCount(0);
   });
 
@@ -798,7 +809,7 @@ test.describe('Settings', () => {
   });
 
   test('accent color picker applies color', async ({ page }) => {
-    await page.getByRole('link', { name: 'Appearance', exact: true }).click();
+    await settingsTopic(page, 'Appearance').click();
     await page
       .getByRole('button', {
         name: 'Choose accent',
@@ -882,9 +893,7 @@ test.describe('Settings', () => {
         .getByRole('combobox', { name: 'Settings section' })
         .selectOption({ label: 'Notifications' });
     } else {
-      await page
-        .getByRole('link', { name: 'Notifications', exact: true })
-        .click();
+      await settingsTopic(page, 'Notifications').click();
     }
     const toggle = page.locator('#section-notifications [role="switch"]');
     await expect(toggle).toHaveAccessibleDescription(
@@ -1017,7 +1026,7 @@ test.describe('Settings scope and provenance', () => {
       await page
         .getByRole('button', { name: /Search or run a command/ })
         .click();
-      const palette = page.getByRole('dialog', { name: 'Command palette' });
+      const palette = page.getByRole('dialog', { name: 'Search this Station' });
       await palette.getByRole('combobox').fill('your knowledge');
       const target = palette.getByRole('option', {
         name: /Settings: Your knowledge/,
@@ -1083,7 +1092,7 @@ test.describe('Settings discovery and preferences', () => {
       await page
         .getByRole('button', { name: /Search or run a command/ })
         .click();
-      const palette = page.getByRole('dialog', { name: 'Command palette' });
+      const palette = page.getByRole('dialog', { name: 'Search this Station' });
       await palette.getByRole('combobox').fill(destination.title);
       await palette
         .getByRole('option', {
@@ -1251,9 +1260,7 @@ test.describe('Settings discovery and preferences', () => {
       }),
     );
     await goToSettings(page);
-    await page
-      .getByRole('link', { name: 'Keyboard shortcuts', exact: true })
-      .click();
+    await settingsTopic(page, 'Keyboard shortcuts').click();
     const skills = page.locator('[data-catalog-id="skill-shortcuts"]');
     const shortcut = skills.getByRole('button', {
       name: 'Shortcut for Run /settings-probe',
@@ -1335,27 +1342,10 @@ test.describe('Settings discovery and preferences', () => {
 });
 async function withNavigationHistory(
   page: import('@playwright/test').Page,
-  request: import('@playwright/test').APIRequestContext,
   journey: () => Promise<void>,
 ) {
-  await page.goto('/settings?view=feature-previews');
-  const preview = page.getByRole('switch', { name: 'Enable Back and Forward' });
-  await expect(preview).not.toBeChecked();
-  await expect(
-    page.getByRole('group', { name: 'Station navigation history' }),
-  ).toHaveCount(0);
-  try {
-    await preview.click();
-    await expect(preview).toBeChecked();
-    await journey();
-  } finally {
-    const operator = createAuthenticatedE2ERequest(request);
-    const saved = await operator.put(
-      `${resolveE2EApiBase()}/api/feature-previews/navigation-history`,
-      { data: { enabled: false } },
-    );
-    expect(saved.ok()).toBe(true);
-  }
+  await page.goto('/settings');
+  await journey();
 }
 
 test.describe('Desktop Settings shortcuts', () => {
@@ -1390,8 +1380,8 @@ test.describe('Desktop Settings shortcuts', () => {
     await expect(
       page.getByRole('region', { name: 'Home', exact: true }),
     ).toBeVisible({ timeout: 30_000 });
-    const palette = page.getByRole('dialog', { name: 'Command palette' });
-    const query = palette.getByRole('combobox', { name: 'Search commands' });
+    const palette = page.getByRole('dialog', { name: 'Search this Station' });
+    const query = palette.getByRole('combobox', { name: 'Search' });
     for (const [label, id] of [
       ['Feature Previews', 'section-feature-previews'],
       ['Settings: Station', 'diagnostics-bundle'],
@@ -1401,9 +1391,9 @@ test.describe('Desktop Settings shortcuts', () => {
       await page.keyboard.press('ControlOrMeta+k');
       await expect(query).toBeFocused();
       await query.fill(label);
+      // The destination itself, not a Settings row whose title starts the same.
       await palette
-        .getByRole('option')
-        .filter({ has: page.getByText(label, { exact: true }) })
+        .getByRole('option', { name: new RegExp(`^${label} Go to$`) })
         .click();
       await expect(page.locator('#' + id)).toBeInViewport();
     }
@@ -1494,11 +1484,10 @@ test.describe('Desktop Settings shortcuts', () => {
 test.describe('Back and Forward on desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 
-  test('the preview connects the keyboard and toolbar to the same history', async ({
+  test('the keyboard and toolbar share the same history', async ({
     page,
-    request,
   }, testInfo) => {
-    await withNavigationHistory(page, request, async () => {
+    await withNavigationHistory(page, async () => {
       const history = page.getByRole('group', {
         name: 'Station navigation history',
       });
@@ -1535,14 +1524,23 @@ test.describe('Back and Forward on desktop', () => {
 
       await openHeaderSettings(page);
       await expect(page).toHaveURL((url) => url.pathname === '/settings');
+      await settingsTopic(page, 'General').click();
       const prompt = page.locator('#systemPrompt');
       await prompt.fill('Keep this unsaved edit');
       const guard = page.getByRole('dialog', { name: 'Unsaved Changes' });
+      // Back to Overview stays in Settings, so the draft is kept without asking.
+      await back.click();
+      await expectOverview(page);
+      await expect(guard).toHaveCount(0);
+      // Leaving Settings asks first.
       await back.click();
       await expect(guard).toBeVisible();
       await guard.getByRole('button', { name: 'Cancel' }).click();
       await expect(page).toHaveURL((url) => url.pathname === '/settings');
+      await settingsTopic(page, 'General').click();
       await expect(prompt).toHaveValue('Keep this unsaved edit');
+      await back.click();
+      await expectOverview(page);
       await back.click();
       await guard.getByRole('button', { name: 'Discard' }).click();
       await expect(page).toHaveURL((url) => url.pathname === '/customize');
@@ -1560,9 +1558,8 @@ test.describe('Back and Forward on a phone', () => {
 
   test('browser history works on a phone without adding Station controls', async ({
     page,
-    request,
   }) => {
-    await withNavigationHistory(page, request, async () => {
+    await withNavigationHistory(page, async () => {
       const history = page.getByRole('group', {
         name: 'Station navigation history',
       });
@@ -1591,92 +1588,62 @@ test.describe('Speech services', () => {
   test.use({ hasTouch: true });
   test('voice settings persist without downloading speech tools', async ({
     page,
-    request,
   }, testInfo) => {
     test.setTimeout(120_000);
     expect(process.env.STATION_E2E_HOME).toBeTruthy();
-    const operator = createAuthenticatedE2ERequest(request);
     const downloads: string[] = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === '/api/media-tools/download')
         downloads.push(request.method());
     });
-    await page.goto('/settings?view=feature-previews');
-    const changed: string[] = [];
-    try {
-      for (const [id, label] of [
-        ['station-voice', 'Station Voice'],
-        ['local-speech', 'Local speech'],
-      ] as const) {
-        const toggle = page.getByRole('switch', {
-          name: `Enable ${label}`,
-          exact: true,
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto('/settings?view=voice');
+        const rate = page.getByRole('combobox', { name: 'Playback speed' });
+        await rate.selectOption('1.25');
+        await page.reload();
+        await expect(rate).toHaveValue('1.25');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const manage = page.getByRole('link', {
+          name: 'Manage speech services',
         });
-        await expect(toggle).not.toBeChecked();
-        changed.push(id);
-        await toggle.click();
-        await expect(toggle).toBeChecked();
-      }
-      for (const width of [390, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
-        for (const theme of ['dark', 'light'] as const) {
-          await page.emulateMedia({ colorScheme: theme });
-          await page.goto('/settings?view=voice');
-          const rate = page.getByRole('combobox', { name: 'Playback speed' });
-          await rate.selectOption('1.25');
-          await page.reload();
-          await expect(rate).toHaveValue('1.25');
-          await expect(page.locator('html')).toHaveAttribute(
-            'data-theme',
-            theme,
-          );
-          const manage = page.getByRole('link', {
-            name: 'Manage speech services',
-          });
-          await manage.scrollIntoViewIfNeeded();
-          await page.screenshot({
-            path: testInfo.outputPath(`voice-${width}-${theme}.png`),
-          });
-          if (width === 390) {
-            await expectProviderTouchArea(manage);
-            await manage.tap();
-          } else {
-            await manage.press('Enter');
-          }
-          await expect(page).toHaveURL(
-            (url) => url.pathname === '/customize/providers',
-          );
-          const group = page.getByRole('region', { name: 'Speech services' });
-          await expect(group.getByText('Parakeet · English')).toBeVisible();
-          await group
-            .getByRole('button', { name: 'Set up', exact: true })
-            .click();
-          await expect(group.getByLabel('Server address')).toHaveValue(
-            'http://localhost:8000',
-          );
-          await group.getByLabel('Server address').scrollIntoViewIfNeeded();
-          await page.screenshot({
-            path: testInfo.outputPath(`speech-${width}-${theme}.png`),
-          });
-          expect(
-            await group.evaluate(
-              (element) => element.scrollWidth - element.clientWidth,
-            ),
-          ).toBeLessThanOrEqual(1);
-          await page.goBack();
-          await expect(manage).toBeVisible();
-          await expect(rate).toHaveValue('1.25');
+        await manage.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+        });
+        if (width === 390) {
+          await expectProviderTouchArea(manage);
+          await manage.tap();
+        } else {
+          await manage.press('Enter');
         }
-      }
-      expect(downloads).toEqual([]);
-    } finally {
-      for (const id of changed.reverse()) {
-        const restored = await operator.put(
-          `${resolveE2EApiBase()}/api/feature-previews/${id}`,
-          { data: { enabled: false } },
+        await expect(page).toHaveURL(
+          (url) => url.pathname === '/customize/providers',
         );
-        expect.soft(restored.ok(), id).toBe(true);
+        const group = page.getByRole('region', { name: 'Speech services' });
+        await expect(group.getByText('Parakeet · English')).toBeVisible();
+        await group
+          .getByRole('button', { name: 'Set up', exact: true })
+          .click();
+        await expect(group.getByLabel('Server address')).toHaveValue(
+          'http://localhost:8000',
+        );
+        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+        });
+        expect(
+          await group.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(1);
+        await page.goBack();
+        await expect(manage).toBeVisible();
+        await expect(rate).toHaveValue('1.25');
       }
     }
+    expect(downloads).toEqual([]);
   });
 });

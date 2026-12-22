@@ -80,126 +80,14 @@ describe('FeaturePreviewRegistry', () => {
     const registry = new FeaturePreviewRegistry(home(), logger);
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
-      expect.objectContaining({ id: 'citations', enabled: false }),
-      expect.objectContaining({ id: 'draft-references', enabled: false }),
-      expect.objectContaining({
-        id: 'adaptive-skill-questions',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'global-find', enabled: false }),
-      expect.objectContaining({ id: 'station-voice', enabled: false }),
-      expect.objectContaining({ id: 'notification-inbox', enabled: false }),
-      expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
-      expect.objectContaining({
-        id: 'station-fleet-dashboard',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'navigation-history', enabled: false }),
-      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
-      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
-      expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
-      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
-      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
-        id: 'integration-content-trust',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
-      expect.objectContaining({
-        id: 'engine-launch-settings',
-        label: 'Engine program and environment',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
-      expect.objectContaining({ id: 'citations', enabled: false }),
-      expect.objectContaining({ id: 'draft-references', enabled: false }),
-      expect.objectContaining({
-        id: 'adaptive-skill-questions',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'global-find', enabled: false }),
-      expect.objectContaining({ id: 'station-voice', enabled: false }),
-      expect.objectContaining({ id: 'notification-inbox', enabled: false }),
-      expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
-      expect.objectContaining({
-        id: 'station-fleet-dashboard',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'navigation-history', enabled: false }),
-      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
-      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
-      expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
-      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
-      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
-        id: 'integration-content-trust',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
-      expect.objectContaining({
-        id: 'engine-launch-settings',
-        label: 'Engine program and environment',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'usage-views', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
-  });
-
-  test('adaptive questions can be changed independently of chat workspace and draft references across restarts', async () => {
-    const directory = home();
-    const first = new FeaturePreviewRegistry(directory, logger);
-    await first.setEnabled('chat-workspace', true);
-    await first.setEnabled('draft-references', true);
-    const enabled = () =>
-      new FeaturePreviewRegistry(directory, logger)
-        .list()
-        .filter((row) => row.enabled)
-        .map((row) => row.id);
-    expect(enabled()).not.toContain('adaptive-skill-questions');
-    await first.setEnabled('adaptive-skill-questions', true);
-    expect(enabled()).toEqual(
-      expect.arrayContaining([
-        'chat-workspace',
-        'draft-references',
-        'adaptive-skill-questions',
-      ]),
-    );
-    await first.setEnabled('adaptive-skill-questions', false);
-    expect(enabled()).not.toContain('adaptive-skill-questions');
-    expect(enabled()).toEqual(
-      expect.arrayContaining(['chat-workspace', 'draft-references']),
-    );
   });
 
   test('persists an enabled choice across a fresh registry and changes the consuming branch', async () => {
@@ -258,12 +146,12 @@ describe('FeaturePreviewRegistry', () => {
     );
     // Changing another preview rewrites the store without discarding the
     // retired choice: removal hides the switch, it does not delete data.
-    await registry.setEnabled('task-review', true);
+    await registry.setEnabled('chat-workspace', true);
     expect(
       JSON.parse(readFileSync(featurePreviewStatePath(directory), 'utf8')),
     ).toEqual({
       'chat-apps': { enabled: true },
-      'task-review': { enabled: true },
+      'chat-workspace': { enabled: true },
     });
   });
 
@@ -277,50 +165,7 @@ describe('FeaturePreviewRegistry', () => {
     );
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
-      expect.objectContaining({ id: 'citations', enabled: false }),
-      expect.objectContaining({ id: 'draft-references', enabled: false }),
-      expect.objectContaining({
-        id: 'adaptive-skill-questions',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'global-find', enabled: false }),
-      expect.objectContaining({ id: 'station-voice', enabled: false }),
-      expect.objectContaining({ id: 'notification-inbox', enabled: false }),
-      expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-      expect.objectContaining({ id: 'conversation-mcp', enabled: false }),
-      expect.objectContaining({
-        id: 'station-fleet-dashboard',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'navigation-history', enabled: false }),
-      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
-      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
-      expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
-      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
-      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({
-        id: 'integration-content-trust',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
-      expect.objectContaining({
-        id: 'engine-launch-settings',
-        label: 'Engine program and environment',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'usage-views', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

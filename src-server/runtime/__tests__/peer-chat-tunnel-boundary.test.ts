@@ -52,7 +52,6 @@ async function fixture() {
     scope: peerGrant.device.scope,
     label: 'Receiver',
   });
-  const state = { enabled: true, generation: 0 };
   source.app.route(
     '/api/environments/peers',
     createPeerChatRoutes({
@@ -64,11 +63,7 @@ async function fixture() {
       current: (request) =>
         isRuntimeRequestPrincipalCurrent(request, source.security),
       owner: isBoundRuntimeOwner,
-      preview: {
-        select: (branches) =>
-          state.enabled ? branches.enabled() : branches.disabled(),
-      },
-      previewGeneration: () => state.generation,
+      served: true,
     }),
   );
   const owner = source.pair(pairingScopePresetString('standard'));
@@ -91,7 +86,6 @@ async function fixture() {
     receiverBase,
     id,
     peers,
-    state,
     owner,
     prefix,
     sourceBase,
@@ -175,7 +169,7 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
         current: (request) =>
           isRuntimeRequestPrincipalCurrent(request, restartedSource.security),
         owner: isBoundRuntimeOwner,
-        preview: { select: (branches) => branches.enabled() },
+        served: true,
       }),
     );
     expect(
@@ -494,7 +488,7 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
     },
   );
 
-  test('live bytes arrive before upstream end; source preview loss cuts idle streams', async () => {
+  test('live bytes arrive before upstream end; the caller leaving cuts the upstream stream', async () => {
     const world = await fixture();
     let upstream: ReadableStreamDefaultController<Uint8Array> | undefined;
     const cancelled = vi.fn();
@@ -523,14 +517,12 @@ describe('peer tunnel through two real runtime admission boundaries', () => {
     expect(new TextDecoder().decode((await reader.read()).value)).toContain(
       'data: first',
     );
-    world.state.enabled = false;
-    world.state.generation++;
+    abort.abort();
     await expect(reader.read()).rejects.toThrow();
     await expect.poll(() => cancelled.mock.calls.length).toBe(1);
     expect(() =>
       upstream!.enqueue(new TextEncoder().encode('data: leaked\n\n')),
     ).toThrow();
-    abort.abort();
   });
 
   test('receiver grant revocation cuts its idle orchestration stream and the next read identifies target auth', async () => {

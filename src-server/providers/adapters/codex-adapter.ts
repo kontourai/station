@@ -231,9 +231,10 @@ type CodexExecutionKnobs = NonNullable<
 interface CodexAdapterOptions {
   promptSuggestionsEnabled?: () => boolean;
   /**
-   * #2376 slice 3: the `codex-tool-families` Feature Preview. On, a Codex
-   * whose version qualified gets Station Control as tool families on the
-   * header-token path (`toolFamiliesAdmitted`). Absent means off.
+   * #2376 slice 3: Codex tool families. On (the runtime always passes on
+   * since the preview graduated on 2026-12-21), a Codex whose version
+   * qualified gets Station Control as tool families on the header-token
+   * path (`toolFamiliesAdmitted`). Absent means off.
    */
   toolFamiliesEnabled?: () => boolean;
   boundToolsEnabled?: () => boolean;

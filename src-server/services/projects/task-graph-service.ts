@@ -469,8 +469,8 @@ export interface TaskDispatchAdapterDeps {
   /**
    * #5068: the Project's Task model and effort, read at each dispatch so a
    * change reaches the next dispatched Task only. A dispatch that names its
-   * own model or effort keeps it. Absent (or `undefined`, while the
-   * `project-coordination` preview is off): the Agent's own defaults.
+   * own model or effort keeps it. Absent (or `undefined`): the Agent's own
+   * defaults.
    */
   projectTaskDefaults?: (
     projectSlug: string,
@@ -1158,23 +1158,7 @@ export interface TaskResumeInput {
   isTaskSessionTurnActive(sessionIds: readonly string[]): boolean;
   /** The earlier lead Session's recorded owner, for the resume record. */
   leadOwnerOf?(sessionId: string): string | undefined;
-  /**
-   * Whether resume is still offered (the `task-resume` preview's live
-   * choice), read under the store lock before authority, any write or any
-   * replay disclosure. Anything but `true` refuses as unavailable.
-   */
-  available?(): boolean;
   now?: () => number;
-}
-
-/** The live preview choice; anything but `true`, or a failed read, refuses. */
-function taskResumeStillAvailable(input: TaskResumeInput): boolean {
-  if (!input.available) return true;
-  try {
-    return input.available() === true;
-  } catch {
-    return false;
-  }
 }
 
 function validateTaskGraphStoreData(
@@ -3592,10 +3576,6 @@ export class TaskGraphService {
     const now = input.now ?? Date.now;
     const result = await this.withTaskWorktreeCustody(taskId, () =>
       this.mutateStore<TaskResumeResult>((data) => {
-        // The route admitted the request before waiting for custody and the
-        // lock; a preview turned off meanwhile must still refuse.
-        if (!taskResumeStillAvailable(input))
-          throw new TaskResumeRefusedError('task_resume_unavailable');
         const task = data.tasks.find((item) => item.id === taskId);
         // Unknown Task and refused authority answer alike.
         if (!task)

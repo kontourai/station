@@ -620,8 +620,8 @@ The server-held peer ceremony is composed by
 [PeerEnrollmentService](../../src-server/services/peers/peer-enrollment-service.ts)
 and the [peer routes](../../src-server/routes/environments/peer-credential-routes.ts).
 The sender submits a stable UUID, exact origin and expected environment
-identity. The operator can start directly. The **Local task connections**
-preview lets a local launcher or desktop sign-in request a separate
+identity. The operator can start directly. On a personal Station, a local
+launcher or desktop sign-in can request a separate
 [review](../../src-server/routes/environments/peer-enrollment-review.ts)
 before the sender requests task access from the receiver. Only that sign-in or the operator
 can continue the resulting exchange. Proofs and exchanged bearers stay in
@@ -740,8 +740,8 @@ code card shows the QR, the manual code, a countdown, **Copy link** and
 **Copy code**; an expired code offers **New code**. The scan target, app channel,
 browser link and access sit under **More options**. If no HTTPS route exists or
 the code cannot be created, the panel says why and opens the address and access
-form. With the `host-reachability` Feature Preview on, a missing HTTPS route
-instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
+form. On a host that serves `GET /api/pairing/reachability`, a missing HTTPS
+route instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
 fix, such as **Make reachable on my tailnet**, which publishes the Station with
 Tailscale Serve and opens the code on the new origin; the address form moves
 under **Use another address**, and **More options → Stop sharing on my
@@ -1331,8 +1331,9 @@ the panel shows with that status; macOS desktop names System Settings ›
 Privacy & Security › Local Network for denied access.
 
 Trusted Windows and macOS Tauri shells register the native DNS-SD provider and separately
-check the selected authorized controller's default-off `desktop-nearby` Feature
-Preview before preparation and browsing. The provider's `available()` check asks
+check the selected authorized controller's default-off `desktopNearbyDiscovery`
+setting (formerly the `desktop-nearby` Feature Preview) through its admission
+route before preparation and browsing. The provider's `available()` check asks
 the same admission when a hosting surface opens or the selected Station changes;
 the Nearby entry point stays hidden until it answers yes.
 The browse window is five seconds with up to 1.5 seconds for confirmed shutdown;

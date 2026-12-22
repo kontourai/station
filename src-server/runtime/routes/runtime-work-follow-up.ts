@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import type { WorkChat } from '@kontourai/station-contracts/work-follow-up';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import { settleRetiredPreviewChoice } from '../../services/feature-previews/retired-preview-choices.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import type { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
@@ -27,17 +28,21 @@ export function bindWorkFollowUp(
 ) {
   const events = context.orchestrationEventStore;
   if (!events) return;
-  const preview = context.featurePreviews.bind({
+  // Work map graduated on 2026-12-21. Clients from before then show it only
+  // while this entry reads as on; it is listed where Work map is composed.
+  context.featurePreviews.keepGraduated({
     id: 'work-follow-up',
     label: 'Work map',
     description:
-      'Trace issues, Tasks, chats and pull requests. Save follow-ups and choose a daily summary. Uses local records on a personal Station.',
+      'Now part of Station for the personal Station owner. This switch can no longer be changed.',
+    enabled: () => true,
   });
   const orchestration = context.orchestrationService;
-  return new WorkFollowUp({
-    home: context.configLoader.getProjectHomeDir(),
-    enabled: () =>
-      preview.select({ enabled: () => true, disabled: () => false }),
+  const home = context.configLoader.getProjectHomeDir();
+  let noticesHeld = true;
+  const workFollowUp = new WorkFollowUp({
+    home,
+    noticesHeld: () => noticesHeld,
     owner: (r) =>
       options.current(r) &&
       isOperatorInPersonNotAgent(r) &&
@@ -120,4 +125,24 @@ export function bindWorkFollowUp(
       };
     },
   });
+  // A home that had the preview saved off keeps its alerts and daily summary
+  // off once, before the scheduler may send either.
+  void settleRetiredPreviewChoice(
+    home,
+    'work-follow-up',
+    'graduated',
+    async (saved) => {
+      if (saved === false) await workFollowUp.pauseNoticesForRetiredPreview();
+    },
+  ).then(
+    () => {
+      noticesHeld = false;
+    },
+    (error: unknown) =>
+      context.logger.warn(
+        'Work map notices stay held: the retired preview choice could not be settled.',
+        { error },
+      ),
+  );
+  return workFollowUp;
 }

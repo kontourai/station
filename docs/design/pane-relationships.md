@@ -16,7 +16,7 @@ to the workspace sidebar and lets the dock show the inbox beside the
 conversation or in place of it, depending on available width.
 Related and Tools are shell siblings of Main.
 
-With the Orbit preview enabled, an agent’s dashboard occupies Main.
+In Orbit, an agent’s dashboard occupies Main.
 On desktop its chat opens in the right panel by default. On phones,
 Open chat brings it up from below. While viewing Orbit, the sidebar
 leaves the session list in Chats. Pinned agents open their own dashboards.
@@ -53,9 +53,10 @@ choosing a breadcrumb, Back, or Escape returns to the parent reader. The parent
 stays mounted, preserving its draft and scroll state. Engine child records are
 read only and use the owning Station's transcript query, refreshing while running.
 Local delegates read their own Session thread with the same conversation
-reader. Peer tasks open the sender’s record in Chat. With Paired Station
-chats off, the sender shows only the returned task output. With it on, the
-receiver authorizes reading and continuing the conversation separately.
+reader. Peer tasks open the sender’s record in Chat. Where paired chats are
+not served (a hosted sender), the sender shows only the returned task output.
+Otherwise the receiver authorizes reading and continuing the conversation
+separately.
 The dock names the destination. When a peer conversation is open, the
 mounted reader supplies the **Task** section in Chat details. A chat behind
 it cannot supply its project, usage or controls. The lock marks read-only

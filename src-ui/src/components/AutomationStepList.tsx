@@ -10,14 +10,16 @@ import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { formatDateTime } from '../utils/relativeTime';
 import './AutomationStepList.css';
 
-/** Whether the `automation-steps` Feature Preview is on. */
+/**
+ * Whether the host's `automation-steps` catalog entry reads as on: graduated
+ * with the GitHub automation Tasks setting, or an older host's preview.
+ */
 export function useAutomationStepsEnabled(): boolean {
   return useSurfaceVisibilityFlags().has('automation-steps');
 }
 
 /**
- * #5869: renders its children only while the `automation-steps` preview is
- * on. Everything about steps on screen sits inside one: a stored rule's
+ * #5869: renders its children only while that entry reads as on. Everything about steps on screen sits inside one: a stored rule's
  * steps, a waiting run's question and its choice buttons. With the preview
  * off the server refuses every answer, so nothing offers one.
  */

@@ -59,15 +59,14 @@ The chip beside the address bar shows who is driving: **Agent** or **You**.
   `html_render` instead, where those tools are available.
 
 Codex Agents get the same tools when the **Codex browser and device tools**
-Feature Preview is on. See
+setting is on (**Settings → General → Agent runs**, off by default). See
 [Agent tools and approvals](../reference/browser-and-devices.md#agent-authority-and-human-input)
 for the full rules.
 
 ## Open a site on this device
 
-With **Native Project browser** enabled in **Settings → Advanced → Feature
-Previews**, open **More browser actions → Open site separately** in your
-own live session. Confirm the HTTPS site. The separate window starts at the
+Open **More browser actions → Open site separately** in your own live
+session. Confirm the HTTPS site. The separate window starts at the
 site's home page. It leaves the shared page, sign-in and Agent controls alone.
 Other viewers cannot see what you do in this window.
 
@@ -92,9 +91,8 @@ move it back. Use the size buttons or drag the marked corner to resize just
 the floating window. **Match my viewport** uses this device's browser window
 size and changes the page layout for everyone watching the session.
 
-Enable **Inline browser activity** in **Settings → Advanced → Feature
-previews** to try a browser view beside its tool calls. It is off by default.
-The card uses the existing browser session, profile and control checks. It
+In a conversation, the browser appears beside its tool calls. The card uses
+the existing browser session, profile and control checks. It
 does not open a second browser or grant an agent more access.
 
 Browser actions for the same session share one card throughout the agent's
@@ -108,9 +106,9 @@ different browser. Losing access while the card is live removes the page and
 offers **Retry**; a brief read failure keeps it. Conversation adapters without
 matching Station authority do not offer the view.
 
-With **Browser experience** also on, the card shows the same agent action
-feedback as the panes. Turning either preview on or off takes effect in an
-open chat without a reload and leaves the browser session running.
+The card shows the same agent action feedback as the panes. Turning the
+preview on or off takes effect in an open chat without a reload and leaves the
+browser session running.
 
 Use **Float** to keep watching while scrolling, **Bring back** to return to
 the card, or **Open in pane** for the Browser workspace. These placements
@@ -134,8 +132,8 @@ for the shared owners and promotion evidence.
 
 ## Capture and inspect a page
 
-With **Browser artifacts** and [**Visual assistance**](visual-assistance.md)
-enabled, choose **Ask → Share live view** to talk while using the page.
+Choose [**Ask → Share live view**](visual-assistance.md) to talk while using
+the page.
 Use the microphone for dictation or the waveform for hands-free questions.
 Each question includes up to four recent pictures. Use **Pause** before
 entering private information. For a picture you can inspect before sending,
@@ -144,8 +142,6 @@ choose **Ask → ⋯ → Review a snapshot**.
 Choose **Capture** (the camera icon on phones) beside the address bar for
 **Screenshot** (Mod+Shift+S), **Annotate** and **Record**. Screenshot offers
 Save, Copy and Attach to chat.
-If annotation or recording is not enabled, its setup action opens Feature
-previews; enable **Browser artifacts**, then return to the same session.
 
 ## The ⋯ menu
 
@@ -176,10 +172,9 @@ view without zooming the page. See
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to
   the active chat.
-- **Annotate** lets you select an element or draw on the page. With
-  [Draft references](../user/html-replies.md#draft-references) on, you can
-  add a note in **What should change?** once you select or mark part of the
-  page. Choose **Attach** to add the image and a JSON description, including
+- **Annotate** lets you select an element or draw on the page. Once you
+  select or mark part of the page, you can add a note in **What should
+  change?** ([draft references](../user/html-replies.md#draft-references)). Choose **Attach** to add the image and a JSON description, including
   your note, to the chat. Review the images and page data before sending.
 - If the chat accepts images only, Station adds the capture description and
   any note as labeled data after your existing draft. If the combined text
@@ -192,7 +187,7 @@ view without zooming the page. See
 
 ## Capture a Screen for Task review
 
-With the **Task review** preview on, open **Task → Review**, choose
+Open **Task → Review**, choose
 **Capture** beside **Screens**, and pick a Browser session. Commit your
 changes first: Station only captures when the Task workspace is clean.
 
@@ -205,7 +200,7 @@ cover storage and limits.
 Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
-`browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
+`browser_record_to_task`. Both need FFmpeg.
 See [Task clips](walkthroughs.md#record-a-task-clip).
 
 ## Profiles and network reach

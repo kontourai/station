@@ -38,6 +38,7 @@ import {
 } from './MutableSessionDetail';
 import { PeerTaskFrame, PeerTaskResult } from './PeerTaskResult';
 import '../../views/SessionsView.css';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 
 /** Resolve the record owner here; surfaces cannot turn a peer id into a host id. */
 export function SessionDetail(
@@ -507,10 +508,9 @@ function WorkspaceCollisionNotice({
 }) {
   const [expanded, setExpanded] = useState(false);
   const previews = useFeaturePreviewsQuery(apiBase, undefined, scope);
-  const enabled =
-    previews.data?.some(
-      (preview) => preview.id === 'parallel-worktree' && preview.enabled,
-    ) === true;
+  // Older hosts refuse these reads while their former `parallel-worktree`
+  // preview is off. Drop this check when those hosts age out.
+  const enabled = graduatedOn(previews.data, 'parallel-worktree');
   const collisions = useQuery({
     queryKey: [
       'session-workspace-file-collisions',

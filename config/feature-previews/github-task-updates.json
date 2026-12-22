@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-15",
-  "reviewBy": "2027-01-29",
-  "promotionCriteria": "Verify the off state, account and issue changes, status swaps, comment receipts, retries and lost replies with a test repository and installed clients. Observe 30 days without a fix.",
-  "extensions": []
-}

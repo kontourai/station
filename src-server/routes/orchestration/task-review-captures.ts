@@ -9,11 +9,6 @@ import {
   actorOwnsSessionProfile,
   redactBrowserUrl,
 } from '../../services/browser/browser-session-registry.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import type {
   ProjectTaskRoomRuntime,
@@ -42,12 +37,8 @@ export function createTaskReviewCaptureRoutes(deps: {
     manager: TaskDeviceRecording;
     surfaces: Pick<LiveSurfaceRegistry, 'get'>;
     enabled(): boolean;
-    walkthroughPreview: FeaturePreviewSelector;
   };
-  walkthroughs?: {
-    store: TaskWalkthroughStore;
-    preview: FeaturePreviewSelector;
-  };
+  walkthroughs?: TaskWalkthroughStore;
   registry: TaskCaptureBrowserRegistry;
   localProjectIdFor(identity: string): string | undefined;
   authorizeProject: BrowserProjectAuthorizer;
@@ -83,8 +74,6 @@ export function createTaskReviewCaptureRoutes(deps: {
   app.use('/:taskId/review/walkthroughs', captureBoundary);
   app.use('/:taskId/review/walkthroughs/*', captureBoundary);
   app.onError((error, c) => {
-    if (error instanceof FeaturePreviewDisabledError)
-      return c.json(error.refusal, 404);
     if (
       error instanceof TaskBrowserRecordingError &&
       error.code === 'recording-unavailable'
@@ -370,20 +359,11 @@ export function createTaskReviewCaptureRoutes(deps: {
         'capture-unavailable',
         'Device recording is unavailable.',
       );
-    requireFeaturePreview(
-      recording.walkthroughPreview,
-      'walkthroughs',
-      'Walkthroughs',
-    );
     if (!recording.enabled())
       return c.json(
         {
           success: false,
-          error: 'Enable Device developer loop in Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'device-developer-loop',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+          code: 'unavailable',
         },
         404,
       );
@@ -486,12 +466,7 @@ export function createTaskReviewCaptureRoutes(deps: {
         'not-found',
         'Task Walkthroughs unavailable.',
       );
-    requireFeaturePreview(
-      deps.walkthroughs.preview,
-      'walkthroughs',
-      'Walkthroughs',
-    );
-    return deps.walkthroughs.store;
+    return deps.walkthroughs;
   };
   app.get('/:taskId/review/walkthroughs', async (c) => {
     const store = walkthroughs();

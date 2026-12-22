@@ -613,13 +613,16 @@ or original backup sufficient for safe rollback, with its dispatch bit protected
 an older build must not auto-send a message the new build may have sent.
 Do not silently erase corrupt entries, pending work, or unknown future versions.
 
-`paired-station-chats` stays personal-only, off by default. Preview off stops
-all non-host chat operations, streams and automatic queue work, and retains
-readable locally held content/drafts with the standard enable action. Re-enable
-revalidates identity and delivery before resuming. Host chats remain operational.
-No polling or old PeerChatBody fallback. Direct connections already usable by
-the app remain valid profiles; the preview controls this multi-Station chat
-composition, not the target's underlying access grant.
+Paired Station chats are personal-only. They graduated from the
+`paired-station-chats` Feature Preview on 2026-12-21; the catalog keeps a
+graduated entry under that id only where they are served. Where it is absent or
+reads as off (a hosted Station, or an older one with the preview off), clients
+stop all non-host chat operations, streams and automatic queue work, and retain
+readable locally held content/drafts. Turning it back on revalidates identity
+and delivery before resuming. Host chats remain operational. No polling or old
+PeerChatBody fallback. Direct connections already usable by the app remain
+valid profiles; this governs the multi-Station chat composition, not the
+target's underlying access grant.
 
 ## Documentation and acceptance
 

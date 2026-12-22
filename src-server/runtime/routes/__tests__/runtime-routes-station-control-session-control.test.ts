@@ -64,8 +64,6 @@ const support = vi.hoisted(() => ({
   /** What an interrupt answers. */
   interruptOutcome: 'cooperative' as string,
   bus: undefined as unknown as { emit(event: string, data: unknown): void },
-  /** Whether the `session-cli-reads` Feature Preview is on. */
-  previewOn: true,
   /** Each session's unresolved `request.opened` events, oldest first. */
   openRequests: new Map<string, { payload: Record<string, unknown> }[]>(),
 }));
@@ -174,7 +172,6 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     support.openRequests.clear();
     support.steerOutcome = 'steered';
     support.interruptOutcome = 'cooperative';
-    support.previewOn = true;
     for (const close of closers.splice(0)) await close();
   });
 
@@ -222,14 +219,16 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
       memoryAdapters: new Map(),
       metricsLog: [],
       monitoringEvents: [],
-      // Every preview is one switch here; the selector is read per request.
+      // Every preview reads as on here.
       featurePreviews: {
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // Graduated previews keep a catalog entry for older clients.
+        keepGraduated: () => {},
         bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            support.previewOn ? branches.enabled() : branches.disabled(),
+            branches.enabled(),
         }),
       },
       orchestrationEventStore: deepStub({
@@ -1326,22 +1325,6 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         403,
         CALLER_REQUIRED,
       ]);
-    });
-
-    test('off, the preview refuses with its typed answer and waits for nothing', async () => {
-      const { base } = await setup();
-      support.previewOn = false;
-      support.busy.add('op-thread-a');
-      const answer = await personWait(base, 'op-thread-a', operatorUi, {
-        until: 'turn-settled',
-        timeoutMs: '20000',
-      });
-      expect(answer.status).toBe(404);
-      expect(answer.body).toMatchObject({
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'session-cli-reads',
-      });
     });
 
     test('a turn a restart cut off ends the wait as interrupted, never as settled', async () => {

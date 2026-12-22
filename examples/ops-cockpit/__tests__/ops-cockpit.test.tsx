@@ -50,10 +50,7 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
       if (url.pathname === '/api/feature-previews')
         return Response.json({
           success: true,
-          data: [
-            { id: 'ops-cockpit', enabled: true },
-            { id: 'standing-agents', enabled: true },
-          ],
+          data: [{ id: 'standing-agents', enabled: true }],
         });
       if (url.pathname !== '/api/orchestration/standing-agents')
         throw new Error(`Unexpected request ${input}`);

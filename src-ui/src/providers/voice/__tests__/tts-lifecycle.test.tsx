@@ -10,7 +10,7 @@ vi.mock('../../../hooks/useServerCapabilities', () => ({
   useServerCapabilities: () => {},
 }));
 vi.mock('../useLocalSpeechProvider', () => ({
-  useLocalSpeechProvider: () => ({ stationVoice: false }),
+  useLocalSpeechProvider: () => ({}),
 }));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({

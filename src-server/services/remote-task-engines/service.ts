@@ -4,17 +4,16 @@
  * reaches a vendor. Every public operation passes {@link RemoteTaskEngineService.gate}
  * first, in this order, and is refused before any request leaves the host:
  *
- * 1. the `remote-task-engines` Feature Preview (read at each call);
- * 2. the managed policy (`limits.engines.remoteTasks`): on a managed machine
+ * 1. the managed policy (`limits.engines.remoteTasks`): on a managed machine
  *    a vendor the policy does not name is off;
- * 3. the connection's acknowledgement, which must name its vendor and match
+ * 2. the connection's acknowledgement, which must name its vendor and match
  *    the current statement exactly;
- * 4. the connection's own credential, from the engine vault;
- * 5. the binding's capability flag for the operation.
+ * 3. the connection's own credential, from the engine vault;
+ * 4. the binding's capability flag for the operation.
  *
  * Removing a connection, clearing its credential and reading what is already
- * stored stay available with the preview or policy off (retained
- * maintenance: they send nothing anywhere).
+ * stored stay available with the policy off (retained maintenance: they send
+ * nothing anywhere).
  */
 import { randomBytes } from 'node:crypto';
 import {
@@ -29,7 +28,6 @@ import {
   isRemoteTaskTerminal,
   isRemoteTaskVendorId,
   REMOTE_TASK_ACKNOWLEDGEMENT_VERSION,
-  REMOTE_TASK_PREVIEW_ID,
   REMOTE_TASK_VENDOR_LABELS,
   type RemoteTask,
   type RemoteTaskCapabilities,
@@ -46,8 +44,6 @@ import {
   remoteTaskPollingProblems,
 } from '@kontourai/station-contracts/remote-task-engine';
 import type { Logger } from '../../utils/logger.js';
-import { requireFeaturePreview } from '../feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type { RemoteTaskBinding, RemoteTaskCallContext } from './binding.js';
 import { REMOTE_TASK_BINDINGS } from './bindings/index.js';
 import {
@@ -75,7 +71,6 @@ export interface RemoteTaskManagedPolicy {
 export interface RemoteTaskEngineServiceOptions {
   readonly homeDir: string;
   readonly credentials: RemoteTaskCredentials;
-  readonly preview: FeaturePreviewSelector;
   readonly managedPolicy: () => RemoteTaskManagedPolicy | null;
   readonly fetch: typeof fetch;
   readonly now?: () => number;
@@ -243,14 +238,6 @@ export class RemoteTaskEngineService {
 
   // --- the gate --------------------------------------------------------------
 
-  #requirePreview(): void {
-    requireFeaturePreview(
-      this.#options.preview,
-      REMOTE_TASK_PREVIEW_ID,
-      'Remote task engines',
-    );
-  }
-
   /** Whether the managed policy lets `vendor` be used. */
   policyAllows(vendor: RemoteTaskVendorId): boolean {
     const policy = this.#options.managedPolicy();
@@ -289,14 +276,13 @@ export class RemoteTaskEngineService {
   }
 
   /**
-   * Preview, policy and acknowledgement for a call that sends something to
+   * Policy and acknowledgement for a call that sends something to
    * the vendor. Returns the connection and its binding.
    */
   gate(connectionId: string): {
     connection: RemoteTaskConnectionRecord;
     binding: RemoteTaskBinding;
   } {
-    this.#requirePreview();
     const connection = this.#connection(connectionId);
     this.#requirePolicy(connection.vendor);
     if (
@@ -384,17 +370,14 @@ export class RemoteTaskEngineService {
   }
 
   listConnections(): RemoteTaskConnectionView[] {
-    this.#requirePreview();
     return this.#connections.list().map((entry) => this.#view(entry));
   }
 
   getConnection(connectionId: string): RemoteTaskConnectionView {
-    this.#requirePreview();
     return this.#view(this.#connection(connectionId));
   }
 
   async createConnection(input: unknown): Promise<RemoteTaskConnectionView> {
-    this.#requirePreview();
     const record =
       typeof input === 'object' && input !== null
         ? (input as Record<string, unknown>)
@@ -436,7 +419,6 @@ export class RemoteTaskEngineService {
     connectionId: string,
     input: unknown,
   ): Promise<RemoteTaskConnectionView> {
-    this.#requirePreview();
     const current = this.#connection(connectionId);
     this.#requirePolicy(current.vendor);
     const record =
@@ -529,7 +511,6 @@ export class RemoteTaskEngineService {
     connectionId: string,
     statement: unknown,
   ): Promise<RemoteTaskConnectionView> {
-    this.#requirePreview();
     const current = this.#connection(connectionId);
     this.#requirePolicy(current.vendor);
     const expected = remoteTaskAcknowledgementStatement(current.vendor);
@@ -563,7 +544,6 @@ export class RemoteTaskEngineService {
   }
 
   async setCredential(connectionId: string, value: unknown): Promise<void> {
-    this.#requirePreview();
     const connection = this.#connection(connectionId);
     this.#requirePolicy(connection.vendor);
     const problem = remoteTaskCredentialProblem(value);
@@ -672,14 +652,13 @@ export class RemoteTaskEngineService {
   /**
    * Stored messages after Station sequence `after` (0: from the first one
    * kept). Reads only what Station stored; sends nothing. Gated by the
-   * preview and the policy like every other read of the feature.
+   * policy like every other read of the feature.
    */
   readEvents(
     connectionId: string,
     taskId: string,
     after: number,
   ): RemoteTaskEventRead {
-    this.#requirePreview();
     const connection = this.#connection(connectionId);
     this.#requirePolicy(connection.vendor);
     const record = this.#tasks.get(connection.id, taskId);
@@ -713,23 +692,11 @@ export class RemoteTaskEngineService {
     }
   }
 
-  /** Whether the `remote-task-engines` preview is on, read now. */
-  previewEnabled(): boolean {
-    try {
-      this.#requirePreview();
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
   /**
-   * The connections a chat may run on right now: the preview is on, the
-   * managed policy allows the vendor, the acknowledgement is current and a
+   * The connections a chat may run on right now: the managed policy allows the vendor, the acknowledgement is current and a
    * token is set. Never throws; an empty list means none.
    */
   readyConnections(): RemoteTaskConnectionView[] {
-    if (!this.previewEnabled()) return [];
     return this.#connections
       .list()
       .filter(

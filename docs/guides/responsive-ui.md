@@ -405,8 +405,7 @@ terminal/editor caller instead of assuming a CSS declaration proves this.
 A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
-swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window. An approval card in the approval queue
+swipe. Swiping an Undo notice minimizes it for the rest of the Undo window. An approval card in the approval queue
 also dismisses with a sideways swipe, or its ×, while no decision on it is in
 flight; the request stays open in its chat. Its body opens that chat: when the
 phone Chats list covers the chat it names, the list closes and the request's
@@ -533,7 +532,7 @@ and expands inline to edit effort and speed or check the context window.
 Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 On phones, replies put attachments and draft actions in `+`, with the Agent
 mark and Mic beside the text; Send takes Mic's place once there is a draft, and
-Stop shows during a turn. With Station Voice on, that one mic opens a Voice
+Stop shows during a turn. That one mic opens a Voice
 menu (**Dictate**, and **Talk with** the agent's name) instead of standing
 beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
 Queue or Steer above the draft. A Project chat offers Coding from its menu when available: the desktop header keeps a button for it, and a phone's chat menu lists **Open in Coding**.
@@ -800,8 +799,7 @@ tab teardown, stopping work, or deleting a draft. Chats search reveals matching
 items marked done, under Marked done, with Reopen. Lifecycle changes use the existing debounce; running
 progress does not restore a dismissed row. Hidden Third-party sessions stay
 hidden through external updates and return to normal status handling when
-adopted into Station. With Open and Settled inbox on, Mark done settles an
-eligible owned chat; an owned chat that cannot be settled yet is put away on
+adopted into Station. Mark done settles an eligible owned chat; an owned chat that cannot be settled yet is put away on
 this list instead. A settled chat offers Reopen.
 Hide records a third-party Session on the host for the person.
 The actions are available in the row, swipe tray and Details.

@@ -13,7 +13,6 @@ const providers = vi.hoisted(() => ({
     startListening: vi.fn(),
     cancelListening: vi.fn(),
   },
-  stationVoice: true,
   connectionId: 'local',
   activeTTS: {
     id: 'webspeech',

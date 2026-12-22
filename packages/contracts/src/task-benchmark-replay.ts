@@ -2,8 +2,7 @@
  * Replaying a done Task's Open Factory benchmark case on several local
  * models and comparing the runs (#6583, second slice).
  *
- * Behind its own default-off Feature Preview, `open-factory-benchmark-runs`,
- * which needs `open-factory-benchmarks` on as well. Only the Station operator
+ * Personal Stations only. Only the Station operator
  * in person, with current access to this exact Task incarnation, can plan,
  * start, stop or judge a run. The case is the suite and task files the
  * operator sends, read with the first slice's codec; nothing else about the
@@ -31,7 +30,10 @@
  */
 import type { TaskBenchmarkIssue } from './task-benchmark.js';
 
-/** The Feature Preview that offers replay routes and controls. */
+/**
+ * The catalog entry that offers replay controls: a graduated Feature Preview,
+ * listed (always on) only by Stations that serve the routes.
+ */
 export const TASK_BENCHMARK_REPLAY_PREVIEW_ID =
   'open-factory-benchmark-runs' as const;
 

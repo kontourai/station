@@ -79,7 +79,6 @@ export function createPluginRoutes(
     rollouts?: RolloutServices;
     browserRecovery?: PluginBrowserRecovery;
     operationalContributions?: PluginOperationalContributions;
-    recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
     /**
      * #5995: the engine an install gives a contributed Agent; #6085: also an
      * Agent an update adds.
@@ -429,7 +428,6 @@ export function createPluginRoutes(
   });
   registerPluginInstallRoutes(app, {
     browserRecovery,
-    recoveryInventoryPreview: runtime?.recoveryInventoryPreview,
     agentEngineChoice: runtime?.agentEngineChoice,
     registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,
     packageMcpJournal: runtime?.packageMcpJournal,

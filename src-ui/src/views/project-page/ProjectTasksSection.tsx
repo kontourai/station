@@ -586,6 +586,7 @@ export function ProjectTasksSection({
   }
 
   const { namespace } = useAuthorityPersistence();
+  // The host lists this graduated entry only where it serves issue import.
   const canImport =
     active && hasLocalWorkspace && flags.has('github-issue-import');
   const importScope = JSON.stringify([

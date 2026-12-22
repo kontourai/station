@@ -411,8 +411,7 @@ no URI supplied by a result is fetched or compared as authority.
 Transcript previews advertise no server-tool, server-resource, or open-link
 capabilities and refuse unsolicited requests at the handler boundary. They have
 no message or model-context handler. The visible unavailable label applies even
-while an engine is running. The **Visual reply actions** Feature Preview adds
-Station chrome to place eligible occurrences beside Chat or pin them to the
+while an engine is running. **Visual reply actions** add Station chrome to place eligible occurrences beside Chat or pin them to the
 Session or Task Board. Both placements read from the original Session and use
 the same read-only bridge.
 Transcript chrome has intrinsic height and a non-shrinking status line above

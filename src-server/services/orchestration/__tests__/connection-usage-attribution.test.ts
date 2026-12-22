@@ -12,8 +12,6 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { readAuthorizedUsageExport } from '../../../analytics/usage-export-reader.js';
 import { createAnalyticsRoutes } from '../../../routes/operations/analytics.js';
-import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore, usageReceiptEventsSql } from '../event-store.js';
 import { SessionTranscriptReads } from '../session-transcript-reads.js';
 
@@ -214,21 +212,11 @@ describe('usage attribution to connections', () => {
   };
 
   test('agent rollup retains turn-time attribution, costs and the latest name after rename and deletion', async () => {
-    const agentPreviews = new FeaturePreviewRegistry(
-      home,
-      createLogger({ name: 'usage-agent-test' }),
-    );
-    const preview = agentPreviews.bind({
-      id: 'usage-by-agent',
-      label: 'Usage by agent',
-      description: 'Group usage by Agent.',
-    });
     let agents = [
       { slug: 'reviewer', name: 'Code Reviewer' },
       { slug: 'builder', name: 'Code Builder' },
     ];
     const app = usageRoute(store, home, {
-      preview,
       listAgents: async () => agents,
     });
     const path = rollupPath({
@@ -236,14 +224,6 @@ describe('usage attribution to connections', () => {
       pageSize: '1',
       includeAggregate: '1',
     });
-    const off = await app.request(path);
-    expect(off.status).toBe(404);
-    expect(await off.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'usage-by-agent',
-    });
-    expect((await app.request(rollupPath())).status).toBe(200);
-    await agentPreviews.setEnabled('usage-by-agent', true);
 
     const createdAt = new Date().toISOString();
     const session = {
@@ -373,17 +353,8 @@ describe('usage attribution to connections', () => {
     expect((await readRollup()).get('agent:"reviewer"')).toEqual(renamed);
   });
 
-  test('only Usage by agent gates direct agent rollups; Usage views and daily rollups stay independent', async () => {
-    const registry = new FeaturePreviewRegistry(
-      home,
-      createLogger({ name: 'usage-agent-combinations' }),
-    );
+  test('agent rollups and daily rollups both answer', async () => {
     const app = usageRoute(store, home, {
-      preview: registry.bind({
-        id: 'usage-by-agent',
-        label: 'Usage by agent',
-        description: 'Group usage by Agent.',
-      }),
       listAgents: async () => [{ slug: 'reviewer', name: 'Code Reviewer' }],
     });
     startAgentSession(store, 'combination-session', 'reviewer');
@@ -393,45 +364,24 @@ describe('usage attribution to connections', () => {
       const body = (await response.json()) as { data: { rows: unknown[] } };
       return { status: response.status, body };
     };
-    for (const [views, agent] of [
-      [false, false],
-      [true, false],
-      [false, true],
-      [true, true],
-      [false, false],
-    ] as const) {
-      await registry.setEnabled('usage-views', views);
-      await registry.setEnabled('usage-by-agent', agent);
-      const daily = await read('day');
-      expect(daily.status).toBe(200);
-      expect(daily.body.data.rows).toEqual([
-        expect.objectContaining({ inputTokens: 10 }),
-      ]);
-      const byAgent = await read('agent');
-      if (agent) {
-        expect(byAgent.status).toBe(200);
-        expect(byAgent.body.data.rows).toEqual([
-          expect.objectContaining({
-            agentId: 'reviewer',
-            agentName: 'Code Reviewer',
-            inputTokens: 10,
-          }),
-        ]);
-      } else {
-        expect(byAgent).toEqual({
-          status: 404,
-          body: expect.objectContaining({
-            code: 'feature_preview_disabled',
-            previewId: 'usage-by-agent',
-          }),
-        });
-      }
-    }
+    const daily = await read('day');
+    expect(daily.status).toBe(200);
+    expect(daily.body.data.rows).toEqual([
+      expect.objectContaining({ inputTokens: 10 }),
+    ]);
+    const byAgent = await read('agent');
+    expect(byAgent.status).toBe(200);
+    expect(byAgent.body.data.rows).toEqual([
+      expect.objectContaining({
+        agentId: 'reviewer',
+        agentName: 'Code Reviewer',
+        inputTokens: 10,
+      }),
+    ]);
   });
 
   test('legacy default and public Station agent usage share one named row', async () => {
     const app = usageRoute(store, home, {
-      preview: { select: (branches) => branches.enabled() },
       listAgents: async () => [{ slug: 'station', name: 'Station' }],
     });
     startAgentSession(store, 'legacy-default', 'default');
@@ -459,7 +409,6 @@ describe('usage attribution to connections', () => {
 
   test('agent rollup succeeds with recorded names and IDs when the registry read fails', async () => {
     const app = usageRoute(store, home, {
-      preview: { select: (branches) => branches.enabled() },
       listAgents: async () => {
         throw new Error('Agent registry unreadable');
       },

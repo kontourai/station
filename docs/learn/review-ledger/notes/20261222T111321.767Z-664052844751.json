@@ -1,0 +1,19 @@
+{
+  "revision": "50887dc3bc0a65b5730af3d4c87ee6f27c786b5b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Pointed the Coordinator chat entry's Houston link at the absolute GitHub URL, as its Feature previews row on main does, because houston.md is not published to Pages. No other text changed.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Removed the registry's subscribe listener; every subscriber was a retired preview and chat-workspace reads its selector directly. Grepped mcp-subregistry-curation.md, shared-task-channels.md, feature-previews.md, feature-preview-review.md, whole-app-ux-campaign.md and settings.md for subscribe and listener; none describes preview change notifications, so their claims stand.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Removed the registry's subscribe listener; every subscriber was a retired preview and chat-workspace reads its selector directly. Grepped mcp-subregistry-curation.md, shared-task-channels.md, feature-previews.md, feature-preview-review.md, whole-app-ux-campaign.md and settings.md for subscribe and listener; none describes preview change notifications, so their claims stand.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Removed the registry's subscribe listener; every subscriber was a retired preview and chat-workspace reads its selector directly. Grepped mcp-subregistry-curation.md, shared-task-channels.md, feature-previews.md, feature-preview-review.md, whole-app-ux-campaign.md and settings.md for subscribe and listener; none describes preview change notifications, so their claims stand.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Removed the registry's subscribe listener; every subscriber was a retired preview and chat-workspace reads its selector directly. Grepped mcp-subregistry-curation.md, shared-task-channels.md, feature-previews.md, feature-preview-review.md, whole-app-ux-campaign.md and settings.md for subscribe and listener; none describes preview change notifications, so their claims stand.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Removed the registry's subscribe listener; every subscriber was a retired preview and chat-workspace reads its selector directly. Grepped mcp-subregistry-curation.md, shared-task-channels.md, feature-previews.md, feature-preview-review.md, whole-app-ux-campaign.md and settings.md for subscribe and listener; none describes preview change notifications, so their claims stand.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Removed the registry's subscribe listener; every subscriber was a retired preview and chat-workspace reads its selector directly. Grepped mcp-subregistry-curation.md, shared-task-channels.md, feature-previews.md, feature-preview-review.md, whole-app-ux-campaign.md and settings.md for subscribe and listener; none describes preview change notifications, so their claims stand.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

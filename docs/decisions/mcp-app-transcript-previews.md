@@ -52,9 +52,10 @@ Native-shell containment restrictions remain in force.
 
 ## Trusted preview actions
 
-The default-off **Visual reply actions** Feature Preview offers **Open beside**
-and **Pin to Board** in Station chrome beneath an eligible rendered App.
-The inline preview keeps its ordinary read-only behavior when the switch is off.
+**Visual reply actions** (a Feature Preview until 2026-12-21) offers **Open
+beside** and **Pin to Board** in Station chrome beneath an eligible rendered
+App. A Station that still has the switch off keeps the inline preview's
+ordinary read-only behavior.
 Only clicks on the Station controls reach the pane and Board owners. Its iframe
 and bridge receive no action callbacks, write credentials or mutation APIs.
 

@@ -102,11 +102,13 @@ const source: LearningReviewSourceSelection = {
 
 test('real owner activation contributes the exact revision after restart; retirement removes future contribution and retains receipts', async () => {
   const f = fixture();
-  expect(await f.runtime.forTask(f.task, 'person:operator')).toBeUndefined();
+  // Before any activation, a Task gets no reviewed guidance.
+  expect(
+    (await f.runtime.forTask(f.task, 'person:operator'))?.contributions,
+  ).toEqual([]);
   expect(existsSync(join(f.home, 'security', 'knowledge-learning'))).toBe(
     false,
   );
-  await f.registry.setEnabled('learning-lifecycle-review', true);
   const access = f.runtime.forProject(
     'project-one',
     'person:operator',
@@ -333,7 +335,6 @@ test('real owner activation contributes the exact revision after restart; retire
 
 test('stale canonical source versions, revoked access and replacement Project identity cannot expose or promote guidance', async () => {
   const f = fixture();
-  await f.registry.setEnabled('learning-lifecycle-review', true);
   const access = f.runtime.forProject(
     'project-one',
     'person:operator',
@@ -427,7 +428,6 @@ test('rated source uses the verified execution/content target across position ch
   f.options.messages = async () => messages;
   f.options.projectForSession = (sessionId) =>
     sessionId === 'rated-session' ? 'project-one' : undefined;
-  await f.registry.setEnabled('learning-lifecycle-review', true);
   const access = () =>
     f.runtime.forProject('project-one', 'person:operator', () => {}, true);
   const scope = { kind: 'project' as const, id: 'project-one' };
@@ -506,113 +506,4 @@ test('rated source uses the verified execution/content target across position ch
   expect(await access().service.prepare(scope, selection)).toEqual({
     state: 'restricted',
   });
-});
-
-test('turning the preview off withholds active guidance from new Tasks and refuses a change already admitted; turning it on again restores the unchanged lesson', async () => {
-  const f = fixture();
-  await f.registry.setEnabled('learning-lifecycle-review', true);
-  let refreshes = 0;
-  let turnOffAt = 0;
-  const access = f.runtime.forProject(
-    'project-one',
-    'person:operator',
-    () => {},
-    true,
-    async () => {
-      refreshes++;
-      if (refreshes === turnOffAt)
-        await f.registry.setEnabled('learning-lifecycle-review', false);
-    },
-  );
-  const scope = { kind: 'project' as const, id: 'project-one' };
-  const prepared = await access.service.prepare(scope, source);
-  if (prepared.state !== 'available') throw new Error('Task source missing');
-  const proposal = await access.service.propose(scope, {
-    publishToProject: true,
-    intentId: 'propose-off',
-    learningId: 'learning-off',
-    source,
-    expectedSourceRef: prepared.ref,
-    kind: 'guideline',
-    title: 'Retain evidence',
-    body: 'Attach immutable source references.',
-    expectedEffect: 'Fewer lost receipts',
-  });
-  if (
-    proposal.detail.state !== 'available' ||
-    proposal.detail.projection.candidate.state !== 'available'
-  )
-    throw new Error('proposal missing');
-  const reference =
-    proposal.detail.projection.candidate.value.supportingRefs[0];
-  if (!reference?.revision) throw new Error('Source revision missing');
-  await access.service.apply(scope, 'learning-off', {
-    intentId: 'evaluate-off',
-    expectedRevision: 1,
-    action: 'evaluate',
-    status: 'supported',
-    evidence: [{ ...reference, revision: reference.revision }],
-  });
-  await access.service.apply(scope, 'learning-off', {
-    intentId: 'approve-off',
-    expectedRevision: 2,
-    action: 'approve',
-    rationale: 'Source and expected effect reviewed.',
-  });
-  await access.service.apply(scope, 'learning-off', {
-    publishToProject: true,
-    intentId: 'activate-off',
-    expectedRevision: 3,
-    action: 'activate',
-  });
-  const laterTask = {
-    ...f.task,
-    id: 'later-task',
-    status: 'in_progress' as const,
-  };
-  const readTask = f.options.readTask;
-  f.options.readTask = (id) => (id === laterTask.id ? laterTask : readTask(id));
-  expect(
-    (await f.runtime.forTask(laterTask, 'person:operator'))?.text,
-  ).toContain('Attach immutable source references.');
-
-  // A retirement admitted while on: the preview turns off before it commits.
-  turnOffAt = refreshes + 2;
-  await expect(
-    access.service.apply(scope, 'learning-off', {
-      intentId: 'retire-off',
-      expectedRevision: 4,
-      action: 'retire',
-      reason: 'Turned off mid-change.',
-    }),
-  ).rejects.toMatchObject({ code: 'restricted' });
-  expect(refreshes).toBeGreaterThanOrEqual(turnOffAt);
-  expect(f.runtime.enabled()).toBe(false);
-  expect(await f.runtime.forTask(laterTask, 'person:operator')).toBeUndefined();
-  const app = createProjectLearningReviewRoutes({
-    enabled: f.runtime.enabled,
-    authorize: async () => {
-      throw new Error('authorize must not run while the preview is off');
-    },
-  });
-  const off = await app.request('/demo/learning/published/lessons');
-  expect(off.status).toBe(404);
-  expect(await off.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'learning-lifecycle-review',
-  });
-
-  await f.registry.setEnabled('learning-lifecycle-review', true);
-  expect(
-    (await f.runtime.forTask(laterTask, 'person:operator'))?.text,
-  ).toContain('Attach immutable source references.');
-  const retained = await access.service.get(scope, 'learning-off');
-  if (retained.state !== 'available') throw new Error('lesson missing');
-  expect(retained.active).toBe(true);
-  expect(retained.receipts.map((receipt) => receipt.action)).toEqual([
-    'propose',
-    'evaluate',
-    'approve',
-    'activate',
-  ]);
 });

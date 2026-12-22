@@ -23,8 +23,9 @@ This record holds two things with different status:
   below, and the leased hover, pointer, select and color-scheme actions
   (#3779).
 - **Preview:** Codex dynamic tools use its Session's Station-owned app-server
-  stream. The `codex-bound-browser-device-tools` Feature Preview is off by
-  default. With it on, the stream also carries Station Control
+  stream. The **Codex browser and device tools** setting (`codexBoundTools`,
+  which replaced the `codex-bound-browser-device-tools` Feature Preview on
+  2026-12-21) is off by default. With it on, the stream also carries Station Control
   ([below](#station-control-on-the-codex-bound-channel)). ACP passthrough
   remains `caller-not-bound`.
 

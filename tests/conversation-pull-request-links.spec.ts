@@ -414,7 +414,7 @@ const paneEnvelope = (data: unknown) => ({
 });
 
 /** The Diff pane body at a width, with a dirty tree and two pull requests. */
-async function mountPane(page: Page, workspace = false) {
+async function mountPane(page: Page, failingChecks = false) {
   const json = (route: Route, body: unknown) =>
     route.fulfill({
       contentType: 'application/json',
@@ -428,9 +428,7 @@ async function mountPane(page: Page, workspace = false) {
     route.request().method() === 'GET'
       ? json(route, {
           success: true,
-          data: workspace
-            ? [{ id: 'pull-request-workspace', enabled: true }]
-            : [],
+          data: [],
         })
       : rejectUnexpectedFixtureRequest(route),
   );
@@ -512,7 +510,9 @@ async function mountPane(page: Page, workspace = false) {
       json(
         r,
         paneEnvelope([
-          panePullRequest(workspace ? { snapshot: { checks: 'failing' } } : {}),
+          panePullRequest(
+            failingChecks ? { snapshot: { checks: 'failing' } } : {},
+          ),
           panePullRequest({
             ref: '40',
             nativeId: '40',
@@ -722,114 +722,6 @@ for (const width of [390, 1440]) {
         .getByRole('button', { name: 'Back to pull requests' })
         .click();
       await expect(row).toBeFocused();
-    });
-  }
-}
-
-for (const width of [390, 1440]) {
-  for (const theme of ['dark', 'light'] as const) {
-    test(`with the PR workspace and agent feedback off, a review is the legacy whole pane at ${width} in ${theme}`, async ({
-      page,
-    }, testInfo) => {
-      await page.setViewportSize({ width, height: 844 });
-      await page.emulateMedia({ colorScheme: theme });
-      const reads: string[] = [];
-      // The catalog answers no enabled preview, so neither the workspace nor
-      // pull request agent feedback is on; any feedback or job read would be
-      // an unmodeled request and fail the fixture audit.
-      await mountPane(page);
-      await page.route(
-        '**/api/pull-requests/github/github.com/lantern/lantern/42/review?**',
-        (route) => {
-          const params = new URL(route.request().url()).searchParams;
-          if (
-            route.request().method() !== 'GET' ||
-            params.has('part') ||
-            params.has('job')
-          )
-            return rejectUnexpectedFixtureRequest(route);
-          reads.push('full');
-          return route.fulfill({
-            json: paneEnvelope({
-              pullRequest: panePullRequest(),
-              headSha: 'a'.repeat(40),
-              baseSha: 'b'.repeat(40),
-              observedAt: new Date().toISOString(),
-              discussion: [],
-              discussionPartial: false,
-              checks: {
-                state: 'available',
-                partial: false,
-                // The server strips job ids while the preview is off.
-                checks: [
-                  {
-                    name: 'Unit tests',
-                    state: 'failure',
-                    required: true,
-                    excerpt: 'Expected uptime to be positive',
-                  },
-                  { name: 'Lint', state: 'success' },
-                ],
-              },
-              diff: {
-                state: 'available',
-                patch: PANE_PATCH,
-                completeness: 'provider-output',
-              },
-            }),
-          });
-        },
-      );
-      await page.evaluate(
-        (mode) => document.documentElement.setAttribute('data-theme', mode),
-        theme,
-      );
-      await page.getByRole('button', { name: 'Pull requests' }).click();
-      await expect(
-        page.getByRole('searchbox', { name: 'Search loaded pull requests' }),
-      ).toHaveCount(0);
-      const row = page.getByRole('button', {
-        name: 'Report uptime from the health endpoint',
-        exact: true,
-      });
-      await row.click();
-      const review = page.getByRole('region', { name: 'Pull request review' });
-      await expect(
-        review.getByRole('tabpanel', { name: 'Review' }),
-      ).toBeVisible();
-      await expect(review.getByRole('tab')).toHaveText(['Review', 'Guide']);
-      // One page: checks, their forge excerpt and the changed files together.
-      await expect(review.getByText('Unit tests')).toBeVisible();
-      await review.getByText('Details', { exact: true }).click();
-      await expect(
-        review.getByText('Expected uptime to be positive'),
-      ).toBeVisible();
-      await expect(
-        review.getByRole('heading', { name: 'Changed files' }),
-      ).toBeVisible();
-      // The whole pane: the list does not stay beside the review at any width.
-      await expect(row).toHaveCount(0);
-      expect(reads).toEqual(['full']);
-      if (width === 390) {
-        const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
-        expect(audit.unreachable).toEqual([]);
-        expect(audit.small).toEqual([]);
-        expect(audit.overlaps).toEqual([]);
-      }
-      expect(
-        await page.evaluate(() => document.documentElement.scrollWidth),
-      ).toBeLessThanOrEqual(width);
-      expect(
-        await review.evaluate((node) => node.scrollWidth - node.clientWidth),
-      ).toBeLessThanOrEqual(1);
-      await page.screenshot({
-        path: testInfo.outputPath(`legacy-review-${width}-${theme}.png`),
-      });
-      await review
-        .getByRole('button', { name: 'Back to pull requests' })
-        .click();
-      await expect(row).toBeFocused();
-      expect(reads).toEqual(['full']);
     });
   }
 }

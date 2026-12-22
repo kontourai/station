@@ -81,11 +81,6 @@ interface SessionConversationItemProps {
    */
   resolveSideChatTitle?: (conversationId: string) => string | undefined;
   onOpenSideChat?: (conversationId: string) => void;
-  /**
-   * The Side chats preview is on: this row lists its side chats apart from
-   * its forks. Off, a side chat reads as any other fork.
-   */
-  sideChats?: boolean;
   onTitleChange: (value: string) => void;
 }
 
@@ -163,14 +158,12 @@ export function SessionConversationItem({
   canDeleteSideChat,
   resolveSideChatTitle,
   onOpenSideChat,
-  sideChats = false,
   onTitleChange,
 }: SessionConversationItemProps) {
   const contextPct = conv.metadata?.stats?.contextWindowPercentage;
   const forkedFrom = conv.forkProvenance?.forkedFrom;
   const everyFork = conv.forkProvenance?.forkedTo ?? [];
-  const isSideChat = (fork: ForkProvenance) =>
-    sideChats && fork.relation === 'side-chat';
+  const isSideChat = (fork: ForkProvenance) => fork.relation === 'side-chat';
   const forkedTo = everyFork.filter((fork) => !isSideChat(fork));
   // Only the side chats that still exist: one closed before it was sent is
   // gone, and its recorded fork fact names nothing to open.

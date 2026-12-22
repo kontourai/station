@@ -65,9 +65,8 @@ function createApp(
 }
 
 describe('work item provider routes', () => {
-  test('issue search checks the live preview, operator and repository before any tracker read', async () => {
+  test('issue search checks the live operator and repository before any tracker read', async () => {
     const service = createMockService();
-    const enabled = vi.fn(() => false);
     const operator = vi.fn(() => false);
     const repository = vi.fn(async () => ({ owner: 'Acme', name: 'Widgets' }));
     const searchOpenIssues = vi.fn(async () => ({
@@ -83,7 +82,6 @@ describe('work item provider routes', () => {
       createWorkItemRoutes(service, {
         getWorkspacePath: () => '/workspace/demo',
         githubIssueImport: {
-          enabled,
           operator,
           repository,
           reader: { searchOpenIssues, observeWorkItem },
@@ -96,10 +94,6 @@ describe('work item provider routes', () => {
           encodeURIComponent(query) +
           '&page=2',
       );
-    expect(await (await get('')).json()).toMatchObject({
-      code: 'feature_preview_disabled',
-    });
-    enabled.mockReturnValue(true);
     expect((await get('')).status).toBe(403);
     expect(repository).not.toHaveBeenCalled();
     operator.mockReturnValue(true);
@@ -143,8 +137,8 @@ describe('work item provider routes', () => {
       error:
         'GitHub search failed. Check the Station host’s GitHub CLI login and retry.',
     });
-    enabled.mockReturnValue(false);
-    expect((await get('')).status).toBe(404);
+    operator.mockReturnValue(false);
+    expect((await get('')).status).toBe(403);
     expect(searchOpenIssues).toHaveBeenCalledTimes(2);
   });
   test('GET / aggregates provider results for the resolved workspace', async () => {

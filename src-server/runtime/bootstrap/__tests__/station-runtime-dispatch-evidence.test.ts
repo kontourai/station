@@ -33,7 +33,7 @@ import { StationRuntime } from '../station-runtime.js';
 
 const makeTempDir = trackTempDirs();
 
-test('the composed failover policy reads the live preview and writes the accepted connection to its authorized turn', async () => {
+test('the composed failover policy applies inside an authorized turn and writes the accepted connection to it', async () => {
   const runtime = new StationRuntime({
     projectHomeDir: makeTempDir('dispatch-failover-'),
     port: 43199,
@@ -48,7 +48,6 @@ test('the composed failover policy reads the live preview and writes the accepte
   });
   runtime['orchestrationService'] = orchestration;
   try {
-    const previews = runtime['featurePreviews'];
     const policy = runtime['dispatchEvidenceSource']().modelConnectionFailover!;
     const turn = createAuthorizedTurnCorrelation({
       accountId: 'owner',
@@ -73,13 +72,7 @@ test('the composed failover policy reads the live preview and writes the accepte
     await runtime['configLoader'].updateAppConfig({
       modelConnectionFallbacks: { primary: ['alternate'] },
     });
-    expect(previews.list()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 'provider-failover', enabled: false }),
-      ]),
-    );
-    expect(runWithAuthorizedTurnCorrelation(turn, policy.enabled)).toBe(false);
-    await previews.setEnabled('provider-failover', true);
+    // Outside an authorized turn the policy never applies.
     expect(policy.enabled()).toBe(false);
     const candidates = await policy.candidates('primary');
     expect(candidates).toMatchObject([
@@ -116,8 +109,6 @@ test('the composed failover policy reads the live preview and writes the accepte
         },
       },
     ]);
-    await previews.setEnabled('provider-failover', false);
-    expect(runWithAuthorizedTurnCorrelation(turn, policy.enabled)).toBe(false);
   } finally {
     await runtime.shutdown();
   }
@@ -151,9 +142,18 @@ test('a hosted Station does not offer provider failover', async () => {
       logLevel: 'error',
     });
     try {
+      expect(runtime['servesProviderFailover']).toBe(false);
+      const policy =
+        runtime['dispatchEvidenceSource']().modelConnectionFailover!;
       expect(
-        runtime['featurePreviews'].list().map(({ id }) => id),
-      ).not.toContain('provider-failover');
+        runWithAuthorizedTurnCorrelation(
+          createAuthorizedTurnCorrelation({
+            accountId: 'owner',
+            sessionId: 'hosted-session',
+          }),
+          policy.enabled,
+        ),
+      ).toBe(false);
     } finally {
       await runtime.shutdown();
     }

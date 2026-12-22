@@ -34,7 +34,6 @@ afterAll(() => {
 const nativeSite = vi.hoisted(() => ({
   invoke: vi.fn(),
   target: 'web',
-  enabled: false,
   current: true,
 }));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
@@ -55,13 +54,8 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     isCurrent: () => nativeSite.current,
   }),
 }));
-const preview = vi.hoisted(() => ({ enabled: true }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set([
-      ...(preview.enabled ? ['browser-experience'] : []),
-      ...(nativeSite.enabled ? ['native-project-browser'] : []),
-    ]),
+  useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
@@ -246,9 +240,8 @@ function renderPane(
 afterEach(() => {
   cleanup();
   canvasState.report = undefined;
-  Object.assign(nativeSite, { target: 'web', enabled: false, current: true });
+  Object.assign(nativeSite, { target: 'web', current: true });
   nativeSite.invoke.mockReset();
-  preview.enabled = true;
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -303,8 +296,7 @@ async function runRegisteredCommand(id: string) {
 }
 
 describe('BrowserPane honest states', () => {
-  test('Capture is discoverable and annotation setup opens the preview settings without enabling anything', async () => {
-    const navigate = vi.spyOn(navigationStore, 'navigate');
+  test('Capture is discoverable and offers Screenshot, Annotate and Record without writing anything', async () => {
     const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
@@ -313,15 +305,10 @@ describe('BrowserPane honest states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Capture page' }));
     const menu = screen.getByRole('menu', { name: 'Capture page' });
     expect(
-      within(menu).getByRole('menuitem', { name: 'Screenshot' }),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(menu).getByRole('menuitem', { name: /Set up annotation/ }),
-    );
-    expect(navigate).toHaveBeenCalledWith('/settings', {
-      view: 'advanced',
-      highlight: 'feature-previews',
-    });
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual(['Screenshot', 'Annotate', 'Record']);
     expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
   });
 
@@ -461,87 +448,80 @@ describe('BrowserPane honest states', () => {
       navigationStore.setActiveChat(null);
     }
   });
-  test.each([false, true])(
-    'Mod+Shift+S opens a screenshot when the page keyboard has focus (preview %s)',
-    async (enabled) => {
-      preview.enabled = enabled;
-      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
-      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-      const { calls } = renderPane({
-        'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
-        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
-          sessionView(),
-        ),
-        [`GET /api/browser/sessions/${SESSION}/screenshot`]: () =>
-          new Response(new Blob(['png'], { type: 'image/png' }), {
-            headers: { 'content-type': 'image/png' },
-          }),
-      });
-      const canvas = await screen.findByTestId('live-canvas');
-      const keyboard = document.createElement('textarea');
-      keyboard.setAttribute('data-live-surface-keyboard', '');
-      canvas.appendChild(keyboard);
-      act(() => keyboard.focus());
-      fireEvent.keyDown(keyboard, {
-        key: 's',
-        ctrlKey: true,
-        shiftKey: true,
-        bubbles: true,
-      });
-      fireEvent.keyDown(keyboard, {
-        key: 's',
-        metaKey: true,
-        shiftKey: true,
-        bubbles: true,
-      });
-      await waitFor(() =>
-        expect(
-          calls.filter((call) => call.path.endsWith('/screenshot')),
-        ).toHaveLength(1),
-      );
-      expect(await screen.findByText(/Screenshot ready/)).toBeTruthy();
-    },
-  );
-
-  test.each([false, true])(
-    'unavailable Browser shortcuts consume host bindings (preview %s)',
-    async (enabled) => {
-      preview.enabled = enabled;
-      const { calls } = renderPane({
-        'GET /api/browser/projects/alpha/access': ok({
-          projectId: 'p-alpha',
-          role: 'operator',
-          operator: false,
-          canDrive: false,
-          browser: 'ready',
-          experiencePreviewEnabled: true,
-        }),
-        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(
-          sessionView(),
-        ),
-      });
-      await screen.findByTestId('live-canvas');
-      const toolbar = screen.getByRole('form', { name: 'Browser toolbar' });
-      fireEvent.focusIn(toolbar);
-      for (const key of ['r', '=', '-', '0']) {
-        const event = new KeyboardEvent('keydown', {
-          key,
-          ctrlKey: !navigator.platform.toUpperCase().includes('MAC'),
-          metaKey: navigator.platform.toUpperCase().includes('MAC'),
-          bubbles: true,
-          cancelable: true,
-        });
-        toolbar.dispatchEvent(event);
-        expect(event.defaultPrevented).toBe(true);
-      }
-      expect(calls.some((call) => call.method === 'POST')).toBe(false);
-    },
-  );
-
-  test('tab opening chords stay reserved and Close tab falls through when the preview is off', async () => {
-    preview.enabled = false;
-    const station = fakeStation({
+  test('Mod+Shift+S opens a screenshot when the page keyboard has focus', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fixture');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+      [`GET /api/browser/sessions/${SESSION}/screenshot`]: () =>
+        new Response(new Blob(['png'], { type: 'image/png' }), {
+          headers: { 'content-type': 'image/png' },
+        }),
+    });
+    const canvas = await screen.findByTestId('live-canvas');
+    const keyboard = document.createElement('textarea');
+    keyboard.setAttribute('data-live-surface-keyboard', '');
+    canvas.appendChild(keyboard);
+    act(() => keyboard.focus());
+    fireEvent.keyDown(keyboard, {
+      key: 's',
+      ctrlKey: true,
+      shiftKey: true,
+      bubbles: true,
+    });
+    fireEvent.keyDown(keyboard, {
+      key: 's',
+      metaKey: true,
+      shiftKey: true,
+      bubbles: true,
+    });
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path.endsWith('/screenshot')),
+      ).toHaveLength(1),
+    );
+    expect(await screen.findByText(/Screenshot ready/)).toBeTruthy();
+  });
+
+  test('unavailable Browser shortcuts consume host bindings', async () => {
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': ok({
+        projectId: 'p-alpha',
+        role: 'operator',
+        operator: false,
+        canDrive: false,
+        browser: 'ready',
+        experiencePreviewEnabled: true,
+      }),
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
+    });
+    await screen.findByTestId('live-canvas');
+    const toolbar = screen.getByRole('form', { name: 'Browser toolbar' });
+    fireEvent.focusIn(toolbar);
+    for (const key of ['r', '=', '-', '0']) {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        ctrlKey: !navigator.platform.toUpperCase().includes('MAC'),
+        metaKey: navigator.platform.toUpperCase().includes('MAC'),
+        bubbles: true,
+        cancelable: true,
+      });
+      toolbar.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  test('tab opening chords stay reserved and Close tab falls through where the Station does not serve Browser experience', async () => {
+    const station = fakeStation({
+      'GET /api/browser/projects/alpha/access': ok({
+        projectId: 'p-alpha',
+        role: 'operator',
+        operator: true,
+        browser: 'ready',
+        experiencePreviewEnabled: false,
+      }),
       'GET /api/browser/sessions?projectSlug=alpha': ok([sessionView()]),
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
     });
@@ -620,56 +600,41 @@ describe('BrowserPane honest states', () => {
       ).toEqual({ scheme: 'dark', generation: 1 }),
     );
   });
-  test.each([
-    { label: 'both switches off', client: false, host: false },
-    {
-      label: 'the host turned it off after this tab loaded',
-      client: true,
-      host: false,
-    },
-    {
-      label: 'this tab has not seen the host turn it on',
-      client: false,
-      host: true,
-    },
-  ])(
-    'zoom shortcut and appearance menu stay inert while Browser experience is off: $label',
-    async ({ client, host }) => {
-      preview.enabled = client;
-      const session = sessionView();
-      const { calls } = renderPane({
-        'GET /api/browser/projects/alpha/access': ok({
-          projectId: 'p-alpha',
-          role: 'operator',
-          operator: true,
-          browser: 'ready',
-          experiencePreviewEnabled: host,
-        }),
-        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(session),
-      });
-      await screen.findByTestId('live-canvas');
-      const reload = screen.getByRole('button', { name: 'Reload' });
-      act(() => reload.focus());
-      fireEvent.keyDown(reload, { key: '=', ctrlKey: true, bubbles: true });
-      fireEvent.keyDown(reload, { key: '=', metaKey: true, bubbles: true });
-      fireEvent.click(
-        await screen.findByRole('button', { name: /^More browser actions/ }),
-      );
-      const menu = await screen.findByRole('menu', {
-        name: /^More browser actions/,
-      });
-      expect(
-        within(menu).queryByRole('menuitem', { name: /^Appearance/ }),
-      ).toBeNull();
-      expect(screen.queryByLabelText(/^Page zoom/)).toBeNull();
-      expect(
-        calls.filter(
-          (call) =>
-            call.path.endsWith('/zoom') || call.path.endsWith('/appearance'),
-        ),
-      ).toEqual([]);
-    },
-  );
+  test('zoom shortcut and appearance menu stay inert where the Station does not serve Browser experience', async () => {
+    const host = false;
+    const session = sessionView();
+    const { calls } = renderPane({
+      'GET /api/browser/projects/alpha/access': ok({
+        projectId: 'p-alpha',
+        role: 'operator',
+        operator: true,
+        browser: 'ready',
+        experiencePreviewEnabled: host,
+      }),
+      [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(session),
+    });
+    await screen.findByTestId('live-canvas');
+    const reload = screen.getByRole('button', { name: 'Reload' });
+    act(() => reload.focus());
+    fireEvent.keyDown(reload, { key: '=', ctrlKey: true, bubbles: true });
+    fireEvent.keyDown(reload, { key: '=', metaKey: true, bubbles: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^More browser actions/ }),
+    );
+    const menu = await screen.findByRole('menu', {
+      name: /^More browser actions/,
+    });
+    expect(
+      within(menu).queryByRole('menuitem', { name: /^Appearance/ }),
+    ).toBeNull();
+    expect(screen.queryByLabelText(/^Page zoom/)).toBeNull();
+    expect(
+      calls.filter(
+        (call) =>
+          call.path.endsWith('/zoom') || call.path.endsWith('/appearance'),
+      ),
+    ).toEqual([]);
+  });
 
   test('view-only access mounts a non-interactive live surface', async () => {
     renderPane({
@@ -2693,8 +2658,8 @@ test('two panes share one browser viewer and transfer it on unmount', async () =
 });
 
 describe('Project browser in the live pane', () => {
-  function sitePane(target = 'macos', own = true, enabled = true) {
-    Object.assign(nativeSite, { target, enabled });
+  function sitePane(target = 'macos', own = true) {
+    Object.assign(nativeSite, { target });
     nativeSite.invoke.mockResolvedValue(null);
     const access = {
       projectId: 'p-alpha',
@@ -2785,15 +2750,15 @@ describe('Project browser in the live pane', () => {
   });
 
   test.each([
-    ['macos', true, false],
-    ['ios', false, true],
-    ['android', true, true],
-    ['web', true, true],
-    ['linux', true, true],
+    ['macos', false],
+    ['ios', false],
+    ['android', true],
+    ['web', true],
+    ['linux', true],
   ] as const)(
-    'menu eligibility on %s with ownership %s and flag %s',
-    async (target, own, enabled) => {
-      sitePane(target, own, enabled);
+    'menu eligibility on %s with ownership %s',
+    async (target, own) => {
+      sitePane(target, own);
       await screen.findByTestId('live-canvas');
       fireEvent.click(
         await screen.findByRole('button', { name: /^More browser actions/ }),

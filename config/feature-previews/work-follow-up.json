@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-13",
-  "reviewBy": "2027-01-27",
-  "promotionCriteria": "Verify owner isolation, disabled reads and notices, restart recovery, narrow and wide graph navigation, and accurate replay of overlapping and incomplete calls.",
-  "extensions": []
-}

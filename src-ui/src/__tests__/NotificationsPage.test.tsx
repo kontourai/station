@@ -63,6 +63,8 @@ let notifications: Notification[];
 let personFeed: Notification[] = [];
 const markPersonRead = vi.fn(async () => 'read');
 let previews: { id: string; enabled: boolean }[];
+/** A Station from before Attention snooze graduated, with it turned off. */
+const OLDER_SNOOZE_OFF = { id: 'attention-snooze', enabled: false };
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
 let noticesLoading: boolean;
@@ -77,6 +79,7 @@ const genericAction = vi.fn();
 const wake = vi.fn();
 let matrixTransport = false;
 const sendFeedback = vi.fn();
+const refetchNotices = vi.fn();
 
 vi.mock('../lib/startup-presentation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/startup-presentation')>()),
@@ -132,6 +135,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       data: noticesReadable ? notifications : undefined,
       error: noticeError,
       isLoading: noticesLoading,
+      refetch: refetchNotices,
     }),
     useFeaturePreviewsQuery: () => ({ data: previews }),
     useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
@@ -247,9 +251,9 @@ function mount(withBell = false, withActivity = false) {
     defaultOptions: { queries: { retry: false } },
   });
   const invalidate = vi.spyOn(query, 'invalidateQueries');
-  const page = (bellOpen = withBell) => (
+  const page = (bellOpen = withBell, showPage = true) => (
     <QueryClientProvider client={query}>
-      <NotificationsPage />
+      {showPage && <NotificationsPage />}
       {withActivity && <ClearResolvedActivity />}
       {withBell && (
         <NotificationHistory
@@ -270,6 +274,8 @@ function mount(withBell = false, withActivity = false) {
       view.rerender(page());
     },
     setBell: (open: boolean) => view.rerender(page(open)),
+    /** Leaves the Inbox page, as navigating away does; the bell stays. */
+    leavePage: () => view.rerender(page(withBell, false)),
     invalidate,
   };
 }
@@ -316,28 +322,29 @@ afterEach(async () => {
   _setApiBase('');
 });
 
-test('a filter matching only Updates uses the Inbox empty label in Needs you', () => {
+test('a query that matches only activity leaves Needs attention filtered and All shows the match', () => {
   attention.items = [approval('unmatched')];
   notifications = [stored()];
   window.history.replaceState({}, '', '/inbox?q=report');
   mount();
-  const needsYou = screen.getByRole('region', { name: /Needs you/ });
   expect(
-    within(needsYou).getByText('Nothing matches this filter'),
+    screen.getByText('Nothing in notifications matches “report”'),
   ).toBeTruthy();
-  expect(needsYou.textContent).not.toContain('history filters');
-  expect(screen.getByText('Finished the report')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  expect(
+    screen.getByRole('button', { name: 'Finished the report' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Build approval unmatched' }),
+  ).toBeNull();
 });
 
-test('an empty inbox says Nothing needs you', () => {
+test('an empty inbox says Nothing needs your attention', () => {
   mount();
   expect(screen.queryByRole('button', { name: 'Work map' })).toBeNull();
-  expect(screen.getByText('Nothing needs you')).toBeTruthy();
-  expect(
-    screen.getByText(
-      'Approvals, questions, and finished or failed work land here.',
-    ),
-  ).toBeTruthy();
+  expect(screen.getByText('Nothing needs your attention')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  expect(screen.getByText('No notifications')).toBeTruthy();
 });
 
 test('the Work map preview stays available when the Inbox has no notifications', async () => {
@@ -345,44 +352,54 @@ test('the Work map preview stays available when the Inbox has no notifications',
   mount();
   const button = await screen.findByRole('button', { name: 'Work map' });
   expect(button.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.getByText('No notifications')).toBeTruthy();
-  expect(screen.queryByText('Nothing needs you')).toBeNull();
+  expect(screen.getByText('Nothing needs your attention')).toBeTruthy();
 });
 
-test('tabs All, Needs you and Snoozed replace category chips and dates', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
+test('snoozed requests are listed apart, with Wake now, and never in the list', () => {
   attention.items = [
     approval('alpha'),
-    failed('snoozed', { snoozedUntil: later }),
+    failed('snoozed', { snoozedUntil: later, title: 'Snoozed build' }),
   ];
   mount();
-  const tabs = screen.getByRole('tablist', { name: 'Inbox views' });
+  const tabs = screen.getByRole('tablist', { name: 'Notification views' });
   expect(
     within(tabs)
       .getAllByRole('tab')
       .map((tab) => tab.textContent),
   ).toEqual([
+    expect.stringMatching(/Needs attention.*1/),
     'All',
-    expect.stringMatching(/Needs you.*1/),
-    expect.stringMatching(/Snoozed.*1/),
+    'Mentions',
+    'Activity',
   ]);
-  expect(screen.queryByLabelText('From')).toBeNull();
-  expect(screen.queryByLabelText('To')).toBeNull();
-  expect(screen.queryByRole('group', { name: /categor/i })).toBeNull();
-  fireEvent.click(within(tabs).getByRole('tab', { name: /Snoozed/ }));
-  expect(window.location.search).toBe('?tab=snoozed');
-  expect(screen.getByRole('button', { name: 'Wake now' })).toBeTruthy();
-  expect(screen.queryByText('Build approval alpha')).toBeNull();
+  const snoozed = within(screen.getByRole('region', { name: 'Snoozed · 1' }));
+  expect(snoozed.getByText('Snoozed build')).toBeTruthy();
+  expect(snoozed.getByRole('button', { name: 'Wake now' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Snoozed build' })).toBeNull();
+  expect(
+    screen.getByRole('button', { name: 'Build approval alpha' }),
+  ).toBeTruthy();
 });
 
-test('Snoozed is unavailable while the preview is off', () => {
+test('snoozed requests are not listed apart on an older Station with Attention snooze off', () => {
+  previews = [OLDER_SNOOZE_OFF];
+  attention.items = [
+    approval('alpha'),
+    failed('snoozed', { snoozedUntil: later, title: 'Snoozed build' }),
+  ];
   window.history.replaceState({}, '', '/inbox?tab=snoozed');
   mount();
-  expect(screen.queryByRole('tab', { name: /Snoozed/ })).toBeNull();
+  expect(screen.queryByRole('region', { name: /Snoozed/ })).toBeNull();
+  expect(screen.queryByText('Snoozed build')).toBeNull();
   expect(
-    screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected'),
+    screen
+      .getByRole('tab', { name: /Needs attention/ })
+      .getAttribute('aria-selected'),
   ).toBe('true');
 });
+
+const searchBox = () => screen.getByPlaceholderText('Search notifications…');
+const listRow = (name: string) => screen.queryByRole('button', { name });
 
 test('a project filter and search narrow rows and the URL keeps them', async () => {
   attention = {
@@ -395,23 +412,40 @@ test('a project filter and search narrow rows and the URL keeps them', async () 
     needsYouCount: 3,
   };
   mount();
-  fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), {
-    target: { value: 'alpha' },
-  });
-  await userEvent.type(screen.getByRole('searchbox'), 'Build approval');
+  fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+  const project = screen.getByRole('combobox', { name: 'Project' });
+  expect(
+    within(project)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['All projects', 'Alpha', 'Beta', 'No project']);
+  fireEvent.change(project, { target: { value: 'alpha' } });
+  expect(window.location.search).toBe('?project=alpha');
+  await userEvent.type(searchBox(), 'Build approval');
   // The typed query reaches the URL once typing pauses.
   await waitFor(() =>
-    expect(window.location.search).toBe('?project=alpha&q=Build+approval'),
+    expect(window.location.search).toBe('?q=Build+approval&project=alpha'),
   );
   expect(
-    screen.getByRole('heading', { name: 'Needs you · 1 of 3' }),
+    screen.getByRole('tab', { name: /^Needs attention\s*1 of 3$/ }),
   ).toBeTruthy();
-  expect(screen.getByText('Build approval one')).toBeTruthy();
-  expect(screen.queryByText('Build approval two')).toBeNull();
+  expect(listRow('Build approval one')).toBeTruthy();
+  expect(listRow('Build approval two')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Filters applied' })).toBeTruthy();
   fireEvent.change(screen.getByRole('combobox', { name: 'Project' }), {
     target: { value: 'none' },
   });
-  expect(screen.getByText('Build approval three')).toBeTruthy();
+  expect(listRow('Build approval three')).toBeTruthy();
+  expect(listRow('Build approval one')).toBeNull();
+});
+
+test('a project link opens narrowed', () => {
+  attention.items = [approval('one', 'alpha'), approval('two', 'beta')];
+  window.history.replaceState({}, '', '/inbox?project=beta');
+  mount();
+  expect(listRow('Build approval two')).toBeTruthy();
+  expect(listRow('Build approval one')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Filters applied' })).toBeTruthy();
 });
 
 describe('a typed query and the URL', () => {
@@ -428,21 +462,20 @@ describe('a typed query and the URL', () => {
   });
 
   function typeQuery(text: string) {
-    const search = screen.getByRole('searchbox');
     for (let end = 1; end <= text.length; end++)
-      fireEvent.change(search, { target: { value: text.slice(0, end) } });
+      fireEvent.change(searchBox(), { target: { value: text.slice(0, end) } });
   }
 
   test('filters on every key and writes the URL once typing pauses', () => {
     vi.useFakeTimers();
-    const replaceState = vi.spyOn(window.history, 'replaceState');
     mount();
+    const replaceState = vi.spyOn(window.history, 'replaceState');
 
     typeQuery('one');
-    expect(screen.getByText('Build approval one')).toBeTruthy();
-    expect(screen.queryByText('Build approval two')).toBeNull();
+    expect(listRow('Build approval one')).toBeTruthy();
+    expect(listRow('Build approval two')).toBeNull();
     typeQuery('one-x');
-    expect(screen.queryByText('Build approval one')).toBeNull();
+    expect(listRow('Build approval one')).toBeNull();
     expect(replaceState).not.toHaveBeenCalled();
 
     act(() => vi.advanceTimersByTime(300));
@@ -462,13 +495,11 @@ describe('a typed query and the URL', () => {
 
     typeQuery('one');
     act(() => vi.advanceTimersByTime(300));
-    fireEvent.change(screen.getByRole('searchbox'), {
-      target: { value: 'two' },
-    });
+    fireEvent.change(searchBox(), { target: { value: 'two' } });
 
-    expect(screen.getByRole('searchbox')).toHaveProperty('value', 'two');
-    expect(screen.getByText('Build approval two')).toBeTruthy();
-    expect(screen.queryByText('Build approval one')).toBeNull();
+    expect(searchBox()).toHaveProperty('value', 'two');
+    expect(listRow('Build approval two')).toBeTruthy();
+    expect(listRow('Build approval one')).toBeNull();
   });
 
   test('leaving the page writes the pending query to its own entry only', () => {
@@ -498,40 +529,32 @@ describe('a typed query and the URL', () => {
     act(() => vi.advanceTimersByTime(300));
 
     expect(new URLSearchParams(window.location.search).get('q')).toBe('two');
-    expect(screen.getByRole('searchbox')).toHaveProperty('value', 'two');
+    expect(searchBox()).toHaveProperty('value', 'two');
   });
 });
 
-test('a filtered empty has Show all and restores the rows', () => {
+test('a filtered empty has Clear filter and restores the rows', async () => {
   window.history.replaceState({}, '', '/inbox?q=missing');
   attention.items = [approval('one', 'alpha')];
   mount();
-  expect(screen.getByText('Nothing matches this filter')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
-  expect(screen.getByText('Build approval one')).toBeTruthy();
-  expect(window.location.search).toBe('');
+  expect(
+    screen.getByText('Nothing in notifications matches “missing”'),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+  expect(listRow('Build approval one')).toBeTruthy();
+  await waitFor(() => expect(window.location.search).toBe(''));
 });
 
-test('Back and Forward restore tabs and filters', () => {
-  attention.items = [approval('one', 'alpha')];
+test('Back and Forward restore filters', () => {
+  attention.items = [approval('one', 'alpha'), approval('two', 'beta')];
   mount();
   act(() => {
-    window.history.replaceState(
-      {},
-      '',
-      '/inbox?tab=needs-you&project=alpha&q=build',
-    );
+    window.history.replaceState({}, '', '/inbox?project=alpha&q=build');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  expect(
-    screen
-      .getByRole('tab', { name: /Needs you/ })
-      .getAttribute('aria-selected'),
-  ).toBe('true');
-  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
-    'build',
-  );
-  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(searchBox()).toHaveProperty('value', 'build');
+  expect(listRow('Build approval one')).toBeTruthy();
+  expect(listRow('Build approval two')).toBeNull();
 });
 
 test('the gear opens Settings › Notifications without a bulk dismissal control', () => {
@@ -582,7 +605,11 @@ test('a pairing row offers its decisions and suppresses the stored mirror', () =
     }),
   ];
   mount();
-  expect(screen.getAllByText('A device is asking to pair')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  // One row: the stored mirror of the request is not listed beside it.
+  expect(
+    screen.getAllByRole('button', { name: 'A device is asking to pair' }),
+  ).toHaveLength(1);
   const review = reviewPairing(screen);
   fireEvent.click(review.getByRole('button', { name: 'Approve' }));
   expect(confirmPairing).not.toHaveBeenCalled();
@@ -620,7 +647,6 @@ test.each([false, true])(
   'a linked snoozed row waits for Attention with Updates failed: %s',
   (failedUpdates) => {
     window.history.replaceState({}, '', '/inbox?approval=paused');
-    previews = [{ id: 'attention-snooze', enabled: true }];
     attentionLoading = true;
     if (failedUpdates) {
       noticesReadable = false;
@@ -631,21 +657,15 @@ test.each([false, true])(
     attentionLoading = false;
     attention = { items: [snoozedApproval], pendingCount: 0 };
     view.refresh();
-    expect(
-      screen
-        .getByRole('tab', { name: /Snoozed/ })
-        .getAttribute('aria-selected'),
-    ).toBe('true');
     const row = screen.getByText('Build approval paused').closest('li')!;
     expect(document.activeElement).toBe(row);
     expect(within(row).getByRole('button', { name: 'Wake now' })).toBeTruthy();
     if (failedUpdates)
-      expect(screen.getByText("Couldn't load the inbox")).toBeTruthy();
+      expect(screen.getByText("Couldn't load activity")).toBeTruthy();
   },
 );
 
 test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
   attention.items = [
     { ...approval('unrelated'), snoozedUntil: later },
     snoozedApproval,
@@ -658,13 +678,6 @@ test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () =>
   );
 
   mount();
-  expect
-    .soft(
-      screen
-        .getByRole('tab', { name: /Snoozed/ })
-        .getAttribute('aria-selected'),
-    )
-    .toBe('true');
   expect.soft(screen.queryByText('Stored paused approval')).toBeNull();
   const snoozed = within(screen.getByRole('region', { name: /Snoozed/ }));
   const row = snoozed
@@ -679,21 +692,23 @@ test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () =>
   );
 });
 
-test('a snoozed approval link keeps its stored copy out of All when the preview is off', () => {
+test('a snoozed approval link keeps its stored copy out of All on an older Station with the preview off', () => {
+  previews = [OLDER_SNOOZE_OFF];
   attention.items = [snoozedApproval];
   notifications = [snoozedApprovalCopy, stored()];
   window.history.replaceState({}, '', '/inbox?approval=paused');
 
   mount();
-  const updates = within(screen.getByRole('region', { name: /^Updates/ }));
-  expect(updates.getByText('Finished the report')).toBeTruthy();
-  expect(updates.queryByText('Stored paused approval')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  expect(
+    screen.getByRole('button', { name: 'Finished the report' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Stored paused approval')).toBeNull();
 });
 
 test.each(['attention', 'notifications'] as const)(
   'a linked snoozed request follows attention alone when %s refreshes first',
   (first) => {
-    previews = [{ id: 'attention-snooze', enabled: true }];
     attention.items = [snoozedApproval];
     notifications = [snoozedApprovalCopy, stored()];
     window.history.replaceState({}, '', '/inbox?approval=paused');
@@ -710,11 +725,6 @@ test.each(['attention', 'notifications'] as const)(
           stored(),
         ];
       view.refresh();
-      expect(
-        screen
-          .getByRole('tab', { name: /Snoozed/ })
-          .getAttribute('aria-selected'),
-      ).toBe('true');
       expect(screen.queryByText('Stored paused approval')).toBeNull();
       expect(Boolean(screen.queryByRole('button', { name: 'Wake now' }))).toBe(
         listed,
@@ -734,43 +744,50 @@ test('Updates hide a projected request after attention drops it while its stored
   attention.items = [approval('paused')];
   notifications = [snoozedApprovalCopy, stored()];
   const view = mount();
-  expect(screen.getByText('Build approval paused')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  expect(
+    screen.getByRole('button', { name: 'Build approval paused' }),
+  ).toBeTruthy();
   expect(screen.queryByText('Stored paused approval')).toBeNull();
 
   attention.items = [];
   view.refresh();
-  const updates = within(screen.getByRole('region', { name: 'Updates · 1' }));
-  expect(updates.getByText('Finished the report')).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Finished the report' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Build approval paused' }),
+  ).toBeNull();
   expect(screen.queryByText('Stored paused approval')).toBeNull();
 });
 
-test('a request that arrives after its unavailable link keeps the selected Snoozed tab', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
-  window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=paused');
+test('a request that arrives after its unavailable link is the one selected', () => {
+  attention.items = [approval('other')];
+  window.history.replaceState({}, '', '/inbox?approval=paused');
   const view = mount();
   expect(
     screen.getByText('That approval request is no longer available.'),
   ).toBeTruthy();
+  // A missing link never falls through to another decision.
+  expect(
+    screen.queryByRole('region', { name: 'Notification details' }),
+  ).toBeNull();
 
-  attention.items = [approval('paused')];
+  attention.items = [approval('other'), approval('paused')];
   notifications = [snoozedApprovalCopy];
   view.refresh();
   expect(
-    screen.getByRole('tab', { name: /Snoozed/ }).getAttribute('aria-selected'),
-  ).toBe('true');
-  expect(
     screen.queryByText('That approval request is no longer available.'),
   ).toBeNull();
-  expect(screen.queryByText('Build approval paused')).toBeNull();
-
-  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
-  expect(screen.getByText('Build approval paused')).toBeTruthy();
+  const detail = within(
+    screen.getByRole('region', { name: 'Notification details' }),
+  );
+  expect(detail.getByText('Build approval paused')).toBeTruthy();
   expect(screen.queryByText('Stored paused approval')).toBeNull();
 });
 
 test('clearing resolved activity leaves Wake now governed by the attention projection', async () => {
   const writes = matrixServer();
-  previews = [{ id: 'attention-snooze', enabled: true }];
   attention.items = [snoozedApproval];
   notifications = [{ ...snoozedApprovalCopy, status: 'expired' }, stored()];
   window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=paused');
@@ -798,28 +815,24 @@ test('clearing resolved activity leaves Wake now governed by the attention proje
   ).toBeTruthy();
 });
 
-test('a late approval does not change the tab during an unrelated partial read', () => {
-  previews = [{ id: 'attention-snooze', enabled: true }];
+test('a late approval link is selected during an unrelated partial read, and the snoozed row stays apart', () => {
   attention.items = [snoozedApproval];
   attention.unavailableSources = [
     { source: 'gate-reviews', reason: 'Review sessions unreadable' },
   ];
-  window.history.replaceState({}, '', '/inbox?tab=snoozed&approval=late');
+  window.history.replaceState({}, '', '/inbox?approval=late');
   const view = mount();
-  expect(screen.getByRole('alert').textContent).toContain(
-    'Review sessions unreadable',
-  );
-  expect(
-    screen.getByRole('tab', { name: /Snoozed/ }).getAttribute('aria-selected'),
-  ).toBe('true');
+  expect(screen.getByText('Some requests are unavailable')).toBeTruthy();
 
   attention.items = [snoozedApproval, approval('late')];
   view.refresh();
-  expect(
-    screen.getByRole('tab', { name: /Snoozed/ }).getAttribute('aria-selected'),
-  ).toBe('true');
-  expect(screen.getByText('Build approval paused')).toBeTruthy();
-  expect(screen.queryByText('Build approval late')).toBeNull();
+  const snoozed = within(screen.getByRole('region', { name: 'Snoozed · 1' }));
+  expect(snoozed.getByText('Build approval paused')).toBeTruthy();
+  expect(snoozed.queryByText('Build approval late')).toBeNull();
+  const detail = within(
+    screen.getByRole('region', { name: 'Notification details' }),
+  );
+  expect(detail.getByText('Build approval late')).toBeTruthy();
 });
 
 const lifecycleReference = {
@@ -906,14 +919,20 @@ test('a pairing approval keeps both rows with receipts before either read change
   await bell.findByText('Approved.');
   expect(page.getByText('Approved.')).toBeTruthy();
   expect(confirmPairing).toHaveBeenCalledOnce();
-  expect(screen.getAllByText(pairing.title)).toHaveLength(2);
+  // The page's row and its detail, and the bell's row, all keep the request.
+  expect(page.getByRole('button', { name: pairing.title })).toBeTruthy();
+  expect(
+    within(
+      page.getByRole('region', { name: 'Notification details' }),
+    ).getAllByText(pairing.title).length,
+  ).toBeGreaterThan(0);
+  expect(bell.getByText(pairing.title)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
 });
 
 test('a snoozed decision receipt keeps its Open chat link in place of Wake now', async () => {
   matrixServer();
-  previews = [{ id: 'attention-snooze', enabled: true }];
   const row = { ...approval('paused'), requestReference: lifecycleReference };
   attention = { items: [row], pendingCount: 1 };
   const view = mount();
@@ -923,7 +942,6 @@ test('a snoozed decision receipt keeps its Open chat link in place of Wake now',
     items: [{ ...row, snoozedUntil: later }],
     pendingCount: 0,
   });
-  fireEvent.click(screen.getByRole('tab', { name: /^Snoozed/ }));
   const snoozed = within(screen.getByRole('region', { name: 'Snoozed · 1' }));
   expect(snoozed.getByRole('status').textContent).toContain('Allowed once.');
   expect(
@@ -1368,7 +1386,6 @@ test.each(invariantCases)(
         ...(legacy ? {} : { requestInstanceId: key }),
       };
       attention = { items: [live], pendingCount: 1, needsYouCount: 1 };
-      previews = [{ id: 'attention-snooze', enabled: true }];
       const view = mount(true);
       const page = within(
         document.querySelector('.notifications-page') as HTMLElement,
@@ -1400,7 +1417,6 @@ test.each(invariantCases)(
         needsYouCount: 0,
       };
       view.refresh();
-      fireEvent.click(page.getByRole('tab', { name: /^Snoozed/ }));
       expect(page.getByRole('button', { name: 'Wake now' })).toBeTruthy();
       expect(bell().queryByTestId('attention-item')).toBeNull();
       snapshot();
@@ -1679,6 +1695,11 @@ test.each([true, false])(
       ],
       pendingCount: 2,
     });
+    // A new opening is a new decision: the page never moves its selection
+    // onto it, and the person opens it from the list.
+    fireEvent.click(
+      page.getByRole('button', { name: 'New paired Station request' }),
+    );
     const fresh = screen
       .getAllByTestId('attention-item')
       .filter((element) =>
@@ -1700,7 +1721,6 @@ test('an accepted pairing decision reaches the bell after the page card unmounts
     accept = resolve;
   });
   const writes = matrixServer(hold);
-  previews = [{ id: 'attention-snooze', enabled: true }];
   const pairing = matrixRequests.find(
     ({ label }) => label === 'device pairing',
   );
@@ -1728,8 +1748,8 @@ test('an accepted pairing decision reaches the bell after the page card unmounts
       },
     ]),
   );
-  fireEvent.click(page.getByRole('tab', { name: /^Snoozed/ }));
-  expect(page.queryByRole('button', { name: 'Review' })).toBeNull();
+  view.leavePage();
+  expect(document.querySelector('.notifications-page')).toBeNull();
   expect(bell.getByRole('button', { name: 'Review' })).toBeTruthy();
   await act(async () => accept());
   await waitFor(() =>
@@ -1838,7 +1858,6 @@ test('a cached absence cannot retire a decision accepted after that attention re
 test('a cold live approval link focuses its visible row when startup releases focus', () => {
   startupActive = true;
   attention.items = [snoozedApproval, approval('live')];
-  previews = [{ id: 'attention-snooze', enabled: true }];
   window.history.replaceState(
     {},
     '',
@@ -1846,11 +1865,9 @@ test('a cold live approval link focuses its visible row when startup releases fo
   );
 
   mount();
+  // The linked request is shown even though the query matches nothing.
   const row = screen.getByTestId('attention-item');
   expect(row.textContent).toContain('Build approval live');
-  expect(
-    screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected'),
-  ).toBe('true');
   expect.soft(document.activeElement).not.toBe(row);
 
   startupActive = false;
@@ -1947,7 +1964,11 @@ test.each(['saved', 'unknown', 'malformed'] as const)(
       });
       expect(screen.queryByText('Build approval one')).toBeNull();
       expect(document.activeElement).toBe(screen.getByTestId('attention-item'));
-      expect(screen.getByText('Remote build approval')).toBeTruthy();
+      expect(
+        within(screen.getByTestId('attention-item')).getByText(
+          'Remote build approval',
+        ),
+      ).toBeTruthy();
       expect(
         new URLSearchParams(window.location.search).get('openedNotification'),
       ).toBe('one');
@@ -1972,11 +1993,15 @@ test('Mark all done holds shown updates behind one Undo and leaves requests alon
     }),
   ];
   mount();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
   fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
-  expect(screen.queryByText('Nightly build')).toBeNull();
-  expect(screen.getByText('Build approval one')).toBeTruthy();
-  expect(screen.getByText('Orphaned approval')).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Needs you · 1' })).toBeTruthy();
+  expect(listRow('Nightly build')).toBeNull();
+  expect(listRow('Finished the report')).toBeNull();
+  expect(listRow('Build approval one')).toBeTruthy();
+  expect(listRow('Orphaned approval')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: /^Needs attention\s*1$/ }),
+  ).toBeTruthy();
   expect(complete).not.toHaveBeenCalled();
   const offer = toastStore
     .getSnapshot()
@@ -1984,8 +2009,8 @@ test('Mark all done holds shown updates behind one Undo and leaves requests alon
   expect(offer?.actions).toHaveLength(1);
   if (!offer) throw new Error('Missing undo offer');
   await act(async () => toastStore.runAction(offer.id, 0));
-  expect(screen.getByText('Nightly build')).toBeTruthy();
-  expect(screen.getByText('Finished the report')).toBeTruthy();
+  expect(listRow('Nightly build')).toBeTruthy();
+  expect(listRow('Finished the report')).toBeTruthy();
   expect(complete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
   await settleUndo();
@@ -2004,12 +2029,13 @@ test('same-base authority changes drop old rows, counts, and the held completion
   };
   notifications = [stored()];
   const view = mount();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
   fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
   principal = undefined;
   view.refresh();
   expect(screen.queryByText('Build approval owner')).toBeNull();
   expect(screen.queryByText('Finished the report')).toBeNull();
-  expect(screen.getByRole('tab', { name: 'Needs you' })).toBeTruthy();
+  expect(screen.getByText("Couldn't load the inbox")).toBeTruthy();
   principal = 'member';
   notifications = [];
   attention = { items: [], pendingCount: 0, needsYouCount: 0 };
@@ -2023,6 +2049,7 @@ test('a partial completion reports the number actually saved and refreshes both 
   notifications = [stored()];
   complete.mockResolvedValueOnce(false);
   const view = mount();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
   fireEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
   await settleUndo();
   await waitFor(() =>
@@ -2100,7 +2127,7 @@ test('Send again uses the Inbox viewer scope and the paused feedback’s owning 
     new Error('Feedback is temporarily unavailable.'),
   );
   mount();
-  const updates = screen.getByRole('region', { name: 'Updates · 1' });
+  const updates = screen.getByRole('region', { name: 'Notification details' });
   fireEvent.click(within(updates).getByRole('button', { name: 'Send again' }));
   await waitFor(() =>
     expect(sendFeedback).toHaveBeenCalledExactlyOnceWith(
@@ -2153,19 +2180,25 @@ test.each(settledStatuses)(
     const page = within(
       document.querySelector('.notifications-page') as HTMLElement,
     );
-    const updates = within(page.getByRole('region', { name: /^Updates/ }));
-    expect(updates.getByText('Review the pending change')).toBeTruthy();
+    fireEvent.click(page.getByRole('tab', { name: 'Activity' }));
+    expect(page.queryAllByText(/^Settled /)).toHaveLength(0);
+    const detail = () =>
+      within(page.getByRole('region', { name: 'Notification details' }));
+    fireEvent.click(
+      page.getByRole('button', { name: 'Review the pending change' }),
+    );
     expect(
-      updates.getByRole('link', { name: 'Open chat' }).getAttribute('href'),
+      detail().getByRole('link', { name: 'Open chat' }).getAttribute('href'),
     ).toContain('pending-chat');
-    expect(updates.queryByRole('button', { name: 'Allow once' })).toBeNull();
-    expect(updates.getByText('Nightly checks failed')).toBeTruthy();
+    expect(detail().queryByRole('button', { name: 'Allow once' })).toBeNull();
+    fireEvent.click(
+      page.getByRole('button', { name: 'Nightly checks failed' }),
+    );
     expect(
-      updates
+      detail()
         .getByRole('link', { name: 'View automations' })
         .getAttribute('href'),
     ).toBe('/automations');
-    expect(updates.queryAllByText(/^Settled /)).toHaveLength(0);
   },
 );
 
@@ -2176,9 +2209,8 @@ test.each(
     ),
   ),
 )(
-  'a link to a $status approval reports unavailability on $tab during a partial read ($partial)',
+  'a link to a $status approval reports unavailability from a $tab link during a partial read ($partial)',
   ({ status, tab, partial }) => {
-    previews = [{ id: 'attention-snooze', enabled: true }];
     window.history.replaceState({}, '', `/inbox?approval=settled&tab=${tab}`);
     notifications = [
       stored({
@@ -2199,9 +2231,7 @@ test.each(
       ];
     mount();
     if (partial)
-      expect(screen.getByRole('alert').textContent).toContain(
-        'alpha (Review sessions unreadable)',
-      );
+      expect(screen.getByText('Some requests are unavailable')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
     expect(screen.queryByText('Review the completed change')).toBeNull();
@@ -2216,7 +2246,11 @@ test('an expired notification never overrides a matching live link from attentio
   attention.items = [approval('settled')];
   notifications = [{ ...matrixMirror, id: 'settled', status: 'expired' }];
   mount();
-  expect(screen.getByText('Build approval settled')).toBeTruthy();
+  expect(
+    within(
+      screen.getByRole('region', { name: 'Notification details' }),
+    ).getByText('Build approval settled'),
+  ).toBeTruthy();
   expect(
     screen.queryByText('That approval request is no longer available.'),
   ).toBeNull();
@@ -2240,12 +2274,17 @@ test('the explained failure and the redacted scheduler notice offer their own st
     }),
   ];
   mount();
-  expect(screen.getByText("Codex isn't signed in.")).toBeTruthy();
+  const detail = () =>
+    within(screen.getByRole('region', { name: 'Notification details' }));
+  expect(detail().getByText("Codex isn't signed in.")).toBeTruthy();
   expect(
-    screen.getByRole('link', { name: 'Sign in to Codex' }).getAttribute('href'),
+    detail()
+      .getByRole('link', { name: 'Sign in to Codex' })
+      .getAttribute('href'),
   ).toBe('/customize/engines/codex');
-  expect(screen.getByText('An automation failed')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'View automations' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+  fireEvent.click(screen.getByRole('button', { name: 'An automation failed' }));
+  fireEvent.click(detail().getByRole('button', { name: 'View automations' }));
   expect(genericAction).toHaveBeenCalledWith(
     {
       actionId: 'view-scheduler',
@@ -2273,8 +2312,9 @@ test('Mark done includes the earlier failed sessions but leaves another chat alo
     }),
   );
   mount();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
   expect(screen.getByText(/^Resets /)).toBeTruthy();
-  expect(screen.getByText('Failure in other')).toBeTruthy();
+  expect(listRow('Failure in other')).toBeTruthy();
   expect(screen.queryByText('Failure in previous')).toBeNull();
   expect(screen.queryByText('Failure in nightly')).toBeNull();
   const row = screen
@@ -2317,9 +2357,12 @@ test('folds the coded failing turn once and leaves an older uncoded failure in t
     }),
   ];
   mount();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
   expect(screen.queryByText('Your agent couldn’t start')).toBeNull();
-  expect(screen.getByText('An earlier turn failed')).toBeTruthy();
-  const row = screen
+  expect(listRow('An earlier turn failed')).toBeTruthy();
+  const row = within(
+    screen.getByRole('region', { name: 'Notification details' }),
+  )
     .getByText('Nightly build')
     .closest<HTMLElement>('.notification-history__row');
   expect(row).not.toBeNull();
@@ -2350,8 +2393,13 @@ test('marking one chat failure done leaves two scheduler runs and the fatigue no
     }),
   );
   mount();
-  expect(screen.getAllByText('An automation failed')).toHaveLength(3);
-  const failedRow = screen
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  const runs = () =>
+    screen.getAllByRole('button', { name: 'An automation failed' });
+  expect(runs()).toHaveLength(3);
+  const failedRow = within(
+    screen.getByRole('region', { name: 'Notification details' }),
+  )
     .getByText('Nightly build')
     .closest<HTMLElement>('.notification-history__row');
   expect(failedRow).not.toBeNull();
@@ -2364,7 +2412,7 @@ test('marking one chat failure done leaves two scheduler runs and the fatigue no
     { kind: 'attention', id: 'session-failed:shared', version: time },
     expect.objectContaining({ authorityKey: 'operator' }),
   );
-  expect(screen.getAllByText('An automation failed')).toHaveLength(3);
+  expect(runs()).toHaveLength(3);
 });
 
 test('a session reader without sign-in authority can open the chat', () => {
@@ -2390,35 +2438,33 @@ test('pending Updates leaves the readable page and bell requests visible', () =>
   const bell = within(
     document.querySelector('.notification-history') as HTMLElement,
   );
-  for (const surface of [page, bell]) {
-    expect(surface.getByText('Build approval one')).toBeTruthy();
-    expect(surface.getByLabelText('Loading inbox')).toBeTruthy();
-    expect(surface.queryByText('Nothing needs you')).toBeNull();
-  }
+  expect(bell.getByText('Build approval one')).toBeTruthy();
+  expect(bell.getByLabelText('Loading inbox')).toBeTruthy();
+  expect(bell.queryByText('Nothing needs you')).toBeNull();
+  // The page lists the request while activity loads, and says so on All.
+  expect(page.getByRole('button', { name: 'Build approval one' })).toBeTruthy();
+  fireEvent.click(page.getByRole('tab', { name: 'All' }));
+  expect(page.getByRole('button', { name: 'Build approval one' })).toBeTruthy();
+  expect(page.getByLabelText('Loading notifications')).toBeTruthy();
+  expect(page.queryByText('No notifications')).toBeNull();
 });
 
 test('a failed read keeps the settings action and retries the scoped queries', () => {
   noticeError = new TypeError('Failed to fetch');
   noticesReadable = false;
-  const view = mount();
-  expect(screen.getByText("Couldn't load the inbox")).toBeTruthy();
+  mount();
+  expect(screen.getByText("Couldn't load activity")).toBeTruthy();
   expect(
     screen.getByRole('button', { name: 'Notification settings' }),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+  // The list makes no empty claim about a feed it could not read.
+  expect(screen.queryByText('No notifications')).toBeNull();
   expect(
-    screen.queryByText(
-      'Approvals, questions, and finished or failed work land here.',
-    ),
-  ).toBeNull();
-  expect(screen.queryByText('Nothing needs you')).toBeNull();
-  expect(screen.queryByRole('region', { name: 'Updates · 0' })).toBeNull();
+    screen.getByText('No notifications to show from available sources'),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(view.invalidate).toHaveBeenCalledWith({
-    queryKey: ['attention', base, 'operator'],
-  });
-  expect(view.invalidate).toHaveBeenCalledWith({
-    queryKey: ['notifications', base, 'operator'],
-  });
+  expect(refetchNotices).toHaveBeenCalled();
 });
 
 test.each([false, true])(
@@ -2436,28 +2482,31 @@ test.each([false, true])(
       ],
     };
     mount();
-    expect(screen.getByRole('alert').textContent).toContain(
-      'alpha (Review sessions unreadable)',
-    );
-    expect(screen.queryByText('Nothing needs you')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Updates · 0' })).toBeNull();
-    if (readable) expect(screen.getByText('Build approval alpha')).toBeTruthy();
+    expect(screen.getByText('Some requests are unavailable')).toBeTruthy();
+    expect(
+      screen.getByText(/alpha \(Review sessions unreadable\)/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Nothing needs your attention')).toBeNull();
+    if (readable) expect(listRow('Build approval alpha')).toBeTruthy();
+    else
+      expect(
+        screen.getByText('No notifications to show from available sources'),
+      ).toBeTruthy();
   },
 );
 
-test('an Inbox with decisions alone omits the Updates section', () => {
+test('an Inbox with decisions alone shows the decision and offers no Mark all done', () => {
   attention.items = [approval('one')];
   mount();
-  expect(screen.getByText('Build approval one')).toBeTruthy();
-  expect(screen.queryByRole('region', { name: /Updates/ })).toBeNull();
+  expect(listRow('Build approval one')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Mark all done' })).toBeNull();
 });
 
 test.each([
   { inbox: 'empty', key: '{Enter}' },
   { inbox: 'non-empty', key: ' ' },
-  { inbox: 'split', key: '{Enter}' },
 ])(
-  'an unread mention opens from the keyboard in a $inbox inbox and hides the full Inbox empty state',
+  'an unread mention opens from the keyboard in a $inbox inbox and is listed on All',
   async ({ inbox, key }) => {
     const id = 'c1000000-0000-4000-8000-000000000001';
     const messageId = 'a1000000-0000-4000-8000-000000000009';
@@ -2513,30 +2562,18 @@ test.each([
       .spyOn(navigationStore, 'navigate')
       .mockImplementation(() => {});
     try {
-      if (inbox === 'split') {
-        previews = [{ id: 'notification-inbox', enabled: true }];
-        mount();
-        fireEvent.click(
-          screen.getByRole('tab', { name: 'Mentions, needs attention' }),
-        );
-        expect(markPersonRead).not.toHaveBeenCalled();
-        expect(
-          screen.getByText('@Ada the pricing copy is ready.'),
-        ).toBeTruthy();
-        screen.getByRole('button', { name: 'Open in room' }).focus();
-      } else {
-        mount();
-        const forYou = screen.getByRole('region', { name: 'For you' });
-        const row = within(forYou).getByRole('button', {
-          name: /Lin mentioned you in #general, unread/,
-        });
-        expect(
-          screen.queryByText(
-            'Approvals, questions, and finished or failed work land here.',
-          ),
-        ).toBeNull();
-        row.focus();
-      }
+      mount();
+      fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+      expect(
+        screen.getByRole('button', { name: 'Lin mentioned you in #general' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('No notifications')).toBeNull();
+      fireEvent.click(
+        screen.getByRole('tab', { name: 'Mentions, needs attention' }),
+      );
+      expect(markPersonRead).not.toHaveBeenCalled();
+      expect(screen.getByText('@Ada the pricing copy is ready.')).toBeTruthy();
+      screen.getByRole('button', { name: 'Open in room' }).focus();
       await userEvent.keyboard(key);
       await waitFor(() =>
         expect(markPersonRead).toHaveBeenCalledWith(
@@ -2550,9 +2587,8 @@ test.each([
     }
   },
 );
-describe('Notification inbox preview', () => {
+describe('Notification inbox', () => {
   beforeEach(() => {
-    previews = [{ id: 'notification-inbox', enabled: true }];
     attention = {
       pendingCount: 2,
       items: [
@@ -2574,11 +2610,7 @@ describe('Notification inbox preview', () => {
       },
     ];
   });
-  afterEach(() => {
-    previews = [];
-  });
-
-  test('keeps quiet app updates reviewable in the Inbox preview', () => {
+  test('keeps quiet app updates reviewable in the Inbox', () => {
     const id = toastStore.showToolActivity({
       sessionId: 'session-1',
       toolName: 'Build',
@@ -2594,14 +2626,13 @@ describe('Notification inbox preview', () => {
     expect(messages.getByText('Builder finished Build')).toBeTruthy();
     expect(messages.getByText('Release chat')).toBeTruthy();
     expect(messages.getByRole('button', { name: 'Review' })).toBeTruthy();
-    previews = [];
     view.refresh();
     expect(
-      screen.queryByRole('region', { name: 'Recent app messages' }),
-    ).toBeNull();
+      screen.getByRole('region', { name: 'Recent app messages' }),
+    ).toBeTruthy();
   });
 
-  test('keeps the selected request on refresh, groups both feeds and restores the original page when disabled', () => {
+  test('keeps the selected request on refresh and groups both feeds', () => {
     const view = mount();
     expect(
       screen.getByRole('tab', {
@@ -2630,13 +2661,6 @@ describe('Notification inbox preview', () => {
     expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Release ready' }));
     expect(detail().getByText('Release ready')).toBeTruthy();
-    previews = [];
-    view.refresh();
-    expect(
-      screen.queryByRole('tablist', { name: 'Notification views' }),
-    ).toBeNull();
-    expect(screen.getByRole('tablist', { name: 'Inbox views' })).toBeTruthy();
-    expect(screen.getByText('Deploy failed')).toBeTruthy();
   });
 
   test('reports a reversed date range and restores requests after clearing filters', () => {
@@ -2663,7 +2687,7 @@ describe('Notification inbox preview', () => {
     ['wide', false],
     ['phone', true],
   ])(
-    'the %s inbox detail snoozes the selected attention item only while Attention snooze is on',
+    'the %s inbox detail snoozes the selected attention item unless an older Station has Attention snooze off',
     async (_, phone) => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: phone,
@@ -2672,6 +2696,7 @@ describe('Notification inbox preview', () => {
         removeEventListener: () => {},
       }));
       const writes = matrixServer();
+      previews = [...previews, OLDER_SNOOZE_OFF];
       const view = mount();
       const detail = () =>
         within(screen.getByRole('region', { name: 'Notification details' }));
@@ -2685,7 +2710,8 @@ describe('Notification inbox preview', () => {
       expect(writes).toEqual([]);
       fireEvent.click(menu());
 
-      previews = [...previews, { id: 'attention-snooze', enabled: true }];
+      // The Station upgrades: its catalog no longer lists the preview.
+      previews = previews.filter((preview) => preview !== OLDER_SNOOZE_OFF);
       view.refresh();
       fireEvent.click(menu());
       fireEvent.click(screen.getByRole('menuitem', snoozeOption));
@@ -2735,12 +2761,14 @@ describe('Notification inbox preview', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
     attention = previous;
     view.refresh();
-    expect(screen.getByTestId('attention-item').textContent).toContain(
-      'Tests failed',
-    );
+    expect(
+      screen.getByRole('region', { name: 'Notification details' }).textContent,
+    ).toContain('Tests failed');
   });
 
   test('a failed activity read keeps attention actionable and a missing link never selects another decision', () => {
+    // Without snooze the row's only menu action needs the activity read.
+    previews = [...previews, OLDER_SNOOZE_OFF];
     noticeError = new TypeError('Failed to fetch');
     window.history.replaceState({}, '', '/inbox?pairing=gone');
     const view = mount();

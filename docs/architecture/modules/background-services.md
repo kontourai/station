@@ -477,10 +477,9 @@ its interrupt. [Project deletion](../../../src-server/routes/projects/projects.t
 stops if a turn is still running or the held revision changed. Station lists
 the schedules before removing that revision and deletes them by provider and
 job ID only after removal succeeds. A missing Project keeps any remaining
-schedules on hold across restarts. Pause and Project schedules have
-separate previews (`project-pause-archive` and
-`project-schedules`). Archive and restoring a held Project remain available
-with those previews off.
+schedules on hold across restarts. Project schedules run only while the
+default-off `projectSchedules` setting is on. Pause, Archive and restoring a
+held Project remain available with it off.
 
 **Conversation targets (Automations).** A job with a `target` never uses the
 scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services/scheduling/scheduled-conversation-runs.ts)
@@ -555,8 +554,8 @@ a reason on its Session and Task ([policy changes](../../design/automations.md#p
 The [operator routes](../../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../../design/automations.md#operator-surface)).
 
-Behind the `automation-steps` preview a native Task action may run in ordered
-steps. The intent waits in the ledger between steps. Only a recorded answer
+While the default-off `githubAutomationTasks` setting is on, a native Task
+action may run in ordered steps. The intent waits in the ledger between steps. Only a recorded answer
 naming that wait can admit another step in the same Session
 ([steps](../../design/automations.md#steps)). The
 [route proofs](../../../src-server/routes/operations/automation-operator-proof.ts)

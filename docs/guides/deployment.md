@@ -285,8 +285,7 @@ readiness. Application and workspace files need their own retention/backup polic
 Use a disposable home first, with the same Station release on source and target.
 Record a Project, Task, room message, document edit and its durable edit receipt.
 Create a Task Review thread on that Plan revision to freeze a receipt, and record
-the resulting published revision link. Enable the `task-review` feature preview
-for this step; saving alone retains a replaceable candidate. Make another edit so the first revision is no
+the resulting published revision link. Saving alone retains a replaceable candidate. Make another edit so the first revision is no
 longer the current document. Stop every runtime using the source home before
 running the [home backup and restore commands](../reference/cli.md#home-backup)
 from a matching source checkout. These local archive verbs are not a promise
@@ -517,7 +516,7 @@ also rewrite the corresponding session, event, cursor, or related store state.
 Whole-store authenticated integrity with key authority outside that writer is
 follow-up scope.
 
-The GitHub automation observation preview is not offered in hosted mode, and
+GitHub automation observations are not offered in hosted mode, and
 every `/automations` route answers 404 there (reads and operator changes alike)
 because its configuration and shared ledger have no tenant binding.
 
@@ -816,9 +815,9 @@ hostnames, so a different name fails closed with `unauthenticated`. With the
 preview off and the environment value unset, the HTTP fallback is unchanged.
 The origin is never added to `ALLOWED_ORIGINS`.
 
-For live publication, opt into the Station-wide **Dynamic HTTPS routes** preview
-(`dynamic-route-publications`, **off by default**) under Settings → Advanced →
-Feature previews. Station reads existing Tailscale Serve mappings separately:
+For live publication, turn on the Station-wide **Dynamic HTTPS routes** setting
+(`dynamicRoutePublications`, **off by default**) under Settings → Advanced →
+Host options. Station reads existing Tailscale Serve mappings separately:
 app/API mappings are connection routes, while the separate consent-listener
 mapping is an approval origin, never an app route. Automatic approval selection
 requires exactly one compatible mapping on the same hostname as an app origin.

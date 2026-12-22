@@ -134,10 +134,11 @@ export class WorkFollowUp {
   constructor(
     private readonly deps: {
       home: string;
-      enabled(): boolean;
       owner(request: Request): boolean;
       inputs(request?: Request, extra?: string): WorkInputs;
       hasTurn(sessionId: string, turnId: string): boolean;
+      /** While true, the scheduler sends no alert or summary. */
+      noticesHeld?(): boolean;
     },
   ) {
     this.file = new JsonFileStore<State>(
@@ -152,13 +153,8 @@ export class WorkFollowUp {
       { onCorruption: 'throw', durableAtomicWrite: true, maxReadBytes: limit },
     );
   }
-  enabled() {
-    return this.deps.enabled();
-  }
   allowed(request: Request) {
-    return (
-      !request.signal.aborted && this.enabled() && this.deps.owner(request)
-    );
+    return !request.signal.aborted && this.deps.owner(request);
   }
   private state() {
     return this.file.read((text) => schema.parse(JSON.parse(text)));
@@ -254,6 +250,23 @@ export class WorkFollowUp {
       }
     });
   }
+  /**
+   * Work map graduated on 2026-12-21. A home that had its preview saved off
+   * turns its alerts and daily summary off once, so graduating does not start
+   * sending notices it was holding back. Returns whether anything changed.
+   */
+  async pauseNoticesForRetiredPreview(): Promise<boolean> {
+    return this.lock((state) => {
+      const { settings } = state;
+      if (!settings.alerts && settings.digestHour === null) return false;
+      state.settings = {
+        revision: settings.revision + 1,
+        digestHour: null,
+        alerts: false,
+      };
+      return true;
+    });
+  }
   /** Run on the Station scheduler. No agent, transcript or forge access. */
   async tick(
     now: number,
@@ -263,7 +276,7 @@ export class WorkFollowUp {
     if (
       signal.aborted ||
       this.running ||
-      !this.enabled() ||
+      this.deps.noticesHeld?.() ||
       (this.lastTick !== undefined && now - this.lastTick < 60_000)
     )
       return;
@@ -307,9 +320,7 @@ export class WorkFollowUp {
       const fresh = alerts.filter((key) => !previous.has(key));
       if (!digest && isDeepStrictEqual(state.alerts, alerts)) return;
       const current = () =>
-        !signal.aborted &&
-        this.enabled() &&
-        this.state().settings.revision === settings.revision;
+        !signal.aborted && this.state().settings.revision === settings.revision;
       if (!current()) return;
       if (fresh.length || digest) {
         const count = digest ? attention.length : fresh.length;
@@ -343,11 +354,7 @@ export class WorkFollowUp {
       }
       if (!current()) return;
       await this.lock((live) => {
-        if (
-          !signal.aborted &&
-          this.enabled() &&
-          live.settings.revision === settings.revision
-        ) {
+        if (!signal.aborted && live.settings.revision === settings.revision) {
           if (!isDeepStrictEqual(live.alerts, alerts)) live.generation++;
           live.alerts = alerts;
           if (digest) live.digest = day;

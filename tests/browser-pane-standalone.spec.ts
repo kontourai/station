@@ -78,7 +78,7 @@ async function installShell(
   await mockChatShell(page);
   await installMockOrchestrationSse(page);
   const reads = new Map<string, unknown>([
-    ['/api/feature-previews', [{ id: 'browser-experience', enabled: true }]],
+    ['/api/feature-previews', []],
     [
       '/api/browser/projects/default/access',
       {
@@ -106,6 +106,8 @@ async function installShell(
       { hasBuilderRun: false },
     ],
     ['/api/me/notifications', []],
+    // Open and Settled inbox graduated: every shell reads the settled state.
+    ['/api/conversations/work-state', { settled: {} }],
   ]);
   await page.route('**/api/**', (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -445,7 +447,7 @@ function checkScrollports(width: number) {
     expect(shell.pageErrors).toEqual([]);
   });
 
-  test(`ordinary flow pages retain outer scrolling at ${width}px`, async ({
+  test(`a long Inbox list keeps wheel scrolling at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 600 });
@@ -480,11 +482,37 @@ function checkScrollports(width: number) {
       },
     );
     await page.goto('/inbox');
+    await page.getByRole('tab', { name: 'Activity', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: 'Updates · 40', exact: true }),
+      page.getByRole('button', {
+        name: 'Layout control notification 1',
+        exact: true,
+      }),
     ).toBeVisible();
     await settleEntrance(page);
-    const scrollport = page.locator('.content-view');
+    // The Inbox lists in its own pane; whichever box scrolls the list (the
+    // page on a phone, the list beside the detail when wide) must take the
+    // wheel with the Browser pane mounted elsewhere.
+    await page
+      .getByRole('button', {
+        name: 'Layout control notification 1',
+        exact: true,
+      })
+      .evaluate((row) => {
+        let node: HTMLElement | null = row.parentElement;
+        while (node) {
+          const overflow = getComputedStyle(node).overflowY;
+          if (
+            (overflow === 'auto' || overflow === 'scroll') &&
+            node.scrollHeight - node.clientHeight > 500
+          ) {
+            node.dataset.e2eScrollport = 'true';
+            return;
+          }
+          node = node.parentElement;
+        }
+      });
+    const scrollport = page.locator('[data-e2e-scrollport="true"]');
     expect(
       await scrollport.evaluate(
         (node) => node.scrollHeight - node.clientHeight,
@@ -496,7 +524,10 @@ function checkScrollports(width: number) {
       .poll(() => scrollport.evaluate((node) => node.scrollTop))
       .toBeGreaterThan(500);
     await expect(
-      page.getByText('Layout control notification 40', { exact: true }),
+      page.getByRole('button', {
+        name: 'Layout control notification 40',
+        exact: true,
+      }),
     ).toBeInViewport({ ratio: 1 });
     expect(shell.pageErrors).toEqual([]);
   });

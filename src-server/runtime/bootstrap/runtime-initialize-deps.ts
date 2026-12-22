@@ -126,16 +126,14 @@ interface RuntimeInitializationContext {
   /** Chat images from the host, the setting station-runtime composes. */
   hostImagesEnabled?: () => boolean;
   promptSuggestionsEnabled?: () => boolean;
-  coordinatorSessionPreview?: FeaturePreviewSelector;
-  /** #6067: default orchestration tools (`station-default-tools`). */
-  stationDefaultToolsPreview?: FeaturePreviewSelector;
+  coordinatorChatSetting?: FeaturePreviewSelector;
+  /** #6067: the Station tools in chats setting (`stationDefaultTools`). */
+  stationDefaultToolsEnabled?: () => boolean;
   stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
-  /** The `opencode-native-engine` Feature Preview selector. */
-  openCodeNativeEnginePreview?: FeaturePreviewSelector;
-  durableAgentPreview?: FeaturePreviewSelector;
+  durableAgentEnabled?: () => boolean;
   credentialProfileRecoveryAdapter?: CredentialProfileRecoveryAdapter;
   usageAggregator?: UsageAggregator;
   /** archive#3245: lifetime analytics' read of the orchestration substrate. */
@@ -243,13 +241,12 @@ export function createRuntimeInitializationDeps(
     orchestrationEventStore: context.orchestrationEventStore,
     hostImagesEnabled: context.hostImagesEnabled,
     promptSuggestionsEnabled: context.promptSuggestionsEnabled,
-    coordinatorSessionPreview: context.coordinatorSessionPreview,
-    stationDefaultToolsPreview: context.stationDefaultToolsPreview,
+    coordinatorChatSetting: context.coordinatorChatSetting,
+    stationDefaultToolsEnabled: context.stationDefaultToolsEnabled,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
     projectCoordinatorEffort: context.projectCoordinatorEffort,
-    openCodeNativeEnginePreview: context.openCodeNativeEnginePreview,
-    durableAgentPreview: context.durableAgentPreview,
+    durableAgentEnabled: context.durableAgentEnabled,
     credentialProfileRecoveryAdapter: context.credentialProfileRecoveryAdapter,
     getReviewedTariffConfiguration: context.getReviewedTariffConfiguration,
     usageAggregator: context.usageAggregator,

@@ -13,7 +13,6 @@ import type { MonitoringEvent } from '../../../monitoring/schema.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { ProviderService } from '../../../services/connections/provider-service.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LocalV1Gateway } from '../../../services/inference/local-v1-gateway.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -137,12 +136,8 @@ async function setup({ stall = false, refuse = false } = {}) {
   });
   const gateway = new LocalV1Gateway(service, config, monitor);
   const logger = createLogger({ name: 'local-v1-fixture' });
-  const previews = new FeaturePreviewRegistry(home, logger);
-  const preview = previews.bind({
-    id: 'local-v1-gateway',
-    label: 'Local API gateway',
-    description: 'Fixture',
-  });
+  // The `localV1Gateway` setting, read per request.
+  const setting = { localV1Gateway: false };
   const app = new Hono();
   configureRuntimeHttp({
     app: app as Parameters<typeof configureRuntimeHttp>[0]['app'],
@@ -157,12 +152,15 @@ async function setup({ stall = false, refuse = false } = {}) {
       resolveCredentialAuthority: () => 'device-credential',
     },
   });
-  const routes = createLocalV1GatewayRoutes(preview, gateway);
+  const routes = createLocalV1GatewayRoutes(
+    () => setting.localV1Gateway,
+    gateway,
+  );
   app.route('/v1', routes);
   return {
     app,
     routes,
-    previews,
+    setting,
     observed,
     forwarded,
     upstreamDisconnected: () => upstreamDisconnected,
@@ -207,8 +205,8 @@ function completion(
   );
 }
 
-test('ordinary HTTP admission enforces credentials, inference scope, direct loopback and live preview selection', async () => {
-  const { app, previews, forwarded } = await setup();
+test('ordinary HTTP admission enforces credentials, inference scope, direct loopback and the live setting', async () => {
+  const { app, setting, forwarded } = await setup();
   expect((await models(app)).status).toBe(401);
   expect((await models(app, 'read-only')).status).toBe(403);
   const denied = await models(app, credential, '192.0.2.1');
@@ -223,12 +221,12 @@ test('ordinary HTTP admission enforces credentials, inference scope, direct loop
   ]) {
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'local-v1-gateway',
+      code: 'setting_disabled',
+      setting: 'localV1Gateway',
     });
   }
   expect(forwarded).toEqual([]);
-  await previews.setEnabled('local-v1-gateway', true);
+  setting.localV1Gateway = true;
   const response = await models(app, credential);
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({
@@ -247,8 +245,8 @@ test('ordinary HTTP admission enforces credentials, inference scope, direct loop
 });
 
 test('Anthropic requests with both credential transports are refused before generation', async () => {
-  const { app, previews, forwarded } = await setup();
-  await previews.setEnabled('local-v1-gateway', true);
+  const { app, setting, forwarded } = await setup();
+  setting.localV1Gateway = true;
   const ambiguous = await completion(app, 'anthropic', defaultInput, {
     authorization: `Bearer ${credential}`,
   });
@@ -260,8 +258,8 @@ test('Anthropic requests with both credential transports are refused before gene
 });
 
 test('the gateway rejects a pre-admitted operator session even on direct loopback', async () => {
-  const { routes, previews, forwarded } = await setup();
-  await previews.setEnabled('local-v1-gateway', true);
+  const { routes, setting, forwarded } = await setup();
+  setting.localV1Gateway = true;
   const request = new Request('http://127.0.0.1/chat/completions', {
     method: 'POST',
     headers: { host: '127.0.0.1', 'content-type': 'application/json' },
@@ -290,8 +288,8 @@ test('the gateway rejects a pre-admitted operator session even on direct loopbac
 });
 
 test('four live OpenAI streams fill the shared gateway capacity for Anthropic', async () => {
-  const { app, previews, forwarded } = await setup({ stall: true });
-  await previews.setEnabled('local-v1-gateway', true);
+  const { app, setting, forwarded } = await setup({ stall: true });
+  setting.localV1Gateway = true;
   const input = { ...defaultInput, stream: true };
   const live = await Promise.all(
     Array.from({ length: 4 }, () => completion(app, 'openai', input)),
@@ -315,8 +313,8 @@ test('four live OpenAI streams fill the shared gateway capacity for Anthropic', 
 test.each(['openai', 'anthropic'] as const)(
   '%s clients receive buffered and streamed output from one configured provider',
   async (protocol) => {
-    const { app, previews, forwarded, observed } = await setup();
-    await previews.setEnabled('local-v1-gateway', true);
+    const { app, setting, forwarded, observed } = await setup();
+    setting.localV1Gateway = true;
     const buffered = await completion(app, protocol, defaultInput);
     expect(buffered.status).toBe(200);
     expect(await buffered.json()).toMatchObject(
@@ -372,10 +370,10 @@ test.each(['openai', 'anthropic'] as const)(
 test.each(['openai', 'anthropic'] as const)(
   '%s stream cancellation closes the upstream without recording a completion',
   async (protocol) => {
-    const { app, previews, observed, upstreamDisconnected } = await setup({
+    const { app, setting, observed, upstreamDisconnected } = await setup({
       stall: true,
     });
-    await previews.setEnabled('local-v1-gateway', true);
+    setting.localV1Gateway = true;
     const response = await completion(app, protocol, {
       ...defaultInput,
       stream: true,
@@ -398,8 +396,8 @@ test.each(['openai', 'anthropic'] as const)(
 );
 
 test('upstream failure returns a fixed wire error without provider detail', async () => {
-  const { app, previews, observed, forwarded } = await setup({ refuse: true });
-  await previews.setEnabled('local-v1-gateway', true);
+  const { app, setting, observed, forwarded } = await setup({ refuse: true });
+  setting.localV1Gateway = true;
   const response = await completion(app, 'anthropic', defaultInput);
   expect(response.status).toBe(502);
   expect(await response.json()).toEqual({

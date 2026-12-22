@@ -107,12 +107,9 @@ Omit `defaultEnabled` (the registry defaults to off), or set it to `false`.
 Do not make binding conditional on the enabled choice: the operator must be
 able to discover an offered preview before enabling it.
 
-Built-in UI-only previews such as `task-collaboration` are registered as UI
-consumers in the registry and read through `useSurfaceVisibilityFlags`. That
-preview shows members in the Task workspace and adds an audience review before
-sharing a private Task. The host rechecks a submitted review before publishing.
-Room admission and server routes retain their independent authority checks.
-Toggling the preview leaves membership and existing Task shares unchanged.
+Built-in UI-only previews are registered as UI
+consumers in the registry and read through `useSurfaceVisibilityFlags`. Server
+routes keep their own authority checks whatever the choice.
 
 ```ts
 const preview = featurePreviews.bind({
@@ -140,12 +137,13 @@ serialized definition, so property order also matters. Reuse the one selector
 instead of duplicating definitions. Do not rename an ID to change its label:
 the ID owns the persisted operator choice.
 
-The existing composition example is
-[`bindFleetConsumerProbesPreview` and `fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts).
-Its disabled branch skips optional probe work and continues ordinary routing.
+[`fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts) shows
+the consuming shape: fleet probes were a composition-bound preview until
+2026-12-21, when they became the `fleetConsumerProbes` setting. Its off branch
+skips optional probe work and continues ordinary routing.
 
-A preview with no server branch, whose only consumer is the UI
-(`send-and-start-another`), is offered by the
+A preview with no server branch, whose only consumer is the UI, is offered
+by the
 [registry's](../../src-server/services/feature-previews/feature-preview-registry.ts)
 own constructor through `rememberConsumer`, not a composition bind. The UI reads
 its choice from the catalog at each entry point; any server operation it uses
@@ -211,13 +209,12 @@ work omitted. Document and test that fallback explicitly. A direct request
 for the preview-only capability receives a refusal rather than empty success.
 
 For example, [Shared Task presence](../reference/api.md#shared-task-presence)
-adds optional hints to an existing history stream. Guests choose whether
-to show a label and, separately, whether to share typing while replying.
-Clients without typing support still receive the original roster. With the
-preview off, ordinary Brief and Chat updates continue without a roster,
-typing indicator or renewal timer.
-A direct GET or POST to the presence route returns the disabled response.
-The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+adds optional hints to an existing history stream. Before it graduated on
+2026-12-21, ordinary Brief and Chat updates continued without a roster,
+typing indicator or renewal timer while its preview was off, and a direct
+GET or POST to the presence route returned the disabled response. Where
+presence is not served, the route still refuses and the history stream is
+unchanged. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
 check both paths and the removal of a queued hint after access changes.
 
 ### Disabled HTTP refusal
@@ -362,8 +359,22 @@ setting once at startup and mark the old entry with `migratedTo: <setting>`,
 so clearing the setting later does not restore the old choice. Keep the
 entry's `enabled` value for older builds that read the same home.
 [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)
-does this for Server log approvals in chat, which became **Log requests in
-chat** on December 18, 2026.
+owns this: add the preview, its setting and any previews it absorbs to
+`RETIRED_PREVIEW_SETTINGS`, and the one startup lift carries a saved "on"
+into the unset key (a saved "off" for a default-on setting). It never
+replaces an operator's own value, and an entry that fails is logged while the
+rest run. Consumers read the setting through `booleanSettingSwitch`, whose
+generation advances with each change, and a route answers its
+`settingDisabledRefusal` while it is off. **Log requests in chat** was the
+first such setting, on December 18, 2026; the December 21 retirement added
+the rest.
+
+A graduation must not quietly turn back on background work or data sharing
+that a saved "off" was holding back. Settle that choice once with
+`settleRetiredPreviewChoice` before the work can start: Wi-Fi connections,
+Installation analytics, Provider failover, Orbit routines, automatic Context
+compaction and Plugin updates do, and Private memory carries a saved "off"
+into `privateMemoryBrief`.
 
 ## Promote or remove
 

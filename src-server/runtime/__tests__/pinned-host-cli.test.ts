@@ -97,12 +97,18 @@ afterEach(async () => {
 });
 
 async function startStation(
-  options: { homeDir?: string; preview?: boolean; localGrant?: boolean } = {},
+  options: {
+    homeDir?: string;
+    privateConnection?: boolean;
+    localGrant?: boolean;
+  } = {},
 ) {
   const probes: Request[] = [];
   const station = await startPinnedHostStation({
     homeDir: options.homeDir ?? makeTempDir('station-pinned-cli-home-'),
-    ...(options.preview === undefined ? {} : { preview: options.preview }),
+    ...(options.privateConnection === undefined
+      ? {}
+      : { privateConnection: options.privateConnection }),
     ...(options.localGrant ? { localGrant: true } : {}),
     onProbe: (request) => void probes.push(request),
   });
@@ -416,8 +422,8 @@ describe('#6019 something else on the port the home names (S5 for the CLI)', () 
     saveLocalStation(station);
     const apiBase = configureCli();
     expect((await probe(apiBase)).body?.mintKind).toBe('cli-host');
-    // The preview turned off: the plain listener stays, the pinned one goes.
-    await station.setPreview(false);
+    // The private connection turned off: the plain listener stays, the pinned one goes.
+    await station.setPrivateConnection(false);
     expect(existsSync(hostTlsEndpointPath(station.homeDir))).toBe(false);
 
     expect(await failure(() => probe(configureCli()))).toMatch(/^unreachable/);
@@ -441,9 +447,12 @@ describe('#6019 something else on the port the home names (S5 for the CLI)', () 
   });
 });
 
-describe('#6019 with the preview off, the CLI is unchanged', () => {
+describe('#6019 with the private connection off, the CLI is unchanged', () => {
   test('it self-authorizes through the local-grant exchange over the plain listener', async () => {
-    const station = await startStation({ preview: false, localGrant: true });
+    const station = await startStation({
+      privateConnection: false,
+      localGrant: true,
+    });
     saveLocalStation(station);
 
     const apiBase = configureCli();
@@ -463,12 +472,15 @@ describe('#6019 with the preview off, the CLI is unchanged', () => {
   });
 
   test('a home that gains its identity after the CLI chose the plain path still sends the credential only pinned', async () => {
-    const station = await startStation({ preview: false, localGrant: true });
+    const station = await startStation({
+      privateConnection: false,
+      localGrant: true,
+    });
     saveLocalStation(station);
     // The choice is made with no identity key in the home.
     const apiBase = configureCli();
-    // The Station turns the preview on before the first request.
-    await station.setPreview(true);
+    // The Station turns the private connection on before the first request.
+    await station.setPrivateConnection(true);
     expect(
       existsSync(join(station.homeDir, 'security', 'host-identity.crt')),
     ).toBe(true);
@@ -483,7 +495,10 @@ describe('#6019 with the preview off, the CLI is unchanged', () => {
   });
 
   test('station open --print mints its link with the local-grant secret', async () => {
-    const station = await startStation({ preview: false, localGrant: true });
+    const station = await startStation({
+      privateConnection: false,
+      localGrant: true,
+    });
     const lines = await openPrint(station);
     expect(lines[1]).toMatch(/#station-ui-bootstrap=[A-Za-z0-9_-]{43}$/);
     expect(station.audit).toEqual([]);
@@ -572,17 +587,17 @@ describe('#6019 station open against a pinned host', () => {
     expect(requests).toEqual([]);
   });
 
-  test('a disabled preview gives signed-out recovery steps and reopens only on the same pin', async () => {
+  test('a private connection turned off gives signed-out recovery steps and reopens only on the same pin', async () => {
     const station = await startStation({ localGrant: true });
     const { pin } = resolvePinnedHost(station.homeDir);
-    await station.setPreview(false);
+    await station.setPrivateConnection(false);
     await expect(openPrint(station)).rejects.toThrow(
-      /unreachable.*config\/feature-previews\.json.*pinned-local-host.*true/s,
+      /unreachable.*config\/app\.json.*"pinnedLocalHost": true/s,
     );
     expect(station.audit).toEqual([]);
     expect(station.issued).toEqual([]);
 
-    await station.setPreview(true);
+    await station.setPrivateConnection(true);
     expect(resolvePinnedHost(station.homeDir).pin).toBe(pin);
     const lines = await openPrint(station);
     const token = new URL(lines[1]!).hash.split('=')[1];

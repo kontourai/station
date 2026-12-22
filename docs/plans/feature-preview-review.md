@@ -2,8 +2,169 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria. A build can offer fewer previews. Device experiments and
+promotion criteria; the December 21 retirement below removed all but one. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
+
+## December 21 retirement
+
+On December 21, 2026 the owner retired every Feature Preview but **Chat
+workspace**. Seven lanes removed 128 switches, their lifecycle records and
+their settings rows. Previews whose behavior can spend credits, share data,
+widen access or start work by itself became Station settings, off by default
+and carried over once from a saved "on". The rest graduated into ordinary
+behavior. Clients released before the retirement still find each graduated
+id listed as on, as a read-only `graduated` catalog entry where its host
+serves it. Where graduating would quietly turn back on background work or
+data sharing that a saved "off" held back, startup keeps it off once
+([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
+
+`chat-workspace` is the only preview still offered, by the owner's decision.
+
+New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
+`projectSchedules`, `githubAutomationObservations`, `githubAutomationTasks`,
+`isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
+`pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
+`stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
+`peerDelegationRecovery`, `fleetConsumerProbes`, `dynamicRoutePublications`,
+`localV1Gateway`, `memberPasskeys`, `pluginToolGateway`, `storageSizeSamples`
+(all off by default) and `privateMemoryBrief` (on by default). See
+[the settings reference](../reference/config.md) and
+[Settings that replaced Feature previews](../user/settings.md#settings-that-replaced-feature-previews).
+
+The sections below record the reviews before this decision; their "stays in
+preview" outcomes are superseded.
+
+| Preview | Name | Area | Outcome |
+| --- | --- | --- | --- |
+| `adaptive-skill-questions` | Adaptive skill questions | Chat | Graduated. |
+| `appearance-studio` | Appearance studio | Chat | Graduated. |
+| `apps-library` | Apps library | Chat | Graduated. |
+| `attention-snooze` | Attention snooze | Chat | Graduated. |
+| `automation-steps` | Automation steps | Projects | Folded into `githubAutomationTasks`. A saved "off" holds that setting off. |
+| `autopilot-mode` | Autopilot mode | Engines | Graduated. |
+| `browser-artifacts` | Browser artifacts | Chat | Graduated. |
+| `browser-experience` | Browser experience | Chat | Graduated. |
+| `citations` | Citations | December additions | Graduated. |
+| `cli-session-groups` | Session groups | Engines | Graduated. |
+| `codex-bound-browser-device-tools` | Codex browser and device tools | Engines | Setting `codexBoundTools`, off by default. A saved "on" carries over. |
+| `codex-tool-families` | Codex tool families | Engines | Graduated. |
+| `connected-app-data` | Connected app data | December additions | Graduated. |
+| `context-cache-inspector` | Context and cache inspector | Chat | Graduated. |
+| `context-compaction` | Context compaction | Chat | Graduated. A home without a saved "on" turns saved automatic compaction off once. |
+| `context-tool-folding` | Tool folding | Chat | Graduated. |
+| `continue-in-project` | Save to Project | Projects | Graduated. |
+| `continue-unattended-after-restart` | Continue unattended work after restart | Projects | Setting `continueUnattendedAfterRestart`, off by default. A saved "on" carries over. |
+| `conversation-mcp` | Station in other apps | Chat | Graduated. |
+| `conversation-resolution` | Open and Settled inbox | Chat | Graduated. |
+| `conversation-retention` | Conversation database retention | Chat | Setting `conversationRetention`, off by default. A saved "on" carries over. |
+| `coordinator-session` | Coordinator chat | Projects | Setting `coordinatorChat`, off by default. A saved "on" carries over. |
+| `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Engines | Graduated. |
+| `delegation-grants` | Delegation grants | Engines | Graduated. |
+| `desktop-nearby` | Desktop nearby discovery | Chat | Setting `desktopNearbyDiscovery`, off by default. A saved "on" carries over. |
+| `device-access-chat-approval` | Device access requests in chat | Chat | Graduated. |
+| `device-developer-loop` | Device developer loop | Chat | Graduated. |
+| `device-lab` | Device lab | Chat | Graduated. |
+| `draft-references` | Draft references | Chat | Graduated. |
+| `durable-station-agent` | Crash-durable Station Agent | Engines | Setting `durableStationAgent`, off by default. A saved "on" carries over. |
+| `dynamic-route-publications` | Dynamic HTTPS routes | Engines | Setting `dynamicRoutePublications`, off by default. A saved "on" carries over. |
+| `engine-launch-settings` | Engine program and environment | Engines | Graduated. |
+| `fleet-consumer-probes` | Fleet consumer probes | Engines | Setting `fleetConsumerProbes`, off by default. A saved "on" carries over. |
+| `github-automation-actions` | GitHub automation Tasks | Projects | Setting `githubAutomationTasks`, off by default. A saved "on" carries over. |
+| `github-automation-new-items` | GitHub new issue and pull request triggers | Projects | Folded into `githubAutomationObservations`. A saved "off" holds that setting off. |
+| `github-automation-observations` | GitHub automation observations | Projects | Setting `githubAutomationObservations`, off by default. A saved "on" carries over. |
+| `github-issue-import` | GitHub issue import | Projects | Graduated. |
+| `github-task-updates` | GitHub Task updates | December additions | Graduated. |
+| `global-find` | Global find | Chat | Graduated. |
+| `hidden-warnings` | Hide warnings until they change | Chat | Graduated. |
+| `host-reachability` | Reachable from Connect a device | Engines | Graduated. |
+| `html-reply-choices` | Visual reply actions | Chat | Graduated. |
+| `inline-browser-activity` | Inline browser activity | Chat | Graduated. |
+| `installation-analytics` | Installation analytics | Engines | Graduated. A saved "off" stops that enrollment's sharing once. |
+| `integration-content-trust` | Content trust settings | December additions | Graduated. |
+| `isolated-github-repairs` | Isolated GitHub repairs | Projects | Setting `isolatedGitHubRepairs`, off by default. A saved "on" carries over. |
+| `kept-worktree-sizes` | Kept worktree sizes | Projects | Graduated. |
+| `lan-listener` | Wi-Fi connections | Engines | Graduated into `lanListenerEnabled`. A home without a saved "on" turns the listener setting off once. |
+| `learning-lifecycle-review` | Learning lifecycle review | Engines | Graduated. |
+| `linked-conversation-history` | Linked conversation history | December additions | Graduated. |
+| `linux-tray-actions` | Linux tray actions | Chat | Graduated. |
+| `local-speech` | Local speech | Chat | Graduated. |
+| `local-v1-gateway` | Local API gateway | Engines | Graduated. |
+| `lsp-code-intelligence` | LSP code intelligence | Engines | Graduated. |
+| `member-passkeys` | Member passkeys | Engines | Setting `memberPasskeys`, off by default. A saved "on" carries over. |
+| `milestone-feed` | Milestone feed | Projects | Graduated. |
+| `native-attention-badge` | iPhone attention badge | Chat | Graduated. |
+| `native-project-browser` | Native Project browser | Chat | Graduated. |
+| `navigation-history` | Back and Forward | Chat | Graduated. |
+| `open-factory-benchmark-runs` | Open Factory benchmark runs | December additions | Graduated. |
+| `open-factory-benchmarks` | Open Factory benchmarks | December additions | Graduated. |
+| `open-factory-inspection` | Open Factory inspection | December additions | Graduated. |
+| `open-factory-runs` | Open Factory runs | December additions | Graduated. |
+| `opencode-native-engine` | OpenCode native engine | Engines | Graduated. |
+| `ops-cockpit` | Ops Cockpit | Projects | Graduated. |
+| `owner-task-connections` | Local task connections | December additions | Graduated. |
+| `pane-apps` | Plugin apps | Chat | Graduated. |
+| `parallel-worktree` | Parallel worktree changes | Projects | Graduated. |
+| `peer-delegation-recovery` | Remote delegation recovery | Engines | Setting `peerDelegationRecovery`, off by default. A saved "on" carries over. |
+| `permissions-preview` | Preview approval modes | Engines | Graduated. |
+| `pinned-local-host` | Private connection for the Station app | December additions | Setting `pinnedLocalHost`, off by default. A saved "on" carries over. |
+| `plugin-agent-engine-choice` | Plugin Agent engine choice | Engines | Graduated. |
+| `plugin-operational-contributions` | Plugin operational contributions | Engines | Graduated. |
+| `plugin-recovery-inventory` | Plugin recovery inventory | Engines | Graduated. |
+| `plugin-tool-gateway` | Plugin tools for external engines | Engines | Setting `pluginToolGateway`, off by default. A saved "on" carries over. |
+| `plugin-updates` | Plugin updates | December additions | Graduated. A saved "off" pins each followed app once. |
+| `private-memory` | Private memory | Engines | Graduated. New `privateMemoryBrief` (on by default) carries a saved "off". |
+| `project-coordination` | Project memory, models and usage | Projects | Graduated. |
+| `project-pause-archive` | Pause Projects | Projects | Graduated. |
+| `project-room-coordinator` | Coordinator in #general | Projects | Graduated. |
+| `project-schedules` | Project schedules | Projects | Setting `projectSchedules`, off by default. A saved "on" carries over. |
+| `project-sharing-setting` | Project sharing setting | Projects | Graduated. |
+| `project-supervision` | Project supervision | Projects | Folded into `coordinatorChat`. A saved "off" holds that setting off. |
+| `prompt-links` | Prompt links | Chat | Graduated. |
+| `provider-failover` | Provider failover | Engines | Graduated. A home without a saved "on" clears saved fallbacks once. |
+| `pull-request-agent-feedback` | Pull request agent feedback | Projects | Setting `pullRequestAgentFeedback`, off by default. A saved "on" carries over. |
+| `pull-request-head-review` | Pull request head review | Projects | Folded into `pullRequestAgentFeedback`. A saved "off" holds that setting off. |
+| `pull-request-references` | Pull request references | December additions | Graduated. |
+| `pull-request-workspace` | Pull request workspace | Projects | Graduated. |
+| `remote-task-engines` | Remote task engines | Engines | Graduated. |
+| `repository-auth-details` | Repository sign-in details | Projects | Graduated. |
+| `reviewed-usage-tariffs` | Reviewed tariff sources | Engines | Graduated. |
+| `scoped-recall` | Scoped recall | Engines | Graduated. |
+| `security-posture` | Security posture and audit | Engines | Graduated. |
+| `send-and-start-another` | Send and start another | Chat | Graduated. |
+| `session-cli-reads` | Session reads from the station CLI | Engines | Graduated. |
+| `session-goals` | Session goals | Engines | Graduated. |
+| `settle-when-done` | Settle when merged | Projects | Folded into `pullRequestAgentFeedback`. A saved "off" holds that setting off. |
+| `setup-bundles` | Portable setup bundles | Engines | Graduated. |
+| `several-model-start` | Start on several models | Projects | Graduated. |
+| `shared-task-agents` | Shared Task agents | Projects | Graduated. |
+| `shared-task-presence` | Shared Task presence | December additions | Graduated. |
+| `staged-agent-changes` | Stage chat Agent changes | Projects | Graduated. |
+| `stale-project-checkout` | Stale checkout warning | Projects | Graduated. |
+| `standing-agents` | Orbit | Projects | Graduated. A saved "off" pauses each enabled routine once. |
+| `start-workspace-choice` | Chat workspace choice | Projects | Graduated. |
+| `station-default-tools` | Station tools in chats | Chat | Setting `stationDefaultTools`, off by default. A saved "on" carries over. |
+| `station-fleet-dashboard` | Station Fleet | Engines | Graduated. |
+| `station-voice` | Station Voice | Chat | Graduated. |
+| `storage-report` | Database storage report | Engines | Setting `storageSizeSamples`, off by default. A saved "on" carries over. |
+| `task-answer-handoff` | Task answer handoff | Projects | Graduated. |
+| `task-capabilities` | Task capabilities | Projects | Graduated. |
+| `task-collaboration` | Task collaboration | Projects | Graduated. |
+| `task-inbox-actions` | Task Inbox actions | Projects | Graduated. |
+| `task-resume` | Resume ended Tasks | Projects | Graduated. |
+| `task-review` | Task review | Projects | Graduated. |
+| `task-tracker-follow-ups` | Task tracker follow-ups | Projects | Setting `taskTrackerFollowUps`, off by default. A saved "on" carries over. |
+| `tracker-issues` | Jira and Linear | December additions | Graduated. |
+| `usage-by-agent` | Usage by agent | Engines | Graduated. |
+| `usage-status-capsule` | Usage status in the header | Engines | Graduated. |
+| `usage-views` | Usage views | Engines | Graduated. |
+| `visual-assistance` | Visual assistance | Chat | Graduated. |
+| `walkthroughs` | Walkthroughs | Chat | Graduated. |
+| `work-follow-up` | Work map | Projects | Graduated. A saved "off" turns its alerts and daily summary off once. |
+| `notification-inbox` | Notification inbox | Chat | Graduated. |
+| `paired-station-chats` | Paired Station chats | Chat | Graduated. |
+| `settings-overview` | Settings overview | Chat | Graduated. |
+| `side-chats` | Side chats | Chat | Graduated. |
+
 
 ## January 8 decisions after #6601
 
@@ -158,7 +319,7 @@ and “off, the preview refuses with its typed answer and waits for nothing” i
 
 ## Stale checkout warning
 
-The [next review](../../config/feature-previews/stale-project-checkout.json)
+The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/stale-project-checkout.json)
 moves from January 15 to January 29. Allow 30 days without a further fix after
 the reader starts reporting the commit behind an annotated tag and matching
 `FETCH_HEAD` against that same commit. Recheck the warning on a live Station
@@ -210,7 +371,7 @@ The December 17 review found that the Station Control `storage_report` tool
 had never answered an agent. The authority guard refused every current
 operator caller with 403 in both states. A scan already running when the
 preview was turned off also still saved its sample. Both are fixed in this
-change. The [next review](../../config/feature-previews/storage-report.json)
+change. The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/storage-report.json)
 moves from January 13 to January 29 so the 30-day window can pass first.
 
 On an isolated Station the preview saved nothing while off, including after a
@@ -229,7 +390,7 @@ Browser Task recording still let capture run and FFmpeg encode the clip.
 Only publication then refused it, with a generic `recording-unavailable`.
 Every Browser and Device source now stops at its next frame, before encoding,
 removes its staging and refuses with `feature_preview_disabled`. The
-[next review](../../config/feature-previews/walkthroughs.json) moves from
+[next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/walkthroughs.json) moves from
 January 8 to January 22 so the 30-day window can pass first.
 
 The [capture tests](../../src-server/routes/__tests__/browser-agent-capture.test.ts)
@@ -251,7 +412,7 @@ links and linked pull request tabs are not gated.
 The December 17 review found that with agent feedback off the new design
 still offered a **Head review** tab that could only say it was unavailable.
 The tab now appears only when agent feedback and its head review are on. The
-[next review](../../config/feature-previews/pull-request-workspace.json)
+[next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/pull-request-workspace.json)
 moves from January 10 to January 22. #6422 reworked check navigation on
 December 14, and this fix restarts the window, so January 16 is the earliest
 qualification date.
@@ -318,7 +479,7 @@ approval origin while the preview was off, and that Reset Station settings
 failed whenever one was saved. The origin then took effect again when the
 preview was turned back on. Clearing now needs only the operator, in either
 state, and restores the legacy startup origin. Saving a new origin still needs
-the preview. The [next review](../../config/feature-previews/dynamic-route-publications.json)
+the preview. The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/dynamic-route-publications.json)
 moves from January 10 to January 22.
 
 The [config route tests](../../src-server/routes/system/__tests__/config.routes.test.ts)
@@ -384,7 +545,7 @@ The December 17 review found that turning the preview off did not stop a
 resume already waiting for the Task's worktree custody and the store lock: the
 write still moved the Task to ready. The service now rechecks the preview
 under the lock, before authority, any write or any retry, and refuses with
-`task_resume_unavailable`. The [next review](../../config/feature-previews/task-resume.json)
+`task_resume_unavailable`. The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/task-resume.json)
 moves from January 12 to January 22.
 
 Main already covered the 14-day boundary, canceled Tasks, an eligible Task
@@ -443,7 +604,7 @@ until it reopens, and keeps its zoom until the next viewport change. The
 registry test records this as intended. The last fix on the gated path was the
 Float control on phones in #6573 on December 17, 2026, so the earliest
 qualification date is January 16, 2027, a day after the
-[review](../../config/feature-previews/browser-experience.json) on January 15.
+[review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/browser-experience.json) on January 15.
 Still owed: a live off, on and off comparison covering keyboard, touch,
 permission loss and tab recovery with recording off.
 
@@ -467,7 +628,7 @@ offers Station compact only with the preview on. A summary boundary that was
 already reserved still applies at the next cold start after the preview is
 turned off.
 
-The [next review](../../config/feature-previews/context-compaction.json)
+The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/context-compaction.json)
 moves from January 15 to January 18. Generation spends model credits, so
 graduating it needs an owner decision on consent. Still owed: a live
 comparison with the actual token cost and unknown capacity, and a check that a
@@ -491,7 +652,7 @@ once per decision and awaits nothing before its write.
 
 Snooze sync landed on December 13 and Task request review on December 15, so
 the feature is still changing. The
-[next review](../../config/feature-previews/conversation-resolution.json)
+[next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/conversation-resolution.json)
 moves from January 15 to January 18. Still owed: two devices, Task auto-close,
 reopening, and off and on state preservation on a real Station.
 
@@ -507,7 +668,7 @@ already covered waiting for opt-in and a process killed before the hot commit.
 A new test turns the preview on, off and on again. Nothing moves while it is
 off, the archived conversation stays readable throughout, and moves resume
 once it is back on. No test covers the compaction kill when the preview turns
-off. The [January 13 review](../../config/feature-previews/conversation-retention.json)
+off. The [January 13 review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/conversation-retention.json)
 stands. Still owed: measured disk use and a decision on whether this becomes a
 setting.
 
@@ -527,7 +688,7 @@ the retirement succeed, so the test exercises that check.
 
 Lesson publication and handoffs changed through December 17. The last fix was
 copy in #4890 on November 16. The
-[January 15 review](../../config/feature-previews/learning-lifecycle-review.json)
+[January 15 review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/learning-lifecycle-review.json)
 stands. Approval changes future Task guidance, so graduation needs an owner
 decision. Still owed: a live approval, publication, retirement and rollback
 across a fresh Task, and a check on Windows, where the preview stays off.
@@ -548,7 +709,7 @@ loading reviewed rates and falls back to the default capture when it is off.
 No test covers that fallback yet.
 
 Nothing had been fixed since the preview landed on October 31. The
-[next review](../../config/feature-previews/reviewed-usage-tariffs.json) moves
+[next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/reviewed-usage-tariffs.json) moves
 from January 15 to January 18. Still owed: a live off, on and off comparison
 of review and capture, frozen historical snapshots, and an owner decision on
 whether this becomes an operator setting.
@@ -584,7 +745,7 @@ the draft without granting again. Each grant is now tied to the preview choice
 it was given under. Publication refuses a grant from an earlier choice, and
 every tick revokes an unused grant the current choice no longer covers. The
 run goes back to review. A running repair already stopped within a second of
-the switch going off. The [next review](../../config/feature-previews/isolated-github-repairs.json)
+the switch going off. The [next review](https://github.com/kontourai/station/blob/004eefedc7dab1a8afc5eb0883c1c86a7e7b2340/config/feature-previews/isolated-github-repairs.json)
 moves from January 15 to January 18.
 
 The [controller tests](../../src-server/services/automation/__tests__/repair-controller.test.ts)

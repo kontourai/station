@@ -30,7 +30,7 @@
 The [runtime owner](../../../src-server/runtime/agents/durable-agent-owner.ts)
 consumes `@kontourai/agent-runtime` through its root contract and explicit `/internal` host integration entry. Its retained SQLite connection uses shared immutable native text, compressed frame blocks, overwritten partial tails, indexed headers and per-turn change cursors. Completed output owns its checked partial prefix; admission and settlement schedule idle reclamation through protected typed reference counts and indexed expiry/garbage queues. Retention pauses while any turn is running; SQLite FULL commits remain synchronous. Terminal replay expires after seven days, leaving a compact refusing identity tombstone and synthesized expiry frames. Uncertain nonterminal turns retain evidence. Model prefixes flush at 16 ms, 64 KiB or 1024 parts; foreground projection transactions flush at 16 ms, 64 KiB or 1024 frames. Each frame keeps its identity. Owner checks and dispatch grants remain transactional. It is bound during
 [runtime initialization](../../../src-server/runtime/bootstrap/runtime-initialize.ts)
-behind the off-by-default **Crash-durable Station Agent** preview. The private
+behind the off-by-default **Crash-durable Station Agent** setting (`durableStationAgent`). The private
 SQLite journal owns the conversation fence, tool/model receipts, approval
 revision and deadline, cancellation request, terminal timestamp and transport
 frames. Station retains current Session authorization and native output authority. The frame ceiling is 1,048,576 per turn, above the default 200-step/400-chunk workload. New turns keep provider chunk boundaries; recovery retains the layout recorded by the original turn. Capacity reserves error/terminal positions and yields a typed output-limit message with blocked turn state. Prompt additions for post-tool steers are captured before dispatch and replay without a fresh inbox claim.
@@ -122,7 +122,7 @@ are distinct. A Goal's completion never completes a Task or passes a gate.
 **Ownership and authority.** The [module](../../../src-server/services/orchestration/session-goal-module.ts)
 uses the exact current live adapter from Orchestration, refusing replaced and
 read-only attached adapters. The [route](../../../src-server/routes/orchestration/session-goals.ts)
-is behind the default-off Session goals preview. Reads use Session-read
+serves every Station. Reads use Session-read
 authority; writes require a person and Session mutation authority. Both recheck
 authority and adapter identity after provider I/O. SDK hooks partition data by
 Station, authority and Session; Chat settings consumes the same capability.
@@ -783,8 +783,8 @@ the cursor moves past it. Matching on the slug is not done, because a slug can
 be reused.
 
 **Archived events.** The read covers the events in the live table.
-`ConversationRetention` (behind the `conversation-retention` Feature Preview)
-moves a conversation's events to the archive only
+`ConversationRetention` (behind the default-off `conversationRetention`
+setting, which replaced the `conversation-retention` Feature Preview) moves a conversation's events to the archive only
 after every Session of the conversation has been idle for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, default 30, least 1:
 [`oldEnough`](../../../src-server/services/orchestration/conversation-retention.ts)).
@@ -795,18 +795,17 @@ an archived range.
 
 **Admission.** The [route](../../../src-server/routes/orchestration/milestone-feed.ts)
 decides first and synchronously, before it reads the query or looks up the
-Project: the preview is on, the request is a person's own, it resolves (once,
+Project: the request is a person's own, it resolves (once,
 through the resolver every orchestration route uses) to the operator, and it
 has the owner's standing as the pairing records stand
 ([standing](../../../src-server/routes/orchestration/milestone-feed-authority.ts)).
 Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
 every response the handler produces is `no-store`. Nothing the route decides
-outlives the request, so a revoked device, a turned-off preview or a lost
+outlives the request, so a revoked device or a lost
 standing ends a follower at its next read. A hosted Station does not mount the
 route (one function, `servesMilestoneFeed`, decides it for the runtime
 composition and for the tests, from the host's tenant registry and whether
-hosted tenant execution is required); with the preview off the handler passes the request on and Station
-answers as for any unknown path under the prefix.
+hosted tenant execution is required).
 
 Evidence: the
 [read tests](../../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
@@ -818,7 +817,7 @@ attached Session, a deleted tail, an archived range, a restart and the query
 plans; the
 [route tests](../../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
 drive admission (with the real principal resolver and the real standing
-check), the headers of the handler's responses, the preview-off answer
+check), the headers of the handler's responses, the hosted answer
 against an unknown path, and the SDK over HTTP; the
 [mounted matrix](../../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
 drives the operator and the CLI over real session records and the bound
@@ -881,12 +880,15 @@ wakes are blocked (#4051: last turn ended, boundary still held) and whether
 the live Session still lacks the Station tools.
 The turn replays the person's dispatch actor and an internal client origin.
 
-The default-off `coordinator-session` Feature Preview gates all of this, read
-at each branch. While it is off, the routes refuse (DELETE excepted), nothing is
-recorded or sent, waiting items are dropped, and the designated chat gets no
-coordinator tools or credentials; designations are kept. `station-runtime.ts`
-binds it and hands it to the routes, the wake, Station Control caller records
-and Project supervision.
+The default-off `coordinatorChat` setting (which replaced the
+`coordinator-session` and `project-supervision` Feature Previews on
+2026-12-21) gates all of this, read at each branch. While it is off, the
+routes refuse (DELETE excepted) with `setting_disabled`, nothing is recorded or
+sent, waiting items are dropped, and the designated chat gets no coordinator
+tools or credentials; designations are kept. `station-runtime.ts` composes it
+and hands it to the routes, the wake, Station Control caller records and
+Project supervision. The preview catalog keeps graduated `coordinator-session`
+and `project-supervision` entries carrying its value for clients.
 
 The coordinator also keeps bounded, person-scoped conversation notes (the
 working picture), part of Coordinator chat since the `coordinator-picture`
@@ -898,7 +900,7 @@ note is hidden and kept, but a full picture drops the oldest note its person
 can no longer read to admit a new one (the route passes the person's read
 check, not the narrower coordinator scope). Removing a designation keeps the
 notes; the person's read returns none until the next designation. Every wake
-asks the coordinator to update them. The `coordinator-session` preview and
+asks the coordinator to update them. The `coordinatorChat` setting and
 normal caller scope gate the operation; the picture is authored context, not an
 authoritative live status. For older clients, the preview catalog lists
 `coordinator-picture` as on and `graduated: true` wherever the notes are kept
@@ -1060,8 +1062,8 @@ stored bytes, out-of-line content included), after authorization, and a history
 past the fork read bound is refused before any payload loads. The copy keeps messages whole within its
 2 MB bound and only their text past it.
 A fork request may mark the fork as a side chat of its source
-(`relation: 'side-chat'`, behind the `side-chats` Feature Preview, on a
-person's own request, into the source's own Project): the saved context and the
+(`relation: 'side-chat'`, on a person's own request, into the source's own
+Project): the saved context and the
 fork provenance carry the marker, and nothing is appended to the source's
 stream. A request naming another Project is refused 409
 (`sideChatOtherProject`) after the source has been read and authorized.
@@ -1074,16 +1076,14 @@ source lists at most 50 side chats, counted from the column inside the
 reservation, so no snapshot can free a place. Rows saved by earlier development
 builds, before the column, read as ordinary forks and are not migrated (nothing
 has shipped). The conversation list rows and the
-conversation point read return the marker beside fork provenance only while the
-preview is on (`gateSideChatMarker`); `read_conversation` and every other read
-never carry it. With the preview off the gate asks the store not to look at side
-chats (`includeSideChats: false`), so those two reads run `main`'s statements
-and a side chat has no fork facts in them. The read-marker version source asks
-for no side chats whatever the preview says (a version uses no fork fact), as do
+conversation point read return the marker beside fork provenance;
+`read_conversation` and every other read never carry it. The read-marker
+version source asks the store not to look at side chats
+(`includeSideChats: false`; a version uses no fork fact), as do
 the legacy fork lookup and the legacy replay-seed check; the nested-side-chat
 refusal asks for them, and `read_conversation` (the reference read) takes the
 store's default, which includes them, so it names a side chat's parent and branch
-turn with the preview on or off, without the marker or `sourceSessionId`. The
+turn, without the marker or `sourceSessionId`. The
 saved title is an ordinary fork's
 (`Fork of …`). A source's
 ordinary facts are listed in stream order whether or not it has side chats; the
@@ -1321,7 +1321,7 @@ before handing out the observation. Member briefs and private source details
 stay with the preparation owner.
 
 The [CLI Session group owner](../../../src-server/services/orchestration/cli-session-group.ts)
-is reachable through the personal Station's **Session groups** preview. It
+is reachable through the personal Station's **Session groups**. It
 captures the plan before acquiring the storage lock and reserves each member
 start before invoking authorized Task dispatch. Flow owns dependency readiness
 and claims. Station checks the creating credential and exact reserved Session
@@ -1329,10 +1329,10 @@ and first-turn IDs at the provider boundaries. A missing receipt leaves the
 reservation occupied. Cancel targets an accepted initial turn and checks
 authority again before interruption or escalation. A zero dispatch allowance
 closes admission at creation. The allowance counts reserved member starts.
-Dollar, token, and physical-attempt caps are unavailable in this preview.
+Dollar, token, and physical-attempt caps are unavailable.
 
 The [retained activation owner](../../../src-server/services/orchestration/orchestration-service.ts)
-serves context sync through the personal Station's Session groups preview.
+serves context sync through the personal Station's Session groups.
 The group journal reserves one operation and checks each completed member
 before admitting an attempt. The retained owner waits for the previous process
 exit and resumes the same persistent personal Claude Session with wildcard
@@ -1451,13 +1451,13 @@ route queued on the inbox, and drops any value an adapter supplies.
 [`isPersonAuthoredTurn` and `isCurrentTurnPersonAuthored`](../../../src-server/services/orchestration/turn-authorship.ts)
 are the one shared reading of it. The dispatch origin's one consumer that
 acts on a Session is [`RestartContinuation`](../../../src-server/services/orchestration/restart-continuation.ts)
-(preview `continue-unattended-after-restart`): after boot it continues each
+(the default-off `continueUnattendedAfterRestart` setting): after boot it continues each
 `task-dispatch` or `delegation` turn interrupted-turn recovery settled
 (`whenInterruptedTurnsRecovered`), once, through the conversation inbox under
 the chat's Continue key, oldest Task first, skipping restart continuations,
 moved-on Sessions and done/canceled/blocked Tasks. The inbox pins the
 interrupted Session with `expectedInboxSessionId`. Before starting a queued
-continuation, including after another boot, it checks the preview, recorded
+continuation, including after another boot, it checks the setting, recorded
 owner and Task again. A Task resume record retires the former lead's
 conversation from automatic recovery. The latest state change must still
 identify the same interruption and follow the newest turn start. A steer
@@ -2091,8 +2091,7 @@ The per-thread queue orders captures with each other, not with engine effects.
 The checkpoint mutation lock coordinates capture, retention, and restore; it
 does not turn a phase label into proof of exact pre-turn or post-turn state.
 
-**Turn patch comments.** The Chat workspace and Parallel worktree changes
-previews expose inline feedback through the authorized checkpoint read. Station
+**Turn patch comments.** The Chat workspace preview exposes inline feedback through the authorized checkpoint read. Station
 binds each comment to a Session, turn, observed checkpoint pair, file, diff side,
 and line. Creation rechecks the current principal and Session authority before
 saving the authenticated author. The composer carries the comment as removable

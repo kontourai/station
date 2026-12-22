@@ -49,10 +49,10 @@ function fixture(
     readSourceError?: Error;
     isCurrent?: () => boolean;
     owner?: boolean;
-    preview?: boolean;
+    /** This Station serves paired chats; false is a hosted Station. */
+    served?: boolean;
     /** Conversations an automation rule started that are held. */
     held?: readonly string[];
-    patchPreview?: boolean;
   } = {},
 ) {
   const peer = {
@@ -91,10 +91,7 @@ function fixture(
     }),
     current: () => true,
     owner: () => options.owner !== false,
-    preview: {
-      select: (branches) =>
-        options.preview === false ? branches.disabled() : branches.enabled(),
-    },
+    served: options.served !== false,
     handoff: {
       readSource,
       automationChatHold: {
@@ -104,12 +101,6 @@ function fixture(
             : undefined,
       },
       readPatch: options.readPatch,
-      patchPreview: {
-        select: (branches) =>
-          options.patchPreview === false
-            ? branches.disabled()
-            : branches.enabled(),
-      },
     },
   });
   const fetch = vi.fn(
@@ -260,29 +251,6 @@ describe('continuing a conversation on a paired Station (source side)', () => {
     targetAgent: 'helper',
   };
 
-  test('requires Parallel worktree changes before reading a patch or chat for review or transfer', async () => {
-    const { call, fetch, readSource } = fixture({ patchPreview: false });
-    for (const request of [
-      review,
-      {
-        idempotencyKey: review.reviewKey,
-        conversationId: review.conversationId,
-        targetAgent: review.targetAgent,
-        checkpointDigest: 'a'.repeat(64),
-      },
-    ]) {
-      const reply = await call(request);
-      expect(reply.status).toBe(404);
-      expect(await reply.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'parallel-worktree',
-      });
-    }
-    expect(readSource).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
-    expect((await call()).status).toBe(200);
-  });
-
   test('only the exact reviewed patch can leave after a local review, and an unconfirmed receipt is ambiguous', async () => {
     let currentPatch = patch;
     const readPatch = vi.fn(async () => ({
@@ -427,11 +395,11 @@ describe('continuing a conversation on a paired Station (source side)', () => {
     expect(unreadable.fetch).not.toHaveBeenCalled();
   });
 
-  test('refuses a non-owner and a disabled preview before reading anything', async () => {
+  test('refuses a non-owner, and a Station that does not serve paired chats, before reading anything', async () => {
     const notOwner = fixture({ owner: false });
     expect((await notOwner.call()).status).toBe(403);
     expect(notOwner.readSource).not.toHaveBeenCalled();
-    const off = fixture({ preview: false });
+    const off = fixture({ served: false });
     expect((await off.call()).status).toBe(404);
     expect(off.readSource).not.toHaveBeenCalled();
     expect(off.fetch).not.toHaveBeenCalled();

@@ -60,7 +60,7 @@ no release, live provider, or device qualification claim.
 | Scheduled jobs and Automation rule, source, delivery, and episode clients | Supported in SDK | [Scheduler](../../packages/sdk/src/client/scheduler.ts) and [Automation client](../../packages/sdk/src/client/automations.ts) expose host operations and current capability checks. |
 | Durable operational-event subscriptions | Supported in SDK | [Observer contract](../../packages/contracts/src/plugin.ts) and [operational delivery owner](../architecture/modules/background-services.md#operationaleventsubscriptions) expose scoped at-least-once observations to trusted server modules. |
 | Intake credentials, event publication, Automation deduplication, replay, routing, and execution | Kernel-only by design | [Automation intake](../../src-server/services/automation/automation-intake.ts), [scheduler ledger](../architecture/modules/background-services.md#schedulerledger-and-builtinscheduler), and [webhook route](../../src-server/routes/webhooks/inbound-webhooks.ts) hold execution authority. |
-| Consented trigger and template discovery, and host-configured Chat-App transport activation | Preview seam | The [operational contribution service](../../src-server/services/plugins/plugin-operational-contributions.ts) reads current installed declarations and consent. The operator catalog and registered transports are available behind a Feature Preview. |
+| Consented trigger and template discovery, and host-configured Chat-App transport activation | Preview seam | The [operational contribution service](../../src-server/services/plugins/plugin-operational-contributions.ts) reads current installed declarations and consent. The operator catalog and registered transports are available to the operator, gated by each plugin's consent. |
 | Plugin Automation event admission | Planned seam | Discovery supplies a source declaration. Intake would need a verified source, bounded events, replay protection, and operator-owned rules and targets. |
 | Chat-App identity links, channel bindings, kill switches, and receipts | Kernel-only by design | [ChatAppCore](../../src-server/services/chat-apps/chat-app-core.ts) owns durable state and delivery. [Discord gateway](../guides/discord-gateway.md) adds legacy authorization. Slack identifier parsing remains supported independently of a live transport. |
 | Notifications, read marks, attention, snoozing, and person notification settings | Supported in SDK | The [SDK root](../../packages/sdk/src/index.ts), [notification read entry](../../packages/sdk/src/notification-read.ts), and [notifications reference](../reference/sdk.md#notifications-api) support caller-scoped projection and preferences. |
@@ -199,8 +199,7 @@ subscribes to work lanes. The reader uses `workStatus` and
 `partitionHomeWorkItems`. Work lane updates have a dedicated SDK context.
 The SDK groups the host-classified threads, binds
 the Standing Agent read to the selected authority and preserves last-known
-observations. The reference Work lanes pane checks the **Ops Cockpit** preview
-before showing either inventory. The host exposes work lanes and scoped reads
+observations. Installing the reference package is its opt-in. The host exposes work lanes and scoped reads
 as general read-only SDK APIs. Standing Agents requires its own preview and
 Station access checks. The package
 uses the legacy layout manifest for its grant-bound Chat centre and wide or

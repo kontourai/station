@@ -4,7 +4,7 @@
  * pairing-scope enforcement and the production `requestIsPerson` and
  * operator rule (never a hand-set principal). The harness is
  * `runtime-routes-project-contribution-auth.test.ts`'s, with the
- * `pull-request-agent-feedback` Feature Preview on.
+ * `pullRequestAgentFeedback` setting on.
  *
  * Only this Station's owner in person sets a Project's defaults: the loopback
  * operator credential writes them. Station's per-boot internal token (what an
@@ -208,6 +208,7 @@ describe('Project feedback defaults over the REAL auth path', () => {
     const configLoader = {
       getProjectHomeDir: () => homeDir,
       loadAppConfig: async () => ({ ...appConfig }),
+      readAppConfigSync: () => ({ ...appConfig }),
       mutateAppConfig: async (mutate: (current: any) => any) => {
         appConfig = { ...appConfig, ...mutate({ ...appConfig }) };
         return { ...appConfig };
@@ -282,7 +283,7 @@ describe('Project feedback defaults over the REAL auth path', () => {
       >[0],
     );
     await result.kitLifecycleReady;
-    await featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    appConfig = { ...appConfig, pullRequestAgentFeedback: true };
     return {
       app,
       pairing,

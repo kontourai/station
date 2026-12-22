@@ -11,9 +11,11 @@ import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
-  preview: true,
   codexPreview: false,
   chatLogRequests: undefined as
+    | undefined
+    | { id: string; enabled: boolean; graduated?: boolean },
+  stationTools: undefined as
     | undefined
     | { id: string; enabled: boolean; graduated?: boolean },
   projectRefetch: vi.fn(),
@@ -71,9 +73,9 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useEngineConnectionsQuery: () => ({ data: fixture.engines }),
   useFeaturePreviewsQuery: () => ({
     data: [
-      { id: 'permissions-preview', enabled: fixture.preview },
       { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
       ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
+      ...(fixture.stationTools ? [fixture.stationTools] : []),
     ],
   }),
   usePairedDevicesQuery: () => ({ data: [] }),
@@ -142,9 +144,9 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 }
 
 beforeEach(() => {
-  fixture.preview = true;
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
+  fixture.stationTools = undefined;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
@@ -284,11 +286,7 @@ test('a failed Project read leaves the Preview unresolved and retryable', async 
 });
 
 test('agent rule coverage follows the bound adapter, including custom connection ids', async () => {
-  fixture.preview = false;
   await setup();
-  expect(
-    screen.queryByRole('combobox', { name: 'Preview project' }),
-  ).toBeNull();
   expect(fixture.projectRead).not.toHaveBeenCalled();
   const rules = screen.getByText('Rules by agent').closest('details')!;
   rules.open = true;
@@ -344,7 +342,6 @@ test.each([false, true])(
 );
 
 test('a Member with previews off sees no empty grant headings', async () => {
-  fixture.preview = false;
   await setup({ readOnly: true });
   const safety = within(screen.getByLabelText('Safety status'));
   expect(safety.getByText('Approval guardian')).toBeTruthy();
@@ -387,6 +384,36 @@ test.each([
     ).toBeTruthy();
     expect(
       screen.queryByRole('switch', { name: 'Log requests in chat' }) !== null,
+    ).toBe(shown);
+  },
+);
+
+test.each([
+  {
+    host: 'a personal Station, which lists the graduated entry',
+    entry: { id: 'station-default-tools', enabled: false, graduated: true },
+    shown: true,
+  },
+  {
+    host: 'a hosted Station, which lists no entry',
+    entry: undefined,
+    shown: false,
+  },
+  {
+    host: 'a Station from before the setting, which offers the old preview',
+    entry: { id: 'station-default-tools', enabled: false },
+    shown: false,
+  },
+])(
+  'Station tools in chats is offered on $host: $shown',
+  async ({ entry, shown }) => {
+    fixture.stationTools = entry;
+    await setup();
+    expect(
+      screen.getByRole('switch', { name: 'Approval guardian' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('switch', { name: 'Station tools in chats' }) !== null,
     ).toBe(shown);
   },
 );

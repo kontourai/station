@@ -25,7 +25,6 @@ import {
   useRetainedReadFailure,
 } from '../../components/state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   describeFailedAction,
   describeReadFailure,
@@ -69,10 +68,9 @@ function browserTimeZone(): string | undefined {
  */
 export default function NotificationDeliverySettings() {
   const { namespace } = useAuthorityPersistence();
-  const inbox = useSurfaceVisibilityFlags().has('notification-inbox');
   return (
     <>
-      {inbox && <ToastSettings />}
+      <ToastSettings />
       <NotificationDeliveryPreferences />
       {namespace && <HiddenWarnings />}
     </>

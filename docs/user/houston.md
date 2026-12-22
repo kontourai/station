@@ -10,10 +10,11 @@ happened and bring you the result or the decision.
 
 ## Set up Houston
 
-Houston is a Feature Preview and starts off. Until it is on, Home has no
-Houston section and chats offer no Houston action.
+Houston is a Station setting and starts off. Until it is on, Home has no
+Houston section and chats offer no Houston action. Each wake is a model call,
+so only the Station operator can turn it on.
 
-1. In **Settings → Advanced → Feature previews**, turn on **Coordinator chat**.
+1. In **Settings → Agent runs**, turn on **Coordinator chat**.
 2. Open a chat.
 3. Open the chat's **More** menu (the **⋯** sheet on a phone) and choose
    **Make this Houston**.

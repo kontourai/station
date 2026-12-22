@@ -6,6 +6,7 @@ import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
 import { installPluginFromSource } from '../../../services/plugins/plugin-install-transaction.js';
@@ -18,7 +19,7 @@ import {
   captureSelection,
   checkWindow,
 } from '../../../services/plugins/plugin-rollout-checks.js';
-import type { Logger } from '../../../utils/logger.js';
+import { createLogger, type Logger } from '../../../utils/logger.js';
 import { capturePluginConfigurationMutation } from '../plugin-configuration-activation.js';
 import { registerPluginRolloutRoutes } from '../plugin-rollout-routes.js';
 import { operatorPluginVisibility } from './plugin-visibility-test-support.js';
@@ -149,7 +150,7 @@ async function fixture() {
     buildPlugin: vi.fn(async () => {}),
   };
   const timers: NodeJS.Timeout[] = [];
-  const flags = { enabled: true, busy: false, broken: false, operator: true };
+  const flags = { busy: false, broken: false, operator: true };
   const capture = () => captureSelection(home, journal, 'drops');
   const probe = vi.fn(async () => {
     const version = capture().manifest.version;
@@ -165,26 +166,24 @@ async function fixture() {
   });
   const app = new Hono();
   const visibility = operatorPluginVisibility(home);
-  const manager = registerPluginRolloutRoutes(app, {
-    ...deps,
-    recovery: new PluginBrowserRecovery(home, false),
-    visibility: {
-      resolvePrincipal: () =>
-        flags.operator
-          ? visibility.resolvePrincipal()
-          : { ...visibility.resolvePrincipal(), id: 'someone-else' },
-    },
-    runtime: {
-      timers,
-      preview: {
-        select: (branches) =>
-          flags.enabled ? branches.enabled() : branches.disabled(),
+  const register = (target: Hono) =>
+    registerPluginRolloutRoutes(target, {
+      ...deps,
+      recovery: new PluginBrowserRecovery(home, false),
+      visibility: {
+        resolvePrincipal: () =>
+          flags.operator
+            ? visibility.resolvePrincipal()
+            : { ...visibility.resolvePrincipal(), id: 'someone-else' },
       },
-      jobs: async () => [],
-      probe,
-      busy: () => flags.busy,
-    },
-  })!;
+      runtime: {
+        timers,
+        jobs: async () => [],
+        probe,
+        busy: () => flags.busy,
+      },
+    })!;
+  const manager = register(app);
   const mounted = withOperatorPrincipal(app);
   const request = async (body: object, status = 200) => {
     const response = await mounted.request(`/drops/releases`, {
@@ -241,6 +240,8 @@ async function fixture() {
       close,
       capture,
       manager,
+      /** A later start of the same Station over this home. */
+      restart: () => register(new Hono()),
       digest,
       probe,
       source,
@@ -252,14 +253,9 @@ async function fixture() {
     throw error;
   }
 }
-test('the live preview, operator and policy gates protect real installation, publication and restore', async () => {
+test('the operator and policy gates protect real installation, publication and restore', async () => {
   const f = await fixture();
   try {
-    f.flags.enabled = false;
-    expect((await f.request({ action: 'read' }, 404)).code).toBe(
-      'feature_preview_disabled',
-    );
-    f.flags.enabled = true;
     f.flags.operator = false;
     await f.request({ action: 'read' }, 403);
     f.flags.operator = true;
@@ -351,3 +347,38 @@ test('private plugin errors reach neither the response nor saved update status',
     f.close();
   }
 });
+
+test.each([
+  ['off', false, 'pinned'],
+  ['on', true, 'automatic'],
+] as const)(
+  'Plugin updates graduation: a saved preview choice (%s) decides once whether followed apps keep updating',
+  async (_state, enabled, mode) => {
+    const f = await fixture();
+    try {
+      await f.save({ mode: 'automatic' });
+      // The choice an older build saved through its own preview.
+      const olderBuild = new FeaturePreviewRegistry(
+        f.home,
+        createLogger({ name: 'plugin-rollouts-test', level: 'error' }),
+      );
+      olderBuild.bind({
+        id: 'plugin-updates',
+        label: 'Plugin updates',
+        description: 'An older build.',
+      });
+      await olderBuild.setEnabled('plugin-updates', enabled);
+      const restarted = f.restart();
+      await restarted.tick();
+      expect((await f.read()).policy).toMatchObject({ mode });
+      // Pinned, the scheduled check leaves the installed version alone.
+      expect(f.capture().manifest.version).toBe(enabled ? '1.1.0' : '1.0.0');
+      // Followed again after the upgrade, the next start leaves it alone.
+      await f.save({ mode: 'automatic' });
+      await f.restart().tick();
+      expect((await f.read()).policy).toMatchObject({ mode: 'automatic' });
+    } finally {
+      f.close();
+    }
+  },
+);

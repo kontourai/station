@@ -358,7 +358,7 @@
           "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$"
         }
       },
-      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order when the Provider failover preview is enabled."
+      "description": "Operator-configured list of fallback Model Connection IDs for each primary connection. Station tries them in order after an explicit availability refusal on a personal Station."
     },
     "defaultLLMProvider": {
       "type": "string",
@@ -416,6 +416,66 @@
       "default": false,
       "description": "Let agents on a personal Station ask in their active chat to read the server logs; the owner approves each request. Default off. A standing diagnostics-session grant is separate and unaffected."
     },
+    "pinnedLocalHost": {
+      "type": "boolean",
+      "default": false,
+      "description": "Serve the private connection for the Station app and CLI on this computer: an encrypted 127.0.0.1 listener whose certificate is signed by the identity key in the Station home. Default off. Personal Stations only."
+    },
+    "codexBoundTools": {
+      "type": "boolean",
+      "default": false,
+      "description": "New Codex Sessions get authorized browser and device tools, and Station Control, through a bound channel. Default off. Replaced the codex-bound-browser-device-tools Feature Preview."
+    },
+    "durableStationAgent": {
+      "type": "boolean",
+      "default": false,
+      "description": "Station Agent text turns keep running after a disconnect and resume recorded steps after a restart. Default off. Replaced the durable-station-agent Feature Preview."
+    },
+    "peerDelegationRecovery": {
+      "type": "boolean",
+      "default": false,
+      "description": "Track portable requests sent to a paired Station and recover the accepted result after a restart. Default off. Replaced the peer-delegation-recovery Feature Preview."
+    },
+    "fleetConsumerProbes": {
+      "type": "boolean",
+      "default": false,
+      "description": "Send a test request to a peer-contributed model before routing work to it. Default off. Replaced the fleet-consumer-probes Feature Preview."
+    },
+    "dynamicRoutePublications": {
+      "type": "boolean",
+      "default": false,
+      "description": "Discover Tailscale app and approval origins live and include the app origin in Nearby discovery. Default off. Replaced the dynamic-route-publications Feature Preview."
+    },
+    "localV1Gateway": {
+      "type": "boolean",
+      "default": false,
+      "description": "Serve configured model routes to inference-scoped loopback clients. Default off. Replaced the local-v1-gateway Feature Preview."
+    },
+    "memberPasskeys": {
+      "type": "boolean",
+      "default": false,
+      "description": "Invited people with Station accounts can create an account, sign in and recover with a passkey. Default off. Replaced the member-passkeys Feature Preview."
+    },
+    "pluginToolGateway": {
+      "type": "boolean",
+      "default": false,
+      "description": "Codex, OpenCode, Claude and other compatible engines can call an installed Agent's plugin tools approved for unattended use. Default off. Replaced the plugin-tool-gateway Feature Preview."
+    },
+    "storageSizeSamples": {
+      "type": "boolean",
+      "default": false,
+      "description": "Record database sizes once a day for the storage report's growth figures. Default off. Replaced the storage-report Feature Preview's daily sampler."
+    },
+    "privateMemoryBrief": {
+      "type": "boolean",
+      "default": true,
+      "description": "New chats on a personal Station start with a brief of the Private memory the owner confirmed, which goes to the model provider. Default on. A home that had the private-memory Feature Preview saved off starts with this off."
+    },
+    "stationDefaultTools": {
+      "type": "boolean",
+      "default": false,
+      "description": "Give each new chat a person starts on a personal Station a small set of Station tools (find, read, fork and settle chats, and delegate work), acting with that person's access. Default off."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."
@@ -427,6 +487,16 @@
     "attachedSessionsOutsideProjects": {
       "type": "boolean",
       "description": "Follow Claude Code and Codex conversations found on this machine whose folder belongs to no project, listed under No project in Activity. Default on; hosted Stations never follow them."
+    },
+    "conversationRetention": {
+      "type": "boolean",
+      "default": false,
+      "description": "Move older settled runtime conversations into a local SQLite archive while the Station is idle. Default off. Replaced the conversation-retention Feature Preview."
+    },
+    "desktopNearbyDiscovery": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let a connected Windows or macOS desktop app browse local-network Station advertisements for a bounded foreground request. Default off. Replaced the desktop-nearby Feature Preview."
     },
     "knowledgeStores": {
       "type": "boolean",
@@ -445,6 +515,16 @@
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
     },
+    "pullRequestAgentFeedback": {
+      "type": "boolean",
+      "default": false,
+      "description": "On a personal Station, check the pull requests chats and Tasks keep with the host's gh login, show their status, and let a person turn on agent feedback and head reviews for them. Default off. Replaced the pull-request-agent-feedback, pull-request-head-review and settle-when-done Feature Previews."
+    },
+    "taskTrackerFollowUps": {
+      "type": "boolean",
+      "default": false,
+      "description": "On a personal Station, read new comments, reviews and check results on tracker-backed Tasks' GitHub items every five minutes with the host's gh login, and wake the Task's lead. Default off. Replaced the task-tracker-follow-ups Feature Preview."
+    },
     "promptSuggestions": {
       "type": "boolean",
       "default": false,
@@ -454,6 +534,36 @@
       "type": "boolean",
       "default": true,
       "description": "Copy images an agent saves on this Station and names in a finished reply into the chat's attachment storage, and give engines started while it is on a per-session temporary folder. Default on; while absent, a saved choice for the retired chat-host-images Feature Preview decides."
+    },
+    "continueUnattendedAfterRestart": {
+      "type": "boolean",
+      "default": false,
+      "description": "After a restart, continue Task and delegated turns it cut off, once each. Default off."
+    },
+    "coordinatorChat": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let people make one chat their personal agent, woken when their work needs them. Default off."
+    },
+    "projectSchedules": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run Project schedules; each run starts a new Task in its Project. Default off: every Project schedule is held."
+    },
+    "githubAutomationObservations": {
+      "type": "boolean",
+      "default": false,
+      "description": "Observe configured GitHub automation sources, including new issues and pull requests, without starting agents. Default off."
+    },
+    "githubAutomationTasks": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let granted, live GitHub automation rules start Tasks, including rules in steps. Default off."
+    },
+    "isolatedGitHubRepairs": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run granted GitHub repairs in Docker and keep each proposal for review. Default off."
     },
     "agentConnections": {
       "type": "object",

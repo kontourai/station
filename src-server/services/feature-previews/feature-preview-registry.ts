@@ -110,202 +110,23 @@ export function featurePreviewStateStore(
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
-  readonly pullRequestWorkspace: FeaturePreviewSelector;
-  readonly taskInboxActions: FeaturePreviewSelector;
-  readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly graduatedEntries = new Map<
     string,
     GraduatedFeaturePreviewDefinition
   >();
   private readonly generations = new Map<string, number>();
-  private readonly listeners = new Set<
-    (id: string, enabled: boolean) => void
-  >();
   private readonly state: GrantsFileStore<FeaturePreviewState>;
 
   constructor(
     homeDir: string,
     private readonly logger: Logger,
   ) {
-    this.rememberConsumer({
-      id: 'task-review',
-      label: 'Task review',
-      description:
-        'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
-    });
-    this.rememberConsumer({
-      id: 'several-model-start',
-      label: 'Start on several models',
-      description:
-        'Start one request on up to four model and effort choices in a worktree Project.',
-    });
-    this.rememberConsumer({
-      id: 'send-and-start-another',
-      label: 'Send and start another',
-      description:
-        'Send from the chat dock and keep a fresh draft open with the same setup.',
-    });
-    this.rememberConsumer({
-      id: 'citations',
-      label: 'Citations',
-      description:
-        'Cite any chat message or tool output, add a comment to a quote, and cite from the phone selection menu.',
-    });
-    this.rememberConsumer({
-      id: 'draft-references',
-      label: 'Draft references',
-      description:
-        'Add Task context, visual replies and Browser notes to drafts. Save selected references to Task memory.',
-    });
-    this.rememberConsumer({
-      id: 'adaptive-skill-questions',
-      label: 'Adaptive skill questions',
-      description:
-        'Answer one visual skill question at a time and review grouped answers before sending.',
-    });
-    this.rememberConsumer({
-      id: 'task-capabilities',
-      label: 'Task capabilities',
-      description:
-        'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
-    });
-    this.rememberConsumer({
-      id: 'global-find',
-      label: 'Global find',
-      description:
-        'Search Tasks, messages and commands together from the header or a Project.',
-    });
-    this.rememberConsumer({
-      id: 'station-voice',
-      label: 'Station Voice',
-      description:
-        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
-    });
-    this.rememberConsumer({
-      id: 'notification-inbox',
-      label: 'Notification inbox',
-      description:
-        'Review requests beside the list, see mentions and group notifications by Project.',
-    });
-    this.taskInboxActions = this.bind({
-      id: 'task-inbox-actions',
-      label: 'Task Inbox actions',
-      description:
-        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
-    });
-    this.rememberConsumer({
-      id: 'task-collaboration',
-      label: 'Task collaboration',
-      description:
-        'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
-    });
-    this.rememberConsumer({
-      id: 'conversation-mcp',
-      label: 'Station in other apps',
-      description:
-        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
-    });
-    this.stationFleet = this.bind({
-      id: 'station-fleet-dashboard',
-      label: 'Station Fleet',
-      description:
-        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
-    });
-    this.rememberConsumer({
-      id: 'navigation-history',
-      label: 'Back and Forward',
-      description:
-        'Move between recently visited pages from the desktop toolbar.',
-    });
-    this.rememberConsumer({
-      id: 'ops-cockpit',
-      label: 'Ops Cockpit',
-      description:
-        'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
-    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
-    });
-    this.pullRequestWorkspace = this.bind({
-      id: 'pull-request-workspace',
-      label: 'Pull request workspace',
-      description:
-        'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
-    });
-    this.rememberConsumer({
-      id: 'apps-library',
-      label: 'Apps library',
-      description:
-        'Browse, search and personalize your Boards in an app launcher.',
-    });
-    this.rememberConsumer({
-      id: 'native-attention-badge',
-      label: 'iPhone attention badge',
-      description:
-        'Show the active Station’s Needs you count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
-    });
-    this.rememberConsumer({
-      id: 'linux-tray-actions',
-      label: 'Linux tray actions',
-      description:
-        'Click the Linux tray icon to open Station and hover to see pending local access requests. Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click.',
-    });
-    this.rememberConsumer({
-      id: 'native-project-browser',
-      label: 'Native Project browser',
-      description:
-        'Open the current HTTPS site separately on this device from the Browser pane. Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents.',
-    });
-    this.rememberConsumer({
-      id: 'inline-browser-activity',
-      label: 'Inline browser activity',
-      description:
-        'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
-    });
-    this.rememberConsumer({
-      id: 'integration-content-trust',
-      label: 'Content trust settings',
-      description:
-        'Configure how tool servers and built-in tools behave after reading untrusted content.',
-    });
-    // UI-only: Continue in Project and Setup recommendations draft in the
-    // browser and create Projects and Tasks through their ordinary routes,
-    // which keep their own access checks; no server branch reads this choice.
-    this.rememberConsumer({
-      id: 'continue-in-project',
-      label: 'Save to Project',
-      description:
-        'Save work from a chat as a Task or use it to start a Project.',
-    });
-    // UI-only: the shell reads the link from its own address and opens a
-    // draft, and the composer builds the link in the browser; no server branch
-    // reads this choice.
-    this.rememberConsumer({
-      id: 'prompt-links',
-      label: 'Prompt links',
-      description:
-        'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
-    });
-    // The engine page's Program field and Environment editor save through
-    // `PUT /api/connections/:id` and `PUT /config/app`. The UI reads this
-    // choice to show the controls, and those two routes (bound in
-    // `configureRuntimeRoutes`) read it to refuse a change to an engine's
-    // program while it is off. Their command-authority checks, and writes to
-    // an engine's environment, do not depend on it.
-    this.rememberConsumer({
-      id: 'engine-launch-settings',
-      label: 'Engine program and environment',
-      description:
-        'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
-    });
-    this.rememberConsumer({
-      id: 'usage-views',
-      label: 'Usage views',
-      description: 'Chart recorded usage and save custom views on this device.',
     });
     this.state = featurePreviewStateStore(homeDir);
   }
@@ -390,11 +211,6 @@ export class FeaturePreviewRegistry {
     );
   }
 
-  subscribe(listener: (id: string, enabled: boolean) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  }
-
   async setEnabled(id: string, enabled: boolean): Promise<FeaturePreview> {
     const definition = this.consumers.get(id);
     if (!definition) throw new FeaturePreviewNotOfferedError(id);
@@ -403,7 +219,6 @@ export class FeaturePreviewRegistry {
       return current;
     });
     this.generations.set(id, this.generation(id) + 1);
-    for (const listener of this.listeners) listener(id, enabled);
     this.logger.info('Feature preview updated', { id, enabled });
     return { ...definition, enabled };
   }

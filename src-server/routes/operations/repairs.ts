@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import type { RepairOperator } from '../../services/automation/repair-store.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import { automationPollSourceSchema } from './automations.js';
 
 /** Personal operator API. No MCP tool, unattended caller, or hosted tenant can grant publication. */
@@ -62,15 +63,15 @@ export function createIsolatedRepairRoutes(options: {
       /\/(revoke|cancel|followup|resolve|archive|enable)$/.test(c.req.path);
     if (!maintenance && !options.controller.enabled())
       return c.json(
-        {
-          success: false,
-          error:
-            'Enable Isolated GitHub repairs in Settings → Advanced → Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'isolated-github-repairs',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-        },
+        settingDisabledRefusal(
+          'isolatedGitHubRepairs',
+          'Isolated GitHub repairs',
+          {
+            section: 'Agent runs',
+            view: 'agent-runs',
+            highlight: 'isolated-github-repairs',
+          },
+        ),
         404,
       );
     await next();

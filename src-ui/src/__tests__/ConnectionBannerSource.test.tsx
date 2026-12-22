@@ -12,7 +12,6 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionBannerSource } from '../components/notifications/ConnectionBannerSource';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { StationDetailsHost } from '../components/notifications/StationConditions';
 import { openStationDetails } from '../components/notifications/stationDetailsEvents';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -1003,7 +1002,7 @@ it('removes an existing lost toast when a decision takes ownership', () => {
   expect(toastStore.getSnapshot()).toHaveLength(0);
 });
 
-function renderWarningChrome(preview = true) {
+function renderWarningChrome() {
   const client = new QueryClient();
   const view = render(
     <QueryClientProvider client={client}>
@@ -1014,11 +1013,9 @@ function renderWarningChrome(preview = true) {
           observation: null,
         }}
       >
-        <HiddenWarningsPreviewContext.Provider value={preview}>
-          <ConnectionBannerSource />
-          <StationDetailsHost />
-          <HiddenWarnings />
-        </HiddenWarningsPreviewContext.Provider>
+        <ConnectionBannerSource />
+        <StationDetailsHost />
+        <HiddenWarnings />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
@@ -1026,18 +1023,15 @@ function renderWarningChrome(preview = true) {
   return view;
 }
 
-it.each([false, true])(
-  'keeps reconnect progress out of Station details with the warning preview %s',
-  async (preview) => {
-    connectionStatus.status = 'connected';
-    setStreamConnectionState(
-      'https://station.example.test',
-      'interrupted',
-      Date.now() - 5_000,
-    );
-    renderWarningChrome(preview);
-    expect(
-      await screen.findByText('No additional Station notices.'),
-    ).toBeTruthy();
-  },
-);
+it('keeps reconnect progress out of Station details', async () => {
+  connectionStatus.status = 'connected';
+  setStreamConnectionState(
+    'https://station.example.test',
+    'interrupted',
+    Date.now() - 5_000,
+  );
+  renderWarningChrome();
+  expect(
+    await screen.findByText('No additional Station notices.'),
+  ).toBeTruthy();
+});

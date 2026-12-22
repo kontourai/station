@@ -2,7 +2,7 @@
 
 Opt-in durable duplicate suppression for portable delegation creates. The
 receiver records the request claim and serves its lookup. The sender can report
-an unconfirmed outcome with the original attempt ID and, with the preview
+an unconfirmed outcome with the original attempt ID and, with the setting
 enabled, track eligible requests. Fencing, cancellation and retention are
 tracked in [#485](https://github.com/kontourai/station/issues/485).
 
@@ -32,7 +32,7 @@ existing `attemptId` as its default key; retain it with the original input.
 
 `POST /api/orchestration/delegations` accepts an optional `attemptId`
 (closed charset, max 128 chars) on portable intents only. The recovery
-preview can also supply the ID for eligible calls. With an attempt ID:
+setting can also supply the ID for eligible calls. With an attempt ID:
 
 - The attempt is forwarded to a peer receiver only if the receiver
   advertises the `delegationAttemptClaims` capability; otherwise the create
@@ -53,7 +53,8 @@ executing receiver. The sender does not resend the request.
 
 ## Recover a paired delegation after restart
 
-The default-off **Remote delegation recovery** Feature Preview applies to portable
+The default-off **Remote delegation recovery** setting
+(`peerDelegationRecovery`, **Settings → General → Agent runs**) applies to portable
 creates from a verified Station Control caller to a paired Station when the
 caller leaves the attempt ID to Station. This includes prepared creates that
 request a specific Git commit. Manually keyed creates use the explicit attempt
@@ -76,7 +77,7 @@ appearance options. Station chooses the attempt ID. A guest account or an
 unbound caller cannot request this placement.
 
 After an uncertain response, check **Overview → Remote delegations** on the
-calling Task while the preview is enabled. If the tool loses its local reply,
+calling Task while the setting is on. If the tool loses its local reply,
 the result includes the original `clientTurnId` and `environmentId`. The
 remote Task may already exist. Keep that key with the original request and
 avoid starting it again under a new key. The
@@ -93,12 +94,12 @@ A missing, preparing, unreachable, or unresolved claim remains subject to
 read-only recovery for up to seven days.
 The sender retains request keys beyond that window to prevent replay. The sender
 and receiver each hold up to 1,024 records and refuse new tracked work at
-capacity. Turning the preview off stops new tracking. Existing records still
+capacity. Turning the setting off stops new tracking. Existing records still
 reconcile within their original scope.
 
 The sender requires both `delegationAttemptClaims` and
 `delegationAttemptSettlement` in the runner's handshake before sending a
-preview-managed request. Personal Stations advertise turn-specific results.
+setting-managed request. Personal Stations advertise turn-specific results.
 An ordinary Task read can show a later turn. A
 recovered result watch stays open until it has the original accepted turn.
 
@@ -112,7 +113,7 @@ and [delivery tests](../../src-server/routes/orchestration/__tests__/delegation-
 
 ### See remote work on the Task
 
-With Remote delegation recovery enabled, open the calling Task's **Overview**
+With Remote delegation recovery on, open the calling Task's **Overview**
 and expand a runner under **Remote delegations**. A confirmed start can show
 the result prepared for delivery from that turn. An unconfirmed start can
 still have effects. Expand **Run IDs** for the Station and attempt IDs and,

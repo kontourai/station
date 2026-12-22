@@ -150,14 +150,11 @@ describe('RemoteTaskAdapter', () => {
     ]);
     s.h.switches.policy = { engines: {} };
     expect((await s.adapter.listModelCatalog()).models).toEqual([]);
-    s.h.switches.policy = null;
-    s.h.switches.preview = false;
-    expect((await s.adapter.listModelCatalog()).models).toEqual([]);
   });
 
   test('a start on a connection that is not ready is refused before anything is published', async () => {
     const s = await setup();
-    s.h.switches.preview = false;
+    s.h.switches.policy = { engines: {} };
     await expect(s.start()).rejects.toBeInstanceOf(SessionStartRefusedError);
     await s.settle();
     expect(s.events).toEqual([]);
@@ -469,10 +466,10 @@ describe('RemoteTaskAdapter', () => {
     expect(agentTexts).toEqual(['First answer.', 'Second answer.']);
   });
 
-  test('a turn while the preview is off is refused before any request', async () => {
+  test('a turn the managed policy refuses is refused before any request', async () => {
     const s = await setup();
     await s.start();
-    s.h.switches.preview = false;
+    s.h.switches.policy = { engines: {} };
     await expect(s.send('Go')).rejects.toBeInstanceOf(SendTurnRefusedError);
     expect(s.devin.fake.requests).toHaveLength(0);
   });

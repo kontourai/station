@@ -671,24 +671,24 @@ again, for example after the home gets a new identity key.
 
 If you turned off **Private connection for the Station app** after the
 home acquired its identity, `station open` can report `unreachable` even
-while the ordinary API is healthy. In a signed-in browser, turn the preview
-back on under **Settings → Advanced → Feature previews** and allow a few
-seconds for the listener to return.
+while the ordinary API is healthy. In a signed-in browser, turn it back on
+under **Settings → Advanced → Host options** and allow a few seconds for the
+listener to return.
 
 If you are signed out everywhere and own the Station home, recover on that
 computer.
 
 1. Stop that Station using its usual launcher or service manager. Keep the
    same home and instance name.
-2. Back up `<home>/config/feature-previews.json` privately. In the existing
-   `"pinned-local-host"` entry, change only `"enabled": false` to
-   `"enabled": true`. Preserve the other settings and file permissions.
-   If the entry is missing or already enabled, check the selected home and
-   the listener's startup logs. Leave the identity files in place.
+2. Back up `<home>/config/app.json` privately. Set `"pinnedLocalHost": true`
+   (add the key if it is missing, or change `false` to `true`). Preserve the
+   other settings and file permissions. If it is already `true`, check the
+   selected home and the listener's startup logs. Leave the identity files in
+   place.
 3. Start Station again with the same home. Run
    `station open --home=<directory> --instance=<name>` to sign in.
 
-These steps address a disabled preview. An `identity-mismatch` means the
+These steps address a private connection that is turned off. An `identity-mismatch` means the
 listener could not prove the expected identity. Investigate what is running
 on that port before trying again.
 
@@ -1199,11 +1199,13 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 #### Local conversation server
 
-Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
 The setup panel uses the connected loopback or HTTPS address
 and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
+connection name. The app must be able to launch a Station CLI that includes
+this server. A Station released before December 21, 2026 lists **Station in
+other apps** as a Feature Preview; there, the server refuses calls while that
+preview is off.
 For example, for a Station listening on port 3242, run this once and approve
 the matching number in Station.
 
@@ -1561,12 +1563,10 @@ station sessions transcript <session-id> [--around=<message-id>|--cursor=<cursor
 station sessions search <query...> [--continuation=<token>] [--json]
 ```
 
-`wait` and `digest` need the **Session reads from the station CLI** Feature
-Preview (`session-cli-reads`, Settings → Advanced → Feature previews). While
-it is off they exit non-zero with the preview's own message. A Station that
-predates these reads is reported as one that needs updating, not as a missing
-Session. `transcript` and `search` use routes that already served people, so
-they need no preview.
+A Station that predates `wait` and `digest` is reported as one that needs
+updating, not as a missing Session. A Station from before December 21, 2026
+whose Session reads preview is off answers with that preview's own message,
+and the command exits non-zero.
 
 The extra actions are under `sessions` rather than a new `session` verb, so
 one verb owns Session reads. `read` already means the per-Agent read
@@ -1653,8 +1653,7 @@ station activity [--project=<slug>] [--active-within=<minutes>] [--limit=<n>] [-
 
 Each row has the Session id, status word, whether a turn is running, its
 Project, title, worktree branch or folder, and any active work claims.
-Sessions on another Station or SSH Environment are never listed. It needs the
-same `session-cli-reads` Feature Preview as `sessions wait`.
+Sessions on another Station or SSH Environment are never listed.
 
 ### `milestones`
 
@@ -1697,9 +1696,8 @@ own devices. Any other credential is refused (`insufficient_scope`). A cursor
 is opaque and good on this Station only. The feed covers the events still in
 Station's live record: a milestone whose chat was archived before you read it
 is not returned, and a chat attached from outside Station is not in the feed
-yet. The command needs the `milestone-feed` Feature Preview
-(Settings → Advanced → Feature previews). With the preview off, or on a hosted
-Station, there is no such route and the command says so in one line. Agents in
+yet. On a hosted Station, or an older one whose `milestone-feed` Feature
+Preview is off, there is no such route and the command says so in one line. Agents in
 Station do not read the feed.
 
 ### `board` and `boards`
@@ -1780,8 +1778,9 @@ scope; a person's fork is not.
 
 `settle` and `reopen` are the inbox's **Mark done** and **Reopen**: they move
 a conversation between **Open** and **Settled** in your own inbox
-(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`) and
-need the **Open and Settled inbox** Feature Preview. Your next message, a
+(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`). A
+Station released before December 21, 2026 needs its **Open and Settled inbox**
+Feature Preview on. Your next message, a
 question, a failure or a stop reopens it on its own. Any conversation you can
 read can be settled, including one that no longer opens. A conversation that
 is waiting on your answer or approval is refused (`conversation_needs_you`)
@@ -2356,8 +2355,8 @@ engine (for example `codex` or `kiro`) — approvals are an
 orchestration-session concept, and the provider is resolved from that binding.
 Station#979 AC5: resolution reads the connection's own
 `config.provider`. For an ACP-transported connection that is the ACP-family
-engine the host projects (`opencode` for an OpenCode connection while the
-OpenCode native engine preview is on), else `'acp'`, as the server's
+engine the host projects (`opencode` for an OpenCode connection), else
+`'acp'`, as the server's
 execution-target resolver reads it. One such connection holds both `acp` and
 `opencode` chats, so `--agent` lists sessions of either. An
 ACP connection (Kiro, OpenCode) or a Bedrock connection is listable and
@@ -2384,17 +2383,16 @@ station approvals respond runtime-thread req-1 accept
 
 ### `security`
 
-Enable **Security posture and audit** in **Settings → Advanced → Feature
-previews** on the target Station. Only the operator can use these commands
+Only the operator can use these commands
 and their HTTP endpoints (`GET /api/security/posture`,
 `GET /api/security/audit/verify`, and `GET /api/security/audit/events`).
 Each read verifies the full local HMAC-SHA256 audit chain. Older hosts
 without these routes report that the commands are unsupported. Update the
 host or choose a compatible Station.
 
-The preview controls reads only. Station still records unattended grant
-changes when it is off. If Station cannot persist the audit intent, it
-refuses the grant with HTTP 503. An audit failure never blocks revocation.
+Station records unattended grant changes whether or not anyone reads them.
+If Station cannot persist the audit intent, it refuses the grant with HTTP
+503. An audit failure never blocks revocation.
 
 ```
 station security posture [--json] [--api-base=<url>]
@@ -2699,8 +2697,7 @@ alone does not turn the live stream into a historical query.
 
 ### `setup-bundle`
 
-On a personal Station, enable **Portable setup bundles** under **Settings →
-Advanced → Feature previews** and use the Station operator's authenticated CLI
+On a personal Station, use the Station operator's authenticated CLI
 profile. Export names the records to include. List each selection as a
 comma-separated set of slugs or Skill names.
 
@@ -2801,7 +2798,7 @@ verb under `/automations` (see
 management access. Configuration changes and retries require the operator
 in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
-automation observations** Feature Preview.
+automation observations** setting (Settings → Agent runs).
 
 `stream-reset` starts a stopped new issue or pull request stream again from
 now. Its next look takes a new baseline, so items opened while it was stopped
@@ -2841,7 +2838,7 @@ pending or running work, an event older than 72 hours, or a rule that may not
 act now.
 
 `answer-step` records your choice at a stepped run's open question (the
-**Automation steps** Feature Preview): the run then continues with its next
+**GitHub automation Tasks** setting): the run then continues with its next
 step or stops, as the choice says. The run id, the open question's wait id
 and the choice ids are on the Task (`automation.steps` in
 `GET /api/tasks/<task-id>`: `runId`, `question.waitId`,
@@ -2903,10 +2900,11 @@ station knowledge docs delete <project> <docId> [--namespace=<id>] [--api-base=<
 station knowledge docs clear <project> [--namespace=<id>] [--api-base=<url>]
 ```
 
-With Scoped recall enabled, [snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
+[snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
 saves a local text copy using the CLI machine’s credentials. It never
-registers the folder or synchronizes subsequent access changes. The
-Station target supplies the preview setting. The output path is local
+registers the folder or synchronizes subsequent access changes. A Station
+target from before December 21, 2026 must have its Scoped recall preview on.
+The output path is local
 even when the target is remote.
 
 ### `auth`
@@ -3035,7 +3033,7 @@ station voice delete-session <id> [--api-base=<url>]
 
 ### `group`
 
-The **Session groups** preview on a personal Station supports the following commands.
+A personal Station supports the following **Session groups** commands.
 
 ```sh
 station group session-create --file=group.json
@@ -5493,6 +5491,4 @@ webm, follows its operation and prints the completed id. Errors preserve
 unavailability and download sizes, with `station media-tools download --yes`
 as the consent-required remedy. List and show print JSON. Normal
 Station target/authentication flags apply. See the [import guide](../guides/walkthroughs.md)
-for limits and privacy. Enable the default-off **Walkthroughs** preview in
-Settings → Advanced → Feature previews. Off commands exit nonzero and retain the
-server's `feature_preview_disabled`, preview ID and Settings path.
+for limits and privacy. Walkthroughs are served on a personal Station.

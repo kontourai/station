@@ -60,7 +60,6 @@ export function TaskRoomHeader({
   task,
   projectSlug,
   projectId,
-  collaborationEnabled,
   derivation,
   presentation,
   engine,
@@ -69,7 +68,6 @@ export function TaskRoomHeader({
   task: TaskRecord;
   projectSlug: string;
   projectId: string;
-  collaborationEnabled?: boolean;
   derivation?: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
   engine?: string;
@@ -201,11 +199,7 @@ export function TaskRoomHeader({
           data-phone={phone || undefined}
         >
           <TaskStatusControl task={task} />
-          <ProjectTaskRoomPresence
-            taskId={task.id}
-            compact
-            showMembers={collaborationEnabled}
-          />
+          <ProjectTaskRoomPresence taskId={task.id} compact />
           <ProjectTaskSharingControl
             slug={projectSlug}
             projectId={projectId}

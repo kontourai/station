@@ -6,8 +6,7 @@ no UI in the loop. It is the API-parity contract for the composer: every action 
 takes in the chat dock has a documented, scriptable equivalent here
 (`docs/design/chat-composer.md` §4).
 
-The default-off **Session goals** preview adds inspection and paused-objective
-editing in Chat settings. Its scriptable equivalent is
+Chat settings offers Session goal inspection and paused-objective editing. Its scriptable equivalent is
 `GET` or `POST /api/orchestration/sessions/:threadId/goal`; use the current
 execution Session ID rather than the Conversation ID. Reads do not start or
 resume an engine. Writes require an authenticated person with Session mutation
@@ -149,18 +148,16 @@ completion. Later native transcript reads include both the copied parent rows
 and new runtime turns. This is an independent Conversation, with explicit parent
 provenance, rather than another child Session in the parent's lineage.
 
-A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
-behind the `side-chats` Feature Preview). It is an ordinary fork with a marker:
+A fork may be recorded as a side chat of its source (`relation: 'side-chat'`).
+It is an ordinary fork with a marker:
 its saved context, first send and delivery are those of any fork. The fork is
 recorded on the side chat alone, so the source conversation gains no event and
 keeps its history time and archive state; a source that was archived stays
 archived, and still lists its side chats. The side chat is saved under an
 ordinary fork's title, and it never wrote a fact to its source, so deleting an
-unsent one leaves none there. `read_conversation` does not return the marker. With
-the preview on or off it names a side chat's parent and branch turn as it does
-any fork's, and carries no `sourceSessionId` for it. With the preview off the
-conversation list and point reads carry no fork facts for a side chat, and its
-source's `forkedTo` does not list it.
+unsent one leaves none there. `read_conversation` does not return the marker. It
+names a side chat's parent and branch turn as it does any fork's, and carries no
+`sourceSessionId` for it.
 
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;
@@ -986,7 +983,7 @@ retained across credential recovery for that session.
 
 ### Send a staged Agent change
 
-With **Stage chat Agent changes** enabled, submit the first message with
+Submit the first message with
 `POST /api/orchestration/conversations/:conversationId/staged-handoff`. Supply
 the ordinary handoff target and idempotency key, `target.expectedEngine`, and
 `stagedHandoff: { expectedCurrentSessionId, contextPolicy: "continue-from-history" }`.
@@ -2147,7 +2144,6 @@ use the same status and carry the observation in `metadata.answerability`.
 
 ### Parallel worktree changes
 
-Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
 `GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`
 returns `data.workspaceFileCollisions`, a list of `{otherSessionId, paths}`
 for overlaps with readable active Sessions in separate worktrees of the
@@ -2851,8 +2847,8 @@ The optional `failure` carries the terminal error's classified `kind` and any
 provider-supplied ISO `retryAfter` instant. The readable reason stays in
 `body`. Older hosts can omit all three new fields.
 
-With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
-Feature previews**:
+Attention snooze (formerly the `attention-snooze` Feature Preview) adds two
+routes. A projection composed without a snooze store answers both with 404.
 
 - `POST /api/attention/:id/snooze` accepts `{until: string}` and returns
   `{success: true, data: {snoozedUntil: string}}` with status 200. `until` must

@@ -256,7 +256,7 @@ export interface OpenCodeAdapterOptions {
   >;
   /** Tests: the inner ACP adapter. */
   createAcpAdapter?: (options: AcpAdapterOptions) => ProviderAdapterShape;
-  /** The Feature Preview gate. Absent: native is off. */
+  /** Whether the native engine runs (the runtime always says yes). Absent: off. */
   nativeEnabled?: () => boolean;
   pool?: OpenCodeServeLeaser;
   versionProbe?: OpenCodeVersionProbe;

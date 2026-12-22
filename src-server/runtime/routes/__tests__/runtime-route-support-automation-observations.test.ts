@@ -1,8 +1,9 @@
 /**
- * #6294: the `github-automation-observations` preview through the REAL
+ * #6294: the default-off `githubAutomationObservations` setting (which
+ * replaced the `github-automation-observations` preview) through the REAL
  * `configureRuntimeSupportServices`. The scheduler service is replaced only
- * to capture the `automationPoller` the composition hands it; the Feature
- * Preview registry, Automation store, shared ledger and observation poller
+ * to capture the `automationPoller` the composition hands it; the setting
+ * switch, Automation store, shared ledger and observation poller
  * are real. GitHub is a local fixture behind a stubbed global `fetch` (the
  * transport's default), so no request leaves the process.
  *
@@ -44,7 +45,6 @@ const { QUALIFICATION_RULE, workflowRun } = await import(
   '../../../services/automation/__tests__/fixtures/workflow-run-fixture.js'
 );
 
-const PREVIEW_ID = 'github-automation-observations';
 const RUNS_URL =
   'https://api.github.com/repos/kontourai/station/actions/workflows/main-qualification.yml/runs?status=completed&per_page=20';
 const INTERVAL = 300_000;
@@ -110,6 +110,7 @@ afterEach(async () => {
 });
 
 function compose() {
+  const saved: { githubAutomationObservations?: boolean } = {};
   const featurePreviews = new FeaturePreviewRegistry(home, {
     info: () => undefined,
     error: () => undefined,
@@ -123,7 +124,10 @@ function compose() {
         debug: vi.fn(),
         error: vi.fn(),
       },
-      configLoader: { getProjectHomeDir: () => home },
+      configLoader: {
+        getProjectHomeDir: () => home,
+        readAppConfigSync: () => saved,
+      },
       featurePreviews,
       taskFollowUps: undefined,
       orchestrationEventStore: undefined,
@@ -145,7 +149,7 @@ function compose() {
   };
   const poller = options.builtin.automationPoller;
   closers.unshift(() => poller.close());
-  return { poller, featurePreviews, services };
+  return { poller, saved, services };
 }
 
 const routeChoice = (services: ReturnType<typeof compose>['services']) =>
@@ -154,13 +158,12 @@ const routeChoice = (services: ReturnType<typeof compose>['services']) =>
     disabled: () => 'off',
   });
 
-test('the composed tick observes only while the preview is on, and the routes read the same choice', async () => {
+test('the composed tick observes only while the setting is on, and the routes read the same choice', async () => {
   const runAt = Date.now() - 60_000;
   let disableDuringRequest = false;
-  const { poller, featurePreviews, services } = compose();
+  const { poller, saved, services } = compose();
   const fetcher = vi.fn(async (_url: string | URL | Request) => {
-    if (disableDuringRequest)
-      await featurePreviews.setEnabled(PREVIEW_ID, false);
+    if (disableDuringRequest) saved.githubAutomationObservations = false;
     return Response.json({
       total_count: 1,
       workflow_runs: [
@@ -176,10 +179,7 @@ test('the composed tick observes only while the preview is on, and the routes re
     poller.poll({ now, signal: new AbortController().signal });
   const start = Date.now();
 
-  // Offered, off by default: a tick asks GitHub nothing and opens no ledger.
-  expect(
-    featurePreviews.list().find((preview) => preview.id === PREVIEW_ID),
-  ).toMatchObject({ enabled: false });
+  // Off by default: a tick asks GitHub nothing and opens no ledger.
   expect(routeChoice(services)).toBe('off');
   await tick(start);
   expect(fetcher).not.toHaveBeenCalled();
@@ -187,7 +187,7 @@ test('the composed tick observes only while the preview is on, and the routes re
 
   // On after composition: the next tick lists the pinned workflow and records
   // the run; the routes see the change without a restart.
-  await featurePreviews.setEnabled(PREVIEW_ID, true);
+  saved.githubAutomationObservations = true;
   expect(routeChoice(services)).toBe('on');
   await tick(start + 60_000);
   expect(fetcher).toHaveBeenCalledOnce();

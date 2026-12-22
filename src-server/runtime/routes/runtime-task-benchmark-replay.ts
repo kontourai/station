@@ -14,7 +14,6 @@ import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenanc
 import type { TaskBenchmarkReplayRouteDeps } from '../../routes/orchestration/task-benchmark-replay-routes.js';
 import { TaskBenchmarkReplayRunner } from '../../services/benchmarks/task-benchmark-replay-runner.js';
 import { TaskBenchmarkReplayStore } from '../../services/benchmarks/task-benchmark-replay-store.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { approvalKnobSupported } from '../../services/orchestration/approval-posture.js';
 import { captureExecutionWorkspaceBinding } from '../../services/orchestration/execution-workspace-binding.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -75,8 +74,6 @@ export async function listTaskBenchmarkReplayEngines(
 
 /** The routes' dependencies, from the runtime's own owners. */
 export function composeTaskBenchmarkReplayRouteDeps(input: {
-  casePreview: FeaturePreviewSelector;
-  runPreview: FeaturePreviewSelector;
   homeDir: string;
   taskGraphService: Pick<TaskGraphService, 'readTaskView' | 'readTaskWorktree'>;
   projectService: {
@@ -103,8 +100,6 @@ export function composeTaskBenchmarkReplayRouteDeps(input: {
     ...(input.logger ? { logger: input.logger } : {}),
   });
   return {
-    casePreview: input.casePreview,
-    runPreview: input.runPreview,
     inPersonPrincipal: input.inPersonPrincipal,
     authorizeTask: input.authorizeTask,
     principalMayRun: input.principalMayRun,

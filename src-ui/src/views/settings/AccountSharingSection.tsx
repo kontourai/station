@@ -21,6 +21,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -48,21 +49,20 @@ const UNAVAILABLE_LABEL: Record<
   'not-a-browser-origin': 'Not in ALLOWED_ORIGINS',
 };
 
-/** The Station-wide Feature Preview that offers this section. */
+/** The retired preview an older host still lists while this section is off. */
 export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
 const sharingRow = settingsRow('project-sharing');
 
 /**
- * #4305: Settings → Advanced → System → Project sharing with local accounts. Operator
- * only; applying restarts the Station through its process supervisor. Shown
- * only while its Feature Preview is on; the server refuses otherwise too.
+ * #4305: Settings → Advanced → System → Project sharing with local accounts.
+ * Operator only; applying restarts the Station through its process
+ * supervisor. Hidden on an older host whose preview is off, which refuses the
+ * route.
  */
 export function AccountSharingSection() {
   const authority = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery();
-  const offered = previews.data?.some(
-    (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
-  );
+  const offered = graduatedOn(previews.data, ACCOUNT_SHARING_PREVIEW_ID);
   return authority && offered ? (
     <div {...sharingRow} tabIndex={-1}>
       <SharingControls

@@ -157,8 +157,8 @@ export function parseStationRoutesResponse(
  * Whether a phone can reach this Station, and the one thing that would fix it
  * when it cannot (#6048). Read by the host's Connect a device panel when
  * `GET /api/system/routes` yields no HTTPS address a pairing code can carry.
- * Served only while the `host-reachability` Feature Preview is on; a host
- * that answers 404 has no diagnosis to give, and the panel keeps its manual
+ * Served by personal Stations; a host that answers 404 (hosted, or an older
+ * one with the `host-reachability` preview off) has no diagnosis to give, and the panel keeps its manual
  * address form.
  */
 export const STATION_REACHABILITY_PATH = '/api/pairing/reachability' as const;

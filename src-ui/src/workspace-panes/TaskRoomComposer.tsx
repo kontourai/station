@@ -41,7 +41,6 @@ import {
 import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -166,7 +165,6 @@ export function TaskRoomComposer({
     taskCreatedAt,
   });
   const [draft, setDraft] = useState('');
-  const flags = useSurfaceVisibilityFlags();
   const [recipient, setRecipient] = useState<{ id: string; name: string }>();
   const [leadingPerson, setLeadingPerson] = useState<string>();
   const [composing, setComposing] = useState(false);
@@ -339,7 +337,6 @@ export function TaskRoomComposer({
   const locked = pending || checkingBrief || recoveryLocked;
   const [teamOwner, setTeamOwner] = useState<string>();
   const canInvite =
-    flags.has('task-collaboration') &&
     readable &&
     writable &&
     projectSlug &&
@@ -351,7 +348,6 @@ export function TaskRoomComposer({
     if (!canInvite || teamOwner !== owner) setTeamOwner(undefined);
   }, [canInvite, teamOwner, owner]);
   const showReferences =
-    flags.has('draft-references') &&
     readable &&
     writable &&
     !!recipient &&

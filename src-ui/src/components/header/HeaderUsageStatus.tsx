@@ -1,4 +1,3 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { LazyBoundary } from '../LazyBoundary';
@@ -20,12 +19,8 @@ function ObservedUsageStatus(props: {
   warningId?: string;
   onNavigate?: () => void;
 }) {
-  const previews = useFeaturePreviewsQuery();
   const scope = useHostRequestAuthorityScope();
-  const enabled = previews.data?.some(
-    ({ id, enabled }) => id === 'usage-status-capsule' && enabled,
-  );
-  if (!enabled || !scope?.isCurrent()) return null;
+  if (!scope?.isCurrent()) return null;
   return (
     <LazyBoundary
       key={scope.authorityKey}

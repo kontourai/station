@@ -252,7 +252,6 @@ describe('live surface routes in the runtime composition', () => {
       generation: 1,
     };
     vi.spyOn(registry, 'getSession').mockReturnValue(view as never);
-    await h.featurePreviews.setEnabled('browser-experience', true);
     h.result.liveSurfaceRegistry!.register(
       new SyntheticLiveSurfaceProducer(SURFACE),
       {
@@ -417,7 +416,7 @@ describe('live surface routes in the runtime composition', () => {
     }
   });
 
-  test('the composed Browser experience switch gates operator zoom off, on and off again, and turning it off mid-operation interrupts control', async () => {
+  test('operator zoom reaches the registry under human control, and losing the surface mid-operation interrupts it', async () => {
     const h = await setup();
     const sessionId = 'bs_00000000-0000-4000-8000-000000000002';
     const browserService = h.result.browserService!;
@@ -430,13 +429,15 @@ describe('live surface routes in the runtime composition', () => {
       generation: 1,
     };
     vi.spyOn(registry, 'getSession').mockReturnValue(view as never);
-    vi.spyOn(browserService, 'surfaceIdFor').mockReturnValue(SURFACE);
-    let turnOffDuringZoom = false;
+    const surfaceIdFor = vi
+      .spyOn(browserService, 'surfaceIdFor')
+      .mockReturnValue(SURFACE);
+    let moveDuringZoom = false;
     const setZoom = vi
       .spyOn(registry, 'setZoom')
       .mockImplementation(async (_id, factor, options) => {
-        if (turnOffDuringZoom) {
-          await h.featurePreviews.setEnabled('browser-experience', false);
+        if (moveDuringZoom) {
+          surfaceIdFor.mockReturnValue('elsewhere');
           options?.guard?.();
         }
         return { ...view, zoomFactor: factor } as never;
@@ -478,26 +479,13 @@ describe('live surface routes in the runtime composition', () => {
       return ((await response.json()) as { data: Record<string, unknown> })
         .data;
     };
-    const expectDisabled = async () => {
-      const refused = await zoom();
-      expect(refused.status).toBe(404);
-      expect(await refused.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'browser-experience',
-      });
+    try {
+      // A personal host serves Browser zoom: the caller reaches the
+      // registry under human control.
       expect(await access()).toMatchObject({
         role: 'operator',
-        experiencePreviewEnabled: false,
+        experiencePreviewEnabled: true,
       });
-    };
-    try {
-      // Off by default: refused before any effect.
-      await expectDisabled();
-      expect(setZoom).not.toHaveBeenCalled();
-
-      // On: the same caller reaches the registry under human control.
-      await h.featurePreviews.setEnabled('browser-experience', true);
-      expect(await access()).toMatchObject({ experiencePreviewEnabled: true });
       const allowed = await zoom();
       expect(allowed.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
       expect(await allowed.json()).toMatchObject({
@@ -507,18 +495,13 @@ describe('live surface routes in the runtime composition', () => {
       expect(setZoom).toHaveBeenCalledTimes(1);
       expect(setZoom.mock.calls[0]?.[1]).toBe(1.25);
 
-      // Access loss mid-operation: the guard fails closed.
-      turnOffDuringZoom = true;
+      // The surface moves mid-operation: the guard fails closed.
+      moveDuringZoom = true;
       const interrupted = await zoom();
       expect(interrupted.status).toBe(409);
       expect(await interrupted.json()).toMatchObject({
         code: 'control-interrupted',
       });
-      turnOffDuringZoom = false;
-      expect(setZoom).toHaveBeenCalledTimes(2);
-
-      // Off again: refused before any effect, with no further registry call.
-      await expectDisabled();
       expect(setZoom).toHaveBeenCalledTimes(2);
     } finally {
       await h.result.liveSurfaceRegistry!.dispose();

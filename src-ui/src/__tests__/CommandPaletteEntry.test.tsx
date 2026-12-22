@@ -25,7 +25,15 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -213,11 +221,6 @@ async function renderShell(chatWorkspace = false) {
   });
 }
 
-const sectionLabels = () =>
-  Array.from(
-    document.querySelectorAll('.command-palette__group-label'),
-    (node) => node.textContent,
-  );
 /** Row labels drawn under one group heading, in order. */
 const groupRows = (label: string) => {
   const heading = Array.from(
@@ -229,10 +232,15 @@ const groupRows = (label: string) => {
       option.querySelector('.command-palette__option-label')?.textContent ?? '',
   );
 };
-const highlighted = () =>
-  document.getElementById(
-    screen.getByRole('combobox').getAttribute('aria-activedescendant') ?? '',
-  )?.textContent;
+
+// The palette and its search load on first open; warm both so the first
+// test's focus checks do not wait on a cold module import.
+beforeAll(async () => {
+  await Promise.all([
+    import('../components/CommandPalette'),
+    import('../components/search/WorkspaceSearchPalette'),
+  ]);
+});
 
 beforeEach(() => {
   isMobileMock = false;
@@ -249,25 +257,6 @@ afterEach(() => {
 });
 
 describe('CommandPaletteEntry (#4694)', () => {
-  test('focuses search when startup releases an already opened palette', async () => {
-    startup.active = true;
-    await renderShell();
-    const pill = screen.getByRole('button', {
-      name: /^Search or run a command/,
-    });
-    fireEvent.click(pill);
-    const search = within(
-      await screen.findByRole('dialog', { name: 'Command palette' }),
-    ).getByRole('combobox');
-
-    // JSDOM cannot give the native launch dialog exclusive browser focus.
-    search.blur();
-    expect(document.activeElement).not.toBe(search);
-    startup.active = false;
-    act(() => startup.onHandoff?.());
-    expect(document.activeElement).toBe(search);
-  });
-
   test('the pill opens a keyboard-contained palette and Escape returns focus to it', async () => {
     await renderShell();
     const pill = screen.getByRole('button', {
@@ -281,12 +270,12 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(document.activeElement).not.toBe(pill);
     fireEvent.click(pill);
     const dialog = await screen.findByRole('dialog', {
-      name: 'Command palette',
+      name: 'Search this Station',
     });
-    const search = within(dialog).getByRole('combobox');
-    const first = within(dialog).getByRole('button', {
-      name: 'Search tasks and messages',
+    const search = await within(dialog).findByRole('combobox', {
+      name: 'Search',
     });
+    const first = within(dialog).getByRole('button', { name: 'Close search' });
     expect(document.activeElement).toBe(search);
 
     const user = userEvent.setup();
@@ -300,6 +289,23 @@ describe('CommandPaletteEntry (#4694)', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(pill));
+  });
+
+  test('Global find takes focus back when startup releases it', async () => {
+    startup.active = true;
+    await renderShell();
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Search or run a command/ }),
+    );
+    const search = within(
+      await screen.findByRole('dialog', { name: 'Search this Station' }),
+    ).getByRole('combobox', { name: 'Search' });
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
   });
 
   test('clearing the shortcut leaves the desktop action without a keycap', async () => {
@@ -322,7 +328,7 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(pill.title).toBe('Search or run a command');
     fireEvent.click(pill);
     expect(
-      await screen.findByRole('dialog', { name: 'Command palette' }),
+      await screen.findByRole('dialog', { name: 'Search this Station' }),
     ).toBeTruthy();
     // No keyboard to learn shortcuts for, and no footer to teach them: the
     // palette is a one-column bottom sheet (navigation-22).
@@ -330,7 +336,9 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
     // ...and no row shows a chord either: the keys are hidden together.
     expect(document.querySelector('.command-palette__key')).toBeNull();
-    expect(document.querySelector('.command-palette--sheet')).not.toBeNull();
+    expect(
+      document.querySelector('.global-find__overlay[data-sheet]'),
+    ).not.toBeNull();
     expect(
       document.querySelector('.command-palette__group-rows--columns'),
     ).toBeNull();
@@ -338,91 +346,6 @@ describe('CommandPaletteEntry (#4694)', () => {
 });
 
 describe('CommandPalette empty query (navigation-22)', () => {
-  test('shows Go to then Actions, in two columns, navigable in drawn order', async () => {
-    await renderShell();
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Search or run a command/ }),
-    );
-
-    await screen.findByRole('dialog', { name: 'Command palette' });
-    expect(sectionLabels()).toEqual(['Go to', 'Actions']);
-    // Go to and Actions run in two columns where there is room.
-    expect(
-      document.querySelectorAll('.command-palette__group-rows--columns'),
-    ).toHaveLength(2);
-    expect(groupRows('Go to')).toContain('Alpha');
-    // The rest of the index is found by typing: no Suggestions, Recent or
-    // Places, and no "Commands" group of every registered shortcut.
-    expect(sectionLabels()).not.toContain('Suggestions');
-    expect(sectionLabels()).not.toContain('Recent');
-    expect(sectionLabels()).not.toContain('Places');
-    expect(sectionLabels()).not.toContain('Commands');
-    expect(
-      screen
-        .getAllByRole('option')
-        .filter((option) => option.textContent?.startsWith('Alpha')),
-    ).toHaveLength(1);
-
-    const listbox = screen.getByRole('listbox');
-    const newChatRow = within(listbox).getByRole('option', {
-      name: /New chat/,
-    });
-    expect(newChatRow.querySelector('kbd')?.textContent).toMatch(
-      /^(⌘T|Ctrl\+T)$/,
-    );
-
-    // The first row is Home; ArrowDown walks the rows in the order drawn, and
-    // Enter runs exactly the highlighted row.
-    expect(highlighted()).toContain('Home');
-    const dialog = screen.getByRole('dialog');
-    let guard = 0;
-    while (!highlighted()?.startsWith('Alpha') && guard++ < 40) {
-      fireEvent.keyDown(dialog, { key: 'ArrowDown' });
-    }
-    expect(highlighted()).toMatch(/^Alpha/);
-    fireEvent.keyDown(dialog, { key: 'Enter' });
-    expect(setProjectMock).toHaveBeenCalledWith('alpha');
-    expect(newChat).not.toHaveBeenCalled();
-  });
-
-  test.each([true, false])(
-    'a typed query replaces the empty groups with Chat workspace %s',
-    async (chatWorkspace) => {
-      await renderShell(chatWorkspace);
-      fireEvent.click(
-        screen.getByRole('button', { name: /^Search or run a command/ }),
-      );
-      await screen.findByRole('dialog', { name: 'Command palette' });
-      expect(sectionLabels()).toContain('Go to');
-      expect(
-        screen.getByRole('button', {
-          name: 'Search tasks and messages',
-        }),
-      ).toBeTruthy();
-
-      fireEvent.change(screen.getByRole('combobox'), {
-        target: { value: 'alpha' },
-      });
-      const results = within(screen.getByRole('listbox'));
-      expect(results.getAllByRole('option')[0]).toBe(
-        results.getByRole('option', { name: /^Alpha/ }),
-      );
-      if (chatWorkspace) {
-        expect(
-          results.queryByRole('option', { name: /^Ask Station/ }),
-        ).toBeNull();
-      } else {
-        expect(results.getAllByRole('option').at(-1)?.textContent).toBe(
-          'Ask Station about “alpha”',
-        );
-      }
-      expect(sectionLabels()).toEqual([]);
-      expect(
-        document.querySelector('.command-palette__group-rows--columns'),
-      ).toBeNull();
-    },
-  );
-
   test('shows the footer: Move, Open, Open beside and the actions-only hint', async () => {
     await renderShell();
     fireEvent.click(
@@ -432,10 +355,8 @@ describe('CommandPalette empty query (navigation-22)', () => {
     expect(legend.textContent).toContain('Move');
     expect(legend.textContent).toContain('Open beside');
     expect(legend.textContent).toContain('for actions only');
-    // Esc is named once, on the search field.
-    expect(document.querySelector('.command-palette__key')?.textContent).toBe(
-      'esc',
-    );
+    // Global find closes from its own labelled control.
+    expect(screen.getByRole('button', { name: 'Close search' })).toBeTruthy();
   });
 });
 

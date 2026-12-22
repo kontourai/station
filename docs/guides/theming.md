@@ -221,8 +221,7 @@ preferences, in the same file as the color theme.
   `app-shell/view-transitions.css` sits inside
   `prefers-reduced-motion: no-preference`, and
   [`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts)
-  answers script the same way. With the Notification inbox preview it also
-  adds extra feedback on alerts. The setting is saved with the account. No
+  answers script the same way. It also adds extra feedback on alerts. The setting is saved with the account. No
   choice overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before

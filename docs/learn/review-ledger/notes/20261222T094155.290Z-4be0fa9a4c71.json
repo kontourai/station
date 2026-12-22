@@ -1,0 +1,37 @@
+{
+  "revision": "6f1c2658455fe6b788ba5dfb257ac2b87347cdc2",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Attention snooze graduated on 2026-12-21, so Snoozed and Wake now no longer depend on a preview; reworded that sentence. Re-read the rest of Return to a decision against NotificationInbox.tsx: Needs attention first, Back to list on a phone, All, Filters, Group by Project, Mark all done.","inputs":["docs/user/getting-started.md","tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Added chat-3's four graduations (notification-inbox, settings-overview, paired-station-chats, side-chats) to the December 21 table, dropped the pending chat-3 note, and confirmed chat-workspace is the only preview offered, matching docs:feature-previews:check (1 of 15).","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Chat-3 replaced the paired-station-chats preview check with a served flag (personal hosts only), and the integration dropped the unused preview import. Re-read the paired chat passages in chat-composer.md and station-connection.md, which already say the preview graduated on 2026-12-21 and personal hosts serve the routes; grepped module-map.md, machine-relationships.md, api.md and remote-access-threat-model.md for preview wording about these routes and found none.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Chat-3 replaced the paired-station-chats preview check with a served flag (personal hosts only), and the integration dropped the unused preview import. Re-read the paired chat passages in chat-composer.md and station-connection.md, which already say the preview graduated on 2026-12-21 and personal hosts serve the routes; grepped module-map.md, machine-relationships.md, api.md and remote-access-threat-model.md for preview wording about these routes and found none.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Chat-3 replaced the paired-station-chats preview check with a served flag (personal hosts only), and the integration dropped the unused preview import. Re-read the paired chat passages in chat-composer.md and station-connection.md, which already say the preview graduated on 2026-12-21 and personal hosts serve the routes; grepped module-map.md, machine-relationships.md, api.md and remote-access-threat-model.md for preview wording about these routes and found none.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Chat-3 replaced the paired-station-chats preview check with a served flag (personal hosts only), and the integration dropped the unused preview import. Re-read the paired chat passages in chat-composer.md and station-connection.md, which already say the preview graduated on 2026-12-21 and personal hosts serve the routes; grepped module-map.md, machine-relationships.md, api.md and remote-access-threat-model.md for preview wording about these routes and found none.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Chat-3 replaced the paired-station-chats preview check with a served flag (personal hosts only), and the integration dropped the unused preview import. Re-read the paired chat passages in chat-composer.md and station-connection.md, which already say the preview graduated on 2026-12-21 and personal hosts serve the routes; grepped module-map.md, machine-relationships.md, api.md and remote-access-threat-model.md for preview wording about these routes and found none.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Chat-3 replaced the paired-station-chats preview check with a served flag (personal hosts only), and the integration dropped the unused preview import. Re-read the paired chat passages in chat-composer.md and station-connection.md, which already say the preview graduated on 2026-12-21 and personal hosts serve the routes; grepped module-map.md, machine-relationships.md, api.md and remote-access-threat-model.md for preview wording about these routes and found none.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/motion.md","note":"The gallery dropped the notifications-for-you screens with the old Notifications page. Grepped motion.md, testing.md, shared.md and usage-telemetry.md for For you, notifications-for-you and person-mention screens; none names them, and their gallery descriptions (desktop and 390px captures, frozen animations, waited endpoints) still hold.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The gallery dropped the notifications-for-you screens with the old Notifications page. Grepped motion.md, testing.md, shared.md and usage-telemetry.md for For you, notifications-for-you and person-mention screens; none names them, and their gallery descriptions (desktop and 390px captures, frozen animations, waited endpoints) still hold.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The gallery dropped the notifications-for-you screens with the old Notifications page. Grepped motion.md, testing.md, shared.md and usage-telemetry.md for For you, notifications-for-you and person-mention screens; none names them, and their gallery descriptions (desktop and 390px captures, frozen animations, waited endpoints) still hold.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The gallery dropped the notifications-for-you screens with the old Notifications page. Grepped motion.md, testing.md, shared.md and usage-telemetry.md for For you, notifications-for-you and person-mention screens; none names them, and their gallery descriptions (desktop and 390px captures, frozen animations, waited endpoints) still hold.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Removed the four notifications-for-you baseline entries with their screens. testing.md describes the baseline mechanism, not these screens, so it stays accurate.","inputs":["tests/screenshots.baseline.json"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Merged main's touch-target and Back checks into the speech services journey and kept it without Station Voice and Local speech preview toggles, which graduated. e2e-coverage-matrix.md has no claim about those toggles.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The long-list scroll test now opens the Activity tab of the Inbox instead of the old Updates heading. visual-assistance.md does not describe that heading or page, so it stays accurate.","inputs":["tests/browser-pane-standalone.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The spec now selects rows into the Inbox details pane and uses the Needs attention and All tabs. Checked getting-started.md's Return to a decision section against it and corrected the one stale sentence that tied Snoozed to the retired Attention snooze preview.","inputs":["tests/notifications-attention.spec.ts"]}
+  ]
+}

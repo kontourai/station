@@ -1418,8 +1418,8 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     builtInTools: { state: 'unenumerated' },
     builtInToolControl: { state: 'none' },
   },
-  // GitHub Copilot through the Copilot SDK (Feature Preview
-  // `copilot-sdk-engine`; docs/decisions/copilot-sdk-engine.md). Every cell is
+  // GitHub Copilot through the Copilot SDK
+  // (docs/decisions/copilot-sdk-engine.md). Every cell is
   // declared from the pinned SDK's own types (`@github/copilot-sdk` 1.0.32);
   // no live Copilot session has been captured yet, so nothing here is an
   // observation.
@@ -1641,8 +1641,7 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     builtInTools: { state: 'unenumerated' },
     builtInToolControl: { state: 'none' },
   },
-  // The `opencode` engine (`opencode-adapter.ts`, behind the
-  // `opencode-native-engine` Feature Preview). A session runs over OpenCode
+  // The `opencode` engine (`opencode-adapter.ts`). A session runs over OpenCode
   // 2's own server (`opencode serve`) where Station verified its API, and
   // over ACP otherwise, and the transport is chosen per session at start.
   // The matrix has no per-transport cells, so each cell states what BOTH

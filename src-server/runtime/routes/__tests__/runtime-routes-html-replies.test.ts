@@ -61,7 +61,7 @@ const REMOTE_PHONE = {
 } as never;
 
 const makeTempDir = trackTempDirs();
-test('runtime visual reply actions follow the current preview, Session and Task authority', async () => {
+test('runtime visual reply actions follow the current Session and Task authority', async () => {
   const home = makeTempDir('html-reply-runtime-auth-');
   const store = new EventStore(join(home, 'events.sqlite'));
   for (const threadId of ['publisher', 'other-session']) {
@@ -245,8 +245,6 @@ test('runtime visual reply actions follow the current preview, Session and Task 
       actions: z.unknown().optional(),
     });
     const rawBody = await response.json();
-    expect(rawBody).not.toHaveProperty('interactive');
-    expect(rawBody).not.toHaveProperty('data.choices');
     const body = responseSchema.parse(rawBody);
     expect(body.data.html).toBe('<h1>Authorized page</h1>');
     expect(body.frameOrigin).toBe(frameOrigin);
@@ -336,28 +334,9 @@ test('runtime visual reply actions follow the current preview, Session and Task 
     const appRead =
       '/api/board/mcp-app-preview?sessionId=publisher&eventId=chart-result';
     const taskBoard = '/api/board?kind=task&id=review&projectId=charts';
-    const appOff = await appPin();
-    expect(appOff.status).toBe(404);
-    expect(await appOff.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-    });
     expect(await (await request(taskBoard)).json()).toMatchObject({
       data: { widgets: [] },
     });
-    const appReadOff = await request(appRead);
-    expect(appReadOff.status).toBe(200);
-    expect(await appReadOff.json()).not.toHaveProperty('data.actions');
-    const offPin = await pin();
-    expect(offPin.status).toBe(404);
-    expect(await offPin.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-    });
-    const offKeep = await keep();
-    expect(offKeep.status).toBe(404);
-    expect(await offKeep.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-    });
-    await featurePreviews.setEnabled('html-reply-choices', true);
     expect(await (await request(path)).json()).toMatchObject({
       interactive: true,
       data: { choices: [{ id: 'chart', label: 'Chart' }] },

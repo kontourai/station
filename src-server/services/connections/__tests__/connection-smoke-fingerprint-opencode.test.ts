@@ -1,8 +1,8 @@
 /**
- * The `opencode-native-engine` Feature Preview must not retire saved smoke
- * results: an ACP connection's smoke fingerprint keeps its base shape
+ * The OpenCode native engine must not retire saved smoke results: an ACP
+ * connection's smoke fingerprint keeps its base shape
  * (`{type:'acp', connection}`) unless an ACP-backed adapter claims the
- * connection right now (OpenCode with the preview on).
+ * connection right now (OpenCode with its native engine on).
  */
 import { createHash } from 'node:crypto';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';

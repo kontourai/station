@@ -2385,8 +2385,7 @@ it again after reload. It visits each registered route, opens a skill by
 touch and keyboard, changes Text size, reloads and resets it. Cleanup
 restores the Station switches. Device settings stay in the temporary browser.
 
-The weekly search journey reads a historical message with Global find off
-and on. It checks the highlighted excerpt, page navigation and focus, then
+The weekly search journey reads a historical message in Global find. It checks the highlighted excerpt, page navigation and focus, then
 returns to the selected result after a desktop-to-phone resize. To run it
 alone, use `npm run test:e2e:product -- --spec=tests/workspace-search-exact-message.spec.ts`.
 

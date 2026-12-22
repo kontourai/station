@@ -186,7 +186,7 @@ is reserved: Station refuses to create or change a catalog tool server named
 `station-browser`, whether a person, a registry install or a plugin supplies
 it. One stored before the id was reserved still loads as itself, with a
 warning in the log, and the Project policy checks it like any other tool
-server; it can be deleted, or re-created under another id. With the **Codex browser and device tools** Feature Preview enabled, a
+server; it can be deleted, or re-created under another id. With the **Codex browser and device tools** setting (`codexBoundTools`) on, a
 Codex Agent can receive the same registrations through its Session's dynamic
 tool stream; a new Session whose Agent has Station Control also gets that whole
 catalog there, at `bound`, and no header token. On resume, Station accepts
@@ -359,8 +359,7 @@ The person API requires Browser **view** standing for the session and paired
 may view in that Task's Project. Choose **Capture** beside **Screens** in
 **Task → Review** to open the picker. Entries show the URL host and a short
 page path; local files show their filename. A malformed URL is shown as an
-unavailable page. Enable the **Task review** feature preview in
-[Settings](../user/settings.md#feature-previews) first. Supply a stable operation ID for retries; when
+unavailable page. Supply a stable operation ID for retries; when
 omitted, each request creates a new capture.
 
 The picker, capture eligibility and bound Agent Task check resolve the Task's
@@ -369,7 +368,7 @@ stored Project slug or ID through the current Project registry with
 Project ID; the persisted Task review scope keeps the Task's stored identity.
 
 Captures appear as Screen items in `GET /review` and on the Task Overview
-Timeline while the Task review preview is enabled. The latest 12 appear first;
+Timeline. The latest 12 appear first;
 choose **Show more** for older Screens. Select a Timeline thumbnail to open its
 Screen in Review. Region anchors use normalized
 rectangles validated by the review contract. Image bytes live outside Project
@@ -395,7 +394,7 @@ for this increment; there is no reclaim/delete API.
 is a sensitive `station-browser` tool for the bound lead Session. It records
 the selected Browser viewport into that Session's Task, with a clean workspace
 commit. The duration is 1–30,000 ms and the encoded-video limit is at most
-16 MiB. FFmpeg and the **Walkthroughs** preview are required. The caller,
+16 MiB. FFmpeg is required. The caller,
 Browser, Task and workspace are rechecked before publication. The returned
 Walkthrough ID and commit identify the retained clip, not proof that the page
 was built from the commit. If no fresh image arrives, the clip uses the last
@@ -404,7 +403,7 @@ image cached when recording began; that image may predate the clip.
 Cancelling the tool call, closing its Browser or stopping Station cancels an
 in-progress recording and removes its staged files. No clip is published.
 
-With **Task review** and **Walkthroughs** enabled, a person can open the clip
+On a personal Station, a person can open the clip
 from **Review → Screens**. Video bytes are requested only when the player opens;
 Task-scoped reads repeat authorization. See [Task clips](../guides/walkthroughs.md#record-a-task-clip)
 for storage, bounds and verification limits.
@@ -456,8 +455,7 @@ internal principal, an Agent-tool marker, a delegation device) reads it only
 where the Project allows **Let agents run JavaScript in this Project's pages**;
 otherwise it is refused `403`. Agents have no console tool.
 
-With the **Browser artifacts** Feature Preview enabled, the **Network**
-drawer shows requests for the current browser generation, starting when the
+The **Network** drawer shows requests for the current browser generation, starting when the
 drawer or agent tool first reads it. Filter it to failed requests or XHR and
 Fetch requests. Station keeps at most 500 entries
 in memory and discards them when capture stops. It records request method,
@@ -497,7 +495,7 @@ and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
 artifacts enabled, **Attach to chat** adds it and its provenance through the same
 intake path.
 
-With **Browser artifacts** enabled, **Capture → Record** starts a
+**Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
 recording** finishes it, and **Save clip** downloads a WebM. Capture also stops
 at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured so far. A first frame over the byte limit is refused. The encoded
@@ -626,9 +624,10 @@ handoff, annotations/recordings, document preview and connection admission remai
 separate acceptance work under #90. The epic must remain open until its remaining
 behavior and platform receipts exist.
 
-### Browser experience preview
+### Browser experience
 
-The preview also enables Device commands and visible agent action feedback.
+Browser experience (formerly a Feature Preview) also offers Device commands and
+visible agent action feedback on a personal host.
 Accepted taps and swipes use the same shown-pixel viewport as device input,
 including rotation. Keyboard and app actions use brief status messages with no
 typed text, key values, app IDs or URLs. Neither an accepted input packet nor a
@@ -637,12 +636,11 @@ status messages expire after 2.5 seconds and do not replay after reconnection.
 The frame query `agentActions=2` requests both bounded streams (twelve events
 each). Version 1 remains geometry-only for older viewers. New viewers fall back
 to version 1 on a typed refusal of the newer action query; other failures keep
-their normal denied, unavailable or reconnecting behavior. Turning the preview
-off suppresses both streams. Reduced motion disables the tap animation.
+their normal denied, unavailable or reconnecting behavior. Reduced motion disables the tap animation.
 
-Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
+Browser experience offers per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. A Station released before December 21, 2026 offers them only while its **Browser experience** Feature Preview is on. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
-A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
+A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. Viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
 
 ## Devices
 
@@ -658,7 +656,7 @@ This guide describes current code, replacing the earlier capture-only slice of
 remote-host and release qualification require their own receipts. A visible
 screen alone does not identify the foreground application or its build.
 
-### Device lab preview
+### Device lab
 
 [Reserve a fresh device](../guides/mobile-device-workspace.md#reserve-a-fresh-device)
 from the local Device pane on a personal Station. Each pool or account
@@ -898,8 +896,7 @@ and cannot be supplied in tool arguments. See the
 When device tools return `agent-access-disabled`, they point to
 `request_device_agent_access` and the Settings link for Device setup (that
 row shows only with **Developer tools** turned on). On
-personal hosts with the **Device access requests in chat** preview enabled,
-a bound Session can use that tool to create an operator decision in its
+personal hosts, a bound Session can use that tool to create an operator decision in its
 chat. Approval enables access and starts installing the displayed
 `agent-device` version from npm. Use the proposal ID to check for
 `approved`, `declined`, or `expired`. An approved proposal can also carry
@@ -981,9 +978,9 @@ session, capture and accessibility services with the same ownership ledger and
 lease; host removal or replacement invalidates existing grants. Agent shutdown
 is not included.
 
-Claude's in-process tools and the preview Codex dynamic-tool channel can carry
-bound assurance. Codex requires the **Codex browser and device tools** Feature
-Preview and an Agent with the built-in Station Control source. ACP
+Claude's in-process tools and the Codex dynamic-tool channel can carry
+bound assurance. Codex requires the **Codex browser and device tools** setting
+and an Agent with the built-in Station Control source. ACP
 `http-header-token` calls remain `caller-not-bound`; a stdio connection with no
 verified caller is refused as `caller-required`. Tool visibility grants no authority. The separate toolchain
 **Agent access** setting is the explicit operator opt-in for both managed
@@ -1002,7 +999,7 @@ device idle timeout to a Browser pane.
 
 ### Install and inspect an app
 
-With **Device developer loop** enabled, **⋯ → Apps** accepts an iOS
+**⋯ → Apps** accepts an iOS
 simulator `.app` under the Project workspace, a ZIP containing one `.app`, or
 an Android APK upload or Project-relative path. The workspace root and each
 path component must be free of symlinks; use the canonical Project path (on
@@ -1038,7 +1035,7 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device tab or
+With a chat floater available, closing the Device tab or
 hiding its visible region requests a host-qualified float. Choosing **Close**
 in the Device menu explicitly dismisses the view.
 The floater still checks current access and session availability.
@@ -1069,15 +1066,14 @@ released. Person capture rechecks device access and session identity before
 publication.
 
 Success returns `captureId`, `commit`, `digest` and the image. The immutable
-Screen is available in Review and in the Overview **Timeline** while the
-existing **Task review** feature preview (`task-review`) is enabled. A thumbnail
+Screen is available in Review and in the Overview **Timeline**. A thumbnail
 opens that Screen in Review. The Timeline shows its label, commit and gate
 standing from a referencing review reply: verified evidence uses the existing
 gate-evaluation verifier; missing or unverifiable evidence says **claimed**.
 The gate reference must name the same capture and commit. Thumbnail bytes come
 through the Task-authorized capture-content route.
 
-With **Device developer loop** and **Walkthroughs** enabled, use **Record to
+On a personal Station, use **Record to
 Task** (**Capture → Record to Task**) in the Device pane to select a Task and start a clip.
 Stop it with the recording control; Station also stops at 30 seconds. The clip is saved in Task
 Review with the host and device and the app observed at the start. A rotated
@@ -1086,7 +1082,7 @@ the last image cached when recording began; that image may predate the clip.
 An agent with a Task-bound Session can
 use `device_record_to_task` with a duration of up to 30 seconds.
 
-With **Device developer loop** enabled, **⋯ → Logs** can sample logs for
+**⋯ → Logs** can sample logs for
 one running app ID. Start or pause the sample and filter the displayed output
 by text or level. iOS reads the last five seconds; Android reads up to the last
 1,000 logcat lines for the app PID. Station retains at most 1,000 lines and
@@ -1187,36 +1183,23 @@ manifest and the images; it does not need the recorder's API. Visible pointer
 dots or ink stay in the images. The importer does not detect marks or identify
 application elements.
 
-Walkthroughs is a **Feature Preview, off by default**. The Station operator
-enables **Walkthroughs** in **Settings → Advanced → Feature previews**
-(`/settings?view=feature-previews&highlight=feature-previews`). The choice applies
-to everyone on this Station and takes effect without a restart. The runtime
-owns the preview and binds it beside its shared media acquisition and recognizer
-in [local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts).
-Personal-host routes consume these instances through `walkthroughImportDependencies`.
-Hosted mounting and published-package behavior remain unverified.
+Walkthroughs are available on a personal Station. A hosted Station does not
+mount their routes. The shared media acquisition and recognizer are composed in
+[local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts),
+and personal-host routes consume them through `walkthroughImportDependencies`.
+Walkthroughs graduated from a Feature Preview on 2026-12-21. A personal host
+still lists `walkthroughs` in the preview catalog as a read-only graduated entry
+that reads on, so clients released before then keep showing it.
 
-All import, status, list, manifest and image routes refuse while off: HTTP 404,
-`success:false`, `code:'feature_preview_disabled'`, `previewId:'walkthroughs'`,
-and `settingsPath` as above. The CLI exits nonzero and preserves that explanation.
-MCP `list_walkthroughs` and `get_walkthrough` stay advertised: their handlers call
-the live gated routes on every call and return `isError:true` with the same
-refusal details. A cached tool list grants no permission. The Activity label
-only renders existing operations and performs no preview work.
-
-Disabling blocks new requests, processing admission after upload, and publication.
-It does not kill an already running child process; a running import finishes its
-current processing but fails its publication recheck, removes staging, and records
-a failed outcome. Re-enable to inspect that receipt. Completed artifacts remain
-stored and become readable again when enabled. There is no persisted work queue:
-restart recovery reconciles an interrupted import on its next enabled status read.
-Preview state that cannot be read fails closed. Normal Project permissions still
-apply while enabled. Promotion needs human narration, platform, resource,
-authorization/recovery and usability evidence beyond fixture and synthesized-speech runs.
+MCP `list_walkthroughs` and `get_walkthrough` call the same routes on every call.
+A cached tool list grants no permission. The Activity label only renders
+existing operations. There is no persisted work queue: restart recovery
+reconciles an interrupted import on its next status read. Normal Project
+permissions apply to every route.
 
 ### Record a Task clip
 
-With Device developer loop and Walkthroughs enabled, a person can record a
+On a personal Station, a person can record a
 Device clip from the Device pane, and a Task-bound agent can use
 `device_record_to_task`. The clip records its host, device and app observed at
 the start. The agent holds the input lease through recording and publication;
@@ -1228,7 +1211,7 @@ Task lead Session, Task access and a clean workspace pinned at recording start,
 **Add to Task clips** publishes through the same Task clip store after rechecks.
 Human and bound Agent recordings share active admission slots.
 
-With Walkthroughs enabled, a bound lead Session can call the sensitive
+A bound lead Session can call the sensitive
 `station-browser` tool `browser_record_to_task` with `durationMs` (1–30,000),
 and optional `browserSessionId`, `label`, and `maxBytes` (at most 16 MiB). The
 Task comes from the verified Session binding, not the arguments. Omitting the
@@ -1253,21 +1236,13 @@ viewer, stops and waits for FFmpeg, and removes staging before cancellation
 finishes. A cancelled recording is not published. Station bounds its cleanup
 waits and reports a shutdown failure if cleanup cannot finish.
 
-Turning Walkthroughs off stops a Browser or Device Task recording at its next
-frame, or when a still surface's capture ends, before FFmpeg encodes anything.
-Staging is removed and the recording is refused with `feature_preview_disabled`.
-Turning it off during publication refuses the clip and removes its staging. A
-person's **Add to Task clips** is refused while off, and the same recording can
-be added after Walkthroughs is turned back on. Local speech does not substitute
-for Walkthroughs on any Task clip path.
-
 Task clips live under the Project's private `walkthroughs/.task-clips/` tree,
 scoped to Project, Task and Task creation time. They do not appear in the
-Project import list. Task Review authorization and the live Walkthroughs preview
-are checked on list, manifest, frame and video reads; another Task's clip is not
+Project import list. Task Review authorization is checked on list, manifest,
+frame and video reads; another Task's clip is not
 found. There is no Task clip deletion route in this increment.
 
-Enable **Task review** as well to open **Task → Review → Screens**. Each clip
+Open **Task → Review → Screens** to see them. Each clip
 shows its label, commit and duration. **Show more clips** loads another page;
 opening a clip reads its video, and closing it releases the video and object URL.
 The Review tab does not add comments to clips. The
@@ -1340,8 +1315,8 @@ cap. Client abort removes staging and releases admission. The [composed runtime
 body budget](../../src-server/runtime/bootstrap/runtime-http.ts) checks
 authentication, principal rate admission and declared size, then passes a lazy
 byte-counting stream. Only the two exact media upload POST paths use this stream;
-ordinary mutations keep their existing buffered body limits. Walkthrough preview,
-Project authority and the importer's two-slot admission run before reading the body.
+ordinary mutations keep their existing buffered body limits. Project authority and
+the importer's two-slot admission run before reading the body.
 Refusals send `Connection: close`, half-close the response side, then discard
 input for at most one second or 1 MiB plus one socket chunk. At the byte bound,
 reads pause until the close deadline. This bounded drain lets a device still

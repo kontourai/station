@@ -109,7 +109,7 @@ mutate the root through the Knowledge routes.
 Project Task learning and automatic Project tool discovery exclude it.
 Existing roots without the policy retain their prior access rules.
 
-The default-off Private memory preview registers a per-owner `corpus-private-memory`
+On a personal Station, Private memory registers a per-owner `corpus-private-memory`
 root through the same registry. Its adapter validates the exact private
 registration on each access and exposes ordinary record reads only. Owners
 can propose a memory or correction through the memory route.
@@ -217,8 +217,7 @@ is reported as unknown and replaced on its next write. The search route checks r
 access, re-reads each record, returns an excerpt only while the record's current body
 still contains it, refills withheld hits from further down the ranking (up to 1,000), and
 reports readable stale roots and withheld records beside the results.
-Scoped recall excludes retired and expired records. With the preview off, an
-unchanged retired record can still appear in indexed results.
+Scoped recall excludes retired and expired records.
 
 **Follow the code.** [Index
 implementation](../../../src-server/knowledge-index/sqlite-vec-index-provider.ts), [HTTP
@@ -405,7 +404,7 @@ and accounts for the 120-frame cap. Bounds refuse without truncation.
 in [runtime-routes.ts](../../../src-server/runtime/routes/runtime-routes.ts) is the
 composition point supplied by [bootstrap](../../../src-server/runtime/bootstrap/station-runtime.ts)
 with the same acquisition and recognizer used by speech routes and decoding.
-Personal-host routes select the live Walkthroughs preview before every operation;
+Walkthrough routes are mounted only on a personal host;
 MCP uses these routes and preserves typed refusals while keeping tool discovery stable. [Routes](../../../src-server/routes/walkthroughs.ts)
 resolve the canonical Project and authorize view/drive with Browser's Project
 authorizer. Project revision and drive standing are rechecked under the Project

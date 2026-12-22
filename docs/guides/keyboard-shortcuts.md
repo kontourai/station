@@ -62,15 +62,14 @@ approvals are waiting. It counts distinct chats when every waiting approval
 can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.
 
-Enable the **Global find** Feature Preview in Settings → Advanced to include
-chat titles, Tasks and messages in the same ranked list. Type two characters to
+**Global find** includes chat titles, Tasks and messages in the same ranked
+list. Type two characters to
 search Task and message content. The **Chats**, **Tasks**, **Messages** and
 **Commands** filters narrow the list. With no query, **Tasks** shows recent
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.
 
-With Global find off, choose **Search tasks and messages** in the palette.
-With it on, the **Messages** filter also offers **Search connected Stations**.
+The **Messages** filter also offers **Search connected Stations**.
 
 Select a message excerpt to read the original message. Use **Next page** and
 **Previous page** for long messages. **Retry** requests the same page again
@@ -154,6 +153,14 @@ closes the notice, so its Undo is not offered for another Station.
 A key saved for the removed **Undo inbox dismissal** command no longer does
 anything; rebind **Undo last action** in Keyboard shortcuts instead.
 
+## Back and Forward
+
+On desktop, the toolbar's Back and Forward arrows move between pages you
+visited in Station. History belongs to the current tab and Station. Opening
+a new destination or a dialog after Back can clear Forward. Use **⌘[** and
+**⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. On a phone,
+use the browser's own Back and Forward.
+
 ## Dispatch and limits
 
 The registry orders matching shortcuts by priority, then registry order.
@@ -185,7 +192,7 @@ or native shell.
 
 ## Browser shortcuts
 
-With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
+Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
 
 With this preview on in the desktop app, **Mod+T** opens a Browser tab and
 **Mod+Shift+T** reopens one. **Mod+W** asks before ending the selected Browser session for everyone.
@@ -198,8 +205,7 @@ Mod+Shift+S takes a Browser screenshot even with the preview off and while the l
 ## Device commands
 
 With a Device pane focused, Mod+Shift+S saves its screenshot, including while
-the streamed keyboard input has focus. With **Browser experience** enabled,
-the command palette offers the same Capture and more-actions entries as the
+the streamed keyboard input has focus. The command palette offers the same Capture and more-actions entries as the
 pane, plus Home, Back (Android), Rotate, Take control and Hand control back to
 agent. Actions use the pane's current host, session, permissions and busy state.
 Commands retire when focus leaves the pane or the pane closes. Tab leaves the

@@ -129,7 +129,7 @@ export interface AppConfig {
   /**
    * Opt-in plain-HTTP listener on this computer's private IPv4 address on
    * the network it was turned on for, beside a loopback-only API listener
-   * (the `lan-listener` Feature Preview). Absent is disabled. Turning it on
+   * (it replaced the `lan-listener` Feature Preview). Absent is disabled. Turning it on
    * and `POST /config/lan-listener/network` need the local operator.
    */
   lanListenerEnabled?: boolean;
@@ -217,6 +217,67 @@ export interface AppConfig {
    */
   chatServerLogApproval?: boolean;
   /**
+   * #6019: the private connection for the Station app and CLI on this
+   * computer, an encrypted listener on `127.0.0.1` whose certificate chains
+   * to an identity key kept in the Station home. **Default off**, and only
+   * the operator in person may change it. Turning it on creates the identity
+   * key and binds one more local port; turning it off closes the listener
+   * and blocks new sign-ins through `station open` once the home has an
+   * identity. Personal Stations only. Replaced the `pinned-local-host`
+   * Feature Preview; a saved preview choice of on carries over once.
+   */
+  pinnedLocalHost?: boolean;
+  /**
+   * Retired Feature Previews that became default-off Station settings on
+   * 2026-12-21 (owner decision: retire every preview but `chat-workspace`).
+   * A home whose saved preview choice was on starts with its setting on.
+   * Only the operator in person may change them, and hosted Stations ignore
+   * them. Each replaced the preview named in its comment.
+   */
+  /** `codex-bound-browser-device-tools`: new Codex Sessions get browser, device and Station Control tools on a bound channel. */
+  codexBoundTools?: boolean;
+  /** `durable-station-agent`: Station Agent text turns survive a disconnect and resume journaled steps after restart. */
+  durableStationAgent?: boolean;
+  /** `peer-delegation-recovery`: track portable requests to a paired Station and recover accepted results after restart. */
+  peerDelegationRecovery?: boolean;
+  /** `fleet-consumer-probes`: send a test request to a peer-contributed model before routing work to it. */
+  fleetConsumerProbes?: boolean;
+  /** `dynamic-route-publications`: discover this Station's Tailscale app and approval origins live and name the app origin in Nearby. */
+  dynamicRoutePublications?: boolean;
+  /** `local-v1-gateway`: serve configured models to inference-scoped loopback clients in OpenAI or Anthropic format. */
+  localV1Gateway?: boolean;
+  /** `member-passkeys`: invited people with Station accounts can create an account, sign in and recover with a passkey. */
+  memberPasskeys?: boolean;
+  /**
+   * Retired Feature Previews that became default-off Station settings on
+   * 2026-12-21 (owner decision: retire every preview but `chat-workspace`).
+   * A home whose saved preview choice was on starts with its setting on.
+   * Each replaced the preview named in its comment.
+   */
+  /** `plugin-tool-gateway`: Codex, OpenCode, Claude and ACP engines can call an installed Agent's approved plugin tools. Only the operator in person may change it; hosted Stations ignore it. */
+  pluginToolGateway?: boolean;
+  /** `storage-report`: Station keeps one local database size sample per day for the storage report's growth figures. */
+  storageSizeSamples?: boolean;
+  /**
+   * New chats on a personal Station start with a brief of the Private memory
+   * the owner confirmed, which goes to the chat's model provider. **Default
+   * on**; only the operator in person may change it. Off, no new chat gets
+   * the brief, and the memories stay in Your knowledge. A home that had the
+   * `private-memory` Feature Preview saved off starts with this off, so
+   * graduating never sends a brief the owner had kept back.
+   */
+  privateMemoryBrief?: boolean;
+  /**
+   * Gives each new chat a person starts on a personal Station a small set
+   * of Station tools on any Agent and engine: find, read, fork and settle
+   * chats, and delegate work to another Agent. Each acts with that person's
+   * access, and a delegated task can spend model credits. **Default off**,
+   * and only the operator in person may change it. Read at each start, so a
+   * change applies to new chats. Replaced the `station-default-tools`
+   * Feature Preview; a saved on choice carries over once.
+   */
+  stationDefaultTools?: boolean;
+  /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
    * only Station's loopback egress broker, which admits the engine's own
@@ -262,6 +323,22 @@ export interface AppConfig {
    * Read every poll by `AttachedSessionFollowService`.
    */
   attachedSessionsOutsideProjects?: boolean;
+  /**
+   * Whether a personal Station moves older settled runtime conversations and
+   * their event content into a local SQLite archive, in the background while
+   * the Station is idle. **Default off.** Archived conversations stay
+   * readable. Replaced the `conversation-retention` Feature Preview; a home
+   * that had it on starts with this on.
+   */
+  conversationRetention?: boolean;
+  /**
+   * Whether a connected Windows or macOS desktop app may browse the local
+   * network for Station advertisements when its Stations dialog or Connect a
+   * Station opens. **Default off.** Results still need explicit pairing.
+   * Replaced the `desktop-nearby` Feature Preview; a home that had it on
+   * starts with this on.
+   */
+  desktopNearbyDiscovery?: boolean;
   /**
    * Create the read-only `root:conversations` projection at personal startup
    * when absent. Default off. Disabling does not remove an existing root;
@@ -312,6 +389,87 @@ export interface AppConfig {
    * each settled turn. Only the Station operator can change it.
    */
   chatHostImages?: boolean;
+  /**
+   * After a restart, continue Task and delegated turns the restart cut off,
+   * once each, oldest Task first. Never a person's own chats, Automations or
+   * Tasks that are done, canceled or blocked. **Default off**: each
+   * continuation starts an agent turn with nobody present. Replaced the
+   * `continue-unattended-after-restart` Feature Preview; a saved on choice
+   * is carried here once at startup. Only the Station operator can change it.
+   */
+  continueUnattendedAfterRestart?: boolean;
+  /**
+   * Coordinator chat: a person may make one chat their personal agent, which
+   * Station wakes when work they can read needs them, fails or finishes, and
+   * which keeps opted-in Task supervision. **Default off**: each wake is a
+   * model call made with nobody present. Off keeps each person's chosen chat
+   * and notes; nothing is woken. Replaced the `coordinator-session` and
+   * `project-supervision` Feature Previews; a saved on choice for Coordinator
+   * chat is carried here once at startup. Only the Station operator can
+   * change it.
+   */
+  coordinatorChat?: boolean;
+  /**
+   * Project schedules: each run starts a new Task in its Project. **Default
+   * off**: off holds every Project schedule, so none runs and Run now is
+   * refused; the schedules are kept. Replaced the `project-schedules`
+   * Feature Preview; a saved on choice is carried here once at startup. Only
+   * the Station operator can change it.
+   */
+  projectSchedules?: boolean;
+  /**
+   * Observe configured GitHub automation sources (workflow runs, and new
+   * issues and pull requests for rules that watch them) without starting
+   * agents. **Default off**: polling uses GitHub API requests on its own.
+   * Off stops new observation effects and discards in-flight results;
+   * history stays. Replaced the `github-automation-observations` and
+   * `github-automation-new-items` Feature Previews; a saved on choice for
+   * observations is carried here once at startup. Only the Station operator
+   * can change it.
+   */
+  githubAutomationObservations?: boolean;
+  /**
+   * Let explicitly granted, live GitHub automation rules start Tasks,
+   * including rules that run in steps and wait for a person between them.
+   * **Default off**: each start spends model tokens with nobody present.
+   * Off holds matching rules and stops stepped runs that are waiting.
+   * Replaced the `github-automation-actions` and `automation-steps` Feature
+   * Previews; a saved on choice for actions is carried here once at
+   * startup. Only the Station operator can change it.
+   */
+  githubAutomationTasks?: boolean;
+  /**
+   * Run explicitly granted GitHub repairs in Docker and keep each Task and
+   * exact proposal for review. **Default off**: a repair spends provider
+   * credits with nobody present. Off ends every unused draft publication
+   * grant; audit and cleanup stay available. Replaced the
+   * `isolated-github-repairs` Feature Preview; a saved on choice is carried
+   * here once at startup. Only the Station operator can change it.
+   */
+  isolatedGitHubRepairs?: boolean;
+  /**
+   * Pull request agent feedback on a personal Station: Station checks the
+   * pull requests a chat or Task keeps with the host's `gh` login every few
+   * minutes, shows their status, and, where a person turned it on for a
+   * pull request or Project, sends the agent its failing checks, review
+   * threads and conflicts, or a review of each new head. A chat whose last
+   * linked pull request merges is settled (with Open and Settled inbox).
+   * **Default off**; only the Station operator can change it. Replaced the
+   * `pull-request-agent-feedback`, `pull-request-head-review` and
+   * `settle-when-done` Feature Previews; a saved preview choice of on for
+   * agent feedback is carried here once at startup.
+   */
+  pullRequestAgentFeedback?: boolean;
+  /**
+   * Task tracker follow-ups on a personal Station: every five minutes,
+   * Station reads new comments, reviews and check results on the GitHub
+   * items of tracker-backed Tasks with the host's `gh` login, records them
+   * in the Task brief, and wakes the Task's lead for a member's comment or
+   * review or a failing check. **Default off**; only the Station operator
+   * can change it. Replaced the `task-tracker-follow-ups` Feature Preview;
+   * a saved preview choice of on is carried here once at startup.
+   */
+  taskTrackerFollowUps?: boolean;
   /** Offer a suggested follow-up in chat. Off unless explicitly enabled. */
   promptSuggestions?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
@@ -686,7 +844,8 @@ export interface LanDiscoveryStatus {
 
 /**
  * Runtime observation of the Wi-Fi listener (`lanListenerEnabled`), never
- * persisted. Reported only while the `lan-listener` Feature Preview is on.
+ * persisted. An older host reports it only while its `lan-listener` Feature
+ * Preview is on.
  *
  * - `disabled`: the setting is off, or the managed policy refuses it.
  * - `listening`: a plain-HTTP listener on `addresses` (the default route's

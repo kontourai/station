@@ -9,7 +9,6 @@ import {
   type HomeRemoteReadError,
   type HomeRemoteReadState,
 } from '../components/home/HomeRecentWorkSection';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { SessionModelPicker } from '../components/session/SessionModelPicker';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -39,18 +38,16 @@ const hide = { name: 'Hide until it changes' };
 function withWarnings(node: ReactNode) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <HiddenWarningsPreviewContext.Provider value={true}>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'partial-read-test',
-            observation: null,
-          }}
-        >
-          {node}
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: 'verified',
+          namespace: 'partial-read-test',
+          observation: null,
+        }}
+      >
+        {node}
+        <HiddenWarnings />
+      </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
 }

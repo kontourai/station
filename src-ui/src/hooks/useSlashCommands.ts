@@ -23,6 +23,7 @@ import {
   agentCommandSkills,
   declaredSkillCommandWord,
 } from '../utils/skill-command-catalog';
+import { graduatedOn } from './useGraduatedFeature';
 
 export interface SlashCommand {
   cmd: string;
@@ -100,10 +101,8 @@ export function useSlashCommands(
   const agents = useAgents();
   const { data: skills } = useSkillsQuery();
   const { data: previews } = useFeaturePreviewsQuery();
-  const compactionPreview =
-    previews?.some(
-      (preview) => preview.id === 'context-compaction' && preview.enabled,
-    ) === true;
+  // Graduated on 2026-12-21; an older Station may list its preview off.
+  const compactionPreview = graduatedOn(previews, 'context-compaction');
 
   const currentAgent = agentSlug
     ? agents.find((a) => a.slug === agentSlug)

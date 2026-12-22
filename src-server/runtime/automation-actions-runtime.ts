@@ -45,7 +45,7 @@ import {
 } from '../services/automation/automation-ledger.js';
 import { boundedText } from '../services/automation/automation-operator.js';
 import type { AutomationStore } from '../services/automation/automation-store.js';
-import { githubNewItemsPreviewEnabled } from '../services/automation/github-poll.js';
+import { githubNewItemsEnabled } from '../services/automation/github-poll.js';
 import {
   type SteppedEngine,
   sameStepEngine,
@@ -54,10 +54,7 @@ import {
   AgentCatalogRefreshingError,
   UnsupportedModelOptionsError,
 } from '../services/execution-target/execution-target-resolver.js';
-import type {
-  FeaturePreviewRegistry,
-  FeaturePreviewSelector,
-} from '../services/feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewSelector } from '../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import { canonicalTerminalOutcome } from '../services/orchestration/canonical-terminal-outcome.js';
 import { isConversationSameSessionRequired } from '../services/orchestration/conversation-same-session.js';
@@ -86,8 +83,18 @@ import { runWithUnattendedPrincipal } from './agents/unattended-principal-contex
 
 interface AutomationActionsOptions {
   hosted: boolean;
-  featurePreviews: FeaturePreviewRegistry;
-  newItemsPreview?: FeaturePreviewSelector | undefined;
+  /**
+   * Whether live rules may start Tasks, read at each branch. Production
+   * passes the default-off `githubAutomationTasks` setting, which replaced
+   * the `github-automation-actions` preview.
+   */
+  tasksSetting: FeaturePreviewSelector;
+  /**
+   * Whether rules in steps may start and continue. Production passes the
+   * same `githubAutomationTasks` setting (it replaced `automation-steps`).
+   */
+  stepsSetting: FeaturePreviewSelector;
+  newItemsSetting?: FeaturePreviewSelector | undefined;
   untrustedMarks?: () => Pick<UntrustedConversationMarks, 'mark'> | undefined;
   store: Pick<AutomationStore, 'read'>;
   /**
@@ -235,34 +242,11 @@ function amendmentTurnKey(intentId: string, index: number): string {
 export function createAutomationActionsRuntime(
   options: AutomationActionsOptions,
 ): AutomationActions {
-  const preview = options.hosted
-    ? undefined
-    : options.featurePreviews.bind({
-        id: 'github-automation-actions',
-        label: 'GitHub automation Tasks',
-        description:
-          'Start bounded agent Tasks for configured GitHub rules. Can spend provider credits. Publication remains unavailable without credential-isolated execution.',
-      });
-  const stepsPreview = options.hosted
-    ? undefined
-    : bindAutomationStepsPreview(options.featurePreviews);
-  return new AutomationActionsRuntime(options, preview, stepsPreview);
-}
-
-/**
- * #5869: the one definition of the `automation-steps` preview. The action
- * runtime, the rule routes and the proposal routes each select it at their
- * own branch.
- */
-export function bindAutomationStepsPreview(
-  featurePreviews: FeaturePreviewRegistry,
-): FeaturePreviewSelector {
-  return featurePreviews.bind({
-    id: 'automation-steps',
-    label: 'Automation steps',
-    description:
-      'Let a GitHub automation rule run in steps and wait for your answer between them. Its Agent answers in text and cannot use tools. Each step can spend provider credits.',
-  });
+  return new AutomationActionsRuntime(
+    options,
+    options.hosted ? undefined : options.tasksSetting,
+    options.hosted ? undefined : options.stepsSetting,
+  );
 }
 
 /** Why a stepped run ended at a wait or before its next step (#5869). */
@@ -345,7 +329,7 @@ class AutomationActionsRuntime implements AutomationActions {
   constructor(
     private readonly options: AutomationActionsOptions,
     private readonly preview: FeaturePreviewSelector | undefined,
-    private readonly stepsPreview: FeaturePreviewSelector | undefined,
+    private readonly stepsSetting: FeaturePreviewSelector | undefined,
   ) {
     this.supervisor = new MonitorTaskTurnSupervisor({
       eventBus: options.eventBus,
@@ -504,14 +488,14 @@ class AutomationActionsRuntime implements AutomationActions {
   private newItemStartEnabled(intent: AutomationActionIntent): boolean {
     return (
       !isGitHubNewItemEventType(intent.event.type) ||
-      githubNewItemsPreviewEnabled(this.options.newItemsPreview)
+      githubNewItemsEnabled(this.options.newItemsSetting)
     );
   }
 
   /** #5869: whether stepped actions may start, wait and continue. */
   private stepsEnabled(): boolean {
     return (
-      this.stepsPreview?.select({
+      this.stepsSetting?.select({
         enabled: () => true,
         disabled: () => false,
       }) === true
@@ -1168,9 +1152,7 @@ class AutomationActionsRuntime implements AutomationActions {
       const intents = ledger.listActionIntents({
         actionKind: 'dispatch-task',
         steppedPending: this.stepsEnabled(),
-        newItemPending: githubNewItemsPreviewEnabled(
-          this.options.newItemsPreview,
-        ),
+        newItemPending: githubNewItemsEnabled(this.options.newItemsSetting),
       });
       this.journalObserved = true;
       this.recoveryUnavailable = false;

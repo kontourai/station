@@ -1,0 +1,32 @@
+---
+'@kontourai/station-contracts': minor
+'@kontourai/station-cli': patch
+---
+
+Retire every Feature Preview but `chat-workspace` (owner decision, December
+21, 2026). Previews whose behavior can spend credits, share data, widen access
+or start work by itself become Station settings, each added to `AppConfig`
+and the settings registry, off by default: `continueUnattendedAfterRestart`,
+`coordinatorChat`, `projectSchedules`, `githubAutomationObservations`,
+`githubAutomationTasks`, `isolatedGitHubRepairs`, `pullRequestAgentFeedback`,
+`taskTrackerFollowUps`, `pinnedLocalHost`, `conversationRetention`,
+`desktopNearbyDiscovery`, `stationDefaultTools`, `codexBoundTools`,
+`durableStationAgent`, `peerDelegationRecovery`, `fleetConsumerProbes`,
+`dynamicRoutePublications`, `localV1Gateway`, `memberPasskeys`,
+`pluginToolGateway` and `storageSizeSamples`. A home whose saved preview
+choice was on starts with its setting on, once. `privateMemoryBrief` is new
+and on by default; a home that had the `private-memory` preview off starts
+with it off, so graduating never sends a brief the owner had kept back.
+
+The other previews are now always available. Clients released before then
+still find each one listed as a read-only `graduated` catalog entry where its
+host serves it. `PULL_REQUEST_FEEDBACK_PREVIEW_ID` and
+`PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID` name `graduated` entries that read as
+the agent feedback setting.
+
+Add `ENGINE_NOT_OFFERED_CODE` (`engine_not_offered`), which a hosted Station
+returns when asked to start the GitHub Copilot SDK engine.
+`AgentStationToolsView.unavailable.action.kind` adds `station-tools-setting`,
+which opens the Station tools in chats setting. `station sessions
+wait|digest`, `station activity`, `station security` and `station
+setup-bundle` no longer mention a Feature Preview in their help.

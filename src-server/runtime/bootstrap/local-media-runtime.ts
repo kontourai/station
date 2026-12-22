@@ -9,31 +9,27 @@ export function composeLocalMedia(home: string) {
   return { mediaTools, transcriber };
 }
 
-export function bindLocalMediaPreviews(
-  featurePreviews: FeaturePreviewRegistry,
-) {
-  const walkthroughsPreview = featurePreviews.bind({
+/**
+ * Walkthroughs and Local speech graduated on 2026-12-21. Clients read each
+ * catalog entry as "this Station serves it" (an older host still lists its
+ * preview the same way), so only a personal host, where the media routes are
+ * mounted, keeps the entries.
+ */
+export function keepLocalMediaCatalogEntries(
+  featurePreviews: Pick<FeaturePreviewRegistry, 'keepGraduated'>,
+): void {
+  featurePreviews.keepGraduated({
     id: 'walkthroughs',
     label: 'Walkthroughs',
     description:
-      'Import narrated screen recordings into Walkthroughs that agents can read. Processing stays on this Station; missing media and speech tools need a one-time consented download.',
+      'Now part of Station on this computer. This switch can no longer be changed.',
+    enabled: () => true,
   });
-  const localSpeechPreview = featurePreviews.bind({
+  featurePreviews.keepGraduated({
     id: 'local-speech',
     label: 'Local speech',
     description:
-      'Record English voice input with Station (local), then transcribe it on this Station after recording stops. Missing tools and the speech model need a one-time consented download; recognition shares a bounded queue with Walkthroughs.',
+      'Now part of Settings › Chat and voice. This switch can no longer be changed.',
+    enabled: () => true,
   });
-  const mediaToolsPreview = {
-    select: <T>(branches: { enabled: () => T; disabled: () => T }): T =>
-      walkthroughsPreview.select({
-        enabled: branches.enabled,
-        disabled: () => localSpeechPreview.select(branches),
-      }),
-  };
-  return {
-    walkthroughsPreview,
-    localSpeechPreview,
-    mediaToolsPreview,
-  };
 }

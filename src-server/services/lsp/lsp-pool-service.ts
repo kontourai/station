@@ -141,6 +141,11 @@ export class LspPoolService {
 
   constructor(private readonly config: string | undefined) {}
 
+  /** Whether the operator configured any language server (`STATION_LSP_SERVERS`). */
+  configured(): boolean {
+    return Boolean(this.config?.trim());
+  }
+
   private serverFor(root: string, extension: string): ServerConfig {
     if (!this.config || this.config.length > 32_768) {
       throw new LspFailure(

@@ -83,16 +83,15 @@ ids, names, host references, and whether each home chat has started. The home
 chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
-its timestamp. A warm inventory stays visible during a refresh. The
-**Orbit** preview pauses the inventory while off and enables it
-when switched on. A server preview refusal or `unauthorized` also pauses
-inventory polling. For an explicit scoped read, use
+its timestamp. A warm inventory stays visible during a refresh. A Station
+whose catalog lists **Orbit** as off (an older one with its preview off)
+pauses the inventory, and so does a server preview refusal or
+`unauthorized`. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
-general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Orbit route uses its
-own **Orbit** preview and Station access checks.
+general read-only hooks in a granted Chat layout. Installing it is the opt-in.
+The Orbit route uses Station access checks.
 
 ## Terminal sessions
 
@@ -559,8 +558,9 @@ detect this export for older hosts. See the [plugin example](../guides/plugins.m
 
 - `status(signal?)` checks local configuration without reading the remote
   report. `read(signal?)` returns `{state: 'ready', text}` for valid JSON.
-  Both can report `preview-off`, `unsupported`, `forbidden`, `unconfigured`,
-  `disabled`, `mismatch` or `sign-in`. A connected status is `connected`.
+  Both can report `unsupported`, `forbidden`, `unconfigured`, `disabled`,
+  `mismatch` or `sign-in`, and `preview-off` from a host released before
+  Connected app data stopped being a Feature Preview (2026-12-21). A connected status is `connected`.
   A rejected operation does not establish a zero count.
 - `connect()` provisions a missing source with operator authority only.
   It never replaces or re-enables an existing source. It can return a
@@ -632,10 +632,11 @@ Set `includeGithubAuthentication: true` on either integration reader to request
 `?include=github-authentication`; the query key separates this opt-in from the
 legacy status read. The GitHub connection may carry bounded `authentication`
 with `state`, Unix-millisecond `observedAt`, optional `account` and `scopes`.
-Missing metadata on an older host stays missing. A preview-disabled 404 preserves
-its typed `StationHttpError.code`, `previewId`, `settingsPath` and enablement
-message; it is not converted to a host-update instruction. Metadata needs the
-owning Station’s operator and enabled Repository sign-in details preview. These
+Missing metadata on an older host stays missing. A preview-disabled 404 from a
+Station released before the preview graduated preserves its typed
+`StationHttpError.code`, `previewId`, `settingsPath` and enablement message; it
+is not converted to a host-update instruction. Metadata needs the owning
+Station’s operator. These
 facts describe the machine CLI, not Project credentials or repository permissions.
 
 
@@ -760,19 +761,18 @@ the package root exports it (it resolves the Station itself; the React-free
 `/client` entry's version takes a leading `apiBase`), accepts
 `options.relation: 'side-chat'` to record the fork as a side chat of
 its source, and its result then carries `relation`. A host accepts the marker
-only while its `side-chats` Feature Preview is on and only on a person's own
-request, and refuses it otherwise (an older host refuses the unknown field), so
-gate on the preview before sending it. A side chat of a side chat and a 51st on
+only on a person's own request. A host from before side chats graduated on
+2026-12-21 also refuses it while its `side-chats` Feature Preview is off (its
+catalog lists that preview as off), and an older host refuses the unknown
+field. A side chat of a side chat and a 51st on
 one conversation are refused with
 `CONVERSATION_FORK_REFUSAL_CODES.sideChatOfSideChat` and `.sideChatLimit`, and
 a side chat into another Project than its source's with `.sideChatOtherProject`.
 `fetchConversationById(conversationId, apiBase?)` returns the conversation's
 `forkProvenance`, so a client can ask what a conversation is and which chat it
 came from. The marker comes back as `relation` on a conversation list row and in
-the conversation point read, and only while the preview is on; with it off a
-side chat has no fork facts in either read, and its source lists none.
-`read_conversation` and every other read never carry the marker (its provenance
-still names a side chat's parent with the preview off). A side chat's
+the conversation point read. `read_conversation` and every other read never
+carry the marker (its provenance still names a side chat's parent). A side chat's
 fact, in a list or a point read, carries the turn it branched from
 (`branchPointTurnId`) but not the answering Session (`sourceSessionId`); no
 reader of a side chat's fact uses it, and an inventory read never loads a fork's
@@ -997,7 +997,7 @@ engine name. An older host's 404 is unsupported rather than an empty Goal.
 An `indeterminate` command may have applied: refresh and inspect before another
 explicit operation. Reads do not start or resume an engine.
 
-The default-off **Session goals** preview currently supports Codex inspection,
+Session goals currently support Codex inspection,
 paused-objective saves, pause and clear, and Muse (`muse serve`) inspection,
 pause and clear. Resume and Station-managed objective execution remain
 unavailable. Goal accounting fields are optional: render only the figures
@@ -1497,9 +1497,10 @@ or every proposed row when none are named), `runProjectRoomStatusSweep` and
 asked only when enabled), `useProjectRoomCoordinator` (one query per
 Project's `#general`, rechecked every five seconds while a Task waits, starts
 or works), `useStartProjectRoomCoordinatorTasks`, `useProjectRoomStatusSweep`
-and `useSetProjectRoomCoordinatorSettingsMutation`. Gate on the capability and
-the `project-room-coordinator` Feature Preview; with the preview off every
-route answers `feature_preview_disabled`. See the
+and `useSetProjectRoomCoordinatorSettingsMutation`. Gate on the capability
+and on the `project-room-coordinator` catalog entry, which current hosts list
+as graduated; an older host with that preview off answers every route with
+`feature_preview_disabled`. See the
 [client](../../packages/sdk/src/client/project-room-coordinator.ts) and
 [hooks](../../packages/sdk/src/query-domains/projectRoomCoordinator.ts).
 
@@ -2169,9 +2170,9 @@ the first-message route.
 `updateProjectMemoryNote` and `deleteProjectMemoryNote` (from
 `@kontourai/station-sdk/client`) read and edit a Project's memory notes at
 `/api/projects/:slug/memory`, with an explicit `apiBase` and captured request
-options. The host serves them only while the `project-coordination` Feature
-Preview is on (a typed 404 otherwise) and only to the Station operator, the
-Project's owner. Note shapes and limits are in
+options. The host serves them only to the Station operator, the Project's
+owner. An older host answers a typed 404 while its `project-coordination`
+preview is off. Note shapes and limits are in
 `@kontourai/station-contracts/project-session-context`.
 
 ### Notification Hooks
@@ -2487,7 +2488,8 @@ production support. See the [hook](../../packages/sdk/src/hooks/operations.ts),
 
 ### Linked conversation history
 
-On personal Stations offering the `linked-conversation-history` preview,
+On personal Stations, which list `linked-conversation-history` as a
+graduated catalog entry,
 `@kontourai/station-sdk/linked-conversation-history-query` exports
 `useConversationHistoryLinkQuery(scope, open)` and
 `useChangeConversationHistoryLink(scope)`. Present the Station, device,
@@ -2571,13 +2573,12 @@ content and recorded metadata; changed content refuses continuation instead of
 splicing revisions. Missing Agent identity is optional, never a default Agent.
 The read-only inspector does not adopt, resume, fork, or send to a Session.
 
-With the **Global find** preview enabled, the header, command shortcut and
-Project Search use the same palette. Shell matches appear immediately.
+**Global find**: the header, command shortcut and Project Search use the same
+palette. Shell matches appear immediately.
 Task and message matches use the scoped query below. Selecting a message
 revalidates its locator and opens the exact inspector. **Messages → Search
 connected Stations** switches to the existing connected message search.
-With the preview off, **Search tasks and messages** opens the local work search
-from the command palette.
+Message search from the chat picker opens the local work search.
 
 `useUnifiedSearchQuery(request, { requestScope, enabled? })` is the protected
 React wrapper. A host-captured `ApiRequestScope` is required: no scope means no
@@ -2590,8 +2591,8 @@ personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
 Include `session` in `filters.kinds` to search for chats by linked pull request.
-The `station.linked-pull-requests` source requires **Pull request agent feedback**
-on a personal Station. It checks up to 500 recent history rows and returns up
+The `station.linked-pull-requests` source requires the **Pull request agent
+feedback** setting on a personal Station. It checks up to 500 recent history rows and returns up
 to eight chats. A partial source means the search or result window was limited.
 For these results the `station-resource` intent's `resourceId` is the conversation
 ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
@@ -2750,8 +2751,7 @@ host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
 was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
-that needs a project, a plugin the caller cannot see, and every call while the
-`pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
+that needs a project and a plugin the caller cannot see. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
 
 ### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
@@ -2773,8 +2773,8 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already
 made when the layout was added before. It invalidates `['me', 'layouts']`. The
-server refuses a layout that needs a repository, a plugin the caller cannot
-see, and every call while the `pane-apps` Feature Preview is off.
+server refuses a layout that needs a repository and a plugin the caller cannot
+see.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
@@ -2888,8 +2888,8 @@ in the start composers, a chat that has not started, and Project settings.
 Fetches `GET /api/projects/:slug/checkout-freshness` through
 `getProjectCheckoutFreshness`: how far the Project's checkout is behind its
 upstream ([Project checkout freshness](api.md#project-checkout-freshness)), or
-`null` when the route answers 404 or 501 (the Stale checkout warning preview is
-off, an older Station, a shared member, or no such Project); other failures
+`null` when the route answers 404 or 501 (an older Station, including one whose
+Stale checkout warning preview is off, a shared member, or no such Project); other failures
 throw. Scoped like `useProjectChatDefaultsQuery`, under
 `[PROJECT_CHECKOUT_FRESHNESS_QUERY_KEY_PREFIX, apiBase, identity, slug]`
 (`'project-checkout-freshness'`), outside the persisted `'projects'` prefix.
@@ -2961,8 +2961,8 @@ launcher; the foreground thread-execution path has no portable admission
 in this slice, so a non-portable Project workspace resolved onto a paired
 Station is refused rather than run as an unrelated same-slug Project, and
 the thread-default environment picker preserves — but no longer newly
-offers — paired-Station selections. The separate `paired-station-chats` preview
-starts a fresh foreground conversation with an explicitly selected receiver
+offers — paired-Station selections. Paired Station chats (personal hosts)
+start a fresh foreground conversation with an explicitly selected receiver
 Project; it does not interpret a source workspace as portable execution authority.
 
 Delegated task snapshots and inventory items can report `stalled` while the
@@ -3070,8 +3070,8 @@ each read at once and holds nothing between them.
   exceeds its deadline (`StationRequestTimeoutError`); a stale request scope
   (`StationRequestAuthorityError`, also when raised while a `5xx` body is
   read); a credential conflict (`StationCredentialConflictError`); a `404` with
-  no code, which is a Station with no such route (the preview is off, it is
-  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); a
+  no code, which is a Station with no such route (it is hosted, an older one
+  with the preview off, or it predates the feed: `MilestoneFeedUnsupportedError`); a
   successful answer that is not JSON or not a page; and a page with `more` that
   returns the cursor it was asked from (`MilestoneFeedProtocolError`).
   Nothing is asked again without the pause.
@@ -5418,7 +5418,8 @@ pending recognition without delivering text. The host invokes cancellation when
 an owner closes or changes providers. The compatibility voice-session adapter
 projects `transcribing` and uses cancellation when ending a session, falling back
 to `stopListening` for older providers. Station’s built-in **Station (local)**
-registration follows the live `local-speech` preview and selected Station.
+registration follows the selected Station: it registers while that Station
+lists `local-speech` in its preview catalog, which only a personal host does.
 
 ### `TTSProvider` interface
 
@@ -5797,9 +5798,10 @@ A 404 from an older Station asks the user to update.
 ### Attention and notification snooze hooks
 
 These exports from `@kontourai/station-sdk` use Station's authenticated
-transport. Attention mutations require the host's **Attention snooze**
-(`attention-snooze`) Feature Preview. The notification helper uses the existing
-stored-notification route and does not require that preview.
+transport. A Station released before December 21, 2026 accepts attention
+mutations only while its **Attention snooze** (`attention-snooze`) Feature
+Preview is on. The notification helper uses the existing stored-notification
+route.
 
 ```ts
 // until is an ISO timestamp string. Attention helpers accept apiBase?: string.
@@ -5994,7 +5996,7 @@ content, while retaining the observed HTTP status (usually 200).
   Conversation IDs are a presentation projection, not a lead assignment or
   permission grant. Servers predating that projection may omit it.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
-  report incomplete counts. With **Task Inbox actions** on, positive counts
+  report incomplete counts. Positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
   those wait IDs. Ordinary questions remain separate. Older hosts may omit
   both fields. Refetch before acting and use the answer route for authority.
@@ -6008,7 +6010,7 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
-- With the personal **GitHub issue import** preview enabled, pass
+- On a personal Station, pass
   `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
   The separate query key returns `githubIssues` with up to 20 open issues,
   `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
@@ -6302,7 +6304,7 @@ See the [client](../../packages/sdk/src/client/checkpoint-restore.ts),
 [restore service](../../src-server/services/checkpoints/checkpoint-restore.ts),
 and [confirmation UI](../../src-ui/src/components/chat/CheckpointRestoreButton.tsx).
 
-With the Parallel worktree changes preview enabled, pass `'undo'` as the
+Pass `'undo'` as the
 fifth argument to preview Undo turn changes. An Undo preview has
 `undoTurn: true` and requires the workspace tree to match the turn's settle
 checkpoint. Confirm through the same restore client.
@@ -7661,8 +7663,9 @@ it changes nothing in what the read returns (see the [API reference](api.md#keep
 `getPullRequestReferences(apiBase, { project, thread?, search?, ref? },
 options?)` reads the composer's `#` menu list for the repository a Project's
 checkout (or the Session's worktree) resolves to: recent pull requests, a
-search, or one number. A Station with the Pull request references preview
-off rejects it with `StationHttpError` code `feature_preview_disabled`.
+search, or one number. A Station released before the Pull request references
+preview graduated (2026-12-21) rejects it with `StationHttpError` code
+`feature_preview_disabled` while that preview is off.
 
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
@@ -7674,8 +7677,8 @@ own explicit links separately from provider-derived or Task-kept references.
 `getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
 worktrees, which ones the caller may discard, the other linked checkouts the
 caller may see, and whether the repository checks were complete.
-`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately
-when the Station offers and enables **Kept worktree sizes**. Check
+`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately.
+An older Station that does not offer sizes answers 404. Check
 `complete` to see whether a later request can measure more folders.
 See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 
@@ -7715,8 +7718,9 @@ defaults (the write sends only the two switches, so a stored third is kept);
 branch from the chat for good. A 409 naming
 another chat is read with `pullRequestFeedbackOwnerOf`. Gate the calls on
 `readPullRequestFeedbackCapability` (the `pullRequestFeedback` flag) and the
-`pull-request-agent-feedback` Feature Preview; the routes answer 404 while the
-preview is off. The [client](../../packages/sdk/src/client/pull-request-feedback.ts)
+`pull-request-agent-feedback` catalog entry, which reads as the
+`pullRequestAgentFeedback` setting (an older Station lists its preview
+choice); the routes answer 404 while it is off. The [client](../../packages/sdk/src/client/pull-request-feedback.ts)
 calls the [routes](../../src-server/routes/pull-requests/pull-request-feedback.ts).
 
 `getPullRequestFeedbackByPullRequest(apiBase, identity)` reads one pull
@@ -7725,7 +7729,7 @@ refuses an answer about another pull request. An owner the reader may not
 read is `{ readable: false }`, and a 409 about such a chat reads through
 `pullRequestFeedbackOwnerOf` as `{}` (no id, no title).
 
-With the `pull-request-head-review` preview on, `reviewPullRequestHeadAgain`
+While the `pull-request-head-review` entry reads as on, `reviewPullRequestHeadAgain`
 runs Station's review of the pull request's current head again and
 `sendPullRequestHeadReviewFindings` sends that review's required findings to
 the agent. `pullRequestHeadReviewRefusal(error)` reads either one's refusal
@@ -8100,8 +8104,9 @@ filter; all accounts, the default profile, and a named profile remain distinct.
 Gate the connection filters on the `usageConnectionFilters` capability: an
 older host ignores them and returns unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
-Project; send them only while the host offers the `project-coordination`
-Feature Preview, since an older host ignores the filter. Pass a Project's
+Project; send them only while the host's catalog lists `project-coordination`
+as on (current hosts list it as graduated), since an older host ignores the
+filter. Pass a Project's
 `groupBy: 'task'` rows to `projectUsageTotals` from
 `@kontourai/station-contracts/usage-rollup` for its total and coordinator
 share.
@@ -8228,8 +8233,8 @@ Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
 Operator authorization continues to work. For a Device, check
-`canReviewPeerEnrollment` on the sender. A missing route, disabled preview or
-refusal returns false. With **Local task connections** enabled, an eligible
+`canReviewPeerEnrollment` on the sender. A missing route, an older host's
+disabled preview or a refusal returns false. On a personal Station, an eligible
 local Device gets `awaiting-owner` with an `ownerReview` containing the decision
 ID and a distinct-origin `reviewUrl` (null for a native dialog). The browser
 needs its transaction cookie. Poll the same enrollment for the receiver's
@@ -8257,8 +8262,8 @@ without waiting for a probe. It omits an expired or future-dated success
 while refreshing in the background. A new peer or older host may omit the
 reading too. Treat missing readiness as unknown and poll the list for updates.
 
-With **Local task connections** enabled on the sender, rows read with the
-operator credential also include `removalRevision`. The SDK root exports
+On a personal Station sender, rows read with the operator credential also
+include `removalRevision`. The SDK root exports
 [`useRemovePeerCredentialMutation()`](../../packages/sdk/src/query-domains/peerEnrollments.ts). Pass `{ environmentId, removalRevision,
 requestScope }` from the reviewed entry and its original Station. The
 mutation never retries or falls back to unconditional removal. Success
@@ -8334,13 +8339,14 @@ where applicable and `ClientRequestOptions`. Library hooks
 `useCustomAppearanceLibraryMutation(requestScope)` use a separate library
 revision and authority-partitioned cache. Mutations use `save`, `update` or
 `remove`; they refresh that library cache without applying an appearance.
-A disabled or older host returns 404 and the caller must show that the new
-operation is unavailable. `useFeaturePreviewsQuery(apiBase, config,
+An older host, or one from before December 21, 2026 with the Appearance studio
+preview off, returns 404 and the caller must show that the new operation is
+unavailable. `useFeaturePreviewsQuery(apiBase, config,
 requestScope)` accepts an optional captured authority scope for protected
 cross-surface reads and partitions its cache by that authority.
 
 A personal save can select a built-in scene or an embedded background
-without enabling Appearance studio. Pass the existing palette, CSS and
+without the studio's style controls. Pass the existing palette, CSS and
 other visual settings to keep them. The host replaces the complete appearance.
 A saved null clears the background even on a home that starts in River valley.
 
@@ -8495,10 +8501,8 @@ Reads return bounded pages, a contract-validated manifest, or bounded JPEG bytes
 These calls retain normal Station authentication and Project authorization.
 
 The [runtime composition](../../src-server/runtime/bootstrap/local-media-runtime.ts)
-shares concrete acquisition/transcription instances. Calls require the default-off
-Walkthroughs Feature Preview; enable it in Settings → Advanced → Feature previews.
-Off responses throw `StationHttpError` with `code:'feature_preview_disabled'`,
-`previewId` and `settingsPath`, also preserved by the MCP tools. See the
+shares concrete acquisition/transcription instances on a personal Station; a
+hosted Station does not serve these calls. See the
 [Walkthrough guide](../guides/walkthroughs.md). Missing tools are typed terminal
 unavailability, never empty transcript success. The CLI and Station-control MCP
 use these same fetchers.
@@ -8692,9 +8696,10 @@ by rule ID. All calls need management access. For a stepped rule with
 `action.responsibility`, only the assigned reviewer can answer from a
 current direct deployment session. The operator must make every other
 change in person. Everything except the disable and
-delete functions needs **GitHub automation observations** in Feature previews.
-A `StationHttpError` preserves the server's code: `feature_preview_disabled`
-with its Settings link, `automation_not_found` for a missing rule, source or
+delete functions needs the **GitHub automation observations** setting in
+Settings → Agent runs.
+A `StationHttpError` preserves the server's code: `setting_disabled` (or
+`feature_preview_disabled` from an older Station) with its Settings link, `automation_not_found` for a missing rule, source or
 episode, `operator_required`, or a retry refusal such as `not-exhausted`. Any
 other 404 (an older host) reports the unsupported capability. See
 [Operator surface](../design/automations.md#operator-surface).
@@ -8702,10 +8707,11 @@ other 404 (an older host) reports the unsupported capability. See
 ### Personal conversation resolution and turn directory
 
 `getConversationWorkState` and `setConversationWorkState` in the SDK client
-read or change explicit personal settlement under the `conversation-resolution`
-Feature Preview. State is separate from turn completion and dismissal. Reads
-return `null` on a 404 (unsupported host or disabled preview); mutations preserve
-a refusal with an update/preview remedy. Requests accept `ClientRequestOptions`
+read or change explicit personal settlement (Open and Settled inbox, formerly the
+`conversation-resolution` Feature Preview). State is separate from turn
+completion and dismissal. Reads return `null` on a 404 (an unsupported host, or
+an older one with the preview off); mutations preserve a refusal with an
+update/preview remedy. Requests accept `ClientRequestOptions`
 for authority and cancellation. `ConversationWorkState.hidden` lists hidden
 third-party Sessions by thread id and is absent from a host that cannot hide
 them; `setConversationInboxHidden` hides or unhides one for the caller.
@@ -8715,13 +8721,13 @@ Pass a future time in epoch milliseconds within 30 days, or `null` to wake.
 Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
 `expectedRevision`, defaulting to zero for a missing entry. On 409, refresh and use the newer state.
 `ConversationWorkState.autoSettled` is, per chat, when the host settled it
-because its pull requests merged (the `settle-when-done` preview); that
-settlement stands while the value equals the chat's `settled` time. It is
-absent with the preview off.
+because its pull requests merged (Settle when merged, part of the
+`pullRequestAgentFeedback` setting); that settlement stands while the value
+equals the chat's `settled` time. It is absent with it off.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
-existing Session digest under `session-cli-reads`; it returns `null` when that
-host route is unavailable. It fetches no transcript bodies. The UI's history
+existing Session digest; it returns `null` when that host route is
+unavailable. It fetches no transcript bodies. The UI's history
 owner loads bounded body pages only after a turn is selected.
 
 ## Project Library

@@ -15,10 +15,9 @@ address also opens for the relay invites that name it. The Customize landing als
 which finds screens built for one job and manages the ones you added; Apps is not a Customize
 item.
 
-With **Station Voice** enabled, **Customize → Providers** also lists
-**Speech services**. Follow the device row to select recognition and playback.
-With **Local speech** enabled the Station operator can inspect and install
-[local speech tools](local-speech.md). Speech services stay out of the chat
+**Customize → Providers** also lists **Speech services**. Follow the device row
+to select recognition and playback. On a personal Station the operator can
+inspect and install [local speech tools](local-speech.md). Speech services stay out of the chat
 model picker and do not change the engine or its account.
 
 For the precise vocabulary used below, see [docs/glossary.md](../glossary.md).
@@ -37,13 +36,13 @@ not establish that the action will succeed. **Failed** includes the failure;
 **Not configured** and **Not available yet** identify different next steps.
 The GitHub check sees the host's `gh` sign-in. It cannot verify repository
 permissions. Changing a Task does not update or close the GitHub issue.
-With **GitHub Task updates** enabled, the operator can
+On a personal Station, the operator can
 [review an update](../user/getting-started.md#send-an-update-to-github)
 from a linked Task. The account and issue are checked again before sending.
 
 Discord gateway state and webhook configuration do not prove delivery.
-Slack is unavailable. With [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
-enabled, the Station-wide probe reports **Unverified**. Select the provider
+Slack is unavailable. On a personal Station, the [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
+Station-wide probe reports **Unverified**. Select the provider
 in **Project → Tasks → Trackers** to verify your login and board. Check
 the destination and each proposed action on the linked Task. A pasted URL
 gives Station no access to the linked tracker. Status alone grants no permissions. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
@@ -432,9 +431,8 @@ approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
-On the sending Station, operators can choose either or both requests. To
-use a normal sign-in on that computer, enable **Local task connections** in
-**Settings → Advanced → Feature previews** on a personal Station. Open
+On the sending Station, operators can choose either or both requests. On a
+personal Station, a normal sign-in on that computer can also do this: open
 Station in the desktop app or start a browser with `station open`. Other
 sign-ins can still connect their own device.
 
@@ -484,8 +482,8 @@ To end a task connection, check both Stations.
   the **Incoming Station** entry and choose **Change access → Revoke access**.
   This stops future use of that grant. If you see a message to ask the
   operator, have them revoke it on this Station.
-- On the **sender**, the operator can choose **Manage Station → Other
-  Stations → Remove** with **Local task connections** enabled. Check the name
+- On the **sender** (a personal Station), the operator can choose **Manage
+  Station → Other Stations → Remove**. Check the name
   and address before confirming. This forgets the stored credential here.
   The receiver's grant, saved SSH profile and this device's own sign-in
   are separate.
@@ -532,8 +530,7 @@ open. **Not checked** means there is no recent result. **Unreachable**
 means this route failed. If you see **Identity changed**, confirm the
 address with the owner before reconnecting.
 
-With **Station Fleet** enabled, choose **Manage fleet** from this list or
-the Station menu. [Add a Station](machine-relationships.md) for this device
+Choose **Manage fleet** from this list or the Station menu. [Add a Station](machine-relationships.md) for this device
 or for sending work, then choose **Return to New Chat** to resume a draft
 you brought from **Runs on**.
 
@@ -1170,7 +1167,7 @@ captured.
 | Goose | `goose acp` | Agent Client Protocol |
 | Qwen Code | `qwen --acp` | Agent Client Protocol |
 | GitHub Copilot | `copilot --acp` | Agent Client Protocol |
-| GitHub Copilot (SDK) | `copilot` | Native adapter through the Copilot SDK; only with the `copilot-sdk-engine` [Feature Preview](../user/settings.md#feature-previews) on, adopted at startup |
+| GitHub Copilot (SDK) | `copilot` | Native adapter through the Copilot SDK on personal Stations, adopted at startup |
 | Grok Build | `grok agent stdio` | Agent Client Protocol |
 | Mistral Vibe | `vibe-acp` | Agent Client Protocol |
 | Google Antigravity | `agy acp --process-per-session` | Agent Client Protocol; needs Antigravity CLI 1.5.0 or later, and Station names an older install and says to run `agy update` |
@@ -1205,9 +1202,9 @@ The Agent `maxSteps` field limits model steps on Station’s VoltAgent runtime.
 Strands and external engines use their own limits. The Agent editor presents
 this scope next to the step limit.
 
-OpenCode is still added and saved as an Agent Client Protocol engine. With the
-**OpenCode native engine** Feature Preview on (Settings → Advanced → Feature
-previews), new chats on it run on Station's `opencode` engine instead. That
+OpenCode is still added and saved as an Agent Client Protocol engine. New
+chats on it run on Station's `opencode` engine instead (the **OpenCode native
+engine** Feature Preview graduated on 2026-12-21). That
 engine drives OpenCode 2 through its own local server (`opencode serve`) when
 Station has verified that version's API, and over the Agent Client Protocol
 otherwise. A chat keeps the engine it started with. The connection's engine
@@ -1351,10 +1348,9 @@ still need attention.
 
 An installed engine that Station did not adopt appears under **Found on this
 computer** on Home and Engines. Choose **Add** to bring it into Station.
-With the `copilot-sdk-engine` Feature Preview on,
-it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`.
-The preview registers the engine before its first sign-in check. Turning the
-preview on takes effect at the next start. That engine runs your own Copilot
+On a personal Station
+it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`,
+before its first sign-in check. That engine runs your own Copilot
 CLI and its sign-in, and is separate from the ACP `copilot`
 connection; see [the decision](../decisions/copilot-sdk-engine.md) for what it
 binds and what it does not. Automatic adoption respects an engine's recorded
@@ -1798,16 +1794,15 @@ not applied.
 
 ### Choose the program and manage environment values
 
-The **Program** field and the **Environment** editor are a Feature Preview,
-**Engine program and environment** (`engine-launch-settings`), off by default.
-Turn it on in **Settings → Advanced → Feature previews**. Off, the engine page
-does not show them, and changing an engine's program through the API or CLI is
-refused with 404 `feature_preview_disabled`. A program or variable that was
-already saved stays in force, sending a saved program back unchanged is not a
-change, and environment writes keep their own rules. Changing a program or a
-code-affecting variable needs permission to run commands with the preview on or
-off. A missing saved program still shows **Program not found**, with install
-steps and a line pointing to the preview.
+The **Program** field and the **Environment** editor are on every engine page
+that supports them. They graduated from the **Engine program and environment**
+Feature Preview (`engine-launch-settings`) on 2026-12-21. Sending a saved
+program back unchanged is not a change, and environment writes keep their own
+rules. Changing a program or a code-affecting variable needs permission to run
+commands. The preview catalog keeps a `graduated` `engine-launch-settings`
+entry for clients that still read it; an older host lists its preview choice
+there and refuses a program change while it is off, and the engine page then
+hides both controls.
 
 On the engine page for Claude Code, Codex, Muse Code or GitHub Copilot SDK, open
 **Advanced → Program** and enter the full path to the executable on the
@@ -2460,8 +2455,8 @@ and aggregation remain outside this view. Selecting a repository for new chats
 retains the existing execution-root/primary fallback rules and affects new Sessions.
 
 **Source and Station access** separates the checkout from its authentication.
-Enable **Repository sign-in details** in **Settings → Advanced → Feature previews**
-to read the owning Station’s GitHub CLI health, active account and reported scopes.
+**Check sign-in** reads the owning Station’s GitHub CLI health, active account
+and reported scopes.
 This operator-only observation runs `gh auth status --hostname github.com --json
 hosts --no-refresh`, bounded to five seconds and 8 KiB, with a ten-second cache.
 A GitHub CLI older than 2.103.0 has no token refresh and rejects that flag, so it
@@ -2648,8 +2643,7 @@ shows **Needs your review** in **Customize → Tools**. Choose **Keep these
 settings** or **Use Station defaults**; either records a receipt with your
 name.
 
-Enable **Content trust settings** under **Settings → Advanced → Feature previews**,
-then open a server in **Customize → Tools** to change its classification,
+Open a server in **Customize → Tools** to change its classification,
 default, individual tool permissions, and read-only hints. The panel shows
 the recorded change history. For a writable integration, you can also save
 `contentTrust: "untrusted"` through the operator-gated `PUT /api/integrations/:id`
@@ -3236,19 +3230,21 @@ so browser timer overflow cannot close a valid link early.
 
 ## Make this host discoverable on the LAN
 
-On the Windows and macOS desktop apps, browsing is separately gated by **Desktop Nearby discovery**
-(`desktop-nearby`) in **Settings → Advanced → Feature previews** on the
-currently selected, already-authorized Station. It defaults to off. The native
+On the Windows and macOS desktop apps, browsing is separately gated by the
+**Desktop nearby discovery** setting (`desktopNearbyDiscovery`, in **Settings →
+Host options**) on the currently selected, already-authorized Station. It
+defaults to off; it replaced the `desktop-nearby` Feature Preview on December
+21, 2026, and a Station that had that preview on starts with it on. The native
 host checks that Station's authenticated admission route before preparation and
 again before opening multicast sockets. **Find nearby Stations** (and **Nearby
 Stations** in Connect a Station) appears only after that admission answers yes:
 the app asks each time the Stations dialog or Connect a Station opens and again
 when the selected Station changes. An older host, missing authorization,
-unreadable preview state or disabled preview hides it and leaves QR and address
-entry as they are; after turning the preview on, reopen the dialog. Disabling prevents the next scan; an already admitted scan remains
+an unreadable or disabled setting hides it and leaves QR and address entry as
+they are; after turning the setting on, reopen the dialog. Disabling prevents the next scan; an already admitted scan remains
 bounded to a five-second browse window. Shutdown confirmation can take another
 1.5 seconds; unconfirmed shutdown keeps further scans unavailable until restart.
-This is not the `dynamic-route-publications` preview:
+This is not the **Dynamic HTTPS routes** setting:
 that switch controls publishing an HTTPS hint, not desktop browsing.
 
 Windows and macOS share one desktop browser. It uses `mdns-sd` 0.22.0 on
@@ -3299,7 +3295,7 @@ app does, cannot be reached from another device at a LAN address. Its Devices
 with access section says so whether the switch is on or off ("This computer only
 accepts local connections, so nearby devices can't reach it directly") and offers
 **Connect a device**. With the switch on, such a Station advertises only when the
-`dynamic-route-publications` preview finds exactly one HTTPS app address this
+**Dynamic HTTPS routes** setting (`dynamicRoutePublications`) finds exactly one HTTPS app address this
 Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
 handler proxies to this Station's API or UI port, with Funnel off. It then
 publishes `_station._tcp` on every eligible private IPv4 interface with TXT
@@ -3320,18 +3316,19 @@ local network; devices that are not on the tailnet see it but cannot connect.
 <a id="accept-connections-from-this-wi-fi"></a>
 ### Accept connections from this Wi-Fi
 
-A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale,
-behind the default-off **Wi-Fi connections** Feature Preview (`lan-listener`)
-in **Settings → Advanced → Feature previews**. With the preview on, Devices
-with access on such a host shows **Accept connections from this Wi-Fi** above
-**Let nearby devices find this Station**. It is a separate saved Station
-setting (`lanListenerEnabled`, default off). Only the operator in person on
+A loopback-only host can instead be reached on plain Wi-Fi, without Tailscale.
+Devices with access on such a host shows **Accept connections from this
+Wi-Fi** above **Let nearby devices find this Station**. It is a saved Station
+setting (`lanListenerEnabled`, default off), which replaced the **Wi-Fi
+connections** Feature Preview (`lan-listener`) on 2026-12-21. On the first
+start after that upgrade, a home whose saved preview choice was not on turns a
+saved `lanListenerEnabled` off once, and the listener stays closed until that
+step finishes. Only the operator in person on
 this computer (a home-possession credential, such as the desktop app's local
 grant) may turn it on, never an agent and never a paired device, even one of
 the owner's own over a tailnet, the relay or this Wi-Fi. Any owner may turn it
 off. A [managed policy](managed-policy.md#network-exposure) without `remote`
-clients refuses it. Turning it on is refused with the typed preview refusal
-while the preview is off; turning it off never is.
+clients refuses it; turning it off never is.
 
 Turning it on records the network it was turned on for: the interface that
 carries this computer's default route, its private subnet, and the MAC address
@@ -3354,19 +3351,18 @@ its server with `STATION_HOST=127.0.0.1`: the server reads the saved setting
 itself. The Wi-Fi listener serves the same app, so the same authentication
 middleware applies, and it gets the same terminal capacity once it listens.
 
-The network is checked every five seconds, as are the setting's preview and
-policy. On a different network (another subnet or interface, or the same
+The network is checked every five seconds, as is the managed policy. On a different network (another subnet or interface, or the same
 subnet behind another gateway) the listener closes, ends its connections and
 the status reads "Paused: this computer is on a different network." with **Use
 this network**, which records the current network and opens the listener
 there. It needs the same local operator as turning the setting on
 (`POST /config/lan-listener/network`). Back on the recorded network, it opens
-again by itself. Losing the address, turning the setting off or turning the
-preview off also closes it. A port taken on that address is reported ("Port …
+again by itself. Losing the address or turning the setting off also closes
+it. A port taken on that address is reported ("Port …
 is in use. Station will try again.") and retried at the next check. The status
 line under the switch names the address ("Devices on this network can connect
 over unencrypted HTTP at 192.168.1.20:…"); `GET /config/app` reports it as
-`lanListenerStatus`, only while the preview is on.
+`lanListenerStatus` (an older host reports it only while its preview is on).
 
 Traffic on these listeners is **unencrypted HTTP**: anyone on the same network
 can observe it. A device on a Wi-Fi listener is a network peer, never this
@@ -3390,7 +3386,7 @@ loopback-only behavior above.
 
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
-The default-off `dynamic-route-publications` preview can also publish an
+The default-off **Dynamic HTTPS routes** setting can also publish an
 `appOrigin` hint: an exact canonical HTTPS DNS origin for this Station's app.
 The native adapter still requires a resolved private LAN endpoint, prefers a
 valid HTTPS hint, and otherwise retains the legacy LAN URL. A `transport=https`
@@ -3528,9 +3524,7 @@ computer, best first; loopback is never offered. The desktop app's local
 Station listens on `127.0.0.1` only, so until something such as Tailscale Serve
 points at it there is no such address.
 
-When there is none and **Reachable from Connect a device**
-(`host-reachability`) is on in **Settings → Advanced → Feature previews**, the
-panel reads
+When there is none on a personal Station, the panel reads
 `GET /api/pairing/reachability` and shows why, with the one action that fixes
 it, instead of a blank address field:
 
@@ -3592,9 +3586,9 @@ To undo it, choose **More options → Stop sharing on my tailnet** while the cod
 shows that address. That calls `POST /api/pairing/reachability/tailnet/remove`
 with the origin, which runs `tailscale serve --https=<port> off` only when the
 listener at that origin serves this Station alone. From a shell, the same
-command removes it. Removal stays available after the preview is turned off,
-with the same authority, so a mapping made while it was on can still be
-undone. Pairing still decides who may use the Station; Serve makes
+command removes it. Only the operator on this computer can publish or remove,
+and a managed policy without remote clients refuses both. Station never turns
+on Funnel and never changes a Serve listener another app uses. Pairing still decides who may use the Station; Serve makes
 its API reachable from every device on the tailnet.
 
 `station environment offer --tailscale` configures Serve through its own
@@ -3622,10 +3616,13 @@ journey remain later slices. The reference records the exact loopback predicate,
 Serve suspension, HTTPS ingress requirements, quotas and raw-forwarding/cookie
 residuals; it is not a deployment or end-to-end compatibility qualification.
 
-## Provider failover preview
+<a id="provider-failover-preview"></a>
 
-Enable **Provider failover** in **Settings → Advanced → Feature previews**.
-To configure the order as the Station operator, update
+## Provider failover
+
+On a personal Station, failover follows an order the Station operator sets.
+Until you set one, no request goes to another connection. To configure the
+order as the Station operator, update
 `modelConnectionFallbacks` through `PUT /config/app`. Each key is a
 primary Model Connection ID and each value is its ordered list of up to
 eight existing Model Connection IDs. Set a default model and complete the
@@ -3640,10 +3637,12 @@ can appear in one list.
 }
 ```
 
-The preview applies to authorized Station agent model calls over the AI SDK
+Failover applies to authorized Station agent model calls over the AI SDK
 provider path. An explicit HTTP 429, 503, or 529 during model dispatch can
 advance to the next enabled connection. Credential errors, uncertain
 transport failures, and errors after a stream is accepted end that request.
 Each accepted fallback records the connection, provider, and model in the
-Session’s runtime events. Disabling the preview stops the next fallback
-attempt and leaves the saved order available for later use.
+Session’s runtime events. Set an empty object to stop failing over. A
+Station whose Provider failover preview was not on when it upgraded on
+December 21, 2026 cleared its saved order once, so failover only starts after
+you set an order again.

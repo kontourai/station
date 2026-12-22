@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   expect,
   type Locator,
@@ -153,7 +154,7 @@ async function fixture(
     return route.fulfill({
       json: {
         success: true,
-        data: [{ id: 'attention-snooze', label: 'Snooze', enabled: true }],
+        data: [],
       },
     });
   });
@@ -215,6 +216,7 @@ async function fixture(
                 openedAt: stamp,
                 decisionBody: options.command ?? command,
                 canRespond: true,
+                allowedDecisions: approvalDecisions(),
                 answerability: { answerable: true },
               },
         },
@@ -419,6 +421,58 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   }
 }
 
+/** The Inbox page: a list of notifications beside the one it shows. */
+function inboxPage(page: Page) {
+  return page.locator('.notification-inbox');
+}
+
+function inboxTab(page: Page, name: string | RegExp) {
+  return page
+    .getByRole('tablist', { name: 'Notification views' })
+    .getByRole(
+      'tab',
+      typeof name === 'string' ? { name, exact: true } : { name },
+    );
+}
+
+/** A row in the Inbox list, named by its title. */
+function inboxRow(page: Page, title: string | RegExp) {
+  return inboxPage(page).getByRole(
+    'button',
+    typeof title === 'string' ? { name: title, exact: true } : { name: title },
+  );
+}
+
+function inboxDetails(page: Page) {
+  return page.getByRole('region', { name: 'Notification details' });
+}
+
+/** Opens a row's details; a phone shows them in place of the list. */
+async function openInboxRow(page: Page, title: string | RegExp) {
+  await inboxRow(page, title).click();
+  const details = inboxDetails(page);
+  await expect(details).toBeVisible();
+  // A phone slides the details sheet in; measure only after it settles.
+  await details.evaluate((node) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.contains(node);
+        })
+        .map((animation) => animation.finished),
+    ),
+  );
+  return details;
+}
+
+/** Returns to the list from a row's details on a phone; a no-op when wide. */
+async function backToInboxList(page: Page) {
+  const back = page.getByRole('button', { name: /Back to list/ });
+  if (await back.isVisible()) await back.click();
+}
+
 async function viewportWidth(locator: Locator) {
   return locator.evaluate((node) => ({
     client: node.clientWidth,
@@ -442,50 +496,41 @@ for (const width of [1440, 390]) {
         });
         await page.goto('/notifications?category=approval-request');
         await expect(page).toHaveURL(/\/inbox$/);
-        const inbox = page.locator('.notifications-page');
+        const inbox = inboxPage(page);
         await expect(
-          page.getByRole('heading', { name: 'Inbox', level: 1 }),
+          page.getByRole('heading', { name: 'Notifications', level: 1 }),
         ).toBeVisible();
-        await expect(
-          inbox.getByRole('heading', { name: 'Needs you · 2' }),
-        ).toBeVisible();
-        await expect(inbox.getByText(command)).toBeVisible();
-        await expect(inbox.getByRole('tab', { name: 'Snoozed' })).toBeVisible();
-        const replyInput = inbox.getByRole('textbox', { name: 'Message' });
+        // Needs attention counts the two requests and the failed update.
+        await expect(inboxTab(page, /^Needs attention\s*3$/)).toHaveAttribute(
+          'aria-selected',
+          'true',
+        );
+        await expect(inboxRow(page, 'Check the report changes')).toHaveCount(1);
+        let details = await openInboxRow(page, 'Check the report changes');
+        await expect(details.getByText(command)).toBeVisible();
+        await backToInboxList(page);
+        details = await openInboxRow(page, 'Which report should I compare?');
+        const replyInput = details.getByRole('textbox', { name: 'Message' });
         await expect(replyInput).toBeEnabled();
         expect((await replyInput.boundingBox())!.width).toBeGreaterThan(180);
+        await backToInboxList(page);
+        await inboxTab(page, 'All').click();
+        details = await openInboxRow(page, 'Report outline');
         await expect(
-          inbox.getByText('Check the report changes', { exact: true }),
-        ).toHaveCount(1);
-        const done = inbox
-          .locator('.notification-history__item')
-          .filter({ hasText: 'Report outline' });
-        await expect(
-          done.getByRole('link', { name: 'Open chat' }),
+          details.getByRole('link', { name: 'Open chat' }),
         ).toBeVisible();
-        await expect(done.locator('.notification-history__action')).toHaveCount(
-          1,
-        );
+        await backToInboxList(page);
+        await inboxTab(page, /^Needs attention/).click();
+        await page
+          .getByRole('button', { name: 'Filters', exact: true })
+          .click();
         const filter = inbox.getByRole('combobox', { name: 'Project' });
         await expect(
           filter.getByRole('option', { name: 'All projects' }),
         ).toBeAttached();
-        const search = inbox.getByRole('searchbox');
-        if (width === 390) {
-          const picker = await filter.boundingBox();
-          const inputBox = await search.boundingBox();
-          const tabs = await inbox.getByRole('tablist').boundingBox();
-          const frame = await inbox.boundingBox();
-          expect(
-            Math.abs(
-              picker!.y +
-                picker!.height / 2 -
-                inputBox!.y -
-                inputBox!.height / 2,
-            ),
-          ).toBeLessThan(3);
-          expect(tabs!.width).toBeGreaterThanOrEqual(frame!.width - 2);
-        }
+        await page
+          .getByRole('button', { name: 'Filters', exact: true })
+          .click();
         const geometry = await viewportWidth(inbox);
         expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
@@ -565,14 +610,14 @@ for (const width of [1440, 390]) {
         await expect(
           bell.getByRole('button', { name: 'Allow once' }),
         ).toHaveCount(0);
-        const pageUpdates = inbox.getByRole('region', {
-          name: /^Updates/,
-          includeHidden: true,
-        });
-        await expect(pageUpdates.getByText('Weekly summary')).toHaveCount(1);
+        // The page keeps one row for the failed update.
         await expect(
-          pageUpdates.getByText('Check the report changes', { exact: true }),
-        ).toHaveCount(0);
+          inbox.getByRole('button', {
+            name: 'Weekly summary',
+            exact: true,
+            includeHidden: true,
+          }),
+        ).toHaveCount(1);
         await capture(page, testInfo, `bell-confirmed-${width}-${theme}`);
         expect(decisions).toEqual([
           expect.objectContaining({
@@ -620,7 +665,9 @@ for (const width of [1440, 390]) {
       }, testInfo) => {
         await fixture(page, { empty: true });
         await page.goto('/inbox');
-        await expect(page.getByText('Nothing needs you')).toBeVisible();
+        await expect(
+          inboxPage(page).getByText('Nothing needs your attention'),
+        ).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         await capture(page, testInfo, `inbox-empty-${width}-${theme}`);
         await page.getByRole('button', { name: 'Inbox', exact: true }).click();
@@ -669,21 +716,27 @@ for (const width of [1440, 390]) {
             }),
         );
         await page.goto('/inbox');
-        const updates = page.getByRole('region', { name: 'Updates · 2' });
+        await inboxTab(page, 'All').click();
+        const updates = await openInboxRow(page, 'Weekly summary');
         await expect(
           updates.getByRole('link', { name: 'Sign in to Codex' }),
         ).toBeVisible();
+        await backToInboxList(page);
+        const delivery = await openInboxRow(page, 'Report outline');
         await expect(
-          updates.getByText('Last message may not have arrived'),
+          delivery.getByText('Last message may not have arrived'),
         ).toBeVisible();
-        const check = updates.getByRole('button', {
+        const check = delivery.getByRole('button', {
           name: 'Check delivery in Report outline',
         });
         await check.scrollIntoViewIfNeeded();
         await expect(check).toBeInViewport();
         await capture(page, testInfo, `inbox-updates-${width}-${theme}`);
+        await backToInboxList(page);
 
-        await updates.getByRole('button', { name: 'Mark all done' }).click();
+        await inboxPage(page)
+          .getByRole('button', { name: 'Mark all done' })
+          .click();
         const notices = page.getByTestId('toast-stack');
         await expect(notices.getByText('2 updates marked done')).toBeVisible();
         const undo = notices.getByRole('button', { name: 'Undo', exact: true });
@@ -695,7 +748,9 @@ for (const width of [1440, 390]) {
         await capture(page, testInfo, `inbox-undo-${width}-${theme}`);
         await undo.click();
         await expect(
-          updates.getByRole('link', { name: 'Sign in to Codex' }),
+          (await openInboxRow(page, 'Weekly summary')).getByRole('link', {
+            name: 'Sign in to Codex',
+          }),
         ).toBeVisible();
 
         await page.getByRole('button', { name: 'Inbox', exact: true }).click();
@@ -719,7 +774,7 @@ for (const width of [1440, 390]) {
       }, testInfo) => {
         await fixture(page, { command: longCommand });
         await page.goto('/inbox');
-        const inbox = page.locator('.notifications-page');
+        const inbox = await openInboxRow(page, 'Check the report changes');
         await expect(
           inbox.getByRole('button', { name: 'Show all', exact: true }),
         ).toBeInViewport();
@@ -727,6 +782,7 @@ for (const width of [1440, 390]) {
           inbox.getByRole('button', { name: 'Allow once' }),
         ).toBeDisabled();
         await capture(page, testInfo, `inbox-clamped-${width}-${theme}`);
+        await backToInboxList(page);
         await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
         const bell = page.locator('.notification-history');
         await expect(
@@ -746,8 +802,7 @@ for (const width of [1440, 390]) {
           additionalItems: [pausedFeedback(true)],
         });
         await page.goto('/inbox');
-        const updates = page.getByRole('region', { name: 'Updates · 1' });
-        await expect(updates.getByText('Report checks paused')).toBeVisible();
+        const updates = await openInboxRow(page, 'Report checks paused');
         await expect(
           updates.getByRole('button', { name: 'Send again' }),
         ).toBeVisible();
@@ -775,7 +830,7 @@ for (const width of [1440, 390]) {
             additionalItems: [pausedFeedback(false)],
           });
           await page.goto('/inbox');
-          const updates = page.getByRole('region', { name: 'Updates · 1' });
+          const updates = await openInboxRow(page, 'Shared checks paused');
           await expect(
             updates.getByRole('link', { name: 'Open chat' }),
           ).toHaveAttribute('href', '/?chat=reader-chat');
@@ -811,10 +866,14 @@ for (const width of [1440, 390]) {
           },
         );
         await page.goto('/inbox');
-        const inbox = page.locator('.notifications-page');
+        const inbox = inboxPage(page);
         const bell = page.locator('.notification-history');
+        // Activity waits on the held notifications read.
+        await inboxTab(page, 'Activity').click();
         try {
-          await expect(inbox.getByLabel('Loading inbox')).toBeVisible();
+          await expect(
+            inbox.getByRole('status', { name: 'Loading list' }),
+          ).toBeVisible();
           await capture(page, testInfo, `inbox-loading-${width}-${theme}`);
           await page
             .getByRole('button', { name: 'Inbox', exact: true })
@@ -832,18 +891,15 @@ for (const width of [1440, 390]) {
         await expect(bellRetry).toBeVisible();
         await capture(page, testInfo, `bell-failure-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
-        await expect(inbox.getByText("Couldn't load the inbox")).toBeVisible();
+        await expect(inbox.getByText("Couldn't load activity")).toBeVisible();
         await expect(
           inbox.getByRole('button', { name: 'Retry' }),
         ).toBeVisible();
-        await expect(inbox.getByText('Nothing needs you')).toHaveCount(0);
-        await expect(
-          inbox.getByRole('region', { name: 'Updates · 0' }),
-        ).toHaveCount(0);
+        await expect(inbox.getByText('No activity yet')).toHaveCount(0);
         await capture(page, testInfo, `inbox-failure-${width}-${theme}`);
         failed = false;
         await inbox.getByRole('button', { name: 'Retry' }).click();
-        await expect(inbox.getByText('Nothing needs you')).toBeVisible();
+        await expect(inbox.getByText('No activity yet')).toBeVisible();
       });
 
       test('captures filtered empty, Snoozed, and the bell overflow count', async ({
@@ -871,20 +927,20 @@ for (const width of [1440, 390]) {
         await expect(bell.getByText('Showing 3 of 5')).toBeInViewport();
         await capture(page, testInfo, `bell-overflow-${width}-${theme}`);
         await bell.getByRole('button', { name: 'Close inbox' }).click();
-        await page.getByRole('searchbox').fill('Unmatched report title');
+        const search = inboxPage(page).getByRole('textbox', {
+          name: 'Search notifications…',
+        });
+        await search.fill('Unmatched report title');
         await expect(
-          page.getByText('Nothing matches this filter'),
-        ).toBeVisible();
-        await expect(
-          page.getByRole('button', { name: 'Show all', exact: true }),
+          inboxPage(page).getByText(
+            'Nothing in notifications matches “Unmatched report title”',
+          ),
         ).toBeVisible();
         await capture(page, testInfo, `inbox-filtered-empty-${width}-${theme}`);
-        await page
-          .getByRole('button', { name: 'Show all', exact: true })
-          .click();
+        await search.fill('');
 
+        // Snoozed requests are listed apart, below the list, each with Wake now.
         const snoozed = page.getByRole('region', { name: 'Snoozed · 2' });
-        await page.getByRole('tab', { name: /Snoozed/ }).click();
         await expect(
           snoozed.getByRole('button', { name: 'Wake now' }),
         ).toHaveCount(2);
@@ -984,29 +1040,28 @@ test('phone: a snoozed approval link focuses its row, wakes the request and keep
 
   const link = '/inbox?approval=digest-5';
   await page.goto(link);
-  const snoozedTab = page.getByRole('tab', { name: /Snoozed/ });
-  const allTab = page.getByRole('tab', { name: 'All', exact: true });
+  // The snoozed request is listed apart, below the list, and focused.
   const row = page
     .getByRole('region', { name: 'Snoozed · 1' })
     .getByRole('listitem')
     .filter({ hasText: title });
-  await expect(snoozedTab).toHaveAttribute('aria-selected', 'true');
   await expect(row).toBeFocused();
   await expect(row.getByRole('button', { name: 'Wake now' })).toBeEnabled();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
 
-  await allTab.click();
-  const updates = page.getByRole('region', { name: 'Updates · 1' });
-  await expect(updates.getByText('Report outline')).toBeVisible();
+  // All lists the update, never the snoozed request or its stored copy.
+  await inboxTab(page, 'All').click();
+  await expect(inboxRow(page, 'Report outline')).toBeVisible();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
-  await expect(page.getByText(title, { exact: true })).toHaveCount(0);
+  await expect(inboxRow(page, title)).toHaveCount(0);
 
   await page.goto(link);
   await expect(row).toBeFocused();
   await row.getByRole('button', { name: 'Wake now' }).click();
-  await expect(allTab).toHaveAttribute('aria-selected', 'true');
-  const awake = page.getByTestId('attention-item').filter({ hasText: title });
-  await expect(awake).toBeFocused();
+  // Awake, it is the linked request again.
+  await expect(
+    inboxDetails(page).getByText(title, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText(copyTitle, { exact: true })).toHaveCount(0);
 });
 
@@ -1039,13 +1094,11 @@ test('phone: a cold live approval link focuses the matching row after startup', 
     ],
   });
 
+  // An old link's tab and query no longer hide the request it names.
   await page.goto('/inbox?tab=snoozed&approval=digest-5&q=unrelated');
   await expect(
-    page.getByRole('tab', { name: 'All', exact: true }),
-  ).toHaveAttribute('aria-selected', 'true');
-  await expect(
-    page.getByTestId('attention-item').filter({ hasText: title }),
-  ).toBeFocused();
+    inboxDetails(page).getByText(title, { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('Stored live approval')).toHaveCount(0);
 });
 
@@ -1090,8 +1143,9 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
   });
 
   await page.goto('/inbox');
-  const inbox = page.locator('.notifications-page');
-  await expect(inbox.getByText('Report outline')).toBeVisible();
+  const inbox = inboxPage(page);
+  await inboxTab(page, 'All').click();
+  await expect(inboxRow(page, 'Report outline')).toBeVisible();
   await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
 
   const trigger = page.getByRole('button', { name: 'Inbox', exact: true });
@@ -1103,17 +1157,13 @@ test('phone: an expired approval stays out of Updates and its Snoozed link repor
   await expect(bell.getByText('Report outline')).toBeVisible();
   await expect(bell.getByText(expiredApproval.title)).toHaveCount(0);
 
-  await page.goto('/inbox?tab=snoozed&approval=expired-approval');
-  await expect(page.getByRole('tab', { name: 'Snoozed' })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await page.goto('/inbox?approval=expired-approval');
   await expect(
     inbox.getByText('That approval request is no longer available.'),
   ).toBeVisible();
-  await expect(inbox.getByRole('alert')).toContainText(
-    'sample (Review sessions unreadable)',
-  );
+  await expect(
+    inbox.getByText(/sample \(Review sessions unreadable\)/),
+  ).toBeVisible();
   await expect(inbox.getByText(expiredApproval.title)).toHaveCount(0);
   await expect(inbox.getByRole('button', { name: 'Allow once' })).toHaveCount(
     0,
@@ -1221,9 +1271,7 @@ test('phone: a clipped exact command must be expanded before Allow once', async 
   await page.setViewportSize({ width: 390, height: 844 });
   const { decisions } = await fixture(page, { command: longCommand });
   await page.goto('/inbox');
-  const approval = page
-    .locator('.notifications-page article')
-    .filter({ hasText: 'Check the report changes' });
+  const approval = await openInboxRow(page, 'Check the report changes');
   await expect(
     approval.getByRole('button', { name: 'Allow once' }),
   ).toBeDisabled();
@@ -1245,9 +1293,10 @@ test('the Inbox question row sends one exact answer and stays on the page', asyn
 }) => {
   const { replies } = await fixture(page);
   await page.goto('/inbox');
-  const reply = page.getByRole('textbox', { name: 'Message' });
+  const question = await openInboxRow(page, 'Which report should I compare?');
+  const reply = question.getByRole('textbox', { name: 'Message' });
   await reply.fill('Compare the weekly report.');
-  await page.getByRole('button', { name: 'Send answer' }).click();
+  await question.getByRole('button', { name: 'Send answer' }).click();
   await expect(page.getByText('Answer sent.')).toBeVisible();
   expect(replies).toEqual([
     expect.objectContaining({
@@ -1264,14 +1313,18 @@ test('phone: a long failure title and cause stay inside the Inbox and bell', asy
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page, { longFailure: true });
   await page.goto('/inbox');
-  for (const surface of ['.notifications-page', '.notification-history']) {
-    if (surface === '.notification-history') {
+  for (const surface of ['page', '.notification-history']) {
+    let row: Locator;
+    if (surface === 'page') {
+      row = await openInboxRow(page, longFailureTitle);
+    } else {
+      await backToInboxList(page);
       await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+      row = page
+        .locator(surface)
+        .locator('.notification-history__item')
+        .filter({ hasText: longFailureTitle });
     }
-    const view = page.locator(surface);
-    const row = view
-      .locator('.notification-history__item')
-      .filter({ hasText: longFailureTitle });
     await expect(row.getByText(longFailureTitle)).toBeVisible();
     const cause = row.getByTestId('attention-cause');
     await expect(cause).toContainText('ECONNREFUSED');
@@ -1293,45 +1346,36 @@ for (const width of [1440, 390]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await fixture(page);
     await page.goto('/inbox');
-    const inbox = page.locator('.notifications-page');
-    await inbox.getByRole('button', { name: 'Allow once' }).waitFor();
-    const pageAction = (await inbox
-      .getByRole('button', { name: 'Allow once' })
-      .boundingBox())!;
-    const search = (await inbox.getByRole('searchbox').boundingBox())!;
-    const tabs = (await inbox.getByRole('tablist').boundingBox())!;
-    if (width === 1440) {
+    // The page shows one request at a time beside its list.
+    const inbox = await openInboxRow(page, 'Check the report changes');
+    const pageAllow = inbox.getByRole('button', { name: 'Allow once' });
+    await pageAllow.waitFor();
+    const pageAction = (await pageAllow.boundingBox())!;
+    {
+      const deny = inbox.getByRole('button', { name: 'Deny' });
+      const open = (await inbox
+        .getByRole('link', { name: 'Open chat' })
+        .boundingBox())!;
+      const details = (await inbox
+        .getByRole('button', { name: 'Details', exact: true })
+        .boundingBox())!;
+      await expect
+        .soft(deny, 'Deny keeps its danger tone on the page')
+        .toHaveClass(/button--danger/);
       expect
-        .soft(search.width, 'desktop search keeps its 280px width')
-        .toBeGreaterThanOrEqual(279);
+        .soft(Math.abs(details.y - open.y), 'Details and Open chat share a row')
+        .toBeLessThan(6);
       expect
-        .soft(
-          Math.abs(tabs.y + tabs.height / 2 - search.y - search.height / 2),
-          'desktop toolbar stays on one line',
-        )
-        .toBeLessThan(5);
-    } else {
-      expect
-        .soft(tabs.width, 'phone tabs fill the toolbar')
-        .toBeGreaterThanOrEqual((await inbox.boundingBox())!.width - 2);
+        .soft(open.x, 'decision buttons sit to the right of the links')
+        .toBeLessThan((await deny.boundingBox())!.x);
     }
-    const list = inbox
-      .getByRole('region', { name: 'Needs you · 2' })
-      .locator('.notifications-page__list');
-    expect
-      .soft(
-        await list.evaluate((node) => getComputedStyle(node).borderTopWidth),
-        'the list shares the section’s card',
-      )
-      .toBe('0px');
+    await backToInboxList(page);
     const bell = page.locator('.notification-history');
-    for (const view of [inbox, bell]) {
-      if (view === bell) {
-        await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
-        await expect(
-          bell.getByRole('textbox', { name: 'Message' }),
-        ).toBeEnabled();
-      }
+    for (const view of [bell]) {
+      await page.getByRole('button', { name: 'Inbox, 2 need you' }).click();
+      await expect(
+        bell.getByRole('textbox', { name: 'Message' }),
+      ).toBeEnabled();
       const approval = view
         .locator('article')
         .filter({ hasText: 'Check the report changes' });
@@ -1463,16 +1507,23 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
   });
   await page.goto('/inbox');
   const menu = page.getByRole('menu', { name: 'More actions', exact: true });
-  for (const surface of ['.notifications-page', '.notification-history']) {
-    if (surface === '.notification-history')
+  for (const surface of ['page', '.notification-history']) {
+    // The page shows one update at a time; the bell lists them together.
+    const onPage = surface === 'page';
+    if (!onPage)
       await page.getByRole('button', { name: 'Inbox', exact: true }).click();
     const view = page.locator(surface);
-    const writer = view
-      .locator('.notification-history__item')
-      .filter({ hasText: 'Report checks paused' });
-    const reader = view
-      .locator('.notification-history__item')
-      .filter({ hasText: 'Shared checks paused' });
+    const writer = onPage
+      ? inboxDetails(page)
+      : view
+          .locator('.notification-history__item')
+          .filter({ hasText: 'Report checks paused' });
+    const reader = onPage
+      ? inboxDetails(page)
+      : view
+          .locator('.notification-history__item')
+          .filter({ hasText: 'Shared checks paused' });
+    if (onPage) await openInboxRow(page, 'Report checks paused');
     const sendAgain = writer.getByRole('button', { name: 'Send again' });
     await expect(sendAgain).toBeVisible();
     await expect(writer.getByRole('link', { name: 'Open chat' })).toHaveCount(
@@ -1487,6 +1538,10 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
     ).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
+    if (onPage) {
+      await backToInboxList(page);
+      await openInboxRow(page, 'Shared checks paused');
+    }
     await expect(
       reader.getByRole('link', { name: 'Open chat' }),
     ).toHaveAttribute('href', '/?chat=reader-chat');
@@ -1500,10 +1555,12 @@ test('Inbox and bell offer one scoped Send again for a paused pull request write
     ).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
+    if (onPage) {
+      await backToInboxList(page);
+      await openInboxRow(page, 'Report checks paused');
+    }
     await sendAgain.click();
-    await expect
-      .poll(() => sent.length)
-      .toBe(surface === '.notifications-page' ? 1 : 2);
+    await expect.poll(() => sent.length).toBe(onPage ? 1 : 2);
   }
   expect(sent).toEqual([
     { identity: feedbackPullRequest },

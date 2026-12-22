@@ -120,21 +120,9 @@ async function readResources(
   ).data.resources;
 }
 
-test('only the personal operator with Fleet enabled reads available blocks on the Station volume', async () => {
-  let enabled = false;
+test('only the personal operator reads available blocks on the Station volume', async () => {
   const read = vi.fn(async () => ({ blocks: 128, bavail: 32, bsize: 4096 }));
-  const app = diagnostics(
-    createStationStorageProbe(
-      '/private/station',
-      {
-        select: (branches) =>
-          enabled ? branches.enabled() : branches.disabled(),
-      },
-      read,
-    ),
-  );
-  expect((await readResources(app)).storage).toBeUndefined();
-  enabled = true;
+  const app = diagnostics(createStationStorageProbe('/private/station', read));
   expect((await readResources(app, false)).storage).toBeUndefined();
   expect(read).not.toHaveBeenCalled();
   const resources = await readResources(app);
@@ -151,15 +139,7 @@ test('a missing volume or invalid reading leaves the other diagnostics intact', 
     .fn()
     .mockRejectedValueOnce(new Error('/private/home'))
     .mockResolvedValueOnce({ blocks: 0, bavail: 1, bsize: 4096 });
-  const app = diagnostics(
-    createStationStorageProbe(
-      '/private/home',
-      {
-        select: (branches) => branches.enabled(),
-      },
-      read,
-    ),
-  );
+  const app = diagnostics(createStationStorageProbe('/private/home', read));
   for (const _ of [1, 2]) {
     const resources = await readResources(app);
     expect(resources.storage).toBeUndefined();
@@ -170,26 +150,14 @@ test('a missing volume or invalid reading leaves the other diagnostics intact', 
 
 test('a stalled mount cannot accumulate probes or hold up diagnostics', async () => {
   const read = vi.fn(() => new Promise<never>(() => {}));
-  const app = diagnostics(
-    createStationStorageProbe(
-      '/private/home',
-      {
-        select: (branches) => branches.enabled(),
-      },
-      read,
-    ),
-  );
+  const app = diagnostics(createStationStorageProbe('/private/home', read));
   const results = await Promise.all([readResources(app), readResources(app)]);
   for (const resources of results) expect(resources.storage).toBeUndefined();
   expect(read).toHaveBeenCalledOnce();
 });
 
 test('the production sampler reads the actual volume containing the requested home', async () => {
-  const app = diagnostics(
-    createStationStorageProbe(import.meta.dirname, {
-      select: (branches) => branches.enabled(),
-    }),
-  );
+  const app = diagnostics(createStationStorageProbe(import.meta.dirname));
   const resources = await readResources(app);
   expect(resources.storage?.totalBytes).toBeGreaterThan(0);
   expect(resources.storage?.availableBytes).toBeGreaterThanOrEqual(0);

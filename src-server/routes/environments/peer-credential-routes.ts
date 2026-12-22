@@ -1,7 +1,6 @@
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   PeerCredentialChangedError,
   PeerCredentialMutationAuthorizationError,
@@ -87,17 +86,9 @@ export function createPeerCredentialRoutes(
     }
   };
 
-  const previewEnabled = () =>
-    review?.preview.select({ enabled: () => true, disabled: () => false }) ===
-    true;
-  const previewDisabled = (c: Context) =>
-    c.json(
-      new FeaturePreviewDisabledError(
-        'owner-task-connections',
-        'Local task connections',
-      ).refusal,
-      404,
-    );
+  // Local task connections (graduated 2026-12-21) are reviewed only where
+  // composition supplies a review: personal Stations, never hosted ones.
+  const reviewServed = review !== undefined;
   const currentOperator = (request: Request) =>
     getRuntimeAuthenticatedRequestPrincipal(request)?.authority ===
       'operator-credential' && mutationAuthorized(request);
@@ -120,7 +111,6 @@ export function createPeerCredentialRoutes(
         authorize: () => mutationAuthorized(request),
       };
     if (!review) return forbidden();
-    if (!previewEnabled()) return previewDisabled(c);
     const ownerKey = review.ownerKey(request);
     if (!ownerKey) return forbidden();
     return {
@@ -217,7 +207,7 @@ export function createPeerCredentialRoutes(
   app.get('/', (c) => {
     c.header('Cache-Control', 'no-store');
     const peers =
-      currentOperator(c.req.raw) && previewEnabled()
+      currentOperator(c.req.raw) && reviewServed
         ? store.list(true)
         : store.list();
     if (!readiness) return c.json({ success: true, data: peers });
@@ -265,8 +255,9 @@ export function createPeerCredentialRoutes(
     const authorizeRemoval = () =>
       revision === undefined
         ? mutationAuthorized(request)
-        : currentOperator(request) && previewEnabled();
-    if (revision !== undefined && !previewEnabled()) return previewDisabled(c);
+        : currentOperator(request) && reviewServed;
+    if (revision !== undefined && !reviewServed)
+      return c.json({ success: false, error: 'Not found' }, 404);
     if (!authorizeRemoval())
       return c.json({ success: false, error: 'Forbidden' }, 403);
     try {

@@ -8,39 +8,31 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 
 export function createReviewedTariffRoutes(deps: {
   service(): ReviewedTariffConfigurationService | undefined;
-  enabled(): boolean;
+  /** This Station serves tariff review (personal Stations only). */
+  served(): boolean;
   authorize(
     context: Context,
   ): Promise<{ actorId: string; assertCurrent(): void } | undefined>;
 }) {
   const app = new Hono();
-  const disabled = (c: Context) =>
-    c.json(
-      {
-        success: false,
-        code: 'feature_preview_disabled',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-        error: 'Enable reviewed tariff sources in Feature previews.',
-        previewId: 'reviewed-usage-tariffs',
-      },
-      404,
-    );
   app.all('/reviewed-tariffs', async (c) => {
-    if (!deps.enabled()) return disabled(c);
+    if (!deps.served())
+      return c.json(
+        {
+          success: false,
+          error: 'Reviewed tariff sources are not available on this Station.',
+        },
+        404,
+      );
     const authority = await deps.authorize(c);
     if (!authority)
       return c.json({ error: 'Local operator access required' }, 403);
     const service = deps.service();
     if (!service)
       return c.json({ error: 'Private tariff configuration unavailable' }, 503);
-    // A review waiting on the file lock rechecks the preview before it
-    // writes, so turning it off refuses a review already admitted.
-    const previewOff = new Error('Reviewed tariff sources turned off');
     const admission = {
       actorId: authority.actorId,
       assertCurrent() {
-        if (!deps.enabled()) throw previewOff;
         try {
           authority.assertCurrent();
         } catch {
@@ -70,13 +62,12 @@ export function createReviewedTariffRoutes(deps: {
       return guardProjectResponse(c.json({ success: true, data }), async () => {
         try {
           authority.assertCurrent();
-          return !c.req.raw.signal.aborted && deps.enabled();
+          return !c.req.raw.signal.aborted;
         } catch {
           return false;
         }
       });
     } catch (error) {
-      if (error === previewOff) return disabled(c);
       return c.json(
         {
           error: 'Tariff review not applied',

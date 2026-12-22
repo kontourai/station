@@ -25,7 +25,7 @@ acceptance criteria. A subtask gets its own room when someone can take
 responsibility for a separate result. A checklist step can stay in the plan.
 A Project board shows priorities across outcomes. Open a room to discuss one.
 
-The personal Work map preview provides another route into those same rooms.
+The personal Work map provides another route into those same rooms.
 Someone can start from a PR, a linked tracker item or a conversation and
 follow the connections back to the Task. A private follow-up belongs to its
 author. It confers no authority and cannot stand in for a shared assignment.
@@ -60,8 +60,8 @@ choose one finding, preview the audience and bring it into a Project. Keep
 the private draft, transcript and other references separate. A reader
 should see the exact contribution, the next decision and who can make it.
 
-In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general)
-preview, a person can already save a proposed Task under a recent answer
+In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general),
+a person can already save a proposed Task under a recent answer
 and start it separately. Sharing and deployment sign-in must be off.
 On a personal host with local accounts, **Shared Task agents** and
 **Task review** cover a separate handoff inside one shared Task. The person
@@ -171,8 +171,8 @@ attributable proposals and acceptance, not an anonymous execution grant.
 
 Before publishing to a Project, show the operator who can view the Task,
 how pending invitations and future membership affect access, and which
-messages and brief become visible. The Task collaboration preview checks
-the reviewed title and audience again at publication. The share follows
+messages and brief become visible. Station checks the reviewed title and
+audience again at publication. The share follows
 Project access after that point. See the [operator guide](../guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
 
 ## Existing owners

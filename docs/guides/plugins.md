@@ -371,8 +371,7 @@ without that requirement, for example `{ "id": "app" }`, and make the
 component work with no project: it renders on the person's own Board, where
 the SDK supplies no project.
 
-With the **Plugin apps** Feature Preview on (`pane-apps`), **Apps › Library**
-shows **Add to my apps** beside each eligible pane under **What it adds**.
+**Apps › Library** shows **Add to my apps** beside each eligible pane under **What it adds**.
 Choosing it creates the person's own Board with one tab that renders the pane
 (`POST /api/me/layouts/from-plugin-pane`, gated on the `pluginPaneApps`
 capability). The Board takes the pane's name, icon and description, appears
@@ -385,7 +384,7 @@ Apps › Discover reads the same rule: a plugin's **Opens as** facet says
 **Screen** for a pane exactly when Library would offer **Add to my apps** for
 it. Any other pane placed in `primary` or `standalone` opens inside a project.
 
-A plugin layout is an app the same way. With the preview on, its row under
+A plugin layout is an app the same way. Its row under
 **What it adds** also shows **Add to my apps**
 (`POST /api/me/layouts/from-plugin-layout`, gated on the `pluginLayoutApps`
 capability), and the install review asks **Where it goes**: your sidebar,
@@ -402,12 +401,12 @@ manifest declares; it cannot see which SDK hooks your code calls.
 
 When an app already has a sidebar entry, Library offers **Open** with the
 saved name. With one Project, you can open its existing views or choose
-**Add another view**. If a screen needs the Plugin apps preview, choose
-**Feature previews**. If a contributed Agent needs a model, choose
+**Add another view**. On a Station from before Plugin apps graduated, a screen
+that needs that preview offers **Feature previews**. If a contributed Agent needs a model, choose
 **Connect a model**. Apps with visual skills and no screen can offer
 **Choose a skill** to open the chooser in New chat.
 
-With the preview on, an app's row in the sidebar has the app's menu: **Open**,
+An app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
 a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
 **Apps › Library**) and **Remove…**, which removes the person's Board and
@@ -875,7 +874,7 @@ reorder or hide tabs in **Project settings → Views**.
 
 A plugin whose screen is a pane rather than a layout reaches you the same two
 ways. If the pane needs no project, choose **Add to my apps** beside it in
-**Apps › Library** (with the **Plugin apps** preview on) to put it in your
+**Apps › Library** to put it in your
 sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
 A pane that accepts a project is added to that project: open the project,
 expand **Open workspace** and choose **Add pane**.
@@ -897,7 +896,7 @@ one renders Station's explicit unavailable-component recovery state rather than
 silently substituting another layout. Reinstall the same registry item, refresh
 the project, and open the preserved layout again.
 
-With the **Plugin apps** preview on, the same question also names your apps
+The same question also names your apps
 that **Add to my apps** made from the plugin's panes. The ones you have not
 changed are removed from your sidebar once the plugin is. One you renamed or
 gave more tabs is yours: it stays, shows the unavailable state, and the
@@ -925,10 +924,9 @@ behavior require separate platform verification.
 
 ### Follow publisher releases
 
-On a personal Station, enable **Settings → Advanced → Feature previews →
-Plugin updates**. In **Apps → Library**, select an installed Agent Plugin and
-expand **Updates**. **Pin installed version** keeps this version out of ordinary
-updates while the preview is on. **Remove policy** restores ordinary updates.
+On a personal Station, in **Apps → Library**, select an installed Agent Plugin
+and expand **Updates**. **Pin installed version** keeps this version out of
+ordinary updates. **Remove policy** restores ordinary updates.
 An explicit reinstall replaces the installation and requires a new decision.
 
 For publisher updates, enter the exact original source, including any tag,
@@ -937,7 +935,8 @@ catalog can keep its reviewed starting version. For example, a Drops install
 from `https://github.com/kontourai/drops.git#v0.2.0` keeps that address even
 when a later release supplies the code. A catalog change of source or trust
 requirements needs review. A publisher must offer a signed list for this to
-work. Turning on the preview alone enrolls no apps.
+work. Station enrolls no app on its own: checks run only for apps you set
+up here.
 
 - **Follow Station default** starts with notifications. Changing the default
   affects every enrolled app that follows it. Override that choice per app.
@@ -1500,10 +1499,9 @@ report. A resource doesn't need an Agent, a tool grant or a model call.
    fixed resource on the same origin with MIME type `application/json`.
    Return one UTF-8 text item of at most 8 MiB. Keep aggregations on the
    service. Give the account only the access that read needs.
-2. Have the operator turn on **Connected app data** in Settings → Advanced →
-   Feature previews. Install the pane on a trusted Station. Every trusted
-   in-process extension shares the signed-in shell's authority. This
-   preview does not establish identity or isolation between those extensions.
+2. Install the pane on a trusted Station. Every trusted in-process
+   extension shares the signed-in shell's authority. Connected app data
+   does not establish identity or isolation between those extensions.
 3. Show the destination before **Connect**. The first setup creates and
    enables a personal source in Customize → Tools. A person can sign in
    to the existing source. An operator can turn it off there.
@@ -1887,9 +1885,8 @@ is staged, so preview first — it is the only thing that reports the
 `contentDigest` the install has to name.
 
 A contributed Agent whose `agent.json` names no `execution.agentConnectionId`
-runs on Station's own engine. With the `plugin-agent-engine-choice` Feature
-Preview on, the install instead records an engine for it as the person's
-choice: the one Station's default Agent uses, or one picked in the preview
+runs on Station's own engine unless the install records an engine for it as
+the person's choice: the one Station's default Agent uses, or one picked in the preview
 (`agentEngines`; see [install](../reference/api.md#install-plugin)). Authors
 need not, and cannot portably, name a connection id. A registry install
 (Apps › Discover, `POST /api/registry/plugins/install`) shows the same
@@ -1897,11 +1894,13 @@ need not, and cannot portably, name a connection id. A registry install
 `pluginRegistryAgentEngines` capability; see
 [registry install](../reference/api.md#install-plugin-from-registry).
 
-On a personal Station, enable **Plugin tools for external engines** in
-**Settings → Feature Previews** to let an installed Agent use its plugin's
+On a personal Station, turn on **Plugin tools for external engines** in
+**Settings → General → Agent runs** to let an installed Agent use its plugin's
 local stdio tools through Codex, OpenCode, Claude or an ACP engine that
 advertises HTTP MCP. Approve each tool for unattended use and start a new
-session. The preview is off by default. A wildcard or an approval for
+session. The setting is off by default, and only the operator in person can
+change it. A Station whose operator turned on the preview it replaced, before
+December 21, 2026, starts with it on. A wildcard or an approval for
 interactive chat alone gives no access through this gateway. Agents with
 **Ask me first** rules, delegated sessions, restricted networks and tenant
 sessions are excluded.
@@ -1911,9 +1910,9 @@ The engine receives tool descriptions and results, which may contain private
 data. Codex, OpenCode and compatible ACP engines receive a temporary loopback
 credential for one server and session. Treat these engines as trusted with
 that credential. Claude uses the SDK inside Station. Calls require an active
-turn and remain subject to Station policy. Removing a grant or disabling the
-preview blocks further calls. Start a new session after adding a grant,
-replacing a plugin or re-enabling the preview. A scheduled run can finish
+turn and remain subject to Station policy. Removing a grant or turning the
+setting off blocks further calls. Start a new session after adding a grant,
+replacing a plugin or turning the setting back on. A scheduled run can finish
 even if the engine refused a tool, so check the tool result in the conversation.
 
 Echo the preview's `grantRevision` for the parent and each dependency approval,
@@ -2000,8 +1999,7 @@ DELETE /api/plugins/:name
 GET /api/plugins/check-updates
 ```
 
-Update has no review step. With the `plugin-agent-engine-choice` Feature
-Preview on, an Agent that the new version adds and that names no engine gets
+Update has no review step. An Agent that the new version adds and that names no engine gets
 the engine Station's default Agent uses, recorded as at install. Agents that
 were already installed keep what they run on, and a recorded engine choice is
 never replaced. Change an Agent's engine under **Agents**.
@@ -2115,8 +2113,7 @@ and [installation lifecycle](../design/plugin-installation-lifecycle.md) for
 refusals, retention and the legacy path's limits.
 
 If an install and its compensation both fail, the error gives a retained
-backup id. Enable **Plugin recovery inventory** in **Settings → Advanced →
-Feature previews**. An operator can run `station plugin recovery-backups` against that
+backup id. An operator can run `station plugin recovery-backups` against that
 Station to list the id, creation time, integration names, size, local path and
 manual recovery guidance. The API is `GET /api/plugins/recovery-backups` and
 requires the operator credential. Newly created backups carry their home
@@ -2460,8 +2457,7 @@ Nonempty lists add `chat.channels.register` (trusted),
 `standing-agents.templates.register` (active) to the consent review. Station
 binds grants to the reviewed bytes.
 
-Enable **Plugin operational contributions** under **Settings → Advanced →
-Feature previews**. The Station operator can then read
+The Station operator can read
 `GET /api/plugins/operational-contributions`. The response contains
 `automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
 on each entry. Use the pair of `pluginId` and local `id` as its identity.
@@ -2471,12 +2467,12 @@ kernel-owned surfaces.
 
 Custom transport delivery requires an embedding host that supplies
 `chatChannelAdapters` to `StationRuntime`. Each adapter uses version 1,
-ID `<pluginId>:<channelId>`, and the reviewed package digest. The preview
+ID `<pluginId>:<channelId>`, and the reviewed package digest. Station
 exposes channel binding, identity linking, and kill switches through host
 composition only. Operator UI and routes for those controls are still pending.
 Station checks the installed declaration, grant, channel binding, and kill
-switch before delivery. Turning off the preview, starting in safe mode,
-disabling the plugin in recovery, withdrawing consent, or removing the plugin
+switch before delivery. Starting in safe mode, disabling the plugin in
+recovery, withdrawing consent, or removing the plugin
 blocks new sends and catalog discovery for that plugin. The host can still
 revoke existing identity links for configured adapters. A send already handed
 to the transport can finish and record its result.

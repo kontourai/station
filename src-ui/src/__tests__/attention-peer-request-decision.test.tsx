@@ -387,7 +387,6 @@ function questionCard(): HTMLElement {
 
 describe('Notifications inbox: a paired-Station input question (bound answers)', () => {
   test('switching inbox views asks before discarding a paired answer', () => {
-    snoozePreviews.push({ id: 'notification-inbox', enabled: true });
     try {
       attention = { items: [peerQuestion()], pendingCount: 1 };
       renderPage();

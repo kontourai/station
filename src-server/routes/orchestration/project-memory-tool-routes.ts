@@ -36,7 +36,6 @@ export interface ProjectMemoryToolRoutesDeps {
   /** True only for Station's own internal principal. */
   isInternalRequest(request: Request): boolean;
   scope: StationControlDispatchScope | undefined;
-  enabled(): boolean;
   memory: ProjectMemoryStore;
   /** The Project the Session's start recorded, if it still exists here. */
   projectOfSession(sessionId: string): string | undefined;
@@ -78,23 +77,6 @@ export function createProjectMemoryToolRoutes(
       remote: false,
     }));
     if (refused) return { ok: false, response: refused };
-    if (!deps.enabled())
-      return {
-        ok: false,
-        response: c.json(
-          {
-            success: false,
-            code: 'feature_preview_disabled',
-            previewId: 'project-coordination',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-            error:
-              'Project memory is off. Ask the person to enable Project brief, memory and models in Settings › Advanced › Feature previews.',
-          },
-          404,
-          NO_STORE,
-        ),
-      };
     const projectSlug = deps.projectOfSession(sessionId);
     if (!projectSlug)
       return {

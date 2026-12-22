@@ -11,12 +11,7 @@ import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenti
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDeploymentAuthenticationRoutes } from '../../../routes/system/deployment-authentication-routes.js';
 import { createLocalAccountAdministrationRoutes } from '../../../routes/system/local-account-administration-routes.js';
-import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
-import {
-  MEMBER_PASSKEYS_PREVIEW_ID,
-  PASSKEY_ADD_FRESHNESS_MS,
-} from '../local-account-passkeys.js';
+import { PASSKEY_ADD_FRESHNESS_MS } from '../local-account-passkeys.js';
 import {
   type LoadedLocalAccounts,
   loadLocalAccounts,
@@ -65,8 +60,8 @@ async function station(
     origin?: string;
     stationId?: string;
     invitations?: Set<string>;
-    /** The member-passkeys Feature Preview choice; on unless a test says off. */
-    preview?: boolean;
+    /** The `memberPasskeys` setting; on unless a test says off. */
+    setting?: boolean;
     /** Other approved application origins (ALLOWED_ORIGINS). */
     allowedBrowserOrigins?: string[];
   } = {},
@@ -74,18 +69,8 @@ async function station(
   const origin = input.origin ?? ORIGIN;
   const homeDirectory = makeTempDir('station-passkeys-');
   const invitations = input.invitations ?? new Set([INVITATION]);
-  // The production registry, bound with the definition the runtime binds.
-  const previews = new FeaturePreviewRegistry(
-    homeDirectory,
-    createLogger({ name: 'member-passkeys-test', level: 'error' }),
-  );
-  const preview = previews.bind({
-    id: MEMBER_PASSKEYS_PREVIEW_ID,
-    label: 'Member passkeys',
-    description: 'Member passkeys under test.',
-  });
-  if (input.preview !== false)
-    await previews.setEnabled(MEMBER_PASSKEYS_PREVIEW_ID, true);
+  // The `memberPasskeys` setting the runtime reads on every request.
+  const setting = { memberPasskeys: input.setting !== false };
   const accounts = await loadLocalAccounts(
     {
       publicOrigin: origin,
@@ -99,7 +84,7 @@ async function station(
         input.mayRegister ? input.mayRegister() : invitations.has(invitation),
     },
     [],
-    { memberPasskeys: preview },
+    { memberPasskeys: () => setting.memberPasskeys },
   );
   loaded.push(accounts);
   const app = new Hono();
@@ -162,7 +147,7 @@ async function station(
     session,
     verified,
     invitations,
-    previews,
+    setting,
   };
 }
 type Station = Awaited<ReturnType<typeof station>>;
@@ -284,8 +269,8 @@ describe('member passkeys over the production account routes', () => {
     expect(raw.status).toBe(404);
   });
 
-  test('with the member-passkeys preview off nothing is offered or answered; the choice applies without a restart', async () => {
-    const target = await station({ preview: false });
+  test('with the memberPasskeys setting off nothing is offered or answered; a change applies without a restart', async () => {
+    const target = await station({ setting: false });
     const operations = async () => {
       const response = await target.app.request(`${ORIGIN}/api/account-auth`);
       const body = (await response.json()) as {
@@ -304,10 +289,8 @@ describe('member passkeys over the production account routes', () => {
     const refusal = {
       status: 404,
       success: false,
-      code: 'feature_preview_disabled',
-      previewId: 'member-passkeys',
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
+      code: 'setting_disabled',
+      setting: 'memberPasskeys',
     };
     const browser = new Browser(ORIGIN);
     for (const [path, body] of [
@@ -327,7 +310,7 @@ describe('member passkeys over the production account routes', () => {
     expect(browser.cookies.size).toBe(0);
     expect(target.accounts.administration.list()).toEqual([]);
 
-    await target.previews.setEnabled(MEMBER_PASSKEYS_PREVIEW_ID, true);
+    target.setting.memberPasskeys = true;
     expect(
       (await operations()).filter((operation) =>
         operation.startsWith('passkey-'),
@@ -339,7 +322,7 @@ describe('member passkeys over the production account routes', () => {
 
     // Off again: the passkey stops signing in; an existing session is an
     // ordinary account session and stays until it ends or is revoked.
-    await target.previews.setEnabled(MEMBER_PASSKEYS_PREVIEW_ID, false);
+    target.setting.memberPasskeys = false;
     expect(
       await target.call(new Browser(ORIGIN), '/passkey/sign-in', {
         step: 'options',

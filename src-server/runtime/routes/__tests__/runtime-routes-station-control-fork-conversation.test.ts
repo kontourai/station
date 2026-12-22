@@ -989,10 +989,9 @@ describe('station-control fork_conversation', () => {
   // conversations it delegated) was reached by no test. Through the mounted
   // runtime, with the tool's own credential.
   test("settle_conversation from a chat's default tools: its own chat and a task it delegated, and no other conversation", async () => {
-    const { settleOverHttp, featurePreviews } = await setup({
+    const { settleOverHttp } = await setup({
       realFeaturePreviews: true,
     });
-    await featurePreviews!.setEnabled('conversation-resolution', true);
     const REFUSED =
       '403 station_control_out_of_scope:default-tools-conversation';
     for (const channel of [bound, delegated])
@@ -1182,42 +1181,23 @@ describe('station-control fork_conversation', () => {
     expect(forksOf('a-other')).toBe(2);
   });
 
-  // #5865: a side chat is a fork recorded with `relation: 'side-chat'`,
-  // offered behind the Side chats preview. The real registry decides here.
-  test('the Side chats preview gates a side chat at the real route, and a side chat is a person’s own', async () => {
+  // #5865: a side chat is a fork recorded with `relation: 'side-chat'`. The
+  // real registry composes the routes here and offers no switch for it.
+  test('a side chat is admitted at the real route without a preview, and a side chat is a person’s own', async () => {
     const { personFork, forksOf, agentForkOverHttp, store, featurePreviews } =
       await setup({ realFeaturePreviews: true });
     if (!featurePreviews) throw new Error('The real registry was not built.');
-    const previews = featurePreviews;
-    expect(previews.list()).toContainEqual(
-      expect.objectContaining({
-        id: 'side-chats',
-        label: 'Side chats',
-        enabled: false,
-      }),
+    expect(featurePreviews.list().map((preview) => preview.id)).not.toContain(
+      'side-chats',
     );
 
-    // Off: the side chat is refused and nothing is recorded. An ordinary
-    // fork of the same chat is unaffected.
-    const refused = await personFork('a-caller', {
-      relation: 'side-chat',
-      idempotencyKey: 'side-1',
-    });
-    expect(refused).toMatchObject({
-      status: 404,
-      body: {
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'side-chats',
-      },
-    });
+    // An ordinary fork of the same chat is unaffected.
     expect(forksOf('a-caller')).toBe(0);
     const ordinary = await personFork('a-caller', { idempotencyKey: 'plain' });
     expect(ordinary.status, JSON.stringify(ordinary.body)).toBe(200);
     expect(ordinary.body.data).not.toHaveProperty('relation');
 
-    // On: the same request is admitted, and recorded as a side chat.
-    await previews.setEnabled('side-chats', true);
+    // The marked request is admitted, and recorded as a side chat.
     const made = await personFork('a-caller', {
       relation: 'side-chat',
       idempotencyKey: 'side-1',
@@ -1233,7 +1213,7 @@ describe('station-control fork_conversation', () => {
     });
 
     // A side chat is a person's own. The same credential an engine's control
-    // tool sends, on the real route, with the preview on: the marked request is
+    // tool sends, on the real route: the marked request is
     // refused and records nothing, while the same credential's ordinary fork is
     // accepted.
     const agentMarked = await agentForkOverHttp(

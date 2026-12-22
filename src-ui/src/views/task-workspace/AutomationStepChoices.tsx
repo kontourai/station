@@ -19,6 +19,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   'unknown-choice': 'That choice is no longer offered.',
   automation_step_wait_stale: 'This question was already settled. Reload.',
   automation_step_wait_required: 'This question was already settled. Reload.',
+  setting_disabled: 'GitHub automation Tasks are off in Settings → Agent runs.',
   feature_preview_disabled: 'Automation steps are off in Feature previews.',
 };
 

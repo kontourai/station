@@ -1,0 +1,21 @@
+{
+  "revision": "ad7e365d082ab734baf7aca4b58b5d022dd68a67",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The palette suite now drives Global find (graduated 2026-12-21); tests of the replaced list's presentation were removed, and connected message search is reached through Messages → Search connected Stations. The cited claims about Global find, connected search and the exact-message inspector still hold.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Browser experience graduated: the tests no longer toggle a client preview, and the host's experiencePreviewEnabled answer still gates zoom and appearance. The viewport and fit claims are unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/__tests__/BrowserPane.test.tsx"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Added two default-off station settings, conversationRetention and desktopNearbyDiscovery (Host options), replacing retired previews; one-sentence help text. Other registry claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Added two default-off station settings, conversationRetention and desktopNearbyDiscovery (Host options), replacing retired previews; one-sentence help text. Other registry claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Added two default-off station settings, conversationRetention and desktopNearbyDiscovery (Host options), replacing retired previews; one-sentence help text. Other registry claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Added two default-off station settings, conversationRetention and desktopNearbyDiscovery (Host options), replacing retired previews; one-sentence help text. Other registry claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added two default-off station settings, conversationRetention and desktopNearbyDiscovery (Host options), replacing retired previews; one-sentence help text. Other registry claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Regenerated with the two new Host options deep links (conversation-retention, desktop-nearby-discovery); existing rows are unchanged.","inputs":["src-server/generated/settings-registry.json"]}
+  ]
+}

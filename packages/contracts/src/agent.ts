@@ -177,9 +177,17 @@ export interface AgentStationToolsView extends AgentStationToolsConfig {
   unavailable?: {
     reason: StationToolsUnavailableReason;
     message: string;
-    /** The next step, when there is one. */
+    /**
+     * The next step, when there is one. `station-tools-setting` opens the
+     * Station tools in chats setting; `feature-previews` comes only from a
+     * Station that still offered it as a Feature Preview.
+     */
     action?: {
-      kind: 'feature-previews' | 'add' | 'choose-tools';
+      kind:
+        | 'station-tools-setting'
+        | 'feature-previews'
+        | 'add'
+        | 'choose-tools';
       label: string;
     };
   };

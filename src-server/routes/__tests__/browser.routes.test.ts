@@ -872,7 +872,7 @@ describe('browser routes: registered local targets (D7)', () => {
 });
 
 describe('browser routes: pane v2 surface (#90 wave 2)', () => {
-  test('the Browser experience preview refuses zoom before it performs an effect', async () => {
+  test('a composition without Browser zoom refuses it before it performs an effect', async () => {
     const h = harness({ experience: false });
     const first = (
       (await (await h.create('operator')).json()) as {
@@ -886,9 +886,9 @@ describe('browser routes: pane v2 surface (#90 wave 2)', () => {
       { factor: 0.5 },
     );
     expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'browser-experience',
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Browser zoom, appearance and control are not available here.',
     });
     expect(
       h.registry.getSession(first.browserSessionId)?.zoomFactor,

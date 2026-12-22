@@ -451,19 +451,17 @@ export function ProvidersPage({
           </PageGroupList>
         )}
       </PageGroup>
-      {previews.data?.some((p) => p.id === 'station-voice' && p.enabled) && (
-        <LazyBoundary
-          key={scope?.authorityKey}
-          load={loadSpeechServices}
-          pending={<Skeleton variant="line" />}
-          componentProps={{
-            scope,
-            local: previews.data.some(
-              (p) => p.id === 'local-speech' && p.enabled,
-            ),
-          }}
-        />
-      )}
+      <LazyBoundary
+        key={scope?.authorityKey}
+        load={loadSpeechServices}
+        pending={<Skeleton variant="line" />}
+        componentProps={{
+          scope,
+          local:
+            previews.data?.some((p) => p.id === 'local-speech' && p.enabled) ===
+            true,
+        }}
+      />
       <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only
         switches accounts if you turn that on for an engine.

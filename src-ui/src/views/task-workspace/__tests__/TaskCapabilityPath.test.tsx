@@ -18,16 +18,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { TaskCapabilityPath } from '../TaskCapabilityPath';
 
 const state = vi.hoisted(() => ({
-  enabled: true,
   scope: {
     apiBase: 'http://station.test',
     authorityKey: 'person-a',
     isCurrent: (): boolean => true,
   },
-}));
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(state.enabled ? ['task-capabilities'] : []),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => state.scope,
@@ -73,7 +68,6 @@ function openTools() {
   );
 }
 beforeEach(() => {
-  state.enabled = true;
   state.scope = {
     apiBase: 'http://station.test',
     authorityKey: 'person-a',
@@ -175,20 +169,9 @@ test('reads only when opened, presents setup restrictions, and links to the exis
   ]);
 });
 
-test('does not load a catalog without Project Agent management access or with the preview disabled', async () => {
-  state.enabled = false;
-  const mounted = mount();
-  expect(
-    screen.queryByRole('region', { name: 'Capabilities and evidence' }),
-  ).toBeNull();
-  expect(calls).toEqual([]);
-  state.enabled = true;
+test('does not load a catalog without Project Agent management access', async () => {
   access.projects[0].canManageAgents = false;
-  mounted.rerender(
-    <QueryClientProvider client={client}>
-      <TaskCapabilityPath {...props} />
-    </QueryClientProvider>,
-  );
+  mount();
   openTools();
   await screen.findByText(
     'Project Agent management access is required to inspect tools',
@@ -244,28 +227,15 @@ test('a failed refresh hides cached setup until retry succeeds, and wrong Projec
   await screen.findByText('Project documentation');
 });
 
-test('access failures have their own retry and retiring the preview removes the expanded inspector', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
+test('access failures have their own retry', async () => {
   accessFails = true;
-  const mounted = mount();
+  mount();
   openTools();
   await screen.findByText('Tool access unavailable');
   expect(calls.some((call) => call.path.includes('catalog'))).toBe(false);
   accessFails = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry tool access' }));
   await screen.findByText('Project documentation');
-  state.enabled = false;
-  mounted.rerender(
-    <QueryClientProvider client={client}>
-      <TaskCapabilityPath {...props} />
-    </QueryClientProvider>,
-  );
-  expect(screen.queryByRole('searchbox')).toBeNull();
-  const reads = calls.length;
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(5100);
-  });
-  expect(calls).toHaveLength(reads);
 });
 
 test('refuses a catalog envelope belonging to another person', async () => {
@@ -331,38 +301,6 @@ test('a changed Station authority retires an outstanding catalog read and resets
   ).toBe('false');
   expect(screen.queryByText('Project documentation')).toBeNull();
   expect(screen.queryByRole('searchbox')).toBeNull();
-});
-
-test('turning the preview off and on again starts collapsed and reads nothing until inspection is reopened', async () => {
-  const mounted = mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
-  expect(onView.mock.calls).toEqual([['Plan']]);
-  openTools();
-  await screen.findByText('Project documentation');
-  const reads = calls.length;
-  const rerender = () =>
-    mounted.rerender(
-      <QueryClientProvider client={client}>
-        <TaskCapabilityPath {...props} />
-      </QueryClientProvider>,
-    );
-  state.enabled = false;
-  rerender();
-  expect(
-    screen.queryByRole('region', { name: 'Capabilities and evidence' }),
-  ).toBeNull();
-  state.enabled = true;
-  rerender();
-  expect(
-    screen
-      .getByRole('button', { name: 'Inspect Project tools' })
-      .getAttribute('aria-expanded'),
-  ).toBe('false');
-  expect(screen.queryByText('Project documentation')).toBeNull();
-  expect(calls).toHaveLength(reads);
-  openTools();
-  await screen.findByText('Project documentation');
-  expect(calls.slice(reads).every((call) => call.method === 'GET')).toBe(true);
 });
 
 test('a catalog that no longer grants Agent management stays unavailable even when the access read allowed it', async () => {

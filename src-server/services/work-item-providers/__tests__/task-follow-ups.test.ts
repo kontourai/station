@@ -2,7 +2,7 @@
  * #4508 PR1: Task tracker follow-ups, end to end at the service seams.
  *
  * Real: `TaskGraphService` (its store, statuses and the keep ledger the
- * existing keep rule writes), the Feature Preview registry, the follow-up
+ * existing keep rule writes), the follow-up
  * poller, its SQLite store, the gh reader started through the real
  * process-group runner, and the Task brief built through the runtime's own
  * composition (`composeTaskBriefSource`). Only GitHub is a stand-in: a fake
@@ -22,13 +22,11 @@ import { dirname } from 'node:path';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { composeTaskBriefSource } from '../../projects/task-brief-source.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
 import { GhGitHubFollowUpReader } from '../github-follow-up-reader.js';
 import {
   composeTaskFollowUpPoller,
-  TASK_FOLLOW_UP_PREVIEW_ID,
   type TaskFollowUpPoller,
 } from '../task-follow-up-poller.js';
 import {
@@ -88,7 +86,8 @@ let home: string;
 let ghDir: string;
 let gh: string;
 let graph: TaskGraphService;
-let registry: FeaturePreviewRegistry;
+/** The `taskTrackerFollowUps` setting. */
+const setting = { enabled: false };
 let holder: TaskFollowUpStoreHolder;
 let poller: TaskFollowUpPoller;
 
@@ -151,7 +150,9 @@ async function endTask(taskId: string, at: string) {
   await graph.updateTaskStatus(taskId, 'done');
 }
 
-const enable = () => registry.setEnabled(TASK_FOLLOW_UP_PREVIEW_ID, true);
+const enable = async () => {
+  setting.enabled = true;
+};
 const poll = (now = NOW) =>
   poller.poll({ now, signal: new AbortController().signal });
 
@@ -204,12 +205,10 @@ beforeEach(() => {
       },
     },
   } as never);
-  registry = new FeaturePreviewRegistry(home, {
-    info: () => undefined,
-    error: () => undefined,
-  } as never);
+  setting.enabled = false;
   holder = new TaskFollowUpStoreHolder(() => taskFollowUpStorePath(home));
-  poller = composeTaskFollowUpPoller(registry, false, {
+  poller = composeTaskFollowUpPoller(false, {
+    enabled: () => setting.enabled,
     store: () => holder.forWrite(),
     tasks: graph,
     reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -291,19 +290,16 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     );
   });
 
-  test('with the preview off, nothing is polled and nothing is stored', async () => {
+  test('with the setting off, nothing is polled and nothing is stored', async () => {
     await trackerTask();
     answerFirstPoll();
 
-    // Off by default: no choice was ever saved.
-    expect(
-      registry.list().find((p) => p.id === TASK_FOLLOW_UP_PREVIEW_ID)?.enabled,
-    ).toBe(false);
+    // Off by default.
     await expect(poll()).resolves.toEqual({ outcome: 'disabled', tasks: [] });
     expect(calls(ghDir)).toEqual([]);
     expect(existsSync(taskFollowUpStorePath(home))).toBe(false);
 
-    // The same Task is polled once the preview is on: the gate was the reason.
+    // The same Task is polled once the setting is on: the gate was the reason.
     await enable();
     expect((await poll()).tasks).toHaveLength(1);
     expect(calls(ghDir).length).toBeGreaterThan(0);
@@ -597,12 +593,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     expect(open() - before).toBeLessThan(5);
   });
 
-  test('the store file is private, the preview id is pinned, and a vanished Task leaves no rows', async () => {
-    // docs:feature-previews:check needs the bind id as a literal; pin both.
-    expect(TASK_FOLLOW_UP_PREVIEW_ID).toBe('task-tracker-follow-ups');
-    expect(registry.list().map((p) => p.id)).toContain(
-      TASK_FOLLOW_UP_PREVIEW_ID,
-    );
+  test('the store file is private, and a vanished Task leaves no rows', async () => {
     const task = await trackerTask();
     await enable();
     answerFirstPoll();
@@ -614,7 +605,8 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     expect(store.list(incarnation).length).toBeGreaterThan(0);
 
     // The Task is gone (or recreated): the next poll forgets its rows.
-    const after = composeTaskFollowUpPoller(registry, false, {
+    const after = composeTaskFollowUpPoller(false, {
+      enabled: () => setting.enabled,
       store: () => holder.forWrite(),
       tasks: { listTasks: () => [], listKeptDeclaredPullRequests: () => [] },
       reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -709,7 +701,8 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     const task = await trackerTask();
     await enable();
     hang(ghDir);
-    const bounded = composeTaskFollowUpPoller(registry, false, {
+    const bounded = composeTaskFollowUpPoller(false, {
+      enabled: () => setting.enabled,
       store: () => holder.forWrite(),
       tasks: graph,
       reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -839,7 +832,8 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
     answerFirstPoll();
     answer(ghDir, { number: 14883 }, issuePage2);
     slow(ghDir, 1_000);
-    const bounded = composeTaskFollowUpPoller(registry, false, {
+    const bounded = composeTaskFollowUpPoller(false, {
+      enabled: () => setting.enabled,
       store: () => holder.forWrite(),
       tasks: graph,
       reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -931,7 +925,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       forgeOwned = () => false;
       const wake = new TaskFollowUpWake({
         store: () => holder.forRead(),
-        enabled: () => wakePoller.previewEnabled(),
+        enabled: () => wakePoller.enabled(),
         // A dispatched Task records its lead Session.
         readTask: (taskId) => {
           const task = graph.readTaskView(taskId);
@@ -948,7 +942,8 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
         },
         logger: { warn: () => undefined },
       });
-      wakePoller = composeTaskFollowUpPoller(registry, false, {
+      wakePoller = composeTaskFollowUpPoller(false, {
+        enabled: () => setting.enabled,
         store: () => holder.forWrite(),
         tasks: graph,
         reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -1142,12 +1137,13 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       );
     });
 
-    test('a queued wake is re-checked at placement: preview, Task, owner and access', async () => {
+    test('a queued wake is re-checked at placement: setting, Task, owner and access', async () => {
       const task = await trackerTask();
       await enable();
       answerFirstPoll();
       let wake!: TaskFollowUpWake;
-      wakePoller = composeTaskFollowUpPoller(registry, false, {
+      wakePoller = composeTaskFollowUpPoller(false, {
+        enabled: () => setting.enabled,
         store: () => holder.forWrite(),
         tasks: graph,
         reader: new GhGitHubFollowUpReader({ command: gh }),
@@ -1155,7 +1151,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       })!;
       wake = new TaskFollowUpWake({
         store: () => holder.forRead(),
-        enabled: () => wakePoller.previewEnabled(),
+        enabled: () => wakePoller.enabled(),
         readTask: (taskId) => {
           const t = graph.readTaskView(taskId);
           return t ? { ...t, sessionId: 'session-lead' } : t;
@@ -1186,7 +1182,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       permitted = false;
       expect(wake.placementRefusal(placed)).toBeDefined();
       permitted = true;
-      await registry.setEnabled(TASK_FOLLOW_UP_PREVIEW_ID, false);
+      setting.enabled = false;
       expect(wake.placementRefusal(placed)).toBeDefined();
       await enable();
       expect(wake.placementRefusal(placed)).toBeUndefined();
@@ -1224,7 +1220,7 @@ describe.skipIf(process.platform === 'win32')('Task tracker follow-ups', () => {
       );
     });
 
-    test('with the preview off, nothing is polled and nothing wakes', async () => {
+    test('with the setting off, nothing is polled and nothing wakes', async () => {
       await trackerTask();
       answerFirstPoll();
       await expect(wakePoll()).resolves.toEqual({

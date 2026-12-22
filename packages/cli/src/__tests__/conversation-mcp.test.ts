@@ -13,6 +13,8 @@ const fixture = vi.hoisted(() => ({
   transport: vi.fn(),
   credential: vi.fn(),
   enabled: true,
+  /** A Station from before the 2026-12-21 graduation lists the preview. */
+  listed: true,
 }));
 vi.mock('@modelcontextprotocol/server/stdio', () => ({
   StdioServerTransport: function StdioServerTransport() {
@@ -57,6 +59,7 @@ const call = (name: string, args: Record<string, unknown> = {}) =>
 beforeEach(() => {
   fixture.remote = 'https://remote.example.test';
   fixture.enabled = true;
+  fixture.listed = true;
   fixture.credential.mockReset().mockReturnValue('paired-only');
   calls.length = 0;
   vi.stubEnv('STATION_API_CREDENTIAL', 'ambient');
@@ -72,7 +75,11 @@ beforeEach(() => {
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       const ok = (data: unknown) => Response.json({ success: true, data });
       if (path === '/api/feature-previews')
-        return ok([{ id: 'conversation-mcp', enabled: fixture.enabled }]);
+        return ok(
+          fixture.listed
+            ? [{ id: 'conversation-mcp', enabled: fixture.enabled }]
+            : [],
+        );
       calls.push({ path, body });
       if (target.pathname === '/agents/helper/conversations')
         return ok({
@@ -177,7 +184,7 @@ test('each read-only request gets its own identity and refuses an expanded grant
   ).toEqual(ids);
   expect(set).not.toHaveBeenCalled();
 });
-test('requires a paired profile and live preview before opening stdio', async () => {
+test('requires a paired profile, and an older Station with the feature on, before opening stdio', async () => {
   await expect(run('--credential=override')).rejects.toThrow(
     /Pair a separate device/,
   );
@@ -186,6 +193,19 @@ test('requires a paired profile and live preview before opening stdio', async ()
   await expect(run()).rejects.toThrow(/feature_preview_disabled/);
   expect(fixture.transport).not.toHaveBeenCalled();
   expect(calls).toEqual([]);
+});
+test('a current Station, which no longer lists the preview, serves chats', async () => {
+  fixture.listed = false;
+  await connect();
+  expect((await client.listTools()).tools).toHaveLength(8);
+  const result = await call('read_conversation', {
+    conversationId: 'one',
+    limit: 2,
+  });
+  expect(result.isError).not.toBe(true);
+  expect(calls).toEqual([
+    { path: '/api/conversations/one/read?from=end&limit=2', body: undefined },
+  ]);
 });
 test('read-only excludes direct writes, reads a page, and honors live withdrawal', async () => {
   await connect();

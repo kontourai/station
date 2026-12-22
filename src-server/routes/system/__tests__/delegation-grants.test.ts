@@ -7,7 +7,6 @@ import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { DelegationGrantStore } from '../../../security/confinement/delegation-grants.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createDelegationGrantRoutes } from '../delegation-grants.js';
 
@@ -22,14 +21,8 @@ const grant = {
 
 function mount() {
   const home = makeTempDir('station-delegation-grants-');
-  const previews = new FeaturePreviewRegistry(home, logger);
-  const preview = previews.bind({
-    id: 'delegation-grants',
-    label: 'Delegation grants',
-    description: 'Manage access for named delegations.',
-  });
   const store = new DelegationGrantStore(home, logger);
-  const routes = createDelegationGrantRoutes(store, preview, () => true);
+  const routes = createDelegationGrantRoutes(store, () => true);
   const internal = new Hono();
   internal.use('*', async (c, next) => {
     setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
@@ -46,7 +39,6 @@ function mount() {
     store,
     operator: withOperatorPrincipal(routes),
     internal,
-    enable: () => previews.setEnabled('delegation-grants', true),
   };
 }
 
@@ -58,10 +50,8 @@ function createGrant(app: Hono, input: object = grant) {
   });
 }
 
-test('an operator can create and revoke a grant only with the preview enabled', async () => {
-  const { operator, enable } = mount();
-  expect((await createGrant(operator)).status).toBe(404);
-  await enable();
+test('an operator can create and revoke a grant', async () => {
+  const { operator } = mount();
   const empty = await operator.request('/');
   expect(await empty.json()).toMatchObject({ data: [] });
 
@@ -84,16 +74,14 @@ test('an operator can create and revoke a grant only with the preview enabled', 
 });
 
 test('an internal agent cannot create grants by presenting the internal operator credential', async () => {
-  const { internal, operator, enable } = mount();
-  await enable();
+  const { internal, operator } = mount();
   expect((await createGrant(internal)).status).toBe(403);
   const listed = await operator.request('/');
   expect(await listed.json()).toMatchObject({ data: [] });
 });
 
 test('a corrupt grants file withdraws standing grants and reports the outage to the operator', async () => {
-  const { home, store, operator, enable } = mount();
-  await enable();
+  const { home, store, operator } = mount();
   expect((await createGrant(operator)).status).toBe(201);
   expect(store.list()).toHaveLength(1);
 
@@ -118,8 +106,7 @@ test.each([
 ])(
   'the operator cannot grant writes to a protected Git path: %s',
   async (path) => {
-    const { operator, enable } = mount();
-    await enable();
+    const { operator } = mount();
     const response = await createGrant(operator, {
       ...grant,
       extraGitWritePaths: { 'test-project': [path] },
@@ -131,8 +118,7 @@ test.each([
 );
 
 test('requires separate operator confirmation for writes to shared Git metadata', async () => {
-  const { operator, enable } = mount();
-  await enable();
+  const { operator } = mount();
   const request = {
     ...grant,
     extraGitWritePaths: {
@@ -164,8 +150,7 @@ test('requires separate operator confirmation for writes to shared Git metadata'
 });
 
 test('ignores hand-added and modified grants while listing authenticated grants', async () => {
-  const { home, store, operator, enable } = mount();
-  await enable();
+  const { home, store, operator } = mount();
   const valid = await createGrant(operator);
   expect(valid.status).toBe(201);
   const { data } = await readJson<{ data: { id: string } }>(valid);

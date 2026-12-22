@@ -98,11 +98,7 @@ function VoiceService({
   );
 }
 
-export function VoiceFeaturesSection({
-  stationVoice = false,
-}: {
-  stationVoice?: boolean;
-} = {}) {
+export function VoiceFeaturesSection() {
   const { settings, toggle } = useFeatureSettings();
   const {
     availableSTT,
@@ -130,7 +126,7 @@ export function VoiceFeaturesSection({
         onSelect={setTTSProvider}
       />
 
-      {stationVoice && <VoicePreferences />}
+      <VoicePreferences />
       <div
         className="context-provider-section"
         {...settingsRow('message-context')}

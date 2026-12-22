@@ -25,10 +25,10 @@ function forAgent<T extends { description?: string }>({
 }
 
 /**
- * The Project, with `checkoutFreshness` when the host answers it (the Stale
- * checkout warning preview is on), so an agent started in a Project can see
- * that its checkout is far behind. A freshness read that fails or is not
- * offered leaves the field out; it never fails the Project read.
+ * The Project, with `checkoutFreshness` when the host answers it, so an agent
+ * started in a Project can see that its checkout is far behind. A freshness
+ * read that fails or is not offered (an older host whose preview is off)
+ * leaves the field out; it never fails the Project read.
  */
 async function getProjectWithCheckoutFreshness(slug: string) {
   const apiBase = resolveControlApiBase();

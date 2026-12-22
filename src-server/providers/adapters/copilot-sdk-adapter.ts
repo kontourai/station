@@ -30,9 +30,10 @@
  *   runtime then lists the server as configured.
  * - runtime death: the connection watch settles the turn and ends the session.
  *
- * Every entry point that starts work selects the preview again, so turning
- * it off stops new sessions and new turns at once. Stop, interrupt and
- * answering an open request stay available so nothing is stranded.
+ * Every entry point that starts work checks `available` (false on a hosted
+ * Station, which never offers this engine). Stop, interrupt and answering an
+ * open request stay available so nothing is stranded. The engine graduated
+ * from the `copilot-sdk-engine` Feature Preview on 2026-12-21.
  */
 
 import crypto from 'node:crypto';
@@ -66,7 +67,7 @@ import {
   type StationConfinement,
 } from '@kontourai/station-contracts/provider';
 import {
-  FEATURE_PREVIEW_DISABLED_CODE,
+  ENGINE_NOT_OFFERED_CODE,
   SESSION_RECOVERY_FAILED_CODE,
   SESSION_START_IN_FLIGHT_CODE,
 } from '@kontourai/station-contracts/provider-failure';
@@ -88,7 +89,6 @@ import {
   engineProgramPrerequisite,
   resolveEngineProgram,
 } from '../../services/connections/engine-program.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   commitEngineLaunch,
@@ -162,8 +162,8 @@ import {
 } from './station-default-tools-mcp.js';
 
 const COPILOT_SDK_DISPLAY_NAME = 'GitHub Copilot (SDK)';
-const PREVIEW_DISABLED_MESSAGE =
-  'Turn on GitHub Copilot through the Copilot SDK in Settings → Advanced → Feature previews.';
+const NOT_OFFERED_MESSAGE =
+  'This Station does not offer GitHub Copilot through the Copilot SDK.';
 /** What `engine-mcp.status` says when a chat's Station tools are not attached. */
 const STATION_TOOLS_NOT_CONFIGURED =
   'This GitHub Copilot CLI did not take the MCP server Station passed, so this chat has no Station tools. Update the GitHub Copilot CLI, then start a new chat.';
@@ -198,8 +198,8 @@ const COPILOT_SDK_MODEL_LAUNCH: ModelLaunchCapabilities = {
 type CopilotLogger = Pick<Logger, 'warn' | 'info'>;
 
 interface CopilotSdkAdapterOptions {
-  /** The `copilot-sdk-engine` preview; selected at every entry point. */
-  preview: FeaturePreviewSelector;
+  /** Whether this Station offers the engine; read at every entry point. */
+  available: () => boolean;
   clientFactory?: CopilotSdkClientFactory;
   /** Resolves the Copilot CLI to launch, or `null` when none is installed. */
   resolveCliPath?: () => string | null;
@@ -402,12 +402,9 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       options.stationToolsConfirmMs ?? COPILOT_SDK_STATION_TOOLS_CONFIRM_MS;
   }
 
-  /** Selects the preview now; never cached (also read by native adoption). */
-  previewEnabled(): boolean {
-    return this.options.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
+  /** Whether this Station offers the engine now (also read by native adoption). */
+  available(): boolean {
+    return this.options.available();
   }
 
   private publish(
@@ -497,12 +494,12 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     signal?: AbortSignal;
     detectOnly?: boolean;
   }): Promise<Prerequisite[]> {
-    if (!this.previewEnabled()) {
+    if (!this.available()) {
       return [
         {
-          id: 'copilot-sdk-preview',
-          name: 'Feature preview',
-          description: PREVIEW_DISABLED_MESSAGE,
+          id: 'copilot-sdk-not-offered',
+          name: 'Offered on this Station',
+          description: NOT_OFFERED_MESSAGE,
           status: 'missing',
           category: 'required',
         } as Prerequisite,
@@ -569,10 +566,10 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   }
 
   private refuseStartUnlessEnabled(): void {
-    if (!this.previewEnabled())
+    if (!this.available())
       throw new SessionStartRefusedError(
-        PREVIEW_DISABLED_MESSAGE,
-        FEATURE_PREVIEW_DISABLED_CODE,
+        NOT_OFFERED_MESSAGE,
+        ENGINE_NOT_OFFERED_CODE,
       );
   }
 
@@ -884,8 +881,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   async sendTurn(
     input: ProviderSendTurnInput,
   ): Promise<ProviderTurnStartResult> {
-    if (!this.previewEnabled())
-      throw new SendTurnRefusedError(PREVIEW_DISABLED_MESSAGE, 'unavailable');
+    if (!this.available())
+      throw new SendTurnRefusedError(NOT_OFFERED_MESSAGE, 'unavailable');
     const record = this.requireRecord(input.threadId);
     if (record.rewinding) throw new SessionRewindingError();
     if (record.activeTurn)
@@ -965,8 +962,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     input: string,
     turnId: string,
   ): Promise<void> {
-    if (!this.previewEnabled())
-      throw new SendTurnRefusedError(PREVIEW_DISABLED_MESSAGE, 'unavailable');
+    if (!this.available())
+      throw new SendTurnRefusedError(NOT_OFFERED_MESSAGE, 'unavailable');
     const record = this.requireRecord(threadId);
     if (record.activeTurn?.turnId !== turnId)
       throw new ProviderTurnEndedError();
@@ -1335,7 +1332,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   sessionContinuity(threadId: string): SessionLiveContinuity {
     return {
       live: this.sessions.has(threadId),
-      rewind: this.previewEnabled() ? 'in-place' : 'none',
+      rewind: this.available() ? 'in-place' : 'none',
       fork: 'none',
     };
   }
@@ -1344,8 +1341,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     threadId: string,
     turnId: string,
   ): Promise<SessionRewindOutcome> {
-    if (!this.previewEnabled())
-      return { kind: 'refused', reason: 'unsupported' };
+    if (!this.available()) return { kind: 'refused', reason: 'unsupported' };
     const record = this.sessions.get(threadId);
     if (!record) return { kind: 'refused', reason: 'not-live' };
     if (record.rewinding) return { kind: 'refused', reason: 'rewind-pending' };
@@ -1432,8 +1428,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     serverName: string,
     options: { startOAuth: boolean },
   ): Promise<EngineCommandOutcome> {
-    if (!this.previewEnabled())
-      return { kind: 'failed', message: PREVIEW_DISABLED_MESSAGE };
+    if (!this.available())
+      return { kind: 'failed', message: NOT_OFFERED_MESSAGE };
     const record = this.sessions.get(threadId);
     if (!record)
       return { kind: 'failed', message: 'The session is not running.' };
@@ -1452,7 +1448,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     signal?: AbortSignal;
     maxEntries?: number;
   }): Promise<Array<{ id: string; name: string; originalId: string }>> {
-    if (!this.previewEnabled()) return [];
+    if (!this.available()) return [];
     const models = await this.readModelCatalog(options?.signal);
     return models
       .slice(0, options?.maxEntries ?? models.length)

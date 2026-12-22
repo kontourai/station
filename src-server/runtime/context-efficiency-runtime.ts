@@ -22,7 +22,10 @@ import {
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
-import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
+import {
+  settingDisabledRefusal,
+  settleRetiredPreviewChoice,
+} from '../services/feature-previews/retired-preview-choices.js';
 import { isDeploymentAccountPrincipalId } from '../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import {
@@ -148,13 +151,6 @@ export function canUseTaskSource(
 }
 const hash = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const disabled = (previewId: string) => ({
-  success: false as const,
-  error: 'Enable this capability in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId,
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-});
 
 export function composeContextEfficiencyRuntime(
   context: ConfigureRuntimeRoutesContext,
@@ -167,7 +163,8 @@ export function composeContextEfficiencyRuntime(
     questionWake(): TaskQuestionWake | undefined;
     taskRequestMayRead(request: Request, taskId: string): boolean;
     taskBrief(sessionId: string): Promise<TaskBriefForSession>;
-    keepAnswersInBrief?: () => boolean;
+    /** Task rooms are composed, so a handoff brief can carry kept answers. */
+    keepAnswersInBrief?: boolean;
     sessionTaskAccess(
       sessionId: string,
     ): Promise<
@@ -182,29 +179,13 @@ export function composeContextEfficiencyRuntime(
   const events = context.orchestrationEventStore,
     service = context.orchestrationService,
     inbox = options.inbox;
-  const compactionPreview = context.featurePreviews.bind({
-    id: 'context-compaction',
-    label: 'Context compaction',
-    description:
-      'Use a model-generated summary at a safe cold-start boundary. Summary generation can spend model credits.',
-  });
-  const supervisionPreview = context.featurePreviews.bind({
-    id: 'project-supervision',
-    label: 'Project supervision',
-    description:
-      'Wake a designated coordinator for actionable Task checkpoints under explicit wake and stop limits. Wakes can spend model credits. Needs Coordinator chat.',
-  });
-  const compactionEnabled = () =>
-    compactionPreview.select({ enabled: () => true, disabled: () => false });
-  // Supervision wakes the person's coordinator, so it also needs that preview.
-  const coordinatorEnabled = () =>
-    context.coordinatorSessionPreview?.select({
+  // Supervision wakes the person's coordinator, so the default-off
+  // `coordinatorChat` setting governs both; each Task still opts in.
+  const supervisionEnabled = () =>
+    context.coordinatorChatSetting?.select({
       enabled: () => true,
       disabled: () => false,
     }) === true;
-  const supervisionEnabled = () =>
-    coordinatorEnabled() &&
-    supervisionPreview.select({ enabled: () => true, disabled: () => false });
   let closed = false,
     driving = false;
   const taskSource = async (sessionId: string) => {
@@ -273,9 +254,7 @@ export function composeContextEfficiencyRuntime(
     return { task: current, brief: read.brief, revision };
   };
   if (options.keepAnswersInBrief) {
-    const enabled = options.keepAnswersInBrief;
     service.bindTaskHandoffBriefReader(async (sessionId) => {
-      if (!enabled()) return undefined;
       const state = await taskState(sessionId);
       if (!state)
         throw new Error(
@@ -499,14 +478,15 @@ export function composeContextEfficiencyRuntime(
   const compactions = new ContextCompactionService({
     store: events.contextCompactionStore(),
     now: Date.now,
-    enabled: compactionEnabled,
+    // Graduated from the `context-compaction` preview on 2026-12-21. A
+    // person starts a summary or opts a conversation in to auto-compaction.
+    enabled: () => true,
     observe,
     isPolicyCurrent: async (observed, actor) => {
       const current = service.currentConversationSessionId(
         observed.conversationId,
       );
       if (
-        !compactionEnabled() ||
         current !== observed.sessionId ||
         !service.canUserMutateSession(current, actor, undefined)
       )
@@ -842,8 +822,6 @@ export function composeContextEfficiencyRuntime(
     c: Context,
     kind: 'read' | 'policy' | 'compact',
   ) => {
-    if (!compactionEnabled())
-      return c.json(disabled('context-compaction'), 404);
     const person = options.person(c),
       conversationId = c.req.param('conversationId');
     if (
@@ -969,7 +947,6 @@ export function composeContextEfficiencyRuntime(
       return guardProjectResponse(
         c.json({ success: true, data }),
         async () =>
-          compactionEnabled() &&
           options.currentRequest(c.req.raw) &&
           options.person(c)?.userId === person.userId &&
           person.mayRead(conversationId) &&
@@ -992,12 +969,14 @@ export function composeContextEfficiencyRuntime(
     '/api/orchestration/conversations/:conversationId/context-cache',
     async (c) => {
       const promptPolicy = context.stationAgentPromptPolicy;
+      // A composition without a Station Agent prompt policy (the inspector
+      // graduated from the `context-cache-inspector` preview on 2026-12-21).
       const refused = () =>
         c.json(
-          new FeaturePreviewDisabledError(
-            'context-cache-inspector',
-            'Context and cache inspector',
-          ).refusal,
+          {
+            success: false,
+            error: 'The context inspector is not available here.',
+          },
           404,
         );
       if (!promptPolicy?.inspect()) return refused();
@@ -1024,10 +1003,7 @@ export function composeContextEfficiencyRuntime(
       const measured =
         turnId &&
         generationObservations.get(events)?.get(`${sessionId}\0${turnId}`);
-      const summaryEnabled = compactionEnabled();
-      const summary = summaryEnabled
-        ? compactions.policy(conversationId)
-        : undefined;
+      const summary = compactions.policy(conversationId);
       const data: ConversationContextCacheView = {
         sessionId,
         compaction: {
@@ -1035,15 +1011,11 @@ export function composeContextEfficiencyRuntime(
             promptPolicy.foldTools() &&
             context.getLiveAppConfig().runtime !== 'strands'
               ? 'tool-folding'
-              : summaryEnabled
-                ? 'summary'
-                : 'full-history',
-          ...(summaryEnabled && {
-            summary: {
-              autoEnabled: summary?.autoEnabled ?? false,
-              threshold: summary?.threshold ?? 90,
-            },
-          }),
+              : 'summary',
+          summary: {
+            autoEnabled: summary?.autoEnabled ?? false,
+            threshold: summary?.threshold ?? 90,
+          },
         },
       };
       if (
@@ -1109,10 +1081,15 @@ export function composeContextEfficiencyRuntime(
     })
     .strict();
   const supervisionRoute = async (c: Context, write: boolean) => {
-    if (!coordinatorEnabled())
-      return c.json(disabled('coordinator-session'), 404);
     if (!supervisionEnabled())
-      return c.json(disabled('project-supervision'), 404);
+      return c.json(
+        settingDisabledRefusal('coordinatorChat', 'Coordinator chat', {
+          section: 'Agent runs',
+          view: 'agent-runs',
+          highlight: 'coordinator-chat',
+        }),
+        404,
+      );
     const person = options.person(c),
       taskId = c.req.param('taskId'),
       task = taskId ? context.taskGraphService.readTaskView(taskId) : undefined;
@@ -1190,36 +1167,73 @@ export function composeContextEfficiencyRuntime(
   };
   context.app.get(supervisionPath, (c) => supervisionRoute(c, false));
   context.app.put(supervisionPath, (c) => supervisionRoute(c, true));
+  // Context compaction graduated on 2026-12-21. Its preview being off kept
+  // every saved auto-compaction policy from running, so a home without a
+  // saved "on" turns each one off once before any runs: graduating never
+  // starts summaries, which spend model credits, that the preview held
+  // back. Until that settles (a failure retries at the next pass) no
+  // automatic compaction is requested.
+  let autoCompactionSettled = false;
+  const settleAutoCompaction = async () => {
+    if (autoCompactionSettled) return true;
+    try {
+      await settleRetiredPreviewChoice(
+        context.configLoader.getProjectHomeDir(),
+        'context-compaction',
+        'graduated',
+        async (saved) => {
+          if (saved === true) return;
+          const store = events.contextCompactionStore();
+          for (const policy of store.policies())
+            if (policy.autoEnabled)
+              store.updatePolicy(
+                {
+                  ...policy,
+                  autoEnabled: false,
+                  revision: policy.revision + 1,
+                },
+                policy.revision,
+              );
+        },
+      );
+      autoCompactionSettled = true;
+    } catch (error) {
+      context.logger.warn(
+        'Automatic compaction waits: the retired preview choice could not be settled.',
+        { error },
+      );
+    }
+    return autoCompactionSettled;
+  };
   const reconcile = async () => {
     if (closed || driving) return;
     driving = true;
     try {
       await options.questionWake()?.reconcile();
       if (supervisionEnabled()) await supervision.reconcile();
-      if (compactionEnabled()) {
-        await compactions.reconcile();
-        for (const saved of events.contextCompactionStore().policies()) {
-          if (!saved.autoEnabled) continue;
-          const observed = await observe(saved.conversationId, saved.actorId);
-          if (!observed?.atRest || !observed.usage) continue;
-          if (
-            observed.contextKind !== 'task-state' &&
-            !context.getLiveAppConfig().structureModel
-          )
-            continue;
-          await compactions.request({
-            conversationId: saved.conversationId,
-            expectedSessionId: observed.sessionId,
-            actorId: saved.actorId,
-            mode: 'auto',
-            operationId: hash([
-              saved.conversationId,
-              observed.sessionId,
-              observed.sourceRevision,
-              saved.revision,
-            ]).slice(0, 64),
-          });
-        }
+      await compactions.reconcile();
+      const autoReady = await settleAutoCompaction();
+      for (const saved of events.contextCompactionStore().policies()) {
+        if (!autoReady || !saved.autoEnabled) continue;
+        const observed = await observe(saved.conversationId, saved.actorId);
+        if (!observed?.atRest || !observed.usage) continue;
+        if (
+          observed.contextKind !== 'task-state' &&
+          !context.getLiveAppConfig().structureModel
+        )
+          continue;
+        await compactions.request({
+          conversationId: saved.conversationId,
+          expectedSessionId: observed.sessionId,
+          actorId: saved.actorId,
+          mode: 'auto',
+          operationId: hash([
+            saved.conversationId,
+            observed.sessionId,
+            observed.sourceRevision,
+            saved.revision,
+          ]).slice(0, 64),
+        });
       }
     } catch {
       context.logger.warn('Context efficiency reconciliation remains pending');

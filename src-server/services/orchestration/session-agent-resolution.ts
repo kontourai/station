@@ -126,8 +126,8 @@ interface SessionAgentResolverOptions {
   isCoordinatorSession?: (threadId: string) => boolean;
   coordinatorGenerationForSession?: (threadId: string) => number;
   /**
-   * #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted` (the
-   * `codex-tool-families` preview and a qualified Codex version). Asked only
+   * #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted` (a qualified Codex
+   * version). Asked only
    * for a new Codex Session on the header-token path; when it answers true
    * the adapter mints that Session's credential at the family index, and the
    * instructions carry the family-loading line. Claude and ACP engines never
@@ -137,7 +137,7 @@ interface SessionAgentResolverOptions {
     threadId: string,
     eligible?: boolean,
   ) => Promise<boolean>;
-  /** The `codex-bound-browser-device-tools` preview (Codex browser/device tools). */
+  /** The `codexBoundTools` setting (Codex browser and device tools). */
   codexBoundToolsEnabled?: () => boolean;
   /**
    * #6067: the Station-wide switch for the default orchestration tools (the

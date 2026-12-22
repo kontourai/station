@@ -53,8 +53,8 @@
  * operation, cancels the old target's backoff, and arms what still waits for
  * the new one. A wake already being placed cannot be withdrawn.
  *
- * Everything here waits on the `coordinator-session` Feature Preview, read at
- * each branch. While it is off nothing is recorded, waiting items are dropped
+ * Everything here waits on the default-off `coordinatorChat` setting, read
+ * at each branch. While it is off nothing is recorded, waiting items are dropped
  * at their next flush, and a queued wake is refused at placement
  * (`coordinator_preview_disabled`). Designations are kept.
  */
@@ -784,7 +784,7 @@ function coordinatorWakeMessage(
 
 export interface CoordinatorWakePorts {
   readonly store: CoordinatorStore;
-  /** The `coordinator-session` preview, read at each branch. */
+  /** The `coordinatorChat` setting, read at each branch. */
   enabled(): boolean;
   /** Whether the person may read the Session (the same rule as its readers). */
   mayRead(userId: string, sessionId: string): boolean;

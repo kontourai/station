@@ -253,7 +253,14 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  booleanSettingSwitch,
+  keepRetiredPreviewSetting,
+  liftRetiredPreviewChoices,
+  settleRetiredFailoverChoice,
+  settleRetiredLanListenerChoice,
+  settleRetiredPreviewChoice,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -1158,16 +1165,13 @@ export class StationRuntime {
   };
   private codexAdapter = new CodexAdapter({
     promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
-    toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
+    // Codex tool families graduated on 2026-12-21; the adapter still checks
+    // the installed Codex version and the header-token path.
+    toolFamiliesEnabled: () => true,
     resolveBoundToolPolicy: (input) =>
       this.resolveExternalPreToolPolicy(input, 'authentic'),
-    boundToolsEpoch: () =>
-      this.featurePreviews.generation('codex-bound-browser-device-tools'),
-    boundToolsEnabled: () =>
-      this.codexBoundToolsPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false,
+    boundToolsEpoch: () => this.codexBoundToolsEpoch(),
+    boundToolsEnabled: () => this.codexBoundToolsEnabled(),
     createBoundTools: (input) =>
       createCodexBoundToolServer({
         ...input,
@@ -1366,11 +1370,8 @@ export class StationRuntime {
     },
   });
   // GitHub Copilot through the Copilot SDK (docs/decisions/copilot-sdk-engine.md).
-  // Built here, before the preview registry exists, so it reads the
-  // `copilot-sdk-engine` preview through a lazy selector: until the bind in
-  // the constructor runs, and on a hosted runtime where it never binds,
-  // every selection takes the disabled branch.
-  private copilotSdkPreview: FeaturePreviewSelector | undefined;
+  // It runs the operator's own Copilot CLI and sign-in, so a hosted
+  // multi-tenant runtime never offers it.
   private copilotSdkAdapter = new CopilotSdkAdapter({
     ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
@@ -1378,12 +1379,9 @@ export class StationRuntime {
         'copilot-sdk'
       ]?.config?.binaryPath,
     }),
-    preview: {
-      select: (branches) =>
-        this.copilotSdkPreview
-          ? this.copilotSdkPreview.select(branches)
-          : branches.disabled(),
-    },
+    available: () =>
+      !isHostedTenantExecutionRequired() &&
+      !loadHostedTenantRegistryFromEnvironment(),
     logger: {
       warn: (msg: string, context?: unknown) =>
         (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(
@@ -1490,12 +1488,26 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
-  private pluginGatewayPreview?: FeaturePreviewSelector;
+  /** Set only on a personal Station without Station accounts. */
+  private servesPluginToolGateway = false;
+  private pluginGatewaySeen = { value: false, epoch: 0 };
+  /** The `pluginToolGateway` setting (was a Feature Preview), read now. */
   private readonly pluginGatewayEnabled = () =>
-    this.pluginGatewayPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+    this.servesPluginToolGateway &&
+    booleanSettingSwitch(this.configLoader, 'pluginToolGateway').enabled();
+  /**
+   * Advances whenever a read finds the setting changed, so a gateway
+   * resolved before a change is retired even if the setting is back on.
+   */
+  private pluginGatewayEpoch(): number {
+    const value = this.pluginGatewayEnabled();
+    if (value !== this.pluginGatewaySeen.value)
+      this.pluginGatewaySeen = {
+        value,
+        epoch: this.pluginGatewaySeen.epoch + 1,
+      };
+    return this.pluginGatewaySeen.epoch;
+  }
   private readonly pluginGatewaySource = async (slug: string, id: string) => {
     if (
       !this.pluginGatewayEnabled() ||
@@ -1509,7 +1521,7 @@ export class StationRuntime {
       );
     const owner = marker();
     if (!owner?.generation) return undefined;
-    const preview = this.featurePreviews.generation('plugin-tool-gateway');
+    const preview = this.pluginGatewayEpoch();
     const origin = (await this.configLoader.listIntegrations()).find(
       (t) => t.id === id,
     )?.origin;
@@ -1527,7 +1539,7 @@ export class StationRuntime {
       !contributed ||
       definition.id !== id ||
       marker()?.generation !== owner.generation ||
-      this.featurePreviews.generation('plugin-tool-gateway') !== preview ||
+      this.pluginGatewayEpoch() !== preview ||
       !this.pluginGatewayEnabled()
     )
       return undefined;
@@ -1550,11 +1562,9 @@ export class StationRuntime {
           threadId: input.threadId,
         }),
     });
-  private localV1GatewayPreview?: FeaturePreviewSelector;
-  private lspCodeIntelligence?: {
-    preview: FeaturePreviewSelector;
-    pool: LspPoolService;
-  };
+  /** The `localV1Gateway` setting; never set on a hosted runtime. */
+  private localV1GatewayEnabled?: () => boolean;
+  private lspCodeIntelligence?: { pool: LspPoolService };
   private readonly stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
   >[0];
@@ -1564,14 +1574,10 @@ export class StationRuntime {
   private reviewedTariffConfiguration:
     | ReviewedTariffConfigurationService
     | undefined;
-  private reviewedTariffsPreview: FeaturePreviewSelector | undefined;
-  private readonly reviewedTariffsEnabled = () =>
-    this.reviewedTariffsPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) ?? false;
+  /** Personal Stations serve reviewed tariff sources; hosted ones do not. */
+  private reviewedTariffsServed = false;
   private readonly getReviewedTariffConfiguration = () => {
-    if (!this.reviewedTariffsEnabled()) return undefined;
+    if (!this.reviewedTariffsServed) return undefined;
     try {
       return (this.reviewedTariffConfiguration ??=
         new ReviewedTariffConfigurationService(
@@ -1582,42 +1588,51 @@ export class StationRuntime {
     }
   };
   /** Bound during composition, then selected at the fleet-routing branch. */
-  private fleetConsumerProbesPreview!: FeaturePreviewSelector;
-  private providerFailoverPreview?: FeaturePreviewSelector;
-  private readonly providerFailoverEnabled = () =>
-    this.providerFailoverPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  /** Personal Stations serve provider failover; hosted ones do not. */
+  private servesProviderFailover = false;
+  private readonly providerFailoverEnabled = () => this.servesProviderFailover;
   /** Chat images from the host (`AppConfig.chatHostImages`), graduated. */
   private chatHostImages!: ChatHostImagesSetting;
-  private memberPasskeysPreview!: FeaturePreviewSelector;
-  /** #4305: gates the Settings control, not deployment configuration. */
-  private accountSharingSettingPreview!: FeaturePreviewSelector;
-  /** #6048: absent in a hosted runtime, which never binds it. */
-  private hostReachabilityPreview?: FeaturePreviewSelector;
-  private codexBoundToolsPreview?: FeaturePreviewSelector;
-  private codexToolFamiliesPreview?: FeaturePreviewSelector;
-  /** The `codex-tool-families` preview's current choice. */
-  private codexToolFamiliesEnabled(): boolean {
+  /** #4303: the `memberPasskeys` setting, read on every passkey request. */
+  private readonly memberPasskeysEnabled = () =>
+    booleanSettingSwitch(this.configLoader, 'memberPasskeys').enabled();
+  /** #6048: the Wi-Fi listener may open here; false in a hosted runtime. */
+  private personalLanListeners = false;
+  /** #6048: Connect a device's reachability fix; false in a hosted runtime. */
+  private hostReachability = false;
+  /** Never set on a hosted runtime, which offers no bound channel. */
+  private servesCodexBoundTools = false;
+  /** The `codexBoundTools` setting (was a Feature Preview), read now. */
+  private codexBoundToolsEnabled(): boolean {
     return (
-      this.codexToolFamiliesPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) ?? false
+      this.servesCodexBoundTools &&
+      booleanSettingSwitch(this.configLoader, 'codexBoundTools').enabled()
     );
   }
-  private coordinatorSessionPreview?: FeaturePreviewSelector;
-  /** #6067: default orchestration tools; never bound on a hosted Station. */
-  private stationDefaultToolsPreview?: FeaturePreviewSelector;
-  /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
+  /**
+   * The setting's switch generation: it advances with every change Station
+   * observes, at a read or a Settings save, so a binding made before a change
+   * is retired even if the setting is back on.
+   */
+  private codexBoundToolsEpoch(): number {
+    return booleanSettingSwitch(
+      this.configLoader,
+      'codexBoundTools',
+    ).generation();
+  }
+  private coordinatorChatSetting?: FeaturePreviewSelector;
+  /**
+   * #6067: the Station tools in chats setting, read at each start; never
+   * composed on a hosted Station.
+   */
+  private stationDefaultToolsEnabled?: () => boolean;
+  /** #5062/#5065/#5068: Project memory, models and usage. */
   /**
    * Composed with the services; absent until then, so every reader below
    * (initialization deps, routes, dispatch) treats it as optional, like the
    * other runtime collaborators a failed startup may never have built.
    */
   private projectCoordination?: ProjectCoordinationRuntime;
-  private openCodeNativeEnginePreview?: FeaturePreviewSelector;
   private sshEnvironmentService: SshEnvironmentService;
   private timers: NodeJS.Timeout[] = [];
   private analyticsMaintenance?: (
@@ -2296,18 +2311,23 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
-      this.featurePreviews.bind({
-        id: 'usage-status-capsule',
-        label: 'Usage status in the header',
-        description:
-          'See reported subscription limits and reset times from the header. Station refreshes the readings while the app is open.',
-      });
-      this.featurePreviews.bind({
-        id: 'settings-overview',
-        label: 'Settings overview',
-        description:
-          'Open Settings to an overview of your account, this device, and the Stations you can reach.',
-      });
+      // Database storage report graduated on 2026-12-21; its daily sampler
+      // became the default-off `storageSizeSamples` setting. December
+      // clients show the Diagnostics report only while this entry reads as
+      // on, and Settings shows the sampler setting only beside it. Hosted
+      // Stations offer no storage report.
+      if (!isHostedTenantExecutionRequired())
+        this.featurePreviews.keepGraduated({
+          id: 'storage-report',
+          label: 'Database storage report',
+          description:
+            'Now part of Settings → Diagnostics. Daily size samples are a setting in Host options. This switch can no longer be changed.',
+          enabled: () => true,
+        });
+      // #6048: the Wi-Fi listener stays closed until a personal Station has
+      // settled the retired `lan-listener` preview's choice; a hosted
+      // runtime never releases it.
+      lanListenersFor(this.configLoader).hold();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
@@ -2316,52 +2336,55 @@ export class StationRuntime {
           !this.localAccountConfiguration &&
           !this.authenticationConfiguration
         ) {
-          this.pluginGatewayPreview = this.featurePreviews.bind({
-            id: 'plugin-tool-gateway',
-            label: 'Plugin tools for external engines',
-            description:
-              'Let external engines call installed plugin tools approved for unattended use through Station. Calls can run plugin code or contact outside services.',
-          });
+          this.servesPluginToolGateway = true;
+          keepRetiredPreviewSetting(
+            this.featurePreviews,
+            {
+              id: 'plugin-tool-gateway',
+              label: 'Plugin tools for external engines',
+              settingsPlace: 'Agent runs',
+            },
+            this.pluginGatewayEnabled,
+          );
         }
-        this.localV1GatewayPreview = this.featurePreviews.bind({
-          id: 'local-v1-gateway',
-          label: 'Local API gateway',
-          description:
-            'Serve configured model routes to scoped clients on this host. Requests can spend provider credits.',
-        });
+        this.localV1GatewayEnabled = () =>
+          booleanSettingSwitch(this.configLoader, 'localV1Gateway').enabled();
+        keepRetiredPreviewSetting(
+          this.featurePreviews,
+          {
+            id: 'local-v1-gateway',
+            label: 'Local API gateway',
+            settingsPlace: 'Advanced → Host options',
+          },
+          this.localV1GatewayEnabled,
+        );
         this.lspCodeIntelligence = {
-          preview: this.featurePreviews.bind({
-            id: 'lsp-code-intelligence',
-            label: 'LSP code intelligence',
-            description:
-              'Give native Project turns read-only code navigation using operator-configured language servers. Servers use host CPU and memory.',
-          }),
           pool: new LspPoolService(process.env.STATION_LSP_SERVERS),
         };
-        const inspector = this.featurePreviews.bind({
-          id: 'context-cache-inspector',
-          label: 'Context and cache inspector',
-          description:
-            'See recent Station Agent context estimates and provider cache measurements.',
-        });
-        const toolFolding = this.featurePreviews.bind({
-          id: 'context-tool-folding',
-          label: 'Tool folding',
-          description:
-            'Shorten completed tool work in future Station Agent prompts without a model call.',
-        });
+        // The context inspector and tool folding graduated from the
+        // `context-cache-inspector` and `context-tool-folding` previews on
+        // 2026-12-21: Station Agent turns record their prompt measurements and
+        // fold completed tool work in later prompts.
         this.stationAgentPromptPolicy = {
-          inspect: () =>
-            inspector.select({ enabled: () => true, disabled: () => false }),
-          foldTools: () =>
-            toolFolding.select({ enabled: () => true, disabled: () => false }),
+          inspect: () => true,
+          foldTools: () => true,
         };
-        const publicationPreview = this.featurePreviews.bind({
-          id: 'dynamic-route-publications',
-          label: 'Dynamic HTTPS routes',
-          description:
-            'Discover private Tailscale app and approval addresses live, configure an approval address without restarting, and include the app address in Nearby Stations discovery.',
-        });
+        // The `dynamicRoutePublications` setting (was the
+        // `dynamic-route-publications` preview), read at every resolution.
+        const dynamicRoutes = () =>
+          booleanSettingSwitch(
+            this.configLoader,
+            'dynamicRoutePublications',
+          ).enabled();
+        keepRetiredPreviewSetting(
+          this.featurePreviews,
+          {
+            id: 'dynamic-route-publications',
+            label: 'Dynamic HTTPS routes',
+            settingsPlace: 'Advanced → Host options',
+          },
+          dynamicRoutes,
+        );
         const uiPort = Number(process.env.STATION_UI_PORT);
         this.routePublications = new RoutePublications({
           appPorts: [
@@ -2373,10 +2396,7 @@ export class StationRuntime {
               ? this.port + 3
               : Number(process.env.STATION_CONSENT_PORT),
           enabled: () =>
-            publicationPreview.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) &&
+            dynamicRoutes() &&
             lanDiscoveryFor(this.configLoader).managedPolicyRefusal() ===
               undefined,
           configuredOrigin: async () =>
@@ -2389,118 +2409,43 @@ export class StationRuntime {
         );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
-        this.hostReachabilityPreview = this.featurePreviews.bind({
-          id: 'host-reachability',
-          label: 'Reachable from Connect a device',
-          description:
-            'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
-        });
-        // #6048: the listener reads this at every check (every 5 s), so
-        // turning the preview off closes the Wi-Fi listeners within one.
-        const lanListenerPreview = this.featurePreviews.bind({
-          id: 'lan-listener',
-          label: 'Wi-Fi connections',
-          description:
-            'Let a Station that accepts only local connections, such as the desktop app, also accept unencrypted connections from devices on the same Wi-Fi once its operator turns that on.',
-        });
-        lanListenersFor(this.configLoader).setPreview(() =>
-          lanListenerPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
-        );
-        // #6019: the listener reads this at every check (every 5 s) and on
-        // every request, so turning the preview off closes it within one.
-        const pinnedLocalHostPreview = this.featurePreviews.bind({
-          id: 'pinned-local-host',
-          label: 'Private connection for the Station app',
-          description:
-            'Let the Station app and CLI on this computer connect over an encrypted local listener that proves it is this Station, and sign in by proving access to your Station home.',
-        });
-        const pinnedHostListener = pinnedHostListenerFor(this.configLoader);
-        pinnedHostListener.bindLog((message, detail) =>
-          this.logger.warn(message, detail),
-        );
-        pinnedHostListener.setPreview(() =>
-          pinnedLocalHostPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
-        );
-        this.reviewedTariffsPreview = this.featurePreviews.bind({
-          id: 'reviewed-usage-tariffs',
-          label: 'Reviewed tariff sources',
-          description:
-            'Review exact published price observations separately from engine costs and account billing.',
-        });
+        this.hostReachability = true;
+        this.personalLanListeners = true;
+        this.composePinnedLocalHost();
+        this.reviewedTariffsServed = true;
       }
-      this.bindFleetConsumerProbesPreview();
+      this.composeFleetConsumerProbesSetting();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
-        this.providerFailoverPreview = this.featurePreviews.bind({
-          id: 'provider-failover',
-          label: 'Provider failover',
-          description:
-            'Try another Model Connection after an explicit availability refusal. The next connection receives the request and may incur charges.',
-        });
+        this.servesProviderFailover = true;
       }
       this.composeChatHostImagesSetting();
-      this.bindMemberPasskeysPreview();
-      this.bindAccountSharingSettingPreview();
-      this.bindCoordinatorSessionPreview();
+      this.composeMemberPasskeysSetting();
+      this.composeCoordinatorChatSetting();
       // #6067: not offered on a hosted Station, where no session is given
-      // the default tools; an unbound selector reads as off everywhere.
+      // the default tools; an absent reader reads as off everywhere.
+      if (
+        !isHostedTenantExecutionRequired() &&
+        !loadHostedTenantRegistryFromEnvironment()
+      )
+        this.composeStationDefaultToolsSetting();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
-        this.stationDefaultToolsPreview = this.featurePreviews.bind({
-          id: 'station-default-tools',
-          label: 'Station tools in chats',
-          // #6067 DEFAULT SWITCH. Off until the security review's blockers
-          // (docs/decisions/html-replies.md, "Review findings and the
-          // default") are closed and re-reviewed. Turning the default on is
-          // this one line: `defaultEnabled: true`.
-          defaultEnabled: false,
-          description:
-            'Give each new chat you start a small set of Station tools, on any Agent and engine: find, read, fork and settle chats, and delegate work to another Agent. Each acts with your access.',
-        });
+        this.servesCodexBoundTools = true;
+        keepRetiredPreviewSetting(
+          this.featurePreviews,
+          {
+            id: 'codex-bound-browser-device-tools',
+            label: 'Codex browser and device tools',
+            settingsPlace: 'Agent runs',
+          },
+          () => this.codexBoundToolsEnabled(),
+        );
       }
-      this.openCodeNativeEnginePreview = this.featurePreviews.bind({
-        id: 'opencode-native-engine',
-        label: 'OpenCode native engine',
-        description:
-          'Run new OpenCode chats as their own engine: OpenCode 2 over its own local server where Station verified its API, otherwise over ACP as today. Existing chats keep their engine.',
-      });
-      if (
-        !isHostedTenantExecutionRequired() &&
-        !loadHostedTenantRegistryFromEnvironment()
-      ) {
-        this.codexBoundToolsPreview = this.featurePreviews.bind({
-          id: 'codex-bound-browser-device-tools',
-          label: 'Codex browser and device tools',
-          description:
-            'Let Codex Sessions use authorized browser and device tools through a bound channel. New Sessions also get Station Control there instead of a header token, adding about 110 KB of tool definitions to each thread.',
-        });
-        // Runs the operator's own Copilot CLI and sign-in, so a hosted
-        // multi-tenant runtime never offers it.
-        this.copilotSdkPreview = this.featurePreviews.bind({
-          id: 'copilot-sdk-engine',
-          label: 'GitHub Copilot through the Copilot SDK',
-          description:
-            'Add a GitHub Copilot engine that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, rewind and subagent reporting. Each message spends your Copilot requests.',
-        });
-      }
-      // #2376 slice 3. A new id, not the withdrawn progressive-tools one, so
-      // a host that saved that choice is not opted in by an upgrade.
-      this.codexToolFamiliesPreview = this.featurePreviews.bind({
-        id: 'codex-tool-families',
-        label: 'Codex tool families',
-        description:
-          'Start new Codex Sessions that use Station Control over its header token with a short index of tool families instead of every tool; the agent loads a family when it needs one. Needs Codex 0.167.0 or later, and stays off for the Codex browser and device tools channel. A change applies to new and resumed Sessions; a running Session keeps what it started with.',
-      });
       // Journal consumers wire after the quarantine notice: the runtime must
       // report a recorded corruption before anything asks the store for more
       // than its publisher.
@@ -2533,12 +2478,6 @@ export class StationRuntime {
         journal:
           this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
         recovery: this.pluginBrowserRecovery,
-        preview: this.featurePreviews.bind({
-          id: 'plugin-operational-contributions',
-          label: 'Plugin operational contributions',
-          description:
-            'Discover consented Automation triggers and Orbit agent templates, and enable consented Chat-App transports supplied by this host.',
-        }),
       });
       this.chatApps = this.pluginOperationalContributions.createChatAppCore(
         options.chatChannelAdapters,
@@ -4558,6 +4497,53 @@ export class StationRuntime {
     });
   }
 
+  /**
+   * The `durableStationAgent` setting (was the `durable-station-agent`
+   * preview), read at every turn start and recovery. Its catalog entry
+   * follows the setting for clients that read it.
+   */
+  private durableStationAgentEnabled(): () => boolean {
+    const enabled = () =>
+      booleanSettingSwitch(this.configLoader, 'durableStationAgent').enabled();
+    keepRetiredPreviewSetting(
+      this.featurePreviews,
+      {
+        id: 'durable-station-agent',
+        label: 'Crash-durable Station Agent',
+        settingsPlace: 'Agent runs',
+      },
+      enabled,
+    );
+    return enabled;
+  }
+
+  /**
+   * Wi-Fi connections graduated into `lanListenerEnabled` on 2026-12-21.
+   * The retired `lan-listener` preview kept the listener closed while it was
+   * off, so a home without a saved "on" turns the setting off once before
+   * the listener may open. A failure keeps the listener closed until the
+   * next start retries.
+   */
+  private async releaseLanListenersAfterRetiredPreview(): Promise<void> {
+    if (!this.personalLanListeners) return;
+    const listeners = lanListenersFor(this.configLoader);
+    try {
+      await settleRetiredLanListenerChoice(
+        this.configLoader.getProjectHomeDir(),
+        this.configLoader,
+      );
+      // Initialization configured the listener from the config it loaded
+      // before the step above; apply the settled one before opening.
+      await listeners.configure(await this.configLoader.loadAppConfig());
+      listeners.release();
+    } catch (error) {
+      this.logger.warn(
+        'Wi-Fi connections stay closed: the retired preview choice could not be settled.',
+        { error },
+      );
+    }
+  }
+
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
     void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
@@ -4573,14 +4559,7 @@ export class StationRuntime {
         continue;
       // HTTP is already listening: a saved withdrawal must survive late construction.
       const telemetry = new UsageTelemetryService({
-        installationPreview: isHostedTenantExecutionRequired()
-          ? undefined
-          : this.featurePreviews.bind({
-              id: 'installation-analytics',
-              label: 'Installation analytics',
-              description:
-                'Offer optional linked usage reports in Privacy & sharing. Sharing requires a separate choice.',
-            }),
+        installationAnalytics: !isHostedTenantExecutionRequired(),
         pluginTelemetry: this.registryTrustPolicyAuthority
           ? {
               homeDir: this.configLoader.getProjectHomeDir(),
@@ -4646,6 +4625,24 @@ export class StationRuntime {
       this.usageTelemetry = telemetry;
       // Assignment precedes this await so subsequent PUTs reach the live owner.
       await telemetry.loadDisclosureReceipt();
+      // Installation analytics graduated on 2026-12-21. Its preview being
+      // off paused an enrollment's reports; a saved off choice now stops
+      // that enrollment once, so graduating never resumes sharing.
+      const installations = telemetry.installationAnalytics;
+      if (installations)
+        await settleRetiredPreviewChoice(
+          this.configLoader.getProjectHomeDir(),
+          'installation-analytics',
+          'graduated',
+          async (saved) => {
+            if (saved === false) await installations.stopSharing();
+          },
+        ).catch((error: unknown) => {
+          this.logger.warn(
+            'Could not settle the installation analytics preview choice.',
+            { error },
+          );
+        });
       this.orchestrationService.setUsageTelemetry(telemetry);
       this.eventBus.subscribe((frame) => {
         if (
@@ -5013,7 +5010,7 @@ export class StationRuntime {
       },
       this.projectMembership.service,
       resolveStationBrowserOrigins({ port: this.port, host: this.host }),
-      { memberPasskeys: this.memberPasskeysPreview },
+      { memberPasskeys: this.memberPasskeysEnabled },
     );
     this.deploymentAuthentication = this.localAccounts;
     // #3586: account-tied personal access tokens are checked against
@@ -5098,18 +5095,6 @@ export class StationRuntime {
           stationId: identity.environmentId,
           homeDirectory: this.configLoader.getProjectHomeDir(),
         },
-      );
-    }
-    // Chat images from the host graduated while on by default: carry a saved
-    // off choice into the setting before anything reads it for Settings. A
-    // failed write keeps the choice anyway (the setting reads the saved
-    // choice while its key is absent) and is tried again next start.
-    try {
-      await this.chatHostImages.migrateSavedPreviewChoice();
-    } catch (error) {
-      this.logger?.warn?.(
-        'Chat images from the host: the saved choice was not written to Settings',
-        { error },
       );
     }
     if (nativeProofEnabled && !this.nativeDeviceProofPilot) {
@@ -5329,11 +5314,7 @@ export class StationRuntime {
               : undefined,
           pluginGatewaySource: this.pluginGatewaySource,
           resolvePluginGateways: this.resolvePluginGateways,
-          codexBoundToolsEnabled: () =>
-            this.codexBoundToolsPreview?.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) ?? false,
+          codexBoundToolsEnabled: () => this.codexBoundToolsEnabled(),
           // The adapter's own admission question, so the families line in
           // the instructions and the credential's listing agree.
           codexToolFamiliesAdmitted: (threadId, eligible) =>
@@ -5363,11 +5344,11 @@ export class StationRuntime {
           hostImagesEnabled: () => this.chatHostImages.enabled(),
           promptSuggestionsEnabled: () =>
             this.promptSuggestions?.enabled() ?? false,
-          coordinatorSessionPreview: this.coordinatorSessionPreview,
-          stationDefaultToolsPreview: this.stationDefaultToolsPreview,
+          coordinatorChatSetting: this.coordinatorChatSetting,
+          stationDefaultToolsEnabled: this.stationDefaultToolsEnabled,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
-            if (this.projectCoordination?.enabled() !== true) return undefined;
+            if (!this.projectCoordination) return undefined;
             try {
               return this.storageAdapter.getProject(projectSlug)
                 .coordinatorEffort;
@@ -5375,13 +5356,7 @@ export class StationRuntime {
               return undefined;
             }
           },
-          openCodeNativeEnginePreview: this.openCodeNativeEnginePreview,
-          durableAgentPreview: this.featurePreviews.bind({
-            id: 'durable-station-agent',
-            label: 'Crash-durable Station Agent',
-            description:
-              'Keep Station Agent text turns running after disconnect and resume recorded model and tool steps after restart. Stop still cancels.',
-          }),
+          durableAgentEnabled: this.durableStationAgentEnabled(),
           credentialProfileRecoveryAdapter:
             this.connectionService.createCredentialProfileRecoveryAdapter(
               credentialRecoveryRuntimeConnectionId,
@@ -5470,18 +5445,43 @@ export class StationRuntime {
               '../../domain/migration.js'
             );
             await runStartupMigrations(projectHomeDir);
-            // The Server log approvals in chat preview became the
-            // `chatServerLogApproval` setting. An unreadable preview file
-            // leaves the setting off.
-            await liftChatServerLogApprovalChoice(
+            // Retired previews that became settings, and graduations that
+            // must keep a saved "off": one lift, once per home. An
+            // unreadable preview file leaves every setting at its default.
+            await liftRetiredPreviewChoices(
               projectHomeDir,
               this.configLoader,
-            ).catch((error: unknown) => {
-              this.logger.warn(
-                'Could not carry the server log approval preview choice into its setting.',
-                { error },
-              );
-            });
+              (previewId, error) =>
+                this.logger.warn(
+                  'Could not carry a retired preview choice into its setting.',
+                  { previewId, error },
+                ),
+              [
+                // Chat images from the host graduated while on by default:
+                // a saved off choice is written into its setting before
+                // Settings reads it, and the setting reads the saved choice
+                // until then.
+                {
+                  previewId: CHAT_HOST_IMAGES_PREVIEW_ID,
+                  run: () => this.chatHostImages.migrateSavedPreviewChoice(),
+                },
+                // Provider failover graduated on 2026-12-21. Its preview
+                // being off kept saved fallbacks unused, so they are cleared
+                // once.
+                ...(this.servesProviderFailover
+                  ? [
+                      {
+                        previewId: 'provider-failover',
+                        run: () =>
+                          settleRetiredFailoverChoice(
+                            projectHomeDir,
+                            this.configLoader,
+                          ),
+                      },
+                    ]
+                  : []),
+              ],
+            );
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -5722,10 +5722,9 @@ export class StationRuntime {
                     ),
                   ),
                 // #5068: the Project's Task model and effort, read at each
-                // dispatch, while the `project-coordination` preview is on.
+                // dispatch.
                 projectTaskDefaults: (projectSlug) => {
-                  if (this.projectCoordination?.enabled() !== true)
-                    return undefined;
+                  if (!this.projectCoordination) return undefined;
                   let project: ProjectConfig;
                   try {
                     project = this.storageAdapter.getProject(projectSlug);
@@ -5824,6 +5823,7 @@ export class StationRuntime {
     this.voltAgent = initialized.voltAgent;
     this.voiceWsAttached = initialized.voiceWsAttached;
     this.rebuildGlobalToolRegistry();
+    await this.releaseLanListenersAfterRetiredPreview();
 
     const pluginEventSubscriptions =
       await this.pluginOperationalEventSubscriptions.start();
@@ -5864,14 +5864,14 @@ export class StationRuntime {
       logger: this.logger,
       timers: this.timers,
       signal: this.nativeEngineAdoptionAbort.signal,
-      // The Copilot SDK engine is adopted only while its preview is on. It
-      // shares the `copilot` CLI with the ACP built-in `copilot`, a separate
+      // The Copilot SDK engine is adopted only where this Station offers it
+      // (never on a hosted Station). It shares the `copilot` CLI with the ACP built-in `copilot`, a separate
       // connection this never touches.
       previewCandidates: [
         {
           id: 'copilot-sdk',
           cli: 'copilot',
-          allowed: () => this.copilotSdkAdapter.previewEnabled(),
+          allowed: () => this.copilotSdkAdapter.available(),
         },
       ],
     }).catch((error: unknown) => {
@@ -6383,10 +6383,7 @@ export class StationRuntime {
       deploymentAuthentication: this.deploymentAuthentication,
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
-      accountSharingPreview: this.accountSharingSettingPreview,
-      ...(this.hostReachabilityPreview
-        ? { hostReachabilityPreview: this.hostReachabilityPreview }
-        : {}),
+      hostReachability: this.hostReachability,
       applicationSessions: this.applicationSessions,
       nativeRelayEnrollment: this.nativeRelayEnrollment,
       nativeSurfaceRegistry: this.nativeSurfaceRegistry,
@@ -6511,17 +6508,17 @@ export class StationRuntime {
       pluginBrowserRecovery: this.pluginBrowserRecovery,
       pluginOperationalContributions: this.pluginOperationalContributions,
       pluginGatewaySource: this.pluginGatewaySource,
-      localV1GatewayPreview: this.localV1GatewayPreview,
+      localV1GatewayEnabled: this.localV1GatewayEnabled,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
-      coordinatorSessionPreview: this.coordinatorSessionPreview,
-      stationDefaultToolsPreview: this.stationDefaultToolsPreview,
+      coordinatorChatSetting: this.coordinatorChatSetting,
+      stationDefaultToolsEnabled: this.stationDefaultToolsEnabled,
       projectCoordination: this.projectCoordination,
       projectWorkingConfiguration: this.projectWorkingConfiguration,
       learningReview: this.learningReview,
       getReviewedTariffConfiguration: this.getReviewedTariffConfiguration,
-      reviewedTariffsEnabled: this.reviewedTariffsEnabled,
+      reviewedTariffsServed: () => this.reviewedTariffsServed,
       mediaTools: localMedia.mediaTools,
       walkthroughImportDependencies: {
         resolver: localMedia.mediaTools,
@@ -6589,7 +6586,7 @@ export class StationRuntime {
         const existing = await loadProjectTools(slug, projectSlug);
         const lsp = this.lspCodeIntelligence;
         if (!lsp) return existing;
-        const scoped = loadLspTools(lsp.preview, lsp.pool);
+        const scoped = loadLspTools(lsp.pool);
         return scoped.length ? [...(existing ?? []), ...scoped] : existing;
       },
       memoryAdapters: this.memoryAdapters,
@@ -6935,59 +6932,70 @@ export class StationRuntime {
    * single candidate. It is held here, for the life of the runtime, so
    * `observe()` can actually answer.
    *
-   * `undefined` — no probing at all — unless the operator enables the
-   * runtime-consumed Feature Preview. Its consumer is bound during runtime
-   * composition so the UI can expose it before fleet routing first runs.
+   * `undefined` — no probing at all — unless the operator turns on the
+   * `fleetConsumerProbes` setting (was the `fleet-consumer-probes` preview),
+   * read at every routing decision.
    */
   private fleetProbes(): FleetProbeService | undefined {
-    return this.fleetConsumerProbesPreview.select({
-      enabled: () => {
-        this.fleetProbeService ??= new FleetProbeService({
-          logger: this.logger,
-        });
-        return this.fleetProbeService;
+    if (!this.fleetConsumerProbesEnabled()) return undefined;
+    this.fleetProbeService ??= new FleetProbeService({ logger: this.logger });
+    return this.fleetProbeService;
+  }
+
+  private fleetConsumerProbesEnabled(): boolean {
+    return booleanSettingSwitch(
+      this.configLoader,
+      'fleetConsumerProbes',
+    ).enabled();
+  }
+
+  /** The catalog entry clients read for the retired preview. */
+  private composeFleetConsumerProbesSetting(): void {
+    keepRetiredPreviewSetting(
+      this.featurePreviews,
+      {
+        id: 'fleet-consumer-probes',
+        label: 'Fleet consumer probes',
+        settingsPlace: 'Agent runs',
       },
-      disabled: () => undefined,
-    });
+      () => this.fleetConsumerProbesEnabled(),
+    );
   }
 
   /**
-   * The composition-time binding for the fleet routing consumer. Keeping the
-   * definition beside the selector it supplies means this preview exists only
-   * while this runtime consumer is built into Station.
-   */
-  private bindFleetConsumerProbesPreview(): void {
-    this.fleetConsumerProbesPreview = this.featurePreviews.bind({
-      id: 'fleet-consumer-probes',
-      label: 'Fleet consumer probes',
-      description:
-        'Probe a peer-contributed model before routing work to it. This can spend a completion on another Station.',
-    });
-  }
-
-  /**
-   * #3628: the person's coordinator chat. Bound here rather than with the
+   * #3628: the person's coordinator chat, behind the default-off
+   * `coordinatorChat` setting that replaced the `coordinator-session` and
+   * `project-supervision` previews. Composed here rather than with the
    * routes because the Session tool grant (the agent resolver and the Claude
    * adapter) is composed in this constructor. Hosted Stations have none.
    */
-  private bindCoordinatorSessionPreview(): void {
+  private composeCoordinatorChatSetting(): void {
     if (
       !servesCoordinatorSession({
         hosted: loadHostedTenantRegistryFromEnvironment() !== undefined,
       })
     )
       return;
-    this.coordinatorSessionPreview = this.featurePreviews.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description:
-        'Make one chat your personal agent, woken when work you can read needs you, fails or finishes. Each wake is a model call; on an engine with Station tools it acts with your permissions.',
-    });
+    const setting = booleanSettingSwitch(this.configLoader, 'coordinatorChat');
+    this.coordinatorChatSetting = setting;
+    // Clients show Coordinator chat and Task supervision only while these
+    // entries read as on; both follow the one setting.
+    for (const [id, label] of [
+      ['coordinator-session', 'Coordinator chat'],
+      ['project-supervision', 'Project supervision'],
+    ] as const)
+      this.featurePreviews.keepGraduated({
+        id,
+        label,
+        description:
+          'Now a setting in Settings → Agent runs. This switch can no longer be changed.',
+        enabled: () => setting.enabled(),
+      });
   }
 
   private coordinatorSessionEnabled(): boolean {
     return (
-      this.coordinatorSessionPreview?.select({
+      this.coordinatorChatSetting?.select({
         enabled: () => true,
         disabled: () => false,
       }) === true
@@ -7033,12 +7041,6 @@ export class StationRuntime {
   private composeProjectCoordination(): ProjectCoordinationRuntime {
     return composeProjectCoordinationRuntime({
       knowledge: this.knowledgeService,
-      preview: this.featurePreviews.bind({
-        id: 'project-coordination',
-        label: 'Project memory, models and usage',
-        description:
-          'Add the Project memory index to new Sessions, choose coordinator and Task models, and review Project usage.',
-      }),
       projectHomeDir: this.configLoader.getProjectHomeDir(),
       getProject: (slug) => {
         try {
@@ -7058,6 +7060,38 @@ export class StationRuntime {
    * released before the graduation, and a chat on this Station seen from
    * another, still read to show stored copies.
    */
+  /**
+   * #6067: **Station tools in chats** (`AppConfig.stationDefaultTools`),
+   * the default-off setting that replaced the `station-default-tools`
+   * preview on 2026-12-21. Read synchronously at each start and each
+   * resolution; an unreadable config reads as off. The catalog keeps a
+   * graduated entry that follows the setting, which Settings reads as "this
+   * Station offers it" before showing the switch.
+   */
+  private composeStationDefaultToolsSetting(): void {
+    const enabled = () => {
+      try {
+        return (
+          this.configLoader.readAppConfigSync().stationDefaultTools === true
+        );
+      } catch (error) {
+        this.logger.warn(
+          'Station tools in chats: the app configuration could not be read; treating the setting as off',
+          { error },
+        );
+        return false;
+      }
+    };
+    this.stationDefaultToolsEnabled = enabled;
+    this.featurePreviews.keepGraduated({
+      id: 'station-default-tools',
+      label: 'Station tools in chats',
+      description:
+        'Now a setting in Permissions and safety. This switch can no longer be changed.',
+      enabled,
+    });
+  }
+
   private composeChatHostImagesSetting(): void {
     const setting = new ChatHostImagesSetting({
       readAppConfig: () => this.configLoader.readAppConfigSync(),
@@ -7080,33 +7114,37 @@ export class StationRuntime {
   }
 
   /**
-   * #4303: member passkeys for local accounts. One selector, read by the
-   * local-account provider on every passkey request and by its descriptor on
-   * every sign-in page load. Bound whether or not local accounts are on, so
-   * the operator can discover it before enabling either.
+   * #6019: the private connection for the Station app and CLI. The listener
+   * reads the `pinnedLocalHost` setting at every check (every 5 s) and on
+   * every request, so turning it off closes the listener within one. It
+   * replaced the `pinned-local-host` Feature Preview on 2026-12-21; startup
+   * carries a saved choice of on into the setting
+   * (`liftRetiredPreviewChoices`). An unreadable `app.json` reads as off.
    */
-  private bindMemberPasskeysPreview(): void {
-    this.memberPasskeysPreview = this.featurePreviews.bind({
-      id: 'member-passkeys',
-      label: 'Member passkeys',
-      description:
-        'Let invited people using Station accounts create an account, sign in and recover with passkeys at the configured sign-in address.',
-    });
+  private composePinnedLocalHost(): void {
+    const listener = pinnedHostListenerFor(this.configLoader);
+    listener.bindLog((message, detail) => this.logger.warn(message, detail));
+    listener.setSwitch(
+      () => this.configLoader.readAppConfigSync().pinnedLocalHost === true,
+    );
   }
 
   /**
-   * #4305: the Settings control for Project sharing with local accounts. It
-   * gates the operator route and its section only. Deployment variables and
-   * an already committed stored choice keep working when it is off, so
-   * turning the preview off never signs invited people out.
+   * #4303: member passkeys for local accounts, the `memberPasskeys` setting
+   * (was the `member-passkeys` preview), read by the local-account provider
+   * on every passkey request and by its descriptor on every sign-in page
+   * load. Offered whether or not local accounts are on.
    */
-  private bindAccountSharingSettingPreview(): void {
-    this.accountSharingSettingPreview = this.featurePreviews.bind({
-      id: 'project-sharing-setting',
-      label: 'Project sharing setting',
-      description:
-        'Turn on Project sharing with local accounts in Settings → Advanced → System. Applying the change restarts Station.',
-    });
+  private composeMemberPasskeysSetting(): void {
+    keepRetiredPreviewSetting(
+      this.featurePreviews,
+      {
+        id: 'member-passkeys',
+        label: 'Member passkeys',
+        settingsPlace: 'Advanced → Host options',
+      },
+      this.memberPasskeysEnabled,
+    );
   }
 
   private replaceTemplateVariables(text: string, _agentName?: string): string {
@@ -7198,7 +7236,7 @@ export class StationRuntime {
   /**
    * #6019: where the pinned local listener is and which identity it proves,
    * for the readiness line a supervising desktop app reads. Absent while the
-   * `pinned-local-host` preview is off or the listener is not up.
+   * `pinnedLocalHost` setting is off or the listener is not up.
    */
   pinnedLocalHostEndpoint(): { tlsPort: number; pin: string } | undefined {
     const listener = pinnedHostListenerFor(this.configLoader);

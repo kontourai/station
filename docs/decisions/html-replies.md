@@ -53,8 +53,8 @@ filesystem permission boundary against another process running as that user.
 
 ## Amendment: host-mediated choices and artifact actions
 
-The default-off **Visual reply actions** Feature Preview accepts an optional
-`choices` array on `html_render`. Station validates unique IDs, plain-text
+**Visual reply actions** (a Feature Preview until 2026-12-21) accept an
+optional `choices` array on `html_render`. Station validates unique IDs, plain-text
 labels and optional summaries before retaining the declaration with the page.
 It allows up to eight choices and 2 KiB of serialized UTF-8, with individual
 limits of 48 bytes for an ID, 120 for a label and 320 for a summary.
@@ -78,7 +78,7 @@ the selection changes: the selected text (at most 4,096 characters), up to 64
 characters of the page's text on each side, and the selection's box. The
 proxy and Station forward or accept a non-empty report only after the person
 has interacted with the page (`userActivation.hasBeenActive`), and Station
-checks the frame it mounted. With the Citations preview on, the transcript
+checks the frame it mounted. The transcript
 offers **Cite** for it and cites the enclosing message as a visual reply. A
 page script can forge a report once interacted with; the result only quotes
 the page's own text back, so the citation carries no authority. WebKit does not
@@ -402,9 +402,10 @@ only that record. Nothing changes it mid-conversation.
   restart** of one session reads that session's own stored start. **A fork**
   is a new conversation and is decided by whoever starts it. A conversation
   that started before this record existed has none and gains nothing.
-- **Opt-outs:** the Station-wide switch (the `station-default-tools` Feature
-  Preview, off by default until the review findings below are closed, and not
-  offered on a hosted Station); per Agent,
+- **Opt-outs:** the Station-wide switch (the **Station tools in chats**
+  setting, `stationDefaultTools`, which replaced the `station-default-tools`
+  Feature Preview on 2026-12-21; off by default until the review findings
+  below are closed, and not offered on a hosted Station); per Agent,
   `tools.stationDefaults: false`; per start, `stationTools: "none"` on the
   chat request. An Agent's own `tools.available` narrows the set as it narrows
   any server, and a list that names no Station tool leaves none. With the
@@ -443,9 +444,10 @@ The owner's decision is that this preview should be on by default, using the
 registry's `defaultEnabled` as `chat-host-images` does. It ships **off**: an
 independent review on 2026-12-18 found it not safe to turn on for everyone as
 first written (see [Review findings and the default](#review-findings-and-the-default)).
-Turning the default on is one line, `defaultEnabled` where
-`station-runtime.ts` binds `station-default-tools`, and waits for the open
-findings and a second review. The retired `chat-station-tools` preview and its
+Turning the default on means changing the setting's default (its
+`defaultValue` in `settings-registry.ts` and the absent-reads-off check in
+`station-runtime.ts` `composeStationDefaultToolsSetting`), and waits for the
+open findings and a second review. The retired `chat-station-tools` preview and its
 running-chat tool swap are removed: its attach request has been refused since
 #6104.
 
@@ -464,7 +466,7 @@ Connections, Projects, plugins, schedules or credentials.
 | `list_active_work` | Read | Running and recent Sessions in the caller's Project. |
 | `get_session_digest` | Read | One Session's turns, files and pull requests; another Project's or person's reads as absent. |
 | `fork_conversation` | Write | Copies a conversation the caller's scope admits into a new one, only where the caller could start a Session. The source is unchanged. Into another Project the person is asked first. |
-| `settle_conversation` | Write | Moves a conversation in the person's own Open and Settled inbox, or reopens it. Changes nothing in the conversation, is refused while it waits on the person (`conversation_needs_you`), and needs the Open and Settled inbox preview. |
+| `settle_conversation` | Write | Moves a conversation in the person's own Open and Settled inbox, or reopens it. Changes nothing in the conversation, and is refused while it waits on the person (`conversation_needs_you`). |
 | `list_delegation_targets` | Read | Ready Agents and models to delegate to, so a chat does not guess: only Agents available in that Project, with the ones that ask the person first marked. Another Station's targets are not listed (`default-tools-own-project`). |
 | `delegate_task` | Write | Starts a tracked child task on an Agent available in the target Project. The child starts confined to its workspace unless the person gave that chat a standing delegation grant, is recorded under the delegating chat, never acts for the person, and gets no default set itself. Outside the chat's own Project and folder the person is asked first. |
 | `get_task` | Read | Reads a task the owner delegated, on this Station. One on another Station is refused. |
@@ -497,7 +499,7 @@ Project, asks the person first.
 | ACP engines (Kiro and others) | When the engine advertises HTTP MCP at `initialize` | First turn, withheld when the tools were not delivered | The session credential serves only the set. The adapter delivers nothing unless the mint confirms that list. |
 | OpenCode (native server or ACP) | As ACP | First turn | As ACP. |
 | Muse Code | When its `muse serve` host grants `sessionMcp` at `initialize`. Never on the `muse exec` fallback. | First turn, withheld when the tools were not delivered | One HTTP MCP server in `session/start` and `session/resume` (`config.mcpServers`), whose credential serves only the set. Nothing is minted until the host has granted the capability, and nothing is delivered unless the mint confirms that list. |
-| GitHub Copilot SDK (the `copilot-sdk-engine` preview) | When the Copilot runtime lists the server as configured for the new session (`session.mcp.listConfigured`) | First turn, withheld when the tools were not delivered | One HTTP MCP server in `SessionConfig.mcpServers`, whose credential serves only the set and is revoked unless the runtime confirms it. Nothing is delivered unless the mint confirms that list. |
+| GitHub Copilot SDK | When the Copilot runtime lists the server as configured for the new session (`session.mcp.listConfigured`) | First turn, withheld when the tools were not delivered | One HTTP MCP server in `SessionConfig.mcpServers`, whose credential serves only the set and is revoked unless the runtime confirms it. Nothing is delivered unless the mint confirms that list. |
 | GitHub Copilot over ACP (`copilot --acp`, the built-in `copilot` connection) | As ACP | As ACP | As ACP. Whether the Copilot CLI advertises HTTP MCP in ACP mode was not observed. |
 | Remote Task engines (Devin, the GitHub Copilot cloud agent, Cursor Cloud Agents) | No | No | The work runs on the vendor's machines, and Station sends such an engine only what a person typed. A session credential for this Station would have to be handed to a third party, and Station's loopback address is not reachable from there. Not another Station: see [another Station](#a-chat-on-another-station). |
 | Engines Station runs itself on a model connection (Station's own engine; the `bedrock` and `ollama` adapters) | No | No | See [engines Station runs itself](#engines-station-runs-itself). |
@@ -907,9 +909,10 @@ Known limits, recorded so they are not rediscovered:
   had a call waiting; the ones still on a chat are closed when they are
   answered or when that chat's default tools next ask.
 - **A Codex credential can be in process.** With the
-  `codex-bound-browser-device-tools` preview on, Codex is `bound` and its
+  `codexBoundTools` setting on (it replaced the
+  `codex-bound-browser-device-tools` preview), Codex is `bound` and its
   chats are asked as Claude Code's are. The Agent row cannot see that
-  preview and describes Codex as a header-credential engine.
+  setting and describes Codex as a header-credential engine.
 
 Why an Agent cannot attach Station Control (#6104) was not recorded when the
 rule was made. The reason below is **inferred**, not sourced: Station Control

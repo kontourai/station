@@ -9,11 +9,6 @@ import {
   delegationGrantSettingsSchema,
   isHighRiskDelegationGitPath,
 } from '../../security/confinement/delegation-grants.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 
 class DelegationGrantWriteRefused extends Error {}
 
@@ -25,7 +20,6 @@ const operatorRefusal = {
 
 export function createDelegationGrantRoutes(
   store: DelegationGrantStore,
-  preview: FeaturePreviewSelector,
   isRequestPrincipalCurrent: (request: Request) => boolean,
   childrenOf?: (grantId: string) => string[],
   postureOf?: (sessionId: string) => unknown,
@@ -39,7 +33,6 @@ export function createDelegationGrantRoutes(
   });
 
   function assertCurrent(request: Request) {
-    requireFeaturePreview(preview, 'delegation-grants', 'Delegation grants');
     if (
       !isOperatorInPersonNotAgent(request) ||
       !isRequestPrincipalCurrent(request)
@@ -48,9 +41,6 @@ export function createDelegationGrantRoutes(
   }
 
   app.onError((error, c) => {
-    if (error instanceof FeaturePreviewDisabledError) {
-      return c.json(error.refusal, 404);
-    }
     if (error instanceof DelegationGrantWriteRefused) {
       return c.json(operatorRefusal, 403);
     }

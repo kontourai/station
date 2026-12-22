@@ -157,7 +157,7 @@ const stepSchema = z
       .optional(),
   })
   .strict();
-/** Read only while the `automation-steps` preview is on. */
+/** Read only while the `githubAutomationTasks` setting is on. */
 const steppedDispatchActionSchema = dispatchActionSchema
   .extend({ steps: z.array(stepSchema).optional() })
   .strict();
@@ -258,7 +258,7 @@ export interface AutomationProposalPlanContext {
   /** The proposing chat had read untrusted content (#3483). */
   readonly untrusted: boolean;
   /**
-   * #5869: the `automation-steps` preview is on. Off or absent, a proposed
+   * #5869: the `githubAutomationTasks` setting is on. Off or absent, a proposed
    * action's `steps` is refused as any unknown field is.
    */
   readonly stepsEnabled?: boolean;

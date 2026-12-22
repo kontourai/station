@@ -184,7 +184,7 @@ describe('a Project job', () => {
     expect(invocations).toHaveLength(1);
   });
 
-  test('with the Project schedules preview off, no Project job is claimed or run', async () => {
+  test('with the Project schedules setting off, no Project job is claimed or run', async () => {
     const { scheduler, ledger, preview, invocations } = harness();
     await scheduler.addJob({
       name: 'due-now',
@@ -201,7 +201,7 @@ describe('a Project job', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ledger.logs('due-now')).toEqual({ kind: 'available', value: [] });
     await expect(scheduler.runJob('due-now')).rejects.toThrow(
-      'Enable Project schedules',
+      'Turn on Project schedules in Settings → Agent runs',
     );
     expect(invocations).toHaveLength(0);
     preview.on = true;

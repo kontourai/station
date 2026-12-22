@@ -20,7 +20,7 @@ choice. Older records can also carry `instructionsMigratedAt`. A creation-time
 stamp alone does not end legacy rules delivery.
 
 Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
-choices apply with the `project-coordination` preview on. Clear these values in
+choices apply to new coordinator Sessions and dispatched Tasks. Clear these values in
 **Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
 fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).
@@ -61,9 +61,8 @@ being applied.
 Claude Code, Codex, Muse Code and GitHub Copilot SDK can set
 `agentConnections.<engine>.config.binaryPath` to a full path on the Station
 host. A locked organization pin wins, followed by this path, then an unlocked
-pin, then automatic discovery. Choosing a program is the `engine-launch-settings`
-Feature Preview: with it off, changing `binaryPath` through `PUT /config/app`
-returns 404 `feature_preview_disabled`, and a saved path keeps working. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
+pin, then automatic discovery. Changing `binaryPath` needs permission to run
+commands. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
 
 ## app.json
 
@@ -88,7 +87,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | field | type | description |
 |---|---|---|
 | `defaultModel` | string | Fallback model ID on the selected provider when no closer choice supplies one. New homes seed an empty string; the model must exist on that connection. |
-| `modelConnectionFallbacks` | object | Maps a primary Model Connection ID to up to eight distinct fallback IDs in attempt order. The Station operator configures this with the Provider failover preview enabled. Each eligible fallback uses its configured default model. |
+| `modelConnectionFallbacks` | object | Maps a primary Model Connection ID to up to eight distinct fallback IDs in attempt order. Only the Station operator in person can change it, and hosted Stations refuse it. Each eligible fallback uses its configured default model. |
 | `defaultLLMProvider` | string | ID of an existing provider used when no closer choice names one. This does not create a connection. |
 | `newChatDefault` | `{ agent, reason }` | The Agent new chats start with when nothing closer names one; `reason` is `first-signed-in` or `chosen`. Written only through [`POST /config/new-chat-default`](api.md#default-for-new-chats): `PUT /config/app` and `station config set`, online or `--offline`, refuse it (as they refuse `firstRun`), and settings export skips it. |
 | `invokeModel` | string | Preferred model for the global `/invoke` tool-calling pass; falls back to `defaultModel`. |
@@ -106,7 +105,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 |---|---|---|---|
 | `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → Advanced → System → Station name, or Rename on the Station page. |
 | `defaultMaxTurns` | positive integer | `200` | VoltAgent fallback after an authored Agent cap. It also sets the built-in Agent’s cap when explicitly configured. Without an explicit value, the built-in Agent uses VoltAgent’s own default. Strands and external engines use their own limits. |
-| `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale for the `stale-project-checkout` preview ([Project checkout freshness](api.md#project-checkout-freshness)). |
+| `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale ([Project checkout freshness](api.md#project-checkout-freshness)). |
 | `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |
 | `defaultMaxOutputTokens` | positive integer | no Station-applied cap | Output-token cap passed by Station's framework adapters when an Agent has no `guardrails.maxTokens`. Provider/model limits still apply. |
 | `systemPrompt` | string | [seeded Station prompt](../../src-server/domain/app-config-seed.ts) | Prepended when Station builds an authored Agent’s prompt. It replaces the built-in Station instructions. External runtimes receive their own Agent’s authored prompt. An absent or empty value is reseeded on load. |
@@ -139,13 +138,37 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `knowledgeStores` | boolean | `false` | Whether a personal Station adds past conversations to Knowledge as the read-only `root:conversations` source. Read once at [startup](../../src-server/knowledge-store/conversation-root-bootstrap.ts), so a change applies after a restart. The conversations become searchable after a Knowledge reindex, which needs an embedding connection and the local operator. Turning it off does not remove the root, and the root cannot be deleted. Hosted Stations never register it. Settings → Your knowledge → Past conversations in Knowledge. |
 | `claudeArtifactsEnabled` | boolean | `false` | Turns on Claude Code's Artifact tool, which publishes a local HTML or Markdown file as a page on claude.ai. Read when each Claude session starts, so a running session keeps its value. [`claudeArtifactsSpawnEnv`](../../src-server/providers/adapters/claude-adapter.ts) sets `CLAUDE_CODE_ARTIFACT=1` when on and `CLAUDE_CODE_ARTIFACT=0` when off, overriding Station's own environment and the connection's `env`, so the setting decides. The engine offers the tool only to a claude.ai subscription login; API-key, Bedrock and Vertex sessions do not get it. A publish shows in chat as a link to its claude.ai page, taken from the tool's structured output and shown only for an `https://claude.ai` address. Settings → Agent runs → Claude Code artifacts. |
 | `chatHostImages` | boolean | `true` | Whether Station copies images an agent saves on this Station and names in a finished reply (by absolute path or `file:` URL, PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat's working folder, a verified worktree of it, or its own temporary folder) into the chat's attachment storage, and gives engines started while it is on a per-session temporary folder. Read at each engine start and each settled turn by [`ChatHostImagesSetting`](../../src-server/services/orchestration/chat-host-images-setting.ts). While absent, a home's saved choice for the retired `chat-host-images` Feature Preview decides; startup writes a saved off choice here once and removes the saved entry. Only the Station operator can change it (`PUT /config/app` answers others 403). The preview catalog keeps a `graduated` `chat-host-images` entry carrying this value for clients. Settings → Agent runs → Chat images from the host. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
+| `stationDefaultTools` | boolean | `false` | On a personal Station, gives each new chat a person starts a small set of Station tools on any Agent (find, read, fork and settle chats, and delegate work), each acting with that person's access. Read at each start, so a change applies to new chats. Only the Owner in person can change it (`PUT /config/app` answers others 403). Ignored on hosted Stations. Personal Stations list a `station-default-tools` entry with `graduated: true` and this value in `GET /api/feature-previews`, and Settings shows the setting only where that entry appears. While absent it reads off; startup sets it on once for a home that had the retired `station-default-tools` preview on. Settings → Permissions and safety → Station tools in chats. See [Station tools in your own chats](../guides/self-configuring-agent.md#station-tools-in-your-own-chats). |
+| `pullRequestAgentFeedback` | boolean | `false` | On a personal Station, whether Station checks the pull requests chats and Tasks keep with the host's `gh` login every few minutes, shows their status, sends an owning agent the feedback a person turned on for a pull request or Project, runs Station's review of each new head where "Review each new head" is on, and settles a chat whose last linked pull request merged (with Open and Settled inbox on). Read at each use from the stored app config. Replaced the `pull-request-agent-feedback`, `pull-request-head-review` and `settle-when-done` Feature Previews on 2026-12-21: startup turns it on once for a home that had agent feedback on, then marks that choice migrated. Only the Station operator can change it (`PUT /config/app` answers others 403). The catalog keeps `graduated` entries for the three previews carrying this value for clients. Settings → Agent runs → Pull request agent feedback, shown only where the host lists that entry. See [Pull request agent feedback](../user/settings.md#pull-request-agent-feedback). |
+| `taskTrackerFollowUps` | boolean | `false` | On a personal Station, whether Station reads new comments, reviews and check results on tracker-backed Tasks' GitHub items every five minutes with the host's `gh` login, records them in the Task brief and wakes the Task's lead. Read at each poll and wake. Replaced the `task-tracker-follow-ups` Feature Preview on 2026-12-21, migrated once at startup like `pullRequestAgentFeedback`. Only the Station operator can change it. Settings → Agent runs → Task tracker follow-ups, shown only where the host lists a `graduated` `task-tracker-follow-ups` entry. See [Task tracker follow-ups](../user/settings.md#task-tracker-follow-ups). |
 | `chatServerLogApproval` | boolean | `false` | On a personal Station, lets an agent ask in its active chat to read the server logs; the Owner answers the card. Only the Owner in person can change it. Read at each log request and again when the Owner answers, so turning it off ends every session approval and cancels open cards. Ignored on hosted Stations, which also leave it out of Settings. Personal Stations list a `chat-server-log-approval` entry with `graduated: true` and this value in `GET /api/feature-previews`, and Settings shows the setting only where that entry appears; it has no writable switch. A standing `diagnostics-session` grant is separate and unaffected. See [Reading Station's own logs](#reading-stations-own-logs-station1896). |
+| `codexBoundTools` | boolean | `false` | New Codex Sessions get authorized browser and device tools through a bound channel; a Session whose Agent has Station Control also gets it there, adding about 110 KB of tool definitions to each thread. Read at each Codex Session start; a change retires existing bindings. Personal Stations only. Replaced the `codex-bound-browser-device-tools` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Agent runs. |
+| `durableStationAgent` | boolean | `false` | Station Agent text turns keep running after a client disconnects and resume recorded model and tool steps after a restart. Every step is written to private storage, which can add latency, and a resumed turn can spend credits. Read at each turn start and recovery. Replaced the `durable-station-agent` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Agent runs. |
+| `peerDelegationRecovery` | boolean | `false` | Records portable requests sent to a paired Station, shows retained attempts on the calling Task and recovers the accepted result after a restart; delivering one can wake the calling Agent and spend model credits. Off, the Task read answers 404 `setting_disabled`; existing attempts can still recover. Personal Stations only. Replaced the `peer-delegation-recovery` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Agent runs. |
+| `fleetConsumerProbes` | boolean | `false` | Sends a test request to a model another Station contributes before routing work to it; each check can spend a completion on that Station. Read before each fleet routing decision. Replaced the `fleet-consumer-probes` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Agent runs → Check fleet models before use. |
+| `dynamicRoutePublications` | boolean | `false` | Discovers this Station’s private Tailscale app and approval addresses live, lets the operator save an approval origin without restarting, and names the app address in Nearby discovery. Saving a changed origin while off answers 404 `setting_disabled`; clearing one is always allowed. Does not set up Serve or grant access. Replaced the `dynamic-route-publications` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Host options. |
+| `localV1Gateway` | boolean | `false` | Serves configured model routes to clients on this computer that hold an inference-scoped credential, in OpenAI or Anthropic format; requests can spend provider credits. Off, gateway requests answer 404 `setting_disabled` after the credential and loopback checks. See [the gateway](local-v1-gateway.md#local-api-gateway). Replaced the `local-v1-gateway` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Host options. |
+| `memberPasskeys` | boolean | `false` | Invited people with Station accounts can create an account, sign in and recover with a passkey at the configured sign-in address. Off, passkey requests answer 404 `setting_disabled` and stored passkeys stay but cannot sign in. Replaced the `member-passkeys` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Host options. |
+| `pluginToolGateway` | boolean | `false` | Codex, OpenCode, Claude and other compatible engines can call an installed Agent’s plugin tools approved for unattended use; tools can run plugin code or contact outside services. Applies to new Sessions; off blocks further calls. Replaced the `plugin-tool-gateway` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Agent runs. |
+| `storageSizeSamples` | boolean | `false` | Records this Station’s database sizes once a day so the storage report in Diagnostics can show growth; each sample scans the databases in the background. The report itself is always available. Personal Stations only. Replaced the `storage-report` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Settings → Host options → Daily database size samples. |
+| `desktopNearbyDiscovery` | boolean | `false` | Lets a connected Windows or macOS desktop app browse local-network Station advertisements for a few seconds when a Stations dialog opens; results still need pairing. Read by `GET /api/feature-previews/desktop-nearby/admission`, the path released desktop apps call; off, unset or unreadable answers 404 `desktop_nearby_off`. Replaced the `desktop-nearby` Feature Preview on 2026-12-21: startup writes a saved preview choice of on here once, so Reset Station settings does not bring it back. Settings → Host options. |
+| `privateMemoryBrief` | boolean | `true` | On a personal Station, gives each new chat a brief of the Private memory its owner confirmed, which goes to the chat’s model provider. Off, no new chat gets the brief; memories, review and search are unchanged. Read at each chat's first turn. Added on 2026-12-21 when the `private-memory` Feature Preview graduated: a home that had the preview saved off starts with this off once, so graduating never sends a brief the owner had kept back. Only the Station operator in person can change it (`PUT /config/app` answers others 403). Settings → Your knowledge → Start new chats with Private memory. |
+| `continueUnattendedAfterRestart` | boolean | `false` | After a restart, continues each Task-dispatched or delegated turn the restart cut off, once, through the conversation inbox under the chat's Continue key, oldest Task first. Never a person's own chats, Automations, or done, canceled or blocked Tasks. Read at boot and again before a queued continuation starts. Replaced the `continue-unattended-after-restart` Feature Preview: a saved on choice is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `coordinatorChat` | boolean | `false` | Lets each person make one chat their personal agent ([Houston](../user/houston.md)), shown on Home and woken when work they can read needs them, fails or finishes, and keeps opted-in Task supervision. Each wake is a model call. Off keeps each chosen chat and its notes; nothing is woken and queued updates are not sent. Hosted Stations do not offer it. Replaced the `coordinator-session` and `project-supervision` Feature Previews: a saved on choice for `coordinator-session` is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `projectSchedules` | boolean | `false` | Runs Project schedules; each run starts a new Task in its Project. Off holds every Project schedule: none runs, Run now is refused, and a body naming `projectId` is refused; the schedules are kept. Replaced the `project-schedules` Feature Preview: a saved on choice is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `githubAutomationObservations` | boolean | `false` | Polls configured GitHub automation sources for workflow runs, and for new issues and pull requests where a rule watches them, without starting agents. Uses GitHub API requests and bounded private delivery storage. Off stops new observation effects and discards in-flight results; history stays. Hosted Stations do not offer it. Replaced the `github-automation-observations` and `github-automation-new-items` Feature Previews: a saved on choice for observations is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `githubAutomationTasks` | boolean | `false` | Lets explicitly granted, `live` GitHub automation rules start Tasks, including rules in steps that wait for a person between them. Each start can spend model tokens under the rule's budget. Off holds matching rules and stops stepped runs that are waiting; nothing is deleted. Hosted Stations do not offer it. Replaced the `github-automation-actions` and `automation-steps` Feature Previews: a saved on choice for actions is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `isolatedGitHubRepairs` | boolean | `false` | Runs explicitly granted GitHub repairs in Docker and keeps each Task and exact proposal for review. Can spend provider credits. A draft pull request needs a separate single-use publication grant; turning this off ends every unused one, and turning it on again revives none. Audit and cleanup stay available. Hosted Stations do not offer it. Replaced the `isolated-github-repairs` Feature Preview: a saved on choice is written here once at startup. Only the Station operator can change it. Settings → Agent runs. |
+| `pinnedLocalHost` | boolean | `false` | On a personal Station, serves the private connection for the Station app and CLI on this computer: an encrypted `127.0.0.1` listener whose certificate is signed by the identity key in the Station home. Only the Owner in person can change it. Read at every listener check (every 5 seconds) and every request on it, so turning it off closes the listener and blocks new `station open` sign-ins once the home has an identity. Ignored on hosted Stations. Replaced the `pinned-local-host` Feature Preview on 2026-12-21: startup carries a saved preview choice of on into this key once. See [Private connection for the Station app](../user/settings.md#private-connection-for-the-station-app). |
 
 ### Delegation grants
 
-Enable **Delegation grants** in **Settings → Advanced → Feature previews**.
-As the operator, open **Settings → Permissions and safety → Delegation**.
-Choose **Add a grant** to set the limits. You can review or revoke existing grants with the form closed.
+On a personal Station, the operator opens **Settings → Permissions and safety
+→ Delegation** and chooses **Add a grant** to set the limits. You can review or
+revoke existing grants with the form closed. Hosted Stations do not serve the
+grant routes. The preview catalog keeps a `graduated` `delegation-grants` entry
+(and one for `autopilot-mode`) on hosts that serve them, for clients that still
+read it.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.
@@ -205,18 +228,17 @@ policy's sentence, and turning it on is refused with
 ### Wi-Fi listener
 
 `lanListenerEnabled` is a Station boolean, default `false`, saved in
-`config/app.json`. It takes effect only with the default-off `lan-listener`
-Feature Preview (Wi-Fi connections) and only while the API listener is
-loopback-only: Station then also listens, over plain HTTP on the API port, on
+`config/app.json`. It replaced the `lan-listener` Feature Preview (Wi-Fi
+connections) on 2026-12-21; the first start after that turns a saved `true`
+off once unless the home's saved preview choice was on. It takes effect only
+while the API listener is loopback-only: Station then also listens, over plain HTTP on the API port, on
 the private IPv4 address of the interface that carries the default route, while
 this computer is on the network the setting was turned on for. Turning it on
 requires the operator in person on this computer (home possession) and is
 refused for an agent; any other caller, a paired owner device included, gets
 `403`. Turning it off requires the bound Station owner, as for
-`lanDiscoveryEnabled`. Turning it on while the preview is off is refused with
-the typed `404` `feature_preview_disabled` refusal (`previewId:
-"lan-listener"`), and under a managed policy without `remote` clients with `403`
-`managed-policy-remote-clients`. Turning it off is always accepted. **Accept
+`lanDiscoveryEnabled`. Turning it on under a managed policy without `remote`
+clients is refused with `403` `managed-policy-remote-clients`. Turning it off is always accepted. **Accept
 connections from this Wi-Fi**, under Devices with access, changes it.
 
 Turning it on records the network (default-route interface, subnet and gateway
@@ -367,13 +389,16 @@ event-loop delays; foreground config reads still check the current signature.
 Set `STATION_CONVERSATION_RETENTION_DAYS` in the Station server's environment
 and restart it to change the inactivity window. The default is **30 days**.
 The setting accepts integers from **1 to 3650**. An invalid value prevents
-the pass and is reported in the server log. The **Conversation database
-retention** Feature Preview is off by default and offered on personal Stations.
+the pass and is reported in the server log. Retention runs only while
+the `conversationRetention` setting (**Archive older conversations** in
+**Settings → Host options**) is on. It is off by default and offered on
+personal Stations. It replaced the **Conversation database retention** Feature
+Preview on December 21, 2026; a home that had the preview on starts with the
+setting on.
 
 Station checks once a minute. A pass scans up to 64 candidates and moves at
 most 24 conversations, 100,000 rows and 64 MiB of event and content payloads.
-During the preview, a conversation that exceeds 64 MiB or 100,000 rows stays
-in the hot database. Activity in any execution Session keeps the whole
+A conversation that exceeds 64 MiB or 100,000 rows stays in the hot database. Activity in any execution Session keeps the whole
 conversation hot. Open turns,
 running children, unresolved requests and approvals, pinned sessions, Task
 bindings, and pending or claimed delegation results also keep it hot.
@@ -485,8 +510,8 @@ Diagnostics chooses its rendering from the request's bound owner authority:
 or [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
-UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
-[host enrollment](api.md#enroll-a-local-client-preview) mints it too; its
+UI-bootstrap exchange. With the `pinnedLocalHost` setting on,
+[host enrollment](api.md#enroll-a-local-client) mints it too; its
 `browser` purpose mints only the UI-bootstrap token. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant
@@ -720,7 +745,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `ui` | object | no | UI configuration including quick prompts |
 | `skills` | string[] | no | Skill IDs available to this agent |
 | `execution` | object | no | Runtime, provider, and optional model dispatch policy |
-| `execution.sharedTurns` | object | no | Saved declaration for shared Tasks. Version `station.agent-shared-turns/v1`, mode `model-only`, and `allowedModelIds` with 1–160 distinct IDs of up to 512 characters each. The Shared Task agents preview additionally requires an eligible Project Agent, an approved browser and an exact installed local Ollama model. See [Inspect shared Task models](../guides/agent-configuration.md#inspect-shared-task-models). |
+| `execution.sharedTurns` | object | no | Saved declaration for shared Tasks. Version `station.agent-shared-turns/v1`, mode `model-only`, and `allowedModelIds` with 1–160 distinct IDs of up to 512 characters each. Shared Task agents additionally require an eligible Project Agent, an approved browser and an exact installed local Ollama model. See [Inspect shared Task models](../guides/agent-configuration.md#inspect-shared-task-models). |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
 | `audience` | object | no | Who besides the operator may list, read and use the Agent (`station.agent-audience/v1`). Absent means operator only. See [audience](#audience). |
 | `delegation` | object | no | Limits on the tasks this Agent delegates (`delegate_task`, `send_message`). See [delegation](#delegation). |

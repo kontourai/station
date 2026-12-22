@@ -269,7 +269,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Accept connections from this Wi-Fi',
     help: 'Let devices on the same network reach this Station over unencrypted HTTP.',
     description:
-      'With the Wi-Fi connections Feature Preview, a Station that accepts only local connections also listens on this computer’s private address on the network where it was turned on, and pauses on any other. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the operator at this computer can turn it on.',
+      'A Station that accepts only local connections also listens on this computer’s private address on the network where it was turned on, and pauses on any other. Traffic is not encrypted. Connecting still requires a pairing code or approval. Only the operator at this computer can turn it on.',
     defaultValue: false,
   }),
   defineSetting({
@@ -583,6 +583,151 @@ export const APP_SETTINGS_REGISTRY = [
       'Let agents ask in chat to read the server logs. Off by default. Log access you grant a chat yourself is separate and unaffected.',
     defaultValue: false,
   }),
+  // Retired Feature Previews that became settings on 2026-12-21. Each is
+  // read at its consuming branch; `retired-preview-choices.ts` carries a
+  // saved preview choice of on into it once at startup.
+  defineSetting({
+    key: 'codexBoundTools',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Codex browser and device tools',
+    help: 'New Codex Sessions can use Station browser and device tools, and get Station Control on the same channel.',
+    // Read at each Codex Session start (station-runtime.ts `codexAdapter`).
+    description:
+      'Let new Codex Sessions use authorized browser and device tools through a bound channel. Off by default: Station Control then also travels there, adding about 110 KB of tool definitions to each thread, and pages and devices can show private data. Changing it applies to new Sessions.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'durableStationAgent',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Resume agent turns after a crash',
+    help: 'Station Agent text turns keep running after a disconnect and resume their recorded steps after a restart.',
+    // Read when a Station Agent turn starts and at restart recovery
+    // (runtime-initialize.ts `durableAgentPreview`).
+    description:
+      'Keep Station Agent text turns running after a client disconnects and resume recorded model and tool steps after a restart. Off by default: every step is written to private storage, which can add latency, and a resumed turn can spend credits by itself. Stop still cancels.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'peerDelegationRecovery',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Remote delegation recovery',
+    help: 'Requests sent to a paired Station are tracked, and an accepted result is recovered after a restart.',
+    // Read at each tracked request and recovery (runtime-routes.ts).
+    description:
+      'Record portable requests sent to a paired Station, show retained attempts on the calling Task, and recover the accepted result after a restart. Off by default: delivering a recovered result can wake the calling Agent and spend model credits. Turning it off stops new tracking; existing attempts can still recover.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'fleetConsumerProbes',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Check fleet models before use',
+    help: 'Station sends a test request to a model another Station contributes before routing work to it.',
+    // Read before each fleet routing decision (station-runtime.ts `fleetProbes`).
+    description:
+      'Send a test request to a model another Station contributes before routing work to it. Off by default: each check can spend a completion on that Station.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'dynamicRoutePublications',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Dynamic HTTPS routes',
+    help: 'Station finds its Tailscale app and approval addresses live and names the app address in Nearby discovery.',
+    // Read at each route resolution (station-runtime.ts `RoutePublications`).
+    description:
+      'Discover this Station’s private Tailscale app and approval addresses live, configure an approval address without restarting, and include the app address in Nearby Stations discovery. Off by default: Nearby can then share the tailnet name with the local network. It does not set up Serve or grant access.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'localV1Gateway',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Local API gateway',
+    help: 'Clients on this computer with an inference credential can call your configured models in OpenAI or Anthropic format.',
+    // Read at each gateway request (routes/inference/local-v1-gateway.ts).
+    description:
+      'Serve configured model routes to clients on this computer that hold an inference-scoped credential. Off by default: requests can spend provider credits.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'memberPasskeys',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Member passkeys',
+    help: 'Invited people with Station accounts can create an account, sign in and recover with a passkey.',
+    // Read on every passkey request and sign-in page load
+    // (services/identity/local-account-runtime.ts).
+    description:
+      'Let invited people using Station accounts create an account, sign in and recover with passkeys at the configured sign-in address. Off by default. Changing that address’s hostname orphans passkeys, and turning this off keeps stored passkeys but they cannot sign in.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'pinnedLocalHost',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Private connection for the Station app',
+    help: 'The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.',
+    // Read at every listener check (every 5 s) and every request on it
+    // (services/connections/pinned-host-listener.ts, composed in
+    // station-runtime.ts). Replaced the `pinned-local-host` Feature Preview.
+    description:
+      'Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Off by default. Uses one more local port. Once turned on, turning it off blocks new sign-ins through station open.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'pluginToolGateway',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Plugin tools for external engines',
+    help: 'Codex, OpenCode, Claude and other compatible engines can call an installed Agent’s approved plugin tools.',
+    // Read at each gateway resolution and call (station-runtime.ts
+    // `pluginGatewayEnabled`).
+    description:
+      'Let an installed Agent use its plugin’s tools approved for unattended use from Codex, OpenCode, Claude and other compatible engines. Off by default: tools can run plugin code or contact outside services. A change applies to new Sessions; turning it off blocks further calls.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'privateMemoryBrief',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Start new chats with Private memory',
+    help: 'New chats get a brief of the memories you confirmed, which goes to the model provider.',
+    // Read at each new chat's first turn (runtime-routes.ts
+    // `memoryBriefProvider`).
+    description:
+      'Give each new chat a brief of the Private memory you confirmed. The brief goes to the chat’s model provider. Off, no new chat gets it and your memories stay in Your knowledge.',
+    defaultValue: true,
+  }),
+  defineSetting({
+    key: 'storageSizeSamples',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Daily database size samples',
+    help: 'Station records database sizes once a day so the storage report can show growth.',
+    // Read at each hourly sampler tick and before each write
+    // (services/infra/storage-report.ts `scheduleStorageSamples`).
+    description:
+      'Record this Station’s database sizes once a day so Diagnostics can show growth. Off by default: each sample scans the databases in the background and can briefly increase disk activity. The storage report itself is always available.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'stationDefaultTools',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Station tools in chats',
+    help: 'New chats you start get Station tools to find, read, fork and settle chats and delegate work.',
+    // Read at each session start and resolution (runtime-initialize.ts
+    // `stationDefaultToolsEnabled`) and by an Agent's Station tools row.
+    // Replaced the `station-default-tools` preview (#6067); never offered on
+    // a hosted Station.
+    description:
+      'Give each new chat you start a small set of Station tools, on any Agent and engine. Each acts with your access, and delegated work can spend model credits. Off by default.',
+    defaultValue: false,
+  }),
   defineSetting({
     key: 'mcpUiHost',
     scope: 'station',
@@ -618,6 +763,31 @@ export const APP_SETTINGS_REGISTRY = [
     // Confirmed against attached-session-follow-service.ts:
     // `attachedSessionsOutsideProjectsEnabled` reads `!== false`.
     defaultValue: true,
+  }),
+  defineSetting({
+    key: 'conversationRetention',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Archive older conversations',
+    help: 'Moves older settled conversations into a local archive while Station is idle, where they stay readable.',
+    // Read before every pass of the retention job (runtime-routes.ts
+    // `startConversationRetention`); personal Stations only.
+    description:
+      'Move settled conversations past the retention window (30 days unless the host sets another) into a local archive on this Station while it is idle. Uses disk space; compaction briefly increases disk activity. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'desktopNearbyDiscovery',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Desktop nearby discovery',
+    help: 'A connected Windows or macOS desktop app can look for Stations on your local network when you connect a Station.',
+    // Read on every `/api/feature-previews/desktop-nearby/admission` request
+    // (feature-previews.ts); the desktop app asks when its Stations dialog
+    // or Connect a Station opens.
+    description:
+      'Let a connected Windows or macOS desktop app look for Stations on the local network for a few seconds when you connect a Station. Results still need pairing. Off by default.',
+    defaultValue: false,
   }),
   defineSetting({
     key: 'knowledgeStores',
@@ -697,6 +867,98 @@ export const APP_SETTINGS_REGISTRY = [
     description:
       'When a reply finishes, Station copies the images it names (PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat’s folder or its own temporary folder) into the chat. Turning it off stops new copies and the per-chat temporary folders; copies already made stay.',
     defaultValue: true,
+  }),
+  // Six settings that replaced default-off Feature Previews retired on
+  // 2026-12-21. Each starts work or polls with nobody present, so each is
+  // off by default and operator-only (`STATION_SAFETY_KEYS`). Read at each
+  // use through `BooleanSettingSwitch` (boolean-setting-switch.ts), which
+  // reads absent as off; startup carries a saved preview on choice here once
+  // (`liftRetiredPreviewChoices`).
+  defineSetting({
+    key: 'continueUnattendedAfterRestart',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Continue unattended work after restart',
+    help: 'After a restart, continue Task and delegated turns it cut off, once each.',
+    description:
+      'Starts an agent turn per interrupted turn on its own, oldest Task first. Never your own chats, Automations, or done, canceled or blocked Tasks. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'coordinatorChat',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Coordinator chat',
+    help: 'Let people make one chat their personal agent, woken when their work needs them.',
+    description:
+      'Each wake is a model call, and opted-in Task supervision can queue turns. Turning it off keeps each chosen chat and its notes; nothing is woken. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'projectSchedules',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Project schedules',
+    help: 'Run Project schedules, each run starting a new Task in its Project.',
+    description:
+      'Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs and Run now is refused. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'githubAutomationObservations',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'GitHub automation observations',
+    help: 'Watch configured GitHub sources for workflow runs, issues and pull requests.',
+    description:
+      'Uses GitHub API requests and bounded private delivery storage, and starts no agents. Turning it off stops new observations; history stays. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'githubAutomationTasks',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'GitHub automation Tasks',
+    help: 'Let granted, live GitHub automation rules start Tasks, including rules in steps.',
+    description:
+      'Each start can spend model tokens under the rule’s budget. Turning it off holds matching rules and stops stepped runs that are waiting. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'isolatedGitHubRepairs',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Isolated GitHub repairs',
+    help: 'Run granted GitHub repairs in Docker and keep each proposal for review.',
+    description:
+      'Can spend provider credits. Draft pull requests need a separate single-use grant, and turning this off ends unused ones. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'pullRequestAgentFeedback',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Pull request agent feedback',
+    help: 'Station checks pull requests chats and Tasks keep, and can tell their agents what needs fixing.',
+    // Replaced the `pull-request-agent-feedback`, `pull-request-head-review`
+    // and `settle-when-done` previews. Read at each use
+    // (runtime-pull-request-feedback.ts `enabled`) through the synchronous
+    // app config; absent is off.
+    description:
+      'Checks GitHub every few minutes with this Station’s gh login. Messages and head reviews can use model credits. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'taskTrackerFollowUps',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Task tracker follow-ups',
+    help: 'Station records new GitHub comments, reviews and checks in tracker-backed Task briefs.',
+    // Replaced the `task-tracker-follow-ups` preview. Read on each poll and
+    // each lead wake (task-follow-up-poller.ts); absent is off.
+    description:
+      'Reads GitHub every five minutes with this Station’s gh login, and can wake the Task’s lead. Off by default.',
+    defaultValue: false,
   }),
   defineSetting({
     key: 'distributionProfile',
@@ -875,7 +1137,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Provider fallback order',
     help: 'Choose the providers to try after a retryable refusal.',
     description:
-      'Ordered fallback providers for each primary provider in the Provider failover preview.',
+      'Ordered fallback providers for each primary provider, tried after a retryable refusal.',
     userFacing: false,
   }),
   defineSetting({

@@ -195,9 +195,9 @@ Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
 attachments, Task memory, personal Task review or personal Agent requests.
-The [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
-has separate, publication-bound routes requiring `execute` and a participating
-browser. With **Task review** also enabled, eligible members can
+[Shared Task agents](task-room-agent-requests.md#shared-work-negotiation)
+have separate, publication-bound routes requiring `execute` and a participating
+browser. Eligible members can
 [comment on a published answer](../reference/api.md#shared-answer-comments)
 and inspect decisions. A Contributor can preview and send selected feedback
 from other members to the original Agent. Accepting the latest answer also
@@ -211,7 +211,7 @@ fallback. Missing and unpublished Tasks give the same response. Membership
 grants no host execution or private Session access. The local account and
 route tests exercise two principals. Independent human use remains unverified.
 
-**Guest visibility.** The [presence preview](../reference/api.md#shared-task-presence)
+**Guest visibility.** [Shared Task presence](../reference/api.md#shared-task-presence)
 uses the same Project `view` action for observing and volunteering a label.
 Publishing also requires an approved participating browser and explicit
 confirmation for this visit. A Viewer can show a label. Sharing typing

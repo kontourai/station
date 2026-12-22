@@ -2,7 +2,7 @@
  * The `opencode` provider at the orchestration seams:
  *
  * - `GET /api/orchestration/providers` (`listProviders`) lists it only
- *   while the `opencode-native-engine` Feature Preview is on.
+ *   while its native engine is on (always, in runtime composition).
  * - Ruling R5′: every engine start (`assertAdapterReady`) is governed by the
  *   managed policy's `acp` entry for an `opencode` session.
  */

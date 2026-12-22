@@ -81,11 +81,9 @@ lessons for the Project. **Details** contains identity, workspace metadata,
 Basis, references and inspection. Subtask completion leaves the parent's
 status for its owner to decide.
 
-With **Task capabilities** enabled in **Settings → Advanced → Feature previews**,
 Details includes the capability and evidence path. Open **Inspect Project
 tools** to search the existing catalog. Project Agent management access is
-required. Closing inspection, leaving Details, or disabling the preview stops
-its reads. While open, the SDK refreshes access and catalog setup every five
+required. Closing inspection or leaving Details stops its reads. While open, the SDK refreshes access and catalog setup every five
 seconds.
 
 For example, define a documentation change and its acceptance checks in Plan.
@@ -103,9 +101,9 @@ Overview; selecting a work chat opens that conversation. A conversation linked
 to multiple Tasks stays separate. Running counts reflect actual chats, so an
 in-progress Task alone does not add another running item.
 
-Open **Details → Written to the issue** on a Task created from a verified
-GitHub issue with **GitHub Task updates** enabled, or on a Task imported
-with **Jira and Linear**. Each recorded attempt shows its target, time,
+On a personal Station, open **Details → Written to the issue** on a Task
+created from a verified GitHub issue, or on a Task imported with
+**Jira and Linear**. Each recorded attempt shows its target, time,
 outcome and any failure. Retry links point to the original attempt.
 External `gh` commands and unrelated pull request actions leave no entry here.
 
@@ -114,7 +112,6 @@ visible. Run `station doctor` for a local diagnosis.
 
 ### Invite a team
 
-Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
 Open **Conversation → Invite team** in a Task you can read and write. Select
 the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
 Choose up to 12 Agents. **Save team** keeps their IDs and setup fingerprints

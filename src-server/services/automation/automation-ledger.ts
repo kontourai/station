@@ -456,7 +456,7 @@ export type AutomationStepAnswerOutcome =
   | Readonly<{
       kind:
         | Exclude<AnswerStepOutcome['kind'], 'answered'>
-        /** The `automation-steps` preview is off. */
+        /** The `githubAutomationTasks` setting is off. */
         | 'preview-disabled'
         /** Authority could not be checked; nothing was recorded. */
         | 'unavailable';

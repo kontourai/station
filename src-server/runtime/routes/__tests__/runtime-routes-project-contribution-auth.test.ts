@@ -402,8 +402,6 @@ describe('project contribution routes over the REAL auth path (execution offers 
         },
         credential === OPERATOR_CREDENTIAL ? LOOPBACK_ENV : REMOTE_TAILNET_ENV,
       );
-    expect((await request(OPERATOR_CREDENTIAL)).status).toBe(404);
-    await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
     expect((await request(h.delegation.credential)).status).toBe(403);
     expect((await request(h.delegation.credential, edit)).status).toBe(403);
     expect(
@@ -429,9 +427,6 @@ describe('project contribution routes over the REAL auth path (execution offers 
     };
     expect(await updated.json()).toMatchObject(result);
     expect((await request(OPERATOR_CREDENTIAL, edit)).status).toBe(409);
-    await h.featurePreviews.setEnabled('station-fleet-dashboard', false);
-    expect((await request(OPERATOR_CREDENTIAL, edit)).status).toBe(404);
-    await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
     expect(await (await request(OPERATOR_CREDENTIAL)).json()).toMatchObject(
       result,
     );
@@ -564,10 +559,6 @@ describe('project contribution routes over the REAL auth path (execution offers 
       expect(response.status, await response.clone().text()).toBe(200);
       return ((await response.json()) as { data: unknown }).data;
     };
-    expect(await capacityQuery(offerBody.resourceId)).not.toHaveProperty(
-      'runnerCapacity',
-    );
-    await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
     expect(await capacityQuery(offerBody.resourceId, false)).not.toHaveProperty(
       'runnerCapacity',
     );

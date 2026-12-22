@@ -66,8 +66,9 @@ owns limits, theme variables, Chromium prerequisites and page deletion semantics
 
 ## Station tools in your own chats
 
-With the **Station tools in chats** Feature Preview on (it is off by default
-while its [review findings](../decisions/html-replies.md#review-findings-and-the-default)
+With the **Station tools in chats** setting on (Settings → Permissions and
+safety; it is off by default while its
+[review findings](../decisions/html-replies.md#review-findings-and-the-default)
 are open), each chat you start gets a small set of `station-control` tools on
 any Agent, so it can find and read your chats, fork one, settle or reopen one
 when you ask, and hand work to another Agent on any engine:
@@ -113,8 +114,8 @@ Engines differ in how they are held to the list:
 
 To start without the set:
 
-- For every chat: leave **Station tools in chats** off in Settings → Advanced →
-  Feature previews. It is off by default.
+- For every chat: leave **Station tools in chats** off in Settings →
+  Permissions and safety. It is off by default.
 - For one Agent: choose **Remove** on **Station tools** in the Agent's Tools
   tab and save. That stores `tools.stationDefaults: false`, which you can also
   set in its `agent.json`, with `station agents update`, with
@@ -195,7 +196,7 @@ owed.
 - `respond_to_task_request` for an open approval or permission request from a
   delegated worker
 - `coordinator_picture_read` and `coordinator_picture_update` for the bound
-  designated coordinator, when the **Coordinator chat** preview is enabled.
+  designated coordinator, when the **Coordinator chat** setting is on.
   They keep short, person-scoped notes about readable conversations;
   Station rechecks source access on reads and updates. Notes are the
   coordinator's account, not authoritative live status. See [Houston's
@@ -358,12 +359,11 @@ conversations. Check `hasMore` even on an empty filtered page and pass
 `source: "runtime"` and `source: "store"`, then deduplicate by conversation ID.
 Keep the same Agent, source and inbox filter on each page. The default
 listing returns a single compatibility page. Device-local snoozes and filters
-do not affect this result. Filtering requires the **Open and Settled inbox** preview.
+do not affect this result.
 
 `settle_conversation` takes a `conversationId` and `settled` (`true` settles,
 `false` reopens) and writes the Session owner's own inbox record through the
-person's route, so it needs the **Open and Settled inbox** preview (refused with
-`feature_preview_disabled` otherwise) and a conversation the owner can read
+person's route, so it needs a conversation the owner can read
 (another person's reads as not found). An agent settles only when the person
 asks. The person's next message, a question, a failure or a stop reopens it.
 A conversation that is waiting on the person's answer or approval is refused
@@ -673,8 +673,8 @@ only on its own chat and the chats it delegated to
   the calling Session. Use the subscription for coordination across turns
   and keep `schedule_wake_up` as a long fallback heartbeat.
 - `watch_pull_request_status` watches a pull request already linked to a
-  readable Session in the caller's Project. With Pull request agent feedback
-  enabled on a personal Station, pass the source `sessionId` and an
+  readable Session in the caller's Project. With the Pull request agent
+  feedback setting on, on a personal Station, pass the source `sessionId` and an
   unambiguous linked PR number as `ref`. The parent owns the wait. A child
   reports the URL, head, checks and reviews to its parent.
   - Finish pushes, then choose `until`. Use `checks` for required checks
@@ -1172,8 +1172,8 @@ tool is never proposable (`station_control_person_only`). Station records the
 proposing chat as the job's `target`. Each approved run is a turn in that chat,
 on its own engine. With `projectId` (a Project's id), each run starts a new Task
 in the Project. That needs the chat to be able to start work there
-(`job_proposal_project_out_of_scope`) and the `project-schedules` Feature
-Preview to be on (`job_proposal_project_unavailable`).
+(`job_proposal_project_out_of_scope`) and the default-off **Project
+schedules** setting to be on (`job_proposal_project_unavailable`).
 The agent learns only the proposal's id and `open`. A conversation holds at
 most 3 open proposals (`job_proposal_limit_reached`).
 
@@ -1212,7 +1212,7 @@ An agent cannot create an Automation source or rule. It can ask for one
 
 Set `match.type` to `github.workflow_run.completed` for completed workflow
 runs. Only these rules accept an `episode`. With a `github-poll` source and
-[the new item preview](../design/automations.md#new-issues-and-pull-requests),
+[new item triggers](../design/automations.md#new-issues-and-pull-requests),
 you can also propose `github.issue.opened` or `github.pull_request.opened`.
 Include `issue.author_association` or `pull_request.author_association`,
 respectively, in `match.where`. Station checks the preview again when the
@@ -1352,8 +1352,8 @@ Because **Delegate** is opened from a chat's task context, the sheet identifies
 the new task as a **Child worker of** that chat and sends its session ID as the
 parent linkage. The result is the same resumable task exposed by
 `delegate_task`, not a separate UI-only job. Use **Open task** in the confirmation
-to return to a local Session or the sender’s record of a peer task. With
-**Paired Station chats** off, peer results are read-only. If the remote
+to return to a local Session or the sender’s record of a peer task. On a
+hosted Station, peer results are read-only. If the remote
 connection returns no sender record, follow the task on the receiving Station.
 
 ## Orchestration instructions
@@ -1396,16 +1396,15 @@ Delivery depends on the engine:
   replaces the transcript with a fresh native session, Station prepares the
   guidance using the current Agent setting and sends it on the next turn.
   Delivery depends on the replacement engine receiving `station-control`.
-- Codex gets device guidance only while the `codex-bound-browser-device-tools`
-  preview is on and the bound channel offers `device_open`. With that preview
-  on, a Codex Session whose Station Control is not coordinator-derived is told
+- Codex gets device guidance only while the `codexBoundTools` setting is on
+  and the bound channel offers `device_open`. With that setting on, a Codex Session whose Station Control is not coordinator-derived is told
   the `bound` catalog its bound channel carries; otherwise the
   `delegated-custody` subset.
 - Claude is told to load the tools it names with ToolSearch only when the
   Agent's `tools.mcpLoading` is `on-demand`, which is when Station turns
   Claude's tool search on. Under the harness default, Claude Code decides.
 - The tool-families line appears only for a new Codex Session admitted to tool
-  families: the `codex-tool-families` preview is on, Codex is 0.167.0 or later,
+  families: Codex is 0.167.0 or later,
   and its Station Control is on the header-token path. Claude, ACP engines and
   Codex's bound catalog are served without family loading (see
   [Admit Codex to tool families](agent-efficiency.md#admit-codex-to-tool-families)).
@@ -1572,7 +1571,7 @@ link to your conversation was derived or attested, never for a claim.
 
 To require a Git commit on a paired Station, use the
 [prepared request](delegation-attempt-claims.md#recover-a-paired-delegation-after-restart)
-with **Remote delegation recovery** enabled. A verified operator session can
+with the **Remote delegation recovery** setting on. A verified operator session can
 name one offered repository and a full commit in `preparedProject`. After
 a lost reply, check **Remote delegations** before starting different work.
 

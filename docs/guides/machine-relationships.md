@@ -28,7 +28,7 @@ Approval runs in one direction. A return connection needs its own approval.
 | Open another Station | That Station approves the Device and its permissions. | The destination checks the credential, current scopes and any person or account restrictions. Forgetting the saved address affects this Device. Revoke the Device at the destination to end its access. |
 | Decide pending requests | The operator can promote an existing Device with `access:approve`. Host sessions and qualifying owner Devices have their own pairing rules. | The pairing service checks each action and any restrictions on the requested grant. Approval rights alone cannot invite another Device or manage existing Devices. Remove the permission to stop future decisions. |
 | Manage Devices | The operator grants or removes `access:devices`. The host browser and owner Devices can manage ordinary Devices within their limits. | The Station checks the type of credential, the permitted operation and the person's current group. Managing Devices does not grant the right to promote another administrator. |
-| Connect for tasks | The sending operator starts enrollment or approves the exact destination from a local sign-in with **Local task connections** enabled. The receiver approves separately. | The sender keeps the outbound credential. The receiver enforces its grant. Removing the saved destination stops the sender using that entry. Revoke the delegation on the receiver to end access there. Neither action confirms cancellation of running work. |
+| Connect for tasks | The sending operator starts enrollment or approves the exact destination from a local sign-in on a personal Station. The receiver approves separately. | The sender keeps the outbound credential. The receiver enforces its grant. Removing the saved destination stops the sender using that entry. Revoke the delegation on the receiver to end access there. Neither action confirms cancellation of running work. |
 | Use shared Project resources | The Project owner or an authorized administrator grants a role. The receiving owner separately offers resources for portable execution. | The Project home checks current membership. The runner checks the Project identity, local binding, offer and Agent on the portable path. Remove membership to end participation or withdraw the offer to stop new use of that capacity. |
 | Approve a tool | The receiving Station applies the Agent's tool rules and local policy. | Each Station reviews its own tool installation. The same Agent can run on both after local review. Replacing a reviewed tool requires review again. Choosing **Allow once** applies to that request. |
 | Read conversation history | The Station holding the history checks the caller and the conversation's ownership or sharing rules. | A personal home has its own sharing rules. A second address does not prove two people are the same. See the [cross-route decision](../design/principals.md#cross-route-conversation-access-546-owner-decision) for the optional revocable link. |
@@ -38,7 +38,7 @@ Approval runs in one direction. A return connection needs its own approval.
 connections through `access:manage`, administering a Project and approving
 requests on the receiver are separate permissions. For setup, use the
 sending operator credential or open the desktop app or launcher on that
-computer with **Local task connections** enabled. Verify the destination
+computer (personal Stations only). Verify the destination
 before approving. A saved browser address alone grants no task access.
 
 When investigating a refusal, check the selected Station and signed-in person
@@ -54,9 +54,11 @@ attempt before starting another copy.
 Device access, Station peer access, or both. The grants have different holders
 and independent approval. Saving Device access preserves an existing selected
 Station; peer enrollment stores its credential only on the controlling server.
-The sending operator can set up the connection directly. With **Local task
-connections** enabled, the operator can also review a destination in the
-desktop app or a browser opened by the local launcher. The receiver still
+The sending operator can set up the connection directly. On a personal
+Station, the operator can also review a destination in the desktop app or a
+browser opened by the local launcher. With **Dynamic HTTPS routes** on,
+browser review needs a separate
+[approval origin](deployment.md#reaching-the-consent-origin-over-https). The receiver still
 approves independently. An ordinary paired device keeps its existing access.
 
 **Connect a device** — device reaches Station. Another device (a phone, a
@@ -66,15 +68,14 @@ to the access you grant. Station never stores the other device's private
 key material. Revocation prevents future credential use; it does not undo
 already-completed effects or prove an active remote job was cancelled.
 
-With **Station Fleet** enabled in **Settings → Advanced → Feature previews**,
-choose **Manage fleet** in the Station menu or the **Runs on** list.
+Choose **Manage fleet** in the Station menu or the **Runs on** list.
 Under **Add Station**, follow the arrow from the device or Station you want to use.
 
 - **Open another Station** lets you switch from this device to a saved Station.
 - **Connect for tasks** lets the current Station send work. If your sign-in
   can request access, confirm the destination and ask its operator to
-  approve. Device access starts unchecked. A desktop or launcher sign-in
-  on a personal Station needs **Local task connections** enabled on the sender.
+  approve. Device access starts unchecked. On a personal Station, a desktop
+  or launcher sign-in on the sender can do this too.
 
 You can also request task access from **Manage Station → Other Stations →
 Connect for tasks** without the Fleet preview.
@@ -144,10 +145,10 @@ draft and check again. A lost response is a reason to look up the original
 attempt before retrying.
 
 After a peer accepts the task, choose **Open task** on the sending Station.
-You can also find it again in **Chats** by its task description. With
-**Paired Station chats** off, the task shows the receiving Station, status
+You can also find it again in **Chats** by its task description. On a hosted
+Station, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
-With the preview on, open the task in **Chats** to reply on the receiving
+Where paired chats are served, open the task in **Chats** to reply on the receiving
 Station. Open **Details** (or **This chat** in the classic dock) and look
 under **Task** for the original status, session ID and evidence.
 The receiver must be reachable and allow this connection to read
@@ -238,8 +239,7 @@ public application, physical-device and release qualification limits.
 
 ### Starting a chat on a paired Station
 
-With the personal-host **Paired Station chats** Feature Preview enabled,
-New Chat can use a paired Station’s ordinary foreground chat API. Choose its
+On a personal Station, New Chat can use a paired Station’s ordinary foreground chat API. Choose its
 Agent & model and explicitly choose a Project from its own list, or No project.
 The source keeps a dock tab; the receiver owns the conversation, providers and
 credits. Replies, Stop and request answers go to that receiver. The bridge uses
@@ -471,7 +471,7 @@ delivery. A collaborator does not need to contribute a computer, checkout, or
 provider credentials to read that shared work. A Commenter can also reply when
 their browser has the **Participate in shared Projects** grant.
 
-The optional [Shared Task presence preview](deployment-authentication.md#let-a-guest-show-who-is-here)
+[Shared Task presence](deployment-authentication.md#let-a-guest-show-who-is-here)
 lets a signed-in guest see who chose to appear in one publication. Showing
 their own label requires a participating browser. A Viewer can do this
 without gaining permission to post a message. One person on two approved

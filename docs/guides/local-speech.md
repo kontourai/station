@@ -1,27 +1,22 @@
 # Local speech and media tools
 
-**Local speech** and **Walkthroughs** are Station-wide **Feature Previews, off by
-default**. The operator enables them in **Settings → Advanced → Feature previews**
-(`/settings?view=feature-previews&highlight=feature-previews`). **Local speech**
-gates `POST /api/transcription` and the **Station (local)** speech-to-text provider.
-**Walkthroughs** gates recording imports and reads; see the [import guide](walkthroughs.md).
-The runtime owns both previews and their shared services in
+**Local speech** (`POST /api/transcription` and the **Station (local)**
+speech-to-text provider) and **Walkthroughs** (recording imports and reads; see
+the [import guide](walkthroughs.md)) work on a personal Station. A hosted Station
+does not serve them. Their shared services are composed in
 [local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts).
-Choices persist and apply immediately without a restart.
+Both were Feature Previews until 2026-12-21. A personal host still lists
+`local-speech` and `walkthroughs` in the preview catalog as read-only graduated
+entries that read on; the app registers **Station (local)** only for a Station
+that lists Local speech.
 
-The operator-only `/api/media-tools/status` and `/api/media-tools/download` routes
-are available when **either** preview is enabled. With both off they return
-HTTP 404, `success:false`, `code:'feature_preview_disabled'`,
-`previewId:'walkthroughs'`, and the Settings path above; the explanation offers
-either switch. Transcription uses the same refusal with `previewId:'local-speech'`.
-The CLI preserves the server explanation and exits nonzero. A preview grants
-neither operator authority nor download consent. No automatic download occurs.
+The operator-only `/api/media-tools/status` and `/api/media-tools/download`
+routes serve both. Neither grants operator authority or download consent. No
+automatic download occurs.
 
-Existing device decoding may use host-installed or already downloaded ffmpeg
-with both previews off. It never downloads. The decoder's consent remedy leads
-to the gated media-tools routes, so the operator must enable either preview and
-consent before acquiring missing tools. Disabling hides access to the download
-routes without removing installed executables or breaking existing decoding.
+Existing device decoding may use host-installed or already downloaded ffmpeg.
+It never downloads. The decoder's consent remedy leads to the media-tools
+routes, where the operator consents before acquiring missing tools.
 
 Station acquires optional ffmpeg/ffprobe, sherpa-onnx and the English Parakeet
 TDT 110M int8 model only after operator consent. Nothing is fetched by status
@@ -79,11 +74,10 @@ requires host-installed tools or fresh operator download consent.
 
 ## Dictate a message
 
-After enabling **Local speech** on the selected Station, the app loads its
-speech provider. Open **Settings → Chat and voice → Speech-to-text** and select
+On a personal Station, the app loads its local speech provider. Open **Settings → Chat and voice → Speech-to-text** and select
 **Station (local)**. Click the composer microphone to record, then click
-again to stop. On a phone with **Station Voice** on, the microphone opens a
-menu first: choose **Dictate**. Station uploads the clip to the selected Station and transcribes
+again to stop. On a phone, the microphone opens a menu first: choose
+**Dictate**. Station uploads the clip to the selected Station and transcribes
 it there. The microphone is released before upload; the control shows
 **Cancel transcription** while waiting; clicking it aborts the upload/request
 and discards any late response. Only the final text lands in the
@@ -94,8 +88,8 @@ run in the client browser.
 
 If tools are missing, ask this Station’s operator to run `station media-tools
 status`, then explicitly consent with `station media-tools download --yes`
-against that instance. With **Station Voice** also enabled, the operator
-can instead use **Customize → Providers → Speech services**. The list shows
+against that instance. The operator can instead use **Customize → Providers →
+Speech services**. The list shows
 existing host tools, installed components and download sizes. **Download**
 requests just the missing components on the connected Station. Check the
 Station name before consenting, especially on a phone. Closing the page
@@ -105,19 +99,14 @@ limits and microphone failures show a remedy beside the composer. It stays
 until the next attempt. Nothing retries or downloads automatically. The client bounds recording to 60 minutes
 and 32 MiB; the server also validates the uploaded clip.
 
-The UI follows the same live preview query as destination visibility. Disabling
-removes the provider and cancels its capture/upload when that choice is observed;
-changing Station, changing providers or closing the owning composer also discards
-pending dictation. The server preview switch itself does not cancel recognition already admitted.
-A toggle made in another client is observed on the existing query’s next
-refresh; the route still rechecks persisted preview state on every request.
+Changing Station, changing providers or closing the owning composer discards
+pending dictation.
 
 ## Talk in an existing chat
 
-Enable **Station Voice** under **Settings → Advanced → Feature previews**.
-This adds controls without asking for microphone access or installing models.
-**Local speech** is a separate choice, needed only for Station transcription.
-For a first call, open **Settings → Chat and voice**. Choose input and
+Talk needs no setup step: it asks for no microphone access and installs no
+models until you start a call. Station transcription is the separate **Station
+(local)** choice. For a first call, open **Settings → Chat and voice**. Choose input and
 playback services. With browser playback you can preview an installed voice
 and change its speed. Select **Manage speech services** to open **Customize →
 Providers**. Use Back to return to your saved playback settings.
@@ -202,7 +191,7 @@ Disconnect before removing a model. These controls manage Speaches only.
 Select input, playback or both. For playback, enter a voice name supported
 by the model. **Use selected models** connects this tab. The service receives
 recordings for input and reply text for playback. Reloading, changing
-Stations or disabling the preview disconnects it. Select an available
+Stations disconnects it. Select an available
 service again in **Chat and voice** to resume. Station never silently
 switches a saved service to a different provider.
 
@@ -239,15 +228,11 @@ bytes rather than a caller-selected host path. It checks streamed as well as
 declared size (32 MiB), limits upload reading to 60 seconds, and checks current
 authentication before upload, transcription and response. It is independent of
 a Project. The composed body budget passes a lazy bounded stream, so the
-preview and current-principal checks precede reading. Refusals close the upload
+current-principal check precedes reading. Refusals close the upload
 connection. The built-UI proxy uses a 60-second media receive-idle window and
 a 16-minute transcription response window after upload, preserving the
 recognizer deadline through that entry point. The media-tools routes require the operator because they install
-executables into the instance home. Both route families mount on personal hosts. Selectors are read for each request
-and again before download/recognition after reading its body. Disabling does not
-cancel a download or recognition already started. A missing or unreadable preview
-store selects off. The preview owner requires real human speech accuracy,
-platform loading, resource and operator usability evidence before promotion.
+executables into the instance home. Both route families mount on personal hosts.
 See [API](../reference/api.md#local-speech-and-media-tools),
 [SDK](../reference/sdk.md#local-speech-and-media-tools) and
 [CLI](../reference/cli.md#local-speech-and-media-tools).

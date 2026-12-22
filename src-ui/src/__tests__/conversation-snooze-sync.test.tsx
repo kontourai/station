@@ -30,6 +30,11 @@ vi.mock('../contexts/ApiBaseContext', async (original) => ({
   ...(await original<typeof import('../contexts/ApiBaseContext')>()),
   useHostRequestAuthorityScope: () => host.scope,
 }));
+vi.mock('../hooks/useGraduatedFeature', () => ({
+  // An older Station lists the preview; `false` is its saved off choice.
+  useGraduatedFeature: (id: string) =>
+    id !== 'conversation-resolution' || host.enabled,
+}));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set(host.enabled ? ['conversation-resolution'] : []),

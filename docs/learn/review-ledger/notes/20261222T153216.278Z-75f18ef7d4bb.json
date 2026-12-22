@@ -1,0 +1,7 @@
+{
+  "revision": "e3f2fc13a582d3d6f996030121358ebf105bad80",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Re-reviewed after setting labels were renamed in settings-registry.ts, settings-catalog.ts, the generated registry and app.schema.json (Desktop nearby discovery; Resume agent turns after a crash; 'other compatible engines' in the plugin tools help). Grep confirmed this page uses none of the old label strings; its claims are unaffected.","inputs":["docs/guides/plugins.md","schemas/app.schema.json"]}
+  ]
+}

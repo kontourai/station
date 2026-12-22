@@ -2,6 +2,7 @@ import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
   useAgentsQuery,
   useAttentionQuery,
+  useFeaturePreviewsQuery,
   useMessageSearchQuery,
   usePersonalLayoutsQuery,
   usePluginsQuery,
@@ -46,6 +47,7 @@ import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
@@ -254,6 +256,12 @@ export default function CommandPalette({
   // archive#3313: previewFlag-gated destinations (Developer, enabled previews)
   // appear here iff their flag is on — same set the sidebar filters with.
   const surfaceVisibilityFlags = useSurfaceVisibilityFlags();
+  // Older hosts refuse the sharing setting while their former
+  // `project-sharing-setting` preview is off.
+  const projectSharingSettingServed = graduatedOn(
+    useFeaturePreviewsQuery().data,
+    'project-sharing-setting',
+  );
   const initialProject = request?.projectId;
   const messagesOnly = request?.messagesOnly ?? false;
 
@@ -326,9 +334,7 @@ export default function CommandPalette({
           experimentalTrustEnabled: developerFeatures.trust,
           experimentalStationRoutesEnabled: stationRoutesEnabled,
           chatWorkspaceEnabled: chatWorkspace,
-          projectSharingSettingEnabled: surfaceVisibilityFlags.has(
-            'project-sharing-setting',
-          ),
+          projectSharingSettingEnabled: projectSharingSettingServed,
         },
         locale,
         navigate,
@@ -345,7 +351,7 @@ export default function CommandPalette({
       developerFeatures.trust,
       stationRoutesEnabled,
       chatWorkspace,
-      surfaceVisibilityFlags,
+      projectSharingSettingServed,
     ],
   );
   useEffect(() => {
@@ -1216,11 +1222,7 @@ export default function CommandPalette({
   );
 
   if (!open) return null;
-  if (
-    surfaceVisibilityFlags.has('global-find') &&
-    !connectedSearch &&
-    !messagesOnly
-  )
+  if (!connectedSearch && !messagesOnly)
     return (
       <WorkspaceSearchBoundary
         key={JSON.stringify([

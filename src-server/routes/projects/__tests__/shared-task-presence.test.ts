@@ -78,7 +78,7 @@ function fixture() {
     });
   const original = publish();
   const projection = { ...task, projectId: 'p1' } as TaskRecord;
-  const controls = { enabled: true, epoch: 1, beforeCommit: () => {} };
+  const controls = { enabled: true, beforeCommit: () => {} };
   const service = new ProjectSharedTaskService({
     store,
     readTask: () => projection,
@@ -137,7 +137,6 @@ function fixture() {
   };
   const presence = createSharedTaskPresence({
     enabled: () => controls.enabled,
-    generation: () => controls.epoch,
     mayAccess: (request, method) =>
       method === 'GET'
         ? requests.get(request)!.read
@@ -410,7 +409,7 @@ test('a read-only Device cannot publish and a body cannot smuggle draft data', a
   expect(h.pairing.captureSharedTaskDevice).not.toHaveBeenCalled();
 });
 
-test.each(['membership', 'session', 'Device grant', 'preview'])(
+test.each(['membership', 'session', 'Device grant'])(
   'evicts a visible person after losing %s and rejects the old renewal',
   async (reason) => {
     const h = fixture();
@@ -419,7 +418,6 @@ test.each(['membership', 'session', 'Device grant', 'preview'])(
     if (reason === 'membership') h.alice.member.revision++;
     if (reason === 'session') h.alice.signed = false;
     if (reason === 'Device grant') h.alice.device.grantId = randomUUID();
-    if (reason === 'preview') h.controls.epoch += 2;
     expect((await h.read(h.bob)).people).toEqual([]);
     expect(
       (await h.request(h.alice, { ...visit, command: 'renew' })).status,
@@ -494,7 +492,7 @@ test('eligible history observers receive empty presence hints only while admitte
   }
 });
 
-test('disabled GET and POST return the preview refusal before publication or Device access', async () => {
+test('an unserved Station refuses GET and POST before publication or Device access', async () => {
   const h = fixture();
   const admit = vi.spyOn(h.service, 'admitRead');
   h.controls.enabled = false;
@@ -503,11 +501,7 @@ test('disabled GET and POST return the preview refusal before publication or Dev
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({
       success: false,
-      error: expect.any(String),
-      code: 'feature_preview_disabled',
-      previewId: 'shared-task-presence',
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
+      error: 'Shared Task presence unavailable',
     });
   }
   expect(admit).not.toHaveBeenCalled();

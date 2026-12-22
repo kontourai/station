@@ -57,6 +57,8 @@ export function useStagedAgentChange({
   report: (message: string) => void;
 }) {
   const { updateChat } = useActiveChatActions();
+  // The chat's own Station says whether it stages Agent changes: a current
+  // host lists the graduated entry as on, and an older one its preview choice.
   const previews = useFeaturePreviewsQuery(
     apiBase,
     { enabled: Boolean(chat && scope) },

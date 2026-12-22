@@ -183,7 +183,12 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       () => new Promise<void>((resolve) => server.close(() => resolve())),
     );
     const port = await listening;
-    const enabledPreviews = new Set(['pull-request-agent-feedback']);
+    const enabledPreviews = new Set<string>();
+    /** Saved Station settings, read at each use as the real loader does. */
+    const appSettings: {
+      continueUnattendedAfterRestart?: boolean;
+      pullRequestAgentFeedback?: boolean;
+    } = { pullRequestAgentFeedback: true };
     const bindPreview = (definition: { id: string }) => ({
       select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
         enabledPreviews.has(definition.id)
@@ -196,8 +201,9 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // Graduated previews keep a catalog entry for older clients.
+        keepGraduated: () => {},
         bind: bindPreview,
-        taskInboxActions: bindPreview({ id: 'task-inbox-actions' }),
       },
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -209,6 +215,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => appSettings,
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -452,6 +459,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       taskGraph,
       asOperator,
       enabledPreviews,
+      appSettings,
       connect,
       dispatchedTask,
       documentText,
@@ -757,8 +765,6 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       key: 'scope',
       text: 'CLI too?',
     });
-    expect(await listed()).not.toHaveProperty('openAutomationWaitIds');
-    e.enabledPreviews.add('task-inbox-actions');
     expect(await listed()).toMatchObject({
       openQuestionCount: 1,
       openAutomationWaitIds: [],
@@ -775,17 +781,6 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       text: 'No.',
       keepInBrief: true,
     };
-    const refused = await e.asOperator(
-      'POST',
-      `/api/tasks/${taskId}/room/memory/records`,
-      keptAnswer,
-    );
-    expect(refused.json).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'task-answer-handoff',
-    });
-    expect((await listed())?.openQuestionCount).toBe(1);
-    e.enabledPreviews.add('task-answer-handoff');
     await call('task_record', {
       kind: 'question',
       key: 'scope',
@@ -935,7 +930,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
 
   test('the production inbox refuses automatic continuation without a current interruption', async () => {
     const e = await setup();
-    e.enabledPreviews.add('continue-unattended-after-restart');
+    e.appSettings.continueUnattendedAfterRestart = true;
     const { sessionId } = await e.dispatchedTask();
     const conversationId =
       e.store.conversationForSession(sessionId)?.conversationId ?? sessionId;

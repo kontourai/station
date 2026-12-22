@@ -8,7 +8,6 @@ import {
 } from '@kontourai/station-contracts/pull-request-provider';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   PULL_REQUEST_REFERENCE_SEARCH_MAX,
   type PullRequestReferenceReads,
@@ -69,7 +68,6 @@ export function createPullRequestRoutes(
     guideWriterIdentityForRequest?: Identity;
     guides?: PullRequestReviewGuideService;
     operatorIdentityForRequest: Identity;
-    workspaceEnabled?: () => boolean;
     linkOpened?: (
       request: Request,
       thread: string,
@@ -77,12 +75,8 @@ export function createPullRequestRoutes(
       actor: string,
     ) => Promise<void>;
     isRequestPrincipalCurrent?: (request: Request) => boolean;
-    /**
-     * The composer's `#` menu (Pull request references preview). Absent:
-     * the route is not offered.
-     */
+    /** The composer's `#` menu. Absent: the route is not offered. */
     references?: {
-      preview: FeaturePreviewSelector;
       reads: PullRequestReferenceReads;
     };
   },
@@ -273,23 +267,6 @@ export function createPullRequestRoutes(
   const references = options.references;
   if (references)
     app.get('/references', async (c) => {
-      const enabled = references.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-      if (!enabled)
-        return c.json(
-          {
-            success: false,
-            error:
-              'Enable Pull request references in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: 'pull-request-references',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
-          404,
-        );
       if (!current(c))
         return c.json({ success: false, error: 'Station access changed' }, 403);
       const ref = c.req.query('ref');
@@ -436,11 +413,7 @@ export function createPullRequestRoutes(
     c.header('Cache-Control', 'private, no-store');
     if (c.req.query('job') !== undefined) {
       const actor = operator(c);
-      const allowed = () =>
-        !!actor &&
-        current(c) &&
-        operator(c) === actor &&
-        options.workspaceEnabled?.();
+      const allowed = () => !!actor && current(c) && operator(c) === actor;
       if (!allowed())
         return c.json(
           {
@@ -496,7 +469,7 @@ export function createPullRequestRoutes(
       .safeParse(c.req.query('part'));
     if (!part.success)
       return c.json({ success: false, error: 'Unknown review section' }, 400);
-    const canReadLogs = () => !!operator(c) && !!options.workspaceEnabled?.();
+    const canReadLogs = () => !!operator(c);
     const result = part.data
       ? await x.provider.getReviewSnapshot(
           x.context,
@@ -709,7 +682,7 @@ export function createPullRequestRoutes(
           403,
         );
       const thread = c.req.query('thread');
-      const link = thread && options.workspaceEnabled?.() && options.linkOpened;
+      const link = thread && options.linkOpened;
       pullRequestOps.add(1, {
         operation: 'open',
         repo: `${x.context.repository.owner}/${x.context.repository.name}`,
@@ -732,8 +705,7 @@ export function createPullRequestRoutes(
         pr.repository.name === name &&
         /^[1-9]\d*$/.test(pr.ref) &&
         current(c) &&
-        operator(c) === actor &&
-        options.workspaceEnabled?.()
+        operator(c) === actor
       ) {
         try {
           await link(

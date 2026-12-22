@@ -535,7 +535,7 @@ For a phone and laptop, sign in to **one Station** from both. It owns the
 room, orders messages and keeps history. No second server is needed.
 
 For a planned change of computer, use **Keep a copy** on a disposable personal
-Project with the **Station Fleet** preview. Sends complete on the current
+Project from **Station Fleet**. Sends complete on the current
 Station. The other Station can sleep. Only **Move room** changes where people
 write. The destination never opens the copy just because the source disappears.
 
@@ -745,8 +745,7 @@ Sessions and credentials stay local. Accounts and actors retain their original i
 
 ### Follow a room on this device
 
-Save a direct sign-in to the standby and enable **Paired Station chats** on
-the source. Setup records the destination slug. For manual enrollment with
+Save a direct sign-in to the standby from a personal source Station. Setup records the destination slug. For manual enrollment with
 different slugs, set `targetSlug` in the source file. Open the full room and
 select **Follow move** (**Follow takeover** for automatic failover). While
 that room stays open, Station checks the saved destination every 15 seconds. It

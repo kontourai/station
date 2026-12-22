@@ -1,8 +1,7 @@
 /**
  * #6584: the Open Factory run endpoints, end to end through the real route,
- * service, Flow Agents planner and run reducer, TaskGraph store, Feature
- * Preview registry, automation operator proof and hardened Git reads of a
- * real repository. The only substitutes are the Project list (one Project
+ * service, Flow Agents planner and run reducer, TaskGraph store,
+ * automation operator proof and hardened Git reads of a real repository. The only substitutes are the Project list (one Project
  * whose folder is the fixture repository) and the Task authority predicate,
  * which a test flips to prove the route refuses without it.
  */
@@ -27,7 +26,6 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { composeOpenFactoryRunService } from '../../../runtime/routes/open-factory-run-composition.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createOpenFactoryGitReader } from '../../../services/open-factory/open-factory-git-snapshot.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import {
@@ -179,13 +177,6 @@ function station(
 ) {
   const home = options.home ?? temp('station-open-factory-home-');
   const logger = createLogger({ name: 'open-factory-run-test' });
-  const featurePreviews = new FeaturePreviewRegistry(home, logger);
-  const preview = featurePreviews.bind({
-    id: 'open-factory-runs',
-    label: 'Open Factory runs',
-    description:
-      "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
-  });
   const projects = {
     folder: repo,
     listProjects: () => [
@@ -234,8 +225,6 @@ function station(
         access.serviceRequests++;
         return loadService();
       },
-      enabled: () =>
-        preview.select({ enabled: () => true, disabled: () => false }),
       principalCurrent: () => access.principalCurrent,
       operator: automationOperatorProof({
         hosted: () => false,
@@ -253,11 +242,8 @@ function station(
     access,
     projects,
     taskGraph,
-    featurePreviews,
     anonymous: routes,
     app: withOperatorPrincipal(routes),
-    enable: () => featurePreviews.setEnabled('open-factory-runs', true),
-    disable: () => featurePreviews.setEnabled('open-factory-runs', false),
   };
 }
 
@@ -381,7 +367,6 @@ test('the two files from Settings run in a local repository without a remote', a
   git(repo, ['add', '-A']);
   git(repo, ['commit', '-q', '-m', 'Local Factory']);
   const s = station(repo);
-  await s.enable();
   const mapping = { workers: { lead: 'station.read-only-review' } };
   const gates = { scope: { decision: { answers: ['approve', 'revise'] } } };
   const { run } = await launchToGate(s, null, { mapping, gates });
@@ -449,7 +434,6 @@ test('the checked-in Station Blueprint creates a blocked Task without supplying 
   git(repo, ['commit', '-q', '-m', 'Proposed change']);
   const head = git(repo, ['rev-parse', 'HEAD']).trim();
   const instance = station(repo);
-  await instance.enable();
   const { preview, run, grant } = await launchToGate(instance, { base, head });
   expect(grant.commit).toBe(head);
   expect(run.pending).toMatchObject({
@@ -482,7 +466,7 @@ describe('Open Factory run routes', () => {
     s = station(fixture.repo);
   });
 
-  test('refuse without the operator, for an agent, and with the preview off, before any feature state', async () => {
+  test('refuse without the operator and for an agent, before any feature state', async () => {
     const change = { base: fixture.base, head: fixture.head };
     await refused(
       await call(s.anonymous, 'POST', '/preview', previewRequest(change)),
@@ -496,37 +480,12 @@ describe('Open Factory run routes', () => {
       403,
       'open_factory_operator_required',
     );
-    for (const [path, body] of [
-      ['/preview', previewRequest(change)],
-      [
-        '/grants',
-        { ...previewRequest(change), reviewDigest: `sha256:${'0'.repeat(64)}` },
-      ],
-      [
-        '/runs',
-        {
-          grantId: 'grant-00000001',
-          reviewDigest: `sha256:${'0'.repeat(64)}`,
-          idempotencyKey: 'launch-key-0001',
-        },
-      ],
-      ['/runs/run-1/responses', {}],
-      ['/runs/run-1/resume', { expectedRevision: 1 }],
-    ] as const) {
-      const body404 = await refused(
-        await call(s.app, 'POST', path, body),
-        404,
-        'feature_preview_disabled',
-      );
-      expect(body404).toMatchObject({ previewId: 'open-factory-runs' });
-    }
     expect(s.access.serviceRequests).toBe(0);
     expect(existsSync(join(s.home, 'open-factory'))).toBe(false);
     expect(s.taskGraph.listTasks()).toEqual([]);
   });
 
   test('previews the bound definition and plan, then launches to the human gate through a Task', async () => {
-    await s.enable();
     const change = { base: fixture.base, head: fixture.head };
     const { preview, grant, run } = await launchToGate(s, change);
 
@@ -652,7 +611,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('only an authorized in-person answer on the open gate moves the run; replays and stale answers do not', async () => {
-    await s.enable();
     const { run } = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
@@ -784,7 +742,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('a paused run survives a restart and accepts exactly one of two concurrent answers', async () => {
-    await s.enable();
     const { run } = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
@@ -809,7 +766,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('the snapshot is Git objects at the bound commit, and a changed definition needs a new review', async () => {
-    await s.enable();
     const request = previewRequest(null);
     const first = await ok<OpenFactoryRunPreview>(
       await call(s.app, 'POST', '/preview', request),
@@ -837,7 +793,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('an identical copy at another folder needs a new review', async () => {
-    await s.enable();
     const request = previewRequest(null);
     const preview = await ok<OpenFactoryRunPreview>(
       await call(s.app, 'POST', '/preview', request),
@@ -870,7 +825,6 @@ describe('Open Factory run routes', () => {
         if (revoke) t.access.task = false;
       },
     });
-    await t.enable();
     const { run } = await launchToGate(t, {
       base: fixture.base,
       head: fixture.head,
@@ -897,7 +851,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('a run whose checkout no longer matches its grant stays paused until it matches again', async () => {
-    await s.enable();
     const { run } = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
@@ -954,8 +907,7 @@ describe('Open Factory run routes', () => {
     expect(done.run.status).toBe('completed');
   });
 
-  test('cancel stays available with the preview off; a revoked or expired grant cannot launch or answer', async () => {
-    await s.enable();
+  test('a revoked or expired grant cannot launch or answer, and the run can still be canceled', async () => {
     const { run, grant } = await launchToGate(s, {
       base: fixture.base,
       head: fixture.head,
@@ -965,12 +917,6 @@ describe('Open Factory run routes', () => {
       await respond(s, run, 'approve'),
       409,
       'open_factory_grant_unusable',
-    );
-    await s.disable();
-    await refused(
-      await respond(s, run, 'approve'),
-      404,
-      'feature_preview_disabled',
     );
     const canceled = await ok<{ run: OpenFactoryRunView; replayed: boolean }>(
       await call(s.app, 'POST', `/runs/${run.id}/cancel`, {
@@ -992,7 +938,6 @@ describe('Open Factory run routes', () => {
     expect(again.replayed).toBe(true);
 
     // A revoked grant and an expired grant cannot launch.
-    await s.enable();
     const request = previewRequest(null);
     const preview = await ok<OpenFactoryRunPreview>(
       await call(s.app, 'POST', '/preview', request),
@@ -1051,7 +996,6 @@ describe('Open Factory run routes', () => {
           else t.access.principalCurrent = false;
         },
       });
-      await t.enable();
       const request = previewRequest(null);
       const preview = await ok<OpenFactoryRunPreview>(
         await call(t.app, 'POST', '/preview', request),
@@ -1080,7 +1024,6 @@ describe('Open Factory run routes', () => {
   test('honors a repository gate policy when the reviewed mapping matches', async () => {
     const sample = fixtureRepository(STATION_GATE);
     const instance = station(sample.repo);
-    await instance.enable();
     const { run } = await launchToGate(instance, {
       base: sample.base,
       head: sample.head,
@@ -1204,7 +1147,6 @@ describe('Open Factory run routes', () => {
   ])('blocks $name before any grant', async ({ factory, request, code }) => {
     const repo = fixtureRepository(factory);
     const t = station(repo.repo);
-    await t.enable();
     const body = previewRequest(null, request);
     const preview = await ok<OpenFactoryRunPreview>(
       await call(t.app, 'POST', '/preview', body),
@@ -1229,7 +1171,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('refuses a symlinked Factory file instead of skipping it', async () => {
-    await s.enable();
     symlinkSync(
       '../../prompts/inspect.md',
       join(fixture.repo, 'workers', 'foreman', 'linked.md'),
@@ -1249,7 +1190,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('keeps parser and Git refusal details out of the response', async () => {
-    await s.enable();
     for (const fields of [
       { privateKeyName: true },
       { revision: 'missing-private-branch' },
@@ -1270,7 +1210,6 @@ describe('Open Factory run routes', () => {
   });
 
   test('rejects revision expressions and options before reading the checkout', async () => {
-    await s.enable();
     for (const revision of [
       '--output=/tmp/x',
       'HEAD~1',

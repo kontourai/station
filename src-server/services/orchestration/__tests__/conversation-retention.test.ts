@@ -13,7 +13,6 @@ import {
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
 import { BoardStore } from '../../board/board-store.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { createStorageReport } from '../../infra/storage-report.js';
 import { startConversationRetention } from '../conversation-retention-job.js';
 import { EventBus } from '../event-bus.js';
@@ -292,16 +291,12 @@ describe('conversation database retention', () => {
     },
   );
 
-  test('the timer waits for opt-in and preserves a session with a pinned Board widget', async () => {
+  test('the timer waits for the setting and preserves a session with a pinned Board widget', async () => {
     const { path, store, db } = fixture();
-    const home = tempDir('station-retention-preview-');
-    const logger = createLogger({ name: 'retention-preview-test' });
-    const registry = new FeaturePreviewRegistry(home, logger);
-    const preview = registry.bind({
-      id: 'conversation-retention',
-      label: 'Conversation database retention',
-      description: 'Archive settled conversations.',
-    });
+    const home = tempDir('station-retention-setting-');
+    const logger = createLogger({ name: 'retention-setting-test' });
+    // The `conversationRetention` setting as composition reads it: default off.
+    const config: { conversationRetention?: boolean } = {};
     const boards = new BoardStore(join(home, 'boards'));
     await boards.pin(
       { kind: 'session', id: 'pinned' },
@@ -322,8 +317,7 @@ describe('conversation database retention', () => {
     const stop = startConversationRetention({
       store,
       path,
-      enabled: () =>
-        preview.select({ enabled: () => true, disabled: () => false }),
+      enabled: () => config.conversationRetention === true,
       runtimeBlocker: () => (id) => boards.hasPinnedSessionWidgets(id),
       idle: () => false,
       logger,
@@ -332,7 +326,7 @@ describe('conversation database retention', () => {
       vi.advanceTimersByTime(60_000);
       expect(existsSync(`${path}.archive.sqlite`)).toBe(false);
       expect(hotCount(db, 'eligible')).toBe(3);
-      await registry.setEnabled('conversation-retention', true);
+      config.conversationRetention = true;
       vi.advanceTimersByTime(60_000);
       expect(hotCount(db, 'eligible')).toBe(0);
       expect(hotCount(db, 'pinned')).toBe(3);
@@ -344,18 +338,12 @@ describe('conversation database retention', () => {
     }
   });
 
-  test('turning the preview off stops new moves and keeps archived conversations readable; turning it on again resumes', async () => {
+  test('turning the setting off stops new moves and keeps archived conversations readable; turning it on again resumes', async () => {
     const { path, store, db } = fixture();
-    const home = tempDir('station-retention-off-');
     const logger = createLogger({ name: 'retention-off-test' });
-    const registry = new FeaturePreviewRegistry(home, logger);
-    const preview = registry.bind({
-      id: 'conversation-retention',
-      label: 'Conversation database retention',
-      description: 'Archive settled conversations.',
-    });
+    const config: { conversationRetention?: boolean } = {};
     seed(store, 'first');
-    // Held hot by a pin until the preview is off, then eligible.
+    // Held hot by a pin until the setting is off, then eligible.
     seed(store, 'second');
     let secondPinned = true;
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
@@ -363,14 +351,13 @@ describe('conversation database retention', () => {
     const stop = startConversationRetention({
       store,
       path,
-      enabled: () =>
-        preview.select({ enabled: () => true, disabled: () => false }),
+      enabled: () => config.conversationRetention === true,
       runtimeBlocker: () => (id) => secondPinned && id === 'second',
       idle: () => false,
       logger,
     });
     try {
-      await registry.setEnabled('conversation-retention', true);
+      config.conversationRetention = true;
       vi.advanceTimersByTime(60_000);
       expect(hotCount(db, 'first')).toBe(0);
       const archived = store.listEvents('first').map((event) => event.method);
@@ -380,14 +367,14 @@ describe('conversation database retention', () => {
         'turn.completed',
       ]);
       expect(hotCount(db, 'second')).toBe(3);
-      await registry.setEnabled('conversation-retention', false);
+      config.conversationRetention = false;
       secondPinned = false;
       vi.advanceTimersByTime(60_000);
       expect(hotCount(db, 'second')).toBe(3);
       expect(store.listEvents('first').map((event) => event.method)).toEqual(
         archived,
       );
-      await registry.setEnabled('conversation-retention', true);
+      config.conversationRetention = true;
       vi.advanceTimersByTime(60_000);
       expect(hotCount(db, 'second')).toBe(0);
       expect(store.listEvents('first').map((event) => event.method)).toEqual(

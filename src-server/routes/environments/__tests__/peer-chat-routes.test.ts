@@ -18,9 +18,8 @@ function handshake(environmentId = 'desktop-win') {
   });
 }
 
-function fixture() {
+function fixture({ served = true } = {}) {
   const state = {
-    enabled: true,
     current: true,
     identity: 'desktop-win',
     peer: {
@@ -43,10 +42,7 @@ function fixture() {
     remote,
     current: () => state.current,
     owner: () => true,
-    preview: {
-      select: (branches) =>
-        state.enabled ? branches.enabled() : branches.disabled(),
-    },
+    served,
   });
   const fetch = vi.fn(
     async (input: string | URL | Request, _init?: RequestInit) => {
@@ -345,14 +341,17 @@ describe('paired Station foreground chat bridge', () => {
     ).toBeNull();
   });
 
-  test('rechecks preview and request authority on the same composed route before any peer read', async () => {
-    const { call, state, peers, fetch } = fixture();
-    state.enabled = false;
-    expect(await (await call()).json()).toMatchObject({
-      code: 'feature_preview_disabled',
-    });
+  test('a Station that does not serve paired chats (a hosted one) refuses before any peer read', async () => {
+    const { call, peers, fetch } = fixture({ served: false });
+    const refused = await call();
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toMatchObject({ success: false });
     expect(peers.get).not.toHaveBeenCalled();
-    state.enabled = true;
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('rechecks request authority on the same composed route before any peer read', async () => {
+    const { call, state, fetch } = fixture();
     state.current = false;
     expect((await call()).status).toBe(403);
     expect(fetch).not.toHaveBeenCalled();

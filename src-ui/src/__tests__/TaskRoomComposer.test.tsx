@@ -193,12 +193,9 @@ beforeEach(() => {
   mocks.message.mockReset().mockResolvedValue({ kind: 'committed' });
 });
 
-test('only the preview in a readable, writable Task offers team invitations', () => {
+test('only a readable, writable Task offers team invitations', () => {
   const view = render(<TaskRoomComposer {...props} />);
   const invite = () => screen.queryByRole('button', { name: 'Invite team' });
-  expect(invite()).toBeNull();
-  previews.add('task-collaboration');
-  view.rerender(<TaskRoomComposer {...props} />);
   expect(invite()).toBeTruthy();
   view.rerender(<TaskRoomComposer {...props} writable={false} />);
   expect(invite()).toBeNull();
@@ -231,7 +228,6 @@ test('keyboard autocomplete selects an exact recipient and only Send invokes it'
 });
 
 test('adding a Task reference keeps the request editable until the user sends it', async () => {
-  previews.add('draft-references');
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Message the Task',
@@ -264,7 +260,6 @@ test('adding a Task reference keeps the request editable until the user sends it
 });
 
 test('Task references keep discard explicit and hide checks until a checklist exists', async () => {
-  previews.add('draft-references');
   render(<TaskRoomComposer {...props} />);
   const textbox = screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: 'Message the Task',

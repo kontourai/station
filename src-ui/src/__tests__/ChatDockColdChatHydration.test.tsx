@@ -706,8 +706,22 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   fetchConversationById.mockResolvedValue(null);
   act(() => navigationStore.navigate('/chats/missing-conversation'));
   expect(screen.queryByRole('button', { name: 'Changes: 1 file' })).toBeNull();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  await waitFor(() => expect(fetchConversationById).toHaveBeenCalledTimes(2));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  // The failed lookup has already read the missing chat once; Retry reads it
+  // exactly once more.
+  const before = fetchConversationById.mock.calls.length;
+  expect(fetchConversationById).toHaveBeenLastCalledWith(
+    'missing-conversation',
+    expect.anything(),
+  );
+  fireEvent.click(retry);
+  await waitFor(() =>
+    expect(fetchConversationById).toHaveBeenCalledTimes(before + 1),
+  );
+  expect(fetchConversationById).toHaveBeenLastCalledWith(
+    'missing-conversation',
+    expect.anything(),
+  );
   expect(window.location.pathname).toBe('/chats/missing-conversation');
 });
 

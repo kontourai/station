@@ -35,10 +35,7 @@ import {
   type ProjectRunLocations,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
-import {
-  PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-  type ProjectCheckoutFreshness,
-} from '@kontourai/station-contracts/project-checkout-freshness';
+import type { ProjectCheckoutFreshness } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
 import {
   PROJECT_LIFECYCLE_ACTIONS,
@@ -56,7 +53,6 @@ import {
 } from '@kontourai/station-contracts/project-reference-integrity';
 import {
   MAX_COORDINATOR_CONCURRENT_TASKS,
-  PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
   parseProjectRoomCoordinatorSettings,
 } from '@kontourai/station-contracts/project-room-coordinator';
 import {
@@ -103,8 +99,6 @@ import {
   grantedPairingScope,
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
 import {
   layoutPluginBindingWithheld,
@@ -367,14 +361,11 @@ interface ProjectRouteDeps {
    */
   projectLifecycle?: ProjectLifecycleService;
   /**
-   * The `project-pause-archive` preview gates only Pause.
-   */
-  projectLifecyclePreview?: FeaturePreviewSelector;
-  /**
-   * #5063: the `project-room-coordinator` preview. Absent or off, the
+   * #5063: whether this Station serves the `#general` coordinator (a
+   * personal Station with shared Project rooms). Absent or false, the
    * coordinator settings write is refused.
    */
-  roomCoordinatorPreview?: FeaturePreviewSelector;
+  roomCoordinatorServed?: boolean;
   /** #5070: the scheduled jobs that belong to a Project. */
   projectSchedules?: {
     list(projectId: string): Promise<ProjectSchedule[]>;
@@ -443,12 +434,10 @@ interface ProjectRouteDeps {
     options: { mayGrantFullAccess: boolean; includeWorktreeBase: boolean },
   ) => ProjectChatDefaultsView | Promise<ProjectChatDefaultsView>;
   /**
-   * How far the Project's checkout is behind its upstream, behind the
-   * `stale-project-checkout` preview. Absent: `GET /:slug/checkout-freshness`
-   * answers 501.
+   * How far the Project's checkout is behind its upstream. Absent:
+   * `GET /:slug/checkout-freshness` answers 501.
    */
   checkoutFreshness?: {
-    preview: FeaturePreviewSelector;
     read: (project: ProjectConfig) => Promise<ProjectCheckoutFreshness>;
   };
 }
@@ -1577,23 +1566,7 @@ export function createProjectRoutes(
           { success: false, error: 'Checkout freshness is unavailable.' },
           501,
         );
-      return await freshness.preview.select<Promise<Response>>({
-        enabled: async () =>
-          c.json({ success: true, data: await freshness.read(project) }),
-        disabled: async () =>
-          c.json(
-            {
-              success: false,
-              error:
-                'Enable Stale checkout warning in Settings → Advanced → Feature previews.',
-              code: 'feature_preview_disabled',
-              previewId: PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-              settingsPath:
-                '/settings?view=feature-previews&highlight=feature-previews',
-            },
-            404,
-          ),
-      });
+      return c.json({ success: true, data: await freshness.read(project) });
     } catch (error: unknown) {
       const failure = projectReadFailure(error, 'Project');
       return c.json({ success: false, error: failure.error }, failure.status);
@@ -1721,20 +1694,6 @@ export function createProjectRoutes(
         const { action } = getBody(c) as {
           action: (typeof PROJECT_LIFECYCLE_ACTIONS)[number];
         };
-        if (
-          action === 'pause' &&
-          deps.projectLifecyclePreview?.select({
-            enabled: () => false,
-            disabled: () => true,
-          }) !== false
-        )
-          return c.json(
-            new FeaturePreviewDisabledError(
-              'project-pause-archive',
-              'Pause Projects',
-            ).refusal,
-            404,
-          );
         const result = await deps.projectLifecycle.apply(slug, action);
         projectOps.add(1, { op: `lifecycle-${action}` });
         return c.json({ success: true, data: result });
@@ -2375,21 +2334,11 @@ export function createProjectRoutes(
         .strict(),
     ),
     async (c) => {
-      const enabled =
-        deps.roomCoordinatorPreview?.select({
-          enabled: () => true,
-          disabled: () => false,
-        }) === true;
-      if (!enabled)
+      if (deps.roomCoordinatorServed !== true)
         return c.json(
           {
             success: false,
-            error:
-              'Enable Coordinator in #general in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
+            error: 'The #general coordinator is not available on this Station.',
           },
           404,
         );

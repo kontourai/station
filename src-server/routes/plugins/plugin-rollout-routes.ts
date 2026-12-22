@@ -2,7 +2,6 @@ import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { Hono } from 'hono';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import {
@@ -24,7 +23,6 @@ import {
 import { personOnly } from './plugin-person-approval.js';
 
 export interface RolloutServices extends RolloutRuntime {
-  preview: FeaturePreviewSelector;
   timers: NodeJS.Timeout[];
 }
 export function registerPluginRolloutRoutes(
@@ -38,15 +36,11 @@ export function registerPluginRolloutRoutes(
   },
 ) {
   const { runtime, packageMcpJournal: journal } = deps;
-  const enabled = () =>
-    runtime?.preview.select({ enabled: () => true, disabled: () => false }) ??
-    false;
   const manager =
     runtime && journal
       ? new PluginRollouts({
           ...runtime,
           journal,
-          enabled,
           logger: deps.logger,
           projectHomeDir: deps.projectHomeDir,
           pluginsDir: deps.pluginsDir,
@@ -127,16 +121,11 @@ export function registerPluginRolloutRoutes(
       deps.visibility,
       'manage plugin updates',
     )(async (c) => {
-      if (!manager || !enabled())
+      if (!manager)
         return c.json(
           {
             success: false,
-            error:
-              'Enable Plugin updates in Feature previews on a supported personal Station.',
-            code: 'feature_preview_disabled',
-            previewId: 'plugin-updates',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
+            error: 'Plugin updates are available on personal Stations only.',
           },
           404,
         );
@@ -178,7 +167,7 @@ export function registerPluginRolloutRoutes(
     personOnly('update a plugin'),
     commandChoiceOnly,
     async (c, next) => {
-      if (c.req.method === 'POST' && manager && enabled()) {
+      if (c.req.method === 'POST' && manager) {
         try {
           const name = c.req.param('name');
           if (name && manager.manages(name))

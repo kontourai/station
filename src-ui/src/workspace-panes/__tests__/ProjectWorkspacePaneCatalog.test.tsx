@@ -3,7 +3,6 @@
 import { WORKSPACE_FILE_PREVIEW_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-file-preview';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
-import { HiddenWarningsPreviewContext } from '../../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../../contexts/AuthorityPersistenceContext';
 import { HiddenWarnings } from '../../views/settings/HiddenWarnings';
 import { createFilePreviewPaneInstance } from '../filePreviewPaneInstance';
@@ -242,32 +241,30 @@ test('a pane already showing is labeled Showing and cannot be added again', () =
 
 test('lists a hidden pane refresh warning until the observed failure changes', () => {
   const ui = (failure: string) => (
-    <HiddenWarningsPreviewContext.Provider value={true}>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: 'pane-warning-test',
-          observation: null,
-        }}
-      >
-        <ProjectWorkspacePaneModal
-          show
-          projectSlug="demo"
-          projectName="Demo Project"
-          retainedAt={1000}
-          failure={failure}
-          entries={entries}
-          loading={false}
-          error
-          onClose={vi.fn()}
-          onRetry={vi.fn()}
-          onSelect={vi.fn()}
-          onAction={vi.fn(() => '')}
-          canExecuteAction={() => false}
-        />
-        <HiddenWarnings />
-      </AuthorityPersistenceContext.Provider>
-    </HiddenWarningsPreviewContext.Provider>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'pane-warning-test',
+        observation: null,
+      }}
+    >
+      <ProjectWorkspacePaneModal
+        show
+        projectSlug="demo"
+        projectName="Demo Project"
+        retainedAt={1000}
+        failure={failure}
+        entries={entries}
+        loading={false}
+        error
+        onClose={vi.fn()}
+        onRetry={vi.fn()}
+        onSelect={vi.fn()}
+        onAction={vi.fn(() => '')}
+        canExecuteAction={() => false}
+      />
+      <HiddenWarnings />
+    </AuthorityPersistenceContext.Provider>
   );
   const { rerender } = render(ui('Could not reach Station'));
   const hide = { name: 'Hide until it changes' };

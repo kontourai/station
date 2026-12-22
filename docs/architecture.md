@@ -161,7 +161,7 @@ On a new session's first turn it may add a short
 brief of the person's confirmed private memory when that preview is on
 ([Knowledge guide](guides/knowledge.md#review-recall-and-brief)). A Session in
 a Project also starts with the Project brief and memory index on every engine,
-external ones included, while the `project-coordination` preview is on
+external ones included
 ([Project settings](user/settings.md#project-brief-memory-and-models)). External engines
 retain their own execution loops behind adapters. See [ADR 0014](adr/0014-the-chat-convergence-landed-unconditionally-not-behind-the-flag.md)
 and the [Session API](reference/session-api.md).
@@ -364,7 +364,7 @@ Nova Sonic through [the server composition](../src-server/runtime/bootstrap/runt
 Voice REST control and audio transport are separate: startup attaches the
 voice WebSocket listener at the API server's port plus two, with its own
 credential/scope and browser-origin checks. The pinned local listener for the
-Station app (`pinned-local-host` preview) also serves a credential-free
+Station app (the `pinnedLocalHost` setting) also serves a credential-free
 voice socket at `/api/voice/socket`, which the desktop shell opens over TLS
 pinned to the Station's identity key and relays to the webview.
 

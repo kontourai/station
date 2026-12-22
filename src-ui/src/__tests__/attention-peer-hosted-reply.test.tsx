@@ -11,7 +11,7 @@ import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -106,6 +106,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
   useNavigationOptional: () => null,
 }));
 
@@ -181,6 +182,10 @@ function reviewItem(
 }
 
 function row(testId: string, title: string): HTMLElement {
+  // The Inbox shows one request's card at a time: select its row first.
+  const inbox = document.querySelector<HTMLElement>('.notification-inbox');
+  const listed = inbox && within(inbox).queryByRole('button', { name: title });
+  if (listed) fireEvent.click(listed);
   const match = screen
     .getAllByTestId(testId)
     .find((candidate) => within(candidate).queryByText(title) !== null);
@@ -301,7 +306,13 @@ describe('Notifications inbox: a paired-Station review offers no request inspect
     expect(
       within(local).getByRole('button', { name: 'Approve once' }),
     ).toBeTruthy();
-    expect(inspect).toHaveBeenCalledOnce();
+    // Every request read is the local review's exact request: the peer
+    // review is never inspected here.
+    expect(inspect).toHaveBeenCalled();
+    for (const [url] of inspect.mock.calls)
+      expect(new URL(url).pathname).toBe(
+        '/api/orchestration/sessions/thread-local-review/requests/req-1',
+      );
   });
 
   test('the peer review offers no local decision and uses the generic sentence without a name', async () => {
@@ -312,7 +323,13 @@ describe('Notifications inbox: a paired-Station review offers no request inspect
     expect(
       within(peer).queryByRole('button', { name: 'Allow once' }),
     ).toBeNull();
-    expect(inspect).toHaveBeenCalledOnce();
+    // Every request read is the local review's exact request: the peer
+    // review is never inspected here.
+    expect(inspect).toHaveBeenCalled();
+    for (const [url] of inspect.mock.calls)
+      expect(new URL(url).pathname).toBe(
+        '/api/orchestration/sessions/thread-local-review/requests/req-1',
+      );
     expect(
       within(peer).getByTestId('attention-peer-elsewhere').textContent,
     ).toBe('Answer this on the paired Station that runs the task.');

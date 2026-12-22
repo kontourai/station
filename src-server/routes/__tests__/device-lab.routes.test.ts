@@ -82,9 +82,9 @@ test('disabled, undelegated and out-of-scope Project routes refuse before any al
   ).toBe(PAIRING_SCOPE_TERMINAL_OPERATE);
   const disabled = await request('operator', 'alpha');
   expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'device-lab',
+  expect(await disabled.json()).toEqual({
+    success: false,
+    code: 'unavailable',
   });
   enable();
   expect((await request('admin-id-alpha', 'beta')).status).toBe(403);

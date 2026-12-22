@@ -27,7 +27,6 @@ import {
   PRESENCE_FALLBACK_MS,
   usePresenceList,
 } from '../../hooks/usePresenceList';
-import { useSurfaceVisibility } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeToDismiss } from '../../hooks/useSwipeToDismiss';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { notificationOpenTarget } from '../../lib/notificationStationOpen';
@@ -635,18 +634,6 @@ export function ConnectedNotificationContainer({
 }: {
   openRequest: number;
 }) {
-  const { flags, previewsLoading } = useSurfaceVisibility();
-  return flags.has('notification-inbox') ? (
-    <PreviewContainer openRequest={openRequest} />
-  ) : (
-    <NotificationContainer
-      openRequest={openRequest}
-      deferAlerts={previewsLoading}
-    />
-  );
-}
-
-function PreviewContainer({ openRequest }: { openRequest: number }) {
   const { featureSettings } = useDeviceSettings();
   const preferences = useNotificationPreferencesQuery(undefined, {
     refetchOnMount: true,
@@ -670,10 +657,8 @@ function PreviewContainer({ openRequest }: { openRequest: number }) {
 export function NotificationContainer({
   openRequest = 0,
   preview,
-  deferAlerts,
 }: {
   openRequest?: number;
-  deferAlerts?: boolean;
   preview?: ToastPreferences;
 }) {
   const history = useNotificationHistory();
@@ -753,7 +738,6 @@ export function NotificationContainer({
   const transientNotifications = activeNotifications.filter(
     (item) =>
       !belongsToApprovalQueue(item) &&
-      (!deferAlerts || item.undo) &&
       (preview || item.presentation !== 'quiet'),
   );
   const {

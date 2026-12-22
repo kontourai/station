@@ -94,6 +94,7 @@ import {
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useLocale } from '../i18n/LocaleContext';
@@ -145,7 +146,10 @@ import {
   StationSettingFields,
   settingsStationAccess,
 } from './settings/SettingsStationAccess';
-import { StationConfigSection } from './settings/StationConfigSection';
+import {
+  StationConfigSection,
+  servedStationSettingKeys,
+} from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
@@ -304,15 +308,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
   const previews = useFeaturePreviewsQuery();
-  const overviewEnabled =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'settings-overview' && enabled,
-    ) === true;
-  // The System sharing row renders only while its Feature Preview is on.
-  const projectSharingSetting =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
-    ) === true;
+  // Older hosts refuse the System sharing row while their former
+  // `project-sharing-setting` preview is off. Drop this check when those
+  // hosts age out.
+  const projectSharingSetting = graduatedOn(
+    previews.data,
+    'project-sharing-setting',
+  );
   const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
@@ -459,15 +461,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
-    useSectionNavigation(
-      ALL_SETTINGS_VIEWS,
-      overviewEnabled ? 'overview' : 'general',
-      {
-        queryKey: 'view',
-        legacyQueryKey: 'section',
-        clearHighlightOnNavigate: true,
-      },
-    );
+    useSectionNavigation(ALL_SETTINGS_VIEWS, 'overview', {
+      queryKey: 'view',
+      legacyQueryKey: 'section',
+      clearHighlightOnNavigate: true,
+    });
   // Keyed on the objects: a search key or an unrelated state write
   // re-renders the page without serializing either config again.
   const configJson = useMemo(() => JSON.stringify(config), [config]);
@@ -1226,10 +1224,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   };
 
   const showOverview =
-    overviewEnabled &&
-    activeSection === 'overview' &&
-    !searchQuery.trim() &&
-    !highlightRequest.id;
+    activeSection === 'overview' && !searchQuery.trim() && !highlightRequest.id;
   // Reuse the same filter input across Overview, loading, and results.
   const renderSettingsFrame = (body: ReactNode, controls?: ReactNode) => (
     <>
@@ -1252,7 +1247,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         )}
         <div className="section-nav-rail">
           <SettingsSectionNav
-            overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
             onSearchChange={(query) => {
@@ -1506,6 +1500,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             and one heading. */}
               <StationConfigSection
                 section="host-runtime"
+                settingKeys={servedStationSettingKeys(
+                  'host-runtime',
+                  previews.data,
+                )}
                 embedded
                 config={config}
                 provenance={provenance}
@@ -1760,6 +1758,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             whether it is checkpointed. */}
                 <StationConfigSection
                   section="agent-runs"
+                  settingKeys={servedStationSettingKeys(
+                    'agent-runs',
+                    previews.data,
+                  )}
                   embedded
                   config={config}
                   provenance={provenance}
@@ -2073,13 +2075,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
           {sectionVisible('notifications') && <NotificationsSection />}
 
-          {sectionVisible('voice') && (
-            <VoiceFeaturesSection
-              stationVoice={previews.data?.some(
-                (p) => p.id === 'station-voice' && p.enabled,
-              )}
-            />
-          )}
+          {sectionVisible('voice') && <VoiceFeaturesSection />}
 
           {/* #2182: pairing is not a voice feature, and now says so. */}
           {sectionVisible('pairing') && <PairingSection />}
@@ -2135,6 +2131,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             >
               <StationConfigSection
                 section="knowledge"
+                settingKeys={servedStationSettingKeys(
+                  'knowledge',
+                  previews.data,
+                )}
                 embedded
                 config={config}
                 provenance={provenance}
@@ -2210,7 +2210,6 @@ export function settingsSectionNavItems(
 }
 
 function SettingsSectionNav({
-  overviewEnabled,
   activeSection,
   hrefForSection,
   navigateToSection,
@@ -2218,7 +2217,6 @@ function SettingsSectionNav({
   searchQuery,
   onSearchChange,
 }: {
-  overviewEnabled: boolean;
   activeSection: string;
   hrefForSection: (section: string) => string;
   navigateToSection: (section: string) => void;
@@ -2226,14 +2224,10 @@ function SettingsSectionNav({
   searchQuery: string;
   onSearchChange: (query: string) => void;
 }) {
-  const items = settingsSectionNavItems(hrefForSection);
-  if (overviewEnabled) {
-    items.unshift({
-      key: 'overview',
-      label: 'Overview',
-      href: hrefForSection('overview'),
-    });
-  }
+  const items = [
+    { key: 'overview', label: 'Overview', href: hrefForSection('overview') },
+    ...settingsSectionNavItems(hrefForSection),
+  ];
   const activePage =
     SETTINGS_PAGES.find((page) => page.id === activeSection) ??
     settingsPageForSection(activeSection);

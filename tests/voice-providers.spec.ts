@@ -489,14 +489,7 @@ test.describe('Voice Providers — Station Voice calls', () => {
         route.fulfill({
           json: {
             success: true,
-            data: [
-              {
-                id: 'station-voice',
-                label: 'Station Voice',
-                enabled: true,
-                description: 'Chat voice',
-              },
-            ],
+            data: [],
           },
         }),
       );

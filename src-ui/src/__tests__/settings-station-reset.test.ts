@@ -161,14 +161,22 @@ describe('buildStationResetPlan', () => {
       'terminalHistoryMaxTerminalMiB',
       'terminalHistoryMaxTotalMiB',
       'mcpUiHost',
+      'pinnedLocalHost',
       'surfaceTrustFromVeritasEvidence',
       // #3386: conversations outside projects in Activity.
       'attachedSessionsOutsideProjects',
+      'conversationRetention',
+      'desktopNearbyDiscovery',
       'mobileDeviceHubUrl',
       // Clearing it falls back to ANDROID_HOME, then the default location.
       'androidSdkPath',
       // Clearing it falls back to JAVA_HOME, PATH, then Android Studio's Java.
       'javaHomePath',
+      // Replaced retired Feature Previews; each off by default.
+      'dynamicRoutePublications',
+      'localV1Gateway',
+      'memberPasskeys',
+      'storageSizeSamples',
       // Sources
       'registryUrl',
       'disableDefaultSkillRegistries',
@@ -182,6 +190,7 @@ describe('buildStationResetPlan', () => {
       'defaultApprovalMode',
       'approvalGuardian',
       'chatServerLogApproval',
+      'stationDefaultTools',
       // Agent runs
       'region',
       'systemPrompt',
@@ -198,9 +207,23 @@ describe('buildStationResetPlan', () => {
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',
       'chatHostImages',
+      // Replaced retired Feature Previews; each off by default.
+      'continueUnattendedAfterRestart',
+      'coordinatorChat',
+      'projectSchedules',
+      'githubAutomationObservations',
+      'githubAutomationTasks',
+      'isolatedGitHubRepairs',
+      'pullRequestAgentFeedback',
+      'taskTrackerFollowUps',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',
+      'codexBoundTools',
+      'durableStationAgent',
+      'peerDelegationRecovery',
+      'fleetConsumerProbes',
+      'pluginToolGateway',
       // Chat
       'defaultChatFontSize',
       'titleModel',
@@ -212,6 +235,8 @@ describe('buildStationResetPlan', () => {
       // stops the next startup registering root:conversations; it does not
       // remove a root that already exists.
       'knowledgeStores',
+      // Your knowledge: clearing it sends the Private memory brief again.
+      'privateMemoryBrief',
     ]);
   });
 });

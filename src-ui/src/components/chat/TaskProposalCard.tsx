@@ -37,6 +37,7 @@ export function TaskProposalCard({
   conversationId?: string;
 }) {
   const create = useCreateTaskMutation();
+  // The host lists this graduated entry only where it serves issue import.
   const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
   const relations = useSessionRelationsQuery(sessionId);
   const proposed = proposalGitHubIssueRef(proposal.goal);

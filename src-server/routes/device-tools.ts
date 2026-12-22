@@ -392,10 +392,7 @@ export function createDeviceToolsRoutes(options: DeviceToolsRouteOptions) {
         return c.json(
           {
             success: false,
-            code: 'feature_preview_disabled',
-            previewId: 'device-developer-loop',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
+            code: 'unavailable',
           },
           404,
         );
@@ -455,10 +452,7 @@ export function createDeviceToolsRoutes(options: DeviceToolsRouteOptions) {
     '/hosts/:hostId/devices/:platform/:deviceId/tools/history',
     async (c) => {
       if (!options.deviceLoopEnabled?.())
-        return c.json(
-          { success: false, code: 'feature_preview_disabled' },
-          404,
-        );
+        return c.json({ success: false, code: 'unavailable' }, 404);
       if (!queryIsClean(c, ['projectSlug']))
         return failure(c, 'invalid-request');
       const admitted = await admit(c, 'view');
@@ -475,10 +469,7 @@ export function createDeviceToolsRoutes(options: DeviceToolsRouteOptions) {
     '/hosts/:hostId/devices/:platform/:deviceId/tools/install',
     async (c) => {
       if (!options.deviceLoopEnabled?.())
-        return c.json(
-          { success: false, code: 'feature_preview_disabled' },
-          404,
-        );
+        return c.json({ success: false, code: 'unavailable' }, 404);
       const config = options.appInstall;
       const slug = c.req.query('projectSlug');
       if (!config || !options.controlConflict) return failure(c, 'unavailable');
@@ -629,8 +620,7 @@ export function createDeviceToolsRoutes(options: DeviceToolsRouteOptions) {
         return c.json(
           {
             success: false,
-            code: 'feature_preview_disabled',
-            previewId: 'device-developer-loop',
+            code: 'unavailable',
           },
           404,
         );

@@ -214,7 +214,7 @@ async function requireCliSessionGroups(apiBase: string): Promise<void> {
     throw new Error('Station capabilities are unavailable. Try again.');
   if (!hasCapability(handshake, 'cliSessionGroups'))
     throw new Error(
-      'This Station does not support the Session groups preview. Use an updated personal Station.',
+      'This Station does not support Session groups. Use an updated personal Station.',
     );
 }
 

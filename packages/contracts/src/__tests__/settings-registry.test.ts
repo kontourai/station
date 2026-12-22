@@ -330,14 +330,48 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // saved choice for the retired preview, is on (startup migrates a
         // saved off choice into the key).
         'chatHostImages',
+        // Six settings that replaced retired Feature Previews, each read
+        // through `BooleanSettingSwitch` (`=== true`) — absent is off.
+        'continueUnattendedAfterRestart',
+        'coordinatorChat',
+        'projectSchedules',
+        'githubAutomationObservations',
+        'githubAutomationTasks',
+        'isolatedGitHubRepairs',
+        // Retired Feature Previews that became settings (2026-12-21): each
+        // reader is `retiredPreviewSetting` (`=== true`), so absent is off.
+        'codexBoundTools',
+        'durableStationAgent',
+        'dynamicRoutePublications',
+        'fleetConsumerProbes',
+        'localV1Gateway',
+        'memberPasskeys',
+        'peerDelegationRecovery',
+        // Retired Feature Previews that became settings (2026-12-21): each
+        // reader is `retiredPreviewSetting` (`=== true`), so absent is off.
+        'pluginToolGateway',
+        // Confirmed against `booleanSettingSwitch`, which reads this one
+        // default-on setting as `!== false` — absent sends the brief.
+        'privateMemoryBrief',
+        'storageSizeSamples',
+        // Confirmed against `pullRequestAgentFeedbackOn` in runtime-routes.ts
+        // and the poller's `enabled` (`=== true`) — absent is off.
+        'pullRequestAgentFeedback',
+        'taskTrackerFollowUps',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',
+        // Confirmed against the retention job's `enabled` in runtime-routes.ts
+        // (`=== true`) — absent is off.
+        'conversationRetention',
         'defaultChatFontSize',
         'defaultMaxTurns',
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`
         // — every reader falls through to 'shared'.
         'defaultWorkspaceIsolation',
+        // Confirmed against the desktop admission route in feature-previews.ts
+        // (`=== true`) — absent is off.
+        'desktopNearbyDiscovery',
         'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —
@@ -347,6 +381,10 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #4389: confirmed against `OrchestrationService.noProjectChatFolder`
         // (`?? DEFAULT_NO_PROJECT_CHAT_FOLDER`) — absent is 'private'.
         'noProjectChatFolder',
+        // Confirmed against `composePinnedLocalHost` in station-runtime.ts
+        // (`=== true`) — absent is off (startup migrates a saved on choice
+        // of the retired preview into the key).
+        'pinnedLocalHost',
         'projectParallelWriterPolicies',
         // Guide runtime wiring reads enabled === true: absent is off.
         'reviewGuidesEnabled',
@@ -354,6 +392,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #3851: confirmed against ServerUpdateCoordinator's policy read,
         // which falls through to 'after-24h'.
         'serverUpdateDownloadPolicy',
+        // Confirmed against `composeStationDefaultToolsSetting` in
+        // station-runtime.ts (`=== true`) — absent is off.
+        'stationDefaultTools',
         'surfaceTrustFromVeritasEvidence',
         'telemetryEnabled',
         'telemetryTier',

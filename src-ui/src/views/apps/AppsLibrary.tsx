@@ -18,21 +18,11 @@ import {
   SkeletonBlock,
 } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { AppDetailsDialog } from './AppDetailsDialog';
 import './AppsLibrary.css';
 
-/** The preview changes discovery only; layouts keep their existing owner and host. */
-export function AppsLibrary(props: {
-  onClose: () => void;
-  onOpen: (slug: string) => void;
-  returnFocusTarget?: HTMLElement | null;
-}) {
-  const enabled = useSurfaceVisibilityFlags().has('apps-library');
-  return enabled ? <Library {...props} /> : null;
-}
-
-function Library({
+/** The library changes discovery only; layouts keep their existing owner and host. */
+export function AppsLibrary({
   onClose,
   onOpen,
   returnFocusTarget,

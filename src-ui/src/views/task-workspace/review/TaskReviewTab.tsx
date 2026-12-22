@@ -420,11 +420,7 @@ export function TaskReviewTab({
   const requested = useNavigation(() =>
     new URLSearchParams(window.location.search).get('inboxReview'),
   );
-  const inboxReview =
-    visible &&
-    previews.data?.some((p) => p.id === 'task-inbox-actions' && p.enabled)
-      ? requested
-      : null;
+  const inboxReview = visible ? requested : null;
   const itemId = useNavigation(() =>
     new URLSearchParams(window.location.search).get('reviewItem'),
   );

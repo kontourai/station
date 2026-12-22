@@ -299,43 +299,6 @@ test('actual Task checkout and dirty-file disclosure stay distinct from review o
       exact: true,
     }),
   ).toBeVisible();
-  await apiJson(page, '/api/feature-previews/task-review', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enabled: false }),
-  });
-  for (const method of ['GET', 'POST']) {
-    const refusal = await page.evaluate(
-      async ({ endpoint, method }) => {
-        const response = await fetch(endpoint, {
-          method,
-          ...(method === 'POST'
-            ? {
-                headers: { 'Content-Type': 'application/json' },
-                body: '{invalid',
-              }
-            : {}),
-        });
-        return { status: response.status, body: await response.json() };
-      },
-      { endpoint: f.endpoint, method },
-    );
-    expect(refusal).toMatchObject({
-      status: 404,
-      body: {
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'task-review',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      },
-    });
-  }
-  await apiJson(page, '/api/feature-previews/task-review', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ enabled: true }),
-  });
   await capture(page, info, f.task.id, 'pass-1-location');
   await f.panel
     .getByRole('button', { name: 'Open Agents', exact: true })

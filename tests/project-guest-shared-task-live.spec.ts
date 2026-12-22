@@ -329,15 +329,6 @@ test.describe
         'Content-Type': 'application/json',
         Origin: live.ui,
       };
-      const preview = await fetch(
-        `${live.api}/api/feature-previews/task-collaboration`,
-        {
-          method: 'PUT',
-          headers: operatorHeaders,
-          body: JSON.stringify({ enabled: true }),
-        },
-      );
-      expect(preview.ok).toBe(true);
       const createTask = async (projectId: string, title: string) => {
         const response = await fetch(`${live.api}/api/tasks`, {
           method: 'POST',

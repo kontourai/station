@@ -4,9 +4,8 @@ import type {
 } from '@kontourai/station-contracts/orchestration';
 import { orchestrationLifecycleLabel } from '@kontourai/station-contracts/session-attention';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import { type Context, Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod/v3';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   conversationAcknowledgementKey,
   type IsOwnerDevice,
@@ -117,7 +116,6 @@ export function createConversationWorkStateRoutes(deps: {
     | 'setHidden'
     | 'readAutoSettled'
   >;
-  preview: FeaturePreviewSelector;
   authorityFor(request: Request): SessionReadAuthority;
   isOwnerDevice: IsOwnerDevice;
   canRead(
@@ -155,26 +153,7 @@ export function createConversationWorkStateRoutes(deps: {
   autoSettled?(): boolean;
 }) {
   const app = new Hono();
-  const enabled = () =>
-    deps.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
-  const disabled = (c: Context) =>
-    c.json(
-      {
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'conversation-resolution',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-        error:
-          'Enable Open and Settled inbox in Settings → Advanced → Feature previews.',
-      },
-      404,
-    );
   const guard: MiddlewareHandler = async (c, next) => {
-    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw))
       return c.json(
         { success: false, error: 'Request authority expired' },
@@ -259,8 +238,6 @@ export function createConversationWorkStateRoutes(deps: {
         },
         409,
       );
-    // The preview may have been turned off while the body and access read.
-    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw) || c.req.raw.signal.aborted)
       return c.json(
         { success: false, error: 'Request authority expired' },
@@ -299,7 +276,6 @@ export function createConversationWorkStateRoutes(deps: {
       return c.json({ success: false, error: 'hidden must be a boolean' }, 400);
     if (!deps.canReadSession(id, deps.authorityFor(c.req.raw)))
       return c.json({ success: false, error: 'Session not found' }, 404);
-    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw) || c.req.raw.signal.aborted)
       return c.json(
         { success: false, error: 'Request authority expired' },

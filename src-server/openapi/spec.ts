@@ -287,7 +287,7 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
   '/api/environments/peers/readiness': {
     get: {
       operationId: 'checkPeerReadiness',
-      summary: 'Check a saved Station connection (Station Fleet preview)',
+      summary: 'Check a saved Station connection (Station Fleet)',
       description:
         'With Station Fleet enabled, use both values from the same entry in `GET /api/environments/peers`. The sending Station checks the saved address without forwarding credentials. A successful check reports reachability, even if the peer is offline. If the identity changed, verify the address with its owner.',
       tags: ['fleet and remote work'],

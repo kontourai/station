@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { seedDeveloperPreview } from './helpers/developer-previews';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
@@ -36,6 +36,19 @@ function routeEmptyOrdinaryNotifications(
       });
     },
   );
+}
+
+/** A row in the Inbox list, named by its title. */
+function listRow(page: Page, title: string) {
+  return page.getByRole('button', { name: title, exact: true });
+}
+
+/** Selects a gate's row and returns the details that show it. */
+async function selectGate(page: Page, title: string) {
+  await listRow(page, title).click({ timeout: 10000 });
+  const details = page.getByRole('region', { name: 'Notification details' });
+  await expect(details.getByText(title, { exact: true })).toBeVisible();
+  return details;
 }
 
 test.describe('Attention inbox — gate items (station#612)', () => {
@@ -100,45 +113,41 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     await page.goto('/inbox');
 
-    await expect(page.getByText('Route back: build')).toBeVisible({
-      timeout: 10000,
-    });
-    await expect(page.getByText('Blocked: test')).toBeVisible();
-    await expect(page.getByText('Exception pending: verify')).toBeVisible();
+    // The Inbox lists the three gates and shows one at a time beside them.
+    for (const title of [
+      'Route back: build',
+      'Blocked: test',
+      'Exception pending: verify',
+    ])
+      await expect(listRow(page, title)).toBeVisible({ timeout: 10000 });
 
     // Copy separation: the three gate kinds render distinct badge copy, and
     // none of it uses "approval" — a gate verdict evaluates evidence, it
-    // does not allow an action (root CONTEXT.md ~624).
-    await expect(
-      page
-        .locator('.attention-item__type, .notification-history__eyebrow')
-        .filter({ hasText: /^Route back$/ }),
-    ).toBeVisible();
-    await expect(
-      page
-        .locator('.attention-item__type, .notification-history__eyebrow')
-        .filter({ hasText: /^Gate blocked$/ }),
-    ).toBeVisible();
-    await expect(
-      page
-        .locator('.attention-item__type, .notification-history__eyebrow')
-        .filter({ hasText: /^Exception pending$/ }),
-    ).toBeVisible();
-    const bodyText = await page
-      .getByRole('tabpanel', { name: 'All', exact: true })
-      .textContent();
-    expect(bodyText?.toLowerCase()).not.toContain('approval');
-
-    // Route-back and blocked share the same re-evaluate affordance.
-    const reEvaluateButtons = page.getByRole('button', {
-      name: 'Re-evaluate',
-    });
-    await expect(reEvaluateButtons).toHaveCount(2);
-
-    // Only the exception item offers the exception dialog.
-    await expect(
-      page.getByRole('button', { name: 'Accept exception…' }),
-    ).toHaveCount(1);
+    // does not allow an action (root CONTEXT.md ~624). Route-back and
+    // blocked share the same re-evaluate affordance; only the exception
+    // offers the exception dialog.
+    const details = page.getByRole('region', { name: 'Notification details' });
+    for (const [title, badge, reEvaluate, exception] of [
+      ['Route back: build', /^Route back$/, 1, 0],
+      ['Blocked: test', /^Gate blocked$/, 1, 0],
+      ['Exception pending: verify', /^Exception pending$/, 0, 1],
+    ] as const) {
+      const gate = await selectGate(page, title);
+      await expect(
+        gate
+          .locator('.attention-item__type, .notification-history__eyebrow')
+          .filter({ hasText: badge }),
+      ).toBeVisible();
+      expect((await details.textContent())?.toLowerCase()).not.toContain(
+        'approval',
+      );
+      await expect(
+        gate.getByRole('button', { name: 'Re-evaluate' }),
+      ).toHaveCount(reEvaluate);
+      await expect(
+        gate.getByRole('button', { name: 'Accept exception…' }),
+      ).toHaveCount(exception);
+    }
   });
 
   test('re-evaluate posts to the run evaluate endpoint for the gate', async ({
@@ -181,10 +190,8 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     await page.goto('/inbox');
 
-    await expect(page.getByText('Blocked: test')).toBeVisible({
-      timeout: 10000,
-    });
-    await page.getByRole('button', { name: 'Re-evaluate' }).click();
+    const gate = await selectGate(page, 'Blocked: test');
+    await gate.getByRole('button', { name: 'Re-evaluate' }).click();
     await expect.poll(() => evaluateBody).toEqual({ gate: 'test-gate' });
   });
 
@@ -229,11 +236,9 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     await page.goto('/inbox');
 
-    await expect(page.getByText('Exception pending: verify')).toBeVisible({
-      timeout: 10000,
-    });
+    const gate = await selectGate(page, 'Exception pending: verify');
 
-    await page.getByRole('button', { name: 'Accept exception…' }).click();
+    await gate.getByRole('button', { name: 'Accept exception…' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Accept exception' });
     await expect(dialog).toBeVisible();
@@ -349,19 +354,14 @@ test.describe('Attention inbox — gate items (station#612)', () => {
 
     await page.goto('/inbox');
 
-    await expect(page.getByText('Blocked: test')).toBeVisible({
-      timeout: 10000,
-    });
+    const gate = await selectGate(page, 'Blocked: test');
     const exactConsole = page.waitForResponse(
       (response) =>
         response.request().method() === 'GET' &&
         new URL(response.url()).pathname ===
           '/api/projects/dev/flow/runs/run-2/console',
     );
-    const row = page
-      .locator('.notification-history__row')
-      .filter({ hasText: 'Blocked: test' });
-    await row.getByRole('button', { name: 'More actions' }).click();
+    await gate.getByRole('button', { name: 'More actions' }).click();
     await page.getByRole('menuitem', { name: 'Open flow console' }).click();
     expect((await exactConsole).ok()).toBe(true);
 

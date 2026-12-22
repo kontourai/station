@@ -1,5 +1,6 @@
 /**
- * The `fleet-consumer-probes` Feature Preview, driven through its one real
+ * The `fleetConsumerProbes` setting (was the `fleet-consumer-probes` Feature
+ * Preview), driven through its one real
  * consumer: `StationRuntime.fleetRouting().resolveCandidates()`, the
  * resolution Dispatch runs for an agent that opted into fleet routing.
  *
@@ -8,7 +9,7 @@
  * observed count of billable completion calls reaching the peer, not a
  * selector return value.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import {
   createServer,
   type IncomingMessage,
@@ -53,7 +54,6 @@ vi.mock(
   },
 );
 
-const PREVIEW_ID = 'fleet-consumer-probes';
 const PEER_ENV = 'env-fake-peer';
 const MODEL_ID = 'ollama/qwen3';
 
@@ -193,7 +193,7 @@ async function startFakePeer(mode: CompletionMode): Promise<FakePeer> {
 }
 
 async function stationHome(peer: FakePeer): Promise<string> {
-  const home = makeTempDir('station-fleet-probe-preview-');
+  const home = makeTempDir('station-fleet-probe-setting-');
   mkdirSync(join(home, 'security'), { mode: 0o700 });
   await new PeerCredentialStore(home).upsert({
     environmentId: PEER_ENV,
@@ -213,22 +213,33 @@ interface FleetRuntimeSeam {
   featurePreviews: FeaturePreviewRegistry;
   logger: Logger;
   stationEnvironmentId: string | null;
-  configLoader: Pick<ConfigLoader, 'getProjectHomeDir'>;
+  configLoader: Pick<ConfigLoader, 'getProjectHomeDir' | 'readAppConfigSync'>;
   actionOperations: ActionOperationService;
-  bindFleetConsumerProbesPreview(): void;
+  composeFleetConsumerProbesSetting(): void;
   fleetRouting(): DispatchFleetRouting | undefined;
 }
 
-function runtimeFor(home: string, registry: FeaturePreviewRegistry) {
+/** The saved `fleetConsumerProbes` setting, shared across a restart. */
+type SavedSettings = { fleetConsumerProbes?: boolean };
+
+function runtimeFor(home: string, settings: SavedSettings) {
   const runtime: FleetRuntimeSeam = Object.create(StationRuntime.prototype);
-  runtime.featurePreviews = registry;
+  runtime.featurePreviews = new FeaturePreviewRegistry(home, logger);
   runtime.logger = logger;
   runtime.stationEnvironmentId = 'env-consumer';
-  runtime.configLoader = { getProjectHomeDir: () => home };
+  runtime.configLoader = {
+    getProjectHomeDir: () => home,
+    readAppConfigSync: () => ({
+      defaultModel: '',
+      invokeModel: '',
+      structureModel: '',
+      ...settings,
+    }),
+  };
   runtime.actionOperations = new ActionOperationService(
     new FileActionOperationStore(join(home, 'operations')),
   );
-  runtime.bindFleetConsumerProbesPreview();
+  runtime.composeFleetConsumerProbesSetting();
   return runtime;
 }
 
@@ -238,18 +249,12 @@ function resolve(runtime: FleetRuntimeSeam): Promise<FleetCandidateResolution> {
   return routing.resolveCandidates();
 }
 
-function savedChoice(home: string): unknown {
-  return JSON.parse(
-    readFileSync(join(home, 'config', 'feature-previews.json'), 'utf8'),
-  );
-}
-
 describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
   test('off sends no completion, on probes once, off again stops using and sending probes', async () => {
     const peer = await startFakePeer('accept');
     const home = await stationHome(peer);
-    const registry = new FeaturePreviewRegistry(home, logger);
-    const runtime = runtimeFor(home, registry);
+    const settings: SavedSettings = {};
+    const runtime = runtimeFor(home, settings);
 
     // OFF (default): ordinary peer resolution still routes the candidate on
     // the peer's own claim, and nothing billable reaches the peer.
@@ -267,10 +272,7 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     // ON: the explicit choice persists, the first resolution does not wait
     // for the probe, and exactly one bounded completion upgrades the
     // candidate on a later resolution.
-    await registry.setEnabled(PREVIEW_ID, true);
-    expect(savedChoice(home)).toMatchObject({
-      [PREVIEW_ID]: { enabled: true },
-    });
+    settings.fleetConsumerProbes = true;
     const firstOn = await resolve(runtime);
     expect(firstOn.candidates[0]!.evidence.probe).toBeNull();
     await vi.waitFor(async () => {
@@ -283,10 +285,7 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
 
     // OFF again: the cached pass is no longer applied, routing continues on
     // the peer's claim, and no further completion is sent.
-    await registry.setEnabled(PREVIEW_ID, false);
-    expect(savedChoice(home)).toMatchObject({
-      [PREVIEW_ID]: { enabled: false },
-    });
+    settings.fleetConsumerProbes = false;
     const offAgain = await resolve(runtime);
     expect(offAgain.candidates).toHaveLength(1);
     expect(offAgain.candidates[0]!.evidence.probe).toBeNull();
@@ -295,22 +294,19 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     );
     expect(peer.completions()).toBe(1);
 
-    // The explicit off choice survives a restart of the preview state.
-    const restarted = runtimeFor(
-      home,
-      new FeaturePreviewRegistry(home, logger),
-    );
+    // The saved off choice holds for a restarted runtime.
+    const restarted = runtimeFor(home, settings);
     const afterRestart = await resolve(restarted);
     expect(afterRestart.candidates[0]!.evidence.probe).toBeNull();
     expect(peer.completions()).toBe(1);
   });
 
-  test('a peer refusal withholds the candidate only while the preview is on', async () => {
+  test('a peer refusal withholds the candidate only while the setting is on', async () => {
     const peer = await startFakePeer('refuse');
     const home = await stationHome(peer);
-    const registry = new FeaturePreviewRegistry(home, logger);
-    const runtime = runtimeFor(home, registry);
-    await registry.setEnabled(PREVIEW_ID, true);
+    const settings: SavedSettings = {};
+    const runtime = runtimeFor(home, settings);
+    settings.fleetConsumerProbes = true;
 
     expect((await resolve(runtime)).candidates).toHaveLength(1);
     await vi.waitFor(async () => {
@@ -329,23 +325,17 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
 
     // Turning it off removes the probe's verdict from routing; it does not
     // leave a stale exclusion behind or send another completion.
-    await registry.setEnabled(PREVIEW_ID, false);
+    settings.fleetConsumerProbes = false;
     const off = await resolve(runtime);
     expect(off.exclusions).toEqual([]);
     expect(off.candidates).toHaveLength(1);
     expect(peer.completions()).toBe(1);
 
-    // The explicit on choice survives a restart. The probe cache is process
-    // memory, so the restarted runtime probes once more; that proves the
-    // persisted choice, not a remembered verdict, selected the probe.
-    await registry.setEnabled(PREVIEW_ID, true);
-    const restarted = runtimeFor(
-      home,
-      new FeaturePreviewRegistry(home, logger),
-    );
-    expect(savedChoice(home)).toMatchObject({
-      [PREVIEW_ID]: { enabled: true },
-    });
+    // The saved on choice holds for a restarted runtime. The probe cache is
+    // process memory, so the restarted runtime probes once more; that proves
+    // the saved setting, not a remembered verdict, selected the probe.
+    settings.fleetConsumerProbes = true;
+    const restarted = runtimeFor(home, settings);
     await resolve(restarted);
     await vi.waitFor(() => expect(peer.completions()).toBe(2));
   });
@@ -353,9 +343,9 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
   test('a hanging probe never delays routing, and disabling starts no second probe', async () => {
     const peer = await startFakePeer('hang');
     const home = await stationHome(peer);
-    const registry = new FeaturePreviewRegistry(home, logger);
-    const runtime = runtimeFor(home, registry);
-    await registry.setEnabled(PREVIEW_ID, true);
+    const settings: SavedSettings = {};
+    const runtime = runtimeFor(home, settings);
+    settings.fleetConsumerProbes = true;
 
     const first = await resolve(runtime);
     expect(first.candidates).toHaveLength(1);
@@ -366,7 +356,7 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     expect(whileHung.candidates).toHaveLength(1);
     expect(whileHung.candidates[0]!.evidence.probe).toBeNull();
 
-    await registry.setEnabled(PREVIEW_ID, false);
+    settings.fleetConsumerProbes = false;
     const off = await resolve(runtime);
     expect(off.candidates).toHaveLength(1);
     expect(peer.completions()).toBe(1);

@@ -549,8 +549,8 @@ turn: the person's **Continue**, their
 next message, or the unattended continuation below.
 
 Since an engine can only be resumed by a new turn, unattended work
-gets one such turn behind the `continue-unattended-after-restart` preview
-(#4512). After boot, [`RestartContinuation`](../../src-server/services/orchestration/restart-continuation.ts)
+gets one such turn while the default-off `continueUnattendedAfterRestart`
+setting is on (#4512). After boot, [`RestartContinuation`](../../src-server/services/orchestration/restart-continuation.ts)
 takes the turns interrupted-turn recovery settled this boot
 (`OrchestrationService.whenInterruptedTurnsRecovered`). For each one whose
 recorded origin (`turn.started.dispatchOrigin`) is `task-dispatch` or

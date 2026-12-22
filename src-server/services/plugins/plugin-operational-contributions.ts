@@ -14,7 +14,6 @@ import {
   ChatChannelAdapterRegistry,
   type HostConfiguredChatChannelAdapter,
 } from '../chat-apps/chat-channel-adapter-registry.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type { PackageMcpAdmissionJournal } from './package-mcp-admission.js';
 import type { PluginBrowserRecovery } from './plugin-browser-recovery.js';
 import {
@@ -34,7 +33,6 @@ interface PluginOperationalContributionOptions {
   homeDir: string;
   journal: PackageMcpAdmissionJournal;
   recovery: PluginBrowserRecovery;
-  preview: FeaturePreviewSelector;
 }
 
 export class PluginOperationalContributions {
@@ -42,13 +40,6 @@ export class PluginOperationalContributions {
 
   constructor(private readonly options: PluginOperationalContributionOptions) {
     this.pluginsDir = join(options.homeDir, 'plugins');
-  }
-
-  previewEnabled(): boolean {
-    return this.options.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
   }
 
   private enabled(pluginId: string): boolean {
@@ -78,7 +69,7 @@ export class PluginOperationalContributions {
       if (!isCanonicalPluginId(pluginId) || !digest) return undefined;
       const canUseChannel = () => {
         try {
-          if (!this.previewEnabled() || !this.enabled(pluginId)) return false;
+          if (!this.enabled(pluginId)) return false;
           const grant = readPluginGrantRecord(this.options.homeDir, pluginId);
           // Legacy grants cannot prove consent for the bytes this adapter serves.
           return (
@@ -119,8 +110,7 @@ export class PluginOperationalContributions {
       automationTriggers: [],
       standingAgentTemplates: [],
     };
-    if (!this.previewEnabled() || this.options.recovery.isBootRequested())
-      return catalog;
+    if (this.options.recovery.isBootRequested()) return catalog;
     const initial = readPluginGrantRecords(this.options.homeDir);
     const observed: PluginRuntimeArtifact[] = [];
     for (const pluginId of [...initial.keys()].sort()) {
@@ -157,7 +147,6 @@ export class PluginOperationalContributions {
       agents.map(({ slug, plugin }) => [slug, plugin]),
     );
 
-    if (!this.previewEnabled()) return catalog;
     const current = readPluginGrantRecords(this.options.homeDir);
     for (const artifact of observed) {
       const { pluginId, manifest, digest, generation } = artifact;

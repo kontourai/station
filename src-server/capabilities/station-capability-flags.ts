@@ -29,7 +29,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   conversationStationHandoff: true,
   conversationStationCheckpoint: true,
   childWorkSteering: true,
-  // The personal Station serves these routes when its Session groups preview is enabled.
+  // The personal Station serves the Session group routes.
   cliSessionGroups: true,
   privateOperationalOutcomes: true,
   // Automation targets: src-server/routes/operations/scheduler.ts accepts a
@@ -150,24 +150,20 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // #3628: the person's coordinator Session, src-server/routes/orchestration/
   // coordinator.ts. Hosted deployments withdraw it: see
   // servesCoordinatorSession. Like `sessionPersonReads`, a static fact: the
-  // off `coordinator-session` preview answers with its own typed refusal.
+  // off `coordinatorChat` setting answers with its own typed refusal.
   coordinatorSession: true,
   // #3427: the person-facing Session reads under
   // `/api/orchestration/session-reads` (`station sessions wait|digest`,
-  // `station activity`). A STATIC protocol fact about this build: whether
-  // the reads answer is the `session-cli-reads` Feature Preview's, which
-  // refuses with its own typed answer, so an older host's 404 and an off
-  // preview stay distinguishable.
+  // `station activity`). Served in every deployment mode.
   sessionPersonReads: true,
   // #4470: POST /api/diagnostics/troubleshoot/prepare
   // (src-server/routes/system/diagnostics.ts) and the station-control
   // troubleshoot tools. Served in every deployment mode.
   troubleshootPrepare: true,
   // #4554: GET/POST /api/tasks/:taskId/resume
-  // (src-server/routes/orchestration/task-resume.ts). Whether the route
-  // answers is the `task-resume` Feature Preview's, which refuses with its
-  // own typed code, so an older host's 404 and an off preview stay
-  // distinguishable. Hosted deployments withdraw it: see servesTaskResume.
+  // (src-server/routes/orchestration/task-resume.ts). Hosted deployments
+  // withdraw it: see servesTaskResume. An older host with its `task-resume`
+  // preview off refuses with its own typed code.
   taskResume: true,
   // #4710: GET /api/analytics/usage-rollup (src-server/routes/operations/
   // analytics.ts) filters by `connectionId`/`modelConnectionId` and accepts
@@ -209,8 +205,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // #5995: POST /api/plugins/install (src-server/routes/plugins/
   // plugin-install-routes.ts) accepts `agentEngines`. An older host strips the
   // field and installs on its own default, so a client offers the engine
-  // choice only on this flag. Whether the choice applies is the
-  // `plugin-agent-engine-choice` Feature Preview's. Served in every mode.
+  // choice only on this flag. Served in every mode.
   pluginAgentEngines: true,
   // #6085: POST /api/registry/plugins/install (src-server/routes/plugins/
   // registry.ts) accepts the same `agentEngines`. A separate flag because a
@@ -219,19 +214,19 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   pluginRegistryAgentEngines: true,
   // #6000: POST /api/me/layouts/from-plugin-pane (src-server/routes/me/
   // personal-layouts.ts) adds a plugin pane as the caller's own app. A
-  // static fact: the off `pane-apps` preview answers its own typed 404.
+  // static fact, served in every mode.
   pluginPaneApps: true,
   // #6086: GET /api/me/layouts/from-plugin-pane/boards and POST
   // /api/me/layouts/from-plugin-pane/remove take away a removed plugin's
   // unchanged apps. A static fact, like pluginPaneApps.
   pluginPaneAppRemoval: true,
   // #5462: POST /api/me/layouts/from-plugin-layout (src-server/routes/me/
-  // personal-layouts.ts) adds a plugin layout as the caller's own app. Like
-  // pluginPaneApps, the off `pane-apps` preview answers its own typed 404.
+  // personal-layouts.ts) adds a plugin layout as the caller's own app. A
+  // static fact, like pluginPaneApps.
   pluginLayoutApps: true,
   // #5463: POST /api/me/layouts/reorder (src-server/routes/me/
   // personal-layouts.ts) stores the order of the caller's apps. A static
-  // fact: the off `pane-apps` preview answers its own typed 404.
+  // fact, served in every mode.
   personalAppOrder: true,
 };
 

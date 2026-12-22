@@ -56,9 +56,9 @@ export interface ConversationLookup {
   /** Server-resolved Station/Environment namespace that owns this record. */
   environmentId?: string;
   /**
-   * Where this conversation was forked from and to. The side chat marker
-   * (`relation`) is present only while the host's Side chats preview is on;
-   * with it off a side chat has no fork facts here.
+   * Where this conversation was forked from and to, with the side chat marker
+   * (`relation`). A host from before side chats graduated on 2026-12-21 leaves
+   * a side chat's fork facts out while its Side chats preview is off.
    */
   forkProvenance?: {
     forkedFrom?: ConversationForkProvenance;

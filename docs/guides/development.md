@@ -209,7 +209,7 @@ fails rather than falling back to a wildcard listener.
 
 On a loopback-only listener, the opt-in
 [Wi-Fi listener](connections.md#accept-connections-from-this-wi-fi)
-(`lanListenerEnabled`, behind the `lan-listener` preview) adds a listener on
+(`lanListenerEnabled`) adds a listener on
 the default route interface's private IPv4 address, on the same port, only on
 the network it was turned on for. It serves the same middleware with the same
 loopback guarantee, gets terminal capacity once it listens, follows the network
@@ -913,7 +913,7 @@ instance record. Expect the copy to be roughly the size of your history.
 | `@kontourai/station-connect` | `packages/connect/` | Private in this checkout (`private: true`) | Standalone bidirectional pairing library |
 | `@kontourai/station-telemetry-broker` | `packages/telemetry-broker/` | Private optional companion; separate Node bundle | Durable product receiver and isolated private usage storage; Core owns person/source authority, not the receiver |
 | `@kontourai/monument` | `packages/monument/` | Tier 1 package (ADR 0005), `private: true` until a qualified functional release (see its README); imports nothing of Station's | Engine-neutral durability kernel: turn dedup, turn boundaries, request keys, message delivery decisions and sequencing, conformance suite. Station uses its public entry points, binds storage commands to its existing tables and supplies host admission, terminal facts, owner liveness and start/steer invocation |
-| `@kontourai/agent-runtime` | `packages/agent-runtime/` | Private experimental Tier 1 boundary; source workspace exports | Model and agent-turn journals over public Monument contracts; Station adopts durable tools, approvals and recovery behind the off-by-default Crash-durable Station Agent preview. Local scripted conformance is separate from live-provider, physical-crash and package-release qualification |
+| `@kontourai/agent-runtime` | `packages/agent-runtime/` | Private experimental Tier 1 boundary; source workspace exports | Model and agent-turn journals over public Monument contracts; Station adopts durable tools, approvals and recovery behind the off-by-default Crash-durable Station Agent setting. Local scripted conformance is separate from live-provider, physical-crash and package-release qualification |
 | `@kontourai/station-supervisor` | `packages/supervisor/` | Private (`private: true`); self-contained `dist-server/station-supervisor.js` bundle, Node built-ins only | [Process supervisor](../design/process-supervisor.md) that holds listeners and hands them between core server generations. `station start`, and `station service run` through it, run the core server under it unless `STATION_DIRECT_LAUNCH=1`, `--watch` or `--lifecycle-journal` keeps the direct start. Its [README](../../packages/supervisor/README.md) covers status and build. The core's supervisor link imports the protocol from `@kontourai/station-supervisor/protocol` |
 | `@kontourai/station-basis-pane` | `packages/basis-pane/` | Private workspace package (`private: true`); consumed from TypeScript source through Station's bundler | First-party Basis Workspace Pane, answer-basis affordance and session inventory views, built on SDK and Surface view contracts. See its [README](../../packages/basis-pane/README.md) |
 | `@kontourai/station-board-pane` | `packages/board-pane/` | Private workspace package (`private: true`); consumed from TypeScript source | The Console Board as an in-process Workspace Pane over published contracts. See its [README](../../packages/board-pane/README.md) |
@@ -1308,7 +1308,8 @@ reviews](#landing-a-pull-request) still govern merging.
 
 ## Conversation database retention
 
-The retention preview joins the runtime's activity checks with durable
+Conversation retention (the `conversationRetention` setting) joins the
+runtime's activity checks with durable
 ownership, request, and turn facts in
 [`EventStore`](../../src-server/services/orchestration/event-store.ts).
 The hot write lock covers eligibility, archive copy, and the hot commit.

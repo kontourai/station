@@ -468,7 +468,7 @@ input item of the next `turn/start`. Both adapters also publish a
 `runtime.warning` the transcript shows at once. Orchestration's first-turn composition adds the
 Project brief and memory index a Session's start recorded
 ([`project-session-context-source.ts`](../../../src-server/services/projects/project-session-context-source.ts),
-read once at start, behind the `project-coordination` preview; its receipt
+read once at start; its receipt
 rides `turn.started` for every engine), the
 budget statement for adapters declaring `workloadScope: 'engine-process'`
 (omitted, with the chat-images line, when the Session's `session.started`

@@ -1,8 +1,8 @@
 # Settings deep links
 
 On phones, the **Settings section** picker lists topics; computers show the
-same topics in a navigation rail. Both stay within Settings. General is the
-default. The **Settings overview** Feature Preview opens Overview first.
+same topics in a navigation rail. Both stay within Settings. Overview is the
+default, and an unknown `view` opens it too.
 Customize opens management destinations from its labelled row above
 Settings at the bottom of the sidebar, which is an icon on the collapsed rail
 and sits at the bottom of the phone drawer. Route changes still use the
@@ -111,7 +111,7 @@ Advanced → Developer tools reveals independent, default-off device opt-ins:
 `experimental-linked-pull-requests`.
 `surface-trust` is visible only with the Trust preview enabled, and the
 Devices page's `station-routes` section with either the Station routes device
-preview or the Station-wide Dynamic HTTPS routes preview. Search and the
+preview or the Station-wide Dynamic HTTPS routes setting. Search and the
 command palette omit hidden preview settings. A deep link to an opted-out
 control announces that the tool is off rather than waiting for a missing row.
 The registry remains a build-wide inventory; its presence does not mean a row

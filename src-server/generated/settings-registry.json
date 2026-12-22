@@ -390,6 +390,15 @@
       "configKey": "mcpUiHost"
     },
     {
+      "id": "private-local-connection",
+      "label": "Private connection for the Station app",
+      "help": "The Station app and CLI on this computer connect over an encrypted listener that proves it is this Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=private-local-connection",
+      "configKey": "pinnedLocalHost"
+    },
+    {
       "id": "surface-trust",
       "label": "Surface trust from Veritas evidence",
       "help": "A project’s Trust panel fills in from the newest Veritas evidence record in its workspace.",
@@ -406,6 +415,24 @@
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=attached-sessions-outside-projects",
       "configKey": "attachedSessionsOutsideProjects"
+    },
+    {
+      "id": "conversation-retention",
+      "label": "Archive older conversations",
+      "help": "Moves older settled conversations into a local archive while Station is idle, where they stay readable.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=conversation-retention",
+      "configKey": "conversationRetention"
+    },
+    {
+      "id": "desktop-nearby-discovery",
+      "label": "Desktop nearby discovery",
+      "help": "A connected Windows or macOS desktop app can look for Stations on your local network when you connect a Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=desktop-nearby-discovery",
+      "configKey": "desktopNearbyDiscovery"
     },
     {
       "id": "external-session-history",
@@ -440,6 +467,42 @@
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=java-location",
       "configKey": "javaHomePath"
+    },
+    {
+      "id": "dynamic-route-publications",
+      "label": "Dynamic HTTPS routes",
+      "help": "Station finds its Tailscale app and approval addresses live and names the app address in Nearby discovery.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=dynamic-route-publications",
+      "configKey": "dynamicRoutePublications"
+    },
+    {
+      "id": "local-v1-gateway",
+      "label": "Local API gateway",
+      "help": "Clients on this computer with an inference credential can call your configured models in OpenAI or Anthropic format.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=local-v1-gateway",
+      "configKey": "localV1Gateway"
+    },
+    {
+      "id": "member-passkeys",
+      "label": "Member passkeys",
+      "help": "Invited people with Station accounts can create an account, sign in and recover with a passkey.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=member-passkeys",
+      "configKey": "memberPasskeys"
+    },
+    {
+      "id": "storage-size-samples",
+      "label": "Daily database size samples",
+      "help": "Station records database sizes once a day so the storage report can show growth.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=storage-size-samples",
+      "configKey": "storageSizeSamples"
     },
     {
       "id": "registry-url",
@@ -584,6 +647,15 @@
       "configKey": "chatServerLogApproval"
     },
     {
+      "id": "station-default-tools",
+      "label": "Station tools in chats",
+      "help": "New chats you start get Station tools to find, read, fork and settle chats and delegate work.",
+      "scope": "station",
+      "section": "permissions",
+      "route": "/settings?view=permissions&highlight=station-default-tools",
+      "configKey": "stationDefaultTools"
+    },
+    {
       "id": "default-model",
       "label": "Default model",
       "help": "The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.",
@@ -719,6 +791,78 @@
       "configKey": "chatHostImages"
     },
     {
+      "id": "continue-unattended-after-restart",
+      "label": "Continue unattended work after restart",
+      "help": "After a restart, continue Task and delegated turns it cut off, once each.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=continue-unattended-after-restart",
+      "configKey": "continueUnattendedAfterRestart"
+    },
+    {
+      "id": "coordinator-chat",
+      "label": "Coordinator chat",
+      "help": "Let people make one chat their personal agent, woken when their work needs them.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=coordinator-chat",
+      "configKey": "coordinatorChat"
+    },
+    {
+      "id": "project-schedules",
+      "label": "Project schedules",
+      "help": "Run Project schedules, each run starting a new Task in its Project.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=project-schedules",
+      "configKey": "projectSchedules"
+    },
+    {
+      "id": "github-automation-observations",
+      "label": "GitHub automation observations",
+      "help": "Watch configured GitHub sources for workflow runs, issues and pull requests.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=github-automation-observations",
+      "configKey": "githubAutomationObservations"
+    },
+    {
+      "id": "github-automation-tasks",
+      "label": "GitHub automation Tasks",
+      "help": "Let granted, live GitHub automation rules start Tasks, including rules in steps.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=github-automation-tasks",
+      "configKey": "githubAutomationTasks"
+    },
+    {
+      "id": "isolated-github-repairs",
+      "label": "Isolated GitHub repairs",
+      "help": "Run granted GitHub repairs in Docker and keep each proposal for review.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=isolated-github-repairs",
+      "configKey": "isolatedGitHubRepairs"
+    },
+    {
+      "id": "pull-request-agent-feedback",
+      "label": "Pull request agent feedback",
+      "help": "Station checks pull requests chats and Tasks keep, and can tell their agents what needs fixing.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=pull-request-agent-feedback",
+      "configKey": "pullRequestAgentFeedback"
+    },
+    {
+      "id": "task-tracker-follow-ups",
+      "label": "Task tracker follow-ups",
+      "help": "Station records new GitHub comments, reviews and checks in tracker-backed Task briefs.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=task-tracker-follow-ups",
+      "configKey": "taskTrackerFollowUps"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",
@@ -744,6 +888,51 @@
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=review-guide-instructions",
       "configKey": "reviewGuideInstructions"
+    },
+    {
+      "id": "codex-bound-browser-device-tools",
+      "label": "Codex browser and device tools",
+      "help": "New Codex Sessions can use Station browser and device tools, and get Station Control on the same channel.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=codex-bound-browser-device-tools",
+      "configKey": "codexBoundTools"
+    },
+    {
+      "id": "durable-station-agent",
+      "label": "Resume agent turns after a crash",
+      "help": "Station Agent text turns keep running after a disconnect and resume their recorded steps after a restart.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=durable-station-agent",
+      "configKey": "durableStationAgent"
+    },
+    {
+      "id": "peer-delegation-recovery",
+      "label": "Remote delegation recovery",
+      "help": "Requests sent to a paired Station are tracked, and an accepted result is recovered after a restart.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=peer-delegation-recovery",
+      "configKey": "peerDelegationRecovery"
+    },
+    {
+      "id": "fleet-consumer-probes",
+      "label": "Check fleet models before use",
+      "help": "Station sends a test request to a model another Station contributes before routing work to it.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=fleet-consumer-probes",
+      "configKey": "fleetConsumerProbes"
+    },
+    {
+      "id": "plugin-tool-gateway",
+      "label": "Plugin tools for external engines",
+      "help": "Codex, OpenCode, Claude and other compatible engines can call an installed Agent’s approved plugin tools.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=plugin-tool-gateway",
+      "configKey": "pluginToolGateway"
     },
     {
       "id": "chat-font-size",
@@ -1044,6 +1233,15 @@
       "section": "knowledge",
       "route": "/settings?view=knowledge&highlight=knowledge-conversation-history",
       "configKey": "knowledgeStores"
+    },
+    {
+      "id": "private-memory-brief",
+      "label": "Start new chats with Private memory",
+      "help": "New chats get a brief of the memories you confirmed, which goes to the model provider.",
+      "scope": "station",
+      "section": "knowledge",
+      "route": "/settings?view=knowledge&highlight=private-memory-brief",
+      "configKey": "privateMemoryBrief"
     },
     {
       "id": "app-version",

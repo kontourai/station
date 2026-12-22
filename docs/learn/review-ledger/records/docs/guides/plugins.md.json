@@ -220,8 +220,6 @@
 
     "src-ui/src/views/HomeView.tsx",
 
-    "config/feature-previews/plugin-tool-gateway.json",
-
     "src-server/services/plugins/plugin-tool-gateway.ts",
 
     "src-server/routes/mcp/plugin-tool-gateway-route.ts",

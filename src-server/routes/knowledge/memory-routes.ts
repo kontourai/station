@@ -136,12 +136,10 @@ const decisionInput = z
   })
   .strict();
 
-export const MEMORY_PREVIEW_DISABLED = {
+/** Hosted Stations do not offer private memory (graduated 2026-12-21). */
+export const MEMORY_UNAVAILABLE = {
   success: false,
-  error: 'Enable Private memory in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId: 'private-memory',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+  error: 'This Station does not offer private memory.',
 } as const;
 
 export function isMemoryRootId(value: unknown): boolean {
@@ -151,7 +149,7 @@ export function isMemoryRootId(value: unknown): boolean {
 export function createMemoryRoutes(deps: MemoryRouteDeps) {
   const app = new Hono();
   app.use('/memory/*', async (c, next) => {
-    if (!deps.enabled()) return c.json(MEMORY_PREVIEW_DISABLED, 404);
+    if (!deps.enabled()) return c.json(MEMORY_UNAVAILABLE, 404);
     await next();
   });
 

@@ -40,9 +40,8 @@ the current file bytes and are not retained published pages.
 
 ## Draft references
 
-Turn on **Draft references** and **Visual reply actions** under **Settings →
-Advanced → Feature previews**. In an editable chat on the current Station,
-choose **More visual reply actions → Add page to draft** below a published page.
+In an editable chat on the current Station, choose **More visual reply
+actions → Add page to draft** below a published page.
 Station appends the page and Session IDs to your draft. Add your request before
 sending. This action is unavailable in chats on a paired Station.
 
@@ -50,8 +49,8 @@ In a Task conversation, choose **Ask an agent**, select an Agent and open
 **Task references** beside the message. The menu also holds **Discard draft**.
 
 - **Task context** lets you choose goals, checklist items and Task memory
-  entries. Add them to the current draft or, with **Chat workspace choice**
-  enabled, choose **New worktree draft** to request a new worktree. Station keeps
+  entries. Add them to the current draft or choose **New worktree draft** to
+  request a new worktree. Station keeps
   an existing draft intact. Review the Agent and workspace before starting.
 - **Link requirement** appears for items under **Done when** or **Checklist**
   in the brief. Select a requirement and choose **Add to draft** to include it
@@ -68,8 +67,8 @@ and add what should change.
 
 For a guided workflow, choose **Use a visual skill** in New chat when one is
 installed. The optional [Product workshop plugin](https://github.com/kontourai/station/tree/main/examples/product-workshop)
-offers interviews, interactive prototypes, planning and verification. It works
-independently of Draft references. Clickable prototypes require publishing tools.
+offers interviews, interactive prototypes, planning and verification. Clickable
+prototypes require publishing tools.
 
 ## Images saved on the host
 
@@ -148,7 +147,7 @@ outside Station. Browsers retain transient activation for roughly five seconds;
 the request need not come from clicking the link itself.
 The Open button waits 500 ms; Cancel mutes further link requests from that reply
 until its viewer is remounted.
-With the **Citations** preview on, selecting text in a reply after you have
+Selecting text in a reply after you have
 interacted with it offers **Cite**, which quotes that text in your reply as
 coming from the visual reply. On iPhone and iPad, tap inside the reply once
 before selecting.
@@ -204,7 +203,6 @@ The engine, session approval mode or Station policy can still refuse them.
 
 ## Choose or keep a visual reply
 
-Turn on **Visual reply actions** in **Settings → Advanced → Feature previews**.
 When an agent publishes choices, select **Choose** below the visual reply to
 add that choice to your draft. Review the draft and send it when ready. A page
 can highlight one of its choices to point it out. Choices stay visible while

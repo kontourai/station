@@ -2,10 +2,11 @@
 
 Station can reduce repeated context and tool-schema loading while keeping the
 source, authority and result of each operation visible. Reviewed Project working
-configuration is available on personal hosts without a preview switch. Learning,
-compaction, supervision and automations remain independent, default-off
-[Feature previews](../user/settings.md#feature-previews); enabling one grants no
-additional tool permission.
+configuration is available on personal hosts without a preview switch. Learning
+review and compaction are part of Station. Task supervision (with Coordinator
+chat) and GitHub automations are independent, default-off
+[Station settings](../user/settings.md#settings-that-replaced-feature-previews);
+turning one on grants no additional tool permission.
 
 ## Review a Project's working configuration
 
@@ -34,7 +35,7 @@ YAML blocks and comment-only values are not presented as executable commands;
 read the retained source before selecting a validation procedure.
 
 The [Task brief owner](../../src-server/services/projects/task-brief-source.ts)
-serves new dispatches and `get_task_brief`. With Task answer handoff enabled,
+serves new dispatches and `get_task_brief`. Where Task rooms are served,
 it also supplies the first turn after an engine handoff. In another Session's brief,
 a chat an automation rule started keeps its line and state but not its last
 request or outcome. It shares one 16K-character bound
@@ -52,7 +53,7 @@ family exposes the existing registrations and schemas under that credential's
 private incarnation. Source selection, custody filters and call-time
 authorization remain in force. Another credential starts with its own index;
 rotation and revocation invalidate the old capability. Codex is the only engine
-admitted, behind the **Codex tool families** preview (see
+admitted (see
 [Admit Codex to tool families](#admit-codex-to-tool-families)). Loading a family announces `notifications/tools/list_changed` on the
 `load_tool_family` call's own response stream, because the stateless HTTP route
 keeps no standing stream for a later notification.
@@ -84,7 +85,7 @@ Claude tool search needs no Station preview switch.
 Codex built-in Control and Knowledge credentials travel in private thread
 JSON-RPC configuration as HTTP headers. They stay outside spawn argv and retain
 **delegated-custody** assurance. With the **Codex browser and device tools**
-preview on, a new Codex Session's Control tools travel on its bound
+setting on, a new Codex Session's Control tools travel on its bound
 `dynamicTools` channel instead: no header token, the full catalog on every
 thread, and no family loading. Only Station's in-process credential supplies
 bound assurance; private delivery does not itself authorize browser or device
@@ -92,10 +93,9 @@ control.
 
 ### Admit Codex to tool families
 
-Turn on **Codex tool families** in Settings > Feature Previews. It is off by
-default and uses a new preview id (`codex-tool-families`), so a host that saved
-the withdrawn progressive-tools choice is not opted in. With it on, a new Codex
-Session gets Station Control as tool families when all of these hold:
+Codex tool families graduated from a Feature Preview (`codex-tool-families`)
+on 2026-12-21. A new Codex Session gets Station Control as tool families when
+all of these hold:
 
 - the installed Codex reports `codex-cli 0.167.0` or later (the version the
   [qualification](#qualify-tool-family-loading) passed). Station reads
@@ -105,7 +105,7 @@ Session gets Station Control as tool families when all of these hold:
   older, pre-release `0.167.0`, unreadable or unrecognised version keeps the
   static catalog;
 - Station Control travels on the header-token path. The bound catalog of the
-  **Codex browser and device tools** preview never has families. A
+  **Codex browser and device tools** setting never has families. A
   coordinator-derived Control server is on the header path, has a per-Session
   credential like any other, and is admitted;
 - the Session is not an adopted fork of a thread Station did not start.
@@ -216,8 +216,8 @@ owner's private POSIX file adapter; hosted and Windows hosts do not offer it.
 
 ## Compact without rewriting history
 
-The context-compaction preview offers a manual action and `/compact` only when
-Station owns that operation. Declared native and ACP commands take precedence.
+Station offers a manual compaction action and `/compact` only when it owns
+that operation. Declared native and ACP commands take precedence.
 Engine-owned compaction stays attributed to its engine.
 
 For a Task-bound conversation, **Refresh Task context** reads the current bounded
@@ -240,7 +240,8 @@ billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
 
-Turning the preview off holds a request that has not started generating a
+On a Station released before December 21, 2026, turning the Context
+compaction preview off holds a request that has not started generating a
 summary and refuses a policy change still in progress. A boundary already
 reserved still applies at the next cold start.
 
@@ -254,17 +255,16 @@ reuse cached input.
 
 ### Fold completed tool work
 
-Enable **Tool folding** in **Settings → Advanced → Feature previews** to
-shorten Station Agent prompts on VoltAgent. On a later turn, a completed client
+Tool folding shortens Station Agent prompts on VoltAgent. On a later turn, a completed client
 tool call and its result become a one-line status summary. Authored messages,
 assistant replies, and the full transcript stay intact. Active tool exchanges
 still reach the model in full. Folding makes no model call and works alongside
-summary compaction. Changing the switch affects the next turn.
+summary compaction.
 
 ### Inspect context and cache
 
-Enable **Context and cache inspector** on a personal Station and open the
-Usage tab from the context meter in a Station Agent chat. **Context and cache**
+On a personal Station, open the Usage tab from the context meter in a
+Station Agent chat. **Context and cache**
 refreshes while Usage is open and shows the latest observed model step for the current turn. The token
 breakdown estimates prompt parts independently of the provider's token count.
 Delegated work counts delegation tool content included in the prompt. The
@@ -280,8 +280,8 @@ after a restart.
 
 ## Retain supervision and question delivery
 
-Supervision wakes the person's coordinator, so it also needs the
-`coordinator-session` preview. Opted-in Task supervision retains the Task
+Supervision wakes the person's coordinator, so it needs the default-off
+**Coordinator chat** setting in Settings → Agent runs. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
 coordinator is designated, open an existing chat from **Linked chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
@@ -335,9 +335,8 @@ Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 
-Enable **GitHub automation observations** and **Isolated GitHub repairs**
-(`isolated-github-repairs`) in Settings → Advanced → Feature previews. Both start
-off. This is a personal-host operator API preview: it has no agent/MCP grant
+Turn on **GitHub automation observations** and **Isolated GitHub repairs** in
+**Settings → Agent runs**. Both start off. This is a personal-host operator API: it has no agent/MCP grant
 surface or hosted-tenant execution. Running the model can spend provider credits.
 Docker, Python 3 and an immutable image containing the pinned Codex CLI must be
 available. The command below prepares and separately qualifies that image.

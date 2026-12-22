@@ -1,5 +1,6 @@
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { graduatedOn } from './useGraduatedFeature';
 
 /** Appearance controls follow the Station and signed-in authority that owns the view. */
 export function useAppearancePreviews(
@@ -15,15 +16,10 @@ export function useAppearancePreviews(
     },
     scope ?? undefined,
   );
-  const enabled = (id: string) =>
-    !!scope &&
-    scope.isCurrent() &&
-    !query.isError &&
-    query.data?.some((preview) => preview.id === id && preview.enabled) ===
-      true;
+  const current = !!scope && scope.isCurrent() && !query.isError;
   return {
-    studioEnabled: enabled('appearance-studio'),
-    notificationInboxEnabled: enabled('notification-inbox'),
+    // Graduated on 2026-12-21; an older Station may list its preview off.
+    studioEnabled: current && graduatedOn(query.data, 'appearance-studio'),
   };
 }
 

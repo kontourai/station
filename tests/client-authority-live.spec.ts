@@ -1378,15 +1378,6 @@ test.describe
       });
       openContexts.push(context);
       const page = await context.newPage();
-      const preview = await fetch(
-        `${sender.api}/api/feature-previews/owner-task-connections`,
-        {
-          method: 'PUT',
-          headers: operatorHeadersFor(sender),
-          body: JSON.stringify({ enabled: true }),
-        },
-      );
-      expect(preview.status).toBe(200);
       const pending = async () => {
         const response = await fetch(`${receiver.api}/api/pairing/requests`, {
           headers: operatorHeadersFor(receiver),

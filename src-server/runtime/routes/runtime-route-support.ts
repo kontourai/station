@@ -40,6 +40,7 @@ import { IsolatedRepairController } from '../../services/automation/repair-contr
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { createEnvironmentRuntimeResourcePostureProbe } from '../../services/infra/resource-posture.js';
@@ -687,7 +688,7 @@ export function configureRuntimeSupportServices(
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
-    automationNewItemsPreview?: FeaturePreviewSelector | undefined;
+    automationNewItemsSetting?: FeaturePreviewSelector | undefined;
     /**
      * Runs automations that target a conversation, through its inbox.
      * Absent (hosted, or no inbox): such a job fails without invoking.
@@ -802,7 +803,6 @@ export function configureRuntimeSupportServices(
       resolveChatTitle,
       peerTasks: {
         store: context.orchestrationEventStore,
-        preview: context.featurePreviews.stationFleet,
       },
       readFinishedAlertHold,
       onReplayedDelivery: (notification) =>
@@ -855,30 +855,40 @@ export function configureRuntimeSupportServices(
     undefined,
     context.projectService,
   );
-  // #4508: Task tracker follow-ups ride the same tick, behind their own
-  // Feature Preview; the store is the runtime's, shared with Task briefs.
+  // #4508: Task tracker follow-ups ride the same tick, behind the
+  // `taskTrackerFollowUps` setting (default off), read at each poll and
+  // wake; the store is the runtime's, shared with Task briefs.
   const taskFollowUps = context.taskFollowUps;
   // The lead wake (decision 2) needs the durable event store's lead reader
   // and the conversation inbox; without them follow-ups are recorded only.
   const followUpEventStore = context.orchestrationEventStore;
   let taskFollowUpWake: TaskFollowUpWake | undefined;
   const taskFollowUpPoller = taskFollowUps
-    ? composeTaskFollowUpPoller(
-        context.featurePreviews,
-        isHostedTenantExecutionRequired(),
-        {
-          store: () => taskFollowUps.forWrite(),
-          tasks: context.taskGraphService,
-          reader: new GhGitHubFollowUpReader(),
-          wake: () => taskFollowUpWake,
-          logger: context.logger,
-        },
-      )
+    ? composeTaskFollowUpPoller(isHostedTenantExecutionRequired(), {
+        enabled: () =>
+          context.configLoader.readAppConfigSync().taskTrackerFollowUps ===
+          true,
+        store: () => taskFollowUps.forWrite(),
+        tasks: context.taskGraphService,
+        reader: new GhGitHubFollowUpReader(),
+        wake: () => taskFollowUpWake,
+        logger: context.logger,
+      })
     : undefined;
+  // Graduated 2026-12-21 into the setting. Settings shows the setting only
+  // beside this entry, which mirrors it where the poller is composed.
+  if (taskFollowUpPoller)
+    context.featurePreviews.keepGraduated({
+      id: 'task-tracker-follow-ups',
+      label: 'Task tracker follow-ups',
+      description:
+        'Now a Station setting in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => taskFollowUpPoller.enabled(),
+    });
   if (taskFollowUps && taskFollowUpPoller && followUpEventStore)
     taskFollowUpWake = new TaskFollowUpWake({
       store: () => taskFollowUps.forRead(),
-      enabled: () => taskFollowUpPoller.previewEnabled(),
+      enabled: () => taskFollowUpPoller.enabled(),
       readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
       readLead: createTaskLeadReader({
         eventStore: followUpEventStore,
@@ -899,11 +909,11 @@ export function configureRuntimeSupportServices(
       logger: context.logger,
     });
   const automationObservation = composeGitHubAutomationObservation(
-    context.featurePreviews,
+    context.configLoader,
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
-      newItemsPreview: options.automationNewItemsPreview,
+      newItemsSetting: options.automationNewItemsSetting,
       ledger: automationLedger,
       integrationSecretResolver,
       logger: context.logger,
@@ -913,8 +923,16 @@ export function configureRuntimeSupportServices(
     !isHostedTenantExecutionRequired() && context.orchestrationEventStore
       ? createAutomationActionsRuntime({
           hosted: false,
-          featurePreviews: context.featurePreviews,
-          newItemsPreview: options.automationNewItemsPreview,
+          // Rules and rules in steps share the one default-off setting.
+          tasksSetting: booleanSettingSwitch(
+            context.configLoader,
+            'githubAutomationTasks',
+          ),
+          stepsSetting: booleanSettingSwitch(
+            context.configLoader,
+            'githubAutomationTasks',
+          ),
+          newItemsSetting: options.automationNewItemsSetting,
           projectMembership: context.projectMembership,
           untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
@@ -939,25 +957,19 @@ export function configureRuntimeSupportServices(
           logger: context.logger,
         })
       : undefined;
-  const repairPreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'isolated-github-repairs',
-        label: 'Isolated GitHub repairs',
-        description:
-          'Run bounded repairs in Docker, then review and separately grant draft PR publication. Can spend provider credits.',
-      });
+  // The default-off `isolatedGitHubRepairs` setting replaced its preview. Its
+  // generation advances with each observed change, so turning it off and on
+  // again ends every unused publication grant.
+  const repairSetting = booleanSettingSwitch(
+    context.configLoader,
+    'isolatedGitHubRepairs',
+  );
   const isolatedRepairs = isHostedTenantExecutionRequired()
     ? undefined
     : new IsolatedRepairController({
         home: automationHome,
-        enabled: () =>
-          repairPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) === true,
-        generation: () =>
-          context.featurePreviews.generation('isolated-github-repairs'),
+        enabled: () => repairSetting.enabled(),
+        generation: () => repairSetting.generation(),
         policy: automationStore,
         ledger: () => automationLedger.get(),
         tasks: context.taskGraphService,
@@ -1318,12 +1330,6 @@ export function configureRuntimeSupportServices(
       store: new FileAttentionSnoozeStore(
         context.configLoader.getProjectHomeDir(),
       ),
-      preview: context.featurePreviews.bind({
-        id: 'attention-snooze',
-        label: 'Attention snooze',
-        description:
-          'Temporarily hide attention items until a chosen time. New source activity resurfaces immediately.',
-      }),
     },
     { pullRequestFeedback: options.pullRequestFeedback },
   );

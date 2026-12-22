@@ -212,10 +212,10 @@ Tasks, Project Room messages and files shared in those rooms.
 - **Reply** — give them the Commenter role and enable **Participate in shared
   Projects** for their browser. They can then choose **Check access**.
 - **Ask an agent** — on a personal Station, a Contributor with a participating
-  browser can use the [Shared Task agents preview](docs/guides/agent-configuration.md#inspect-shared-task-models)
+  browser can use [Shared Task agents](docs/guides/agent-configuration.md#inspect-shared-task-models)
   to ask a local model about the Brief. The model has no tools or private Task history.
-- **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer)
-  enabled too, quote a passage, discuss it and choose which comments to send
+- **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer),
+  quote a passage, discuss it and choose which comments to send
   back. The discussion links to the revision. A Project admin can accept
   one exact answer per conversation. **Copy decision link** lets a teammate
   with access return to that version. Guests cannot edit the Brief.

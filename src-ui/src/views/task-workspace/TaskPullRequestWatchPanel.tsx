@@ -91,8 +91,7 @@ function useTaskPullRequestWatch(task: TaskRecord) {
 /**
  * The Task's pull request watch: whether it watches the pull requests kept
  * on it, where each stands, and what Station refused its agent. Hidden
- * unless the pull request agent feedback preview is on and the host serves
- * it.
+ * unless pull request agent feedback is on and the host serves it.
  */
 export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
   const { navigate } = useNavigation();

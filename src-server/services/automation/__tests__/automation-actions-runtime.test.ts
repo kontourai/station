@@ -556,13 +556,25 @@ async function world(
     info: vi.fn(),
     error: vi.fn(),
   } as never);
-  const newItemsPreview = options.newIssue
+  const newItemsSetting = options.newIssue
     ? previews.bind({
         id: 'github-automation-new-items',
         label: 'GitHub new issue and pull request triggers',
         description: 'Fixture preview choice',
       })
     : undefined;
+  // Production passes the one `githubAutomationTasks` setting for both;
+  // separate fixture knobs keep each branch's own check testable.
+  const tasksSetting = previews.bind({
+    id: 'github-automation-actions',
+    label: 'GitHub automation Tasks',
+    description: 'Fixture knob for the tasks branch',
+  });
+  const stepsSetting = previews.bind({
+    id: 'automation-steps',
+    label: 'Automation steps',
+    description: 'Fixture knob for the steps branch',
+  });
   const marks = new UntrustedConversationMarks(home);
   const projectIds = new Set(
     projects.listProjects().map((project) => project.id),
@@ -753,9 +765,10 @@ async function world(
         projects: real?.service ?? {
           listProjects: () => [...projectIds].map((id) => ({ id, slug: id })),
         },
-        featurePreviews: previews,
+        tasksSetting,
+        stepsSetting,
         projectMembership: team?.membership,
-        newItemsPreview,
+        newItemsSetting,
         untrustedMarks: () =>
           options.untrustedMarksUnavailable
             ? undefined
@@ -919,7 +932,7 @@ async function world(
   return {
     home,
     team,
-    newItemsPreview,
+    newItemsSetting,
     get controller() {
       return station.controller;
     },
@@ -2162,7 +2175,7 @@ async function newIssueWorld(
   let respond: ((url: string) => Response | undefined) | undefined;
   const poller = new GitHubPollAutomationPoller({
     preview: { select: ({ enabled }) => enabled() },
-    newItemsPreview: w.newItemsPreview,
+    newItemsSetting: w.newItemsSetting,
     store: w.store,
     ledger: {
       get: () => w.ledger,
@@ -4956,7 +4969,7 @@ function stepRoutes(
     account?: DeploymentAuthenticationService;
     /** The request comes from an agent's tool call. */
     agent?: boolean;
-    stepsPreview?: boolean;
+    stepsSetting?: boolean;
   } = {},
 ) {
   const app = new Hono();
@@ -4975,9 +4988,9 @@ function stepRoutes(
         listDeliveries: () => [],
         listPolls: () => [],
         store: w.store,
-        stepsPreview: {
+        stepsSetting: {
           select: (branches) =>
-            options.stepsPreview === false
+            options.stepsSetting === false
               ? branches.disabled()
               : branches.enabled(),
         },
@@ -5244,7 +5257,7 @@ const routeRule = (w: World, steps?: AutomationStep[]) => ({
 
 test('with the steps preview off the rule route refuses steps exactly as it refuses an unknown field, and a rule without them is unchanged', async () => {
   const w = await world({ engineGround: 'text-only' });
-  const off = stepRoutes(w, { stepsPreview: false });
+  const off = stepRoutes(w, { stepsSetting: false });
   const stepped = await off.post('/automations/rules', routeRule(w, TWO_STEPS));
   const unknown = await off.post('/automations/rules', {
     ...routeRule(w),
@@ -7872,7 +7885,7 @@ test('the operator can assign a team only behind the steps preview and cannot en
   };
   expect(
     (
-      await stepRoutes(w, { stepsPreview: false }).post(
+      await stepRoutes(w, { stepsSetting: false }).post(
         '/automations/rules',
         assigned,
       )

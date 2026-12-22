@@ -756,15 +756,14 @@ export function readApprovalMode(
 export const PROVIDER_ACP = 'acp';
 export const PROVIDER_OLLAMA = 'ollama';
 export const PROVIDER_MUSE = 'muse';
-/** GitHub Copilot through the Copilot SDK (Feature Preview `copilot-sdk-engine`). */
+/** GitHub Copilot through the Copilot SDK (personal Stations). */
 export const PROVIDER_COPILOT_SDK = 'copilot-sdk';
 
 /**
  * OpenCode as its own engine: it runs saved ACP connection records, over
  * OpenCode 2's own server where verified and over ACP otherwise
- * (`opencode-adapter.ts`). New chats get it only while the
- * `opencode-native-engine` Feature Preview is on; a chat keeps the provider
- * it started with.
+ * (`opencode-adapter.ts`). New chats get it; a chat keeps the provider it
+ * started with.
  */
 export const PROVIDER_OPENCODE = 'opencode';
 

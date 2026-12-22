@@ -318,8 +318,8 @@ names used for chats, Tasks or reviews are excluded. Station
 shows the folder path and offers Copy only for paths with the safe characters
 listed in the [API reference](../reference/api.md#kept-project-worktrees).
 
-The **Kept worktree sizes** preview queues a separate background metadata
-read after listing verified folders. Its request can reuse the list's recent
+Kept worktree sizes queue a separate background metadata read after
+listing verified folders. Its request can reuse the list's recent
 Git scan while the same worktrees and activity remain current. It checks Session
 read access, checkout paths, and Git's registration again before using them.
 The request can return before the walk starts. A single reader rotates across
@@ -381,7 +381,7 @@ This note captures a survey-inspired isolation pattern without making git worktr
 For the proposed run lifecycle below, isolation is opt-in. Current delegated
 Project starts apply the [parallel writer policy](#parallel-station-writers).
 
-With **Parallel worktree changes** enabled, an active Session’s detail can
+An active Session’s detail can
 show paths also changed in another active Session’s worktree. Station uses
 the same active writer selection as delegated start, then compares separate
 worktrees of the same Git repository within the caller’s readable Project
