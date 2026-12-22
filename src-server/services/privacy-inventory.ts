@@ -138,7 +138,7 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
     usedForTracking: false,
     purpose: 'App Functionality',
     collection:
-      'On a personal Station, an operator may stage memory content and evidence in an author-private root associated with the owner identity. Pending proposals are excluded from ordinary record lists and index rebuilds. The operator’s review decisions, any correction text they type and the time spent on each review are stored beside it. A configured embedding provider receives search queries and, when existing memory records are explicitly indexed, their chunks. The first message of a new Station-engine chat carries a short brief of confirmed memory, so it reaches that chat’s model provider.',
+      'On a personal Station, an operator may stage memory content and evidence in an author-private root associated with the owner identity. Pending proposals are excluded from ordinary record lists and index rebuilds. The operator’s review decisions, any correction text they type and the time spent on each review are stored beside it. A configured embedding provider receives search queries and, when existing memory records are explicitly indexed, their chunks. While the Station setting Start new chats with Private memory is on (the default; a home that had the retired preview off starts with it off), the first message of a new Station-engine chat carries a short brief of confirmed memory, so it reaches that chat’s model provider.',
     destination:
       'The user’s Station storage and, for searches or explicit indexing, the configured embedding provider. Pending proposals are not sent to that provider by index rebuild. The brief goes to the model provider the chat uses.',
     evidence: [

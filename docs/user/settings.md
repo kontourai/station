@@ -682,12 +682,41 @@ preview was off, or never chosen, starts with everything off.
 
 ## Settings that replaced Feature previews
 
-On 2026-12-21 these Feature Previews became ordinary Station settings. Each
-is off by default, because turning it on can spend credits, share data, widen
-access or start work by itself. A Station whose preview was on starts with the
-setting on, once; after that only the setting decides, and clearing it (as
-**Reset Station settings** does) leaves it off. Only the Station Owner in
-person can change them, and a hosted Station does not show them.
+On 2026-12-21 the owner retired every Feature Preview but Chat workspace.
+Previews whose behavior can spend credits, share data, widen access or start
+work by itself became ordinary Station settings, off by default. A Station
+whose preview was on starts with the setting on, once; after that only the
+setting decides, and clearing it (as **Reset Station settings** does) leaves
+it at its default. Unless noted, only the Station Owner in person can change
+them, and a hosted Station does not show them. These have their own sections:
+[Settle when merged](#settle-when-merged),
+[Pull request agent feedback](#pull-request-agent-feedback),
+[Task tracker follow-ups](#task-tracker-follow-ups),
+[Private connection for the Station app](#private-connection-for-the-station-app),
+[Continue after restart](#continue-after-restart),
+[GitHub automation settings](#github-automation-settings) and
+[Archive settled conversations](#archive-settled-conversations).
+
+Where graduating would quietly turn back on something a saved "off" was
+holding back, the Station keeps it off once instead: Wi-Fi connections stay
+closed, an Installation analytics enrollment stops sharing, saved provider
+fallbacks are cleared, Orbit routines are paused, saved automatic compaction
+is turned off, followed plugin updates are pinned, and Private memory keeps
+its brief out of new chats. A saved "off" for a preview that only worked
+beside another (Project supervision, Pull request head review, Settle when
+merged, new issue and pull request triggers, Automation steps) keeps that
+other setting off until you turn it on.
+
+- **Coordinator chat** (**Settings → General → Agent runs**): each person can
+  make one chat their personal agent ([Houston](houston.md)), shown on Home
+  and woken when work they can read needs them, fails or finishes; it also
+  keeps opted-in Task supervision. Each wake is a model call. Off keeps each
+  chosen chat and its notes; nothing is woken.
+- **Start new chats with Private memory** (**Settings → Your knowledge**): on
+  by default. New chats start with a brief of the memories you confirmed,
+  which goes to the chat's model provider. Off, no new chat gets it; your
+  memories, review and search stay. A Station that had the Private memory
+  preview off starts with this off.
 
 - **Crash-durable Station Agent** (**Settings → General → Agent runs**):
   Station Agent text turns keep running after a client disconnects and resume
@@ -1139,28 +1168,9 @@ removed, or kept for a stated reason
 
 | ID | Name | What turning it on does | Notable cost/risk |
 | --- | --- | --- | --- |
-| `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
-| `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `notification-inbox` | Notification inbox | Opens the Inbox with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
-| `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
-| `task-tracker-follow-ups` | Task tracker follow-ups | Every five minutes, reads new comments, reviews and check results on the GitHub items of tracker-backed Tasks (the issue and pull requests a person kept on the Task) and shows them in the Task brief, labeled member, bot, other or CI. A member's comment or review, or a failing check, sends the Task's lead agent one message. | Uses the host's `gh` login and GitHub API requests. Off by default, personal Stations only. The message waits for the lead's running turn, or starts a turn when it is idle; bots and other authors never send one. Comments made with the same GitHub account Station's `gh` uses never send one either, because agents post with it: on a single-user Station your own GitHub comments are recorded but do not wake the lead, so steer it in Station instead. If that account cannot be determined, only failing checks send one. Turning it off stops polling and waking; recorded follow-ups stay in the brief. |
-| `task-resume` | Resume ended Tasks | Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading its follow-ups (see [Resume an ended Task](concepts.md#resume-an-ended-task)). | Off by default, personal Stations only. Resume starts nothing; dispatch the Task to start work. Canceled Tasks stay ended. Agents, paired devices of other people, account members and GitHub comments cannot resume. Turning it off hides Resume; recorded resumes stay on the Task. |
-| `work-follow-up` | Work map | Trace Tasks, chats, PRs and tracker references from Notifications, Project overview or Task overview. Keep private follow-ups. Graph shows direct links. Chat History adds Outline and Timing. | Personal Station owner only. Off by default. Optional alerts and one daily summary use the Station scheduler. Dates and summary times use UTC. Turning the preview off stops notices and retains saved reminders. PR observations require Pull request agent feedback. |
-| `pull-request-agent-feedback` | Pull request agent feedback | Sends a chat's agent one message when a pull request it owns has failing checks, unresolved review threads, a merge conflict or a merge queue removal. Also shows linked pull request status in Chats and on Tasks. Turn agent delivery on per pull request from the pull request's ⋯ in a chat's Details, or once for a Project in **Pull requests**. Tasks can also watch the pull requests they keep (Project settings → **Pull requests**, or **Watch pull requests** on a Task). | Uses the host's `gh` login to check GitHub every few minutes. Large check lists can require multiple requests. Off by default, personal Stations only. Waits while the agent works or waits on you; pauses after 3 rounds on one push. A watching Task gets a set number of fix attempts, then waits for you; its agent may not merge, arm auto-merge or force-push, and asks you before changing CI configuration. |
-| `pull-request-workspace` | Pull request workspace | Search loaded pull requests, review checks and files, and link pull requests opened from a chat. Wide panes keep the list beside the review. [Using the workspace](pull-request-guides.md). | Off by default. |
-| `pull-request-head-review` | Pull request head review | Runs Station's independent review once on each new head of a pull request a chat owns, and sends its required findings to the agent. Turn it on per pull request with "Review each new head". | Needs Pull request agent feedback. Uses reviewer agents (provider charges may apply); at most one review per Project at a time and 10 per day. Reviews the Project's checkout and never fetches. Pull requests already set to review resume when you turn this on. |
-| `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Details, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
-| `shared-task-agents` | Shared Task agents | Let eligible contributors ask an approved agent to answer in a shared Task. | [Set up an agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models) under Project settings → Agents. The host’s local Ollama model receives the Brief and selected answers. Contributors with participating browsers can read and refine answers. |
-| `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
-| `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | With Shared Task agents enabled, contributors can comment on a published answer. Use **Select feedback → Preview → Send feedback** to pass chosen comments to the original Agent. Sending feedback to a lead Agent or requesting code review may incur provider charges. Screen capture needs a committed workspace. |
-| `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
-| `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms) and post team invitations. | Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
-| `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
-| `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
-| `start-workspace-choice` | Chat workspace choice | Choose a new worktree or the current checkout for a Project chat on this Station. | The current checkout shares files with other work. A new worktree requires a Git commit and uses disk space. |
-| `several-model-start` | Start on several models | Start one request on up to four model and effort choices in a worktree Project. | Station checks each worktree receipt before sending the next start. Each chat bills separately. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `side-chats` | Side chats | Adds **Open a side chat** to the chat header's **More** menu, under **Continue elsewhere**, when **Chat workspace** is on and the chat has a finished reply. With **Chat workspace** off, use the composer's **+** menu. The side chat is an empty fork of the chat, opens in its place with a link back, and is nested under that chat in History ([details](getting-started.md#open-a-side-chat)). | A side chat's first message re-reads the text of the chat it was asked from (a very long chat in part), which costs about as much as that chat's history. Turning it off hides the entry points and lists side chats as ordinary chats, with nothing saying which chat they came from; none is deleted. |
 

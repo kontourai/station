@@ -333,8 +333,22 @@ setting once at startup and mark the old entry with `migratedTo: <setting>`,
 so clearing the setting later does not restore the old choice. Keep the
 entry's `enabled` value for older builds that read the same home.
 [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)
-does this for Server log approvals in chat, which became **Log requests in
-chat** on December 18, 2026.
+owns this: add the preview, its setting and any previews it absorbs to
+`RETIRED_PREVIEW_SETTINGS`, and the one startup lift carries a saved "on"
+into the unset key (a saved "off" for a default-on setting). It never
+replaces an operator's own value, and an entry that fails is logged while the
+rest run. Consumers read the setting through `booleanSettingSwitch`, whose
+generation advances with each change, and a route answers its
+`settingDisabledRefusal` while it is off. **Log requests in chat** was the
+first such setting, on December 18, 2026; the December 21 retirement added
+the rest.
+
+A graduation must not quietly turn back on background work or data sharing
+that a saved "off" was holding back. Settle that choice once with
+`settleRetiredPreviewChoice` before the work can start: Wi-Fi connections,
+Installation analytics, Provider failover, Orbit routines, automatic Context
+compaction and Plugin updates do, and Private memory carries a saved "off"
+into `privateMemoryBrief`.
 
 ## Promote or remove
 
