@@ -8,6 +8,7 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../../components/state';
+import { Tag } from '../../components/Tag';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useLocale } from '../../i18n/LocaleContext';
 import './LearningSourceDialog.css';
@@ -62,7 +63,7 @@ export function LearningSourceDialog({
         </>
       }
     >
-      <div className="learning-source-body">
+      <div className="content-stack learning-source-body">
         {!current ? (
           <ErrorState
             variant="compact"
@@ -78,18 +79,20 @@ export function LearningSourceDialog({
           <SkeletonList count={3} label="Checking the exact learning source" />
         ) : observed ? (
           <>
-            <p className="learning-source-label">Source only</p>
-            <h3>{observed.source.title}</h3>
+            <header className="learning-source-heading">
+              <h3>{observed.source.title}</h3>
+              <Tag>Source only</Tag>
+            </header>
             <p className="learning-source-disclosure">
               Learning status is unverified.
             </p>
-            <details open>
+            <details className="editor-disclosure" open>
               <summary>Source content</summary>
               <pre className="learning-source-content">
                 {observed.source.body}
               </pre>
             </details>
-            <details>
+            <details className="editor-disclosure">
               <summary>Exact source and provenance</summary>
               <dl className="learning-source-facts">
                 <dt>Record type</dt>

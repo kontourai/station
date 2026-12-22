@@ -1,25 +1,33 @@
 .learning-source-body {
   overflow-wrap: anywhere;
+}
+.learning-source-heading {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3, 12px);
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.learning-source-heading h3 {
+  min-width: 0;
+  margin: 0;
 }
 .learning-source-content {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: inherit;
-  padding-block: var(--space-3, 12px);
+  padding-block: var(--k-space-2);
 }
 .learning-source-facts {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: var(--space-2, 8px);
+  grid-template-columns: repeat(auto-fit, minmax(clamp(34%, 15rem, 100%), 1fr));
+  gap: var(--k-space-1) var(--k-space-4);
+  margin-block: var(--k-space-2) var(--k-space-3);
 }
 .learning-source-facts dd {
-  margin: 0;
+  margin: 0 0 var(--k-space-2);
   overflow-wrap: anywhere;
 }
-.learning-source-label,
+.learning-source-facts dt,
 .learning-source-disclosure {
   color: var(--text-secondary);
 }
