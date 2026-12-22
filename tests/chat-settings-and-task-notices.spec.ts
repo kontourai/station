@@ -230,19 +230,27 @@ async function enableChatWorkspace(page: Page) {
   );
 }
 
-async function openChatDetails(page: Page): Promise<Locator> {
+async function openChatDetails(
+  page: Page,
+): Promise<{ panel: Locator; close: string }> {
   // The chat header's More holds Details: a menu on a desktop, a sheet on a
-  // phone.
+  // phone. Details is a sheet, or, beside a wide Chats page, the inspector.
   await page.getByRole('button', { name: 'More', exact: true }).click();
   await page.getByRole('menuitem', { name: /^Details\b/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
-  await expect(dialog).toBeVisible();
-  await dialog.evaluate((element) =>
+  const inline = page.getByRole('complementary', {
+    name: 'This chat',
+    exact: true,
+  });
+  await expect(dialog.or(inline)).toBeVisible();
+  const sheet = await dialog.isVisible();
+  const panel = sheet ? dialog : inline;
+  await panel.evaluate((element) =>
     Promise.allSettled(
       element.getAnimations().map((animation) => animation.finished),
     ),
   );
-  return dialog;
+  return { panel, close: sheet ? 'Close details' : 'Close inspector' };
 }
 
 /** The settle shape a Claude backgrounded Bash reports (its summary quotes the title); child-work events are engine-agnostic. */
@@ -298,8 +306,8 @@ for (const [label, viewport] of [
     }, testInfo) => {
       await enableChatWorkspace(page);
       await openChat(page, viewport);
-      const dialog = await openChatDetails(page);
-      const done = dialog.getByRole('button', { name: 'Close details' });
+      const { panel: dialog, close } = await openChatDetails(page);
+      const done = dialog.getByRole('button', { name: close });
 
       const hittable = async () => {
         const box = await done.boundingBox();
@@ -319,7 +327,7 @@ for (const [label, viewport] of [
           },
           [box!.x + box!.width / 2, box!.y + box!.height / 2] as const,
         );
-        expect(topmost).toBe('Close details');
+        expect(topmost).toBe(close);
       };
 
       for (const section of ['Setup', 'Usage', 'Work']) {
@@ -427,11 +435,8 @@ for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await openChat(page, PHONE);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const dialog = await openChatDetails(page);
-    const done = dialog.getByRole('button', {
-      name: 'Close details',
-      exact: true,
-    });
+    const { panel: dialog, close } = await openChatDetails(page);
+    const done = dialog.getByRole('button', { name: close, exact: true });
     await done.hover();
     const contrast = await done.evaluate((element) => {
       const style = getComputedStyle(element);
