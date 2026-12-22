@@ -62,7 +62,9 @@ vi.mock('node:child_process', async (original) => {
       );
       return;
     }
-    if (keychain.home) throw new Error(`Unexpected engine process: ${command}`);
+    // On macOS the registry lock identifies this process with `ps`.
+    if (keychain.home && !/(^|\/)ps$/.test(command))
+      throw new Error(`Unexpected engine process: ${command}`);
     return Reflect.apply(processes.execFile, undefined, [
       command,
       args,
