@@ -1,0 +1,7 @@
+{
+  "revision": "169e8a2f3a101808a4cca15ededd015068ce6420",
+
+  "notes": [
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Added the Computer access slice to Current implementation and narrowed what remains proposed; checked against the service, bounded runtime manifest and live-surface registration.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/services/computer/computer-access-service.ts"]}
+  ]
+}

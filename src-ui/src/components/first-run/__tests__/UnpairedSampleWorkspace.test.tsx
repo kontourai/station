@@ -43,9 +43,7 @@ describe('UnpairedSampleWorkspace', () => {
     render(<UnpairedSampleWorkspace onConnect={vi.fn()} />);
 
     expect(screen.getByTestId('unpaired-sample-workspace')).toBeTruthy();
-    expect(
-      screen.getByText(/Explore Getting started with sample data/),
-    ).toBeTruthy();
+    expect(screen.getByText('Sample project')).toBeTruthy();
     expect(
       screen.getByTestId(
         `unpaired-sample-surface-${FIRST_RUN_TOUR_STEPS[0].anchor}`,
@@ -82,7 +80,7 @@ describe('UnpairedSampleWorkspace', () => {
 
   test.each([
     ['Open sample inbox', 'Review the draft'],
-    ['Open sample Schedule', 'Weekly digest'],
+    ['Open sample Schedule', 'Run schedule'],
   ])('%s opens its sample from Customize', async (shortcut, heading) => {
     render(<UnpairedSampleWorkspace onConnect={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
