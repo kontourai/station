@@ -714,7 +714,8 @@ const listProcessGroupMembers: ProcessGroupLister = (pgid) =>
         timeout: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
         killSignal: 'SIGKILL',
         maxBuffer: 16 * 1024 * 1024,
-        env: { ...process.env, LC_ALL: 'C' },
+        // #6019 S3: no Station credential reaches even a system utility.
+        env: scrubBootInternalSecrets({ ...process.env, LC_ALL: 'C' }),
       },
       (error, stdout) => {
         resolve(error ? null : parseProcessGroupListing(stdout, pgid));
@@ -810,6 +811,7 @@ export const listWindowsProcesses: WindowsProcessLister = (
         timeout: WINDOWS_PROCESS_TABLE_TIMEOUT_MS,
         killSignal: 'SIGKILL',
         maxBuffer: 16 * 1024 * 1024,
+        env: scrubBootInternalSecrets(process.env, 'win32'),
       },
       (error, stdout) => {
         if (error) {

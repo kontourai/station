@@ -28,6 +28,13 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21T19:44:48Z | nightly-npm | 0.13.0-nightly.20261221.50880611351 | `63d6405` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50880611351) |
+| 2026-12-21T10:47:17Z | nightly-desktop | 0.2.0-nightly.20261221.1 | `9be4dd4` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50772375716) |
+| 2026-12-21T10:47:17Z | nightly-android | 0.2.0-nightly.20261221.1 | `9be4dd4` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50772375716) |
+| 2026-12-21T09:49:04Z | nightly-npm | 0.13.0-nightly.20261221.50772375716 | `9be4dd4` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50772375716) |
+| 2026-12-21T03:27:56Z | nightly-desktop | 0.2.0-nightly.20261221 | `0512e95` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50715898295) |
+| 2026-12-21T03:27:56Z | nightly-android | 0.2.0-nightly.20261221 | `0512e95` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50715898295) |
+| 2026-12-21T02:48:16Z | nightly-npm | 0.13.0-nightly.20261221.50715898295 | `0512e95` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50715898295) |
 | 2026-12-20T19:46:13Z | nightly-desktop | 0.2.0-nightly.20261220.1 | `a0d5f8c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50665699296) |
 | 2026-12-20T19:46:13Z | nightly-android | 0.2.0-nightly.20261220.1 | `a0d5f8c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50665699296) |
 | 2026-12-20T19:00:39Z | nightly-npm | 0.13.0-nightly.20261220.50665699296 | `a0d5f8c` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50665699296) |
@@ -690,6 +697,196 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-21T19:44:48Z · nightly-npm · 0.13.0-nightly.20261221.50880611351
+
+- Ship SHA: `63d6405436ff695dbbf1cd6006fbf0bddc84e0fb`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261221.50880611351 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `9be4dd4` ([full sha](https://github.com/kontourai/station/commit/9be4dd43a69d2cdc2e53f7982546a229518f55a0)):
+
+**Features**
+
+- [#6788](https://github.com/kontourai/station/pull/6788) feat(computer): add operator-approved Computer access through Cua Driver
+
+**Fixes**
+
+- [#6785](https://github.com/kontourai/station/pull/6785) fix(mobile): lead the sample with the conversation and keep controls clear of system bars
+- [#6777](https://github.com/kontourai/station/pull/6777) fix(projects): count retained Tasks by slug and ID before deletion
+- [#6769](https://github.com/kontourai/station/pull/6769) fix(projects): keep settings panel anchors unique and focus the labelled heading
+- [#6780](https://github.com/kontourai/station/pull/6780) fix(settings): show confirmed usage sharing choices and retry status in place
+
+**Other**
+
+- Merge commit from fork
+- [#6787](https://github.com/kontourai/station/pull/6787) test(chat): open the paired model stream before waiting for dispatch
+- [#6786](https://github.com/kontourai/station/pull/6786) test(engines): verify installer exit and retry through the Add screen
+
+## 2026-12-21T10:47:17Z · nightly-desktop · 0.2.0-nightly.20261221.1
+
+- Ship SHA: `9be4dd43a69d2cdc2e53f7982546a229518f55a0`
+- Artifact built at: `2026-12-21T09:47:45.509Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50772375716)
+
+### Changelog
+
+Commits since `0512e95` ([full sha](https://github.com/kontourai/station/commit/0512e9553f49b619eb4b748ff83474a7556904f8)):
+
+**Features**
+
+- [#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets
+- [#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios
+
+**CI / workflow**
+
+- [#6797](https://github.com/kontourai/station/pull/6797) ci: check engine compatibility weekly and report gaps in affected-test selection
+
+**Other**
+
+- [#6806](https://github.com/kontourai/station/pull/6806) perf(server): validate session projection sequences in one indexed query
+- [#6800](https://github.com/kontourai/station/pull/6800) perf(server): bound session snapshot recovery and reuse scratch folder checks
+- [#6807](https://github.com/kontourai/station/pull/6807) test(providers): exercise workspace and config paths on Windows
+- [#6803](https://github.com/kontourai/station/pull/6803) test(desktop): exercise Windows resource staging and argument forwarding
+- [#6799](https://github.com/kontourai/station/pull/6799) test(server): time authenticated identity during sustained streaming
+- [#6798](https://github.com/kontourai/station/pull/6798) perf(server): share concurrent session reads within the same authority and scope
+
+## 2026-12-21T10:47:17Z · nightly-android · 0.2.0-nightly.20261221.1
+
+- Ship SHA: `9be4dd43a69d2cdc2e53f7982546a229518f55a0`
+- Artifact built at: `2026-12-21T09:47:24.946Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50772375716)
+
+### Changelog
+
+Commits since `0512e95` ([full sha](https://github.com/kontourai/station/commit/0512e9553f49b619eb4b748ff83474a7556904f8)):
+
+**Features**
+
+- [#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets
+- [#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios
+
+**CI / workflow**
+
+- [#6797](https://github.com/kontourai/station/pull/6797) ci: check engine compatibility weekly and report gaps in affected-test selection
+
+**Other**
+
+- [#6806](https://github.com/kontourai/station/pull/6806) perf(server): validate session projection sequences in one indexed query
+- [#6800](https://github.com/kontourai/station/pull/6800) perf(server): bound session snapshot recovery and reuse scratch folder checks
+- [#6807](https://github.com/kontourai/station/pull/6807) test(providers): exercise workspace and config paths on Windows
+- [#6803](https://github.com/kontourai/station/pull/6803) test(desktop): exercise Windows resource staging and argument forwarding
+- [#6799](https://github.com/kontourai/station/pull/6799) test(server): time authenticated identity during sustained streaming
+- [#6798](https://github.com/kontourai/station/pull/6798) perf(server): share concurrent session reads within the same authority and scope
+
+## 2026-12-21T09:49:04Z · nightly-npm · 0.13.0-nightly.20261221.50772375716
+
+- Ship SHA: `9be4dd43a69d2cdc2e53f7982546a229518f55a0`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261221.50772375716 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `0512e95` ([full sha](https://github.com/kontourai/station/commit/0512e9553f49b619eb4b748ff83474a7556904f8)):
+
+**Features**
+
+- [#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets
+- [#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios
+
+**CI / workflow**
+
+- [#6797](https://github.com/kontourai/station/pull/6797) ci: check engine compatibility weekly and report gaps in affected-test selection
+
+**Other**
+
+- [#6806](https://github.com/kontourai/station/pull/6806) perf(server): validate session projection sequences in one indexed query
+- [#6800](https://github.com/kontourai/station/pull/6800) perf(server): bound session snapshot recovery and reuse scratch folder checks
+- [#6807](https://github.com/kontourai/station/pull/6807) test(providers): exercise workspace and config paths on Windows
+- [#6803](https://github.com/kontourai/station/pull/6803) test(desktop): exercise Windows resource staging and argument forwarding
+- [#6799](https://github.com/kontourai/station/pull/6799) test(server): time authenticated identity during sustained streaming
+- [#6798](https://github.com/kontourai/station/pull/6798) perf(server): share concurrent session reads within the same authority and scope
+
+## 2026-12-21T03:27:56Z · nightly-desktop · 0.2.0-nightly.20261221
+
+- Ship SHA: `0512e9553f49b619eb4b748ff83474a7556904f8`
+- Artifact built at: `2026-12-21T02:46:47.683Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50715898295)
+
+### Changelog
+
+Commits since `a0d5f8c` ([full sha](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)):
+
+**Features**
+
+- [#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute
+
+**Fixes**
+
+- [#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite
+
+**Other**
+
+- [#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls
+- [#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches
+- [#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks
+
+## 2026-12-21T03:27:56Z · nightly-android · 0.2.0-nightly.20261221
+
+- Ship SHA: `0512e9553f49b619eb4b748ff83474a7556904f8`
+- Artifact built at: `2026-12-21T02:47:00.069Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50715898295)
+
+### Changelog
+
+Commits since `a0d5f8c` ([full sha](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)):
+
+**Features**
+
+- [#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute
+
+**Fixes**
+
+- [#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite
+
+**Other**
+
+- [#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls
+- [#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches
+- [#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks
+
+## 2026-12-21T02:48:16Z · nightly-npm · 0.13.0-nightly.20261221.50715898295
+
+- Ship SHA: `0512e9553f49b619eb4b748ff83474a7556904f8`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261221.50715898295 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `a0d5f8c` ([full sha](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)):
+
+**Features**
+
+- [#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute
+
+**Fixes**
+
+- [#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite
+
+**Other**
+
+- [#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls
+- [#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches
+- [#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks
 
 ## 2026-12-20T19:46:13Z · nightly-desktop · 0.2.0-nightly.20261220.1
 

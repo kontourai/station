@@ -1,0 +1,23 @@
+{
+  "revision": "a2e7bb315e8f8ba84d4802943177a603996cc23a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified the busy server scenario flag parser, seed-only deadline, failed receipt and cleanup test. The default remains 180 seconds, the CLI accepts 1 to 3600 whole seconds, and the option leaves build and runtime measurement limits unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/server-scenario.test.ts","scripts/bench/server-scenario.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the operations, code quality and test-selection references. The optional seed deadline affects only fixture creation in the manual server scenario. It changes no test selection, verification schedules, host pressure policy, pre-push contract or acceptance threshold.","inputs":["docs/guides/testing.md"]}
+  ]
+}

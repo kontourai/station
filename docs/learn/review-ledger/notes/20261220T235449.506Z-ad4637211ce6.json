@@ -1,0 +1,7 @@
+{
+  "revision": "3b2909b71b6e741a40d465a7f53f284393e1df3f",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Noted that Computer access is not an editor setting and rides the same Codex bound channel; checked station-control-in-process.ts and codex-bound-request.ts registrations.","inputs":["docs/guides/agent-configuration.md","src-server/tools/station-control-mcp-server.ts","src-server/tools/station-control-policy.ts"]}
+  ]
+}
