@@ -432,7 +432,11 @@ describe('#2309 deltas never mint liveness', () => {
     });
     send({ method: 'content.text-delta', itemId: 'msg_1', delta: 'HALF' });
     for (let other = 0; other < 100; other += 1) {
-      client.store.initChat(`codex:other-${other}`, {});
+      client.store.initChat(`codex:other-${other}`, {
+        agentSlug: 'other',
+        agentName: 'Other',
+        title: 'Other',
+      });
       send({
         threadId: `codex:other-${other}`,
         turnId: 'other',
