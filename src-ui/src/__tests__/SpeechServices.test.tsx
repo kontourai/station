@@ -61,7 +61,10 @@ test('only a deliberate download installs the missing component on the selected 
     </QueryClientProvider>
   );
   const view = render(page(false));
-  expect(screen.getByText('Feature previews')).toBeTruthy();
+  // A Station that does not serve local speech says where its tools run.
+  expect(
+    screen.getByText('Speech tools run on a personal Station.'),
+  ).toBeTruthy();
   expect(read).not.toHaveBeenCalled();
   read.mockResolvedValueOnce(tools()).mockResolvedValue(tools(true));
   view.rerender(page(true));
