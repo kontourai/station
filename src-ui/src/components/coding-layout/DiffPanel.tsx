@@ -14,8 +14,6 @@ import { Select } from '@kontourai/ui/react';
 import {
   type DiffLineAnnotation,
   type FileDiffMetadata,
-  GIT_DIFF_FILE_BREAK_REGEX,
-  parsePatchFiles,
   preloadHighlighter,
   registerCustomTheme,
 } from '@pierre/diffs';
@@ -54,6 +52,7 @@ import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import { SkeletonBlock } from '../state';
+import { type PanelDiffFile, parseDiffFiles } from './diff-files';
 import {
   CollapseAllGlyph,
   ColumnsGlyph,
@@ -174,43 +173,6 @@ function useStationTheme(): StationTheme {
 }
 
 /**
- * Parse a unified-diff/patch string into per-file diff metadata that CodeView
- * can render. Returns an empty array when the patch is empty or unparseable.
- */
-function parseDiffFiles(patch: string): FileDiffMetadata[] {
-  const normalized = patch.trim();
-  if (normalized.length === 0) return [];
-  try {
-    return parsePatchFiles(normalized, {
-      cacheKeyPrefix: 'coding-diff-panel',
-    }).flatMap((parsed) => parsed.files);
-  } catch {
-    return [];
-  }
-}
-
-/**
- * archive#3170. `FileDiffMetadata` has no `binary` field — @pierre/diffs'
- * patch parser never recognizes git's `Binary files a/x and b/x differ`
- * marker line, so a binary file parses with an empty `hunks` array and
- * whatever `type` its other header lines implied (typically `change`),
- * indistinguishable from an empty text file. This recovers that fact from
- * the raw patch text using the library's file boundaries and parsed names.
- * This keeps quoted and renamed paths aligned with the metadata CodeView uses.
- */
-function binaryFileNames(patch: string): Set<string> {
-  const names = new Set<string>();
-  for (const block of patch.split(GIT_DIFF_FILE_BREAK_REGEX)) {
-    if (!/^Binary files /m.test(block)) continue;
-    for (const file of parseDiffFiles(block)) {
-      names.add(file.name);
-      if (file.prevName) names.add(file.prevName);
-    }
-  }
-  return names;
-}
-
-/**
  * Stable identity for a parsed file diff, matching what CodeView needs for
  * its `CodeViewDiffItem.id`. Shared by the items list, the per-file counts
  * map, and collapse-state lookups so all three agree on the same key for the
@@ -259,14 +221,21 @@ function diffFileChangeCounts(fileDiff: FileDiffMetadata): DiffChangeCounts {
  * header can render that instead of a zero. Files with hunks (`'lines'`)
  * are unaffected — the numeric stat still renders exactly as before.
  */
-type DiffFileKind = 'lines' | 'renamed' | 'binary' | 'unknown';
+type DiffFileKind =
+  | 'lines'
+  | 'renamed'
+  | 'binary'
+  | 'unknown'
+  | 'conflicted'
+  | 'combined';
 
 function diffFileKind(
-  fileDiff: FileDiffMetadata,
-  isBinary: boolean,
+  fileDiff: PanelDiffFile,
+  worktree: boolean,
 ): DiffFileKind {
   if (fileDiff.hunks.length > 0) return 'lines';
-  if (isBinary) return 'binary';
+  if (fileDiff.combined) return worktree ? 'conflicted' : 'combined';
+  if (fileDiff.binary) return 'binary';
   if (fileDiff.type === 'rename-pure') return 'renamed';
   // A hunkless, non-binary, non-renamed file — e.g. a newly-added empty
   // file, or a pure file-mode change. No line count applies and it isn't a
@@ -275,6 +244,8 @@ function diffFileKind(
 }
 
 const DIFF_FILE_KIND_LABEL: Record<Exclude<DiffFileKind, 'lines'>, string> = {
+  combined: 'combined',
+  conflicted: 'conflicted',
   renamed: 'renamed',
   binary: 'binary',
   unknown: '—',
@@ -300,7 +271,11 @@ export function useWorkingTreeLineCounts(
   return useMemo(() => {
     if (!data) return undefined;
     const files = parseDiffFiles(data);
-    if (!files.some((file) => file.hunks.length)) return undefined;
+    if (
+      files.some((file) => file.combined) ||
+      !files.some((file) => file.hunks.length)
+    )
+      return undefined;
     return diffTotalChangeCounts(files);
   }, [data]);
 }
@@ -340,6 +315,7 @@ export function DiffPanel({
       loading={loading}
       error={queryError ? describeStationFailure(queryError).body : null}
       onRetry={() => void refetch()}
+      worktree
       observationKey={workingDir}
       projectSlug={projectSlug}
     />
@@ -353,6 +329,7 @@ export function ObservedDiffPanel({
   error = null,
   onRetry,
   observationKey,
+  worktree = false,
   projectSlug,
   providerComments,
   turnReview,
@@ -363,6 +340,8 @@ export function ObservedDiffPanel({
   /** Re-read after an error; the error line offers it when given. */
   onRetry?: () => void;
   observationKey: string;
+  /** A combined diff from a merge commit need not indicate a live conflict. */
+  worktree?: boolean;
   projectSlug?: string;
   /**
    * A forge's inline review comments to show read-only on their lines. Only
@@ -438,10 +417,6 @@ export function ObservedDiffPanel({
 
   const files = useMemo(() => parseDiffFiles(diff), [diff]);
 
-  // archive#3170 — file names @pierre/diffs' parser drops when a file is
-  // binary (see `binaryFileNames`'s docblock).
-  const binaryNames = useMemo(() => binaryFileNames(diff), [diff]);
-
   // Per-file addition/deletion counts, keyed by the same id CodeView items
   // use. Derived straight from the parsed hunks (see `diffFileChangeCounts`)
   // never a separate scan of the raw patch text.
@@ -457,13 +432,10 @@ export function ObservedDiffPanel({
   const fileKinds = useMemo(() => {
     const map = new Map<string, DiffFileKind>();
     files.forEach((fileDiff, index) => {
-      const isBinary =
-        binaryNames.has(fileDiff.name) ||
-        (fileDiff.prevName != null && binaryNames.has(fileDiff.prevName));
-      map.set(diffItemId(fileDiff, index), diffFileKind(fileDiff, isBinary));
+      map.set(diffItemId(fileDiff, index), diffFileKind(fileDiff, worktree));
     });
     return map;
-  }, [files, binaryNames]);
+  }, [files, worktree]);
   const totalCounts = useMemo(() => diffTotalChangeCounts(files), [files]);
   // Per-file collapse choices (manual toggles + collapse/expand-all)
   // deliberately live in component state rather than the device-settings
@@ -914,8 +886,12 @@ export function ObservedDiffPanel({
       <span className="diff-stat__files">
         {files.length} {files.length === 1 ? 'file' : 'files'}
       </span>
-      <span className="diff-stat__additions">+{totalCounts.additions}</span>
-      <span className="diff-stat__deletions">−{totalCounts.deletions}</span>
+      {!files.some((file) => file.combined) && (
+        <>
+          <span className="diff-stat__additions">+{totalCounts.additions}</span>
+          <span className="diff-stat__deletions">−{totalCounts.deletions}</span>
+        </>
+      )}
     </span>
   );
   const renderTools = (placement: 'head' | 'bar') => (

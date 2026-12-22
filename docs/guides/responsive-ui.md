@@ -866,14 +866,15 @@ unverified.
 
 ### Coding on a phone
 
-The built-in Coding layout keeps Chat in its workbench at phone widths, with
-Files, Diff, and Terminal available as drill-ins. It suspends the ambient chat
-controller and leaves unrelated dock state intact. Its chat header does not
+Legacy built-in Coding links open Chat. A Project layout that declares
+`presentation: 'stack'` and `primary: 'chat'` keeps Chat in its workbench and
+suspends the dock’s Chat controller. On a phone, the tool picker opens a
+declared pane in place of Chat. On wide screens, opening a file from Files
+shows its preview beside Chat. **Back to Files** returns to the file tree
+without adding a browser history entry. The workbench's chat header does not
 repeat the app toolbar’s navigation and Station controls, and has no size
-control: a layout's centre is not a dock, so there is nothing to size.
-VisualViewport fitting
-bounds the workbench above the on-screen keyboard; actual device and browser
-checks remain necessary.
+control: a layout's centre is not a dock, so there is nothing to size. Check
+keyboard fitting on a real phone as well as in the browser emulator.
 
 ### Phone chat shell
 

@@ -36,8 +36,11 @@
 /* Row 1: the pane's leading control, then the scope chips at the right. */
 .branch-toolbar__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--k-space-1);
+  /* Keep 44px hit areas apart when the branch moves below the view switch;
+     the row is the Coding pane header's 44px. */
+  gap: var(--k-space-4) var(--space-4);
   min-height: 44px;
   min-width: 0;
 }

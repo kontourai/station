@@ -4,15 +4,12 @@ import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
-import {
-  useShortcutDisplay,
-  useShortcutDisplayLookup,
-} from '../../hooks/useKeyboardShortcut';
+import { useShortcutDisplayLookup } from '../../hooks/useKeyboardShortcut';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
-import { SettingsGlyph } from '../icons/Glyph';
+import { ArrowLeftGlyph, SettingsGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { NewChatAction } from '../NewChatAction';
 import {
@@ -194,13 +191,24 @@ export function ChatDockHeader({
   const isDockOpen = regionVisible || fullscreen;
   const childCovered = useIsChildChatCovered();
   const slots = useRegionChromeSlots();
-  // One hook for a variable number of per-session rows: `useShortcutDisplay`
-  // is a hook and cannot be called inside the activity map.
   const shortcutDisplay = useShortcutDisplayLookup();
-  const openShortcut = useShortcutDisplay('dock.openConversation');
-  const activeSessions = (chatControls?.sessions ?? []).filter((s) =>
-    isSessionWorkActive(s),
-  );
+  const workingActions: DockMoreAction[] = [];
+  for (const [index, session] of (chatControls?.sessions ?? []).entries()) {
+    if (!isSessionWorkActive(session)) continue;
+    const shortcut =
+      index < 9 ? shortcutDisplay(`dock.session${index + 1}`) : '';
+    workingActions.push({
+      key: `working-${session.id}`,
+      group: 'switch' as const,
+      label: session.title,
+      glyph: <span className="chat-dock__working-glyph" aria-hidden="true" />,
+      ...(shortcut ? { shortcut } : {}),
+      onSelect: (trigger: HTMLElement) => {
+        trigger.focus();
+        chatControls?.focusSession(session.id);
+      },
+    });
+  }
   const unreadCount = chatControls?.unreadCount ?? 0;
   const regionMenu = slots && !fullscreen ? slots.regionMenu : undefined;
   const absorbRegionActions = regionMenu?.absorb;
@@ -223,6 +231,12 @@ export function ChatDockHeader({
     menuHasRows: true,
     inboxBeside: showInboxToggle && Boolean(workspaceControls?.isInboxOpen),
   });
+  // The menu row, badge and focus return all belong to the same trigger.
+  const tasks = backgroundTasksBadgeHidden ? undefined : workspaceControls;
+  const backgroundTasksCount = tasks?.backgroundTasksRunningCount ?? 0;
+  const runningLabel = tasks?.backgroundTasksLimited
+    ? 'running shown'
+    : 'running';
   const inventory = workspaceControls?.sessionInventory;
   const inventoryOccurrence = useSessionInventoryOccurrence(
     inventory?.hostId ?? '',
@@ -243,26 +257,7 @@ export function ChatDockHeader({
     // The working chats, first: the quick jump the bar's "N chats working"
     // dropdown used to be. Their count rides the inbox toggle (or, without
     // one, this menu's trigger); the per-chat chords still work everywhere.
-    ...activeSessions.map((session) => {
-      const index = (chatControls?.sessions ?? []).findIndex(
-        (item) => item.id === session.id,
-      );
-      const shortcut =
-        index >= 0 && index < 9
-          ? shortcutDisplay(`dock.session${index + 1}`)
-          : '';
-      return {
-        key: `working-${session.id}`,
-        group: 'switch' as const,
-        label: session.title,
-        glyph: <span className="chat-dock__working-glyph" aria-hidden="true" />,
-        ...(shortcut ? { shortcut } : {}),
-        onSelect: (trigger: HTMLElement) => {
-          trigger.focus();
-          chatControls?.focusSession(session.id);
-        },
-      };
-    }),
+    ...workingActions,
     // B1: "Open" was the bar's second labelled button for the same noun as
     // "New". It is the menu's first row, with its chord where the tooltip
     // used to carry it.
@@ -274,7 +269,7 @@ export function ChatDockHeader({
             label: withShortcutHint(
               'Open chat…',
               'dock.openConversation',
-              () => openShortcut,
+              shortcutDisplay,
             ),
             onSelect: () => workspaceControls.onOpenConversation(),
           },
@@ -282,21 +277,21 @@ export function ChatDockHeader({
       : []),
     // The active chat's own rows lead its group; the dock's follow.
     ...(moreActions ?? []),
-    ...(workspaceControls && !backgroundTasksBadgeHidden
+    ...(tasks
       ? [
           {
             key: 'background-tasks',
             label:
-              workspaceControls.backgroundTasksRunningCount > 0
-                ? `Background tasks — ${workspaceControls.backgroundTasksRunningCount} running${workspaceControls.backgroundTasksLimited ? ' shown' : ''}`
+              backgroundTasksCount > 0
+                ? `Background tasks — ${backgroundTasksCount} ${runningLabel}`
                 : 'Background tasks',
-            ...(workspaceControls.backgroundTasksOpensPane
+            ...(tasks.backgroundTasksOpensPane
               ? {}
               : {
                   haspopup: 'dialog' as const,
-                  expanded: workspaceControls.isBackgroundTasksOpen,
+                  expanded: tasks.isBackgroundTasksOpen,
                 }),
-            onSelect: () => workspaceControls.onToggleBackgroundTasks(),
+            onSelect: tasks.onToggleBackgroundTasks,
           },
         ]
       : []),
@@ -355,14 +350,11 @@ export function ChatDockHeader({
   // The same fact the inbox rows show when the dock has it; the open chat
   // tabs only without one (a dock with no inbox behind it).
   const workingCount =
-    workspaceControls?.inboxWorkingCount ?? activeSessions.length;
+    workspaceControls?.inboxWorkingCount ?? workingActions.length;
   const workingLabel = workingChatsLabel(workingCount, unreadCount);
-  const backgroundTasksCount = backgroundTasksBadgeHidden
-    ? 0
-    : (workspaceControls?.backgroundTasksRunningCount ?? 0);
   const backgroundTasksLabel =
     backgroundTasksCount > 0
-      ? `${backgroundTasksCount} background task${backgroundTasksCount === 1 ? '' : 's'} running${workspaceControls?.backgroundTasksLimited ? ' shown' : ''}`
+      ? `${backgroundTasksCount} background task${backgroundTasksCount === 1 ? '' : 's'} ${runningLabel}`
       : undefined;
   // The inbox toggle shows the working count as a number.
   const toggleWearsNumber = showInboxToggle && workingCount > 0;
@@ -379,48 +371,27 @@ export function ChatDockHeader({
   // picker with the legacy docked-Home path. #2046 2b took the placement grab
   // too: it moved to the region bar with the tab strip, since it moves the
   // REGION and not this pane. The inbox toggle sits before that chrome.
+  const inboxLabel =
+    showInboxToggle && workspaceControls
+      ? inboxToggleLabel(
+          workspaceControls.isInboxOpen,
+          workspaceControls.inboxNeedsYouCount,
+          workingCount,
+          unreadCount,
+        )
+      : undefined;
   const inboxToggle =
     showInboxToggle && workspaceControls ? (
       <button
         type="button"
         className="chat-dock__icon-btn chat-dock__inbox-toggle"
-        aria-label={inboxToggleLabel(
-          workspaceControls.isInboxOpen,
-          workspaceControls.inboxNeedsYouCount,
-          workingCount,
-          unreadCount,
-        )}
-        title={inboxToggleLabel(
-          workspaceControls.isInboxOpen,
-          workspaceControls.inboxNeedsYouCount,
-          workingCount,
-          unreadCount,
-        )}
+        aria-label={inboxLabel}
+        title={inboxLabel}
         aria-pressed={workspaceControls.isInboxOpen}
         data-unread={unreadCount > 0 ? '' : undefined}
         onClick={workspaceControls.onToggleInbox}
       >
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-        >
-          <rect
-            x="2"
-            y="2"
-            width="12"
-            height="12"
-            rx="2"
-            stroke="currentColor"
-          />
-          <path d="M6 2v12" stroke="currentColor" />
-          <path
-            d={workspaceControls.isInboxOpen ? 'm10 6-2 2 2 2' : 'm9 6 2 2-2 2'}
-            stroke="currentColor"
-          />
-        </svg>
+        {workspaceControls.isInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
         {workingCount > 0 ? (
           <span className="chat-dock__inbox-working" aria-hidden="true">
             {workingCount}
@@ -467,9 +438,7 @@ export function ChatDockHeader({
         <NewChatAction
           iconOnly
           className="chat-dock__collapsed-new"
-          title={withShortcutHint('New chat', 'dock.newChat', () =>
-            shortcutDisplay('dock.newChat'),
-          )}
+          title={withShortcutHint('New chat', 'dock.newChat', shortcutDisplay)}
           onClick={(event) => {
             event.stopPropagation();
             chatControls.onNewChat();
@@ -509,9 +478,9 @@ export function ChatDockHeader({
                 : undefined
               : workingLabel
           }
-          // The Background tasks sheet anchors to the control that opened it,
-          // and since #1536 F that control is this menu's trigger.
-          triggerRef={workspaceControls?.backgroundTasksTriggerRef}
+          // Only return focus to More when it offers Background tasks.
+          // With the inline card, the sheet captures its Activity button.
+          triggerRef={tasks?.backgroundTasksTriggerRef}
           // Folding Background tasks into the menu took its running-count badge
           // off the bar with it, and a count that only exists inside a closed
           // menu is not a signal. It rides the trigger instead.

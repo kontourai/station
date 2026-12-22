@@ -22,13 +22,13 @@ test.beforeAll(async () => {
       resolveDir: ROOT,
       loader: 'tsx',
       contents: `
-import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
+import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';import {createRoot} from 'react-dom/client';import {QueryClient,QueryClientProvider} from '@tanstack/react-query';
 import {CodingDiffPaneBody} from './src-ui/src/components/coding-layout/CodingDiffPaneBody';
 import {setClientCredentialResolver} from '@kontourai/station-sdk/client';import {_setApiBase} from '@kontourai/station-sdk';
 _setApiBase('http://station.test');
 window.scope={apiBase:'http://station.test',authorityKey:'pane-owner',isCurrent:()=>true};
 setClientCredentialResolver(()=>({origin:window.scope.apiBase,requestAuthority:window.scope}));
-createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><CodingDiffPaneBody projectSlug="repo" workingDir="/repo"/></QueryClientProvider>);
+createRoot(document.getElementById('root')).render(<NavigationProvider><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><CodingDiffPaneBody projectSlug="repo" workingDir="/repo"/></QueryClientProvider></NavigationProvider>);
 `,
     },
     bundle: true,
@@ -51,7 +51,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
           b.onResolve(
             {
               filter:
-                /(ApiBaseContext|DeviceSettingsContext|ActiveChatsContext|NavigationContext)$/,
+                /(ApiBaseContext|DeviceSettingsContext|ActiveChatsContext)$/,
             },
             (a) => ({ path: a.path.split('/').at(-1), namespace: 'fixture' }),
           );
@@ -63,8 +63,6 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
                   'export const useHostRequestAuthorityScope=()=>window.scope;export const useApiBase=()=>({apiBase:window.scope.apiBase,credentialState:"ready"});',
                 DeviceSettingsContext:
                   "export const useDeviceSettings=()=>({diffStyle:'unified',diffWrap:true});export const useDeviceSettingsActions=()=>({setDeviceSetting:()=>{}});",
-                NavigationContext:
-                  "export const useNavigation=selector=>selector({activeChat:'conv-1'});export const useNavigationActions=()=>({});",
                 ActiveChatsContext:
                   "const chats={'agent:1':{input:'',conversationId:'conv-1'}};export const activeChatsStore={getSnapshot:()=>chats,getChatKeyForExecutionSession:(id)=>chats[id]?id:Object.keys(chats).find((k)=>chats[k].conversationId===id)};export const useActiveChatActions=()=>({getDraft:()=>'',setDraft:()=>{},updateChat:()=>{}});",
               } as Record<string, string>
@@ -445,7 +443,7 @@ async function mountPane(
         })
       : rejectUnexpectedFixtureRequest(route),
   );
-  await page.route('http://station.test/', (route) =>
+  await page.route('http://station.test/?chat=conv-1', (route) =>
     route.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0">${
@@ -552,7 +550,7 @@ async function mountPane(
       },
     }),
   );
-  await page.goto('http://station.test/');
+  await page.goto('http://station.test/?chat=conv-1');
   await page.addStyleTag({ content: paneStylesheet });
   await page.addScriptTag({ content: paneScript });
   await expect(page.getByRole('button', { name: 'Wrap lines' })).toBeVisible();

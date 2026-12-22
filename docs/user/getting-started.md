@@ -1280,10 +1280,16 @@ shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-On a phone, pull down from the top of Chats or Home’s **Recent work**. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
-the dock that status is an icon with a tooltip, and Home’s header shows it on a phone. The header never says a failure. When
-a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
-while the device is offline the note reads **Offline · from 4:52 PM**.
+On a phone, scroll to the top of Home or Chats and pull down. Release when the
+ring fills. On Home this refreshes **Continue** and **Recent work** together.
+You can also use **Refresh chats** in **Actions for Chats** or the refresh
+button beside **Recent work** on Home. When Home shows only **Continue**,
+the button appears there.
+
+The header shows when a refresh starts and when it succeeds. On a phone and
+in the dock, an icon shows that status. If a refresh fails, saved rows stay
+visible with their age and a **Refresh** button (**From 4:52 PM · Refresh**).
+While the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
