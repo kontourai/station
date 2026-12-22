@@ -176,7 +176,9 @@
 
     "src-server/providers/adapters/codex-adapter-notifications.ts",
 
-    "src-server/services/orchestration/prompt-suggestions.ts"
+    "src-server/services/orchestration/prompt-suggestions.ts",
+
+    "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts"
   ],
 
   "checks": [
