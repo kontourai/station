@@ -201,7 +201,7 @@ export function AccessRequestReview({
         stationName={stationName}
         reviewUrl={reviewUrl}
         asksForNumber={request.deviceName}
-        onCancel={onClose}
+        onClose={onClose}
       />
     );
 

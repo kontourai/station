@@ -229,7 +229,7 @@ describe('prepareOutgoingText', () => {
       await result.current.insertCitation(citation);
     });
     expect(activeChatsStore.getSnapshot()[CHAT]?.input).toBe(
-      'Explain this @[q:the quoted answer|cite01abc] please',
+      'Explain this @[q:1|cite01abc] please',
     );
     expect(chatDraftsStore.getQuotes(CHAT)).toEqual([citation]);
     let prepared: Awaited<

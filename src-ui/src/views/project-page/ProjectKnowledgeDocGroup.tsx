@@ -1,5 +1,12 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
+import { Checkbox } from '../../components/Checkbox';
 import { Count } from '../../components/Count';
+import {
+  ArrowDownGlyph,
+  ArrowRightGlyph,
+  TrashGlyph,
+} from '../../components/icons/Glyph';
+import { plural } from '../../utils/plural';
 import type { DocMeta } from './types';
 
 interface ProjectKnowledgeDocGroupProps {
@@ -13,7 +20,7 @@ interface ProjectKnowledgeDocGroupProps {
   headerMeta?: ReactNode;
   children?: ReactNode;
   onToggleDoc: (id: string) => void;
-  onDeleteDoc: (id: string) => void;
+  onDeleteDoc: (doc: DocMeta) => void;
   onViewDoc: (doc: DocMeta) => void;
   selectedDocs: Set<string>;
 }
@@ -35,36 +42,32 @@ export function ProjectKnowledgeDocGroup({
 }: ProjectKnowledgeDocGroupProps) {
   return (
     <div className="project-page__doc-group">
-      <button
-        type="button"
-        className="project-page__doc-group-header"
-        aria-expanded={open}
-        onClick={onToggleOpen}
-      >
-        <span className="project-page__doc-group-chevron" aria-hidden="true">
-          {open ? '▾' : '▸'}
-        </span>
-        <span className="project-page__doc-group-icon">{icon}</span>
-        <span className="project-page__doc-group-label">{title}</span>
-        {docs.length > 0 && (
-          <>
+      <div className="project-page__doc-group-heading">
+        <button
+          type="button"
+          className="project-page__doc-group-header"
+          aria-expanded={open}
+          onClick={onToggleOpen}
+        >
+          <span className="project-page__doc-group-chevron" aria-hidden="true">
+            {open ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+          </span>
+          <span className="project-page__doc-group-icon">{icon}</span>
+          <span className="project-page__doc-group-label">{title}</span>
+          {docs.length > 0 && (
             <span className="project-page__doc-group-count">
-              {docs.length} files
+              {plural(docs.length, 'file')}
             </span>
-            <input
-              type="checkbox"
-              className="project-page__doc-group-check"
-              checked={allSelected}
-              onChange={(event) => {
-                event.stopPropagation();
-                onToggleAll();
-              }}
-              onClick={(event) => event.stopPropagation()}
-              title="Select all"
-            />
-          </>
+          )}
+        </button>
+        {docs.length > 0 && (
+          <div className="project-page__doc-check">
+            <Checkbox checked={allSelected} onChange={onToggleAll}>
+              <span className="sr-only">{`Select all files in ${title}`}</span>
+            </Checkbox>
+          </div>
         )}
-      </button>
+      </div>
       {open && (
         <div className="project-page__doc-group-body">
           {headerMeta}
@@ -75,7 +78,7 @@ export function ProjectKnowledgeDocGroup({
               doc={doc}
               selected={selectedDocs.has(doc.id)}
               onToggleSelected={() => onToggleDoc(doc.id)}
-              onDelete={() => onDeleteDoc(doc.id)}
+              onDelete={() => onDeleteDoc(doc)}
               onView={() => onViewDoc(doc)}
             />
           ))}
@@ -98,45 +101,36 @@ function ProjectDocRow({
   onDelete: () => void;
   onView: () => void;
 }) {
+  const countId = useId();
   return (
-    <>
-      {/* biome-ignore lint/a11y/useSemanticElements: composite document row contains independent selection and removal controls, so it cannot be a native button. */}
-      <div
-        className="project-page__doc"
-        onClick={onView}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            event.currentTarget.click();
-          }
-        }}
-      >
-        <input
-          type="checkbox"
-          checked={selected}
-          onChange={onToggleSelected}
-          onClick={(event) => event.stopPropagation()}
-          className="project-page__doc-check"
-        />
-        <span className="project-page__doc-name">{doc.filename}</span>
-        <span className="project-page__doc-count">
-          <Count value={doc.chunkCount} /> chunks
-        </span>
-        <button
-          type="button"
-          className="project-page__doc-remove"
-          onClick={(event) => {
-            event.stopPropagation();
-            onDelete();
-          }}
-          title="Remove"
-        >
-          ×
-        </button>
+    <div className="project-page__doc">
+      <div className="project-page__doc-check">
+        <Checkbox checked={selected} onChange={onToggleSelected}>
+          <span className="sr-only">{`Select ${doc.filename}`}</span>
+        </Checkbox>
       </div>
-    </>
+      <button
+        type="button"
+        className="project-page__doc-open"
+        aria-label={`Open ${doc.filename}`}
+        aria-describedby={countId}
+        onClick={onView}
+      >
+        <span className="project-page__doc-name">{doc.filename}</span>
+        <span id={countId} className="project-page__doc-count">
+          <Count value={doc.chunkCount} />{' '}
+          {doc.chunkCount === 1 ? 'chunk' : 'chunks'}
+        </span>
+      </button>
+      <button
+        type="button"
+        className="project-page__doc-remove"
+        onClick={onDelete}
+        aria-label={`Remove ${doc.filename}`}
+        title="Remove document"
+      >
+        <TrashGlyph />
+      </button>
+    </div>
   );
 }

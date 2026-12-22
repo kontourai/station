@@ -28,12 +28,10 @@
  * `POST .../graph/neo4j-sync` and reports the returned stats or the same
  * honest not-configured/unavailable reason on failure.
  */
-import type {
-  KitRecordType,
-  KnowledgeStoreRootView,
-} from '@kontourai/station-contracts/knowledge-store';
+import type { KitRecordType } from '@kontourai/station-contracts/knowledge-store';
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import {
+  KnowledgeGraphRecordList,
   KnowledgeRecallBrowser,
   knowledgeRootIncarnationKey,
   useKnowledgeGraphNeo4jQuery,
@@ -47,7 +45,7 @@ import type {
   KnowledgeGraphNode,
 } from '@kontourai/station-sdk/client';
 import { useCallback, useMemo, useState } from 'react';
-import { RootPicker } from './RootPicker';
+import { useRootPicker } from './RootPicker';
 import { Empty, ErrorState, Skeleton } from './state';
 
 /** Deterministic ring order (outermost last) — every `KitRecordType`
@@ -220,18 +218,25 @@ function SharedRecallBrowser({
       detailClassName="mn-graph-detail"
       useRecordQuery={useKnowledgeRecordQuery}
       renderGraph={({ graph: renderedGraph, selectedId, onSelect }) => (
-        <GraphSvg
-          nodes={renderedGraph.nodes}
-          edges={renderedGraph.edges}
-          selectedId={selectedId}
-          onSelect={onSelect}
-        />
+        <>
+          <KnowledgeGraphRecordList
+            graph={renderedGraph}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
+          <GraphSvg
+            nodes={renderedGraph.nodes}
+            edges={renderedGraph.edges}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
+        </>
       )}
       emptyDetail={
         <Empty
           variant="compact"
           label="Select a record"
-          description="Click a node in the graph to see its canonical detail, provenance, lifecycle, and links."
+          description="Choose a record to see its content, provenance, lifecycle, and links."
         />
       }
       renderRecordLoading={() => (
@@ -408,24 +413,19 @@ function Neo4jGraphSection({
 }
 
 export function GraphPane(_props: LayoutComponentProps) {
-  const [rootId, setRootId] = useState<string | null>(null);
-  const [authorityKey, setAuthorityKey] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [view, setView] = useState<GraphView>('files');
+  const { root, picker } = useRootPicker(() => {
+    setSelectedId(null);
+    setView('files');
+  });
+  const rootId = root?.id;
+  const authorityKey = root && knowledgeRootIncarnationKey(root);
 
   const graphQuery = useKnowledgeRecallGraph(
-    view === 'files' ? (rootId ?? undefined) : undefined,
-    view === 'files' ? (authorityKey ?? undefined) : undefined,
+    view === 'files' ? rootId : undefined,
+    view === 'files' ? authorityKey : undefined,
     useKnowledgeGraphQuery,
-  );
-
-  const handleRootChange = useCallback(
-    (newRootId: string, root: KnowledgeStoreRootView) => {
-      setRootId(newRootId);
-      setAuthorityKey(knowledgeRootIncarnationKey(root));
-      setSelectedId(null);
-    },
-    [],
   );
 
   const handleViewChange = useCallback((newView: GraphView) => {
@@ -438,7 +438,7 @@ export function GraphPane(_props: LayoutComponentProps) {
   return (
     <div className="mn-shell mn-graph-shell" data-testid="mn-graph-pane">
       <div className="mn-toolbar">
-        <RootPicker value={rootId} onChange={handleRootChange} />
+        {picker}
         {rootId && <GraphViewToggle view={view} onChange={handleViewChange} />}
       </div>
 

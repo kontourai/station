@@ -174,6 +174,9 @@ test.describe('Paired-device chat round trip', () => {
           FIXTURE_REPLY,
           broadcast
             ? (stream, body) => {
+                // Station acknowledges dispatch when the model stream opens.
+                // Flush headers before either client waits for the receipt.
+                stream.text('');
                 streams.push(stream);
                 streamRequests.push(body as ModelRequest);
               }
@@ -406,6 +409,8 @@ test.describe('Paired-device chat round trip', () => {
             const peerTranscript = peer.getByRole('log', {
               name: 'Conversation transcript',
             });
+            // The dock opens before the saved conversation finishes loading.
+            await expect(hostTranscript).toBeVisible({ timeout: 30_000 });
             await expect(hostTranscript).toContainText(
               'Confirm the paired-device round trip.',
             );
@@ -603,15 +608,21 @@ test.describe('Paired-device chat round trip', () => {
             await expect(peerTranscript).toContainText(
               'Only the still-authorized device receives this turn.',
             );
-            // The viewer can receive Retry-After: 60 when the first wave
-            // of denied reads reaches the auth limiter before SSE reconnects.
-            // Require the terminal state after that window and the normal UI wait.
+            // Revocation replaces the protected workspace with access recovery.
             await expect(
-              viewer
-                .locator('[data-chat-status-pill="blocked"]')
-                .filter({ hasText: 'Check connection' }),
+              viewer.getByRole('heading', {
+                name: 'Station access required',
+                exact: true,
+              }),
             ).toBeVisible({ timeout: 60_000 + 15_000 });
-            await expect(hostTranscript).not.toContainText(
+            await expect(
+              viewer.getByRole('button', {
+                name: 'Review Station',
+                exact: true,
+              }),
+            ).toBeVisible();
+            await expect(hostTranscript).toHaveCount(0);
+            await expect(viewer.locator('body')).not.toContainText(
               'Only the still-authorized device receives this turn.',
             );
           }

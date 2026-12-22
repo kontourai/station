@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { openProjectPane } from './helpers/project-pane';
 
 const API = resolveE2EApiBase();
 const slug = 'work-board-live';
@@ -49,14 +50,7 @@ test.describe
       const project = (await projectResponse.json()).data as Project;
       expect(project.id).toBeTruthy();
 
-      await page.goto(`/projects/${slug}`);
-      await page.getByText('Open workspace', { exact: true }).click();
-      await page
-        .getByRole('button', { name: '+ Add pane', exact: true })
-        .click();
-      const picker = page.getByRole('dialog', { name: 'Add workspace pane' });
-      await expect(picker).toBeVisible({ timeout: 20_000 });
-      await picker.getByRole('button', { name: /Open Work Board/i }).click();
+      await openProjectPane(page, slug, 'Work Board');
       await expect(
         page.getByRole('region', { name: 'Personal Work Board' }),
       ).toBeVisible({ timeout: 20_000 });
@@ -64,6 +58,10 @@ test.describe
       const kind = page.getByLabel('Reference kind');
       const id = page.getByLabel('Exact reference ID');
       const pin = page.getByRole('button', { name: 'Pin work' });
+      await expect(pin).toBeDisabled();
+      await expect(
+        page.getByRole('button', { name: 'Save title' }),
+      ).toBeDisabled();
       const initialBoardResponse = await authenticatedRequest.get(
         `${API}/api/spatial-board`,
       );
@@ -81,10 +79,13 @@ test.describe
         ).toBeVisible();
       };
       await kind.selectOption('project');
+      await id.fill('   ');
+      await expect(pin).toBeDisabled();
       await id.fill(project.id);
       await submitPin();
       await kind.selectOption('task');
       await id.fill('missing-task');
+      await expect(pin).toBeDisabled();
       await page.getByLabel('Exact Task Project slug').fill(slug);
       await submitPin();
       await kind.selectOption('flow-run');
@@ -220,6 +221,19 @@ test.describe
       await expect(openCanvas).toBeHidden();
 
       await page.setViewportSize({ width: 390, height: 844 });
+      for (const control of [
+        page.getByLabel('Board title'),
+        kind,
+        id,
+        page.getByRole('button', { name: 'Zoom in' }),
+        page.getByRole('button', { name: 'Zoom out' }),
+      ]) {
+        await expect(control).toBeVisible();
+        const box = await control.boundingBox();
+        expect(
+          Math.min(box?.width ?? 0, box?.height ?? 0),
+        ).toBeGreaterThanOrEqual(44);
+      }
       await expect(
         page.getByRole('button', { name: 'Open canvas' }),
       ).toBeVisible();
@@ -395,14 +409,7 @@ test.describe
         title: 'Current Work Board task',
       });
 
-      await page.goto(`/projects/${slug}`);
-      await page.getByText('Open workspace', { exact: true }).click();
-      await page
-        .getByRole('button', { name: '+ Add pane', exact: true })
-        .click();
-      const picker = page.getByRole('dialog', { name: 'Add workspace pane' });
-      await expect(picker).toBeVisible({ timeout: 20_000 });
-      await picker.getByRole('button', { name: /Open Work Board/i }).click();
+      await openProjectPane(page, slug, 'Work Board');
       await expect(
         page.getByRole('region', { name: 'Personal Work Board' }),
       ).toBeVisible({ timeout: 20_000 });

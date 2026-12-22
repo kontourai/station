@@ -1,0 +1,7 @@
+{
+  "revision": "fbb43a4b58ef8abaaa4be05f399e473a6b73bed4",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Rechecked after refusal detail serialization and ErrorState change: refusal codes and messages the guide names are unchanged; only how Station-authored detail is serialized and how Settings shows errors changed.","inputs":["docs/guides/computer-access.md","src-server/routes/computer-access.ts","src-server/routes/computer-agent.ts","src-server/services/computer/computer-window-driver.ts","src-ui/src/views/settings/ComputerAccessSection.tsx"]}
+  ]
+}

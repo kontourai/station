@@ -354,7 +354,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/chat-history-reopen.spec.ts':
       'Owns a unique temporary SQLite directory; shell requests are page-scoped fixtures and the store is closed and removed in finally.',
     'tests/sidebar-geometry.spec.ts':
-      'read-only layout measurements against the isolated temp-home instance',
+      'Page-scoped Project and layout fixtures, browser-local workspace map collapse and keyboard focus.',
     'tests/mobile-dock-clearance.spec.ts':
       'read-only geometry and hit-test measurements against the isolated temp-home instance; the only write is a browser-local --safe-bottom on this context document element',
     'tests/flow-gate-verdicts.spec.ts':
@@ -547,9 +547,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // real turn in that project, and saves the project's icon.
     'tests/project-icons.spec.ts',
     // D9 resets the whole notification store and acknowledges every pending
-    // attention item to get a deterministic bell count; D8 creates, deletes
-    // and re-creates two projects by fixed slug. Both are instance-wide
-    // mutations no sibling spec can be running alongside.
+    // attention item to get a deterministic bell count. Both Board journeys
+    // change the live Project list and create layouts in the shared home.
     'tests/notifications-attention.spec.ts',
     'tests/personal-board-authoring.spec.ts',
     'tests/board-visibility.spec.ts',
@@ -1008,7 +1007,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "#1629: real-browser getBoundingClientRect() proof that the project row chevron centers on its button (not the whole row) in both the default and expanded-with-layouts states, and that the desktop header keeps a single logo+brand-name lockup with the collapse button pushed to the header's right edge on both the plain and macOS-inset shells. jsdom cannot compute real layout, so this positioning claim is only falsifiable here.",
+      'Project sidebar view order and rail bounds, one roving tab stop with keyboard return, centered collapsed Project tiles and the app header collapse control.',
     exceptions: [],
   },
   {
@@ -2398,7 +2397,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "UX audit D8 (reports/board-notifications-lane/DESIGN.md): the Board exists for a project only when the SERVER knows of a Builder run for it. Two projects identical but for one real .kontourai/flow-agents/<task>/state.json in their working directories, each given a layout so the sidebar's layout strip renders either way — the no-run project's /session-board route redirects to the project page carrying D8's own sentence and offers no Board entry beside its other layout, the with-run project keeps the route and adopts the PageFrame header (title Board, subtitle the project name). station#3776: the '1 item in flight' receipt is asserted to appear EXACTLY ONCE, from Console Kit's own .board-receipt, with the frame's action cell no longer printing a second copy of the same number. station#3777: the 390 variant asserts the shared 'Flow stages' tab strip names every column the horizontal scroller hides, each tab a 44px target, and that the board lands scrolled to the first POPULATED column rather than on an empty BACKLOG — the document-scroll check alone passes while the only column with a card is off-screen. Both halves read GET operating-state/availability first, so a broken fixture fails loudly instead of passing the negative half for the wrong reason. Desktop plus a 390x844 variant.",
+      'Two live Projects differ by one Builder run. Check availability, the no-run redirect and notice, Session board selection and one receipt, Notes placement in Right across reload, and 44px stage tabs with the populated column in view at 390px.',
     exceptions: [],
   },
   {

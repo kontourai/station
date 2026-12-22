@@ -21,7 +21,7 @@ import { InlineLink } from '../../components/InlineLink';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup } from '../../components/PageGroup';
-import { destinationIcon } from '../../components/project-sidebar/nav-items';
+import { destinationIcon } from '../../components/project-sidebar/destination-icons';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState } from '../../components/state';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';

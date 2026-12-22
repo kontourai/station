@@ -1,0 +1,7 @@
+{
+  "revision": "e5aca72f01c43b5f6321633284a8fe4c8efbd016",
+
+  "notes": [
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the browser-matrix paragraph against tests/chat-replay.spec.ts (live-work geometry tests at 1440 and 390 widths over liveWorkReplayTape, asserting no open step, no collapse on tool frames and no answer movement) and the reasoning-disclosure paragraph against ReasoningSection's live Thinking row and folding headline line; updated both.","inputs":["docs/design/session-tape-replay.md","src-ui/src/__tests__/ChatMessageList.reasoning.test.tsx","src-ui/src/components/chat/ReasoningSection.tsx","tests/chat-replay.spec.ts"]}
+  ]
+}

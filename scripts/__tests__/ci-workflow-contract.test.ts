@@ -17,6 +17,7 @@ import {
   REVIEWED_SECRET_SCAN_REUSABLE_WORKFLOW_SHA,
   readWorkflowDocuments,
 } from '../actionlint-gate.mjs';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 import {
   FAST_CHECKS_MAX_SHARD_COUNT,
   FAST_CHECKS_PLAN_BUDGET_MS,
@@ -48,7 +49,9 @@ import {
 const root = resolve(import.meta.dirname, '../..');
 
 function workflow(name: string) {
-  return readFileSync(resolve(root, '.github/workflows', name), 'utf8');
+  return resolveReviewedRunners(
+    readFileSync(resolve(root, '.github/workflows', name), 'utf8'),
+  );
 }
 
 /**
@@ -424,6 +427,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
       '.github/workflows/daily-driver.yml',
+      '.github/workflows/engine-compatibility.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
       '.github/workflows/dependency-advisory.yml',
@@ -994,7 +998,7 @@ describe('CI verification workflow contracts', () => {
   // the other's. Read the pins from the gate; do not restate them here either.
   it('pins one Android NDK and build-tools revision across every lane', () => {
     const seen = readWorkflowDocuments().flatMap(({ file, document }) => {
-      const source = readFileSync(file, 'utf8');
+      const source = resolveReviewedRunners(readFileSync(file, 'utf8'));
       return [
         ...[...source.matchAll(/ndk[;/]([0-9][0-9.]*)/g)].map((m) => ({
           file,

@@ -135,6 +135,13 @@
   outline-color: var(--k-focus) !important;
 }
 
+/* The browser's own placeholder grey ignores the theme and falls below 4.5:1
+   on most field surfaces. A component rule can still choose its own colour. */
+::placeholder {
+  color: var(--k-text-muted);
+  opacity: 1;
+}
+
 /* Shared theme-aware borders for PageCallout and semantic status tones. */
 :root {
   --tone-border-info: color-mix(
@@ -1083,6 +1090,7 @@ button:hover:where(:not(:disabled)) {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .station-dialog__eyebrow {
@@ -1561,13 +1569,6 @@ button:hover:where(:not(:disabled)) {
   color: var(--text-muted, #555);
   margin-bottom: 1.25rem;
   opacity: 0.4;
-}
-
-.workspace-default__desc {
-  font-size: var(--st-prose);
-  color: var(--text-muted, #777);
-  margin: 0 0 1.5rem;
-  line-height: 1.55;
 }
 
 .workspace-default__btn {
@@ -5873,6 +5874,22 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     text-overflow: ellipsis;
   }
 
+  /* An unavailable breadcrumb (its chunk did not load) is the location's name
+     and a Reload. Reload stays a whole touch target whichever sheet lands
+     last, and the name gives way to it. */
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__icon-btn {
+    flex: none;
+    min-width: var(--touch-target-min, 44px);
+    min-height: var(--touch-target-min, 44px);
+    overflow: visible;
+  }
+
+  :is(.app-toolbar__breadcrumb--pane, .app-toolbar__breadcrumb--project)
+    > .app-toolbar__breadcrumb-current:has(+ .app-toolbar__icon-btn) {
+    flex: 1 1 auto;
+  }
+
   .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
     flex: none;
   }
@@ -5900,7 +5917,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-bottom: 4px;
     padding-top: calc(4px + var(--safe-top, 0px));
     position: sticky;
-    top: 0;
+    /* iOS opens the software keyboard by scrolling the document to the
+       focused field while leaving the layout viewport, which sticky boxes
+       stick to, where it was: at `top: 0` the toolbar scrolled off the
+       screen and left the status bar and its row blank above the chat dock,
+       which follows the visible area itself. The published
+       `visualViewport.offsetTop` (useMobileVisualViewport.ts) holds it at
+       the top of the visible area; it is 0 everywhere else. */
+    top: var(--visual-viewport-top, 0px);
     z-index: var(--layer-sticky);
     /* archive#3766: ONE row, always. The blanket action-row rule above reaches
        this element through `[class$="-toolbar"]` and let it wrap — measured at
@@ -6498,11 +6522,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   background: transparent;
   color: var(--accent-primary);
   cursor: pointer;
-}
-.user-detail-empty {
-  padding: 1rem 1.25rem;
-  font-size: var(--st-prose);
-  color: var(--text-secondary);
 }
 
 /* ── ACP Status Badge ── */
@@ -7512,9 +7531,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .new-chat-modal__dropdown-item-dir {
   display: flex;
+  /* Quiet from a text colour that holds 4.5:1, not by fading the text. */
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: var(--k-text-sm);
-  opacity: 0.5;
   overflow: hidden;
   white-space: nowrap;
   min-width: 0;
@@ -8151,10 +8171,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-dock__mobile-activity.is-active {
-  color: var(--accent-primary);
 }
 
 /* Assistant answer widths are independent of the user's bubble width. */
@@ -8804,22 +8820,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 .composer-mode-sheet__save-default .cb__label {
   font-size: var(--k-text-sm);
-}
-
-/* #3290: the read-only approval explanation of an engine-decided engine. */
-.composer-mode-sheet__disclosure {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  max-width: 22rem;
-}
-
-.composer-mode-sheet__disclosure p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  line-height: 1.4;
 }
 
 .composer-mode-sheet__confirm-actions {

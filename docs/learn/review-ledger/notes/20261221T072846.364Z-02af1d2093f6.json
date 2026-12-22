@@ -1,0 +1,17 @@
+{
+  "revision": "e8d085a5988dde831a73d9183c4dc9e36f66d7d1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task workspace, shared channels and Starter Work against the header and its Task action controls. The branch label wraps inside the available width. It still uses the Task worktree before the Project binding. Status changes, room rights, and checkout access are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Task workspace, shared channels and Starter Work against the header and its Task action controls. The branch label wraps inside the available width. It still uses the Task worktree before the Project binding. Status changes, room rights, and checkout access are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Task workspace, shared channels and Starter Work against the header and its Task action controls. The branch label wraps inside the available width. It still uses the Task worktree before the Project binding. Status changes, room rights, and checkout access are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Starter Work Board and List paths. The Board shows a distinct worktree branch in full on a narrow card. The stored lane, review action, Task link, and List behavior stay the same. Chromium covered the header and Board at 320, 390 and 1440 pixels.","inputs":["src-ui/src/components/ProjectTaskBoard.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked workspace composition and independent Task room requests. A canceled Task stays canceled as its current execution becomes readable. A missing successor no longer borrows a completed predecessor. The header test keeps the stored status and run activity separate. Dispatch, status writes, bindings, and publication are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked workspace composition and independent Task room requests. A canceled Task stays canceled as its current execution becomes readable. A missing successor no longer borrows a completed predecessor. The header test keeps the stored status and run activity separate. Dispatch, status writes, bindings, and publication are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

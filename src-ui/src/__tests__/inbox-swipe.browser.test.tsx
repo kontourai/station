@@ -305,9 +305,18 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
     });
     expect(await refreshes()).toBe(0);
     await swipe(cdp, page, 0, 110, {
-      during: async () => {
+      during: async ({ x, y }) => {
         await expectBrowser.poll(ringProgress).toBe(1);
-        expect(await rowTravel()).toBeLessThan(62);
+        const armed = await rowTravel();
+        expect(armed).toBeLessThan(62);
+        // A longer pull still moves the list, with increasing resistance.
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x, y: y + 220 }],
+        });
+        const extra = (await rowTravel()) - armed;
+        expect(extra).toBeGreaterThan(10);
+        expect(extra).toBeLessThan(armed);
         expect(await refreshes()).toBe(0);
       },
     });
@@ -1204,7 +1213,7 @@ test.each([false, true])(
       if (mobile) {
         const cdp = await page.context().newCDPSession(page);
         await swipe(cdp, page, -140, 0, {
-          name: 'Open task Review the release plan and choose a runner',
+          name: /^Open task Review the release plan and choose a runner\b/,
         });
         const tray = page.locator('.inbox-row__swipe-actions');
         await expectBrowser(tray.getByText('Snooze')).toBeVisible();

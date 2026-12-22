@@ -166,11 +166,22 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
-and **Terminal** for a shell. These controls sit in the right-hand rail. Chat
-and its inbox remain available alongside them. A successful answer to a file
-question and a successful Station tool call establish different capabilities;
-check both before relying on the Agent for work.
+To browse a Project folder in Chats, open the Project’s **Files** tab and
+choose **Browse files**. To open the Files pane from the Project instead,
+choose **Add a pane**, then **Files**. If the row says **In rail**, select it
+to show the existing pane. If the folder is missing, choose **Select
+workspace** and set **Working Directory** in Project settings. Select a file
+to preview it. If the preview replaces the tree, choose **Up to Files** to
+return to the selected file. On a phone, **Back** leaves the docked file
+browser. If the tree stays visible, you can hide the preview alongside it.
+
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
+either from **Files → Add a pane** requires an existing Coding layout.
+If the Project has none, select it in the dock and use the dock’s pane
+chooser to open **Changes** or **Terminal**.
+
+Check that the Agent can both answer a question about a file and run a
+Station tool before you rely on it for work.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
@@ -412,11 +423,13 @@ read again; this is not a continuous backup.
 Message text can contain pasted secrets. These local IndexedDB copies have no
 additional encryption, and anyone using this browser profile can read them
 while offline. Enable this only on a device where that trade-off is acceptable.
-**Clear offline copies** deletes the saved text and turns saving off. Signing out,
+**Clear copies and stop saving** removes local text. Turning the switch off does the same. Signing out,
 changing credential authority or account, or switching Station also clears the
 copies. A build change also turns saving off with the expired copies, so enable it
 again after an update. Reachability failures leave saved copies and the saving
-preference intact.
+preference intact. If the browser cannot read offline storage, Station hides
+the previously displayed copies. Choose **Retry** to read them again without
+reconnecting or clearing them.
 
 A browser reload while the Station route is unavailable shows a separate, read-only reader with a **Read-only
 copy saved** timestamp. If you lose connectivity in an already open workspace,
@@ -804,8 +817,9 @@ review, ready to land or merged pull requests. The Task page and Tasks view show
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title. Chats filters the loaded list. Use
-Search to include older local chats, or Search Project to limit results to one
-Project. When several pull requests are linked, the matching one appears first.
+Search to include older local chats. For results in one Project, choose
+**Search** in its view bar or tap **Search project** beside the tabs on a phone.
+When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
@@ -1275,10 +1289,16 @@ shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
-On a phone, pull down from the top of Chats or Home’s **Recent work**. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
-the dock that status is an icon with a tooltip, and Home’s header shows it on a phone. The header never says a failure. When
-a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
-while the device is offline the note reads **Offline · from 4:52 PM**.
+On a phone, scroll to the top of Home or Chats and pull down. Release when the
+ring fills. On Home this refreshes **Continue** and **Recent work** together.
+You can also use **Refresh chats** in **Actions for Chats** or the refresh
+button beside **Recent work** on Home. When Home shows only **Continue**,
+the button appears there.
+
+The header shows when a refresh starts and when it succeeds. On a phone and
+in the dock, an icon shows that status. If a refresh fails, saved rows stay
+visible with their age and a **Refresh** button (**From 4:52 PM · Refresh**).
+While the device is offline the note reads **Offline · from 4:52 PM**.
 
 Each chat appears once in Chats and on Home, under the group its status puts it
 in. When this device sent a message whose delivery Station can't confirm, the
@@ -1294,13 +1314,17 @@ the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
 
 In **Chats**, look for the monitor icon and Station name to see where remote
-work runs. A lock by the Station name marks a read-only task record.
-A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
-to read the conversation, **Task conversation** shows the transcript and
-**Details**. To reply, open the original chat with a sign-in that can continue
-it. The task keeps its original outcome. If a task needs a decision, its
-approval or question has separate permissions.
+work runs. **Task** marks delegated work. Open it to see the result.
+
+- **Task output** shows the replies returned to the sending Station.
+- With **Paired Station chats** on, you can open the receiving Station’s
+  conversation if you have access. Reply in the same chat. A lock means
+  this connection can only read the conversation. To see the original task
+  status and session ID, open **Details** or **This chat** and look under
+  **Task**.
+
+The task keeps its original outcome. Approvals and questions have separate
+permissions.
 
 With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
 Choose **Runs on** to filter by Station or **Group by** to compare Stations,
@@ -1731,9 +1755,18 @@ device to put it in that chat's composer. Saving leaves the current message in
 place; restoring replaces the destination composer's content without sending it.
 Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
-draft, and lists any dropped or unreadable images. The trash icon clears the
-current message. Hold or focus
-either icon to read its label. Choose **Chat settings → Return in chat** to change
+draft, and lists any dropped or unreadable images. If you see **Draft not saved**,
+the message and attachments stay in the composer and your saved prompts stay
+unchanged. Check storage on this device and choose **Save current prompt** again
+before closing the chat. The trash icon clears the current message. Hold or
+focus either icon to read its label.
+
+If you use several tabs, finish saving in one before editing in another.
+Editing or clearing a message keeps drafts already saved in other chats.
+Reopen **Saved drafts** to see prompts saved in another tab. Station can’t
+merge edits made at the same time.
+
+Choose **Chat settings → Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
@@ -1785,8 +1818,9 @@ no supported forge. Each search reads the repository through the host's
 Select text in an answer and choose **Cite** to quote it in your reply. With a
 mouse, **Cite** appears beside the selection. In the Station phone apps it is
 in the selection menu, next to Copy. In a phone browser, **Cite selection**
-appears above the message box. The quote appears where your cursor was, as a
-chip, and you can keep typing around it. A reply can cite up to 16 passages.
+appears above the message box. The quote appears where your cursor was as a
+numbered marker, such as “1, with a chip above the message box showing the
+quoted words, and the cursor stays after it so you can keep typing. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
 you can also cite your own messages, tool output and text in a visual reply,
@@ -1927,7 +1961,8 @@ checklists. Remote images stay unloaded. Open the issue number to see the origin
   It can ask a question, check for duplicates, suggest a first slice or
   recommend dropping the idea. Supply the details if it cannot read the link.
 - **Customize how the agent helps** lets you change those instructions,
-  remove them or add your own. You can reuse short, text-only saved prompts.
+  remove them or add your own. You can reuse text-only saved prompts
+  up to 1,200 characters long.
   **Save for this Project** keeps your choices for this account on this device.
   To undo them, choose **Restore defaults** and save again.
 - Review the goal, checklist and first step. If the proposal omits the
@@ -2392,7 +2427,7 @@ explanation alongside any work it could load locally.
 
 ## Arrange Work You Already Own
 
-In a Project, use **Add Pane** and choose **Work Board** to arrange exact
+In a Project, select **Files**, then **Add a pane** and **Work Board** to arrange exact
 references to current work. It does not replace Home or create a new route.
 See [Work Board](work-board.md) for pinning, keyboard controls, recovery, and
 the meaning of linked-work states.
@@ -2571,10 +2606,13 @@ that owns the store; remote pairing or an operator API credential alone is not
 enough. Hosted Stations and tenant-scoped requests are not supported by this
 personal-store inspection.
 
-The inspector shows the source text, provenance, and observation time. **Refresh
-source** reads it again. If the store was replaced, access changed, or the source
-cannot be verified, the old content is withheld. Inspection does not repair or
-change the source.
+Open **Exact source and provenance** to see when the record was created,
+updated and read, in your local time. Expand **Exact timestamps and digest**
+to select and copy the original timestamps or the content digest.
+
+**Refresh source** reads the record again. If the store was replaced, access
+changed, or the source cannot be verified, Station withholds the old content.
+Inspection leaves the source unchanged.
 
 A record marked active is not evidence that a learning was activated. This view
 shows source records only; candidate decisions, active learning revisions, and

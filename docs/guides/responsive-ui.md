@@ -365,6 +365,15 @@ separate document publisher, installed by `main.tsx`, exposes
 `--visual-viewport-bottom-inset` for fixed siblings; a fixed bottom sheet that
 is not a `ResponsiveDialogSurface` (the phone notifications sheet) docks at that
 inset, not at `bottom: 0`, so iOS Safari's floating toolbar does not cover it.
+It also publishes `--visual-viewport-top` (`visualViewport.offsetTop`). When
+the software keyboard opens on iOS, WebKit scrolls the document to the focused
+field but leaves the layout viewport, which fixed and sticky boxes are placed
+against, where it was. The chat dock follows the visible area through
+`--chat-visual-viewport-top`, and the phone app toolbar uses
+`--visual-viewport-top` as its sticky `top`, so the toolbar and the status bar
+behind it stay on screen above the dock instead of scrolling off and leaving a
+blank band. The value is 0 wherever the visible area starts at the layout
+viewport's top.
 [useSoftKeyboardTarget](../../src-ui/src/hooks/useSoftKeyboardTarget.ts) derives
 an open software keyboard from a focused text entry plus a keyboard-sized
 inset; the collapsed phone dock bar hides while it types into another surface.
@@ -499,7 +508,7 @@ read-only row, or one without displayable request content, shows no decision
 controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
-appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
+appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats below the Chats list, which ends above it so no row scrolls under it. This list replaces the title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers
@@ -598,8 +607,14 @@ cannot add a scroll row below a dock that fills the viewport.
 On a phone the Station chip shows its dot and a chevron in every state; its
 accessible name carries the Station's name and any state word. The app wordmark
 wraps away whole before the chip yields space, and the home logo stays.
-Holding the Station chip reveals the full name. The notification badge shows `9+` above nine, and the
-button's accessible name states the exact count.
+Holding the Station chip reveals the full name. The Inbox badge shows `9+`
+above nine, and the button's accessible name states the exact count.
+
+Reserve space for the toolbar actions before sizing the breadcrumb. On direct
+pane routes up to 480px wide, the Project link sits above the pane title. Long
+names can truncate within that space. The account button stays fully visible
+and its accessible name includes the displayed initials when the account
+preview is on.
 
 [`toolbar-reachability`](../../tests/toolbar-reachability.spec.ts) checks
 each visible control's center and the right gutter with a long Station name
@@ -807,12 +822,13 @@ unverified.
 
 ### Coding on a phone
 
-The built-in Coding layout keeps Chat in its workbench at phone widths, with
-Files, Diff, and Terminal available as drill-ins. It suspends the ambient chat
-controller and leaves unrelated dock state intact. Its chat header does not
-repeat the app toolbar’s navigation and Station controls. VisualViewport fitting
-bounds the workbench above the on-screen keyboard; actual device and browser
-checks remain necessary.
+Legacy built-in Coding links open Chat. A Project layout that declares
+`presentation: 'stack'` and `primary: 'chat'` keeps Chat in its workbench and
+suspends the dock’s Chat controller. On a phone, the tool picker opens a
+declared pane in place of Chat. On wide screens, opening a file from Files
+shows its preview beside Chat. **Back to Files** returns to the file tree
+without adding a browser history entry. Check keyboard fitting on a real
+phone as well as in the browser emulator.
 
 ### Phone chat shell
 

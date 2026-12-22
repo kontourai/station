@@ -2,7 +2,10 @@ import {
   type KnowledgeStoreRootView,
   MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import {
+  useFeaturePreviewsQuery,
+  useKnowledgeRootsQuery,
+} from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   type KnowledgeSearchResult,
@@ -334,6 +337,18 @@ function ScopedSearch({
   }, [allowIndex, defaultMode, mode, resetSearch]);
   const text = query.trim();
   const result = search.data;
+  // A disconnect in a different client doesn't invalidate this client's cache.
+  // Recheck only the shared, authority-scoped registry while results are open.
+  // The picker and individual source rows own removal and replacement. Never
+  // replay a search, which could send the query to a model a second time.
+  useKnowledgeRootsQuery({
+    requestScope: authority,
+    requireRequestScope: true,
+    enabled: !editing && Boolean(result?.results.length),
+    refetchInterval: 5_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
   const report = result?.index;
   const warnings = [
     report?.semanticUnavailable && 'Model unavailable. Showing text matches.',

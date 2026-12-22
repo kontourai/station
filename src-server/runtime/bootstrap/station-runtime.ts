@@ -554,6 +554,7 @@ import {
   createMCPToolProvenanceGeneration,
   type MCPToolProvenanceGeneration,
 } from '../../services/orchestration/mcp-tool-provenance.js';
+import { PromptSuggestions } from '../../services/orchestration/prompt-suggestions.js';
 import { disposeAllPluginPublicServerModules } from '../../services/plugins/plugin-public-server.js';
 import type { TaskBrowserRecording } from '../../services/projects/task-browser-recording.js';
 import {
@@ -928,6 +929,7 @@ export class StationRuntime {
   private readonly enginePrerequisitePrimingAbort = new AbortController();
   private configurationSourceUnsubscribers: Array<() => void> = [];
   private stopConversationTitleGeneration?: () => void;
+  private promptSuggestions?: PromptSuggestions;
   private stopTaskLifecycleEvents?: () => void;
   private taskWorktreeRetryAdmissionClosed = false;
   private readonly taskWorktreeRetries = new Set<Promise<void>>();
@@ -1020,6 +1022,9 @@ export class StationRuntime {
     );
   };
   private claudeAdapter = new ClaudeAdapter({
+    promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
+    onPromptSuggestion: (threadId, turnId, text) =>
+      this.promptSuggestions?.publish(threadId, turnId, text),
     isCoordinatorSession: (threadId) =>
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>
@@ -1145,6 +1150,7 @@ export class StationRuntime {
       selectCredentialFromSettings('codex', settings),
   };
   private codexAdapter = new CodexAdapter({
+    promptSuggestionsEnabled: () => this.promptSuggestions?.enabled() ?? false,
     toolFamiliesEnabled: () => this.codexToolFamiliesEnabled(),
     resolveBoundToolPolicy: (input) =>
       this.resolveExternalPreToolPolicy(input, 'authentic'),
@@ -2723,6 +2729,13 @@ export class StationRuntime {
         // running turn. Read when finalization runs, not at construction.
         isWorkspaceBusy: (path) => this.isWorkspaceBusy(path),
       });
+      this.promptSuggestions = new PromptSuggestions(
+        () => this.configLoader.readAppConfigSync().promptSuggestions === true,
+        this.eventBus,
+        this.orchestrationEventStore,
+        (threadId, turnId) =>
+          this.codexAdapter.sampleNextPrompt(threadId, turnId),
+      );
       // Release a task's assignment claim when its orchestration session ends
       // (natural completion or `stopSession`/cancel — both surface as the
       // same canonical `session.exited` event). Never throws into the
@@ -2889,6 +2902,7 @@ export class StationRuntime {
         }
       });
     } catch (error) {
+      this.promptSuggestions?.stop();
       this.stopConversationTitleGeneration?.();
       this.taskWorktreeRetryAdmissionClosed = true;
       this.stopTaskLifecycleEvents?.();
@@ -5342,6 +5356,8 @@ export class StationRuntime {
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
+          promptSuggestionsEnabled: () =>
+            this.promptSuggestions?.enabled() ?? false,
           coordinatorSessionPreview: this.coordinatorSessionPreview,
           stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
@@ -7084,7 +7100,7 @@ export class StationRuntime {
       id: 'project-sharing-setting',
       label: 'Project sharing setting',
       description:
-        'Turn on Project sharing with local accounts from Settings → System. Applying it restarts Station.',
+        'Turn on Project sharing with local accounts in Settings → Advanced → System. Applying the change restarts Station.',
     });
   }
 
@@ -7228,6 +7244,7 @@ export class StationRuntime {
     this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();
     this.stopConversationTitleGeneration = undefined;
+    this.promptSuggestions?.stop();
     if (this.taskRecordings && !this.taskRecordingsShutdown) {
       this.taskRecordingsShutdown = this.taskRecordings.dispose();
       void this.taskRecordingsShutdown.catch(() => {});

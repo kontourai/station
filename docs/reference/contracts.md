@@ -620,7 +620,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-membership` | Exact Station/local/portable Project scope, member roles/actions including Commenter (view and discuss), invitations, administration projections, sharing enablement and refusal details |
 | `@kontourai/station-contracts/provider` | Provider kinds and provider-facing contract enums/types, including `PROVIDER_OPENCODE` and `isAcpFamilyEngine` (`ACP_FAMILY_ENGINE_IDS`: `acp` and `opencode`, the engines that run saved ACP connection records). Read it where a behaviour belongs to the ACP connection a session runs on, never to tell the engines apart. See [the OpenCode native transport decision](../decisions/opencode-native-transport.md) |
 | `@kontourai/station-contracts/runtime` | Session metadata, workflow metadata, runtime responses. `ConversationStatsResponse.engineMcp` is the folded engine MCP status (`foldEngineMcpStatus`, also the live chat's reducer); the stats parser drops a server entry that does not parse and keeps the first 64 of the rest, and refuses an `engineMcp` of the wrong shape. `ConversationStatsResponse.engines` (`ConversationEngineUsage`) is each engine's own usage, one row per engine on every engine-events view (one row for a single-engine conversation); `reportsEngineTokens` says whether a row reported any token figure, cache figures included; the parser refuses a malformed entry, an engine listed twice and a list longer than `CONVERSATION_STATS_ENGINES_MAX` |
-| `@kontourai/station-contracts/runtime-events` | Runtime event stream payloads; `engine-mcp.status` bounds (`ENGINE_MCP_STATUS_MAX_SERVERS` 64, `ENGINE_MCP_SERVER_NAME_MAX_CHARS` 128, `ENGINE_MCP_ERROR_MAX_CHARS` 512) |
+| `@kontourai/station-contracts/runtime-events` | Runtime event stream payloads including [live prompt suggestions](session-api.md#reading-session-activity). `normalizePromptSuggestion` accepts a single line starting with a letter, up to 160 UTF-16 code units, and rejects control characters, formatting controls and bracket markup. `engine-mcp.status` bounds (`ENGINE_MCP_STATUS_MAX_SERVERS` 64, `ENGINE_MCP_SERVER_NAME_MAX_CHARS` 128, `ENGINE_MCP_ERROR_MAX_CHARS` 512) |
 | `@kontourai/station-contracts/session-inventory` | Closed Session inventory rows, gaps, and current-answer Basis projection |
 | `@kontourai/station-contracts/session-work-item` | Closed immutable Session-to-work-item association observations |
 | `@kontourai/station-contracts/scheduler` | Scheduler jobs, stats, capabilities, notifications |
@@ -1339,7 +1339,9 @@ the same way on every engine. `engineToolPhrase` covers engine built-ins that
 name no file, command or query (Claude's `TodoWrite`, Codex's `update_plan` and
 OpenCode's `todowrite` all read "Updated the plan · 3 of 6 done"; also web
 fetch and search, skills, tool loading, questions, subagents and background
-commands). It claims only a bare name with no `server`. `externalToolOf` reads
+commands; OpenCode's code-mode `execute` reads "Ran a script" only when it
+carries `code`, so it is never counted as a shell command). It claims only a
+bare name with no `server`. `externalToolOf` reads
 another MCP server's tool from any engine's spelling (`mcp__server__tool`,
 `server/tool`, or a bare name plus `server`), never a Station tool;
 `externalServerLabel` names the server ("GitHub", "Linear") and
@@ -2880,6 +2882,19 @@ The `physical` provider uses the hardware ID in `model` and requires
 Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
+
+## Computer access
+
+`@kontourai/station-contracts/computer-access` owns `ComputerAccessStatus`,
+`ComputerHostStatus` and its `ComputerHostBlocker` codes, `ComputerWindow`,
+`ComputerAccessRequest`, `ComputerBinding`, `ComputerAgentRefusalCode` and the
+`ComputerAgentAction` union (click, scroll, and typing into an element row).
+It exports the pure `parseComputerAgentAction`, `isComputerPid`,
+`isComputerWindowId` and `compareComputerDriverVersions` helpers and the
+Settings path, request and binding lifetimes. A window id is a decimal
+string. A listed window or a binding grants nothing by itself: the server
+re-derives the caller and re-checks the binding on every call. See
+[Computer access](../guides/computer-access.md).
 
 ## Native push registration
 

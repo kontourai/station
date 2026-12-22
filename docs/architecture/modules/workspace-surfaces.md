@@ -754,15 +754,18 @@ conversation and restores the list's scroll position on return
 channel read through the newest message its history read showed (seqs count
 messages, so that is the version on screen; a held or failed read marks
 nothing) and a Task room through its history checkpoint's `throughSeq`, while
-the document is visible.
+the document is visible. The first visible version is marked immediately.
+During a burst the hook sends the latest displayed version at most once
+per second. Hiding the tab or leaving the room cancels the pending mark.
 
 ## ProjectTaskRoom
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
-mounts one `ProjectTaskRoomProvider` across Overview, Conversation, Work chats, Plan and
-Details. Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables; Plan owns the autosaved document, and Work chats opens independently
-authorized canonical Conversations.
+mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
+Overview shows status, completion criteria, subtasks, decisions, blockers and
+kept deliverables. The Linked chats section on Overview checks access to
+each Agent conversation separately. Chat shows the Task room. Plan owns the
+autosaved document.
 The UI-only, default-off `task-capabilities` preview mounts
 [TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
 only in Overview. Its links use the existing Task view selector. Opening tool
@@ -776,8 +779,10 @@ installer, execution journal or receipt store.
 `ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
-The provider serializes join, announce and departure across mount replacement;
-reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
+The provider serializes join, announce and departure across mount replacement.
+A new live room generation after restart triggers one fresh join and announcement
+for the same previously published viewer. A refusal leaves **Retry** available.
+Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
 filters human presence lifecycle facts separately from the internal history.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt
@@ -1359,6 +1364,42 @@ Remote host removal/replacement invalidates grants; no local fallback is used.
 authorization and lifecycle. They do not establish a physical-device journey,
 SSH host readiness, decoder compatibility or application effects. The
 [operator guide](../../guides/mobile-device-workspace.md) owns setup and controls.
+
+## ComputerAccessService
+
+**Purpose and boundary.** [ComputerAccessService](../../../src-server/services/computer/computer-access-service.ts)
+(`src-server/services/computer`) lets one bound, operator-started Agent
+Session observe and optionally act on one native window the operator chose.
+It drives a user-installed Cua Driver only through
+[bounded runtimes](../../../src-server/services/computer/cua-driver-runtime.ts)
+whose capability manifest names that `{pid, window_id}` with display capture
+off; the operator-only discovery runtime lists windows and reads permissions
+with no capture or input tool. Station builds every driver call in the
+[window driver](../../../src-server/services/computer/computer-window-driver.ts);
+there is no generic tool or command pass-through.
+
+**Composition and authority.** Personal hosts compose it beside the device
+routes. [Operator routes](../../../src-server/routes/computer-access.ts)
+require the operator in person; [agent routes](../../../src-server/routes/computer-agent.ts)
+re-derive a bound operator caller on every call and refuse restricted-network
+Sessions. The [host probe](../../../src-server/services/computer/computer-host.ts)
+blocks hosted runtimes, non-interactive sessions, Wayland, missing or unsafe
+drivers and old versions, and never executes the driver while the opt-in is
+off. One window has one owner; approval re-lists the window and refuses a
+process with several windows, and every Agent action re-checks that.
+
+**Lifecycle and failure.** A binding registers a
+[live-surface producer](../../../src-server/services/computer/computer-live-surface-producer.ts)
+on the shared registry; viewers and the Agent use separate driver session
+labels. Agent input claims the shared lease and checks it, the binding and
+its expiry after the last await before each send. Window loss, driver exit,
+expiry, revocation, disabling and registry disposal end the binding;
+nothing is persisted except the opt-in.
+
+**Evidence.** `computer-access-service.test.ts`, `computer-driver.test.ts`,
+`computer-access.routes.test.ts` and `ComputerAccessSection.test.tsx` use a
+scripted driver. They do not establish behavior against a real desktop; see
+the [operator guide](../../guides/computer-access.md).
 
 ## Personal Board authoring
 

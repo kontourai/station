@@ -490,7 +490,7 @@ on text in a face the stylesheets do not load. The screens are production
 owners in a fixture shell, so it covers those owners, not every page. Each run
 writes its tables to `.kontourai/type-audit/`.
 
-The text on a tone's soft fill (a callout's title and body) is `--st-on-soft`,
+The text on a tone's soft fill (a callout's title, body and link action) is `--st-on-soft`,
 the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fill
 darkens the page under its own text, so the plain text role fails there (Tokyo
 Night day measured 4.27:1 on the warning fill).

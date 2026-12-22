@@ -1,7 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
-import { agentRow } from './helpers/agents-journey';
+import { fileURLToPath } from 'node:url';
+import { expect, type Page } from '@playwright/test';
+import { build } from 'esbuild';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import { test } from './helpers/fixture-audit';
 
 /**
  * The four-rung text ramp — primary / secondary / tertiary / muted — and the
@@ -13,7 +14,7 @@ import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
  * gap produced: `.engine-chip__pill` shipped `--text-muted` on `--bg-tertiary`
  * at 10px and measured 4.38:1 dark / 4.33:1 light, under 1.4.3's 4.5:1 in both
  * themes (@kontourai/ui 1.17 later retinted the token: 4.51:1 / 4.77:1). It is the label that names the engine — "Claude Code", "Codex",
- * "Muse Code" — in agent lists, session tabs, hub cards and chat attribution,
+ * "Muse Code" — in session rows and chat attribution,
  * so it was simultaneously one of the most repeated strings in the product and
  * one of the least legible. Nothing failed, because nothing was looking.
  *
@@ -50,10 +51,45 @@ import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 
 const THEMES = ['light', 'dark'] as const;
 
-const AGENT_NAME = 'Contrast fixture agent';
+// The Agents list now displays a route description. Mount the actual chip
+// used in conversation attribution alongside Station's full style cascade.
+let script = '';
+let styles = '';
+test.beforeAll(async () => {
+  const bundle = await build({
+    stdin: {
+      resolveDir: fileURLToPath(new URL('..', import.meta.url)),
+      loader: 'tsx',
+      contents: `
+        import './src-ui/src/index.css';
+        import './src-ui/src/components/control-surfaces.css';
+        import './src-ui/src/components/chat-start/StartComposer.css';
+        import './src-ui/src/views/ScheduleView.css';
+        import { createRoot } from 'react-dom/client';
+        import { EngineChip } from './src-ui/src/components/badges/EngineChip';
+        createRoot(document.getElementById('root')).render(
+          <EngineChip engine={{ name: 'Station' }} />
+        );
+      `,
+    },
+    bundle: true,
+    jsx: 'automatic',
+    define: { 'process.env.NODE_ENV': '"production"' },
+    external: ['/fonts/*', '/favicon-*'],
+    loader: { '.woff2': 'empty', '.woff': 'empty' },
+    write: false,
+    outdir: 'text-ramp-harness',
+  });
+  for (const file of bundle.outputFiles) {
+    if (file.path.endsWith('.js')) script = file.text;
+    if (file.path.endsWith('.css')) styles = file.text;
+  }
+  expect(script).not.toBe('');
+  expect(styles).not.toBe('');
+});
 
 function engineLabel(page: Page) {
-  return agentRow(page, AGENT_NAME).getByText('Station', { exact: true });
+  return page.getByText('Station', { exact: true });
 }
 
 /**
@@ -70,56 +106,6 @@ const PANEL_BACKDROPS = [
   '--bg-tertiary',
   '--bg-modal',
 ];
-
-async function mockReady(page: import('@playwright/test').Page) {
-  await page.route('**/events', (route) => route.abort());
-  await page.route('**/config/app', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: {} }),
-    }),
-  );
-  await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    const body =
-      path === '/api/system/status'
-        ? {
-            ready: true,
-            acp: { connected: false, connections: [] },
-            clis: {},
-            prerequisites: [],
-            providers: {
-              configuredChatReady: true,
-              configured: [],
-              detected: { ollama: false, bedrock: false },
-            },
-            capabilities: { chat: { ready: true, source: 'fixture' } },
-          }
-        : [];
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: body }),
-    });
-  });
-  await page.route('**/api/agents', (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: [
-          {
-            slug: 'contrast-agent',
-            name: AGENT_NAME,
-            engineId: 'station',
-            source: 'custom',
-          },
-        ],
-      },
-    }),
-  );
-  await mockShellRecoveryStatus(page);
-}
 
 /**
  * Mount `className` inside a backdrop painted with `backdropToken`, beside an
@@ -156,11 +142,10 @@ async function mountProbe(
 
 test.describe('neutral text ramp contrast', () => {
   test.beforeEach(async ({ page }) => {
-    await mockReady(page);
-    await page.goto('/agents/new');
-    await expect(
-      page.getByRole('heading', { name: 'New agent', exact: true }),
-    ).toBeVisible();
+    await page.setContent('<!doctype html><div id="root"></div>');
+    await page.addStyleTag({ content: styles });
+    await page.addScriptTag({ content: script });
+    await expect(engineLabel(page)).toBeVisible();
     // Colour and background transitions mean a reading taken on the frame
     // after a theme flip reports the previous theme's surface. Same instrument
     // as status-token-contrast.spec.ts.
@@ -379,6 +364,70 @@ test.describe('neutral text ramp contrast', () => {
           expect(
             await contrastRatio(probe),
             `${token} on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text)`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+
+  /**
+   * A field with no placeholder rule paints the browser's fixed grey, which
+   * ignores the theme. The shared `::placeholder` rule covers those fields.
+   * Opacity is asserted because the contrast helper reads colour only.
+   */
+  for (const field of [
+    {
+      name: 'Station switcher',
+      wrapper: '',
+      input: 'station-switcher__filter',
+    },
+    {
+      name: 'Project picker',
+      wrapper: '',
+      input: 'new-chat-modal__search start-menu__search',
+    },
+    { name: 'Schedule form', wrapper: 'schedule__field', input: '' },
+    { name: 'Unstyled field', wrapper: '', input: '' },
+  ]) {
+    test(`${field.name} placeholder is legible on every panel surface, both themes`, async ({
+      page,
+    }) => {
+      for (const theme of THEMES) {
+        await page.evaluate((value) => {
+          document.documentElement.setAttribute('data-theme', value);
+        }, theme);
+        for (const backdrop of PANEL_BACKDROPS) {
+          await page.evaluate(
+            ({ field, backdrop }) => {
+              document.getElementById('ramp-probe-host')?.remove();
+              const host = document.createElement('div');
+              host.id = 'ramp-probe-host';
+              host.style.cssText = `position:fixed;top:0;left:0;z-index:2147483647;padding:24px;background:var(${backdrop})`;
+              const wrapper = document.createElement('div');
+              wrapper.className = field.wrapper;
+              const input = document.createElement('input');
+              input.className = field.input;
+              input.placeholder = 'Filter';
+              input.setAttribute('data-testid', 'ramp-probe');
+              // Unstyled fields get the surface, not the browser's own fill.
+              if (!field.input && !field.wrapper)
+                input.style.background = 'transparent';
+              wrapper.appendChild(input);
+              host.appendChild(wrapper);
+              document.body.appendChild(host);
+            },
+            { field, backdrop },
+          );
+          const probe = page.getByTestId('ramp-probe');
+          expect(
+            await probe.evaluate(
+              (el) => getComputedStyle(el, '::placeholder').opacity,
+            ),
+            `${field.name} placeholder is not faded`,
+          ).toBe('1');
+          expect(
+            await contrastRatio(probe, { pseudo: '::placeholder' }),
+            `${field.name} placeholder on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text)`,
           ).toBeGreaterThanOrEqual(4.5);
         }
       }

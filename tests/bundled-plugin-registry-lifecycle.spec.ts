@@ -7,6 +7,7 @@ import {
   test,
 } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import { openProjectPane } from './helpers/project-pane';
 
 const API = resolveE2EApiBase();
 // Registry display name of the bundled `minimal-layout` package (#265: the
@@ -34,25 +35,11 @@ async function openBundledPluginInDiscover(
   return card;
 }
 
-/**
- * The Pane-era project journey, mirroring minimal-workspace-example.spec.ts:
- * the "+ Add pane" picker offers the installed contribution and opens its
- * Project-bound occurrence. Returns the committed pane URL so the caller can
- * revisit the same occurrence after the plugin is removed.
- */
 async function openMinimalWorkspacePane(
   page: import('@playwright/test').Page,
   slug: string,
 ): Promise<string> {
-  await page.goto(`/projects/${slug}`);
-  await page.getByText('Open workspace', { exact: true }).click();
-  await page.getByRole('button', { name: '+ Add pane', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Add workspace pane' })
-    .getByRole('listitem')
-    .filter({ has: page.getByText(PLUGIN_NAME, { exact: true }) })
-    .getByRole('button', { name: `Open ${PLUGIN_NAME}`, exact: true })
-    .click();
+  await openProjectPane(page, slug, PLUGIN_NAME);
   await expect(
     page.getByRole('heading', { name: PLUGIN_NAME, exact: true }),
   ).toBeVisible();
@@ -171,6 +158,11 @@ test.describe('Bundled plugin registry lifecycle', () => {
       expect(project.ok()).toBe(true);
 
       const paneUrl = await openMinimalWorkspacePane(page, slug);
+      await page.reload();
+      await expect(page).toHaveURL(paneUrl);
+      await expect(page.getByText('Minimal plugin starter')).toBeVisible({
+        timeout: PANE_READY_TIMEOUT_MS,
+      });
 
       await page.setViewportSize({ width: 390, height: 844 });
       await assertNoHorizontalOverflow(page);
@@ -209,15 +201,25 @@ test.describe('Bundled plugin registry lifecycle', () => {
       expect(removed.ok()).toBe(true);
       await expect(page.getByText(`Removed ${PLUGIN_NAME}`)).toBeVisible();
 
-      // The occurrence the plugin backed is withdrawn, not left rendering a
-      // stale component: the same pane route now reports the host's reason.
+      const expectWithdrawnPane = async () => {
+        await expect(page).toHaveURL(paneUrl);
+        await expect(
+          page.getByText('Workspace pane not found', { exact: true }),
+        ).toBeVisible();
+        await expect(page.getByText('Minimal plugin starter')).toHaveCount(0);
+        await expect(
+          page.getByRole('button', { name: 'Open Chat Dock', exact: true }),
+        ).toHaveCount(0);
+      };
       await page.goto(paneUrl);
+      await expectWithdrawnPane();
+      await page.reload();
+      await expectWithdrawnPane();
+      await page.getByRole('button', { name: 'Back to Project' }).click();
+      await expect(page).toHaveURL(new URL(`/projects/${slug}`, paneUrl).href);
       await expect(
-        page.getByText('Workspace pane not found', { exact: true }),
+        page.getByRole('tab', { name: 'Files', exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByRole('button', { name: 'Open Chat Dock', exact: true }),
-      ).toHaveCount(0);
 
       const reinstallCard = await openBundledPluginInDiscover(page);
       await reinstallCard

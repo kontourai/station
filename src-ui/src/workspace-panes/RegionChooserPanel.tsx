@@ -31,7 +31,7 @@ import { useDockProject } from './useDockProject';
  * (`useProject` is disabled on the empty slug), so the common case opens
  * with its rows immediately.
  */
-export function RegionChooserPanel({
+export default function RegionChooserPanel({
   regionId,
   anchor,
   onClose,

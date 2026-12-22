@@ -85,6 +85,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'checkoutStaleAfterDays',
   // #4266: the model that names a chat after its first reply.
   'titleModel',
+  'promptSuggestions',
   // #3994: terminal history retention, beside the terminal shell.
   'terminalHistoryEnabled',
   'terminalHistoryDirectory',
@@ -132,6 +133,22 @@ test('#2182: a key renders under the section its deep link names', () => {
   expect(disagreements).toEqual([]);
 });
 
+test('Chat offers next prompts as an off-by-default Station setting', () => {
+  const onChange = vi.fn();
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="chat"
+      config={{}}
+      onChange={onChange}
+    />,
+  );
+  const toggle = screen.getByRole('switch', { name: 'Suggest next prompt' });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(toggle);
+  expect(onChange).toHaveBeenCalledWith({ promptSuggestions: true });
+});
+
 test('the configured runtime explains an inactive step limit without dropping its saved value', () => {
   const props = {
     containerScope: 'station' as const,
@@ -172,6 +189,80 @@ test('the configured runtime explains an inactive step limit without dropping it
   expect(
     (screen.getByLabelText('Default max turns') as HTMLInputElement).value,
   ).toBe('17');
+});
+
+test('usage sharing stays neutral until status arrives and never saves on load', () => {
+  const props = {
+    containerScope: 'station',
+    section: 'telemetry',
+    config: {},
+    onChange: vi.fn(),
+  } as const;
+  const view = render(<StationConfigSection {...props} />);
+  const selected = () => screen.queryByRole('radio', { checked: true });
+  const sharing = () =>
+    screen.getByRole('region', { name: 'Usage sharing choices' });
+  expect(selected()).toBeNull();
+  expect(sharing().getAttribute('aria-busy')).toBe('true');
+  expect(screen.queryByText(/Custom choices are set/)).toBeNull();
+  expect(
+    screen.getByRole('radio', { name: "Don't share" }).matches(':disabled'),
+  ).toBe(true);
+
+  const retry = vi.fn();
+  const retryChoices = vi.fn();
+  const failed = {
+    ...props,
+    telemetryChoiceAuthority: 'error',
+    onTelemetryChoiceRetry: retryChoices,
+    telemetryStatusError: { retry, retrying: false },
+  } as const;
+  view.rerender(<StationConfigSection {...failed} />);
+  expect(selected()).toBeNull();
+  expect(screen.queryByText(/Custom choices are set/)).toBeNull();
+  expect(
+    screen.getByRole('radio', { name: "Don't share" }).matches(':enabled'),
+  ).toBe(true);
+  const retryStatus = () =>
+    screen.getByRole('button', { name: 'Retry sharing status' });
+  fireEvent.click(retryStatus());
+  expect(retry).toHaveBeenCalledTimes(1);
+  expect(retryChoices).not.toHaveBeenCalled();
+  view.rerender(
+    <StationConfigSection
+      {...failed}
+      telemetryStatusError={{ retry, retrying: true }}
+    />,
+  );
+  expect(retryStatus().matches(':disabled')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Retry loading' }));
+  expect(retryChoices).toHaveBeenCalledTimes(1);
+  expect(retry).toHaveBeenCalledTimes(1);
+
+  view.rerender(
+    <StationConfigSection
+      {...props}
+      telemetryPublishers={{ operator: { tier: 'lite', reason: 'default' } }}
+    />,
+  );
+  expect(selected()).toBeNull();
+  expect(screen.queryByText(/Custom choices are set/)).toBeNull();
+
+  for (const [tier, label] of [
+    ['off', "Don't share"],
+    ['lite', 'Anonymous usage counts'],
+  ] as const) {
+    const status = { tier, reason: 'environment' } as const;
+    view.rerender(
+      <StationConfigSection
+        {...props}
+        telemetryPublishers={{ kontour: status, operator: status }}
+      />,
+    );
+    expect(sharing().getAttribute('aria-busy')).toBe('false');
+    expect(selected()).toBe(screen.getByRole('radio', { name: label }));
+  }
+  expect(props.onChange).not.toHaveBeenCalled();
 });
 
 test('per-publisher telemetry controls round-trip the saved choice and retain Off under DNT', () => {
