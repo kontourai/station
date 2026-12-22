@@ -2280,6 +2280,8 @@ device gets the floating toolbar.
   floating toolbar, the iOS edit menu), added by the media-intake plugin
   ([native capabilities](native-capabilities.md)). The page reports whether
   the settled selection is citable and listens for the tap; nothing is drawn.
+  Settled means unchanged for 350 ms, even with a finger still down: iOS
+  sends no `touchend` after a selection-handle drag.
 - **Phone browser.** A page cannot add to the OS menu, so a **Cite selection**
   [pill](../../src-ui/src/components/chat/CitationPill.tsx) appears above the
   composer once the selection handles stop moving. A press keeps the selection
@@ -2291,8 +2293,8 @@ and [ToolCallDisplay](../../src-ui/src/components/chat/ToolCallDisplay.tsx).
 [Selection capture](../../src-ui/src/components/chat/citation-selection.ts)
 reads a region's visible text, skipping controls, hidden content and nested
 regions, so a selection that brushes a code block's copy button still cites
-the highlighted words. A selection across two messages is refused. A
-citation keeps a text-quote selector: the words, 32 characters of
+the highlighted words, and keeps a table's cells apart as separate words. A
+selection across two messages is refused. A citation keeps a text-quote selector: the words, 32 characters of
 whitespace-collapsed context on each side, and an offset hint
 ([citations](../../src-ui/src/utils/citations.ts)). Finding it again tries
 the offset, then the single occurrence whose context matches, then the only
@@ -2312,7 +2314,9 @@ handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. Citing focuses the composer with the caret after the
-marker, so the person types on; on a phone that raises the keyboard. With a
+marker, so the person types on; in a phone browser and the Android app that
+raises the keyboard, while the iOS app's keyboard waits for a tap on the
+composer ([native capabilities](native-capabilities.md)). With a
 mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 
