@@ -373,3 +373,102 @@ export function longHistoryReplayTape(): SessionTape {
     history(10),
   );
 }
+
+/** Splits `text` into the few-word deltas an engine streams it in. */
+function chunks(text: string, size = 6): string[] {
+  const words = text.split(' ');
+  const out: string[] = [];
+  for (let index = 0; index < words.length; index += size)
+    out.push(
+      words.slice(index, index + size).join(' ') +
+        (index + size < words.length ? ' ' : ''),
+    );
+  return out;
+}
+
+const LIVE_WORK_ANSWER =
+  'The adapter passes each tool’s raw name through unchanged, and the chat labels it when it draws the row. ' +
+  'So there is nothing to change on the server: the wording lives in the shared phrase table, which every engine already uses.';
+
+/**
+ * One Claude-shaped turn as it streams: reasoning steps arriving a few words
+ * at a time, tool calls between them, then the answer and completion. With
+ * `tools: false` the turn only thinks and answers.
+ */
+export function liveWorkReplayTape({ tools = true } = {}): SessionTape {
+  const frames: ReplayFrame[] = [start()];
+  let atMs = 0;
+  const at = () => (atMs += 400);
+  const think = (itemId: string, content: string) => {
+    for (const delta of chunks(content))
+      frames.push(
+        runtime(event('content.reasoning-delta', { itemId, delta }), at()),
+      );
+  };
+  const call = (
+    id: string,
+    toolName: string,
+    args: Record<string, unknown>,
+    output: string,
+  ) => {
+    frames.push(
+      runtime(
+        event('tool.started', {
+          itemId: id,
+          toolCallId: id,
+          toolName,
+          arguments: args,
+        }),
+        at(),
+      ),
+      runtime(
+        event('tool.completed', {
+          itemId: id,
+          toolCallId: id,
+          toolName,
+          status: 'success',
+          output,
+        }),
+        at(),
+      ),
+    );
+  };
+  think(
+    'thinking-1',
+    'I need to find where the adapter maps tool names before I change anything. ' +
+      'The likely spot is the events module, which turns SDK messages into canonical events. ' +
+      'I will search for the mapping first, then read the file around it to see how names reach the transcript.',
+  );
+  if (tools) {
+    call(
+      'call-search',
+      'Bash',
+      { command: 'rg -n toolName src-server/providers/adapters' },
+      'claude-adapter-events.ts:212: toolName: block.name,',
+    );
+    think(
+      'thinking-2',
+      'The mapping lives in the events module. I will read the part that handles tool use blocks to confirm which name it passes on.',
+    );
+    call(
+      'call-read',
+      'Read',
+      { file_path: 'src-server/providers/adapters/claude-adapter-events.ts' },
+      'export function projectToolUse(block) { … }',
+    );
+    call(
+      'call-grep',
+      'Grep',
+      { pattern: 'engineToolPhrase', path: 'src-ui/src' },
+      'tool-call-labels.ts:41',
+    );
+    think(
+      'thinking-3',
+      'That confirms it: the adapter passes the raw name and the chat labels it later. Nothing needs to change on the server side.',
+    );
+  }
+  for (const delta of chunks(LIVE_WORK_ANSWER, 8))
+    frames.push(text(delta, at()));
+  frames.push(completed(LIVE_WORK_ANSWER, at()));
+  return tape(frames);
+}
