@@ -26,6 +26,7 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import {
   accountSharingConsentReviewMode,
   prepareAccountSharingConsentReview,
+  type ReviewNotDecided,
 } from '../../platform/native/accountSharingConsent';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { settingsRow } from './settings-catalog';
@@ -97,6 +98,20 @@ function isCommitting(view?: AccountSharingSettingView) {
     !!view?.pending?.ready &&
     sameChoice(view.pending.choice, activeChoice(view))
   );
+}
+
+function reviewNotDecidedMessage(
+  refusal: ReviewNotDecided,
+  apiBase: string,
+  reviewUrl: string,
+) {
+  if (refusal.code !== 'requester_session_missing') return refusal.message;
+  // The app holds a review session only for the host it is connected to.
+  const review = new URL(reviewUrl);
+  return review.hostname !== new URL(apiBase).hostname &&
+    !isLoopbackOrigin(review.origin)
+    ? `Connect to this Station at ${review.hostname}, then review the change again.`
+    : 'This review is no longer available. Review the change again.';
 }
 
 function SharingControls({
@@ -322,7 +337,19 @@ function SharingControls({
         confirmation.id,
         confirmation.reviewUrl,
       );
-      if (status !== undefined) {
+      if (typeof status === 'object') {
+        setConfirmation(undefined);
+        setRestarting(undefined);
+        setDraft(confirmation.choice);
+        setError(
+          reviewNotDecidedMessage(
+            status,
+            authority.apiBase,
+            confirmation.reviewUrl,
+          ),
+        );
+        await client.invalidateQueries({ queryKey: key });
+      } else if (status !== undefined) {
         setConfirmation(undefined);
         if (status === 'approved') {
           setRestarting({

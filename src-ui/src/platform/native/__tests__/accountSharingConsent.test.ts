@@ -9,10 +9,12 @@ const host = vi.hoisted(() => ({
   native: false,
   adapter: {
     getCapabilityReport: vi.fn(async () => undefined),
-    reviewConsentNatively: vi.fn(async (_id: string, _authority: string) => ({
-      status: 'ok',
-      value: { status: 'approved' },
-    })),
+    reviewConsentNatively: vi.fn(
+      async (_id: string, _authority: string): Promise<unknown> => ({
+        status: 'ok',
+        value: { status: 'approved' },
+      }),
+    ),
   },
 }));
 vi.mock('../index', () => ({
@@ -77,4 +79,38 @@ test('native sharing uses the shared host adapter and requester-session authorit
     'requester-session',
   );
   expect(open).not.toHaveBeenCalled();
+});
+
+test.each([
+  [
+    { status: 'error', code: 'requester_session_missing', message: 'gone' },
+    { code: 'requester_session_missing', message: 'gone' },
+  ],
+  [{ status: 'unsupported', reason: 'no broker' }, { message: 'no broker' }],
+])(
+  'returns a refusal that preceded any decision: %o',
+  async (result, refusal) => {
+    host.native = true;
+    host.adapter.reviewConsentNatively.mockResolvedValueOnce(result);
+    await expect(
+      prepareAccountSharingConsentReview()?.show(
+        'txn',
+        'http://a.test/consent/txn',
+      ),
+    ).resolves.toEqual(refusal);
+  },
+);
+
+test.each([
+  { status: 'error', code: 'consent_decision_uncertain', message: 'timed out' },
+  { status: 'error', message: 'timed out' },
+])('rejects when a decision may have been sent: %o', async (result) => {
+  host.native = true;
+  host.adapter.reviewConsentNatively.mockResolvedValueOnce(result);
+  await expect(
+    prepareAccountSharingConsentReview()?.show(
+      'txn',
+      'http://a.test/consent/txn',
+    ),
+  ).rejects.toThrow('timed out');
 });

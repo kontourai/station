@@ -5766,6 +5766,28 @@ fn consent_broker_error(body: &str, fallback: &str) -> NativeCommandError {
     NativeCommandError::new("consent_broker_refused", detail)
 }
 
+/// The one consent failure after which the approval may still have committed.
+/// Every other code from this command means nothing was decided.
+fn consent_decision_uncertain(detail: impl Into<String>) -> NativeCommandError {
+    NativeCommandError::new("consent_decision_uncertain", detail)
+}
+
+/// Only Station's own refusal settles a sent decision. A gateway error while
+/// Station restarts says nothing about whether the approval was committed.
+fn consent_decision_error(status: u16, body: &str) -> NativeCommandError {
+    let refused = (400..500).contains(&status)
+        && serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| {
+            value.get("success") == Some(&serde_json::Value::Bool(false))
+                && value.get("error").is_some_and(|error| error.is_string())
+        });
+    let error = consent_broker_error(body, "the approval could not be decided");
+    if refused {
+        error
+    } else {
+        consent_decision_uncertain(error.message)
+    }
+}
+
 fn consent_broker_post(
     agent: &ureq::Agent,
     url: &str,
@@ -5981,15 +6003,13 @@ fn station_native_consent_review_blocking(
                 .map_err(|_| "invalid consent decision".to_string())?,
         ),
         requester.as_ref().map(|entry| entry.secret.as_str()),
-    )?;
+    )
+    .map_err(|error| consent_decision_uncertain(error.message))?;
     if status != 200 {
-        return Err(consent_broker_error(
-            &body,
-            "the approval could not be decided",
-        ));
+        return Err(consent_decision_error(status, &body));
     }
     let decided = serde_json::from_str::<ConsentNativeDecideEnvelope>(&body)
-        .map_err(|_| "unexpected consent decision response".to_string())?
+        .map_err(|_| consent_decision_uncertain("unexpected consent decision response"))?
         .request;
     Ok(NativeConsentOutcome {
         status: decided.status,
@@ -6014,7 +6034,7 @@ async fn station_native_consent_review(
     })
     .await
     .map_err(|error| {
-        NativeCommandError::from(format!("native consent review task failed: {error}"))
+        consent_decision_uncertain(format!("native consent review task failed: {error}"))
     })?
 }
 
@@ -20349,6 +20369,27 @@ mod tests {
     /// concurrently against it — the harness runs tests on threads, and the
     /// first version of this pair raced itself into a false red.
     static CONSENT_LEASE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn only_a_station_refusal_settles_a_sent_consent_decision() {
+        let refusal = r#"{"success":false,"error":"The subject changed."}"#;
+        let settled = consent_decision_error(409, refusal);
+        assert_eq!(settled.code, "consent_broker_refused");
+        assert_eq!(settled.message, "The subject changed.");
+        for (status, body) in [
+            (502, refusal),
+            (502, "<html>Bad Gateway</html>"),
+            (404, "not found"),
+            (409, r#"{"error":"from something else"}"#),
+            (204, ""),
+        ] {
+            assert_eq!(
+                consent_decision_error(status, body).code,
+                "consent_decision_uncertain",
+                "{status} {body}"
+            );
+        }
+    }
 
     #[test]
     fn one_native_consent_dialog_at_a_time() {

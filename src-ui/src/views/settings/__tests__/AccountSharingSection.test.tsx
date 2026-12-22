@@ -24,7 +24,11 @@ const host = vi.hoisted(() => ({
   authorityKey: 'operator-one',
 }));
 const review = vi.hoisted(() => ({
-  show: vi.fn<(...args: string[]) => Promise<string | undefined>>(),
+  show: vi.fn<
+    (
+      ...args: string[]
+    ) => Promise<string | { code?: string; message: string } | undefined>
+  >(),
   close: vi.fn(),
   mode: vi.fn<() => 'native' | 'browser'>(() => 'browser'),
 }));
@@ -472,17 +476,68 @@ async function beginNativeReview() {
   await act(() => vi.advanceTimersByTimeAsync(1));
 }
 
-function confirmationReply(expiresAt = Date.now() + 300_000) {
+function confirmationReply(
+  expiresAt = Date.now() + 300_000,
+  origin = 'http://localhost:3144',
+) {
   return reply({
     changed: true,
     confirmation: {
       id: '12345678-1234-4123-8123-123456789abc',
-      reviewUrl:
-        'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
+      reviewUrl: `${origin}/consent/12345678-1234-4123-8123-123456789abc`,
       expiresAt,
     },
   });
 }
+
+test.each([
+  [
+    'another open approval',
+    {
+      code: 'consent_review_in_progress',
+      message: 'Finish the other approval.',
+    },
+    undefined,
+    'Finish the other approval.',
+  ],
+  [
+    'an approval origin on another host',
+    { code: 'requester_session_missing', message: 'host copy' },
+    'https://approvals.example.test:8443',
+    'Connect to this Station at approvals.example.test, then review the change again.',
+  ],
+  [
+    'a session this app no longer holds',
+    { code: 'requester_session_missing', message: 'host copy' },
+    undefined,
+    'This review is no longer available. Review the change again.',
+  ],
+])(
+  'says at once why a native review could not start: %s',
+  async (_label, refusal, origin, message) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockResolvedValue(refusal);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PUT'
+          ? confirmationReply(undefined, origin)
+          : reply(off),
+      ),
+    );
+    mount();
+    await beginNativeReview();
+    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Review change' }),
+    ).toHaveProperty('disabled', false);
+  },
+);
 
 test('reconciles a lost native decision reply with late success without resubmission', async () => {
   vi.useFakeTimers();

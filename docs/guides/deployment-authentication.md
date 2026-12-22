@@ -152,6 +152,9 @@ force, so turning the preview off never signs invited people out.
   During this check, Settings shows **Saving**. If the change remains pending,
   select **Check again** to recheck persistence without writing the choice
   again or requesting another restart.
+  If the app cannot open the review, or Station refuses it, Settings says why
+  and keeps the draft. An app connected at a different hostname from the
+  configured approval origin is told which address to use.
   A lost review or apply reply is treated as uncertain: Settings checks the
   server for up to 60 seconds before restoring an unconfirmed draft. A retry
   first rechecks active and pending state to avoid submitting a late-applied

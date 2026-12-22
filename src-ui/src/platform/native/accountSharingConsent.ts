@@ -1,7 +1,17 @@
 import { hasTauriRuntime, nativePlatformPromise } from './index';
 
+/** The host refused before any decision could take effect. */
+export interface ReviewNotDecided {
+  code?: string;
+  message: string;
+}
+
 interface RequesterReviewSurface {
-  show(requestId: string, reviewUrl: string): Promise<string | undefined>;
+  /** Rejects only when a decision may have been sent without a clear answer. */
+  show(
+    requestId: string,
+    reviewUrl: string,
+  ): Promise<string | ReviewNotDecided | undefined>;
   close(): void;
 }
 
@@ -20,11 +30,12 @@ export function prepareAccountSharingConsentReview(): RequesterReviewSurface | n
           requestId,
           'requester-session',
         );
-        if (result.status !== 'ok')
-          throw new Error(
-            result.status === 'error' ? result.message : result.reason,
-          );
-        return result.value.status;
+        if (result.status === 'ok') return result.value.status;
+        if (result.status === 'unsupported') return { message: result.reason };
+        // An uncoded failure is not proof that nothing was decided.
+        if (!result.code || result.code === 'consent_decision_uncertain')
+          throw new Error(result.message);
+        return { code: result.code, message: result.message };
       },
       close() {},
     };
