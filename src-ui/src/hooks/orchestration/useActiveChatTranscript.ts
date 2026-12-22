@@ -1377,12 +1377,28 @@ export function useActiveChatTranscript(
     enabled &&
     !replay &&
     (serverWindow.catchingUp || liveGap || failedTailWithheld);
-  // A snapshot can leave the open turn unnamed; its newest live event names it.
-  const supersededTurnId = session.openTurnShellSuperseded
-    ? (session.conversationActivity?.openTurn?.turnId ??
-      session.openTurnId ??
-      stitchedEvents.at(-1)?.event.turnId)
-    : undefined;
+  // The live row is hidden for a turn these rows already show. After a
+  // catch-up that could not find the turn's start, they still hold what
+  // streamed since, and so does the live row. Without that start the row
+  // names no turn, so it is known by being the last one and unfinished.
+  const lastAnswer =
+    session.openTurnShellSuperseded &&
+    session.orchestrationTurnOpen &&
+    !rowsWithheld
+      ? [...messages]
+          .reverse()
+          .find(
+            (message) =>
+              message.role === 'assistant' &&
+              message.sessionId === projectedOpenThread,
+          )
+      : undefined;
+  const supersededTurnShown =
+    lastAnswer !== undefined &&
+    lastAnswer.turnEnded === undefined &&
+    (lastAnswer.turnId === undefined ||
+      lastAnswer.turnId ===
+        (session.conversationActivity?.openTurn?.turnId ?? session.openTurnId));
 
   return {
     ...window,
@@ -1397,21 +1413,7 @@ export function useActiveChatTranscript(
     catchingUp: !replay && (serverWindow.catchingUp || liveGap),
     /** `error` is still being re-read; not yet a failure to report. */
     recovering,
-    // The live row is hidden for a turn these rows already show. After a
-    // catch-up that could not find the turn's start, they still hold what
-    // streamed since, and so does the live row.
-    openTurnProjected:
-      openTurnProjected ||
-      (!rowsWithheld &&
-        Boolean(session.openTurnShellSuperseded) &&
-        Boolean(session.orchestrationTurnOpen) &&
-        messages.some(
-          (message) =>
-            message.role === 'assistant' &&
-            message.turnId !== undefined &&
-            message.turnEnded === undefined &&
-            message.turnId === supersededTurnId,
-        )),
+    openTurnProjected: openTurnProjected || supersededTurnShown,
     messages: rowsWithheld
       ? EMPTY_MESSAGES
       : enabled
