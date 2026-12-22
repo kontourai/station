@@ -152,7 +152,11 @@
 
     "src-ui/src/views/task-workspace/TaskOverview.css",
 
-    "src-ui/src/views/task-workspace/TaskRelationships.test.tsx"
+    "src-ui/src/views/task-workspace/TaskRelationships.test.tsx",
+
+    "src-ui/src/views/project-page/ProjectTasksSection.css",
+
+    "src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx"
   ],
 
   "checks": [
