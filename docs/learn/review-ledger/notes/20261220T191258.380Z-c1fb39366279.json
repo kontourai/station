@@ -1,0 +1,9 @@
+{
+  "revision": "ac30701399e97ae3ac8a35cc93bfe256d3d231b3",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the Settings section through publisher status and choice authority to the existing draft and Save handlers. The combined group does not imply anonymous sharing before status arrives. An unknown publisher does not imply mixed choices. The new section regression covers loading, unavailable status, partial data, both confirmed levels and absence of edits on read. Home, Do Not Track, managed policy and publishing behavior remain separate.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/settings/TelemetryTierSettings.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"The usage reference explains the initial read and the existing explicit Save. Reviewed the installation analytics design and its linked preview section. The separate opt-in, identifier handling and reporting boundaries remain accurate.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

@@ -11456,20 +11456,25 @@ export class EventStore extends SessionListingReader {
   }
 
   private projectionHighWaters(threadIds: readonly string[]) {
-    // One min/max-optimised index seek per thread; a `GROUP BY` over the
-    // same index walks every row of each thread.
+    // One min/max-optimised index seek per thread, as a correlated subquery
+    // in one statement (#4992). A `GROUP BY` over the same index walks every
+    // row of each thread; a `get` per thread paid a statement round trip each.
     const statement = this.cachedStatement(
-      `SELECT MAX(global_sequence) AS highWater
-         FROM orchestration_events WHERE thread_id = ?`,
+      `SELECT value AS threadId,
+              (SELECT MAX(global_sequence) FROM orchestration_events
+                WHERE thread_id = value) AS highWater
+         FROM json_each(?)`,
     );
     const marks = new Map<string, number>();
-    for (const threadId of threadIds) {
-      const row = statement.get(threadId) as
-        | { highWater: number | null }
-        | undefined;
-      if (typeof row?.highWater === 'number')
-        marks.set(threadId, row.highWater);
-      else this.sessionProjectionCache.delete(threadId);
+    const rows = statement.all(JSON.stringify(threadIds)) as Array<{
+      threadId: unknown;
+      highWater: number | null;
+    }>;
+    for (const row of rows) {
+      if (typeof row.threadId !== 'string') continue;
+      if (typeof row.highWater === 'number')
+        marks.set(row.threadId, row.highWater);
+      else this.sessionProjectionCache.delete(row.threadId);
     }
     return marks;
   }

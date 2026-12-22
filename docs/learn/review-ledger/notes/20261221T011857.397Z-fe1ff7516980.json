@@ -1,0 +1,11 @@
+{
+  "revision": "10b8724d58242efed270c8bbf096d25a6dac798d",
+
+  "notes": [
+    {"path":"docs/learn/README.md","note":"Only change: ComputerAccessService added to the Navigation and work surfaces group beside MobileDeviceHost and BrowserSessionService. Citing pages describe atlas building, membership and the reader generically; no group listing they quote changed.","inputs":["docs/learn/atlas.json"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only change: ComputerAccessService added to the Navigation and work surfaces group beside MobileDeviceHost and BrowserSessionService. Citing pages describe atlas building, membership and the reader generically; no group listing they quote changed.","inputs":["docs/learn/atlas.json"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Only change: ComputerAccessService added to the Navigation and work surfaces group beside MobileDeviceHost and BrowserSessionService. Citing pages describe atlas building, membership and the reader generically; no group listing they quote changed.","inputs":["docs/learn/atlas.json"]}
+  ]
+}

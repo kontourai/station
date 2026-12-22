@@ -1,0 +1,23 @@
+{
+  "revision": "3540849480df5708c1fc9e1761a2ac5f1272712d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the extra authenticated identity request in each busy round, the expected boot, instance and revision, the three measured phases, and the refusal when --busy is absent. Only opted-in runs set the synthetic boot id.","inputs":["docs/guides/testing.md","scripts/__tests__/server-scenario.test.ts","scripts/bench/server-scenario-sustained.mjs","scripts/bench/server-scenario.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the testing references for the optional identity measurement. The manual server scenario adds one authenticated request per round on request. Test routing, default workload, qualification criteria and fixture deadlines are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
