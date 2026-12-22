@@ -720,7 +720,6 @@ removed, or kept for a stated reason
 | `open-factory-benchmark-runs` | Open Factory benchmark runs | With **Open Factory benchmarks** on, adds **Run on models** to a done Task's **Benchmark case** for the Station operator in person: map each configuration of a case pinned to the Task's own starting commit to a local engine and model, review the plan, then compare the runs side by side and record your own verdict on each. | Off by default. Personal Stations only. Each arm is a new chat in a new worktree at the starting commit, with the task prompt only; it may use provider credits and Station has no estimate before it runs. Arms share the repository's Git history, and engines may read their own settings on this computer. Station runs no suite commands or graders. |
 | `citations` | Citations | Select text in any chat message, tool output or visual reply and choose **Cite** (in the phone apps, from the selection menu; in a phone browser, **Cite selection** above the composer). Tap a quote chip to add a comment for the agent or go to its source. | With it off, only finished answers can be cited, from the floating **Cite** button, without comments. Quotes already in a draft or a sent message keep working. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu and **Setup recommendations** to a new Project. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
-| `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
 | `engine-launch-settings` | Engine program and environment | Adds **Program** under Advanced on a Claude Code, Codex, Muse Code or GitHub Copilot SDK page, and write-only **Environment** variables under **Runs through** on a Claude Code or Codex page ([details](#engine-program-and-environment)). | Choosing a program is the preview's: with it off, the controls are hidden and a change to an engine's program is refused from the CLI and API as well, and a program already saved stays in force. Environment variables keep their own rules either way. Changing a program or a code-affecting variable always needs permission to run commands, with the preview on or off. A program that cannot run blocks the engine instead of falling back. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
@@ -996,51 +995,6 @@ changed since, and a run cut off by a Station restart reads interrupted. Each
 arm's worktree is kept with its chat. If Station cannot confirm a stop, check the
 chat for ongoing work before starting another run. See the
 [run reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-runs).
-
-**Prompt links** (`prompt-links`): a prompt link is an address on your Station
-that opens a new chat draft with the request already written. Use one to keep
-a request in a note, a ticket or a pull request comment, or to hand it to
-someone who uses the same Station. A link only fills the draft: you read it
-and press **Start**.
-
-To make one, write the request on Home or in New Chat, then choose **⋯ → Copy
-link to this draft**. The link carries the text and the draft’s Project. The
-Agent, the Model choice and attached files stay with your draft, so whoever
-opens the link starts on their own choices. You can also write a link by hand,
-URL-encoding each value:
-
-```text
-https://<your Station>/#prompt=Fix%20the%20failing%20build
-https://<your Station>/#prompt=Review%20the%20diff&project=<project>
-```
-
-| Key | Meaning |
-| --- | --- |
-| `prompt` | The draft text, up to 8,000 characters. Longer text is refused, not shortened. |
-| `project` | A Project on this Station: the name in its address, after `/projects/`. |
-
-The link’s contents come after the `#`, which a browser keeps to itself: the
-text is not sent to the Station when the page loads, so it does not appear in
-request logs. It is still in the link wherever you paste it.
-
-When a link opens:
-
-- Characters that hide or reorder text are removed: direction overrides,
-  zero-width spaces, tag and control characters, and joiners that join nothing.
-  More than two blank lines in a row become two, and a very long run of spaces
-  becomes one. Station says when it changed the text. Read the whole draft
-  before you start it: a link can come from anyone.
-- A draft of more than two lines comes with a notice of how many lines it has,
-  because the draft box shows only the first ones until you scroll. When text
-  was also removed, the one notice says both.
-- A Project this Station can’t find is left out, and Station says so.
-- A draft you already have open is kept. Clear it and open the link again to
-  use the link’s text.
-- The link leaves the address as soon as the page reads it, so reloading or
-  going Back doesn’t fill a draft again.
-
-A link works for a browser that is signed in to the Station it names. The
-desktop and phone apps don’t open prompt links.
 
 <a id="engine-program-and-environment"></a>
 

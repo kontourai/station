@@ -259,7 +259,11 @@ describe('feature preview routes', () => {
   test('older clients still find previews retired on 2026-12-21 on, and cannot change them', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
-    const retired = ['navigation-history', 'send-and-start-another'];
+    const retired = [
+      'navigation-history',
+      'send-and-start-another',
+      'prompt-links',
+    ];
     const read = async () => {
       const response = await app.request('/');
       expect(response.status).toBe(200);

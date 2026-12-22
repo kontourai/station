@@ -1,10 +1,9 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
 import { toastStore } from '../contexts/ToastContext';
 import { type NewChatIntent, openNewChatDraft } from '../lib/newChatIntent';
-import { PROJECT_LIST_WAIT_MS, PROMPT_LINKS_PREVIEW } from '../lib/promptLink';
+import { PROJECT_LIST_WAIT_MS } from '../lib/promptLink';
 import { showChatPageOrDock } from './chat-placement';
 import type { HeldPromptLink } from './PromptLinkHost';
 
@@ -18,9 +17,8 @@ const COLD_LOAD_FRAMES = 600;
 const VISIBLE_DRAFT_LINES = 2;
 
 /**
- * Opens the draft one held link carries, once the previews have been read, the
- * Project list can say whether it has the link's Project, and a dock has taken
- * the draft. Then it calls `onSettled`, whatever became of the link.
+ * Opens the draft one held link carries, once the Project list can say whether
+ * it has the link's Project and a dock has taken the draft. Then it calls `onSettled`, whatever became of the link.
  *
  * The draft goes to the dock as a request that fills only an empty draft and
  * never starts (`startWithDefault` is never set here), so whatever the link
@@ -33,7 +31,6 @@ export default function PromptLinkDelivery({
   link: HeldPromptLink;
   onSettled: () => void;
 }) {
-  const previews = useFeaturePreviewsQuery();
   const {
     projects,
     isLoading: projectsLoading,
@@ -47,19 +44,13 @@ export default function PromptLinkDelivery({
   useEffect(() => () => window.clearTimeout(listWait.current), []);
 
   const deliver = useEffectEvent(() => {
-    // A failed read of the previews decides nothing: the link waits for it.
-    if (decided.current === link || !previews.isSuccess) return;
+    if (decided.current === link) return;
     const settle = (notice?: string) => {
       decided.current = link;
       if (notice) toastStore.show(notice);
       onSettled();
     };
-    const enabled = Boolean(
-      previews.data?.some(
-        (preview) => preview.id === PROMPT_LINKS_PREVIEW && preview.enabled,
-      ),
-    );
-    if (!enabled || link.read.kind === 'empty') return settle();
+    if (link.read.kind === 'empty') return settle();
     if (link.read.kind === 'too-long')
       return settle("This link's text is too long to open as a draft.");
     const { draft } = link.read;
@@ -130,7 +121,7 @@ export default function PromptLinkDelivery({
   // biome-ignore lint/correctness/useExhaustiveDependencies: each value is a reason to decide again; `deliver` reads them.
   useEffect(() => {
     deliver();
-  }, [link, listWaits, previews.isSuccess, projectsLoading, projectsConfirmed]);
+  }, [link, listWaits, projectsLoading, projectsConfirmed]);
 
   return null;
 }

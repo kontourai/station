@@ -125,6 +125,11 @@ const GRADUATED_UI_PREVIEWS: readonly Omit<
     description:
       'Now part of the chat dock. This switch can no longer be changed.',
   },
+  {
+    id: 'prompt-links',
+    label: 'Prompt links',
+    description: 'Now part of Station. This switch can no longer be changed.',
+  },
 ];
 
 /**
@@ -292,15 +297,6 @@ export class FeaturePreviewRegistry {
       label: 'Save to Project',
       description:
         'Save work from a chat as a Task or use it to start a Project.',
-    });
-    // UI-only: the shell reads the link from its own address and opens a
-    // draft, and the composer builds the link in the browser; no server branch
-    // reads this choice.
-    this.rememberConsumer({
-      id: 'prompt-links',
-      label: 'Prompt links',
-      description:
-        'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
     });
     // The engine page's Program field and Environment editor save through
     // `PUT /api/connections/:id` and `PUT /config/app`. The UI reads this

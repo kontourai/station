@@ -115,7 +115,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
         label: 'Engine program and environment',
@@ -160,7 +159,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
         label: 'Engine program and environment',
@@ -308,7 +306,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'continue-in-project', enabled: false }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
         label: 'Engine program and environment',

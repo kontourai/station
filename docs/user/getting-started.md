@@ -699,8 +699,7 @@ show what **Start** will use:
   a private folder). The setting applies to new chats; a chat that already
   ran keeps its folder.
 - **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
-  installed), and **Copy link to this draft** while
-  [**Prompt links**](settings.md#feature-previews) is on.
+  installed), and [**Copy link to this draft**](#start-from-a-prompt-link).
 
 With [**Start on several models**](settings.md#feature-previews) enabled, open
 **Run settings** in the chat dock and choose **Add model** next to **Model**.
@@ -989,6 +988,52 @@ phone, **Edit and resend** is in the message's sheet and **Regenerate** is a row
 of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
+
+### Start from a prompt link
+
+A prompt link is an address on your Station that opens a new chat draft with
+the request already written. Use one to keep a request in a note, a ticket or
+a pull request comment, or to hand it to someone who uses the same Station. A link only fills the draft: you read it
+and press **Start**.
+
+To make one, write the request on Home or in New Chat, then choose **⋯ → Copy
+link to this draft**. The link carries the text and the draft’s Project. The
+Agent, the Model choice and attached files stay with your draft, so whoever
+opens the link starts on their own choices. You can also write a link by hand,
+URL-encoding each value:
+
+```text
+https://<your Station>/#prompt=Fix%20the%20failing%20build
+https://<your Station>/#prompt=Review%20the%20diff&project=<project>
+```
+
+| Key | Meaning |
+| --- | --- |
+| `prompt` | The draft text, up to 8,000 characters. Longer text is refused, not shortened. |
+| `project` | A Project on this Station: the name in its address, after `/projects/`. |
+
+The link’s contents come after the `#`, which a browser keeps to itself: the
+text is not sent to the Station when the page loads, so it does not appear in
+request logs. It is still in the link wherever you paste it.
+
+When a link opens:
+
+- Characters that hide or reorder text are removed: direction overrides,
+  zero-width spaces, tag and control characters, and joiners that join nothing.
+  More than two blank lines in a row become two, and a very long run of spaces
+  becomes one. Station says when it changed the text. Read the whole draft
+  before you start it: a link can come from anyone.
+- A draft of more than two lines comes with a notice of how many lines it has,
+  because the draft box shows only the first ones until you scroll. When text
+  was also removed, the one notice says both.
+- A Project this Station can’t find is left out, and Station says so.
+- A draft you already have open is kept. Clear it and open the link again to
+  use the link’s text.
+- The link leaves the address as soon as the page reads it, so reloading or
+  going Back doesn’t fill a draft again.
+
+A link works for a browser that is signed in to the Station it names. The
+desktop and phone apps don’t open prompt links.
 
 ### Use the Chat workspace preview
 

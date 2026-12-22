@@ -11,9 +11,6 @@ import { revealHiddenCharacters } from '@kontourai/station-shared/display-reveal
  * and is not bounded by a request's header size.
  */
 
-/** The Feature Preview that turns prompt links on. */
-export const PROMPT_LINKS_PREVIEW = 'prompt-links';
-
 /** How long a named Project can wait for a list that has failed or has yet to load. */
 export const PROJECT_LIST_WAIT_MS = 5000;
 

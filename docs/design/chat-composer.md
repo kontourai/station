@@ -264,8 +264,8 @@ grouping and Agent & model overrides are not pictured in them; they are not capt
 composer. The Project page no longer mounts a start composer, so its After
 frame has no current counterpart.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
-New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
-`prompt-links` is on.
+New Chat offers it once a visual skill is installed. **Copy link to this draft** now appears
+there too.
 
 The Project comparison captures also precede the shared Project Room and
 Overview-first navigation. They retain their original revisions. Overview starts a direct Agent chat or helps shape a Task for the current
