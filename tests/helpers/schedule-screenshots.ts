@@ -18,9 +18,11 @@ export async function captureSchedule(
         document.documentElement.dataset.theme = value;
       }, theme);
       const filename = `${screen}-${page.viewportSize()?.width}-${theme}.png`;
-      const path = testInfo.outputPath(filename);
-      await surface.screenshot({ path, animations: 'disabled' });
-      await copyFile(path, join(directory, filename));
+      await surface.screenshot({
+        path: testInfo.outputPath(filename),
+        animations: 'disabled',
+      });
+      await copyFile(testInfo.outputPath(filename), join(directory, filename));
     }
   } finally {
     await page.evaluate((theme) => {
