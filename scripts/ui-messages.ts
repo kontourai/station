@@ -332,7 +332,7 @@ export function uiMessages(root: string) {
       // the build emits none. Keep them for development and profiling.
       sourceMap = config.command === 'serve' || Boolean(config.build.sourcemap);
     },
-    transform: (source, id) => {
+    transform(this: void, source, id) {
       if (!id.startsWith(prefix)) return;
       const relative = id.slice(prefix.length);
       if (!isUiMessageSource(relative)) return;
