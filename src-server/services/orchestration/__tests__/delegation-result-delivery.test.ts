@@ -1151,15 +1151,18 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
       headSequence: (threadId) =>
         world.eventStore.readSessionInventoryHighWater(threadId),
       turnEvents: (threadId, turnId, methods, limit, invocationId, keep) =>
+        // As `runtime-routes.ts`: a long reply is stored out of line.
         world.eventStore
-          .listTurnEventsByMethods(
-            threadId,
-            turnId,
-            methods,
-            limit,
-            invocationId,
-            0,
-            keep,
+          .resolveEventContent(
+            world.eventStore.listTurnEventsByMethods(
+              threadId,
+              turnId,
+              methods,
+              limit,
+              invocationId,
+              0,
+              keep,
+            ),
           )
           .map((stored) => ({
             ...(stored.turnId ? { turnId: stored.turnId } : {}),
