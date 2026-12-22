@@ -480,6 +480,13 @@
 .home-view__board .home-view__task-list .inbox-row {
   --inbox-row-pad-inline: 0px;
 }
+/* A long Station name wraps; the switch beside it keeps its place. */
+.home-view__section-heading > #home-dash-heading {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
 .home-view__board h2:not(#home-dash-heading),
 .home-view__board .home-view__group-label {
   font-size: var(--k-text-sm);
@@ -514,6 +521,24 @@
       "activity activity activity" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
   }
 }
+/* The rest of the work: on a panel, so its words are never on the artwork,
+   and in two columns where one would put a title far from its time. */
+.home-view__dash ~ .home-view__recent {
+  columns: 2 30rem;
+  column-gap: var(--k-space-6);
+  padding: var(--k-space-4);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+.home-view__dash ~ .home-view__recent > .home-view__section-heading {
+  column-span: all;
+}
+.home-view__dash ~ .home-view__recent > section {
+  break-inside: avoid;
+  margin-block-start: 0;
+}
+
 /* With a board, Home takes the width it has; the composer keeps the column
    the boot placeholder holds for it. */
 @media (min-width: 769px) and (min-height: 541px) {

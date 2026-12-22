@@ -301,10 +301,12 @@ a.home-dash__row:hover .home-dash__bar-name {
   text-decoration: underline;
 }
 
-.home-dash__bar-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* A name is always readable whole: touch has no hover to show the rest. */
+.home-dash__bar-name,
+.home-dash .home-heat__label {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .home-dash__bar {

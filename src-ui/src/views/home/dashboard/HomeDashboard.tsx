@@ -1,4 +1,5 @@
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { SCHEDULER_RECENT_OUTCOMES_LIMIT } from '@kontourai/station-contracts/scheduler';
 import {
   TASK_LANE_LABELS,
   TASK_SHELF_LABELS,
@@ -6,6 +7,7 @@ import {
 import {
   useApiQuery,
   useOrchestrationSessionsQuery,
+  useRemoteSessionsQuery,
   useSchedulerJobs,
   useTasksQuery,
 } from '@kontourai/station-sdk';
@@ -26,12 +28,15 @@ import {
   useRetainedReadFailure,
 } from '../../../components/state';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
+import { useActiveStationName } from '../../../hooks/useActiveStationName';
 import { useOnline } from '../../../hooks/useOnline';
 import {
   formatCostBuckets,
   useShowEstimatedCosts,
 } from '../../../lib/cost-formatting';
+import { stationViewReadQueryOptions } from '../../../lib/queryDefaults';
 import { formatTokenCount } from '../../../utils/formatTokenCount';
+import { messageTime } from '../../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
 import { outcomesSummary } from '../../schedule/automationRow';
 import { OutcomeCells, OutcomeLegend } from '../../schedule/OutcomeStrip';
@@ -52,6 +57,7 @@ import {
   coverageNote,
   DASHBOARD_DAYS,
   engineSeries,
+  latestRuns,
   MAX_ENGINE_SERIES,
   OPEN_TASK_STATES,
   type OpenTaskState,
@@ -66,6 +72,8 @@ import './HomeDashboard.css';
 
 const PERIOD = `Last ${DASHBOARD_DAYS} days`;
 const CHART_ROWS = 4;
+/** Fewer than the table's, so an automation's name keeps its room. */
+const CHART_RUNS = 8;
 /** Home stays open for hours; its figures need not follow every turn. */
 const USAGE_READ = {
   staleTime: 60_000,
@@ -93,6 +101,17 @@ const seriesLabel = (series: string) =>
     : series === 'station'
       ? 'Station'
       : (engineDisplayLabel(series) ?? series);
+/**
+ * " on 3 Stations" for a count of work, which paired Stations add to. Empty
+ * with none paired: the heading names the one Station every figure is of.
+ * Home already holds that list, by the same key.
+ */
+function useWorkStations(): string {
+  const paired =
+    useRemoteSessionsQuery(stationViewReadQueryOptions).data?.environments
+      .length ?? 0;
+  return paired > 0 ? ` on ${paired + 1} Stations` : '';
+}
 const count = (value: number, noun: string) =>
   `${value.toLocaleString()} ${noun}${value === 1 ? '' : 's'}`;
 
@@ -208,11 +227,22 @@ function HomeDashboardLead({
     lanes.childrenById,
     model.workFacts,
   );
+  const station = useActiveStationName();
+  const workStations = useWorkStations();
   const missingStations =
     model.remoteUnavailable.length +
     model.remoteAuthenticationRequired.length +
     (model.remoteReadError ? 1 : 0);
-  const nowDetail = missingStations ? 'Now · some Stations missing' : 'Now';
+  // Rows held over a failed read are not "now": they are as old as that answer.
+  const held = model.workHeld;
+  const asOf =
+    held && (held.failed || !online)
+      ? `As of ${messageTime(held.since, Date.now())}`
+      : 'Now';
+  const nowDetail = `${asOf}${workStations}`;
+  const nowNote = missingStations
+    ? `${count(missingStations, 'Station')} missing`
+    : null;
   const jump = (listed: number, headingId: string) => {
     const target =
       (listed > 0 ? document.getElementById(headingId) : null) ??
@@ -241,7 +271,9 @@ function HomeDashboardLead({
     <section className="home-dash" aria-labelledby="home-dash-heading">
       <div className="home-dash__top">
         <div className="home-view__section-heading">
-          <h2 id="home-dash-heading">At a glance</h2>
+          <h2 id="home-dash-heading">
+            At a glance{station ? ` on ${station}` : ''}
+          </h2>
           <Button
             variant="ghost"
             size="sm"
@@ -256,6 +288,7 @@ function HomeDashboardLead({
             label={WORK_STATUS_WORDS.needsYou}
             value={needsYou.toLocaleString()}
             detail={nowDetail}
+            note={nowNote}
             attention={needsYou > 0}
             onOpen={
               needsYou > 0
@@ -268,6 +301,7 @@ function HomeDashboardLead({
             label={WORK_STATUS_WORDS.working}
             value={lanes.running.length.toLocaleString()}
             detail={nowDetail}
+            note={nowNote}
             onOpen={
               lanes.running.length > 0
                 ? () => jump(listedLanes.running.length, 'home-running-heading')
@@ -586,6 +620,17 @@ function TasksCard({
     () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
     [tasks.data, sessions.data, projects],
   );
+  const failure = useRetainedReadFailure(tasks, { held: true });
+  if (failure && !tasks.data)
+    return (
+      <ChartCard title="Open Tasks by Project" period="Now">
+        <ReadFailure
+          thing="Tasks"
+          failure={failure}
+          onRetry={() => void tasks.refetch()}
+        />
+      </ChartCard>
+    );
   // A Project with nothing open has no bar; the table still lists it.
   const open = rows.filter((row) => row.open > 0);
   if (open.length === 0) return null;
@@ -597,7 +642,14 @@ function TasksCard({
   })).filter(({ total }) => total > 0);
   const hidden = tables ? 0 : open.length - shown.length;
   return (
-    <ChartCard title="Open Tasks by Project" period="Now">
+    <ChartCard
+      title="Open Tasks by Project"
+      period={
+        failure
+          ? `As of ${messageTime(tasks.dataUpdatedAt, Date.now())}`
+          : 'Now'
+      }
+    >
       {tables ? (
         <div className="home-dash__table">
           <table aria-label="Open Tasks by Project">
@@ -634,9 +686,7 @@ function TasksCard({
               );
               const body = (
                 <>
-                  <span className="home-dash__bar-name" title={row.name}>
-                    {row.name}
-                  </span>{' '}
+                  <span className="home-dash__bar-name">{row.name}</span>{' '}
                   <span className="home-dash__bar" aria-hidden="true">
                     {states.map((state) => (
                       <span
@@ -704,10 +754,11 @@ function AutomationsCard({ tables }: { tables: boolean }) {
   const known = jobs.data ?? [];
   const run = automationsWithRuns(known);
   const shown = tables ? run : run.slice(0, CHART_ROWS);
+  const runs = tables ? SCHEDULER_RECENT_OUTCOMES_LIMIT : CHART_RUNS;
   return (
     <ChartCard
       title="Automation runs"
-      period="Latest 12 runs of each, oldest first"
+      period={`Latest ${runs} runs of each, oldest first`}
       to="/automations"
       linkLabel="Automations"
       busy={!jobs.data && !failure && online}
@@ -755,7 +806,8 @@ function AutomationsCard({ tables }: { tables: boolean }) {
         <>
           <ul className="home-dash__bars home-dash__bars--runs">
             {shown.map((job) => {
-              const outcomes = job.recentOutcomes?.outcomes ?? [];
+              const recent = latestRuns(job, CHART_RUNS);
+              const outcomes = recent.recentOutcomes?.outcomes ?? [];
               const failed = outcomes.filter((one) => one === 'failed').length;
               return (
                 <li key={`${job.provider}:${job.name}`}>
@@ -763,12 +815,10 @@ function AutomationsCard({ tables }: { tables: boolean }) {
                     to={`/automations/${encodeURIComponent(job.name)}`}
                     className="home-dash__row"
                   >
-                    <span className="home-dash__bar-name" title={jobLabel(job)}>
-                      {jobLabel(job)}
-                    </span>{' '}
+                    <span className="home-dash__bar-name">{jobLabel(job)}</span>{' '}
                     <OutcomeCells
                       outcomes={outcomes}
-                      label={outcomesSummary(job)}
+                      label={outcomesSummary(recent)}
                     />
                     <span className="home-dash__bar-value" aria-hidden="true">
                       {failed} failed
@@ -778,7 +828,9 @@ function AutomationsCard({ tables }: { tables: boolean }) {
               );
             })}
           </ul>
-          <OutcomeLegend jobs={shown} />
+          <OutcomeLegend
+            jobs={shown.map((job) => latestRuns(job, CHART_RUNS))}
+          />
         </>
       )}
       {failure && jobs.data && online && (
@@ -806,6 +858,7 @@ function ActivityCard({
   resolveProjectOpen: HomeDashboardProps['resolveProjectOpen'];
   tables: boolean;
 }) {
+  const stations = useWorkStations();
   // Lanes, not raw work: a snoozed item is out of the lists, so it is out of
   // the chart as well.
   const rows = buildHeatRows(
@@ -823,7 +876,7 @@ function ActivityCard({
   return (
     <ChartCard
       title="Where the work has been"
-      period={`Chats and Tasks updated in ${WINDOW_RANGE_LABEL}`}
+      period={`Chats and Tasks updated in ${WINDOW_RANGE_LABEL}${stations}`}
     >
       {tables ? (
         <div className="home-dash__table">

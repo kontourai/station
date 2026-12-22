@@ -11,7 +11,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const reads = vi.hoisted(() => ({
   usage: vi.fn(),
   jobs: undefined as unknown,
-  tasks: [] as unknown[],
+  tasks: undefined as unknown,
+  tasksError: null as Error | null,
+  remote: undefined as unknown,
 }));
 const scope = vi.hoisted(() => ({
   apiBase: 'http://station.test',
@@ -42,8 +44,15 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
     useSchedulerJobs: () =>
       useQuery({ queryKey: ['jobs'], queryFn: () => reads.jobs }),
-    useTasksQuery: () => ({ data: reads.tasks }),
+    useTasksQuery: () => ({
+      data: reads.tasks,
+      error: reads.tasksError,
+      dataUpdatedAt: 0,
+      fetchStatus: 'idle',
+      refetch: vi.fn(),
+    }),
     useOrchestrationSessionsQuery: () => ({ data: [] }),
+    useRemoteSessionsQuery: () => ({ data: reads.remote }),
   };
 });
 const navigate = vi.hoisted(() => vi.fn());
@@ -52,6 +61,9 @@ vi.mock('../../../../contexts/NavigationContext', async (importOriginal) => ({
     typeof import('../../../../contexts/NavigationContext')
   >()),
   useNavigation: () => ({ navigate }),
+}));
+vi.mock('../../../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Anderson',
 }));
 vi.mock('../../../../components/home/HomeRecentWorkSection', () => ({
   HomeNeedsYou: ({ label }: { label: string }) => (
@@ -194,6 +206,8 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   reads.jobs = [];
   reads.tasks = [];
+  reads.tasksError = null;
+  reads.remote = undefined;
   reads.usage.mockImplementation(async ({ provider }: { provider?: string }) =>
     rollup(provider ? (byEngine[provider] ?? []) : usageRows),
   );
@@ -306,7 +320,13 @@ describe('Home’s figures', () => {
     expect(document.activeElement?.id).toBe('continue');
   });
 
-  test('a Station that could not be read is said beside the count', () => {
+  test('one Station is named once; paired ones are counted, and a missing one is said', () => {
+    const { unmount } = mount();
+    expect(
+      screen.getByRole('heading', { name: 'At a glance on Anderson' }),
+    ).toBeTruthy();
+    unmount();
+    reads.remote = { environments: [{}, {}] };
     mount(
       {},
       {},
@@ -314,7 +334,33 @@ describe('Home’s figures', () => {
         remoteUnavailable: [{ environmentId: 'e', environmentName: 'Mini' }],
       },
     );
-    expect(screen.getAllByText('Now · some Stations missing')).toHaveLength(2);
+    expect(
+      screen.getAllByText((_, node) =>
+        /^Now on 3 Stations ·.1 Station missing$/.test(node?.textContent ?? ''),
+      ),
+    ).toHaveLength(2);
+  });
+
+  test('work held over a failed read says how old it is, not "now"', () => {
+    mount(
+      {},
+      {},
+      {
+        workHeld: { since: Date.now() - 3_600_000, failed: true },
+      },
+    );
+    expect(screen.getAllByText(/^As of /)).toHaveLength(2);
+  });
+
+  test('Tasks that could not be read say so, with a Retry', () => {
+    reads.tasks = undefined;
+    reads.tasksError = new Error('busy');
+    mount();
+    const card = within(
+      screen.getByRole('region', { name: 'Open Tasks by Project' }),
+    );
+    expect(card.getByText("Couldn't load Tasks")).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 });
 
@@ -374,6 +420,27 @@ describe('Home’s charts', () => {
     ])
       expect(screen.getByRole('table', { name })).toBeTruthy();
     expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  test('the chart shows eight runs a row and its table all twelve', async () => {
+    reads.jobs = [
+      {
+        name: 'nightly',
+        provider: 'built-in',
+        recentOutcomes: {
+          outcomes: [...Array(4).fill('failed'), ...Array(8).fill('worked')],
+          more: true,
+        },
+      },
+    ];
+    mount();
+    expect(
+      await screen.findByRole('link', {
+        name: /^nightly Last 8 runs: 8 worked/,
+      }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show tables' }));
+    expect(screen.getByText('Last 12 runs: 8 worked, 4 failed')).toBeTruthy();
   });
 
   test('each Project and automation row opens its own page', async () => {

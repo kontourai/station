@@ -202,6 +202,8 @@ export async function mockTaskFirstHome(
    * Playwright prefers the last-registered route.
    */
   await page.route('**/config/app', (route) => route.fulfill(json(APP_CONFIG)));
+  // Home's automations read is not under `/api`; the audit owns its answer.
+  await page.route('**/scheduler/jobs', rejectUnexpectedFixtureRequest);
   await page.route('**/api/**', async (route) => {
     const requestUrl = new URL(route.request().url());
     const path = requestUrl.pathname;

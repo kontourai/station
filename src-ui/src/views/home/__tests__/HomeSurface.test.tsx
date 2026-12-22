@@ -106,6 +106,10 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useSchedulerJobs: () => ({ fetchStatus: 'idle' }),
   useTasksQuery: () => ({ data: [] }),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
+  useRemoteSessionsQuery: () => ({ data: undefined }),
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => undefined,
 }));
 vi.mock('../../../components/InlineLink', () => ({
   InlineLink: ({ to, children }: { to: string; children: ReactNode }) => (

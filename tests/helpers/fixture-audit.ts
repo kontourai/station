@@ -1,4 +1,5 @@
 import { FOCUS_PRESENCE_REPORT_PATH } from '@kontourai/station-contracts/presence';
+import type { UsageRollup } from '@kontourai/station-contracts/usage-rollup';
 import { test as base, expect, type Page, type Route } from '@playwright/test';
 
 const MANAGED_POLICY_STATUS_PATH = '/api/settings/managed-policy';
@@ -8,6 +9,9 @@ const AUTOMATION_HOLD_PATH =
   /^\/api\/orchestration\/sessions\/[^/]+\/automation-hold$/;
 
 const AGENT_STATION_TOOLS_PATH = /^\/agents\/[^/]+\/station-tools$/;
+
+const USAGE_ROLLUP_PATH = '/api/analytics/usage-rollup';
+const SCHEDULER_JOBS_PATH = '/scheduler/jobs';
 
 const unexpected = new WeakMap<Page, Set<string>>();
 
@@ -86,6 +90,50 @@ export async function rejectUnexpectedFixtureRequest(
       status: 404,
       contentType: 'application/json',
       body: JSON.stringify({ success: false, error: 'Not found' }),
+    });
+    return;
+  }
+  // Home with work on it reads the last two weeks' usage and the automations
+  // for its figures. A fixture that models neither has run nothing, and this
+  // is the route's own answer for that window: an unknown one, never a zero.
+  // Journeys that assert on either route it themselves.
+  if (
+    route.request().method() === 'GET' &&
+    url.pathname === USAGE_ROLLUP_PATH
+  ) {
+    const window = { from: '2026-07-01', to: '2026-07-14' };
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        data: {
+          window,
+          rows: [],
+          receipts: [],
+          coverage: [
+            {
+              stationId: 'fixture',
+              state: 'unknown',
+              reason: 'no terminal turns observed in this window',
+              window,
+              observedTurnCount: 0,
+              usageReportedTurnCount: 0,
+            },
+          ],
+        } satisfies UsageRollup,
+      }),
+    });
+    return;
+  }
+  if (
+    route.request().method() === 'GET' &&
+    url.pathname === SCHEDULER_JOBS_PATH
+  ) {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: [] }),
     });
     return;
   }

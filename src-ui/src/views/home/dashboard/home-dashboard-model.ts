@@ -284,3 +284,13 @@ export function automationsWithRuns(
     .filter((job) => job.recentOutcomes?.outcomes.length)
     .sort((a, b) => failedLast(a) - failedLast(b));
 }
+
+/** The same automation, with only its latest `limit` runs. */
+export function latestRuns(job: SchedulerJob, limit: number): SchedulerJob {
+  const recent = job.recentOutcomes;
+  if (!recent || recent.outcomes.length <= limit) return job;
+  return {
+    ...job,
+    recentOutcomes: { outcomes: recent.outcomes.slice(-limit), more: true },
+  };
+}

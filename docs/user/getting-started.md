@@ -1292,8 +1292,8 @@ for creating a project, including a short first-project prompt when empty.
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
 ring fills. On Home this refreshes **Continue** and **Recent work** together.
 You can also use **Refresh chats** in **Actions for Chats** or the refresh
-button beside **Recent work** on Home. When Home shows only **Continue**,
-the button appears there.
+button beside **Recent work** on Home. When Home has no **Recent work**
+section, the button is beside **Continue**.
 
 The header shows when a refresh starts and when it succeeds. On a phone and
 in the dock, an icon shows that status. If a refresh fails, saved rows stay
@@ -2441,9 +2441,31 @@ it. Home no longer offers starter inspection cards.
 Reading a receipt does not satisfy a gate. See
 [how the inspection keeps the exact target](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#inspect-approval-and-review-evidence).
 
-Home keeps unattributed chats visible in its activity chart. Its work counters
-show states such as Running and Needs you; activity groups are not a count of
-configured Projects.
+## Read Home At A Glance
+
+With work on your Station, Home puts four figures under the message box:
+
+- **Needs you** and **Working** count your work now. With paired Stations
+  they say how many Stations they cover, and whether one is missing.
+- **Tokens** and **Reported cost** cover the last 14 days on the Station the
+  heading names. Reported cost is what engines reported. An estimate shows
+  beside it, unless you turned off **Show estimates** in Usage. Different
+  currencies are never added together.
+
+Select a figure to open what it counts. The charts beside them show tokens by
+engine for each day, open Tasks by Project, how each automation's latest runs
+ended, and which Projects your work was in over the last two days. Point at,
+touch or use the arrow keys on the tokens chart to read one day. **Show
+tables** turns every chart into a table.
+
+A figure Station has no answer for says so: **None recorded**, **Not
+reported** or **Unavailable**, never zero. If only some turns reported usage,
+the figure says how many.
+
+**Needs you** lists the first three; **Show all** opens the rest there.
+**Recent work** shows a few rows of each group. A Station with no work yet has
+none of these. Home keeps unattributed chats visible in its activity chart, so
+its groups are not a count of configured Projects.
 
 ## Run A Scheduled Readiness Check
 
