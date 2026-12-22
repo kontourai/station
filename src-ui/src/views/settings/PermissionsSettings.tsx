@@ -13,7 +13,6 @@ import { PageSection } from '../../components/PageSection';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { AppConfig } from '../../types';
 import {
   APPROVAL_MODE_OPTIONS,
@@ -81,7 +80,6 @@ export function PermissionsSettings({
   const { devices } = useDevicesWithAccess();
   const autopilot = useAutopilotStatus(!readOnly);
   const delegation = useDelegationStatus(!readOnly);
-  const preview = useSurfaceVisibilityFlags().has('permissions-preview');
   // Only a Station where agents can ask in chat to read the server logs lists
   // this graduated entry; hosted Stations never offer that card.
   const chatLogRequestsServed =
@@ -275,13 +273,11 @@ export function PermissionsSettings({
             </li>
           ))}
         </ol>
-        {preview && (
-          <PermissionsPreview
-            projects={projects}
-            agents={agents}
-            stationDefault={stationDefault}
-          />
-        )}
+        <PermissionsPreview
+          projects={projects}
+          agents={agents}
+          stationDefault={stationDefault}
+        />
       </PageSection>
 
       <PageSection

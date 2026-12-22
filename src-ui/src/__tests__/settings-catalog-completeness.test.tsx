@@ -174,7 +174,6 @@ vi.mock('@kontourai/station-connect', () => ({
 }));
 let storagePreviewEnabled = false;
 let overviewPreviewEnabled = false;
-let permissionsPreviewEnabled = false;
 let legacyBudgetDisabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let activeOverviewUrl = 'http://station.test';
@@ -506,16 +505,6 @@ vi.mock('@kontourai/station-sdk', async () => {
                 enabled: false,
                 label: 'Workload budget settings',
                 description: 'Edit memory budgets.',
-              },
-            ]
-          : []),
-        ...(permissionsPreviewEnabled
-          ? [
-              {
-                id: 'permissions-preview',
-                label: 'Preview approval modes',
-                description: 'Try an example.',
-                enabled: true,
               },
             ]
           : []),
@@ -929,7 +918,6 @@ describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
     overviewPreviewEnabled = false;
-    permissionsPreviewEnabled = false;
     projectSharingPreviewEnabled = false;
     deviceSetupScope = null;
     settingsObservation = {
@@ -1211,7 +1199,6 @@ describe('settings catalog completeness', () => {
     'a Member can explore permission settings but cannot edit them with Overview %s',
     async (overviewEnabled) => {
       overviewPreviewEnabled = overviewEnabled;
-      permissionsPreviewEnabled = true;
       pluginVisibilityRefused = true;
       settingsObservation = {
         schemaVersion: 'station.authority-observation/v1',

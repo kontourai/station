@@ -71,6 +71,23 @@ const TRANSITIONAL_PREVIEWS = [
   },
 ] as const;
 
+/**
+ * Previews retired on 2026-12-21, when every preview but Chat workspace was
+ * retired. Clients released since December 4 drop `transitional` entries,
+ * and clients from then until the retirement still show each of these
+ * controls only while its preview reads as on, so each entry is
+ * `graduated`: the SDK keeps it and Settings shows no switch for it.
+ * Remove each entry once no supported client still reads it.
+ */
+const RETIRED_PREVIEWS = [
+  {
+    id: 'permissions-preview',
+    label: 'Preview approval modes',
+    description:
+      'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -142,6 +159,7 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...RETIRED_PREVIEWS,
     ...(hostSettings
       ? [
           {
@@ -180,11 +198,6 @@ export function createFeaturePreviewRoutes(
     label: 'Desktop Nearby discovery',
     description:
       'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
-  });
-  previews.bind({
-    id: 'permissions-preview',
-    label: 'Preview approval modes',
-    description: 'See which saved approval mode a new chat would start with.',
   });
 
   app.get('/desktop-nearby/admission', (c) => {
