@@ -1075,7 +1075,8 @@ describe('the session reads over HTTP', () => {
       await run(args);
       expect(printed()).toContain('Friday');
       expect(printed()).toContain('notes');
-      expect(printed()).not.toMatch(/[\u001b\u0007\u202e]/u);
+      for (const control of ['\u001b', '\u0007', '\u202e'])
+        expect(printed()).not.toContain(control);
       expect(printed()).not.toContain('\nnext');
     },
   );
