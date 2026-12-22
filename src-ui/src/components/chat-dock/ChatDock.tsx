@@ -339,12 +339,9 @@ import {
   resolveSessionProjectMismatchLabel,
   shouldRouteScopedChatProject,
 } from './chat-dock-utils';
-import {
-  actionsForSurface,
-  buildChatActions,
-  type ChatWorkspaceAction,
-  canPutInOrbit,
-  orbitChatCommands,
+import type {
+  ChatActionsInput,
+  ChatWorkspaceAction,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { claimComposerDraftRequest } from './composerDraftRequest';
@@ -353,6 +350,7 @@ import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
+import { canPutInOrbit, orbitChatCommands } from './orbitChatCommands';
 import {
   activateProjectChat,
   focusRoutableChatSession,
@@ -5242,7 +5240,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !!activeSession?.conversationId &&
     !activeSession.replay &&
     activeOrchestrationSessionRead === 'present';
-  const chatActions = buildChatActions({
+  const chatActions: ChatActionsInput = {
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
     openInCoding:
@@ -5451,9 +5449,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? () => revealChatInDock(chatsRouteId)
         : undefined,
     onChatSettings: openChatSettings,
-  });
+  };
   const previewActions: ChatWorkspaceAction[] = [
-    ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
     // New chat is on the bar wherever it is useful. The Chats page is the
     // exception: its list beside the chat has New chat and can be hidden.
     ...(!isMobile && inChatsRoute
@@ -6972,6 +6969,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     showing={dockShowing}
                     inboxBeside={!isMobile && inChatsRoute}
                     onNewChat={openNewChatDirect}
+                    chatActions={chatActions}
                     actions={previewActions}
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />

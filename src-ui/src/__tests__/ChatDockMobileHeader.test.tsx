@@ -15,7 +15,7 @@ import {
   type ChatDockMobileExtentToggle,
   ChatDockMobileHeader,
 } from '../components/chat-dock/ChatDockMobileHeader';
-import { orbitChatCommands } from '../components/chat-dock/chatHeaderActions';
+import { orbitChatCommands } from '../components/chat-dock/orbitChatCommands';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
