@@ -1,19 +1,23 @@
-/** The dock's chat list, in whichever form this width shows. */
-const SHOWN_LIST =
-  '.mobile-inbox:not([hidden]), .chat-dock-inbox:not(.chat-dock-inbox--exiting)';
+const TARGETS = {
+  /** The chat list, in whichever form this width shows. */
+  list: '.mobile-inbox:not([hidden]), .chat-dock-inbox:not(.chat-dock-inbox--exiting)',
+  /** A side dock's menu of running chats and History. */
+  more: '.chat-dock__more-btn',
+};
 const GIVE_UP_MS = 5000;
 
 /**
- * Focuses the chat list once it is on screen. The dock may load it first, so
- * this waits; a press or a key in the meantime means the person moved on.
+ * Focuses where the dock switches chats, once it is on screen. The dock may
+ * load it first, so this waits; a press or a key in the meantime means the
+ * person moved on.
  */
-export function focusChatList(): void {
+export function focusDockChats(target: keyof typeof TARGETS): void {
   const done = new AbortController();
   const focus = () => {
-    const list = document.querySelector<HTMLElement>(SHOWN_LIST);
-    if (!list) return;
+    const found = document.querySelector<HTMLElement>(TARGETS[target]);
+    if (!found) return;
     done.abort();
-    list.focus({ preventScroll: true });
+    found.focus({ preventScroll: true });
   };
   const observer = new MutationObserver(focus);
   const timer = window.setTimeout(() => done.abort(), GIVE_UP_MS);

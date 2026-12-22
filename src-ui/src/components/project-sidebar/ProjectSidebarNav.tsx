@@ -25,8 +25,10 @@ interface ProjectSidebarNavProps {
   onAfterNavigate?: () => void;
   /** Chats with something waiting on the person; 0 while that is not known. */
   chatsNeedYou?: number;
-  /** Opens the dock's chat list, for a Station without the Chats page. */
-  onOpenChatList: () => void;
+  /** Without the Chats page, the Chats row opens the dock, by this. */
+  onOpenDockChats: () => void;
+  /** What that shows: the chat list, or a side dock, which has none. */
+  dockChats?: 'list' | 'dock';
 }
 
 /** A pointer or focus arriving on a row starts its page before the press. */
@@ -44,7 +46,8 @@ export function ProjectSidebarNav({
   currentPin,
   onAfterNavigate,
   chatsNeedYou = 0,
-  onOpenChatList,
+  onOpenDockChats,
+  dockChats = 'list',
 }: ProjectSidebarNavProps) {
   const regionModel = useRegionModelOptional();
   const showSurfacePage = useShowSurfacePage();
@@ -61,20 +64,21 @@ export function ProjectSidebarNav({
   const renderRow = (destination: DestinationDefinition) => {
     const label = destination.label();
     const needYou = destination.id === 'chats' ? chatsNeedYou : 0;
-    // Chats keeps its row without its page: it opens the dock's list instead,
-    // and says so, because every other row here opens a page.
-    const opensChatList =
+    // Chats keeps its row without its page: it opens the dock instead, and
+    // says so, because every other row here opens a page.
+    const opensDock =
       destination.id === 'chats' &&
       !!destination.previewFlag &&
       !flags.has(destination.previewFlag);
     const accessibleLabel = [
       label,
       needYou > 0 && `${needYou} need${needYou === 1 ? 's' : ''} you`,
-      opensChatList && 'opens the chat list',
+      opensDock &&
+        (dockChats === 'list' ? 'opens the chat list' : 'opens the chat dock'),
     ]
       .filter(Boolean)
       .join(', ');
-    const warm = opensChatList ? undefined : () => warmRoute(destination.route);
+    const warm = opensDock ? undefined : () => warmRoute(destination.route);
     // A row backed by a `regionSurface` is a PLACE, like Home: pressing it
     // opens the surface as the page (`useShowSurfacePage` puts it in `main`
     // and the model navigates to `/`), so it is current exactly when `/` is
@@ -108,8 +112,8 @@ export function ProjectSidebarNav({
         onPointerEnter={warm}
         onFocus={warm}
         onClick={() => {
-          if (opensChatList) {
-            onOpenChatList();
+          if (opensDock) {
+            onOpenDockChats();
             return;
           }
           // Pressing the current page again is a no-op placement: the model

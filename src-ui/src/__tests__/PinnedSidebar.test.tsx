@@ -559,15 +559,12 @@ describe('a pinned row’s menu, from the keyboard alone', () => {
   test('Move up reorders the pins, keeps focus on the row’s ⋯ and announces the move', async () => {
     const user = userEvent.setup();
     renderSidebar(['tools', 'engines']);
-    const automations = await screen.findByRole('button', {
-      name: 'Automations',
-    });
-    automations.focus();
+    // The pinned rows load after the place rows.
+    const tools = await screen.findByRole('button', { name: 'Tools' });
+    screen.getByRole('button', { name: 'Automations' }).focus();
     // Tab order: Tools, Tools ⋯, Engines, Engines ⋯.
     await user.tab();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Tools' }),
-    );
+    expect(document.activeElement).toBe(tools);
     await user.tab();
     await user.tab();
     await user.tab();

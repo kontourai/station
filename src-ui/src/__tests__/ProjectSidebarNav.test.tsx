@@ -19,7 +19,7 @@ const regionState = vi.hoisted(() => ({
 const { preloadRoute } = vi.hoisted(() => ({
   preloadRoute: vi.fn(async (_path: string) => {}),
 }));
-const openChatList = vi.fn();
+const openDockChats = vi.fn();
 vi.mock('../app-shell/route-preload', () => ({ preloadRoute }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flagsState.flags,
@@ -59,7 +59,7 @@ describe('sidebar places after Activity retirement', () => {
         collapsed={false}
         isMobile={false}
         navigate={vi.fn()}
-        onOpenChatList={openChatList}
+        onOpenDockChats={openDockChats}
       />,
     );
     expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
@@ -83,7 +83,7 @@ describe('sidebar places after Activity retirement', () => {
           collapsed={false}
           isMobile={false}
           navigate={vi.fn()}
-          onOpenChatList={openChatList}
+          onOpenDockChats={openDockChats}
         />,
       );
       for (const { label } of rows)
@@ -107,7 +107,7 @@ describe('sidebar place order', () => {
         collapsed={collapsed}
         isMobile={false}
         navigate={vi.fn()}
-        onOpenChatList={openChatList}
+        onOpenDockChats={openDockChats}
         activePath="/"
       />,
     );
@@ -136,18 +136,18 @@ describe('sidebar place order', () => {
     'Chats opens its page only with Chat workspace: $flags',
     ({ flags, opened, path }) => {
       flagsState.flags = new Set(flags);
-      openChatList.mockClear();
+      openDockChats.mockClear();
       const navigate = vi.fn();
       render(
         <ProjectSidebarNav
           collapsed={false}
           isMobile={false}
           navigate={navigate}
-          onOpenChatList={openChatList}
+          onOpenDockChats={openDockChats}
         />,
       );
       fireEvent.click(screen.getByRole('button', { name: /^Chats/ }));
-      expect(openChatList).toHaveBeenCalledTimes(opened);
+      expect(openDockChats).toHaveBeenCalledTimes(opened);
       expect(navigate.mock.calls).toEqual(path ? [[path]] : []);
     },
   );
@@ -160,7 +160,7 @@ describe('sidebar place order', () => {
           isMobile={false}
           navigate={vi.fn()}
           chatsNeedYou={chatsNeedYou}
-          onOpenChatList={openChatList}
+          onOpenDockChats={openDockChats}
         />,
       );
       const button = screen.getByRole('button', { name: /^Chats/ });
@@ -191,7 +191,7 @@ describe('sidebar place order', () => {
         collapsed={false}
         isMobile={false}
         navigate={vi.fn()}
-        onOpenChatList={openChatList}
+        onOpenDockChats={openDockChats}
         activePath="/"
       />,
     );

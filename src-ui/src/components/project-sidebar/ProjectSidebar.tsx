@@ -21,6 +21,7 @@ import {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { requestChatList } from '../../app-shell/chat-list-request';
 import { buildInfo } from '../../build-info';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -36,6 +37,11 @@ import {
   rememberOpener,
 } from '../../hooks/sectionFocusIntent';
 import { useBranding } from '../../hooks/useBranding';
+import {
+  availablePlacements,
+  dockFoldsToOneRegion,
+  useDockSlotDevice,
+} from '../../hooks/useIsMobile';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -148,29 +154,24 @@ function ProjectSidebarImpl() {
     if (isMobile) closeMobile();
   };
   const regions = useRegionModelOptional()?.regions;
-  /**
-   * The dock at its chat list, for a Station without the Chats page, by the
-   * dock's own ways there: a phone's list is the dock with no chat chosen, and
-   * a desktop's is a panel beside the chat, which only the bottom dock has.
-   */
-  const openChatList = () => {
-    if (isMobile) {
-      flushSync(closeMobileForChat);
-      setActiveChat(null);
-      showSurface('chat');
-    } else {
-      deviceSettingsStore.set('inboxOpen', true);
-      const inSideDock =
-        regions?.left.panes.includes('chat') ||
-        regions?.right.panes.includes('chat');
-      showSurface(
-        'chat',
-        undefined,
-        inSideDock ? { region: 'bottom' } : undefined,
-      );
-    }
-    void import('./focus-chat-list').then(
-      (module) => module.focusChatList(),
+  // Only a bottom dock draws the chat list beside a chat. A side dock keeps
+  // its place, and its More menu is where it switches chats.
+  const oneDock = dockFoldsToOneRegion(
+    availablePlacements(useDockSlotDevice()),
+  );
+  const chatInSideDock =
+    !oneDock &&
+    (regions?.left.panes.includes('chat') ||
+      regions?.right.panes.includes('chat'));
+  /** Chats for a Station without the Chats page: the dock at its chat list. */
+  const openDockChats = () => {
+    if (isMobile) flushSync(closeMobileForChat);
+    else if (!chatInSideDock) deviceSettingsStore.set('inboxOpen', true);
+    showSurface('chat');
+    // A phone dock not mounted yet starts at its list when no chat is chosen.
+    if (isMobile && !requestChatList()) setActiveChat(null);
+    void import('./focus-dock-chats').then(
+      (module) => module.focusDockChats(chatInSideDock ? 'more' : 'list'),
       () => {},
     );
   };
@@ -663,7 +664,8 @@ function ProjectSidebarImpl() {
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
                 chatsNeedYou={chatsNeedYou}
-                onOpenChatList={openChatList}
+                dockChats={chatInSideDock ? 'dock' : 'list'}
+                onOpenDockChats={openDockChats}
               />
               {arrangeSections ? (
                 <LazyBoundary

@@ -219,7 +219,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
           collapsed={false}
           isMobile={false}
           navigate={vi.fn()}
-          onOpenChatList={vi.fn()}
+          onOpenDockChats={vi.fn()}
           activePath="/"
         />,
       );

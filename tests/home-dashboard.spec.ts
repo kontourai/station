@@ -6,6 +6,8 @@ import type {
 import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
+import { chatDockShell, chooseChatRegionRow } from './helpers/region-placement';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { json, mockTaskFirstHome } from './helpers/task-first-home';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
@@ -556,6 +558,22 @@ test.describe('chats stay one step from the sidebar', () => {
     }) => {
       const phone = width < 1024;
       await openHome(page, { width });
+      await mockRuntimeConversation(page, {
+        id: 's5',
+        agentSlug: 'codex-agent',
+        title: 'Trim the pricing bundle',
+        provider: 'codex',
+        model: 'gpt-5.3-codex',
+        projectSlug: 'station',
+        canContinue: true,
+        turns: () => [],
+      });
+      await page.route('**/api/conversations/s3/open', (route) =>
+        route.fulfill({
+          status: 503,
+          json: { success: false, error: 'Chat is unavailable' },
+        }),
+      );
       const nav = page.getByRole('navigation', {
         name: phone ? 'Mobile navigation' : 'Primary navigation',
       });
@@ -566,16 +584,24 @@ test.describe('chats stay one step from the sidebar', () => {
       const list = phone
         ? page.getByRole('region', { name: 'Chats', exact: true })
         : page.getByRole('complementary', { name: 'Chats', exact: true });
+      const pick = async (title: string) => {
+        await list
+          .getByTestId('inbox-row')
+          .filter({ hasText: title })
+          .getByRole('button', { name: new RegExp(`^${title}`) })
+          .click();
+        if (phone) await expect(list).toBeHidden();
+      };
       await openMenu();
-      const places = nav
-        .locator('.sidebar__body')
-        .getByRole('button', { name: /^(Home|Chats|Automations)\b/ });
-      await expect(places).toHaveText([/^Home/, /^Chats/, /^Automations/]);
+      await expect(
+        nav
+          .locator('.sidebar__body')
+          .getByRole('button', { name: /^(Home|Chats|Automations)\b/ }),
+      ).toHaveText([/^Home/, /^Chats/, /^Automations/]);
       const row = nav.getByRole('button', {
         name: /^Chats, .*opens the chat list$/,
       });
       await row.press('Enter');
-      await expect(list).toBeVisible();
       await expect(list).toBeFocused();
       await expect(
         list
@@ -584,17 +610,44 @@ test.describe('chats stay one step from the sidebar', () => {
       ).toBeVisible();
       expect(new URL(page.url()).pathname).toBe('/');
 
-      // A chat read there, then Chats again: back at the list.
-      await list
-        .getByTestId('inbox-row')
-        .filter({ hasText: 'Trim the pricing bundle' })
-        .getByRole('button', { name: /^Trim the pricing bundle/ })
-        .click();
-      if (phone) await expect(list).toBeHidden();
+      // From a chat with an unsent draft: back at the list, the draft kept.
+      await pick('Trim the pricing bundle');
+      const composer = page
+        .locator('#chat-dock')
+        .getByRole('textbox', { name: /message/i });
+      await composer.fill('Keep this draft');
       await openMenu();
       await row.click();
-      await expect(list).toBeVisible();
+      await expect(list).toBeFocused();
+      await pick('Trim the pricing bundle');
+      await expect(composer).toHaveValue('Keep this draft');
+
+      // From a chat that could not be opened, which the dock has no chat for.
+      if (!phone) return;
+      await openMenu();
+      await row.click();
+      await pick('Choose a retry limit');
+      await expect(page.getByText("Couldn't check this chat.")).toBeVisible();
+      await openMenu();
+      await row.click();
       await expect(list).toBeFocused();
     });
   }
+
+  test('Chats opens a side dock where it is, at its menu of chats', async ({
+    page,
+  }) => {
+    await openHome(page, { width: 1440 });
+    const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+    await nav.getByRole('button', { name: /opens the chat list$/ }).click();
+    await chooseChatRegionRow(page, 'Move to Right');
+    const dock = chatDockShell(page);
+    await expect(dock).toHaveClass(/chat-dock--right/);
+    await nav.getByRole('button', { name: /opens the chat dock$/ }).click();
+    await expect(dock).toHaveClass(/chat-dock--right/);
+    const more = dock.getByRole('button', { name: /^More dock actions/ });
+    await expect(more).toBeFocused();
+    await more.press('Enter');
+    await expect(page.getByRole('menuitem', { name: 'History' })).toBeVisible();
+  });
 });

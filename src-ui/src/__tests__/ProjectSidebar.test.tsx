@@ -338,6 +338,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
+import { subscribeChatListRequests } from '../app-shell/chat-list-request';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HeaderActions } from '../components/header/HeaderActions';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
@@ -485,12 +486,22 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
   });
 
   test.each([
-    { chatIn: 'bottom', options: undefined },
-    // Only the bottom dock draws the list beside the chat.
-    { chatIn: 'right', options: { region: 'bottom' } },
+    {
+      chatIn: 'bottom',
+      name: 'Chats, opens the chat list',
+      showsList: true,
+      focused: 'chat-dock-inbox',
+    },
+    // A side dock has no list, and stays where the person put it.
+    {
+      chatIn: 'right',
+      name: 'Chats, opens the chat dock',
+      showsList: false,
+      focused: 'chat-dock__more-btn',
+    },
   ] as const)(
-    'Chats opens the desktop dock with its list shown, from the $chatIn',
-    async ({ chatIn, options }) => {
+    'Chats opens the $chatIn dock in place and moves focus into it',
+    async ({ chatIn, name, showsList, focused }) => {
       resetState();
       sidebarRegion.mainOccupant = 'home';
       sidebarRegion.chatIn = chatIn;
@@ -499,46 +510,49 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
       setActiveChat.mockClear();
       renderSidebar(<ProjectSidebar />);
 
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Chats, opens the chat list' }),
-      );
-      expect(showSurfaceStub.mock.calls).toEqual([
-        ['chat', undefined, options],
-      ]);
-      expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(true);
-      // The open chat stays open beside the list.
+      fireEvent.click(screen.getByRole('button', { name }));
+      // No region named: the dock is revealed where it is.
+      expect(showSurfaceStub.mock.calls).toEqual([['chat']]);
+      expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(showsList);
+      // The open chat stays open.
       expect(setActiveChat).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
 
-      // The dock draws its list a moment later, and the list takes focus.
-      const list = document.createElement('aside');
-      list.className = 'chat-dock-inbox';
-      list.tabIndex = -1;
+      // The dock draws a moment later, and focus goes there.
+      const target = document.createElement('div');
+      target.className = focused;
+      target.tabIndex = -1;
       await new Promise((resolve) => setTimeout(resolve, 50));
-      document.body.append(list);
+      document.body.append(target);
       try {
-        await waitFor(() => expect(document.activeElement).toBe(list));
+        await waitFor(() => expect(document.activeElement).toBe(target));
       } finally {
-        list.remove();
+        target.remove();
       }
     },
   );
 
-  test('a phone reaches the chat list by leaving the open chat, not a desktop setting', () => {
+  test('a phone asks its dock for the list, and leaves the chat only with no dock mounted', () => {
     resetState();
     presentation.isMobile = true;
     deviceSettingsStore.set('inboxOpen', false);
     showSurfaceStub.mockClear();
     setActiveChat.mockClear();
     renderSidebar(<ProjectSidebar />);
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Chats, opens the chat list',
-        hidden: true,
-      }),
-    );
+    const row = screen.getByRole('button', {
+      name: 'Chats, opens the chat list',
+      hidden: true,
+    });
+    const showList = vi.fn();
+    const unsubscribe = subscribeChatListRequests(showList);
+    fireEvent.click(row);
+    expect(showList).toHaveBeenCalledOnce();
+    expect(setActiveChat).not.toHaveBeenCalled();
+    unsubscribe();
+    fireEvent.click(row);
     expect(setActiveChat.mock.calls).toEqual([[null]]);
-    expect(showSurfaceStub.mock.calls).toEqual([['chat']]);
+    expect(showSurfaceStub.mock.calls).toEqual([['chat'], ['chat']]);
+    // The desktop's list setting is not a phone's to change.
     expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(false);
   });
 
@@ -950,7 +964,7 @@ describe('ProjectSidebar panel order (#2059)', () => {
     expect(screen.getByRole('button', { name: 'Station home' })).toBeTruthy();
     expect(panelRowLabels()).toEqual([
       'Home',
-      'Chats, opens the chat list',
+      'Chats',
       'Automations',
       'Station',
       'Ferry',
