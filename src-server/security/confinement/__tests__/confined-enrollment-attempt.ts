@@ -13,11 +13,11 @@
 import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { hostEnrollmentRequestsDirectory } from '../../../../../packages/shared/src/host-enrollment.js';
+import { hostEnrollmentRequestsDirectory } from '../../../../packages/shared/src/host-enrollment.js';
 import {
   enrollWithPinnedHost,
   PinnedHostError,
-} from '../../../../../packages/shared/src/pinned-host-client.js';
+} from '../../../../packages/shared/src/pinned-host-client.js';
 
 const [mode, home, port] = process.argv.slice(2);
 const say = (value: unknown) =>

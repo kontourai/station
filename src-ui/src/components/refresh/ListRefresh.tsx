@@ -26,6 +26,7 @@ const BACKGROUND_DELAY_MS = 300;
 const RESULT_HOLD_MS = 1_800;
 const PULL_THRESHOLD_PX = 64;
 const GESTURE_SLOP_PX = 8;
+const MAX_PULL_OFFSET_PX = 112;
 
 type Refetch = (options: {
   cancelRefetch: boolean;
@@ -308,16 +309,13 @@ function usePullToRefresh(
     let distance = 0;
     let pulsed = false;
     let scroller: Element | null = null;
-    const clearPull = () => {
-      distance = 0;
-      delete surface.dataset.listRefreshPull;
-      surface.style.removeProperty('--list-refresh-pull');
-      surface.style.removeProperty('--list-refresh-stretch');
-    };
     const reset = () => {
       origin = undefined;
       scroller = null;
-      clearPull();
+      distance = 0;
+      delete surface.dataset.listRefreshPull;
+      surface.style.removeProperty('--list-refresh-pull');
+      surface.style.removeProperty('--list-refresh-offset');
     };
     const start = (event: TouchEvent) => {
       reset();
@@ -331,6 +329,9 @@ function usePullToRefresh(
         )
       ) {
         scroller = scrollOwner(target);
+        // Home scrolls in the shell, Chats in the surface itself. A nested
+        // scroller owns its drag even at the top of its own range.
+        if (scroller !== surface && surface.contains(scroller)) return;
         if ((scroller?.scrollTop ?? 0) <= 1) origin = event.touches[0];
       }
     };
@@ -340,6 +341,7 @@ function usePullToRefresh(
       if (
         event.touches.length !== 1 ||
         touch.identifier !== origin.identifier ||
+        event.defaultPrevented ||
         !event.cancelable
       ) {
         reset();
@@ -347,22 +349,27 @@ function usePullToRefresh(
       }
       const dy = touch.clientY - origin.clientY;
       const dx = Math.abs(touch.clientX - origin.clientX);
-      if (Math.max(Math.abs(dy), dx) < GESTURE_SLOP_PX) {
-        if (distance > 0) {
-          event.preventDefault();
-          clearPull();
-        }
+      if (distance === 0 && Math.max(Math.abs(dy), dx) < GESTURE_SLOP_PX)
         return;
-      }
-      if (dy <= dx || (scroller?.scrollTop ?? 0) > 1) {
+      if (
+        dy <= 0 ||
+        (distance === 0 && dy <= dx) ||
+        (scroller?.scrollTop ?? 0) > 1
+      ) {
         reset();
         return;
       }
       event.preventDefault();
       distance = dy;
-      const progress = Math.min(dy / PULL_THRESHOLD_PX, 1);
-      const beyond = Math.max(0, dy - PULL_THRESHOLD_PX);
-      const stretch = progress + 0.3 * (1 - Math.exp(-beyond / 64));
+      const travel = Math.max(0, dy - GESTURE_SLOP_PX);
+      const progress = Math.min(
+        travel / (PULL_THRESHOLD_PX - GESTURE_SLOP_PX),
+        1,
+      );
+      // Follow the finger at first, then gradually resist. Arming the
+      // refresh should not change the speed of the content.
+      const offset =
+        (MAX_PULL_OFFSET_PX * travel) / (MAX_PULL_OFFSET_PX + travel);
       const ready = progress === 1;
       if (ready && !pulsed) {
         pulsed = true;
@@ -370,7 +377,7 @@ function usePullToRefresh(
       }
       surface.dataset.listRefreshPull = ready ? 'ready' : 'pulling';
       surface.style.setProperty('--list-refresh-pull', String(progress));
-      surface.style.setProperty('--list-refresh-stretch', String(stretch));
+      surface.style.setProperty('--list-refresh-offset', `${offset}px`);
     };
     const end = (event: TouchEvent) => {
       const armed =

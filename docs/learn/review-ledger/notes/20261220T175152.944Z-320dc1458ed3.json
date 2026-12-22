@@ -1,0 +1,9 @@
+{
+  "revision": "3de2a582c822d8ba0a9a17aa69528ecace64f729",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed the required graph traversal in the web build and the mounted offline browser fixture. It finds the real reader entry, checks the worker has it before a page request and then exercises offline reload and Retry. The reader unmounts on return to the workspace and is keyed by its current credential binding. This does not change outbound queue admission or prove native caching.","inputs":["docs/design/offline-outbound-queue.md","scripts/vite-offline-shell.ts","src-ui/src/__tests__/offline-reading.browser.test.ts","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/components/OfflineSavedCopies.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the web opt-in and reconnect instructions with the reader split. The worker installs the saved-copy code alongside the shell, and the reader mounts while open. Read saved copies, Retry, Back to workspace, Reconnect and clearing remain local browser controls. No new permission, changed retention limit or native claim.","inputs":["docs/user/getting-started.md","scripts/vite-offline-shell.ts","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/components/OfflineSavedCopies.tsx"]}
+  ]
+}
