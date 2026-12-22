@@ -10,6 +10,7 @@ import { Empty, ErrorState, Skeleton, SkeletonList } from '../state';
 import { ACCOUNT_UNBOUND, ChatUsageAccount } from './ChatUsageAccount';
 import { ChatContextMeter } from './ChatUsageContext';
 import { useSharedChatUsage } from './sharedChatUsage';
+import './ChatUsageBase.css';
 
 const loadConversationUsage = () =>
   import('./ConversationUsage').then((module) => ({
@@ -107,10 +108,6 @@ export function ChatDetailsUsage() {
     !stats.engines?.some(reportsEngineTokens);
   return (
     <div className="conversation-usage">
-      <h4>Now</h4>
-      {(label || modelLabel) && (
-        <p>{[label, modelLabel?.name].filter(Boolean).join(' · ')}</p>
-      )}
       {awaiting && stats?.contextAwaiting && (
         <div>
           <p>

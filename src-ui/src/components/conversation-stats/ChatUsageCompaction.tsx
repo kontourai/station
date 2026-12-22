@@ -5,6 +5,7 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ContextCompactionControl } from './ContextCompactionControl';
+import './ChatUsageBase.css';
 
 export default function ChatUsageCompaction({
   apiBase,

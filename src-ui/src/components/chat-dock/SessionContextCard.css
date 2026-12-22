@@ -356,10 +356,43 @@
   overflow: hidden;
 }
 
-/* The sheet's sections line up with their headings; the inline inspector
-   (.chat-inspector__details) pads its own scroll. */
-.session-context-card--sheet
-  :is([data-chat-details-section="setup"], [data-chat-details-section="work"])
-  > div {
-  padding-inline: var(--k-space-2);
+/* Details has one left edge in the dock's sheet and in /chats: its scroll
+   is padded once, by the sheet here and by .chat-inspector__details beside
+   a chat, and nothing inside adds an inset of its own. A section's chevron,
+   its body and every block in it start at that edge. Only Details (Chat
+   workspace) draws sections, so the classic card is untouched. */
+.session-context-card--sheet:has(> [data-chat-details-section]) {
+  padding-inline: var(--k-space-4);
+}
+
+.session-context-card:has(> [data-chat-details-section])
+  :is(
+    .session-context-card__summary,
+    .session-context-card__section,
+    .session-context-card__usage,
+    [data-chat-details-section] > div,
+    .chat-inspector__details
+  ) {
+  padding-inline: 0;
+}
+
+/* Setup's actions sit at the right of their rows, their note beneath. */
+.chat-details-setup__action {
+  display: grid;
+  justify-items: end;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-xs);
+  text-align: end;
+}
+
+.chat-details-setup__action > .button {
+  min-block-size: 44px;
+}
+
+/* A folded figure still reading keeps its place on the heading row. */
+.session-context-card__summary-pending {
+  display: inline-block;
+  inline-size: 6ch;
+  block-size: 1lh;
 }

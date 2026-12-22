@@ -82,17 +82,34 @@ function ChangedFiles({
   return (
     <section>
       <h4>
-        Changed files{' '}
-        {exact ? (
-          <Count value={files.length} />
-        ) : (
-          <AtLeastCount value={files.length} />
-        )}
+        Changed files
+        {files.length > 0 &&
+          (exact ? (
+            <>
+              {' '}
+              <Count value={files.length} />
+            </>
+          ) : (
+            <>
+              {' '}
+              <AtLeastCount value={files.length} />
+            </>
+          ))}
       </h4>
+      {/* What is known, in words: an unchecked answer never reads as none. */}
+      {files.length === 0 && (
+        <p>
+          {exact
+            ? 'No changed files in this chat.'
+            : 'No changed files in the answers checked so far.'}
+        </p>
+      )}
       {unavailable > 0 && (
         <p>{plural(unavailable, 'answer')} couldn’t be compared.</p>
       )}
-      {(!complete || missing > 0) && <p>Earlier answers aren’t checked.</p>}
+      {files.length > 0 && (!complete || missing > 0) && (
+        <p>Earlier answers aren’t checked.</p>
+      )}
       {files.length > 0 && (
         <ul className="chat-details-work__list">
           {files.map((file) => (

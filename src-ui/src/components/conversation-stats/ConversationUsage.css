@@ -1,22 +1,9 @@
-.conversation-usage {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  gap: var(--k-space-2);
-}
-
 .chat-inspector__panel--usage > .conversation-usage {
   gap: var(--k-space-5);
 }
 
 .chat-inspector__panel--usage .conversation-usage {
   line-height: var(--st-leading);
-}
-
-.conversation-usage h4,
-.conversation-usage p {
-  margin: 0;
 }
 
 .conversation-usage__counts,
@@ -219,22 +206,6 @@
   gap: var(--k-space-1);
   padding: 0;
   list-style: none;
-}
-
-.chat-usage-context__parts {
-  display: grid;
-  gap: var(--k-space-1);
-  margin: 0;
-}
-
-.chat-usage-context__parts dd {
-  display: grid;
-  gap: var(--k-space-1);
-  margin: 0;
-}
-
-.chat-usage-context__parts meter {
-  inline-size: 100%;
 }
 
 .conversation-usage__table,

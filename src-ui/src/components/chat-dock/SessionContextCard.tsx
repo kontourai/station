@@ -100,7 +100,9 @@ export interface SessionContextCardProps {
     /** Top of Work: linked changes, lineage and delegated work. */
     overview?: ReactNode;
     /** A folded section's main figure, so nobody opens it to learn if it matters. */
-    summaries?: Partial<Record<'setup' | 'usage' | 'work', string>>;
+    summaries?: Partial<Record<'setup' | 'usage' | 'work', ReactNode>>;
+    /** Details' show, hide and reorder control, after its last section. */
+    customize?: ReactNode;
     runningWork?: ReactNode;
     goalSessionId?: string;
     switchAgent?: { onSelect: () => void; disabledReason?: string };
@@ -292,7 +294,7 @@ function DetailsSection({
   /** Details opens short: a section someone has not chosen starts folded. */
   foldedByDefault?: boolean;
   /** Shown beside a folded section's name. */
-  summary?: string;
+  summary?: ReactNode;
 }) {
   const id = useId();
   const { chatDetailsCollapsed } = useDeviceSettings();
@@ -651,9 +653,12 @@ export function SessionContextRows({
         {relativeStart && (
           <>
             {status && <span aria-hidden="true">·</span>}
-            <time dateTime={startedAt} title={formatDateTime(startedAt)}>
-              {relativeStart}
-            </time>
+            <span>
+              Started{' '}
+              <time dateTime={startedAt} title={formatDateTime(startedAt)}>
+                {relativeStart}
+              </time>
+            </span>
           </>
         )}
       </div>
@@ -713,6 +718,7 @@ export function SessionContextRows({
         {details.redesigned && details.work && details.runningWork}
         {workFooter}
       </DetailsSection>
+      {details.customize}
     </>
   );
 }

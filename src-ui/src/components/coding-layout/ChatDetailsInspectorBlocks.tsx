@@ -1,12 +1,24 @@
+import { linkedPullRequestChecks } from '@kontourai/station-contracts/conversation-pull-request-links';
+import { reportsEngineTokens } from '@kontourai/station-contracts/runtime';
+import { useAccessManagement } from '../../hooks/useCanManageAccess';
+import { formatTokenCount } from '../../utils/formatTokenCount';
 import { Button } from '../Button';
 import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
+import { useChatAccountUsage } from '../conversation-stats/ChatUsageAccount';
+import { useSharedChatUsage } from '../conversation-stats/sharedChatUsage';
+import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import {
+  ChatInspectorCustomization,
+  useChatInspectorCustomization,
+} from './ChatInspectorCustomization';
 import {
   type ChatInspectorData,
   ChatInspectorDetails,
+  isAccountWeek,
 } from './ChatInspectorDetails';
 import { EngineHistory, useChatInspectorLineage } from './ChatInspectorLineage';
 import './ChatCodingInspectorPanel.css';
@@ -48,7 +60,8 @@ export function ChatDetailsNow({
   const history = useLineage(data, false);
   return (
     <ChatInspectorDetails
-      data={data}
+      // Details' summary line names when the chat started, once.
+      data={{ ...data, since: undefined }}
       details={details}
       history={history}
       checkout={checkout}
@@ -81,6 +94,7 @@ export function ChatDetailsOverview({
         history={history}
         checkout={checkout}
         only={['checks', 'lineage']}
+        customize={false}
         onOpenUsage={onOpenUsage}
         onOpenChanges={onOpenChanges}
         onOpenFiles={onOpenFiles}
@@ -154,4 +168,98 @@ export function ChatDetailsUsageMore({ data, details }: BlocksProps) {
       )}
     </>
   );
+}
+
+/** Details' show, hide and reorder control, at the end of its one scroll. */
+export function ChatDetailsCustomize() {
+  const preferences = useChatInspectorCustomization();
+  return <ChatInspectorCustomization {...preferences} />;
+}
+
+/**
+ * A folded section's one figure. Details mounts these only while it is open
+ * and the section folded; each reuses its section's own query, so unfolding
+ * reads nothing twice. A figure still loading keeps its space; one that
+ * cannot be read leaves the line bare, and the section carries the error.
+ */
+export function SummaryPending() {
+  return (
+    <span
+      className="session-context-card__summary-pending"
+      aria-hidden="true"
+    />
+  );
+}
+
+function useHostUsage() {
+  const usage = useSharedChatUsage();
+  const host = !usage?.readTarget || usage.readTarget.routeKind === 'host';
+  const binding = host ? usage?.source.account : undefined;
+  return {
+    usage,
+    subscription: binding?.kind === 'subscription' ? binding : undefined,
+  };
+}
+
+/** Setup: the bound account's name, for someone allowed to see it. */
+export function ChatDetailsSetupSummary() {
+  const { subscription } = useHostUsage();
+  const access = useAccessManagement(Boolean(subscription));
+  return subscription && access === 'allowed' ? <>{subscription.name}</> : null;
+}
+
+/** Usage: the account's week when there is one, else this chat's tokens. */
+export function ChatDetailsUsageSummary() {
+  const { usage, subscription } = useHostUsage();
+  const account = useChatAccountUsage(
+    subscription?.id,
+    subscription?.profileRef,
+  );
+  if (subscription && account.status === 'loading') return <SummaryPending />;
+  const week =
+    account.status === 'reported'
+      ? account.windows.find((window) =>
+          isAccountWeek(window, window.durationSeconds),
+        )
+      : undefined;
+  if (subscription && week)
+    return (
+      <>
+        {subscription.name} · {Math.max(0, Math.round(100 - week.usedPercent))}%
+        of week left
+      </>
+    );
+  const stats = usage?.meter.stats;
+  const tokens =
+    stats && !stats.notFound && reportsEngineTokens(stats)
+      ? stats.totalTokens
+      : undefined;
+  return tokens ? <>{formatTokenCount(tokens)} tokens</> : null;
+}
+
+/** Work: failing checks first, then running work, then its pull requests. */
+export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
+  // Linked changes are read only for this Station's own chat.
+  const { links } = useConversationPullRequestLinks(
+    data.accountScope ? data.conversationId : '',
+  );
+  if (data.accountScope && links.isLoading) return <SummaryPending />;
+  const rows = links.isError ? [] : (links.data?.links ?? []);
+  const failing = rows.filter(
+    (link) => linkedPullRequestChecks(link) === 'failing',
+  ).length;
+  if (failing)
+    return (
+      <>
+        {failing === 1
+          ? 'Checks failing'
+          : `Checks failing on ${failing} pull requests`}
+      </>
+    );
+  if (details.status?.tone === 'active') return <>Running</>;
+  return rows.length ? (
+    <>
+      {rows.length} {rows.length === 1 ? 'pull request' : 'pull requests'}
+    </>
+  ) : null;
 }

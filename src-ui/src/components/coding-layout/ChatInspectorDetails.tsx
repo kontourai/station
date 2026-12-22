@@ -70,7 +70,7 @@ export interface ChatInspectorData {
   onOpenTools?: () => void;
 }
 
-function isAccountWeek(
+export function isAccountWeek(
   window: { id: string; scope?: 'account' },
   seconds: number | undefined,
 ) {
@@ -272,8 +272,12 @@ function Running({
     { label: 'Where', value: data.where, icon: MonitorGlyph },
     { label: 'Since', value: since, icon: TimeGlyph },
     {
-      label: 'Permissions',
-      value: details.details?.approvals,
+      label: 'Approvals',
+      // Unrecorded approvals say nothing beside a shield; the row is left
+      // out, and a recorded mode is named.
+      value:
+        details.details?.approvals &&
+        `Approvals: ${details.details.approvals.charAt(0).toLowerCase()}${details.details.approvals.slice(1)}`,
       icon: ShieldGlyph,
     },
   ].filter(({ value }) => Boolean(value));
@@ -484,7 +488,9 @@ export function ChatInspectorDetails({
             <section key={id} aria-label={detailLabels[id]}>
               <h3
                 className={
-                  id === 'running' && (data.model || data.engine)
+                  (id === 'running' && (data.model || data.engine)) ||
+                  // Inside Details' Usage section its own name is the heading.
+                  (id === 'usage' && !onOpenUsage)
                     ? 'sr-only'
                     : undefined
                 }

@@ -536,6 +536,27 @@ const loadChatDetailsOverview = () =>
   import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
     default: module.ChatDetailsOverview,
   }));
+const loadChatDetailsBlock =
+  <
+    Name extends
+      keyof typeof import('../coding-layout/ChatDetailsInspectorBlocks'),
+  >(
+    name: Name,
+  ) =>
+  () =>
+    import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
+      default: module[name],
+    }));
+const loadChatDetailsSetupSummary = loadChatDetailsBlock(
+  'ChatDetailsSetupSummary',
+);
+const loadChatDetailsUsageSummary = loadChatDetailsBlock(
+  'ChatDetailsUsageSummary',
+);
+const loadChatDetailsWorkSummary = loadChatDetailsBlock(
+  'ChatDetailsWorkSummary',
+);
+const loadChatDetailsCustomize = loadChatDetailsBlock('ChatDetailsCustomize');
 const loadChatDetailsUsageMore = () =>
   import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
     default: module.ChatDetailsUsageMore,
@@ -5728,11 +5749,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             pending={<SkeletonBlock label="Loading chat setup" />}
             componentProps={{
               agent: activeChatAgent?.name ?? activeSession.agentName,
-              engine:
-                chatEngineConnection?.name ??
-                (activeSession.orchestrationProvider &&
-                  (engineDisplayLabel(activeSession.orchestrationProvider) ??
-                    activeSession.orchestrationProvider)),
+              engine: (() => {
+                const engine =
+                  chatEngineConnection?.name ??
+                  activeSession.orchestrationProvider;
+                return engine && (engineDisplayLabel(engine) ?? engine);
+              })(),
               model: activeChatModelLabel ?? undefined,
               effort:
                 typeof activeOrchestrationSession?.effectiveModelOptions
@@ -5741,9 +5763,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       activeOrchestrationSession.effectiveModelOptions.effort,
                     )
                   : undefined,
-              approvals: activeSession.lastAppliedApprovalMode
-                ? approvalModeLabel(activeSession.lastAppliedApprovalMode)
-                : undefined,
+              // Approvals lead Details' top block, once.
               showNewSession:
                 resolveEngineCapabilityMatrix(
                   chatEngineConnection?.id,
@@ -5766,13 +5786,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   }
                 : undefined,
               stationName: conversationConnection?.stationName,
-              accountId:
-                hostConversation &&
-                !conversationConnection &&
-                activeSession.agentConnectionObservedFor ===
-                  activeSession.currentSessionId
-                  ? chatEngineConnection?.id
-                  : undefined,
               workingDir: sessionContextCardProps?.workspace.directory,
               folderName: sessionContextCardProps?.workspace.projectName,
               branch: visibleSessionGit?.isRepo
@@ -5976,7 +5989,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           },
         },
       },
-      details: { ...cardProps.details, ...previewDetails, runningWork },
+      details: {
+        ...cardProps.details,
+        ...previewDetails,
+        approvals: activeSession?.lastAppliedApprovalMode
+          ? approvalModeLabel(activeSession.lastAppliedApprovalMode)
+          : undefined,
+        runningWork,
+      },
     };
   };
   const detailsBlocks = (
@@ -5984,16 +6004,45 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   ) =>
     chatWorkspace && chatInspectorData && cardProps
       ? {
+          // Each folded section's one figure, read only once Details is
+          // open; the account's name and week follow Usage's own gates.
           summaries: {
-            setup: [
-              chatInspectorData.model,
-              chatInspectorData.engine &&
-                (engineDisplayLabel(chatInspectorData.engine) ??
-                  chatInspectorData.engine),
-            ]
-              .filter(Boolean)
-              .join(' · '),
+            setup: (
+              <LazyBoundary
+                load={loadChatDetailsSetupSummary}
+                surface={{ id: 'chat-details-setup-summary', label: 'account' }}
+                pending={null}
+                componentProps={{}}
+              />
+            ),
+            usage: (
+              <LazyBoundary
+                load={loadChatDetailsUsageSummary}
+                surface={{ id: 'chat-details-usage-summary', label: 'usage' }}
+                pending={null}
+                componentProps={{}}
+              />
+            ),
+            work: (
+              <LazyBoundary
+                load={loadChatDetailsWorkSummary}
+                surface={{ id: 'chat-details-work-summary', label: 'work' }}
+                pending={null}
+                componentProps={{
+                  data: chatInspectorData,
+                  details: blockDetails(cardProps),
+                }}
+              />
+            ),
           },
+          customize: (
+            <LazyBoundary
+              load={loadChatDetailsCustomize}
+              surface={{ id: 'chat-details-customize', label: 'customize' }}
+              pending={null}
+              componentProps={{}}
+            />
+          ),
           now: (
             <LazyBoundary
               load={loadChatDetailsNow}

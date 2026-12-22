@@ -130,7 +130,6 @@ function mount({
         readTarget={null}
       >
         <ChatDetailsSetup
-          accountId="claude"
           agent="Assistant"
           engine="Claude Code"
           model="Sonnet"

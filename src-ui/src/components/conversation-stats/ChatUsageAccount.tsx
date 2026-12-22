@@ -16,6 +16,7 @@ import { savedKeyIsUsed } from '../../views/provider-settings/utils';
 import { AccountWindows } from '../AccountWindows';
 import { Button } from '../Button';
 import { ErrorState, Skeleton } from '../state';
+import './ChatUsageBase.css';
 
 export type ChatUsageAccountBinding =
   | {

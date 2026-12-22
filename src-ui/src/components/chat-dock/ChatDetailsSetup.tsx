@@ -9,11 +9,6 @@ import { settingsPageForSection } from '../../views/settings/settings-pages';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import {
-  ACCOUNT_ADMIN_ONLY,
-  ACCOUNT_UNBOUND,
-  useChatAccountUsage,
-} from '../conversation-stats/ChatUsageAccount';
-import {
   type EngineMcpReconnect,
   EngineMcpStatusPanel,
 } from '../conversation-stats/EngineMcpStatusPanel';
@@ -55,7 +50,6 @@ export function ChatDetailsSetup({
   onOpenModel,
   onSwitch,
   stationName,
-  accountId,
   workingDir,
   folderName,
   branch,
@@ -77,7 +71,6 @@ export function ChatDetailsSetup({
   onOpenModel?: () => void;
   onSwitch?: () => void;
   stationName?: string;
-  accountId?: string;
   workingDir?: string | null;
   folderName?: string | null;
   branch?: string;
@@ -91,22 +84,14 @@ export function ChatDetailsSetup({
 }) {
   const caption = useId();
   const [copyStatus, setCopyStatus] = useState('');
-  const usage = useSharedChatUsage();
-  const binding = usage?.source.account;
-  const account = useChatAccountUsage(
-    !stationName && binding?.kind === 'subscription' && binding.id === accountId
-      ? accountId
-      : undefined,
-    binding?.kind === 'subscription' ? binding.profileRef : undefined,
-  );
   const page = settingsPageForSection('chat');
   const modelHint = showNewSession
     ? 'Applies from your next message, in a new session.'
     : 'Applies from your next message.';
   return (
     <div className="content-stack">
-      <h4>Runs on</h4>
       <PageRow
+        className="page-row--control-inline"
         label="Agent"
         description={[agent, engine !== agent ? engine : undefined]
           .filter(Boolean)
@@ -120,25 +105,28 @@ export function ChatDetailsSetup({
         }
       />
       <PageRow
+        className="page-row--control-inline"
         label="Model"
         description={model ?? 'Not reported'}
         control={
           onOpenModel && (
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-describedby={caption}
-              onClick={onOpenModel}
-            >
-              Change model
-            </Button>
+            <div className="chat-details-setup__action">
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-describedby={caption}
+                onClick={onOpenModel}
+              >
+                Change model
+              </Button>
+              <span id={caption}>{modelHint}</span>
+            </div>
           )
         }
       >
-        {onOpenModel && (
-          <div id={caption}>
-            <p>{modelHint}</p>
-            {modelBlockedReason && <p>{modelBlockedReason}</p>}
+        {onOpenModel && modelBlockedReason && (
+          <div>
+            <p>{modelBlockedReason}</p>
             {modelBlockedReason ===
               'No ready provider offers a model for this chat.' && (
               <InlineLink
@@ -153,35 +141,6 @@ export function ChatDetailsSetup({
       </PageRow>
       {effort && <PageRow label="Effort" description={effort} />}
       {approvals && <PageRow label="Approvals" description={approvals} />}
-      <PageRow
-        label="Account"
-        description={
-          stationName
-            ? `Account limits stay on ${stationName}.`
-            : !binding
-              ? ACCOUNT_UNBOUND
-              : account.status === 'restricted'
-                ? ACCOUNT_ADMIN_ONLY
-                : account.status === 'error'
-                  ? 'Couldn’t read account limits.'
-                  : account.status === 'loading'
-                    ? 'Reading account limits…'
-                    : (account.planLabel ?? 'Not reported')
-        }
-      >
-        {account.status === 'error' && !stationName && (
-          <Button variant="ghost" tone="link" onClick={account.retry}>
-            Retry
-          </Button>
-        )}
-        {account.planLabel && engine && !stationName && (
-          <p>
-            Same for every {engine} chat. Change in{' '}
-            <InlineLink to="/customize/engines">Customize › Engines</InlineLink>
-            .
-          </p>
-        )}
-      </PageRow>
       {workingDir && (
         <PageRow
           label="Folder"

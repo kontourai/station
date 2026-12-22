@@ -5,6 +5,8 @@ import { EngineGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { ContextUsedMeter } from './ContextUsedMeter';
+import './ContextPercentage.css';
+import './ChatUsageBase.css';
 
 const loadCompaction = () => import('./ChatUsageCompaction');
 

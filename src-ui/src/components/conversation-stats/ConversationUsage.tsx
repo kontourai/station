@@ -33,6 +33,7 @@ import {
   formatReportedCost,
   perTurnCostUsd,
 } from './utils';
+import './ChatUsageBase.css';
 import './ConversationUsage.css';
 
 function flatten(

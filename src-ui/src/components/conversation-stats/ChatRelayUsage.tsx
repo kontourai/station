@@ -3,6 +3,7 @@ import type { StationConnection } from '../../connections/station-connection';
 import { Count } from '../Count';
 import { Empty, SkeletonList } from '../state';
 import { ThreadUsageBreakdown } from './ThreadUsageBreakdown';
+import './ChatUsageBase.css';
 
 export function ChatRelayUsage({
   station,
