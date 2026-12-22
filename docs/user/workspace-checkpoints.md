@@ -46,8 +46,10 @@ reference recorded in the restore audit.
 Station refuses the restore if another turn is starting or active in the same
 Git working tree, if its files changed after the preview, if your Station or
 session authority changed, or if the short-lived preview expired. Create a new
-preview after resolving the refusal. If Station cannot confirm the outcome,
-inspect the workspace before trying again.
+preview after resolving the refusal. If the folder is busy, this restore
+changes no files. Wait for work in the folder to finish, close the dialog and
+open a fresh preview. If Station cannot confirm the outcome, inspect the
+workspace before trying again.
 
 Capture is queued from turn-start and turn-terminal events. It does not block
 engine execution while taking a snapshot, so the phase name is not a guarantee

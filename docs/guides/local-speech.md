@@ -108,7 +108,9 @@ Talk needs no setup step: it asks for no microphone access and installs no
 models until you start a call. Station transcription is the separate **Station
 (local)** choice. For a first call, open **Settings → Chat and voice**. Choose input and
 playback services. With browser playback you can preview an installed voice
-and change its speed. **Voice for** can assign a browser voice to one agent
+and change its speed. Select **Manage speech services** to open **Customize →
+Providers**. Use Back to return to your saved playback settings.
+**Voice for** can assign a browser voice to one agent
 on the selected Station. Clear the assignment to use the shared voice again.
 These choices stay on this device. Browser recognition
 and online voices may send audio or text to an external service. Selecting

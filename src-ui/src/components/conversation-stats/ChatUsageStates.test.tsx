@@ -363,7 +363,13 @@ test('pay-per-use groups context and offers compaction', async () => {
   expect(
     screen.getByText('Reused from cache').nextElementSibling?.textContent,
   ).toBe('Not reported');
-  expect(screen.getByText('All on Claude Sonnet')).toBeTruthy();
+  const model = screen.getByText('Claude Sonnet').closest('summary')!;
+  expect(model.closest('details')?.open).toBe(false);
+  fireEvent.click(model);
+  expect(screen.getByRole('textbox', { name: 'Model ID' })).toHaveProperty(
+    'value',
+    'sonnet',
+  );
   expect(screen.queryByRole('button', { name: 'This chat' })).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Compact now…' }));
   expect(screen.getByText('Auto-compact at 80% · Settings')).toBeTruthy();

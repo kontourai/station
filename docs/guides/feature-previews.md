@@ -1,12 +1,38 @@
 # Ship a feature preview
 
-New user-facing capabilities that are not yet hardened must ship behind a
-Feature Preview, **off by default**. This keeps the core application usable
-while operators choose whether to try unfinished behavior. Before implementation,
+A Feature Preview is an off-by-default switch for a capability that is not
+yet hardened and whose off state protects the operator: it spends credits,
+sends data off the Station, runs in the background, or writes something that
+is hard to undo. Station offers at most 15 at once (see the
+[preview budget](#preview-budget)), so most new work ships without one:
+
+- Finish unfinished interface work before it lands, or land the finished part.
+- Ship hardened, low-risk behavior without a switch.
+- Make a lasting choice, such as consent, spending or a default, a
+  [setting](../user/settings.md) from the start, not a preview.
+- Extend an area's existing preview instead of adding a second one beside it.
+
+Before implementation,
 name the preview owner, its entry points, costs, disabled behavior, and the
 evidence needed to promote it, and record them in its
 [lifecycle record](#lifecycle-review-by-and-outcomes). Existing hardened
 behavior does not need a new preview merely because its implementation changes.
+
+## Preview budget
+
+At most 15 Station-wide previews may be offered at once.
+`npm run docs:feature-previews:check` counts the
+[lifecycle records](#lifecycle-review-by-and-outcomes), one per bound preview.
+Within the cap a change may add previews. Above it, a change may not offer more
+than its merge base with `origin/main` did, so a change that adds a preview must
+promote or remove another in the same change. The count therefore falls to 15
+as previews are reviewed and stays there.
+
+The check compares with the merge base, not the tip of `origin/main`, so a
+retirement that lands on `main` after a branch was cut does not read as an
+addition on that branch. The merge queue checks the combined candidate. Above
+the cap, the check fails when it cannot find the merge base; pass
+`--base=<ref>` to compare with another commit.
 
 ## Choose the scope
 
@@ -293,8 +319,8 @@ A preview is a temporary state. Every bound preview has one lifecycle record,
 
 `npm run docs:feature-previews:check` fails when a bound preview has no record,
 a record has no bind, a field is missing or malformed, or `reviewBy` is in the
-past. It warns 14 days before a `reviewBy` and when more than 50 previews are
-offered. On or before `reviewBy`, choose one outcome:
+past, or when a change breaks the [preview budget](#preview-budget). It warns
+14 days before a `reviewBy`. On or before `reviewBy`, choose one outcome:
 
 1. **Promote**: remove the flag as described below and delete the record.
 2. **Remove**: delete the feature, its bind and the record.

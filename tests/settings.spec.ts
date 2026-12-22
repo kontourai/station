@@ -4,6 +4,7 @@ import { ensureChatDockOpen } from './helpers/agents-journey';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { expectProviderTouchArea } from './helpers/lane-q-capture';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
@@ -1567,45 +1568,67 @@ test.describe('Back and Forward on a phone', () => {
   });
 });
 
-test('voice settings persist without downloading speech tools', async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(120_000);
-  expect(process.env.STATION_E2E_HOME).toBeTruthy();
-  const downloads: string[] = [];
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname === '/api/media-tools/download')
-      downloads.push(request.method());
-  });
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    for (const theme of ['dark', 'light'] as const) {
-      await page.emulateMedia({ colorScheme: theme });
-      await page.goto('/settings?view=voice');
-      const rate = page.getByRole('combobox', { name: 'Playback speed' });
-      await rate.selectOption('1.25');
-      await page.reload();
-      await expect(rate).toHaveValue('1.25');
-      await page.screenshot({
-        path: testInfo.outputPath(`voice-${width}-${theme}.png`),
-      });
-      await page.getByRole('link', { name: 'Manage speech services' }).click();
-      const group = page.getByRole('region', { name: 'Speech services' });
-      await expect(group.getByText('Parakeet · English')).toBeVisible();
-      await group.getByRole('button', { name: 'Set up', exact: true }).click();
-      await expect(group.getByLabel('Server address')).toHaveValue(
-        'http://localhost:8000',
-      );
-      await group.getByLabel('Server address').scrollIntoViewIfNeeded();
-      await page.screenshot({
-        path: testInfo.outputPath(`speech-${width}-${theme}.png`),
-      });
-      expect(
-        await group.evaluate(
-          (element) => element.scrollWidth - element.clientWidth,
-        ),
-      ).toBeLessThanOrEqual(1);
+test.describe('Speech services', () => {
+  test.use({ hasTouch: true });
+  test('voice settings persist without downloading speech tools', async ({
+    page,
+  }, testInfo) => {
+    test.setTimeout(120_000);
+    expect(process.env.STATION_E2E_HOME).toBeTruthy();
+    const downloads: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname === '/api/media-tools/download')
+        downloads.push(request.method());
+    });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.goto('/settings?view=voice');
+        const rate = page.getByRole('combobox', { name: 'Playback speed' });
+        await rate.selectOption('1.25');
+        await page.reload();
+        await expect(rate).toHaveValue('1.25');
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          theme,
+        );
+        const manage = page.getByRole('link', {
+          name: 'Manage speech services',
+        });
+        await manage.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
+        });
+        if (width === 390) {
+          await expectProviderTouchArea(manage);
+          await manage.tap();
+        } else {
+          await manage.press('Enter');
+        }
+        await expect(page).toHaveURL(
+          (url) => url.pathname === '/customize/providers',
+        );
+        const group = page.getByRole('region', { name: 'Speech services' });
+        await expect(group.getByText('Parakeet · English')).toBeVisible();
+        await group.getByRole('button', { name: 'Set up', exact: true }).click();
+        await expect(group.getByLabel('Server address')).toHaveValue(
+          'http://localhost:8000',
+        );
+        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+        });
+        expect(
+          await group.evaluate(
+            (element) => element.scrollWidth - element.clientWidth,
+          ),
+        ).toBeLessThanOrEqual(1);
+        await page.goBack();
+        await expect(manage).toBeVisible();
+        await expect(rate).toHaveValue('1.25');
+      }
     }
-  }
-  expect(downloads).toEqual([]);
+    expect(downloads).toEqual([]);
+  });
 });
