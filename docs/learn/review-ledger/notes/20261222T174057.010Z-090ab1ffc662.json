@@ -1,0 +1,41 @@
+{
+  "revision": "16d59cc3d736f8c1952bda2e92ed1625d0f593d6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Task page's status moves went into views/task-workspace/useTaskStatusMove.tsx, shared with the board card's menu. The map names no function in that file and its Task ownership text is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rewrote the row right-click sentence: the menu is the row's own ⋯ actions, and the Inbox row actions preview adds Pin, View details, Close chat and copy IDs. Checked against ChatDockInboxRows.tsx. Swipe, selection and hold text still match; touch was compared with main at 390, 820 and 1024 px.","inputs":["docs/design/chat-composer.md","src-ui/src/components/AnchoredMenu.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/inbox-row/inbox-row-actions.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"NotificationHistoryRow opens its existing row menu on a right-click or the menu key. The menu's contents, the held Mark done with Undo, the snooze choices and swipe described here are unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationHistoryRow.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"TaskRoomPage reads its status moves from a shared hook and its title opens the existing Task actions on a right-click. Same transitions and same confirmation for Done and Canceled. The settings change concerns chat row menus only.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The sidebar Project row uses the shared menu gesture for right-click and hold. It opens the same row menu in the same cases, never on the collapsed rail. The pinned-row and Project-row text still holds.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"StationLaunchChecks also mounts ContextMenuKey, which raises the menu event for the keyboard on macOS. No route, address or launch probe described here changed.","inputs":["docs/design/station-routes.md","src-ui/src/components/StationLaunchChecks.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"AttentionCard opens its existing ⋯ items on a right-click. Which grants the menu offers and the approval buttons are unchanged, so the approval card text holds.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the Inbox row actions paragraph of settings.md changed. The Feature previews anchor this guide links to is unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the Inbox row actions paragraph of settings.md changed, and it now lists what the preview adds to a menu every row has. IDs, defaults and the anchors this guide links to are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Wrote the Context menus and holds section against useContextMenuGesture, ContextMenu, ContextMenuKey, ActionOverflowMenu.handleRef, useTaskStatusMove and useFinishedChatActions. Checked menu keys, focus return and confirmations in Chromium on a production build, and holds against main at 390, 820 and 1024 px.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/components/AnchoredMenu.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"A Task card gains a right-click menu that repeats Open, the next action, the pull request, Copy link and the Task page's moves. Grouping by stored status, Needs you and selecting a card to open it are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/ProjectTaskBoard.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"AttentionCard only gains a right-click way to its existing ⋯ items. No request, response or attention contract described here changed.","inputs":["docs/reference/session-api.md","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The Project row still opens its menu on a right-click or a long press, as this dated review says; only the hook that recognises them changed.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Added that a right-click on an automation opens the row's ⋯ menu. Checked against ScheduleAutomationList.tsx: same actions and same confirmations.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added that a finished chat on Home offers Mark done and Snooze with a mouse or keyboard, and that a chat marked done stays on Home and offers Reopen. Performed each on a production build. Other Home and chat list text still matches.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx","src-ui/src/components/chat-dock/InboxGroupList.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/home/HomeWorkRow.tsx","src-ui/src/components/inbox-row/inbox-row-actions.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Rewrote what the Inbox row actions preview adds now that every chat row has a right-click menu. Checked against the rowActionsEnabled branches of ChatDockInboxRows.tsx.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"AttentionCard draws nothing new until a right-click opens its menu. The still shows the card at rest, which looks the same.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"AttentionCard draws nothing new until a right-click opens its menu. The recording never right-clicks, so what it shows is unchanged.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}
