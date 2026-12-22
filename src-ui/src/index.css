@@ -135,6 +135,13 @@
   outline-color: var(--k-focus) !important;
 }
 
+/* The browser's own placeholder grey ignores the theme and falls below 4.5:1
+   on most field surfaces. A component rule can still choose its own colour. */
+::placeholder {
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+
 /* Shared theme-aware borders for PageCallout and semantic status tones. */
 :root {
   --tone-border-info: color-mix(
