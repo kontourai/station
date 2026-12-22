@@ -111,7 +111,7 @@ export function AutomationMonitor({
             <dd>{monitorAmount(usage.completedTurns, budget?.maxTurns)}</dd>
             <dt>Tokens</dt>
             <dd>{monitorAmount(usage.consumedTokens, budget?.maxTokens)}</dd>
-            <dt>Runtime</dt>
+            <dt>Run time</dt>
             <dd>
               {monitorAmount(
                 usage.consumedRuntimeMs,

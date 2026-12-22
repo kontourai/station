@@ -391,11 +391,11 @@ describe('Monitor accounting', () => {
         `${(40000).toLocaleString()} tokens`,
       );
       expect(monitor.queryByText('Turns')).toBeNull();
-      expect(monitor.queryByText('Runtime')).toBeNull();
+      expect(monitor.queryByText('Run time')).toBeNull();
     },
   );
 
-  test('reports measured zero and keeps an absent runtime unknown', () => {
+  test('reports measured zero and keeps an absent run time unknown', () => {
     const monitor = showMonitor({
       usageKnown: true,
       completedTurns: 0,
@@ -407,7 +407,7 @@ describe('Monitor accounting', () => {
     expect(monitor.getByText('Tokens').nextElementSibling?.textContent).toBe(
       `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
     );
-    expect(monitor.getByText('Runtime').nextElementSibling?.textContent).toBe(
+    expect(monitor.getByText('Run time').nextElementSibling?.textContent).toBe(
       'Not reported',
     );
   });

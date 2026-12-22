@@ -119,11 +119,11 @@ usage against the monitor’s budget. **Not reported** means Station lacks a
 complete usage report. A reported zero appears as **0**. Open **Probe details**
 to check the pull request, the last observation, its fingerprint and the wall
 time limit. The wall time limit bounds the reservation, independently of the
-runtime charged to the budget.
+run time charged to the budget.
 
 If missing usage pauses the monitor, **Resolve from Task evidence** checks
 the original Task again. If the check fails, the monitor stays paused. You
-can try again when the Task has reported turns, tokens and runtime. Review
+can try again when the Task has reported turns, tokens and run time. Review
 the totals before choosing **Restart monitor**. Restarting clears the
 monitor’s accounting and allows it to start new Tasks.
 
