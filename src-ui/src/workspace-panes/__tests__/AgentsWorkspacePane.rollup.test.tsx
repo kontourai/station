@@ -8,6 +8,7 @@
  * conversation.
  */
 
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   ConversationListItem,
@@ -247,8 +248,7 @@ const session = (
   controlMode: 'station-owned',
   answerability: { answerable: true },
   lastEventAt: at(40),
-  assignedAgentSlug:
-    'reviewer' as OrchestrationSessionSummary['assignedAgentSlug'],
+  assignedAgentSlug: agentId('reviewer'),
   ...facts,
 });
 
