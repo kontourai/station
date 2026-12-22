@@ -108,6 +108,14 @@ test('the phone Save bar never covers a field, at one row or when it wraps', asy
     const save = page.getByRole('button', { name: 'Save', exact: true });
     const outlet = page.locator('.content-view');
     const settled = async () => {
+      // The page takes the bar's new height on the next frame.
+      await expect
+        .poll(async () => {
+          const bar = (await save.locator('xpath=..').boundingBox())!;
+          const view = (await outlet.boundingBox())!;
+          return Math.round(view.y + view.height - bar.y);
+        })
+        .toBe(0);
       // Every scroll position: a field may meet the bar at only some of them.
       const { height, reach } = await outlet.evaluate((element) => ({
         height: element.clientHeight,
@@ -120,8 +128,6 @@ test('the phone Save bar never covers a field, at one row or when it wraps', asy
         expect(await saveBarOverlaps(page), `scrolled to ${top}px`).toEqual([]);
       }
       const bar = (await save.locator('xpath=..').boundingBox())!;
-      const view = (await outlet.boundingBox())!;
-      expect(Math.round(view.y + view.height)).toBe(Math.round(bar.y));
       return Math.round(bar.height);
     };
     await name.fill('Updated project');

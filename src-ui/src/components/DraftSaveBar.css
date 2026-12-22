@@ -9,3 +9,8 @@
 .draft-save-bar.detail-header__mobile-footer > :first-child {
   margin-inline-end: auto;
 }
+/* Why a save was refused reads as its own line, not as a label for Save. */
+.draft-save-bar.detail-header__mobile-footer > .editor-hint {
+  flex-basis: 100%;
+  text-align: end;
+}
