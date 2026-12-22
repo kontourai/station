@@ -177,7 +177,7 @@ export function SharedTaskAgentSetup({ project }: { project: SetupProject }) {
       scope={scope}
       checkPreview={async () => {
         const result = await previews.refetch();
-        return result.isSuccess && !!previewOn(result.data);
+        return result.isSuccess && !!sharedAgentsServed(result.data);
       }}
     />
   );
