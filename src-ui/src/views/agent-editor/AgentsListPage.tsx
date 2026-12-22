@@ -19,7 +19,10 @@ import {
   ENGINE_BAND_LABEL,
 } from '../../components/agent-provenance';
 import { Button } from '../../components/Button';
-import type { ContextMenuAction } from '../../components/ContextMenu';
+import {
+  type ContextMenuAction,
+  useItemContextMenu,
+} from '../../components/ContextMenu';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
@@ -37,7 +40,6 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnregisteredACPConnections } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useItemContextMenu } from '../../hooks/useItemMenu';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { connectionEngineId } from '../../utils/execution';

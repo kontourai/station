@@ -47,6 +47,7 @@ import { Button } from '../Button';
 import {
   ContextMenu,
   type ContextMenuAction,
+  contextMenuActions,
   contextMenuAnchor,
 } from '../ContextMenu';
 import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
@@ -409,16 +410,7 @@ export function inboxContextActions(
   actions: readonly InboxRowAction[],
   trigger: HTMLButtonElement,
 ): ContextMenuAction[] {
-  return inboxRowMenuItems(actions).map((action, index, items) => ({
-    key: action.id,
-    label: action.label,
-    heading:
-      action.group === items[index - 1]?.group ? undefined : action.group,
-    hint: action.hint,
-    disabled: action.disabled,
-    tone: action.danger ? 'danger' : undefined,
-    onSelect: () => action.onSelect(trigger),
-  }));
+  return contextMenuActions(inboxRowMenuItems(actions), () => trigger);
 }
 
 export function isContextMenuKey(event: React.KeyboardEvent) {

@@ -43,10 +43,6 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import {
-  contextMenuActions,
-  useItemContextMenu,
-} from '../../hooks/useItemMenu';
-import {
   publishInboxDecision,
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
@@ -75,6 +71,7 @@ import {
 import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
+import { contextMenuActions, useItemContextMenu } from '../ContextMenu';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';

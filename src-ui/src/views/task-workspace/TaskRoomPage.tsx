@@ -52,8 +52,8 @@ import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useItemMenuGesture } from '../../hooks/useItemMenu';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
@@ -76,8 +76,8 @@ function TaskTitleMenuArea({
   menu: RefObject<OverflowMenuHandle | null>;
   children: ReactNode;
 }) {
-  const gesture = useItemMenuGesture({
-    onOpen: (point) => menu.current?.open(point) ?? false,
+  const gesture = useContextMenuGesture({
+    onOpen: (_title, point) => menu.current?.open(point) ?? false,
   });
   return (
     <span className="task-room-title" {...gesture}>

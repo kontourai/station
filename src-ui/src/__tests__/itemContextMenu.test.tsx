@@ -13,10 +13,17 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { useRef } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
-import type { ContextMenuAction } from '../../components/ContextMenu';
-import { useItemContextMenu, useRowMenuGesture } from '../useItemMenu';
+import {
+  ActionOverflowMenu,
+  type OverflowMenuHandle,
+} from '../components/ActionOverflowMenu';
+import {
+  type ContextMenuAction,
+  useItemContextMenu,
+} from '../components/ContextMenu';
+import { useContextMenuGesture } from '../hooks/useContextMenuGesture';
 
 afterEach(cleanup);
 
@@ -31,7 +38,11 @@ function OverflowItem({
   rows?: boolean;
   children?: React.ReactNode;
 }) {
-  const { menu, gesture } = useRowMenuGesture({ enabled: rows });
+  const menu = useRef<OverflowMenuHandle>(null);
+  const gesture = useContextMenuGesture({
+    enabled: rows,
+    onOpen: (_item, point) => menu.current?.open(point) ?? false,
+  });
   return (
     <div data-testid={name} {...gesture}>
       <button type="button">{name}</button>
@@ -106,14 +117,17 @@ describe('an item with a ⋯', () => {
   });
 
   // The keyboard's request has no pointer: engines report (0, 0).
-  test('the keyboard opens it under what is focused, not in the corner', () => {
+  test('the keyboard opens it at the ⋯, not in the corner', () => {
     render(<OverflowItem name="Row" />);
+    const dots = screen.getByRole('button', { name: 'Row actions' });
+    dots.getBoundingClientRect = () => new DOMRect(300, 100, 30, 30);
     const row = screen.getByRole('button', { name: 'Row' });
-    row.getBoundingClientRect = () => new DOMRect(60, 100, 200, 30);
-    row.focus();
     expect(rightClick(row, { button: 0, clientX: 0, clientY: 0 })).toBe(true);
     const { style } = screen.getByRole('menu', { name: 'Row actions' });
-    expect([style.left, style.top]).toEqual(['60px', '130px']);
+    expect([style.top, style.right]).toEqual([
+      '136px',
+      `${window.innerWidth - 330}px`,
+    ]);
   });
 
   test('a new right press outside closes it; the opening press’s release does not', () => {
@@ -197,6 +211,20 @@ describe('an item with only buttons', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }));
     expect(run).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('the keyboard opens it under what is focused, and Escape returns there', () => {
+    render(
+      <ButtonsItem actions={[{ key: 'open', label: 'Open', onSelect: run }]} />,
+    );
+    const card = screen.getByRole('button', { name: 'Card' });
+    card.getBoundingClientRect = () => new DOMRect(60, 100, 200, 30);
+    card.focus();
+    rightClick(card, { button: 0, clientX: 0, clientY: 0 });
+    const { style } = screen.getByRole('menu', { name: 'Card actions' });
+    expect([style.left, style.top]).toEqual(['60px', '130px']);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(document.activeElement).toBe(card);
   });
 
   test('with none, the platform keeps its menu', () => {

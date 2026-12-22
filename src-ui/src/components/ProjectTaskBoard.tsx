@@ -20,7 +20,6 @@ import {
   useState,
 } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useItemContextMenu } from '../hooks/useItemMenu';
 import { isPlainLeftClick } from '../utils/attentionOpen';
 import { parseEpochMs } from '../utils/parseEpochMs';
 import { relativeTime } from '../utils/relativeTime';
@@ -33,7 +32,7 @@ import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
 import { Button } from './Button';
-import type { ContextMenuAction } from './ContextMenu';
+import { type ContextMenuAction, useItemContextMenu } from './ContextMenu';
 import { Count } from './Count';
 import { DisclosureToggle } from './DisclosureToggle';
 import UnconfirmedDeliveryFlag from './inbox-row/UnconfirmedDeliveryFlag';
