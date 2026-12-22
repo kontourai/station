@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, useId, useState } from 'react';
 import {
   type ContextMenuGestureHandlers,
   type ContextMenuPoint,
@@ -16,8 +16,8 @@ export interface ContextMenuAction {
   key: string;
   label: string;
   tone?: 'danger';
-  /** Names the run of rows that starts here ("Snooze until"). */
-  heading?: string;
+  /** Rows sharing a group sit under its name, which also describes each one. */
+  group?: string;
   /** A secondary value at the row's end, such as the time a snooze ends. */
   hint?: string;
   /** The row's own control is disabled, so the row is too. */
@@ -65,6 +65,9 @@ export function ContextMenu({
 }) {
   // Destructive rows last, behind a rule, wherever the caller listed them.
   const ordered = [...actions].sort(dangerLast);
+  const id = useId();
+  const groupId = (group: string) =>
+    id + ordered.findIndex((action) => action.group === group);
 
   return (
     <AnchoredMenu
@@ -82,9 +85,13 @@ export function ContextMenu({
           {index > 0 && dangerLast(action, ordered[index - 1]!) > 0 && (
             <hr className="action-overflow__separator" />
           )}
-          {action.heading && (
-            <div className="action-overflow__heading" role="presentation">
-              {action.heading}
+          {action.group && action.group !== ordered[index - 1]?.group && (
+            <div
+              id={groupId(action.group)}
+              className="action-overflow__heading"
+              role="presentation"
+            >
+              {action.group}
             </div>
           )}
           <button
@@ -92,6 +99,7 @@ export function ContextMenu({
             role="menuitem"
             className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}
             disabled={action.disabled}
+            aria-describedby={action.group && groupId(action.group)}
             onClick={(event) => {
               event.stopPropagation();
               onClose();

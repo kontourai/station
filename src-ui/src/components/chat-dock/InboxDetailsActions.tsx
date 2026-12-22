@@ -5,7 +5,6 @@ import {
   CheckGlyph,
   CopyGlyph,
   DiscardGlyph,
-  EditGlyph,
   MessageGlyph,
   PinGlyph,
   RefreshGlyph,
@@ -131,7 +130,6 @@ function InboxCommandButton({
     open: MessageGlyph,
     done: CheckGlyph,
     reopen: RefreshGlyph,
-    rename: EditGlyph,
     discard: DiscardGlyph,
   };
   const Glyph = icons[action.icon];

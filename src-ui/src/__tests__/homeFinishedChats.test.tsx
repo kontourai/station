@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 /**
- * Home's finished chats offer Mark done, Rename and Snooze in the row's own
+ * Home's finished chats offer Mark done and Snooze in the row's own
  * menu, under the limits those actions have where they come from.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,7 +14,6 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-const rename = vi.hoisted(() => vi.fn());
 const change = vi.hoisted(() => vi.fn(async () => undefined));
 const work = vi.hoisted(() => ({
   supported: false,
@@ -26,11 +25,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useOrchestrationSessionsQuery: () => ({ data: [] }),
   useProjectsQuery: () => ({ data: [], isSuccess: true }),
-  useRenameConversationMutation: () => ({
-    mutate: rename,
-    isPending: false,
-    isError: false,
-  }),
 }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -131,10 +125,11 @@ afterEach(() => {
   toastStore.clear();
 });
 
-test('lists Mark done, Rename and the snooze times', () => {
+test('lists Mark done and the snooze times', () => {
   mount();
   open();
-  expect(labels().slice(0, 3)).toEqual(['Open chat', 'Mark done', 'Rename']);
+  expect(labels().slice(0, 2)).toEqual(['Open chat', 'Mark done']);
+  expect(labels()).not.toContain('Rename');
   expect(screen.getByText('Snooze until')).toBeTruthy();
 });
 
@@ -163,33 +158,11 @@ test('where done is kept on the Station, it is written there', () => {
   });
 });
 
-test('Rename opens the chat’s own rename form and writes that chat', async () => {
-  mount();
-  open();
-  choose('Rename');
-  const dialog = await screen.findByRole('dialog', { name: 'Rename chat' });
-  fireEvent.change(within(dialog).getByLabelText('Chat name'), {
-    target: { value: 'Tide tables' },
-  });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-  expect(rename).toHaveBeenCalledWith(
-    { conversationId: 'conv-1', agentSlug: 'station', title: 'Tide tables' },
-    expect.anything(),
-  );
-});
-
 test('Snooze moves the chat to the Snoozed shelf', () => {
   mount();
   open();
   choose(/^In 1 hour/);
   expect(screen.getByRole('button', { name: /^Snoozed/ })).toBeTruthy();
-});
-
-test('a chat this Station cannot write to is not offered Rename', () => {
-  mount(chat({ agentSlug: undefined }));
-  open();
-  expect(labels()).toContain('Mark done');
-  expect(labels()).not.toContain('Rename');
 });
 
 test('a finished Task keeps the menu it had: none', () => {

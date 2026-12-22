@@ -39,10 +39,10 @@ export function contextMenuActions(
   items: readonly AnchoredMenuAction[],
   trigger: () => HTMLButtonElement | null | undefined,
 ): ContextMenuAction[] {
-  return items.map((item, index) => ({
+  return items.map((item) => ({
     key: item.id,
     label: item.label,
-    heading: item.group === items[index - 1]?.group ? undefined : item.group,
+    group: item.group,
     hint: item.hint,
     disabled: item.disabled,
     tone: item.danger ? 'danger' : undefined,

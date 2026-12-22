@@ -430,7 +430,7 @@ function HomeWorkContent({
         }}
         onOpen={onOpen}
       />
-      {finishedChats.surfaces}
+      {finishedChats.notice}
     </>
   );
 }

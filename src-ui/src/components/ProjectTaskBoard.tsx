@@ -452,10 +452,10 @@ function TaskCard({
         label: 'Copy link',
         onSelect: () => void copy(new URL(href, window.location.href).href),
       },
-      ...moves.map(({ status, label }, index) => ({
+      ...moves.map(({ status, label }) => ({
         key: `move-${status}`,
         label,
-        heading: index === 0 ? 'Move to' : undefined,
+        group: 'Move to',
         disabled: mover.current?.disabled,
         onSelect: () => mover.current?.move(status),
       })),

@@ -190,7 +190,7 @@ describe('an item with only buttons', () => {
           {
             key: 'later',
             label: 'Tomorrow',
-            heading: 'Snooze until',
+            group: 'Snooze until',
             hint: '9:00',
             onSelect: run,
           },
@@ -205,7 +205,16 @@ describe('an item with only buttons', () => {
         .getAllByRole('menuitem')
         .map((row) => row.firstChild?.textContent),
     ).toEqual(['Open', 'Start', 'Tomorrow', 'Delete']);
-    expect(within(menu).getByText('Snooze until')).toBeTruthy();
+    // The name is drawn once and describes each of its rows.
+    const later = within(menu).getByRole('menuitem', { name: /^Tomorrow/ });
+    expect(later.getAttribute('aria-describedby')).toBe(
+      within(menu).getByText('Snooze until').id,
+    );
+    expect(
+      within(menu)
+        .getByRole('menuitem', { name: 'Open' })
+        .getAttribute('aria-describedby'),
+    ).toBeNull();
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Start' }));
     expect(run).not.toHaveBeenCalled();
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Open' }));

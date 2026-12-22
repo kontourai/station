@@ -1147,9 +1147,9 @@ to import your Codex prompts as skills when Station finds a Codex prompts folder
 on the computer it runs on (**Import…**, or × to leave it), then a tip about apps
 with **Discover apps**. Each card shows once. Recent work shows this
 Station's saved conversations under **Earlier in Station**. With a mouse or
-keyboard, a finished chat's **⋯** or right-click menu offers **Mark done**,
-**Rename** and **Snooze**. Marking it done files it in Chats; the row stays on
-Home and then offers **Reopen**. Read-only
+keyboard, a finished chat's **⋯** or right-click menu offers **Mark done** and
+**Snooze**. Marking it done files it in Chats; the row stays on Home and then
+offers **Reopen**. Read-only
 conversations discovered from other tools appear under **From other apps**.
 
 Once you connect to a new Station, you start on Home. Under the message

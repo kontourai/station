@@ -1,9 +1,7 @@
-import { type ReactNode, useState } from 'react';
-import { activeChatsStore } from '../../contexts/active-chats-store';
+import type { ReactNode } from 'react';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
-import { resolveWorkItemOpenAction } from '../../views/home/work-item-open-policy';
 import type { InboxRowProps } from '../chat-dock/ChatDockInboxRows';
 import {
   useInboxDismissActions,
@@ -14,35 +12,16 @@ import {
   inboxRowDone,
 } from '../chat-dock/mobile-inbox-selection';
 import { useConversationWorkState } from '../chat-dock/useConversationWorkState';
-import { LazyBoundary } from '../LazyBoundary';
 
-const loadChatRenameDialog = () =>
-  import('../chat-dock/ChatRenameDialog').then(({ ChatRenameDialog }) => ({
-    default: ChatRenameDialog,
-  }));
-
-export type FinishedChatActions = Pick<
-  InboxRowProps,
-  'done' | 'onSnoozeWake' | 'onRename'
->;
-
-/** A chat this Station may write to; an outside chat is only read here. */
-function canRename(item: HomeWorkItem) {
-  const open = resolveWorkItemOpenAction(item).kind;
-  return Boolean(
-    item.conversationId &&
-      item.agentSlug &&
-      item.controlMode !== 'read-only-attached' &&
-      (open === 'focus' || open === 'rehydrate'),
-  );
-}
+export type FinishedChatActions = Pick<InboxRowProps, 'done' | 'onSnoozeWake'>;
 
 /**
- * Mark done, Rename and Snooze for the finished chats on Home (Just finished
- * and Earlier): the chat list's own Mark done and Snooze, and the chat
- * header's Rename. This Station's chats only; a Task and remote work keep the
- * rows they had. Home does not file by done, so a chat marked done keeps its
- * row, says so with an Undo, and then offers Reopen.
+ * The chat list's own Mark done and Snooze for the finished chats on Home
+ * (Just finished and Earlier). This Station's chats only; a Task and remote
+ * work keep the rows they had. Home does not file by done, so a chat marked
+ * done keeps its row, says so with an Undo, and then offers Reopen. There is no
+ * Rename: the Station refuses a new title for a chat an engine runs, which is
+ * every chat that finishes here.
  */
 export function useFinishedChatActions({
   lanes,
@@ -57,16 +36,12 @@ export function useFinishedChatActions({
   enabled: boolean;
 }): {
   actionsFor: (item: HomeWorkItem) => FinishedChatActions | undefined;
-  /** The Rename dialog and a failed change's notice. */
-  surfaces: ReactNode;
+  /** Says when a change could not be saved. */
+  notice: ReactNode;
 } {
   const workState = useConversationWorkState();
   const { dismissed } = useInboxDismissals(workItems, workFacts);
   const dismissals = useInboxDismissActions(workItems, workFacts);
-  const [renaming, setRenaming] = useState<{
-    item: HomeWorkItem;
-    trigger: HTMLElement;
-  } | null>(null);
   const finished = new Set(
     [...lanes.recentlyFinished, ...lanes.settled].map((item) => item.id),
   );
@@ -102,35 +77,8 @@ export function useFinishedChatActions({
         onSnoozeWake: (target, wakeAt) => {
           if (wakeAt !== null) lanes.snooze(target.id, wakeAt);
         },
-        onRename: canRename(item)
-          ? (target, trigger) => setRenaming({ item: target, trigger })
-          : undefined,
       };
     },
-    surfaces: (
-      <>
-        {dismissals.notice}
-        {renaming?.item.conversationId && renaming.item.agentSlug && (
-          <LazyBoundary
-            load={loadChatRenameDialog}
-            pending={null}
-            surface={{ id: 'rename-chat', label: 'Rename chat' }}
-            componentProps={{
-              conversationId: renaming.item.conversationId,
-              agentSlug: renaming.item.agentSlug,
-              title: renaming.item.title,
-              returnFocusTarget: renaming.trigger,
-              onRename: (title: string) => {
-                // An open chat shows its own copy of the title.
-                const open = renaming.item.chatSessionId;
-                if (open && activeChatsStore.getSnapshot()[open])
-                  activeChatsStore.updateChat(open, { title });
-              },
-              onClose: () => setRenaming(null),
-            }}
-          />
-        )}
-      </>
-    ),
+    notice: dismissals.notice,
   };
 }

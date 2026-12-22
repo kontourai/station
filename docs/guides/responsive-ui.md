@@ -760,9 +760,9 @@ An item's menu may repeat an action from the item's own page. Your own agent
 offers its page's Chat, Duplicate and Delete, and a Task card offers the Task
 header's moves and Copy link. Reuse the action's owner, so its limits and its
 confirmation come with it: Task moves are `taskStatusMoves` and
-`useTaskStatusMove`. A finished chat on Home takes Mark done, Rename and Snooze
-from `useFinishedChatActions`, on mouse-sized rows only. A phone inbox row's
-hold opens its Details sheet.
+`useTaskStatusMove`. A finished chat on Home takes Mark done and Snooze from
+`useFinishedChatActions`, on mouse-sized rows only. A phone inbox row's hold
+opens its Details sheet.
 
 A menu opened at a point closes on Escape, an outside press or scrolling. A
 right-click elsewhere closes it and opens that item's menu instead.
