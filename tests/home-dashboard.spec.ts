@@ -252,7 +252,7 @@ for (const width of [390, 768, 1440]) {
     for (const theme of ['light', 'dark'] as const) {
       test(`Home leads with its figures and charts at ${width}px in ${theme}`, async ({
         page,
-      }) => {
+      }, testInfo) => {
         await openHome(page, { width, theme });
         const glance = page.getByRole('region', { name: /^At a glance/ });
         await expect(
@@ -321,7 +321,7 @@ for (const width of [390, 768, 1440]) {
               await target.innerText(),
             ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         await page.screenshot({
-          path: test.info().outputPath(`home-${width}-${theme}.png`),
+          path: testInfo.outputPath(`home-${width}-${theme}.png`),
           fullPage: true,
         });
       });

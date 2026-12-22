@@ -442,6 +442,9 @@ vi.mock('../contexts/ConfigContext', () => ({
     isSaving: false,
   }),
 }));
+vi.mock('../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => undefined,
+}));
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] }, isLoading: false }),
 }));
