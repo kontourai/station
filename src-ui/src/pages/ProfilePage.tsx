@@ -8,6 +8,7 @@ import {
   type MouseEvent,
   type ReactNode,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -41,6 +42,7 @@ import { describeCostCoverage } from '../components/usage-stats/UsageSummaryCard
 import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuth } from '../contexts/AuthContext';
+import { navigationStore } from '../contexts/navigation-store';
 import { pluginRegistry } from '../core/PluginRegistry';
 import { useAccountPreview } from '../hooks/useAccountPreview';
 import { StationToolLibraryProvider } from '../views/agent-editor/ToolLibraryContext';
@@ -137,16 +139,32 @@ function ProfileDisclosure({
   title,
   hint,
   children,
+  guardOwner,
 }: {
   title: string;
   hint?: string;
   children: ReactNode;
+  guardOwner?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <details
       className="profile-disclosure"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        const details = event.currentTarget;
+        if (details.open || !guardOwner) {
+          setOpen(details.open);
+          return;
+        }
+        // Keep the editor mounted until the close is confirmed.
+        navigationStore.runNavigationGuards(
+          () => setOpen(false),
+          () => {
+            details.open = true;
+          },
+          { owner: guardOwner },
+        );
+      }}
     >
       <summary>
         {title}
@@ -161,6 +179,7 @@ export function ProfilePage() {
   return useAccountPreview() ? <AccountWorkspace /> : <LegacyProfile />;
 }
 function LegacyProfile() {
+  const insightsOwner = useId();
   const fleet = useDelegatedRunsEnabled();
   const { usageStats, loading, error, retryUsage, rescan } = useAnalytics();
   const { user, status, provider } = useAuth();
@@ -503,8 +522,12 @@ function LegacyProfile() {
         <ProfileDisclosure title="Milestones">
           <AchievementsBadge links={achievementLinks} />
         </ProfileDisclosure>
-        <ProfileDisclosure title="Diagnostics" hint="Tools, errors & activity">
-          <InsightsDashboard />
+        <ProfileDisclosure
+          title="Diagnostics"
+          hint="Tools, errors & activity"
+          guardOwner={insightsOwner}
+        >
+          <InsightsDashboard guardOwner={insightsOwner} />
         </ProfileDisclosure>
         {totalMessages > 0 && (
           <ProfileDisclosure title="Activity history" hint="Daily records">

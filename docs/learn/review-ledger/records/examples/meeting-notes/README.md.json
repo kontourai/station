@@ -44,7 +44,17 @@
 
     "src-server/routes/knowledge/knowledge-record-routes.ts",
 
-    "src-server/routes/knowledge/neo4j-graph-routes.ts"
+    "src-server/routes/knowledge/neo4j-graph-routes.ts",
+
+    "examples/meeting-notes/src/__tests__/AskPane.test.tsx",
+
+    "examples/meeting-notes/src/RootPicker.tsx",
+
+    "examples/meeting-notes/src/__tests__/CaptureModal.test.tsx",
+
+    "examples/meeting-notes/src/__tests__/GraphPane.test.tsx",
+
+    "examples/meeting-notes/src/__tests__/RootPicker.test.tsx"
   ],
 
   "checks": [

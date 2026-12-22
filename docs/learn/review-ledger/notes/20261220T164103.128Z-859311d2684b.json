@@ -1,0 +1,7 @@
+{
+  "revision": "03b39f62d50406b891ddf20d9aed305c2c90723b",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Traced the Projects topic through ProjectPage, ProjectSourcesSection, ProjectKnowledgeSources and ProjectKnowledgeSection. Files separates repository setup, S3, connections and learning review from registered library imports and category documents or rules. Compared the generated Projects and Knowledge topics with their owners and validated 141 shipped topics with docs:mcp:check. This review covers navigation, local edits and source visibility only. External MCP delivery, live AWS permissions and other topics remain outside it.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
