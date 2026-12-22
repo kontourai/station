@@ -1,0 +1,13 @@
+{
+  "revision": "603670e35e1842dd09a96f140e466ae56933e1c8",
+
+  "notes": [
+    {"path":"docs/user/work-board.md","note":"Traced the native Add a pin disclosure in SpatialBoardControls. The empty Board now has one control. Reopening it moves focus after the form is visible, keeps the ID and retains the same typed scope validation. Checked the rendered reference fields, the empty Board tests and the 44px disclosure floor.","inputs":["docs/user/work-board.md","src-ui/src/workspace-panes/SpatialBoardControls.tsx","src-ui/src/workspace-panes/SpatialBoardWorkspacePane.css","src-ui/src/workspace-panes/SpatialBoardWorkspacePane.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Files → Add a pane → Work Board. Changing empty Board disclosure and focus does not change Project entry, exact reference lookup, revision checks, or the documented recovery path.","inputs":["docs/user/getting-started.md","docs/user/work-board.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Followed the Personal Work Board link to workspace-surfaces. The existing SDK mutation, resolver, Project host and revision checks are unchanged. The pane delegates the single pin disclosure to its own form.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/SpatialBoardWorkspacePane.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the shared Task channel design against the personal Board pane caller. The local pin form change has no effect on Task handoff, room membership, evidence or owner authority.","inputs":["docs/design/shared-task-channels.md"]}
+  ]
+}

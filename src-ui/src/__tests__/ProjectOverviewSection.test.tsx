@@ -47,13 +47,13 @@ vi.mock('../contexts/useShowSurface', () => ({
 vi.mock('../components/home/HomeStartComposer', () => ({
   HomeStartComposer: ({
     projectPrompt,
-    projectFocus,
+    projectInputRef,
     onShapeTask,
     renderProjectLayout,
   }: ComponentProps<typeof HomeStartComposer>) =>
     renderProjectLayout?.(
       <>
-        <textarea placeholder={projectPrompt} data-focus={projectFocus} />
+        <textarea ref={projectInputRef} placeholder={projectPrompt} />
         <button type="button" onClick={() => onShapeTask?.('Plan the docs')}>
           {onShapeTask ? 'Create task' : 'Start'}
         </button>
@@ -124,17 +124,43 @@ function task(id: string): TaskRecord {
   };
 }
 
+test('an empty Project arriving late preserves focus until the user asks to compose', () => {
+  fixture.tasks = [];
+  fixture.sessions = [];
+  fixture.tasksPending = true;
+  navigationStore.navigate('/projects/docs');
+  const page = () => (
+    <>
+      <button type="button">Other view</button>
+      {tree()}
+    </>
+  );
+  try {
+    const view = renderOverview(page());
+    const other = screen.getByRole('button', { name: 'Other view' });
+    other.focus();
+    fixture.tasksPending = false;
+    view.rerender(page());
+    expect(screen.getByText('Docs Site is ready')).toBeTruthy();
+    expect(document.activeElement).toBe(other);
+    fireEvent.click(screen.getByRole('button', { name: 'Plan a task' }));
+    expect(document.activeElement).toBe(
+      screen.getByPlaceholderText('What should we do in Docs Site?'),
+    );
+  } finally {
+    fixture.tasksPending = false;
+  }
+});
+
 test('a new project offers its three steps and removes them after the first chat', () => {
   fixture.tasks = [];
   fixture.sessions = [];
   navigationStore.navigate('/projects/docs');
   const view = renderOverview(tree());
   expect(screen.getByText('Docs Site is ready')).toBeTruthy();
-  expect(
-    screen
-      .getByPlaceholderText('What should we do in Docs Site?')
-      .getAttribute('data-focus'),
-  ).toBe('0');
+  expect(document.activeElement).toBe(
+    screen.getByPlaceholderText('What should we do in Docs Site?'),
+  );
   expect(screen.getByRole('button', { name: 'Start a chat' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Plan a task' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Add files' })).toBeTruthy();

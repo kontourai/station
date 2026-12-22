@@ -392,6 +392,16 @@ for (const width of [390, 1440]) {
         await page
           .getByRole('textbox', { name: 'Note', exact: true })
           .fill('Keep this note through retry.');
+        if (width === 390) {
+          for (const name of ['Description', 'Note']) {
+            const field = workspace.getByRole('textbox', { name, exact: true });
+            await expect(field).toBeVisible();
+            const size = await field.evaluate((element) =>
+              parseFloat(getComputedStyle(element).fontSize),
+            );
+            expect(size, name).toBeGreaterThanOrEqual(16);
+          }
+        }
         await workspace
           .getByRole('button', { name: 'Tasks', exact: true })
           .click();
