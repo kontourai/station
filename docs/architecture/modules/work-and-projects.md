@@ -101,6 +101,14 @@ Recovery preserves quarantined bytes under a visible recovered name when the
 original name is unavailable. A path change during the operation returns a
 Library path refusal.
 
+During Project deletion the Library moves the upload folder aside before
+the [route](../../../src-server/routes/projects/projects.ts) removes the held
+Project revision. A refused removal restores the folder if its identity and
+destination are still safe. Once removal commits, the Library checks the
+retired folder again before clearing it. A cleanup failure can leave files
+on disk. Station logs the retired folder name and continues schedule and
+terminal cleanup without asking the operator to delete the Project again.
+
 ## Project working configuration
 
 [ProjectWorkingConfigurationService](../../../src-server/services/projects/project-working-configuration.ts)
