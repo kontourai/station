@@ -790,6 +790,8 @@ the current execution Session and its event sequence.
 
 `POST` to that same path accepts `{kind, key, message, expectedHead?}`.
 `kind` is `steer`, `follow-up` or `display`; steer requires the observed head.
+A message must contain non-whitespace text. Station rejects a blank message
+with HTTP 400 before reserving the key. It preserves whitespace in valid messages.
 The key is idempotent over kind, sender, text and the supplied head. A matching
 retry returns its retained entry even after the head advances. Changed input
 returns HTTP409 `inbox_key_conflict`. A new entry with a stale head returns
@@ -2638,6 +2640,12 @@ replays persisted events in pages of at most 64 rows and approximately 1 MiB
 the same connection, so CLI observers do not see a false completion. A snapshot
 reconciles compacted activity/projection notifications; per-session read access
 is checked again before queued content is written.
+
+When a client leaves during a snapshot, Station releases its presence and
+subscription immediately. If the snapshot later finishes, that disconnect
+is a normal client close. A cancelled `GET /api/orchestration/sessions/read-model`
+inventory read records HTTP 499 when it rejects with the request's own abort
+reason. Other read failures remain errors.
 
 Station's SessionDetail subscribes to the tab's shared orchestration feed and
 filters canonical events by Session id. Closing a detail releases its local
