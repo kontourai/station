@@ -62,7 +62,7 @@ function useContextMeter(
   readTarget?: StationConnection | null,
   poll?: boolean,
   /**
-   * Chat details: while a new engine's context is awaited (after Start fresh
+   * Chat workspace: while a new engine's context is awaited (after Start fresh
    * or a switch) the old figure is not shown. Without the preview the meter
    * keeps the last figure, as on main.
    */
@@ -111,7 +111,7 @@ export function SharedChatUsage({
 }: {
   source?: ChatUsageSource;
   readTarget: StationConnection | null;
-  /** The Chat details preview is on (see `useContextMeter`). */
+  /** The Chat workspace preview is on (see `useContextMeter`). */
   redesigned?: boolean;
   children: ReactNode;
 }) {
@@ -154,7 +154,7 @@ export function ContextPercentage(props: ContextPercentageProps) {
 }
 
 function ContextPercentageRead(props: ContextPercentageProps) {
-  // The Details intent is provided only with Chat details on.
+  // The Details intent is provided only with Chat workspace on.
   const redesigned = useContext(ChatDetailsIntentContext) !== null;
   const meter = useContextMeter(props, undefined, undefined, redesigned);
   return <ContextPercentageButton {...props} meter={meter} />;

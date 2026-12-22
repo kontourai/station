@@ -35,7 +35,7 @@ export function ChildChatDetails({
   onClose(): void;
 }) {
   const { connection } = entry;
-  const redesigned = useSurfaceVisibilityFlags().has('chat-details');
+  const redesigned = useSurfaceVisibilityFlags().has('chat-workspace');
   const running = session.status === 'running';
   const { events } = useSessionTranscriptEvents(
     connection.apiBase,
@@ -90,7 +90,7 @@ export function ChildChatDetails({
           details={{
             canMutate: false,
             target: { intent: { section: 'work' }, revision: 0 },
-            // Without Chat details the sheet keeps the classic shape the
+            // Without Chat workspace the sheet keeps the classic shape the
             // chat's own Details has there: its rows, Usage and Work.
             ...(redesigned && {
               redesigned: true,

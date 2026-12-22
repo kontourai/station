@@ -60,7 +60,7 @@ export function SessionGoalControl({
       scope={scope}
       inInspector={inInspector}
       canMutate={canMutate}
-      redesigned={flags.has('chat-details')}
+      redesigned={flags.has('chat-workspace')}
     />
   );
 }
@@ -75,7 +75,7 @@ function GoalSurface({
   sessionId: string;
   inInspector?: boolean;
   canMutate: boolean;
-  /** Chat details' copy and layout; without it, main's words. */
+  /** Chat workspace's copy and layout; without it, main's words. */
   redesigned: boolean;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {

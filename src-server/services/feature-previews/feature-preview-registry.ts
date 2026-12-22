@@ -224,17 +224,11 @@ export class FeaturePreviewRegistry {
       description:
         'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
     });
-    this.rememberConsumer({
-      id: 'chat-details',
-      label: 'Chat details',
-      description:
-        'See setup, usage and work together. Open Details from the chat, an answer or a command.',
-    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
-        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
+        'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Open Details for setup, usage and work, from the chat, an answer or a command. Inline Inbox approvals also work with this preview off.',
     });
     this.pullRequestWorkspace = this.bind({
       id: 'pull-request-workspace',

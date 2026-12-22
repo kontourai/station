@@ -501,7 +501,7 @@ export function useChatInput({
     ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
-      : // Chat details' reason (its Setup links to Providers); without the
+      : // Chat workspace's reason (its Setup links to Providers); without the
         // preview the picker keeps main's words.
         chatDetailsCommands && stationModels && !hasSelectableStationModel
         ? 'No ready provider offers a model for this chat.'

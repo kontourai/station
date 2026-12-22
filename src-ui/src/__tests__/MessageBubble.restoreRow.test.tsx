@@ -5,8 +5,8 @@
  * continue the chat and, for a chat on another Station, only while that
  * Station is current and allows checkpoint restore (lane N, N-SQ3 item 1).
  * The user message's menu is the one every chat kind draws; a relay answer
- * has no host answer actions. In the Chat workspace, without Chat details,
- * the hover bar keeps the classic Fork icon where the preview offers Edit
+ * has no host answer actions. In the Chat workspace, a reader that cannot
+ * open Details keeps the classic Fork icon where the dock's chat offers Edit
  * and resend.
  */
 
@@ -244,7 +244,7 @@ test.each([
   [false, 'Fork from this answer', 'Edit and resend'],
   [true, 'Edit and resend', 'Fork from this answer'],
 ])(
-  'in the Chat workspace, with Chat details %s, the message’s hover bar offers %s, not %s',
+  'in the Chat workspace, where Details opens from the chat (%s), the message’s hover bar offers %s, not %s',
   async (details, shown, absent) => {
     const bubble = (
       <MessageBubble

@@ -368,82 +368,85 @@ export function SessionContextRows({
   const relativeStart = relativeTimeAgoFromIso(startedAt, now);
   const run = (action?: () => void) =>
     action ? () => wrap(action) : undefined;
+  // What a discard settled to: Setup's Workspace row in either Details.
+  const discardedRow = discarded ? (
+    <Row
+      label="Workspace"
+      icon={<FolderGlyph className="session-context-card__glyph" />}
+    >
+      <span className="session-context-card__primary">
+        {settlement.evidence.branchKept === 'checked-out-elsewhere'
+          ? 'Discarded. Its branch was kept because another folder has it checked out.'
+          : settlement.evidence.branchKept === 'rebase-in-progress'
+            ? 'Discarded. Its branch was kept for a rebase in progress.'
+            : settlement.evidence.branchKept === 'bisect-in-progress'
+              ? 'Discarded. Its branch was kept for a bisect in progress.'
+              : settlement.evidence.branchKept === 'recreated'
+                ? 'Discarded. Its branch was recreated and kept.'
+                : settlement.evidence.branchKept === 'moved'
+                  ? 'Discarded. Its branch changed and was kept.'
+                  : settlement.evidence.leftFolder
+                    ? 'Discarded. The folder at its path was left as it was.'
+                    : 'Worktree discarded'}
+      </span>
+      {discardedAt && discardedAgo ? (
+        <time
+          className="session-context-card__secondary"
+          dateTime={discardedAt}
+          title={formatDateTime(discardedAt)}
+        >
+          {discardedAgo}
+        </time>
+      ) : null}
+    </Row>
+  ) : null;
   const setupRows = (
     <>
-      {discarded ? (
-        <Row
-          label="Workspace"
-          icon={<FolderGlyph className="session-context-card__glyph" />}
-        >
-          <span className="session-context-card__primary">
-            {settlement.evidence.branchKept === 'checked-out-elsewhere'
-              ? 'Discarded. Its branch was kept because another folder has it checked out.'
-              : settlement.evidence.branchKept === 'rebase-in-progress'
-                ? 'Discarded. Its branch was kept for a rebase in progress.'
-                : settlement.evidence.branchKept === 'bisect-in-progress'
-                  ? 'Discarded. Its branch was kept for a bisect in progress.'
-                  : settlement.evidence.branchKept === 'recreated'
-                    ? 'Discarded. Its branch was recreated and kept.'
-                    : settlement.evidence.branchKept === 'moved'
-                      ? 'Discarded. Its branch changed and was kept.'
-                      : settlement.evidence.leftFolder
-                        ? 'Discarded. The folder at its path was left as it was.'
-                        : 'Worktree discarded'}
-          </span>
-          {discardedAt && discardedAgo ? (
-            <time
-              className="session-context-card__secondary"
-              dateTime={discardedAt}
-              title={formatDateTime(discardedAt)}
-            >
-              {discardedAgo}
-            </time>
-          ) : null}
-        </Row>
-      ) : workspace && (workspace.projectName || workspace.directory) ? (
-        <Row
-          label="Workspace"
-          icon={<FolderGlyph className="session-context-card__glyph" />}
-          onSelect={run(workspace.action?.onSelect)}
-          actionHint={workspace.action?.label}
-        >
-          <span
-            className="session-context-card__primary"
-            title={
-              workspace.managed && !workspace.projectName
-                ? (workspace.directory ?? undefined)
-                : undefined
-            }
+      {discardedRow ??
+        (workspace && (workspace.projectName || workspace.directory) ? (
+          <Row
+            label="Workspace"
+            icon={<FolderGlyph className="session-context-card__glyph" />}
+            onSelect={run(workspace.action?.onSelect)}
+            actionHint={workspace.action?.label}
           >
-            {workspace.projectName ??
-              (workspace.managed
-                ? MANAGED_WORKSPACE_LABEL
-                : directoryName(workspace.directory as string))}
-          </span>
-          {workspace.directory && workspace.managed ? (
-            workspace.projectName ? (
+            <span
+              className="session-context-card__primary"
+              title={
+                workspace.managed && !workspace.projectName
+                  ? (workspace.directory ?? undefined)
+                  : undefined
+              }
+            >
+              {workspace.projectName ??
+                (workspace.managed
+                  ? MANAGED_WORKSPACE_LABEL
+                  : directoryName(workspace.directory as string))}
+            </span>
+            {workspace.directory && workspace.managed ? (
+              workspace.projectName ? (
+                <span
+                  className="session-context-card__secondary"
+                  title={workspace.directory}
+                >
+                  {MANAGED_WORKSPACE_LABEL}
+                </span>
+              ) : null
+            ) : workspace.directory ? (
               <span
-                className="session-context-card__secondary"
+                className="session-context-card__secondary session-context-card__path"
                 title={workspace.directory}
               >
-                {MANAGED_WORKSPACE_LABEL}
+                <bdi dir="ltr">{workspace.directory}</bdi>
               </span>
-            ) : null
-          ) : workspace.directory ? (
-            <span
-              className="session-context-card__secondary session-context-card__path"
-              title={workspace.directory}
-            >
-              <bdi dir="ltr">{workspace.directory}</bdi>
-            </span>
-          ) : null}
-          {workspace.action ? (
-            <span className="session-context-card__hint" aria-hidden="true">
-              {workspace.action.label}
-            </span>
-          ) : null}
-        </Row>
-      ) : null}
+            ) : null}
+            {workspace.action ? (
+              <span className="session-context-card__hint" aria-hidden="true">
+                {workspace.action.label}
+              </span>
+            ) : null}
+          </Row>
+        ) : null)}
       {gitStatus?.isRepo ? (
         <Row
           label="Branch"
@@ -638,14 +641,19 @@ export function SessionContextRows({
         {details.setup ? (
           <>
             {details.setup}
-            {conversationId && worktreeFacts && !discarded && (
-              <ul className="session-context-card__rows">
-                <WorktreeRow
-                  conversationId={conversationId}
-                  facts={worktreeFacts}
-                  now={now}
-                />
-              </ul>
+            {discardedRow ? (
+              <ul className="session-context-card__rows">{discardedRow}</ul>
+            ) : (
+              conversationId &&
+              worktreeFacts && (
+                <ul className="session-context-card__rows">
+                  <WorktreeRow
+                    conversationId={conversationId}
+                    facts={worktreeFacts}
+                    now={now}
+                  />
+                </ul>
+              )
             )}
           </>
         ) : (

@@ -89,8 +89,6 @@ interface ChatWorkspaceHeaderProps {
   onNewChat?: () => void;
   actions: readonly ChatWorkspaceAction[];
   paletteOnly?: readonly ChatWorkspaceAction[];
-  /** Chat details on: its Copy and Developer groups organize the menu. */
-  detailsPreview?: boolean;
   commandIdentity?: ChatCommandIdentity;
   notice?: ReactNode;
 }
@@ -180,7 +178,6 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       return Glyph && !row.glyph ? { ...row, glyph: <Glyph /> } : row;
     }),
     isMobile,
-    props.detailsPreview,
   );
   return {
     header,

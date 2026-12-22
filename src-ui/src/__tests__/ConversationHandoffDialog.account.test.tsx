@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /**
- * With Chat details on, the Switch agent dialog's Account row reads the
+ * With Chat workspace on, the Switch agent dialog's Account row reads the
  * account-usage route for the chosen target alone, once it is chosen, and
  * only for a person the host grants access:manage (lane O, O-SQ1 items 3
  * and 5). Opening the dialog over several Agents starts no read per row.
@@ -27,6 +27,8 @@ const host = vi.hoisted(() => ({
   grant: 'operator' as 'operator' | 'reader',
   // How the account-usage route answers: a plan, a server failure, or a 403.
   usage: 'ok' as 'ok' | 'fail' | 'forbidden',
+  // The Feature Previews on: Chat workspace unless a test turns it off.
+  flags: ['chat-workspace'] as string[],
 }));
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -48,7 +50,7 @@ vi.mock('../lib/outboundQueue', () => ({
   outboundDispatch: { fenceConversationHandoff: vi.fn() },
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['chat-details']),
+  useSurfaceVisibilityFlags: () => new Set(host.flags),
 }));
 vi.mock('../hooks/useNewChatSelectionModel', () => ({
   useNewChatSelectionModel: () => ({
@@ -108,6 +110,7 @@ let transport: Mock<
 beforeEach(() => {
   host.grant = 'operator';
   host.usage = 'ok';
+  host.flags = ['chat-workspace'];
   sessionStorage.clear();
   transport = vi.fn(async (input: URL | RequestInfo) => {
     const path = new URL(String(input)).pathname;
@@ -241,6 +244,20 @@ test('the account row reads only the chosen target, once, and none on open', asy
   fireEvent.click(screen.getByRole('radio', { name: /Kiro agent/ }));
   expect(await account().findByText('kiro plan · 60% left')).toBeTruthy();
   expect(accountReads()).toEqual(['/api/connections/agent/kiro/account-usage']);
+});
+
+test('with Chat workspace off, choosing a target draws no Account row and reads neither authority nor account usage', async () => {
+  host.flags = [];
+  const client = renderDialog();
+  fireEvent.click(screen.getByRole('radio', { name: /Kiro agent/ }));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(screen.queryByRole('region', { name: 'Account limits' })).toBeNull();
+  expect(
+    client.getQueryCache().findAll({ queryKey: ['engine-accounts'] }),
+  ).toEqual([]);
+  expect(transport).not.toHaveBeenCalled();
 });
 
 test('a person without access:manage sees the admin line and causes no account read', async () => {

@@ -216,27 +216,25 @@ async function openChat(page: Page, viewport: { width: number }) {
   await (await layoutsReady).finished();
 }
 
+/** Details' redesigned sheet is part of the Chat workspace preview. */
 async function enableChatDetails(page: Page) {
   await page.route('**/api/feature-previews', (route) =>
     route.fulfill({
       json: {
         success: true,
-        data: [{ id: 'chat-details', label: 'Chat details', enabled: true }],
+        data: [
+          { id: 'chat-workspace', label: 'Chat workspace', enabled: true },
+        ],
       },
     }),
   );
 }
 
 async function openChatDetails(page: Page): Promise<Locator> {
-  const phoneActions = page.getByRole('button', {
-    name: 'Chat actions',
-    exact: true,
-  });
-  // A phone's Chat actions sheet has the row; a desktop bar has the gear.
-  if (await phoneActions.isVisible()) {
-    await phoneActions.click();
-    await page.getByRole('menuitem', { name: /^Details\b/ }).click();
-  } else await page.getByRole('button', { name: /^Details\b/ }).click();
+  // The chat header's More holds Details: a menu on a desktop, a sheet on a
+  // phone.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('menuitem', { name: /^Details\b/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
   await expect(dialog).toBeVisible();
   await dialog.evaluate((element) =>

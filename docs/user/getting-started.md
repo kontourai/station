@@ -1035,15 +1035,14 @@ messages arrive.
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
-Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Project remote base** shows how many commits the
-checkout is ahead of and behind the repository's locally recorded `origin`
-default branch. The comparison is unavailable when Station cannot resolve that
-branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat and voice settings**. The inspector also
-holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
-with a recorded patch, choose **Open turn patch** to review it under Changes.
+Open **Details** for the chat's **Setup**, **Usage** and **Work**. Fold a
+section to keep it closed on this device. **Setup** shows the chat's agent,
+model and account, its folder and tool servers, and links to **Chat and voice
+settings**. **Usage** splits tokens by agent, delegated work included, and
+**Work** lists what the chat is running and what it produced, including linked
+pull requests. The inspector
+also holds **Files**, **Changes** and **Terminal**. From an answer with a
+recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
@@ -1059,8 +1058,8 @@ With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
 can ask about the work in a chat without adding to that chat. With **Chat
 workspace** enabled, choose **Open a side chat** in the chat header's **More**
 menu under **Continue elsewhere**; the row appears once the chat has a finished
-reply. With **Chat workspace** off, the chat's **More** menu offers it when
-**Chat details** is on, and the composer's **+** menu offers it otherwise. Station opens an empty side chat with
+reply. The composer's **+** menu offers the action when **Chat workspace** is
+off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview

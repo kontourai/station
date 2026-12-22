@@ -69,7 +69,7 @@ vi.mock('../lib/outboundQueue', () => ({
       fenceConversationHandoff(...(args as [unknown, () => Promise<unknown>])),
   },
 }));
-// Chat details off: the dialog keeps its layout from before that preview.
+// Chat workspace off: the dialog keeps main's layout.
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => new Set<string>(),
 }));

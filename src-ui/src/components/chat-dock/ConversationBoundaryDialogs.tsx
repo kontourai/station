@@ -92,7 +92,7 @@ export function ConversationBoundaryDialogs({
     typeof useOrchestrationSessionsQuery
   >['refetch'];
   handoffAvailable?: boolean;
-  /** The Chat details preview is on: its names for the boundary dialogs. */
+  /** The Chat workspace preview is on: its names for the boundary dialogs. */
   chatDetails?: boolean;
   onStageAgentChange?: React.ComponentProps<
     typeof ConversationHandoffDialog

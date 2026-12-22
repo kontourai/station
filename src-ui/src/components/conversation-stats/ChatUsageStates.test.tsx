@@ -385,7 +385,9 @@ test.each([false, true])(
     expect(
       screen.getByText('Reused from cache').nextElementSibling?.textContent,
     ).toBe('Not reported');
-    const model = screen.getByText('Claude Sonnet').closest('summary')!;
+    const model = screen
+      .getByText('Claude Sonnet', { selector: 'summary span' })
+      .closest('summary')!;
     expect(model.closest('details')?.open).toBe(false);
     fireEvent.click(model);
     expect(screen.getByRole('textbox', { name: 'Model ID' })).toHaveProperty(

@@ -10,7 +10,7 @@ export function MessageActionBar({
   children,
 }: {
   copy?: { label: string; onSelect: () => void };
-  /** The classic icon; Chat details offers Edit and resend in its place. */
+  /** The classic icon; Chat workspace offers Edit and resend in its place. */
   fork?: () => void;
   edit?: () => void;
   children?: ReactNode;

@@ -102,7 +102,6 @@ describe('FeaturePreviewRegistry', () => {
       }),
       expect.objectContaining({ id: 'navigation-history', enabled: false }),
       expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
-      expect.objectContaining({ id: 'chat-details', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
@@ -150,7 +149,6 @@ describe('FeaturePreviewRegistry', () => {
       }),
       expect.objectContaining({ id: 'navigation-history', enabled: false }),
       expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
-      expect.objectContaining({ id: 'chat-details', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
@@ -269,6 +267,32 @@ describe('FeaturePreviewRegistry', () => {
     });
   });
 
+  test('a saved Chat details choice is ignored: it folded into Chat workspace before release', async () => {
+    const directory = home();
+    mkdirSync(join(directory, 'config'), { recursive: true });
+    writeFileSync(
+      featurePreviewStatePath(directory),
+      JSON.stringify({ 'chat-details': { enabled: true } }),
+    );
+    const registry = new FeaturePreviewRegistry(directory, logger);
+
+    const ids = registry.list().map((preview) => preview.id);
+    expect(ids).not.toContain('chat-details');
+    // The saved choice does not turn on the preview it folded into.
+    expect(registry.list()).toContainEqual(
+      expect.objectContaining({ id: 'chat-workspace', enabled: false }),
+    );
+    expect(
+      registry.chatWorkspace.select({
+        enabled: () => 'on',
+        disabled: () => 'off',
+      }),
+    ).toBe('off');
+    await expect(
+      registry.setEnabled('chat-details', true),
+    ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
+  });
+
   test('cannot toggle or list a persisted id that has no live consumer', async () => {
     const directory = home();
     const registry = new FeaturePreviewRegistry(directory, logger);
@@ -301,7 +325,6 @@ describe('FeaturePreviewRegistry', () => {
       }),
       expect.objectContaining({ id: 'navigation-history', enabled: false }),
       expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
-      expect.objectContaining({ id: 'chat-details', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),

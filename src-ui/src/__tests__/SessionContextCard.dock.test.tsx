@@ -46,7 +46,6 @@ const fixture = vi.hoisted(() => ({
   inbox: [] as unknown[],
   backgroundRunning: 0,
   chatWorkspace: false,
-  chatDetails: false,
   surfaceWidth: 0,
   // Width taken from the transcript's column by something beside it in the
   // surface, as an open Chat inventory aside takes it (#3882).
@@ -83,6 +82,13 @@ const fixture = vi.hoisted(() => ({
     | undefined,
   openModelForExecution: vi.fn(),
   showToast: vi.fn(),
+  // What the durable outbound queue reports, when a test sets it; otherwise
+  // the real snapshot, which jsdom cannot read and so reports unavailable.
+  // The Station's chats the dock can find a dialog's source chat in.
+  derivedSessions: [] as unknown[],
+  outboundQueue: undefined as
+    | { status: 'pending' | 'ready' | 'error'; turns: never[] }
+    | undefined,
   // The dock's answer opener, as the transcript (and its Basis chips) see it.
   openAnswerDetails: null as
     | ((
@@ -91,7 +97,12 @@ const fixture = vi.hoisted(() => ({
       ) => boolean)
     | null,
   // Every whole-chat inventory read Work asked for, and whether it ran.
-  inventoryReads: [] as Array<{ sessionId?: string; enabled?: boolean }>,
+  inventoryReads: [] as Array<{
+    sessionId?: string;
+    enabled?: boolean;
+    // Details Work's own read, told from Usage's tool-call outcomes (main's).
+    work: boolean;
+  }>,
 }));
 
 vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => {
@@ -109,6 +120,7 @@ vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => {
         fixture.inventoryReads.push({
           sessionId: scope.sessionId,
           enabled: options?.enabled,
+          work: Boolean(new Error().stack?.includes('ChatDetailsWork')),
         });
       return actual.useSessionInventoryQuery(
         scope as Parameters<typeof actual.useSessionInventoryQuery>[0],
@@ -245,6 +257,11 @@ vi.mock('../contexts/ActiveChatsContext', () => ({
     addEphemeralMessage: vi.fn(),
     clearEphemeralMessages: vi.fn(),
   }),
+  // The boundary dialogs read the chat's busy turn; this window holds none.
+  useActiveChatSelector: <T,>(
+    _sessionId: string,
+    selector: (state: null) => T,
+  ): T => selector(null),
 }));
 
 vi.mock('../contexts/open-chats-store', async (importOriginal) => ({
@@ -319,8 +336,19 @@ const chatInputStub = () => ({
   selectAttachmentFiles: vi.fn(async () => {}),
 });
 
+vi.mock('../hooks/useOutboundQueueSnapshot', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../hooks/useOutboundQueueSnapshot')>();
+  return {
+    ...actual,
+    useOutboundQueueSnapshot: (enabled: boolean) => {
+      const real = actual.useOutboundQueueSnapshot(enabled);
+      return fixture.outboundQueue ?? real;
+    },
+  };
+});
 vi.mock('../hooks/useDerivedSessions', () => ({
-  useDerivedSessions: () => [],
+  useDerivedSessions: () => fixture.derivedSessions,
 }));
 
 // Exits are instant here unless a test asks for the real hook
@@ -462,7 +490,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
         ...(fixture.chatWorkspace
           ? [{ id: 'chat-workspace', enabled: true }]
           : []),
-        ...(fixture.chatDetails ? [{ id: 'chat-details', enabled: true }] : []),
         ...(fixture.sideChats ? [{ id: 'side-chats', enabled: true }] : []),
       ],
     }),
@@ -570,7 +597,6 @@ beforeEach(() => {
   fixture.inbox = [inboxRow({})];
   fixture.backgroundRunning = 2;
   fixture.chatWorkspace = false;
-  fixture.chatDetails = false;
   fixture.surfaceWidth = 1200;
   fixture.besideTranscript = 0;
   fixture.authority = undefined;
@@ -582,6 +608,8 @@ beforeEach(() => {
   fixture.realExit = false;
   fixture.sideChats = false;
   fixture.chatInputOptions = undefined;
+  fixture.outboundQueue = undefined;
+  fixture.derivedSessions = [];
   fixture.openModelForExecution.mockClear();
   fixture.showToast.mockClear();
   fixture.inventoryReads = [];
@@ -650,7 +678,14 @@ const chip = () => screen.queryByRole('button', { name: /^Details/ });
 
 async function renderDetailsDock(client?: QueryClient) {
   renderDock(client);
-  fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
+  // Chat workspace's header lists Details in its chat menu; main's header
+  // has the Details chip.
+  if (fixture.chatWorkspace) {
+    fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
+  } else {
+    fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
+  }
   await screen.findByRole('dialog', { name: 'Details' });
 }
 
@@ -1009,8 +1044,8 @@ describe('linked pull requests', () => {
     });
   });
 
-  test('with Chat details a linked pull request is listed once, under Work › Produced', async () => {
-    fixture.chatDetails = true;
+  test('with Chat workspace a linked pull request is listed once, under Work › Produced', async () => {
+    fixture.chatWorkspace = true;
     fixture.authority = AUTHORITY;
     fixture.pullRequests = [
       {
@@ -1855,7 +1890,6 @@ describe('This chat in the command palette', () => {
     'publishes only the visible Rename action for a %s',
     async (_label, session, writable) => {
       fixture.chatWorkspace = true;
-      fixture.chatDetails = true;
       fixture.authority = AUTHORITY;
       fixture.session = { ...SESSION, ...session };
       renderDock(undefined, true);
@@ -1921,7 +1955,6 @@ describe('This chat in the command palette', () => {
   test('closes a previously visible command after the captured authority expires', async () => {
     let current = true;
     fixture.chatWorkspace = true;
-    fixture.chatDetails = true;
     fixture.authority = { ...AUTHORITY, isCurrent: () => current };
     renderDock(undefined, true);
     act(() => window.dispatchEvent(new CustomEvent('open-command-palette')));
@@ -1942,7 +1975,7 @@ describe('This chat in the command palette', () => {
   });
 });
 
-describe('each preview owns only what it adds', () => {
+describe('Chat workspace owns only what it adds', () => {
   const transcript = () => screen.getByTestId('transcript');
   const openDockMore = async () => {
     fireEvent.click(
@@ -1952,15 +1985,12 @@ describe('each preview owns only what it adds', () => {
   };
 
   test.each([
-    [false, false, 'absent'],
-    [true, false, 'absent'],
-    [false, true, 'provided'],
-    [true, true, 'provided'],
+    [false, 'absent'],
+    [true, 'provided'],
   ])(
-    'workspace %s, details %s: the answer menus, Basis chip and context ring see the Details intent %s',
-    async (workspace, details, intent) => {
+    'Chat workspace %s: the answer menus, Basis chip and context ring see the Details intent %s',
+    async (workspace, intent) => {
       fixture.chatWorkspace = workspace;
-      fixture.chatDetails = details;
       fixture.authority = AUTHORITY;
       renderDock();
       await waitFor(() =>
@@ -1969,7 +1999,31 @@ describe('each preview owns only what it adds', () => {
     },
   );
 
-  test('with neither preview the More menu keeps Summarize and Step through this chat', async () => {
+  test.each([false, true])(
+    // Details is everyone's home for the chat's inventory (main's reader is
+    // retired in every layout), so Work reads it either way; the composer's
+    // local commands and the redesigned Setup come only with the preview.
+    'Chat workspace %s: the composer’s local commands and the redesigned Setup come only with it; Work reads the chat’s inventory either way',
+    async (workspace) => {
+      fixture.chatWorkspace = workspace;
+      fixture.authority = AUTHORITY;
+      await renderDetailsDock();
+      const details = screen.getByRole('dialog', { name: 'Details' });
+      const workReads = () =>
+        fixture.inventoryReads.some((read) => read.work && read.enabled);
+      await waitFor(() => expect(workReads()).toBe(true));
+      expect(Boolean(fixture.chatInputOptions?.chatDetailsCommands)).toBe(
+        workspace,
+      );
+      // Both Details fold into Setup, Usage and Work; only the redesigned
+      // Setup groups what the chat runs on.
+      expect(
+        Boolean(within(details).queryByRole('heading', { name: 'Runs on' })),
+      ).toBe(workspace);
+    },
+  );
+
+  test('without Chat workspace the More menu keeps Summarize and Step through this chat', async () => {
     fixture.authority = AUTHORITY;
     deviceSettingsStore.set('developerToolsEnabled', true);
     renderDock();
@@ -1978,7 +2032,7 @@ describe('each preview owns only what it adds', () => {
     within(menu).getByRole('menuitem', { name: 'Step through this chat' });
   });
 
-  test('with neither preview a chat this window cannot change has no Summarize row', async () => {
+  test('without Chat workspace a chat this window cannot change has no Summarize row', async () => {
     fixture.authority = AUTHORITY;
     fixture.session = { ...SESSION, conversationOpenState: readOnly };
     renderDock();
@@ -1988,7 +2042,7 @@ describe('each preview owns only what it adds', () => {
     ).toBeNull();
   });
 
-  test('with neither preview the phone sheet keeps Summarize and Step through this chat', async () => {
+  test('without Chat workspace the phone sheet keeps Summarize and Step through this chat', async () => {
     stubPhone();
     fixture.authority = AUTHORITY;
     deviceSettingsStore.set('developerToolsEnabled', true);
@@ -2000,28 +2054,55 @@ describe('each preview owns only what it adds', () => {
     screen.getByRole('menuitem', { name: 'Step through this chat' });
   });
 
-  test('with Chat details on and the workspace preview off, More offers a side chat', async () => {
-    fixture.chatDetails = true;
-    fixture.sideChats = true;
-    fixture.authority = AUTHORITY;
-    renderDock();
-    const menu = await openDockMore();
-    await within(menu).findByRole('menuitem', { name: /^Open a side chat/ });
-  });
-
-  test('with only the workspace preview, Switch agent opens the model picker it always opened', async () => {
-    fixture.chatWorkspace = true;
-    fixture.authority = AUTHORITY;
-    renderDock();
-    fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
-    fireEvent.click(
-      within(screen.getByRole('menu', { name: 'More' })).getByRole('menuitem', {
-        name: /^Switch agent/,
-      }),
-    );
-    expect(fixture.openModelForExecution).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('dialog', { name: /Switch agent/ })).toBeNull();
-  });
+  // The row is the composer's Switch agent moved to the chat menu: it is held
+  // for the same reasons, failing closed while the queue can't be read.
+  test.each([
+    [
+      'a queued follow-up',
+      ['and then run the tests'],
+      { status: 'ready', turns: [] },
+      'Send or discard queued messages first.',
+    ],
+    [
+      'an unreadable queue',
+      [],
+      undefined,
+      'Queued message state is unavailable. Try again.',
+    ],
+    ['nothing queued', [], { status: 'ready', turns: [] }, undefined],
+  ] as const)(
+    'with the workspace preview and %s, the chat menu’s Switch agent is held for the handoff’s reason or opens the Switch agent dialog, never the model picker',
+    async (_label, queuedMessages, outboundQueue, held) => {
+      fixture.chatWorkspace = true;
+      fixture.authority = AUTHORITY;
+      fixture.session = { ...SESSION, queuedMessages: [...queuedMessages] };
+      fixture.outboundQueue = outboundQueue && { ...outboundQueue, turns: [] };
+      fixture.derivedSessions = [fixture.session];
+      renderDock();
+      fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+      const row = within(screen.getByRole('menu', { name: 'More' })).getByRole(
+        'menuitem',
+        { name: /^Switch agent/ },
+      );
+      fireEvent.click(row);
+      expect(fixture.openModelForExecution).not.toHaveBeenCalled();
+      if (held) {
+        expect(row.getAttribute('aria-disabled')).toBe('true');
+        expect(row.textContent).toContain(held);
+        expect(
+          screen.queryByRole('dialog', { name: /Switch agent/ }),
+        ).toBeNull();
+      } else {
+        // The boundary dialogs load as their own chunk.
+        await act(async () => {
+          await vi.dynamicImportSettled();
+        });
+        expect(
+          await screen.findByRole('dialog', { name: /Switch agent/ }),
+        ).toBeTruthy();
+      }
+    },
+  );
 
   test.each([
     [
@@ -2032,7 +2113,7 @@ describe('each preview owns only what it adds', () => {
   ])(
     '/fresh in %s is refused out loud, not a silent clear',
     async (_label, session, reason) => {
-      fixture.chatDetails = true;
+      fixture.chatWorkspace = true;
       fixture.authority = AUTHORITY;
       fixture.session = { ...SESSION, ...session };
       renderDock();
@@ -2061,7 +2142,7 @@ describe('the dock wires Work and This chat from the rendered menu', () => {
   ])(
     'a %s chat’s Details Work reads host inventory only for this Station’s own recorded chat, never a relay or a replay',
     async (_label, session, reads) => {
-      fixture.chatDetails = true;
+      fixture.chatWorkspace = true;
       fixture.authority = AUTHORITY;
       fixture.session = { ...SESSION, ...session };
       await renderDetailsDock();
@@ -2074,57 +2155,42 @@ describe('the dock wires Work and This chat from the rendered menu', () => {
     },
   );
 
-  // O-SQ3: the palette's This chat rows are the rows the dock's More menu
-  // renders, plus palette-only rows; nothing the menu filtered out.
+  // O-SQ3: the palette's This chat rows are the rows the chat menu renders,
+  // plus palette-only rows; nothing the menu filtered out.
   test.each<[string, Partial<ChatSession>]>([
     ['writable host', {}],
     ['read-only host', { conversationOpenState: readOnly }],
     ['relay', RELAY_BINDING],
     ['replay', REPLAY],
   ])(
-    'a %s chat publishes exactly the dock menu’s rows',
+    'a %s chat publishes exactly the chat menu’s rows',
     async (_label, session) => {
-      fixture.chatDetails = true;
+      fixture.chatWorkspace = true;
       fixture.authority = AUTHORITY;
       fixture.session = { ...SESSION, ...session };
       deviceSettingsStore.set('developerToolsEnabled', true);
       renderDock();
-      const menu = await (async () => {
-        fireEvent.click(
-          await screen.findByRole('button', { name: /^More dock actions/ }),
-        );
-        return screen.getByRole('menu', { name: 'More dock actions' });
-      })();
+      fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+      const menu = screen.getByRole('menu', { name: 'More' });
       await vi.dynamicImportSettled();
-      const rendered = Array.from(
-        menu.querySelectorAll('[role^="menuitem"]'),
-      ).map((row) => {
-        const copy = row.cloneNode(true) as Element;
-        for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
-          hidden.remove();
-        return (
-          row.getAttribute('aria-label') ??
-          copy.textContent ??
-          ''
-        ).trim();
-      });
+      // A switch (a panel beside the chat) is the menu's own; the palette
+      // runs commands, so it lists none.
+      const rendered = Array.from(menu.querySelectorAll('[role^="menuitem"]'))
+        .filter((row) => !row.querySelector('.action-overflow__switch'))
+        .map((row) => {
+          const copy = row.cloneNode(true) as Element;
+          for (const hidden of copy.querySelectorAll('[aria-hidden="true"]'))
+            hidden.remove();
+          return (
+            row.getAttribute('aria-label') ??
+            copy.textContent ??
+            ''
+          ).trim();
+        });
       const published = (readThisChatCommands()?.rows ?? []).filter(
         (row) => (row as { surface?: string }).surface !== 'palette',
       );
-      // The header adds its own dock rows (`ChatDockHeader`): Open chat,
-      // Background tasks and Browse turns are the dock's, not this chat's
-      // commands, and are never published.
-      const headerRows = [/^Open chat…/, /^Background tasks/, /^Browse turns$/];
-      const chatRows = rendered.filter(
-        (name) => !headerRows.some((header) => header.test(name)),
-      );
-      expect(published.map((row) => row.label).sort()).toEqual(chatRows.sort());
-      for (const filtered of [
-        /^Changed files/,
-        /^Background tasks/,
-        /^Browse turns/,
-      ])
-        expect(published.some((row) => filtered.test(row.label))).toBe(false);
+      expect(published.map((row) => row.label).sort()).toEqual(rendered.sort());
     },
   );
 });
@@ -2171,16 +2237,10 @@ describe('the Details gear and the lists it opens', () => {
     expect(await openDetails(false)).toBeTruthy();
   });
 
-  test.each([
-    [false, false],
-    [true, false],
-    [false, true],
-    [true, true],
-  ])(
-    'workspace %s, details %s: a linked pull request is listed once in Details',
-    async (workspace, details) => {
+  test.each([false, true])(
+    'Chat workspace %s: a linked pull request is listed once in Details',
+    async (workspace) => {
       fixture.chatWorkspace = workspace;
-      fixture.chatDetails = details;
       fixture.authority = AUTHORITY;
       fixture.pullRequests = [PR];
       renderDock();

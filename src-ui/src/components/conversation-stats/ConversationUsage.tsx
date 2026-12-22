@@ -176,21 +176,23 @@ export function ConversationUsage({
             {byEngine ? 'Reported by engine' : formatMeasuredTokens(total)}
           </dd>
         </div>
-        {!byEngine && (costs.length > 0 || accountKind !== 'model') && (
-          <div
-            className={
-              costs.length > 1 ? 'conversation-usage__costs' : undefined
-            }
-          >
-            <dt>Cost</dt>
-            <dd>
-              {costs.join(' · ') ||
-                (stats.estimatedCost !== undefined && !showEstimates
-                  ? 'Estimates hidden'
-                  : 'Not reported')}
-            </dd>
-          </div>
-        )}
+        {!byEngine &&
+          accountKind !== 'subscription' &&
+          (costs.length > 0 || accountKind !== 'model') && (
+            <div
+              className={
+                costs.length > 1 ? 'conversation-usage__costs' : undefined
+              }
+            >
+              <dt>Cost</dt>
+              <dd>
+                {costs.join(' · ') ||
+                  (stats.estimatedCost !== undefined && !showEstimates
+                    ? 'Estimates hidden'
+                    : 'Not reported')}
+              </dd>
+            </div>
+          )}
       </dl>
       <dl className="conversation-usage__counts">
         <div>
@@ -217,50 +219,47 @@ export function ConversationUsage({
         </section>
       )}
       {byEngine && (
-        <>
-          <h4>Reported by engine</h4>
-          <table
-            className="conversation-usage__table"
-            aria-label="Tokens by engine"
-          >
-            <thead>
-              <tr>
-                <th scope="col">Engine</th>
-                <th scope="col">Tokens</th>
+        <table
+          className="conversation-usage__table"
+          aria-label="Tokens by engine"
+        >
+          <thead>
+            <tr>
+              <th scope="col">Engine</th>
+              <th scope="col">Tokens</th>
+            </tr>
+          </thead>
+          <tbody>
+            {byEngine.map((engine) => (
+              <tr key={engine.provider}>
+                <th scope="row">
+                  {engineDisplayLabel(engine.provider) ?? engine.provider}
+                  {engine.modelId && (
+                    <>
+                      {' '}
+                      · <bdi>{engine.modelId}</bdi>
+                    </>
+                  )}
+                  {engine.lastContextPercentage !== undefined && (
+                    <p>
+                      Ended at {Math.round(engine.lastContextPercentage)}%
+                      context
+                    </p>
+                  )}
+                  {stats.contextAwaiting?.provider === engine.provider && (
+                    <p>No report yet</p>
+                  )}
+                </th>
+                <td>
+                  {formatMeasuredTokens(
+                    cacheInclusiveTotalTokens(engine.provider, engine) ??
+                      engine.totalTokens,
+                  )}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {byEngine.map((engine) => (
-                <tr key={engine.provider}>
-                  <th scope="row">
-                    {engineDisplayLabel(engine.provider) ?? engine.provider}
-                    {engine.modelId && (
-                      <>
-                        {' '}
-                        · <bdi>{engine.modelId}</bdi>
-                      </>
-                    )}
-                    {engine.lastContextPercentage !== undefined && (
-                      <p>
-                        Ended at {Math.round(engine.lastContextPercentage)}%
-                        context
-                      </p>
-                    )}
-                    {stats.contextAwaiting?.provider === engine.provider && (
-                      <p>No report yet</p>
-                    )}
-                  </th>
-                  <td>
-                    {formatMeasuredTokens(
-                      cacheInclusiveTotalTokens(engine.provider, engine) ??
-                        engine.totalTokens,
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+            ))}
+          </tbody>
+        </table>
       )}
       {(canChart || rows.length > 0) && (
         <fieldset

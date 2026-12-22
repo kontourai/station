@@ -74,7 +74,7 @@ export function ConversationContextResetDialog({
     idempotencyKey: string,
   ) => void;
   onClose: () => void;
-  /** Chat details names this "Start fresh context"; without it, main's words. */
+  /** Chat workspace names this "Start fresh context"; without it, main's words. */
   redesigned?: boolean;
 }) {
   const name = redesigned ? 'Start fresh context' : 'Reset agent context';

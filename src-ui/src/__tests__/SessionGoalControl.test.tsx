@@ -31,7 +31,7 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set([
       ...(fixtures.enabled ? ['session-goals'] : []),
-      ...(fixtures.chatDetails ? ['chat-details'] : []),
+      ...(fixtures.chatDetails ? ['chat-workspace'] : []),
     ]),
 }));
 vi.mock('@kontourai/station-sdk/session-goals', () => ({
@@ -196,7 +196,7 @@ test('a read-only conversation shows the goal with no actions', () => {
   expect(fixtures.mutate).not.toHaveBeenCalled();
 });
 
-test('with Chat details on, the goal uses its words, and the budget names no hardcoded engine', () => {
+test('with Chat workspace on, the goal uses its words, and the budget names no hardcoded engine', () => {
   fixtures.chatDetails = true;
   fixtures.query.data = {
     ...available,
@@ -216,7 +216,7 @@ test('with Chat details on, the goal uses its words, and the budget names no har
   expect(region.textContent).toContain('Saved paused.');
 });
 
-test('with Chat details on, an engine that cannot set a goal draws no Goal at all', () => {
+test('with Chat workspace on, an engine that cannot set a goal draws no Goal at all', () => {
   fixtures.chatDetails = true;
   fixtures.query.data = {
     ...available,
@@ -227,7 +227,7 @@ test('with Chat details on, an engine that cannot set a goal draws no Goal at al
   expect(screen.queryByRole('region', { name: 'Goal' })).toBeNull();
 });
 
-test('with Chat details off, an engine that cannot set a goal still shows its Session goal, as on main', () => {
+test('with Chat workspace off, an engine that cannot set a goal still shows its Session goal, as on main', () => {
   fixtures.query.data = {
     ...available,
     goal: undefined,

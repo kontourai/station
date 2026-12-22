@@ -11,7 +11,7 @@ export interface AnswerDetailsTarget {
 /**
  * Opens Details › Work at one answer of the chat the dock shows, and says
  * whether it did. The dock provides it in every preview state (unlike the
- * Chat details intent, whose presence means the preview is on), so the
+ * Details intent, whose presence means Chat workspace is on), so the
  * classic Basis chip opens the same sheet. False for another chat's answer,
  * or while the dock has no recorded chat to describe; the chip then opens
  * the Basis pane instead.

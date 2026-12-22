@@ -182,7 +182,6 @@ function mount(
   state: ChatState,
   surface: 'phone' | 'desktop',
   handlers: Record<string, () => void> = {},
-  detailsPreview = false,
 ) {
   const chrome = {
     canMaximize: false,
@@ -209,7 +208,6 @@ function mount(
           onOpen: handlers.details ?? vi.fn(),
         }}
         actions={dockRows(state, surface, handlers)}
-        detailsPreview={detailsPreview}
       />
     </NavigationProvider>,
   );
@@ -465,33 +463,26 @@ describe('the desktop menu lists the same groups under their names', () => {
   });
 });
 
-describe('the Copy group is Chat details’', () => {
-  test.each(['desktop', 'phone'] as const)(
-    'without Chat details the %s menu lists no clipboard rows and no Copy group, as on main',
-    (surface) => {
-      const menu = mount(
-        { answered: true, working: false, copy: true },
-        surface,
-      );
-      expect(within(menu).queryByRole('menuitem', { name: 'Copy' })).toBeNull();
-      expect(
-        Array.from(menu.querySelectorAll('.action-overflow__heading')).map(
-          (heading) => heading.textContent,
-        ),
-      ).not.toContain('Copy');
-      expect(menu.textContent).not.toContain('Copy chat ID');
-      expect(menu.textContent).not.toContain('Copy folder path');
-    },
-  );
-
-  test('with Chat details the phone sheet folds the clipboard rows into Copy', () => {
+describe('the Copy group', () => {
+  test('the phone sheet folds the clipboard rows into Copy', () => {
     const sheet = mount(
       { answered: true, working: false, copy: true },
       'phone',
-      {},
-      true,
     );
     expect(unfold(sheet, 'Copy')).toEqual(['Copy chat ID', 'Copy folder path']);
+  });
+
+  test('the desktop menu lists the clipboard rows under a Copy heading', () => {
+    const menu = mount(
+      { answered: true, working: false, copy: true },
+      'desktop',
+    );
+    expect(
+      Array.from(menu.querySelectorAll('.action-overflow__heading')).map(
+        (heading) => heading.textContent,
+      ),
+    ).toContain('Copy');
+    expect(menu.textContent).toContain('Copy chat ID');
   });
 });
 

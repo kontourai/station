@@ -401,7 +401,7 @@ describe('ConversationContextResetDialog', () => {
     [false, 'Reset agent context', 'Reset agent context'],
     [true, 'Start fresh context', 'Start fresh'],
   ])(
-    'with Chat details %s the dialog is named %s',
+    'with Chat workspace %s the dialog is named %s',
     (redesigned, name, action) => {
       renderDialog(reserveEligibility, { redesigned });
       expect(screen.getByRole('dialog', { name })).toBeTruthy();

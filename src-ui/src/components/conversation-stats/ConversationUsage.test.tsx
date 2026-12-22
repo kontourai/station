@@ -86,7 +86,7 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   expect(screen.getByText('775')).toBeTruthy();
   expect(screen.getByText('175')).toBeTruthy();
   const remote = screen.getByRole('button', {
-    name: 'Studio · Build Not reported',
+    name: 'Studio · Build On Studio',
   });
   fireEvent.mouseEnter(remote);
   expect(screen.getByRole('tooltip').textContent).toContain(

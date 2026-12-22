@@ -110,7 +110,7 @@ export const HANDOFF_STARTS_FRESH_SUMMARY =
   "The previous engine's own session and tools, approvals given in this chat, its task links, and anything queued or running.";
 
 /**
- * The selected target's account limits. Drawn only with Chat details on, so
+ * The selected target's account limits. Drawn only with Chat workspace on, so
  * the preview-off dialog reads no authority or account usage; the read is for
  * the chosen target alone, once it is chosen (lane O, O-SQ1 item 5). Before
  * a target is chosen the section is not drawn at all.
@@ -177,7 +177,7 @@ export function ConversationHandoffDialog({
   returnFocusTarget,
 }: ConversationHandoffDialogProps) {
   const chatWorkspace = useChatWorkspacePreview().enabled;
-  const chatDetails = useSurfaceVisibilityFlags().has('chat-details');
+  const chatDetails = useSurfaceVisibilityFlags().has('chat-workspace');
   const restoredIntent = useRef(
     readPendingHandoffIntent(apiBase, conversationId),
   ).current;

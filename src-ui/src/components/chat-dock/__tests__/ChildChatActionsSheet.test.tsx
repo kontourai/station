@@ -26,7 +26,7 @@ const seen = vi.hoisted(() => ({
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set(seen.chatDetails ? ['chat-details'] : []),
+    new Set(seen.chatDetails ? ['chat-workspace'] : []),
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', async (load) => ({
@@ -134,7 +134,7 @@ async function openDelegateDetails() {
 }
 
 test.each([true, false])(
-  'with Chat details %s, Details reads the delegate’s own transcript and usage',
+  'with Chat workspace %s, Details reads the delegate’s own transcript and usage',
   async (chatDetails) => {
     seen.chatDetails = chatDetails;
     await openDelegateDetails();
@@ -149,13 +149,13 @@ test.each([true, false])(
   },
 );
 
-test('with Chat details on, Setup names the delegate’s own engine and model', async () => {
+test('with Chat workspace on, Setup names the delegate’s own engine and model', async () => {
   const details = await openDelegateDetails();
   expect(details.textContent).toContain('gpt-5-codex');
   expect(details.textContent).toContain('Codex');
 });
 
-test('with Chat details off, the sheet keeps the classic shape: no redesigned Setup', async () => {
+test('with Chat workspace off, the sheet keeps the classic shape: no redesigned Setup', async () => {
   seen.chatDetails = false;
   const details = await openDelegateDetails();
   expect(details.textContent).not.toContain('Agent and model');
