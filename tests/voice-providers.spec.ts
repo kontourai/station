@@ -211,7 +211,7 @@ test.describe('Voice Providers — Settings UI', () => {
     await expect(
       talk.getByRole('link', { name: 'Feature previews' }),
     ).toBeVisible();
-    await expect(page.getByText('Turn on Local speech first.')).toBeVisible();
+    await expect(page.getByText('Local speech is off.')).toBeVisible();
     const { findings } = await auditGalleryScreen(page, 'voice-settings');
     expect(
       findings
