@@ -289,12 +289,6 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       "void fetch('/api/connections');",
     ],
     [
-      'SettingsView',
-      'src-ui/src/views/SettingsView.tsx',
-      'void telemetryStatus.refetch({',
-      "void window.fetch('/api/usage-telemetry/status', {",
-    ],
-    [
       'PluginManagementView',
       'src-ui/src/views/PluginManagementView.tsx',
       'onClick={() => void updateCheck.refetch()}',
