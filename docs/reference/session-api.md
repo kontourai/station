@@ -2074,9 +2074,9 @@ refused with `conversation_predecessor_engine_live` and nothing is sent. A
 send that names an earlier Session of a conversation whose engine cannot be
 resumed is refused with the conversation id to continue by instead.
 A transport failure after dispatch can also leave the outcome uncertain.
-In the [chat UI](../../src-ui/src/hooks/orchestration/queueDrain.ts), an intermediary's
-error page during a queued send leaves the message in the queue; the page does
-not establish a Station refusal. An uncertain
+An intermediary's error page during a
+[queued send](../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)
+leaves the message in the queue because it cannot establish a Station refusal. An uncertain
 [Agent change](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx)
 also retains its request. The dialog automatically checks status on a bounded
 background schedule (and on visibility or online recovery), falling back to
@@ -2119,6 +2119,13 @@ correct:
 | --- | --- | --- |
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
+
+With `promptSuggestions` enabled, the live feed can deliver
+`orchestration:prompt-suggestion` with `{threadId, turnId, text}` to readers
+of that session. It follows the same thread filter as other session events.
+This optional provider prediction has no replay cursor and is absent from
+stored events. Only show it for the latest completed turn in that session.
+An engine can also include a follow-up in its ordinary reply.
 
 ### Run status and open requests
 

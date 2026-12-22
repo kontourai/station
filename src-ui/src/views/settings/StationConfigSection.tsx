@@ -138,8 +138,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'fleetConsumerProbes',
     'pluginToolGateway',
   ],
-  // The Station default this device's chat-font-size slider falls back to.
-  chat: ['defaultChatFontSize', 'titleModel'],
+  chat: ['defaultChatFontSize', 'titleModel', 'promptSuggestions'],
   // Embedded in the Your knowledge card, after the personal store row.
   knowledge: ['knowledgeStores', 'privateMemoryBrief'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;

@@ -845,6 +845,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'promptSuggestions',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Suggest next prompt',
+    help: 'Insert or send a suggested follow-up in chat.',
+    description:
+      'Show a follow-up in the empty message box. New Claude Code and Codex sessions may use extra quota. Restart Claude Code sessions to stop these requests.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'chatHostImages',
     scope: 'station',
     descriptor: { kind: 'boolean' },

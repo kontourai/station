@@ -384,7 +384,7 @@ Apps › Discover reads the same rule: a plugin's **Opens as** facet says
 **Screen** for a pane exactly when Library would offer **Add to my apps** for
 it. Any other pane placed in `primary` or `standalone` opens inside a project.
 
-A plugin layout is an app the same way. With the preview on, its row under
+A plugin layout is an app the same way. Its row under
 **What it adds** also shows **Add to my apps**
 (`POST /api/me/layouts/from-plugin-layout`, gated on the `pluginLayoutApps`
 capability), and the install review asks **Where it goes**: your sidebar,
@@ -406,7 +406,7 @@ that needs that preview offers **Feature previews**. If a contributed Agent need
 **Connect a model**. Apps with visual skills and no screen can offer
 **Choose a skill** to open the chooser in New chat.
 
-With the preview on, an app's row in the sidebar has the app's menu: **Open**,
+An app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
 a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
 **Apps › Library**) and **Remove…**, which removes the person's Board and

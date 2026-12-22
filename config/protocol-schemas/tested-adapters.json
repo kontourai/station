@@ -151,6 +151,7 @@
           "messages": [
             "initialize",
             "thread/resume",
+            "thread/sample",
             "thread/start",
             "turn/interrupt",
             "turn/start",

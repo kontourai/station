@@ -229,6 +229,7 @@ type CodexExecutionKnobs = NonNullable<
 >;
 
 interface CodexAdapterOptions {
+  promptSuggestionsEnabled?: () => boolean;
   /**
    * #2376 slice 3: Codex tool families. On (the runtime always passes on
    * since the preview graduated on 2026-12-21), a Codex whose version
@@ -2660,10 +2661,12 @@ export class CodexAdapter implements ProviderAdapterShape {
         input.metadata,
         toolServers.report?.undelivered ?? [],
       );
+      record.promptSuggestions =
+        this.options.promptSuggestionsEnabled?.() === true;
       await this.transport.sendRequest(
         record,
         'initialize',
-        codexInitialize(!!boundTools),
+        codexInitialize(!!boundTools || record.promptSuggestions),
       );
       this.transport.sendNotification(record, 'initialized');
       const authoredSelection = await this.authoredMcpConfig(
@@ -4497,6 +4500,43 @@ export class CodexAdapter implements ProviderAdapterShape {
 
   async hasSession(threadId: string): Promise<boolean> {
     return this.transport.hasSession(threadId);
+  }
+
+  async sampleNextPrompt(threadId: string, turnId: string): Promise<unknown> {
+    const record = this.transport.getSession(threadId);
+    if (
+      !record?.promptSuggestions ||
+      record.stopped ||
+      record.terminalPublishedForTurnId !== turnId ||
+      record.activeTurnId ||
+      record.sampledTurnId === turnId ||
+      !this.options.promptSuggestionsEnabled?.()
+    )
+      return;
+    // One outstanding sample per engine, even if it never answers.
+    for (const request of record.pendingRpcRequests.values()) {
+      if (request.method === 'thread/sample') return;
+    }
+    record.sampledTurnId = turnId;
+    const result = await this.transport.sendRequest<{
+      sourceTurnId: string;
+      text?: string | null;
+    } | null>(record, 'thread/sample', {
+      threadId: record.codexThreadId,
+      expectedTurnId: turnId,
+      disableMcp: true,
+      effort: 'low',
+      prompt:
+        'Predict one short follow-up the user is likely to type next, in their language. Return only the message, under 20 words. Use no tools. Return nothing if there is no clear next step.',
+    });
+    if (
+      result?.sourceTurnId === turnId &&
+      this.transport.getSession(threadId) === record &&
+      !record.activeTurnId &&
+      record.terminalPublishedForTurnId === turnId &&
+      !record.stopped
+    )
+      return result.text;
   }
 
   async stopAll(): Promise<void> {

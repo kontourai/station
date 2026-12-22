@@ -3258,17 +3258,16 @@ function ChatMessageListComponent({
   }, [agent, activeSession.agentName]);
 
   const renderReasoning = useCallback(
-    (content: string, i: number, hasAnswerText: boolean) => (
+    (content: string, i: number, live: boolean) => (
       <ReasoningSection
         key={i}
         content={content}
         fontSize={fontSize}
         show={showReasoning}
-        hasAnswerText={hasAnswerText}
-        autoExpand={!isMobile}
+        live={live}
       />
     ),
-    [fontSize, isMobile, showReasoning],
+    [fontSize, showReasoning],
   );
 
   const renderToolCall = useCallback(

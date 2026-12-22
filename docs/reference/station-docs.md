@@ -99,7 +99,7 @@ omits that finding rather than treating an unknown inventory as empty.
 
 Projects present themselves as layouts — arrangements of panels for a particular way of working. Layouts can come from Station or from plugins, so a project page can be a chat surface, a review workbench, a readiness console, or a domain-specific vertical.
 
-Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's Conversation and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
+Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's **Chat** tab and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
 
 **Recap Project** prepares a prompt to review in the Room. Choose an Agent and
 explicitly **Ask in room** to request a cited recap with freshness and coverage

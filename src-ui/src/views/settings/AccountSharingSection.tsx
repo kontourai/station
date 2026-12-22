@@ -54,9 +54,10 @@ export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
 const sharingRow = settingsRow('project-sharing');
 
 /**
- * #4305: Settings → System → Project sharing with local accounts. Operator
- * only; applying restarts the Station through its process supervisor. Hidden
- * on an older host whose preview is off, which refuses the route.
+ * #4305: Settings → Advanced → System → Project sharing with local accounts.
+ * Operator only; applying restarts the Station through its process
+ * supervisor. Hidden on an older host whose preview is off, which refuses the
+ * route.
  */
 export function AccountSharingSection() {
   const authority = useHostRequestAuthorityScope();

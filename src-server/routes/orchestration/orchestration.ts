@@ -10423,6 +10423,26 @@ export function createOrchestrationRoutes(
               });
             return;
           }
+          if (evt.event === SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION) {
+            const { threadId: source, turnId, text } = evt.data ?? {};
+            if (
+              typeof source !== 'string' ||
+              typeof turnId !== 'string' ||
+              typeof text !== 'string' ||
+              (threadId !== undefined && source !== threadId)
+            )
+              return;
+            const isAuthorized = () =>
+              orchestrationService.canUserReadSession(source, authority);
+            if (isAuthorized())
+              forward({
+                event: evt.event,
+                threadId: source,
+                data: JSON.stringify({ threadId: source, turnId, text }),
+                isAuthorized,
+              });
+            return;
+          }
           if (
             evt.event === SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED
           ) {

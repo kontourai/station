@@ -470,6 +470,8 @@ export interface AppConfig {
    * a saved preview choice of on is carried here once at startup.
    */
   taskTrackerFollowUps?: boolean;
+  /** Offer a suggested follow-up in chat. Off unless explicitly enabled. */
+  promptSuggestions?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

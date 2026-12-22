@@ -302,6 +302,7 @@ export interface InitializeRuntimeDeps {
   orchestrationEventStore: EventStore;
   /** Chat images from the host, read at each consuming branch by orchestration. */
   hostImagesEnabled?: () => boolean;
+  promptSuggestionsEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorChatSetting?: FeaturePreviewSelector;
   /**
@@ -803,6 +804,7 @@ export async function initializeRuntime(
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
     nativeForkStoredReadVerifier: nativeForkStoredReadDomain.verifyForService,
+    promptSuggestionsEnabled: deps.promptSuggestionsEnabled,
     ...(deps.hostImagesEnabled
       ? { hostImagesEnabled: deps.hostImagesEnabled }
       : {}),

@@ -327,11 +327,12 @@ function Harness({
     commandQuery: null,
     slashCommands: [],
     handleInputChange: setInput,
-    handleSend: async () => {
+    handleSend: async (overrideText) => {
+      const sent = overrideText ?? input;
       await transport.send(
         {
           target: { environment: { kind: 'current' }, agent: agent.slug },
-          message: input,
+          message: sent,
           clientTurnId: 'shared-turn',
         },
         async () => {
@@ -342,7 +343,7 @@ function Harness({
         {
           id: 'sent',
           role: 'user',
-          content: input,
+          content: sent,
           timestamp: 0,
           clientId: 'shared-turn',
           turnId: 'turn',
@@ -626,6 +627,120 @@ test('the real composer applies a narrowed connection ceiling and retains its dr
   expect(
     request.mock.calls.filter(([, options]) => options?.method === 'POST'),
   ).toEqual([]);
+});
+
+test('a suggested follow-up waits for a writable empty composer, inserts for editing or sends once', async () => {
+  const connection = conversationConnection('host');
+  setClientCredentialResolver(() => ({
+    origin: connection.requestScope.apiBase,
+    credential: 'fixture-token',
+    requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+  }));
+  const sent: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/chat') && init?.method === 'POST') {
+        sent.push(JSON.parse(String(init.body)).message);
+        return Response.json({
+          success: true,
+          data: {
+            conversationId: 'one',
+            sessionId: 'tab-host',
+            providerTurnId: 'next',
+          },
+        });
+      }
+      return Response.json({
+        success: true,
+        data: url.endsWith('/agents') ? [agent] : [],
+      });
+    }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  });
+  clients.push(client);
+  client.setQueryData(['config'], { promptSuggestions: false });
+  const tree = (turnId: string, denyContinue = false) => (
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route="host"
+          denyContinue={denyContinue}
+          sessionFacts={{
+            messages: [
+              {
+                id: turnId,
+                role: 'assistant',
+                content:
+                  turnId === 'native'
+                    ? 'Ready.'
+                    : turnId === 'second'
+                      ? 'Would you like me to run the tests?'
+                      : 'Fixed.\n\nNext step: Run the tests.',
+                sessionId: 'tab-host',
+                turnId,
+                answerEligible: true,
+                timestamp: 1,
+              },
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>
+  );
+  const user = userEvent.setup();
+  const view = render(tree('first'));
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Message',
+  });
+  const suggestion = () =>
+    screen.queryByRole('button', { name: 'Send suggestion' });
+  expect(suggestion()).toBeNull();
+  act(() => {
+    client.setQueryData(['config'], { promptSuggestions: true });
+  });
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Insert suggestion: Run the tests.',
+    }),
+  );
+  expect(field.value).toBe('Run the tests.');
+  expect(document.activeElement).toBe(field);
+  await user.clear(field);
+  expect(suggestion()).toBeNull();
+  view.rerender(tree('second'));
+  await user.keyboard('{Tab}');
+  expect(field.value).toBe('Run the tests.');
+  await user.clear(field);
+  view.rerender(tree('third'));
+  await user.keyboard('{Escape}');
+  expect(suggestion()).toBeNull();
+  expect(sent).toEqual([]);
+  view.rerender(tree('native', true));
+  const key = [
+    'prompt-suggestion',
+    connection.targetApiBase,
+    connection.requestScope.authorityKey,
+    'tab-host',
+    'native',
+  ];
+  act(() => {
+    client.setQueryData(key, 'Review the patch.');
+  });
+  expect(suggestion()).toBeNull();
+  view.rerender(tree('native'));
+  await user.type(field, 'My draft');
+  expect(suggestion()).toBeNull();
+  expect(field.value).toBe('My draft');
+  await user.clear(field);
+  await user.click(
+    await screen.findByRole('button', { name: 'Send suggestion' }),
+  );
+  await waitFor(() => expect(sent).toEqual(['Review the patch.']));
+  expect(suggestion()).toBeNull();
 });
 
 test('a trusted visual reply choice appends to this conversation’s draft and waits for Send', async () => {

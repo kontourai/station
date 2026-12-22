@@ -344,15 +344,42 @@ test('Activity rechecks continuation when the viewed running execution becomes i
 });
 
 test.each([
-  { authorized: true, canContinue: true },
-  { authorized: true, canContinue: false },
-  { authorized: false, canContinue: false },
+  { access: 'reply', writable: true },
+  { access: 'direct reply', writable: true },
+  { access: 'busy', writable: true },
+  { access: 'host fallback', writable: false },
+  { access: 'wrong Station', writable: false },
+  { access: 'caller denied', writable: false },
+  { access: 'caller unknown', writable: false },
+  { access: 'cannot continue', writable: false },
+  { access: 'read denied', writable: false },
+  { access: 'send denied', writable: false },
+  { access: 'continue unsupported', writable: false },
+  { access: 'wrong conversation', writable: false },
 ])(
-  'paired Task reader respects receiver access $authorized even with continuation $canContinue',
-  async ({ authorized, canContinue }) => {
-    const station = conversationConnection('relay');
+  'completed peer task checks receiver access before offering a reply ($access)',
+  async ({ access, writable }) => {
+    const canContinue = access !== 'cannot continue' && access !== 'busy';
+    const station = conversationConnection(
+      access === 'direct reply'
+        ? 'direct'
+        : access === 'host fallback'
+          ? 'host'
+          : 'relay',
+    );
+    const denied = { state: 'denied', reason: 'permission-required' } as const;
+    const connection = {
+      ...station,
+      environmentId:
+        access === 'wrong Station' ? 'another' : station.environmentId,
+      capabilities: {
+        ...station.capabilities,
+        ...(access === 'send denied' && { send: denied }),
+        ...(access === 'continue unsupported' && { continue: denied }),
+      },
+    };
     const release = vi.fn();
-    registry.resolve.mockResolvedValue({ connection: station, release });
+    registry.resolve.mockResolvedValue({ connection, release });
     setClientCredentialResolver(() => ({
       origin: station.requestScope.apiBase,
       credential: 'record-fixture',
@@ -371,7 +398,7 @@ test.each([
           url ===
           `${station.targetApiBase}/api/conversations/receiver-conversation/open`
         ) {
-          if (!authorized)
+          if (access === 'read denied')
             return Response.json(
               { success: false, error: 'insufficient_scope' },
               { status: 403 },
@@ -380,7 +407,10 @@ test.each([
             status: 'resolved',
             currentSessionId: 'receiver-execution',
             conversation: {
-              id: 'receiver-conversation',
+              id:
+                access === 'wrong conversation'
+                  ? 'other'
+                  : 'receiver-conversation',
               source: 'runtime',
               title: 'Receiver task',
               agentSlug: agentId('reviewer'),
@@ -392,7 +422,13 @@ test.each([
             },
             transcript: { available: true, owner: 'runtime', messageCount: 2 },
             canContinue,
-            callerAccess: { continue: canContinue, startChat: false },
+            ...(access === 'busy' && { continuationPending: true as const }),
+            ...(access !== 'caller unknown' && {
+              callerAccess: {
+                continue: access !== 'caller denied',
+                startChat: false,
+              },
+            }),
             answerability: { answerable: true },
             recoveryActions: [],
           };
@@ -457,7 +493,7 @@ test.each([
         <PreviewProvider>
           <SessionDetail
             apiBase="http://source.test"
-            session={sourceRecord}
+            session={{ ...sourceRecord, lifecycleState: 'completed' }}
             onTaskChanged={() => {}}
             onAdopted={() => {}}
             getSelectionIntent={() => 0}
@@ -465,7 +501,13 @@ test.each([
         </PreviewProvider>
       </QueryClientProvider>,
     );
-    if (authorized) {
+    if (access === 'wrong Station' || access === 'host fallback') {
+      await screen.findByText('Station unavailable');
+      expect(urls).toEqual([]);
+    } else if (access === 'wrong conversation') {
+      await screen.findByText('Conversation unavailable');
+      expect(urls.some((url) => url.includes('/event-window'))).toBe(false);
+    } else if (access !== 'read denied') {
       await screen.findByText('Read through Receiver.');
       expect(
         screen.getByTitle('Station: Receiver').closest('header'),
@@ -482,11 +524,28 @@ test.each([
       expect(screen.queryByText('insufficient_scope')).toBeNull();
     }
     expect(screen.getByText('Task conversation')).toBeTruthy();
-    expect(screen.getByText('Read only')).toBeTruthy();
-    expect(screen.queryByRole('textbox')).toBeNull();
+    if (writable) {
+      const editor = await screen.findByRole('textbox', { name: 'Message' });
+      expect(screen.queryByText('Read only')).toBeNull();
+      expect(editor.getAttribute('placeholder')).toBe(
+        access === 'busy' ? 'Draft a reply…' : 'Reply…',
+      );
+      if (access === 'busy') {
+        fireEvent.change(editor, { target: { value: 'Next question' } });
+        expect((editor as HTMLTextAreaElement).value).toBe('Next question');
+        const send = screen.getByRole('button', { name: 'Send' });
+        expect((send as HTMLButtonElement).disabled).toBe(true);
+        expect(send.title).toBe(
+          'You can reply when the current turn finishes.',
+        );
+      }
+    } else {
+      expect(screen.getByText('Read only')).toBeTruthy();
+      expect(screen.queryByRole('textbox')).toBeNull();
+    }
     expect(
       screen.queryByRole('button', {
-        name: /Open in chat|Stop the current turn|Approve|Send message/,
+        name: /Open in chat|Stop the current turn|Approve/,
       }),
     ).toBeNull();
     view.unmount();

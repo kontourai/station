@@ -107,7 +107,7 @@ Opening a channel uses the full-screen conversation. Back returns to the same
 place in the Project list. A member opens a Task room through its existing
 shared-work publication in the Project.
 
-Opening an agent thread in a Task's Conversation tab adds it to the Task's
+Opening an agent thread in a Task's Chat tab adds it to the Task's
 address. Reloading that address reopens the thread from the Task room's
 authorized history. Browser Back returns to the room.
 

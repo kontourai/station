@@ -525,6 +525,11 @@
       "default": false,
       "description": "On a personal Station, read new comments, reviews and check results on tracker-backed Tasks' GitHub items every five minutes with the host's gh login, and wake the Task's lead. Default off. Replaced the task-tracker-follow-ups Feature Preview."
     },
+    "promptSuggestions": {
+      "type": "boolean",
+      "default": false,
+      "description": "Suggest a follow-up after a chat reply. Native Claude and Codex predictions can use provider quota."
+    },
     "chatHostImages": {
       "type": "boolean",
       "default": true,

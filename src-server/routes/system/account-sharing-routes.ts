@@ -78,7 +78,7 @@ function activeMatches(
 }
 
 /**
- * #4305: Settings → System → Project sharing with local accounts. Operator
+ * #4305: Settings → Advanced → System → Project sharing with local accounts. Operator
  * only. A change is validated here, staged in the Station home, and adopted
  * by the next generation the process supervisor hands off to; that
  * generation commits it or the one after rolls it back

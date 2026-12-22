@@ -1368,6 +1368,7 @@ interface OrchestrationServiceOptions {
    * name them. Absent means off.
    */
   hostImagesEnabled?: () => boolean;
+  promptSuggestionsEnabled?: () => boolean;
   /** How often idle sessions are checked. Default {@link IDLE_SESSION_SWEEP_MS}. */
   idleSessionSweepMs?: number;
   /**
@@ -12013,6 +12014,13 @@ export class OrchestrationService {
               genuineFirstTurn ? predecessorId : submittedInput.threadId,
             );
           const stationContext = [
+            internal?.personAuthored &&
+            adapter.provider !== 'claude' &&
+            adapter.provider !== 'codex' &&
+            adapter.metadata.turnAuthorship !== 'person-only' &&
+            this.options.promptSuggestionsEnabled?.()
+              ? 'For this reply only, if there is one clear useful follow-up, end with a separate line "Next step: " followed by a short prompt the user could send in their language (under 20 words). Omit it when unsure, when the task is complete, or when a specific output format was requested.'
+              : undefined,
             workloadLimits
               ? workloadBudgetEngineContext(workloadLimits)
               : undefined,

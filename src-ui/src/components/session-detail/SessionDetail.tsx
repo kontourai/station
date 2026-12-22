@@ -18,7 +18,10 @@ import {
   useState,
 } from 'react';
 import { useStationConnectionsOptional } from '../../connections/StationConnectionsContext';
-import type { StationConnection } from '../../connections/station-connection';
+import {
+  conversationAccessFor,
+  type StationConnection,
+} from '../../connections/station-connection';
 import { useSessionEventStream } from '../../hooks/orchestration/useSessionEventStream';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { elidedHistoryNoticeText } from '../../utils/elidedHistory';
@@ -111,7 +114,15 @@ function SessionConversation(
           release();
           return;
         }
-        setOwner({ key, station: lease.connection });
+        const station = lease.connection;
+        if (
+          remote &&
+          (station.routeKind === 'host' ||
+            station.environmentId !== environmentId)
+        ) {
+          throw new Error('The task belongs to another Station.');
+        }
+        setOwner({ key, station });
       })
       .catch((error) => {
         if (active) setOwner({ key, error });
@@ -169,6 +180,13 @@ function SessionConversation(
       if (!station.isCurrent()) throw new Error('Station connection changed');
       return result;
     },
+    // The receiver can narrow access without changing the sender's task.
+    // Follow an active turn more closely so the next reply unlocks promptly.
+    refetchInterval: ({ state }) => {
+      if (!remote || state.error || state.data?.status !== 'resolved')
+        return false;
+      return state.data.continuationPending ? 2_000 : 15_000;
+    },
     retry: false,
   });
   if (!remote && connections && !station) {
@@ -186,7 +204,10 @@ function SessionConversation(
     const connecting =
       connections && (owner?.key !== key || !owner.error) && !open.isError;
     return (
-      <PeerTaskFrame session={props.session}>
+      <PeerTaskFrame
+        session={props.session}
+        view={connecting ? 'pending' : 'conversation'}
+      >
         {connecting ? (
           <SkeletonBlock
             label={
@@ -215,11 +236,15 @@ function SessionConversation(
     );
   }
   const targetSession =
-    remote && open.data?.status === 'resolved'
+    remote &&
+    open.data?.status === 'resolved' &&
+    open.data.conversation.id === props.session.conversationId
       ? {
           ...props.session,
           threadId: open.data.currentSessionId,
           conversationId: open.data.conversation.id,
+          conversationActivity: open.data.activity,
+          hasActiveTurn: open.data.continuationPending === true,
         }
       : undefined;
   if (remote && !targetSession)
@@ -236,7 +261,11 @@ function SessionConversation(
     station && props.session.controlMode !== 'read-only-attached'
       ? open.data?.status === 'resolved' &&
         (open.data.canContinue || open.data.continuationPending === true) &&
-        open.data.callerAccess?.continue !== false
+        (remote
+          ? station.capabilities.send.state === 'allowed' &&
+            conversationAccessFor({ conversationOpenState: open.data }, station)
+              ?.continue === true
+          : open.data.callerAccess?.continue !== false)
       : undefined;
   const accessNotice = open.isError ? (
     <ErrorState
@@ -249,6 +278,24 @@ function SessionConversation(
     <ConversationConnectionProvider value={value}>
       <SessionDetailContent
         {...props}
+        draftScope={
+          remote && station
+            ? JSON.stringify([
+                props.draftScope ?? props.apiBase,
+                station.stationKey,
+                station.authorityNamespace,
+                props.session.conversationId,
+              ])
+            : props.draftScope
+        }
+        onTaskChanged={
+          remote
+            ? () => {
+                void open.refetch();
+                props.onTaskChanged();
+              }
+            : props.onTaskChanged
+        }
         conversationSession={targetSession}
         conversationWritable={conversationWritable}
         accessNotice={accessNotice}
@@ -417,6 +464,7 @@ function SessionDetailContent({
   // continuation hand-off above.
   return (
     <MutableSessionDetail
+      inChat={presentation === 'chat'}
       chatFontSize={chatFontSize}
       onOpenConversation={onOpenConversation}
       apiBase={apiBase}
