@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { basename, delimiter, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
@@ -259,13 +260,31 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
     });
     const start = async (prompt: string) => {
       const previous = streams.length;
+      const deadline = Date.now() + 30_000;
+      const delegate = async (): Promise<string> => {
+        try {
+          return await cli(live, [
+            'delegate',
+            '--agent=observation-agent',
+            '--project=observation-project',
+            prompt,
+          ]);
+        } catch (error) {
+          // Station can refresh its Agents once more after setup. It refuses
+          // the request before starting any work, so only this refusal is
+          // safe to ask again.
+          if (
+            !String(error).includes('Agent catalog is refreshing') ||
+            Date.now() > deadline
+          )
+            throw error;
+          expect(streams).toHaveLength(previous);
+          await delay(500);
+          return delegate();
+        }
+      };
       const handle = delegationResult<DelegatedTaskHandle>(
-        await cli(live, [
-          'delegate',
-          '--agent=observation-agent',
-          '--project=observation-project',
-          prompt,
-        ]),
+        await delegate(),
         'create',
       );
       await expect
