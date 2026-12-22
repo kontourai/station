@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest';
+import ts from 'typescript-api';
+import { expect, test, vi } from 'vitest';
 import { countAnchoredMenuDebt } from '../anchored-menu-ratchet.mjs';
 
 test('counts a local portal even when the import is renamed', () => {
@@ -45,4 +46,26 @@ test('allows shared primitives, prose, and comparisons unrelated to key events',
   `,
     ),
   ).toEqual({ portals: 0, escape: 0 });
+});
+
+test('skips TypeScript AST parsing when neither createPortal nor Escape appears, while still catching escaped Escape literals', () => {
+  const parseSpy = vi.spyOn(ts, 'createSourceFile');
+  try {
+    expect(
+      countAnchoredMenuDebt(
+        'Clean.tsx',
+        'export const Clean = () => <div>Hello</div>;\n',
+      ),
+    ).toEqual({ portals: 0, escape: 0 });
+    expect(parseSpy).not.toHaveBeenCalled();
+  } finally {
+    parseSpy.mockRestore();
+  }
+
+  expect(
+    countAnchoredMenuDebt(
+      'Escaped.tsx',
+      "export function onKey(e: KeyboardEvent) { if (e.key === '\\x45scape') close(); }\n",
+    ),
+  ).toEqual({ portals: 0, escape: 1 });
 });
