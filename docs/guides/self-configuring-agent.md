@@ -980,6 +980,12 @@ that could adopt it. See the
    (`kind: "peer"`) beside SSH environments; a paired Station whose public
    handshake is not `online`, or whose credential lacks
    `orchestration:operate`, is `ready: false` with an `unavailableReason`.
+   Each Station may carry `machine`: `platform`, `arch`, `totalMemoryBytes` and
+   `logicalCpuCount`, as that computer reported them. A missing fact is unknown.
+   An SSH environment reports the first two, and only while connected. A paired
+   Station's facts are read in the background, so they can first appear on the
+   next listing, and an older one never has them. Browser, simulator and
+   emulator availability and host load are not reported.
    Delegating to a paired Station that a fresh handshake probe finds
    recovering, unreachable, or answering as a different Station fails at once
    with that reason instead of timing out. Inspecting a selected saved SSH
@@ -1016,8 +1022,10 @@ that could adopt it. See the
    ACP token is not proof of who presented it, so their results arrive
    unattributed, exactly like their own `send_to_session` messages. The
    delivered text is marked as a Station-delivered task result, not the
-   person's message. It quotes the child's recorded output, clipped at 8,000
-   characters. Reading a finished child with `get_task` first means the same
+   person's message. It quotes the child's final message: when the engine marks
+   where that starts (Codex, whose turns hold several messages), the turn's
+   earlier messages are left out. Over 8,000 characters, the end is kept, and a
+   closing notice says what was omitted. Reading a finished child with `get_task` first means the same
    result is not delivered again. For a local child, an `interrupt_task` from
    the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,

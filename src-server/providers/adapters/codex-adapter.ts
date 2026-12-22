@@ -4099,6 +4099,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       markCodexTurnTerminal(record, targetTurnId);
       record.turnOutput.delete(targetTurnId);
       record.turnOutputItemId?.delete(targetTurnId);
+      record.turnOutputMessageStart?.delete(targetTurnId);
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,

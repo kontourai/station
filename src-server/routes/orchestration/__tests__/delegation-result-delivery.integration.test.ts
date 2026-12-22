@@ -34,6 +34,7 @@ import {
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderInterruptTurnResult } from '../../../providers/adapter-shape.js';
+import { handleCodexNotification } from '../../../providers/adapters/codex-adapter-notifications.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   bindStationControlRequestAuthority,
@@ -163,9 +164,17 @@ function harness(
         : store.readInputlessTurnDisposition(threadId),
     readInvocationTerminal: (threadId, invocationId, turnId) =>
       store.readInvocationTerminal(threadId, invocationId, turnId),
-    turnEvents: (threadId, turnId, methods, limit, invocationId) =>
+    turnEvents: (threadId, turnId, methods, limit, invocationId, window) =>
       store
-        .listTurnEventsByMethods(threadId, turnId, methods, limit, invocationId)
+        .listTurnEventsByMethods(
+          threadId,
+          turnId,
+          methods,
+          limit,
+          invocationId,
+          undefined,
+          window,
+        )
         .map((stored) => ({
           ...(stored.turnId ? { turnId: stored.turnId } : {}),
           method: stored.method,
@@ -2589,7 +2598,7 @@ describe('delegated task result delivery (#3158)', () => {
   });
 
   // Fix round 2, P3-4: the output read is bounded and says so.
-  test('a turn streamed in more chunks than the bound is quoted up to it, with a clip line', async () => {
+  test('a turn streamed in more chunks than the bound is quoted from its end, with a clip line', async () => {
     const h = setup();
     await routes(h, PARENT, () => 'running').delegate();
     emit(h, CHILD, 'turn.started', { turnId: 'child-turn-1' });
@@ -2602,7 +2611,7 @@ describe('delegated task result delivery (#3158)', () => {
         itemId: 'streamed',
         createdAt: new Date(Date.UTC(2026, 9, 12, 1)).toISOString(),
         method: 'content.text-delta',
-        delta: 'x',
+        delta: index === 0 ? 'first' : index === 2_000 ? 'end' : 'x',
       } as unknown as CanonicalRuntimeEvent);
     emit(h, CHILD, 'turn.completed', { turnId: 'child-turn-1' });
     await h.delivery.idle();
@@ -2614,10 +2623,112 @@ describe('delegated task result delivery (#3158)', () => {
     const inner = unframeAgentMessage(h.starts[0]!.text);
     if (inner === undefined) throw new Error('Verified child frame missing');
     const lines = inner.split('\n');
-    expect(lines[1]).toBe(`> ${'x'.repeat(2_000)}`);
+    expect(lines[1]).toBe(`> ${'x'.repeat(1_999)}end`);
     expect(lines[2]).toBe(
-      "[Station: output clipped at 2000 streamed chunks; the rest is in the task's Session.]",
+      "[Station: omitted text before the last 2000 streamed chunks; read the task's Session for the rest.]",
     );
+  });
+
+  // #6856: the terminal events below are what the real Codex adapter
+  // publishes for these notifications, so the boundary it marks and the
+  // text the parent is started with are proven together.
+  function runCodexChildTurn(h: Harness, messages: readonly string[]): void {
+    const turnId = 'codex-turn';
+    emit(h, CHILD, 'turn.started', { turnId, prompt: 'do the work' });
+    const record = {
+      externalThreadId: CHILD,
+      codexThreadId: 'codex-thread',
+      session: { status: 'running' },
+      activeTurnId: turnId,
+      turnOutput: new Map([[turnId, '']]),
+      turnInvocationIds: new Map(),
+      toolItems: new Map(),
+      toolOutputs: new Map(),
+    } as unknown as Parameters<typeof handleCodexNotification>[0]['record'];
+    const notify = (method: string, params: unknown) =>
+      handleCodexNotification({
+        record,
+        notification: { method, params },
+        nowIso: () => new Date(Date.UTC(2026, 9, 12, 1)).toISOString(),
+        publish: ({ method, eventId: _id, threadId: _thread, ...fields }) =>
+          emit(h, CHILD, method, fields),
+      });
+    messages.forEach((delta, index) =>
+      notify('item/agentMessage/delta', {
+        turnId,
+        itemId: `msg-${index}`,
+        delta,
+      }),
+    );
+    notify('turn/completed', { turn: { id: turnId, status: 'completed' } });
+  }
+
+  async function deliveredText(run: (h: Harness) => void): Promise<string> {
+    const h = setup();
+    await routes(h, PARENT, () => 'running').delegate();
+    run(h);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(1);
+    const inner = unframeAgentMessage(h.starts[0]!.text);
+    if (inner === undefined) throw new Error('Verified child frame missing');
+    return inner;
+  }
+
+  test('a Codex child with long progress notes delivers its final message, not the notes', async () => {
+    const text = await deliveredText((h) =>
+      runCodexChildTurn(h, ['progress '.repeat(1_200), 'Verdict: ship it.']),
+    );
+    const lines = text.split('\n');
+    expect(lines.slice(1)).toEqual([
+      '> Verdict: ship it.',
+      "[Station: omitted the turn's earlier messages; read the task's Session for the rest.]",
+    ]);
+  });
+
+  test('a long Codex final message keeps its end and names what was cut', async () => {
+    const text = await deliveredText((h) =>
+      runCodexChildTurn(h, ['notes', `START${'y'.repeat(8_000)}CONCLUSION`]),
+    );
+    const lines = text.split('\n');
+    expect(lines[1]).toBe(`> ${'y'.repeat(7_990)}CONCLUSION`);
+    expect(lines[2]).toBe(
+      "[Station: omitted the turn's earlier messages and the first 15 characters of the final message; read the task's Session for the rest.]",
+    );
+  });
+
+  test('an engine that reports one final message is quoted whole, with no notice', async () => {
+    const text = await deliveredText((h) => {
+      emit(h, CHILD, 'turn.started', { turnId: 't', prompt: 'work' });
+      emit(h, CHILD, 'turn.completed', {
+        turnId: 't',
+        outputText: 'All done.\n\nShip it.',
+      });
+    });
+    expect(text.split('\n').slice(1)).toEqual([
+      '> All done.',
+      '>',
+      '> Ship it.',
+    ]);
+  });
+
+  test('a settlement read from another Station keeps the end and its omissions', async () => {
+    const child = setup();
+    runCodexChildTurn(child, ['notes', `START${'y'.repeat(8_000)}END`]);
+    const wire = JSON.parse(
+      JSON.stringify({
+        resultSettlement: child.delivery.readChildSettlement(CHILD),
+      }),
+    );
+    expect(readRemoteDelegatedSettlement(wire)).toMatchObject({
+      output: `${'y'.repeat(7_997)}END`,
+      outputIncomplete: true,
+      outputOmitted: { earlierMessages: true, leadingCharacters: 8 },
+    });
+    // An older Station says only that it clipped.
+    const { outputOmitted: _omitted, ...older } = wire.resultSettlement;
+    const parsed = readRemoteDelegatedSettlement({ resultSettlement: older });
+    expect(parsed).toMatchObject({ outputIncomplete: true });
+    expect(parsed).not.toHaveProperty('outputOmitted');
   });
 
   // Fix round 6, P2: the interrupt's cancel follows what the orchestration

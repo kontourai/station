@@ -84,6 +84,10 @@ import {
   sessionLifecycleOutcome,
 } from '@kontourai/station-contracts/session-lifecycle';
 import {
+  parseStationMachineFacts,
+  type StationMachineFacts,
+} from '@kontourai/station-contracts/system-status';
+import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
@@ -413,6 +417,7 @@ interface SshEnvironmentView {
     phase: string;
     localUrl?: string;
     action?: string;
+    machine?: unknown;
   };
 }
 
@@ -761,6 +766,8 @@ export interface DelegationEnvironmentOption {
   ready: boolean;
   connected: boolean;
   unavailableReason?: string;
+  /** Known facts about its computer. An absent fact is unknown. */
+  machine?: StationMachineFacts;
 }
 
 export interface DelegationEnvironments {
@@ -3416,7 +3423,7 @@ function targetModelSelection(
  * verified filesystem binding.
  */
 export async function discoverDelegationEnvironments(): Promise<DelegationEnvironments> {
-  const [current, saved, peers] = await Promise.all([
+  const [current, saved, peers, currentMachine] = await Promise.all([
     currentHandshake(),
     readSanitizedJson<ApiEnvelope<SshEnvironmentView[]>>(
       THIS_STATION,
@@ -3432,6 +3439,15 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       trustedRequest(),
       'Paired Stations are unavailable',
     ).catch(() => undefined),
+    // Facts only help choose; without them the listing still answers.
+    readSanitizedJson<ApiEnvelope<unknown>>(
+      THIS_STATION,
+      `${currentControlApiBase()}/api/system/machine`,
+      trustedRequest(),
+      'Machine facts are unavailable',
+    )
+      .then((answer) => machineFacts(answer.data))
+      .catch(() => ({})),
   ]);
   if (!saved.success || !Array.isArray(saved.data)) {
     throw new Error('Saved SSH environments are unavailable');
@@ -3444,6 +3460,7 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       kind: 'current',
       ready: true,
       connected: true,
+      ...currentMachine,
     },
   ];
   const seen = new Set([current.environmentId]);
@@ -3459,6 +3476,7 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       kind: 'ssh',
       ready,
       connected: environment.state.phase === 'connected',
+      ...machineFacts(environment.state.machine),
       ...(!ready
         ? {
             unavailableReason:
@@ -3493,6 +3511,7 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
       kind: 'peer',
       ready,
       connected: online,
+      ...machineFacts(peer.machine),
       ...(unavailableReason ? { unavailableReason } : {}),
     });
   }
@@ -3505,6 +3524,13 @@ interface PeerListEntry {
   label?: unknown;
   scope?: unknown;
   readiness?: unknown;
+  machine?: unknown;
+}
+
+/** `machine` with only known facts; omitted when none are known. */
+function machineFacts(value: unknown): { machine?: StationMachineFacts } {
+  const machine = parseStationMachineFacts(value);
+  return machine ? { machine } : {};
 }
 
 function safePeerReadiness(value: unknown): PeerStationReadiness | undefined {

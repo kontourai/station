@@ -11556,7 +11556,8 @@ export class EventStore extends SessionListingReader {
    * `limit` rows, through the `(thread_id, turn_id, sequence)` index, so
    * reading a settled turn's output never scans the rest of a long Session or
    * an unbounded turn. A caller that must know whether the turn had more asks
-   * for one row past its bound.
+   * for one row past its bound. `window: 'latest'` keeps the turn's last
+   * `limit` rows instead of its first, still oldest first.
    */
   listTurnEventsByMethods(
     threadId: string,
@@ -11565,6 +11566,7 @@ export class EventStore extends SessionListingReader {
     limit: number,
     invocationId?: string,
     afterSequence = 0,
+    window: 'earliest' | 'latest' = 'earliest',
   ): PersistedRuntimeEvent[] {
     if (methods.length === 0) {
       throw new Error('An event-method query requires at least one method');
@@ -11576,14 +11578,14 @@ export class EventStore extends SessionListingReader {
       throw new Error('A turn event cursor must be a non-negative integer');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
+    const rows = (
       this.db
         .prepare(
           `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND turn_id = ? AND sequence > ? AND method IN (${placeholders})
              ${invocationId === undefined ? '' : "AND json_extract(payload, '$.invocationId') = ?"}
-           ORDER BY sequence ASC
+           ORDER BY sequence ${window === 'latest' ? 'DESC' : 'ASC'}
            LIMIT ?`,
         )
         .all(
@@ -11595,6 +11597,7 @@ export class EventStore extends SessionListingReader {
           limit,
         ) as Record<string, unknown>[]
     ).map((row) => this.mapEventRow(row));
+    return window === 'latest' ? rows.reverse() : rows;
   }
 
   listEventsByMethodsAfterSequence(
