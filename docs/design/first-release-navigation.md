@@ -21,7 +21,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 ## Agreed structure
 
-- New chat, Home and Automations sit above Projects. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
+- New chat, Home and Automations sit above Projects. With the Chat workspace preview on, Chats sits between Home and Automations. The sidebar lists no chats; they are on the Chats page and in the dock. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
 - Customize is a real page with its own URL. A grouped left list uses the groups the code already declares, renamed for people: Your agents (Agents, Skills), What they run on (Engines, Providers), What they can reach (Tools, Knowledge). Each item shows counts and dots.
 - The Customize landing shows one card per item with what is there and what needs attention, and the fix inline. A banner such as "3 things need you" names each problem.
 - The Customize dot rolls up only recorded readiness failures. Agents and Skills have no attention signal today, so they never raise it.
