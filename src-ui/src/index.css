@@ -6050,7 +6050,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .chat-input {
-    padding-bottom: var(--safe-bottom);
+    padding-bottom: max(
+      0px,
+      calc(var(--safe-bottom) - var(--chat-visual-viewport-bottom, 0px))
+    );
     flex-shrink: 1;
     min-height: 0;
     max-height: 100%;
@@ -6752,6 +6755,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
   .app__main:has(> [data-region]) > .main-content > .content-view {
     padding-bottom: 0;
+    /* The desktop grid already reserves the dock row. Counting it again
+       when centering a target can scroll its heading under the toolbar. */
+    scroll-padding-bottom: 0;
   }
 
   .app__main > :is([data-region="left"], [data-region="right"]) {
@@ -8542,10 +8548,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     z-index: 1;
     flex-shrink: 0;
     background: var(--bg-secondary);
-    padding-bottom: max(
-      0px,
-      calc(var(--safe-bottom) - var(--chat-visual-viewport-bottom, 0px))
-    );
   }
 
   .app__main
