@@ -13,6 +13,7 @@ import { _getApiBase } from '../api';
 import {
   type ApiRequestScope,
   isApiRequestScope,
+  StationHttpError,
   StationRequestAuthorityError,
 } from '../client/http';
 import { getProjectIdentity } from '../client/project-identity';

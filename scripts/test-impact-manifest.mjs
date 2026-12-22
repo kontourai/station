@@ -2093,6 +2093,7 @@ export const TEST_IMPACT_MANIFEST = Object.freeze([
     pattern: 'packages/sdk/src/query-domains/workspaceProjects.ts',
     tests: [
       'packages/sdk/src/__tests__/workspace-project-layouts-query.integration.test.tsx',
+      'packages/sdk/src/__tests__/workspace-project-layouts-query.test.ts',
     ],
     reason: 'Workspace Pane React query seam',
   },
