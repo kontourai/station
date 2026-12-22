@@ -756,6 +756,8 @@ describe('the review layout kind', () => {
       'Add at least one reviewer Agent.',
     );
     fireEvent.change(reviewers, { target: { value: 'sol, sol' } });
+    expect(reviewers.getAttribute('aria-invalid')).toBeNull();
+    expect(dialog.queryByText('Add at least one reviewer Agent.')).toBeNull();
     refused('Reviewer Agent slugs', 'Use a distinct Agent for each reviewer.');
     fireEvent.change(reviewers, { target: { value: 'sol' } });
     fireEvent.change(dialog.getByLabelText('Mode'), {

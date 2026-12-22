@@ -184,7 +184,7 @@ export function IndependentReviewRunModal({
         </>
       }
     >
-      <div className="review-request-fields">
+      <div className="review-request-fields" onChange={() => setInvalid(null)}>
         {lockedProjectSlug ? (
           <p className="station-dialog__message">Project {projectName}</p>
         ) : (
