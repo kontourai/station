@@ -1,0 +1,7 @@
+{
+  "revision": "b1324a9a84038ca462c78deef4ffc879cea04c6e",
+
+  "notes": [
+    {"path":"docs/design/first-release-chat.md","note":"Traced the Usage model label from ChatDetailsUsage to ConversationUsage. A matching friendly name is shown only for one recorded model without child rows. The native disclosure exposes the full ID for selection. Reviewed the 320px, keyboard and friendly-name test changes. The screen index and counting rules remain unchanged. This note records the source review only.","inputs":["docs/design/first-release-chat.md"]}
+  ]
+}
