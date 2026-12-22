@@ -234,6 +234,28 @@ test('a refused recovery shows the server reason, not the field key', async () =
   }
 });
 
+test('names a dependency beside its permission and approves the original scope', async () => {
+  state.data.dependencies[0].consent.permissions = ['tools.invoke'];
+  render(<PluginRecoveryPanel plugin={plugin} onRemove={vi.fn()} />);
+  await reviewLoaded();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Recover plugin' }),
+  );
+  await waitFor(() => expect(state.recover).toHaveBeenCalledOnce());
+  expect(state.approve).toHaveBeenCalledWith(
+    'fixture',
+    'Fixture',
+    [
+      { permission: 'agents.invoke', tier: 'active' },
+      { permission: 'tools.invoke', tier: 'active', dependency: 'child' },
+    ],
+    { action: 'recover' },
+  );
+  expect(
+    state.recover.mock.calls[0][0].consent.dependencyApprovals,
+  ).toMatchObject([{ id: 'child', permissions: ['tools.invoke'] }]);
+});
+
 test('cancelled permission review performs no recovery mutation', async () => {
   state.approve.mockResolvedValue(false);
   render(<PluginRecoveryPanel plugin={plugin} onRemove={vi.fn()} />);

@@ -1263,8 +1263,9 @@ describe('usePluginManagementViewModel', () => {
       [
         { permission: 'network.fetch', tier: 'active' },
         {
-          permission: 'shared-providers: providers.register',
+          permission: 'providers.register',
           tier: 'trusted',
+          dependency: 'shared-providers',
         },
       ],
     );

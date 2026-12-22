@@ -1824,6 +1824,9 @@ does not grant trusted permissions.
   offering approval; approving them does not expand the supported permission set.
   The Apps › Library and Apps › Discover install flows route each installed dependency through
   that existing host approval before claiming its providers are active.
+  The install and recovery reviews describe each permission, show its identifier,
+  and name the dependency that asks for it. **Custom permission** means the
+  identifier is outside Station's built-in list.
 
 Physical cleanup depends on the installation format. The digest-bound legacy
 dependency path can remove owned trees under those conditions. Managed portable
