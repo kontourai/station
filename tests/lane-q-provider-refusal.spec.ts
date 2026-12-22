@@ -167,9 +167,12 @@ test.beforeAll(async () => {
       {
         name: 'local-provider-visual-fixture',
         setup(builder) {
-          builder.onResolve({ filter: /^\/(fonts\/|favicon)/ }, (args) => ({
-            path: join(root, 'src-ui/public', args.path.slice(1)),
-          }));
+          builder.onResolve(
+            { filter: /^\/(fonts\/|provider-icons\/|favicon)/ },
+            (args) => ({
+              path: join(root, 'src-ui/public', args.path.slice(1)),
+            }),
+          );
           builder.onResolve({ filter: /\/ApiBaseContext$/ }, (args) => ({
             path: args.path,
             namespace: 'fixture-api',

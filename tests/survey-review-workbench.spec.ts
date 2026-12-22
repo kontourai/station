@@ -167,6 +167,25 @@ test.describe('Survey Review Workbench plugin', () => {
         exact: true,
       }),
     ).toBeVisible();
+    // Survey's stylesheet applies only inside its scope, in Station's theme.
+    await expect(workbench.locator('.workbench-shell')).toHaveCSS(
+      'max-width',
+      '940px',
+    );
+    // Station's kit has its own 8px `.progress`; Survey's row must fit its button.
+    const progress = await workbench.locator('.progress').boundingBox();
+    const apply = await workbench
+      .locator('.progress')
+      .getByRole('button')
+      .boundingBox();
+    expect(progress && apply).toBeTruthy();
+    expect(apply!.y + apply!.height).toBeLessThanOrEqual(
+      progress!.y + progress!.height + 1,
+    );
+    await expect(workbench).toHaveAttribute(
+      'data-theme',
+      (await page.locator('html').getAttribute('data-theme')) ?? '',
+    );
     const field = workbench.getByTestId('review-field').filter({
       hasText: 'Availability Status',
     });

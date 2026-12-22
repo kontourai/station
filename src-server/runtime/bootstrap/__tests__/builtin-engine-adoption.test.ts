@@ -1,9 +1,12 @@
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
+import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   type BuiltinAgentEngineBinding,
   resolveEngineCapabilityMatrix,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import { recordAdoptedBuiltinEngine } from '../builtin-engine-adoption.js';
 
 /**
@@ -24,14 +27,21 @@ function bindingFor(connectionId: string): BuiltinAgentEngineBinding {
   };
 }
 
-function createRecorder() {
-  const updateAppConfig = vi.fn().mockResolvedValue({});
-  return { configLoader: { updateAppConfig }, updateAppConfig };
+const makeTempDir = trackTempDirs();
+
+function createRecorder(stored: Partial<AppConfig> = {}) {
+  const mutateAppConfig = vi.fn(
+    async (mutate: (current: AppConfig) => Partial<AppConfig>) => {
+      Object.assign(stored, mutate({ ...stored } as AppConfig));
+      return stored as AppConfig;
+    },
+  );
+  return { configLoader: { mutateAppConfig }, mutateAppConfig, stored };
 }
 
 describe('recordAdoptedBuiltinEngine', () => {
   test('records the adopted engine when the home has never chosen one', async () => {
-    const { configLoader, updateAppConfig } = createRecorder();
+    const { configLoader, mutateAppConfig, stored } = createRecorder();
 
     await recordAdoptedBuiltinEngine({
       configLoader,
@@ -39,16 +49,42 @@ describe('recordAdoptedBuiltinEngine', () => {
       binding: bindingFor('opencode'),
     });
 
-    expect(updateAppConfig).toHaveBeenCalledTimes(1);
-    expect(updateAppConfig).toHaveBeenCalledWith({
-      builtinAgentEngineConnectionId: 'opencode',
-    });
+    expect(mutateAppConfig).toHaveBeenCalledTimes(1);
+    expect(stored).toEqual({ builtinAgentEngineConnectionId: 'opencode' });
   });
+
+  test.each([engineConnectionId('claude'), null])(
+    'keeps a choice of %s saved after the binding was resolved',
+    async (chosen) => {
+      // The snapshot said "nothing chosen"; the file no longer does.
+      const home = makeTempDir('station-engine-choice-');
+      const configLoader = new ConfigLoader({ projectHomeDir: home });
+      try {
+        const snapshot = await configLoader.loadAppConfig();
+        expect(snapshot.builtinAgentEngineConnectionId).toBeUndefined();
+        await configLoader.updateAppConfig({
+          builtinAgentEngineConnectionId: chosen,
+        });
+
+        await recordAdoptedBuiltinEngine({
+          configLoader,
+          explicitConnectionId: snapshot.builtinAgentEngineConnectionId,
+          binding: bindingFor('opencode'),
+        });
+
+        expect(
+          (await configLoader.loadAppConfig()).builtinAgentEngineConnectionId,
+        ).toBe(chosen);
+      } finally {
+        await configLoader.dispose();
+      }
+    },
+  );
 
   test('never overwrites an explicit engine choice', async () => {
     // The user already answered, and a later resolution that would prefer a
     // different engine must not rewrite that answer.
-    const { configLoader, updateAppConfig } = createRecorder();
+    const { configLoader, mutateAppConfig } = createRecorder();
 
     await recordAdoptedBuiltinEngine({
       configLoader,
@@ -56,13 +92,13 @@ describe('recordAdoptedBuiltinEngine', () => {
       binding: bindingFor('opencode'),
     });
 
-    expect(updateAppConfig).not.toHaveBeenCalled();
+    expect(mutateAppConfig).not.toHaveBeenCalled();
   });
 
   test('never overwrites an explicit Station choice', async () => {
     // `null` is "the user chose Station's own engine", which is not the same
     // as "nothing chosen" — the distinction the resolver itself rests on.
-    const { configLoader, updateAppConfig } = createRecorder();
+    const { configLoader, mutateAppConfig } = createRecorder();
 
     await recordAdoptedBuiltinEngine({
       configLoader,
@@ -70,13 +106,13 @@ describe('recordAdoptedBuiltinEngine', () => {
       binding: bindingFor('opencode'),
     });
 
-    expect(updateAppConfig).not.toHaveBeenCalled();
+    expect(mutateAppConfig).not.toHaveBeenCalled();
   });
 
   test('writes nothing when readiness adopted no engine', async () => {
     // No capable engine, or genuine ambiguity: not an adoption, so nothing is
     // recorded and the state stays exactly as undecided as it was.
-    const { configLoader, updateAppConfig } = createRecorder();
+    const { configLoader, mutateAppConfig } = createRecorder();
 
     await recordAdoptedBuiltinEngine({
       configLoader,
@@ -84,12 +120,12 @@ describe('recordAdoptedBuiltinEngine', () => {
       binding: null,
     });
 
-    expect(updateAppConfig).not.toHaveBeenCalled();
+    expect(mutateAppConfig).not.toHaveBeenCalled();
   });
 
   test('a home that cannot be written still runs on the resolved binding', async () => {
     const { configLoader } = createRecorder();
-    configLoader.updateAppConfig.mockRejectedValue(
+    configLoader.mutateAppConfig.mockRejectedValue(
       new Error('EROFS: read-only file system'),
     );
     const warn = vi.fn();

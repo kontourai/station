@@ -18,6 +18,7 @@ import {
   STATION_CONTROL_ORIGIN_HEADER,
 } from '../../../tools/station-control-shared.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const tasks = vi.hoisted(() => ({ status: 'in-progress' as string }));
 
@@ -183,7 +184,7 @@ function runtimeContext(app: Hono, homeDir: string) {
       ),
       // The runtime's own Task read: the composition must decide from it.
       taskGraphService: {
-        listTasks: () => [],
+        ...routeTaskGraphStub(),
         readTaskView: (taskId: string) =>
           taskId === 'task-1'
             ? { id: taskId, status: tasks.status }

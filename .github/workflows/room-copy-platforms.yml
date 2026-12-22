@@ -29,9 +29,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: "${{ vars.STATION_CI_RUNNERS == 'github' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025' }}", platform: win32 }
-          - { os: "${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}", platform: darwin }
-          - { os: "${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}", platform: linux }
+          - { os: "${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}", platform: win32 }
+          - { os: "${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}", platform: darwin }
+          - { os: "${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}", platform: linux }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -58,9 +58,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: "${{ vars.STATION_CI_RUNNERS == 'github' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025' }}", sources: 'win32 darwin linux' }
-          - { os: "${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}", sources: win32 }
-          - { os: "${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}", sources: win32 }
+          - { os: "${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}", sources: 'win32 darwin linux' }
+          - { os: "${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}", sources: win32 }
+          - { os: "${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}", sources: win32 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
