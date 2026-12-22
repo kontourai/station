@@ -284,14 +284,86 @@ describe('an agent row', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  test('with nothing but its link, it keeps the browser’s menu', () => {
-    agents.list = [
-      { slug: agentId('writer'), name: 'Writer', available: true },
-    ];
-    list();
-    expect(rightClick(screen.getByRole('link', { name: 'Writer' }))).toBe(
-      false,
-    );
+  describe('of your own', () => {
+    const writer = { slug: agentId('writer'), name: 'Writer', available: true };
+    const own = (
+      agent: object = {},
+      props: Partial<React.ComponentProps<typeof AgentsListPage>> = {},
+    ) => {
+      agents.list = [{ ...writer, ...agent }];
+      const handlers = {
+        onCopy: vi.fn(),
+        onChat: vi.fn(),
+        onDelete: vi.fn(async () => undefined),
+        ...props,
+      };
+      render(
+        <PageFrame spec={{ title: 'Agents' }} routeIdentity="agents">
+          <AgentsListPage agents={[]} onNew={vi.fn()} {...handlers} />
+        </PageFrame>,
+      );
+      rightClick(screen.getByRole('link', { name: 'Writer' }));
+      return handlers;
+    };
+    const choose = (name: string) =>
+      fireEvent.click(screen.getByRole('menuitem', { name }));
+
+    test('offers Chat, Duplicate and Delete', () => {
+      const { onChat, onCopy } = own();
+      expect(rows('Actions for Writer')).toEqual([
+        'Open agent',
+        'Chat',
+        'Duplicate',
+        'Delete',
+      ]);
+      choose('Chat');
+      expect(onChat).toHaveBeenCalledWith(
+        expect.objectContaining({ slug: 'writer' }),
+      );
+      rightClick(screen.getByRole('link', { name: 'Writer' }));
+      choose('Duplicate');
+      expect(onCopy).toHaveBeenCalledWith(
+        expect.objectContaining({ slug: 'writer' }),
+      );
+    });
+
+    test('Delete asks first, and a refusal stays in the question', async () => {
+      const onDelete = vi.fn(async () => {
+        throw new Error('This agent is used by an automation.');
+      });
+      own({}, { onDelete });
+      choose('Delete');
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Delete agent',
+      });
+      expect(confirm.textContent).toContain('delete "Writer"');
+      expect(onDelete).not.toHaveBeenCalled();
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+      expect(
+        await within(confirm).findByText(/used by an automation/),
+      ).toBeTruthy();
+      expect(onDelete).toHaveBeenCalledTimes(1);
+    });
+
+    test('an agent that cannot run is not offered Chat', () => {
+      own({ available: false, unavailableReason: 'Sign in first.' });
+      expect(rows('Actions for Writer')).not.toContain('Chat');
+    });
+
+    test('a plugin’s agent is not deleted from here', () => {
+      own({ plugin: 'acme' });
+      expect(rows('Actions for Writer')).toEqual([
+        'Open agent',
+        'Chat',
+        'Duplicate',
+      ]);
+    });
+
+    test('an ACP agent is neither copied nor deleted', () => {
+      own({ engineConnectionType: 'acp' });
+      const menu = screen.queryByRole('menu');
+      expect(menu?.textContent ?? '').not.toMatch(/Duplicate|Delete/);
+    });
   });
 });
 

@@ -19,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useCopyToClipboardToast } from '../hooks/useCopyToClipboardToast';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { isPlainLeftClick } from '../utils/attentionOpen';
 import { parseEpochMs } from '../utils/parseEpochMs';
@@ -29,8 +30,12 @@ import { TaskBoardControl } from '../views/project-page/TaskBoardControls';
 import { TaskPullRequestChip } from '../views/project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../views/project-page/taskStatusPresentation';
 import type { TaskBoardModel } from '../views/project-page/useTaskBoardModel';
-import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
-import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
+import {
+  TaskStatusMover,
+  type TaskStatusMoverHandle,
+  taskStatusMoves,
+  useTaskStatusMove,
+} from '../views/task-workspace/useTaskStatusMove';
 import { Button } from './Button';
 import { type ContextMenuAction, useItemContextMenu } from './ContextMenu';
 import { Count } from './Count';
@@ -397,7 +402,7 @@ function TaskCard({
   };
   const markDone = useRef<HTMLButtonElement>(null);
   const pullRequest = onOpenPullRequest && derivation.evidence.pullRequests[0];
-  // What the card's own buttons do, in one menu: nothing it does not show.
+  // The card's own buttons, and what its Task page offers: Move to, Copy link.
   const nextAction: ContextMenuAction[] = list
     ? []
     : action.kind === 'mark-done'
@@ -421,32 +426,44 @@ function TaskCard({
             },
           ]
         : [];
-  const others: ContextMenuAction[] = [
-    ...nextAction,
-    ...(pullRequest
-      ? [
-          {
-            key: 'pull-request',
-            label: `Open PR #${pullRequest.ref}`,
-            onSelect: () => onOpenPullRequest(pullRequest),
-          },
-        ]
-      : []),
-  ];
+  const mover = useRef<TaskStatusMoverHandle>(null);
+  const [menuUsed, setMenuUsed] = useState(false);
+  const copy = useCopyToClipboardToast(true);
+  // Done is offered once: by the card's own Mark done where it has one.
+  const moves = taskStatusMoves(task).filter(
+    ({ status }) => status !== 'done' || nextAction[0]?.key !== 'mark-done',
+  );
   const { gesture, menu } = useItemContextMenu({
     label: `Actions for ${task.title}`,
-    // Open Task alone is the card itself: no menu for it.
-    actions: others.length
-      ? [
-          {
-            key: 'open',
-            label: 'Open Task',
-            onSelect: () => onOpenTask(task.id),
-          },
-          ...others,
-        ]
-      : [],
+    actions: [
+      { key: 'open', label: 'Open Task', onSelect: () => onOpenTask(task.id) },
+      ...nextAction,
+      ...(pullRequest
+        ? [
+            {
+              key: 'pull-request',
+              label: `Open PR #${pullRequest.ref}`,
+              onSelect: () => onOpenPullRequest(pullRequest),
+            },
+          ]
+        : []),
+      {
+        key: 'copy-link',
+        label: 'Copy link',
+        onSelect: () => void copy(new URL(href, window.location.href).href),
+      },
+      ...moves.map(({ status, label }, index) => ({
+        key: `move-${status}`,
+        label,
+        heading: index === 0 ? 'Move to' : undefined,
+        disabled: mover.current?.disabled,
+        onSelect: () => mover.current?.move(status),
+      })),
+    ],
   });
+  // The write behind Move to is set up once a card's menu has been opened, not
+  // for every card on the board, and then stays to show how a move ended.
+  if (menu && !menuUsed) setMenuUsed(true);
 
   return (
     <article
@@ -557,6 +574,7 @@ function TaskCard({
           ) : null}
         </div>
       )}
+      {menuUsed && <TaskStatusMover task={task} handleRef={mover} />}
       {menu}
     </article>
   );
@@ -601,8 +619,7 @@ function MarkTaskDone({
   task: TaskListRecord;
   buttonRef: Ref<HTMLButtonElement>;
 }) {
-  const status = useTaskStatusWrite(task);
-  const terminal = useConfirmTerminalStatus();
+  const { write: status, modal, move } = useTaskStatusMove(task);
   return (
     <span className="task-card__action">
       <Button
@@ -612,12 +629,7 @@ function MarkTaskDone({
         pending={status.pending}
         disabled={status.state.kind === 'unconfirmed'}
         aria-label={`Mark done ${task.title}`}
-        onClick={() =>
-          terminal.confirmStatusChange(
-            'done',
-            () => void status.run({ from: task.status, to: 'done' }),
-          )
-        }
+        onClick={() => move('done')}
       >
         Mark done
       </Button>
@@ -626,7 +638,7 @@ function MarkTaskDone({
         onCheck={() => void status.check()}
         onRetry={() => void status.retry()}
       />
-      {terminal.modal}
+      {modal}
     </span>
   );
 }

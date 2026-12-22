@@ -1,5 +1,5 @@
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
-import { type AgentData } from '../contexts/AgentsContext';
+import { type AgentData, useAgentActions } from '../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { dispatchNewChatIntent } from '../lib/newChatIntent';
 import type { NavigationView } from '../types';
@@ -97,6 +97,17 @@ function AgentsViewForStation({
     stationConnectionId,
     validationErrors,
   } = useAgentsViewModel({ agents, onNavigate, route, authority });
+  const { deleteAgent } = useAgentActions();
+  const chatWith = (
+    agent: AgentData | undefined,
+    slug: string | null | undefined,
+  ) =>
+    dispatchNewChatIntent({
+      selection: {
+        context: agent?.project || GLOBAL_CONTEXT,
+        agentSlug: slug || undefined,
+      },
+    });
 
   return (
     <>
@@ -117,14 +128,7 @@ function AgentsViewForStation({
           onEngineKindChange={setEngineKindOverride}
           stationConnectionId={stationConnectionId}
           createdNotice={createdNotice}
-          onChat={() =>
-            dispatchNewChatIntent({
-              selection: {
-                context: selectedAgent?.project || GLOBAL_CONTEXT,
-                agentSlug: selectedSlug || undefined,
-              },
-            })
-          }
+          onChat={() => chatWith(selectedAgent, selectedSlug)}
           selectedSlug={selectedSlug}
           selectedAgent={selectedAgent}
           isAcp={isAcp}
@@ -169,6 +173,8 @@ function AgentsViewForStation({
           onNew={handleNew}
           onCopy={handleDuplicate}
           onFix={handleFixAgent}
+          onChat={(agent) => chatWith(agent, agent.slug)}
+          onDelete={(agent) => deleteAgent(agent.slug)}
         />
       )}
 

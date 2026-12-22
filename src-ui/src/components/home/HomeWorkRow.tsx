@@ -2,12 +2,14 @@ import type { GitReadLocation } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
+import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
 import { InboxRow, type InboxRowProps } from '../chat-dock/ChatDockInboxRows';
 import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
 import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
+import type { FinishedChatActions } from './useFinishedChatActions';
 import './HomeWorkRow.css';
 
 const loadSessionPlanProgress = () =>
@@ -72,6 +74,8 @@ export interface HomeRowContext {
   /** The projects' icons (`useProjectIcons`), by slug. */
   projectNames?: ReadonlyMap<string, string>;
   projectIconBySlug?: ReadonlyMap<string, string>;
+  /** What a finished chat's row offers (`useFinishedChatActions`). */
+  finishedChatActions?: (task: HomeWorkItem) => FinishedChatActions | undefined;
 }
 
 /** The discard itself is the button's own server command; Home has no tab
@@ -174,6 +178,7 @@ export function renderHomeWorkRow({
                   : undefined
               }
               onDraftDiscarded={discardDraft ? afterDraftDiscarded : undefined}
+              {...context.finishedChatActions?.(task)}
             />
           </HomeWorkRowWithPlan>
         )}

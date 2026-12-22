@@ -1,17 +1,9 @@
 import {
-  canTransitionTaskStatus,
-  TASK_STATUSES,
   type TaskKeptDeclaredPullRequest,
   type TaskRecord,
-  type TaskStatus,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
-import {
-  TASK_BOARD_LANES,
-  TASK_BOARD_SHELVES,
-  type TaskBoardDerivation,
-  taskBoardPlacement,
-} from '@kontourai/station-contracts/task-lane';
+import { type TaskBoardDerivation } from '@kontourai/station-contracts/task-lane';
 import {
   getJson,
   mutateJson,
@@ -65,8 +57,11 @@ import type { TaskStatusPresentation } from '../project-page/taskStatusPresentat
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
 import { TaskOutputRow } from './TaskOutputsSection';
 import { taskPlan } from './task-plan';
-import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
-import { useTaskStatusWrite } from './useTaskStatusWrite';
+import {
+  taskStatusGroup,
+  taskStatusMoves,
+  useTaskStatusMove,
+} from './useTaskStatusMove';
 
 /** The Task's title opens the header's Task actions on a right-click. */
 function TaskTitleMenuArea({
@@ -289,41 +284,11 @@ export function TaskRoomHeader({
   );
 }
 
-function statusGroup(status: TaskStatus) {
-  const placement = taskBoardPlacement(status);
-  return placement.kind === 'lane' ? placement.lane : placement.shelf;
-}
-
 function TaskStatusControl({ task }: { task: TaskRecord }) {
-  const status = useTaskStatusWrite(task);
-  const terminal = useConfirmTerminalStatus();
+  const { write: status, modal, disabled, move } = useTaskStatusMove(task);
   const label = taskStatusLabel(task.status);
   const ended = task.status === 'done' || task.status === 'canceled';
-  const currentGroup = statusGroup(task.status);
-  const moves = [...TASK_BOARD_LANES, ...TASK_BOARD_SHELVES].flatMap(
-    (group) => {
-      if (group === currentGroup) return [];
-      const target = TASK_STATUSES.find(
-        (candidate) =>
-          statusGroup(candidate) === group &&
-          canTransitionTaskStatus(task.status, candidate),
-      );
-      if (!target) return [];
-      return [
-        {
-          key: target,
-          label: taskStatusLabel(target),
-          onSelect: () => {
-            const apply = () =>
-              void status.run({ from: task.status, to: target });
-            if (target === 'done' || target === 'canceled')
-              terminal.confirmStatusChange(target, apply);
-            else apply();
-          },
-        },
-      ];
-    },
-  );
+  const currentGroup = taskStatusGroup(task.status);
   return (
     <div className="task-room-status" data-status-group={currentGroup}>
       {task.statusLocked ? (
@@ -349,8 +314,12 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
           triggerText={label}
           triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
           triggerClassName="choice-trigger task-room-status-pill"
-          actions={moves}
-          disabled={status.pending || status.state.kind === 'unconfirmed'}
+          actions={taskStatusMoves(task).map((target) => ({
+            key: target.status,
+            label: target.label,
+            onSelect: () => move(target.status),
+          }))}
+          disabled={disabled}
         />
       )}
       <WriteOutcome
@@ -358,7 +327,7 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
         onCheck={() => void status.check()}
         onRetry={() => void status.retry()}
       />
-      {terminal.modal}
+      {modal}
     </div>
   );
 }

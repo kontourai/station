@@ -7,6 +7,7 @@ import {
   type TaskPullRequestFact,
   type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
+import { StationHttpError } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -23,7 +24,10 @@ const sdk = vi.hoisted(() => ({
   useOrchestrationSessionActivityQuery: vi.fn(),
   useOrchestrationSessionsQuery: vi.fn(),
   useTaskPullRequestFactsQuery: vi.fn(),
+  useUpdateTaskStatusMutation: vi.fn(),
 }));
+const writeStatus = vi.hoisted(() => vi.fn());
+const copyLink = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...sdk,
@@ -31,7 +35,15 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  }),
+}));
+vi.mock('../lib/clipboard', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  copyToClipboard: copyLink,
 }));
 
 import { ProjectTaskBoard } from '../components/ProjectTaskBoard';
@@ -197,6 +209,9 @@ const cardTitles = (name: string) =>
 
 beforeEach(() => {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
+  writeStatus.mockReset().mockResolvedValue({});
+  copyLink.mockClear();
+  sdk.useUpdateTaskStatusMutation.mockReturnValue({ mutateAsync: writeStatus });
   sdk.useOrchestrationSessionActivityQuery.mockReset();
   sdk.useOrchestrationSessionActivityQuery.mockReturnValue({ data: undefined });
 });
@@ -386,6 +401,93 @@ describe('a card’s right-click', () => {
       .getAllByRole('menuitem')
       .map((row) => row.textContent);
 
+  const rightClick = (name: string) =>
+    fireEvent.contextMenu(screen.getByRole('link', { name }), {
+      button: 2,
+      clientX: 9,
+      clientY: 9,
+    });
+  const choose = (name: string) =>
+    fireEvent.click(screen.getByRole('menuitem', { name }));
+
+  test('a Task with no agent offers Copy link and only the moves its status allows', async () => {
+    const tasks = [task('todo', { status: 'todo', agentId: undefined })];
+    given({ tasks });
+    const onOpenTask = vi.fn();
+    render(<Harness tasks={tasks} onOpenTask={onOpenTask} />);
+    rightClick('Work todo');
+    expect(menuRows()).toEqual([
+      'Open Task',
+      'Copy link',
+      'In progress',
+      'Blocked',
+      'Backlog',
+      'Canceled',
+    ]);
+    expect(screen.getByText('Move to')).toBeTruthy();
+    choose('Copy link');
+    expect(copyLink).toHaveBeenCalledWith(
+      `${window.location.origin}/tasks/todo`,
+    );
+    rightClick('Work todo');
+    choose('In progress');
+    await vi.waitFor(() =>
+      expect(writeStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: 'todo', status: 'in_progress' }),
+      ),
+    );
+    expect(onOpenTask).not.toHaveBeenCalled();
+  });
+
+  test('Canceled asks first, and changes nothing until it is confirmed', async () => {
+    const tasks = [task('todo', { status: 'todo' })];
+    given({ tasks });
+    render(<Harness tasks={tasks} />);
+    rightClick('Work todo');
+    choose('Canceled');
+    const confirm = await screen.findByRole('alertdialog', {
+      name: 'Cancel this Task?',
+    });
+    expect(writeStatus).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'Cancel Task' }),
+    );
+    await vi.waitFor(() =>
+      expect(writeStatus).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: 'todo', status: 'canceled' }),
+      ),
+    );
+  });
+
+  test('a refused move says so on the card', async () => {
+    writeStatus.mockRejectedValue(
+      new StationHttpError(409, 'refused', {
+        code: 'task_status_locked',
+        persisted: false,
+        details: {},
+      }),
+    );
+    const tasks = [task('todo', { status: 'todo' })];
+    given({ tasks });
+    render(<Harness tasks={tasks} />);
+    rightClick('Work todo');
+    choose('Blocked');
+    const card = screen.getByRole('article');
+    await vi.waitFor(() => expect(card.textContent).toContain('Not saved'));
+  });
+
+  test.each([
+    ['a Task that is starting', { status: 'todo', statusLocked: true }],
+    ['a done Task', { status: 'done' }],
+  ] as const)('%s cannot be moved', (_name, overrides) => {
+    const tasks = [task('fixed', overrides as Partial<TaskRecord>)];
+    given({ tasks });
+    render(<Harness tasks={tasks} />);
+    rightClick('Work fixed');
+    expect(menuRows()).toContain('Copy link');
+    expect(screen.queryByText('Move to')).toBeNull();
+  });
+
   test('collects the card’s own actions, and opening the menu opens nothing', () => {
     const tasks = [task('todo', { status: 'todo' })];
     given({
@@ -404,6 +506,11 @@ describe('a card’s right-click', () => {
       'Open Task',
       ...(button ? [button.textContent] : []),
       'Open PR #12',
+      'Copy link',
+      'In progress',
+      'Blocked',
+      'Backlog',
+      'Canceled',
     ]);
     expect(onOpenTask).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open Task' }));
@@ -417,8 +524,10 @@ describe('a card’s right-click', () => {
       pullRequests: { review: [pr('7', { pullRequestState: 'MERGED' })] },
     });
     render(<Harness tasks={tasks} />);
-    fireEvent.contextMenu(screen.getByRole('link', { name: 'Work review' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark done' }));
+    rightClick('Work review');
+    // Done is offered once.
+    expect(menuRows()).not.toContain('Done');
+    choose('Mark done');
     const confirm = await screen.findByRole('dialog', {
       name: 'Mark this Task done?',
     });
@@ -443,8 +552,7 @@ describe('a card’s right-click', () => {
       clientX: 9,
       clientY: 9,
     });
-    for (const row of screen.getAllByRole('menuitem').slice(1))
-      fireEvent.click(row);
+    choose('Start');
     expect(onAction).not.toHaveBeenCalled();
   });
 });

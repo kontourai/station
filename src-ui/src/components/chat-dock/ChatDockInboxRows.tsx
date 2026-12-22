@@ -469,6 +469,8 @@ export interface InboxRowProps {
     pending?: boolean;
     onSelect: (action: HTMLButtonElement) => void;
   };
+  /** Rename in the row's menu. Home's finished chats offer it. */
+  onRename?: (item: HomeWorkItem, action: HTMLButtonElement) => void;
   swipeActions?: boolean;
   swipeOpen?: boolean;
   onSwipeOpenChange?: (open: boolean) => void;
@@ -828,6 +830,7 @@ export function InboxRow({
   selectedIds,
   onSnoozeWake,
   done,
+  onRename,
   swipeActions = false,
   swipeOpen,
   onSwipeOpenChange,
@@ -994,6 +997,7 @@ export function InboxRow({
           },
         }
       : undefined,
+    rename: onRename && ((trigger) => onRename(item, trigger)),
     snooze: onSnoozeWake
       ? {
           isSnoozed,

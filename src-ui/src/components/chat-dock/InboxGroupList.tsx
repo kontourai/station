@@ -21,7 +21,7 @@ import { ErrorState } from '../state';
 import { InboxRow } from './ChatDockInboxRows';
 import { InboxTaskRow } from './InboxTaskRow';
 import type { MobileActivityGroup } from './mobile-activity-groups';
-import { inboxResolutionId } from './mobile-inbox-selection';
+import { inboxResolutionId, inboxRowDone } from './mobile-inbox-selection';
 import {
   TaskInboxAttention,
   TaskQuestionsUnavailable,
@@ -30,53 +30,6 @@ import { useConversationWorkState } from './useConversationWorkState';
 
 type InboxRowProps = ComponentProps<typeof InboxRow>;
 const SETTLED_PAGE_SIZE = 20;
-
-/**
- * What a row's Mark done does, decided once: the person's settlement where
- * it reaches the row (synced across their devices), otherwise this device's
- * dismissal (or, for a third-party Session, hiding it on the host). A row
- * already done offers Reopen, which undoes whichever it was.
- */
-function inboxRowDone(
-  groupId: MobileActivityGroup['id'],
-  item: HomeWorkItem,
-  conversationId: string | undefined,
-  {
-    settled,
-    pending,
-    onSettle,
-    onDismiss,
-    onRestore,
-  }: {
-    settled: Readonly<Record<string, string>>;
-    pending: boolean;
-    onSettle: NonNullable<InboxGroupListProps['onSettle']>;
-    onDismiss?: InboxGroupListProps['onDismiss'];
-    onRestore?: InboxGroupListProps['onRestore'];
-  },
-): InboxRowProps['done'] {
-  if (groupId === 'dismissed')
-    return onRestore
-      ? {
-          done: true,
-          onSelect: (action) => onRestore(item, action),
-        }
-      : undefined;
-  if (conversationId) {
-    const isSettled = Object.hasOwn(settled, conversationId);
-    return {
-      done: isSettled,
-      pending,
-      onSelect: (action) => onSettle(conversationId, !isSettled, action),
-    };
-  }
-  return onDismiss
-    ? {
-        done: false,
-        onSelect: (action) => onDismiss(item, action),
-      }
-    : undefined;
-}
 
 export type CollapsibleInboxSectionId = InboxSectionId;
 
@@ -287,7 +240,7 @@ export const InboxGroupList = memo(function InboxGroupList({
       facts,
       resolutionState.supported,
     );
-    const done = inboxRowDone(group.id, item, conversationId, {
+    const done = inboxRowDone(group.id === 'dismissed', item, conversationId, {
       settled: resolutionState.settled,
       pending: resolutionState.change.isPending,
       // A host without its own (and its Undo) settles directly.
