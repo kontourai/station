@@ -96,11 +96,12 @@ const data: Plugin = {
         export const useResolveIndeterminateJobMonitor=useRestartJobMonitor;
         export const usePreviewSchedule=()=>({data:undefined,isLoading:false});
       `,
+      useAutomationWarnings: 'export const useAutomationWarnings=()=>()=>[];',
       NavigationContext:
         'export const useNavigation=()=>({navigate(){}}); export const navigationStore={};',
     };
     builder.onResolve(
-      { filter: /\/(useScheduler|NavigationContext)$/ },
+      { filter: /\/(useScheduler|useAutomationWarnings|NavigationContext)$/ },
       (args) => ({
         path: args.path.split('/').at(-1)!,
         namespace: 'schedule-fixture',

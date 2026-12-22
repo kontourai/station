@@ -416,6 +416,46 @@ count while active. CPU diagnostics do not decide admission. This concurrency
 accounting belongs to one scheduler process, while the ledger protects each
 persisted job attempt across processes.
 
+**Check scripts (#6862).** A job's `check` runs inside its attempt, after
+`beginInvocation` and before any adapter, through
+[check-script.ts](../../../src-server/services/scheduling/check-script.ts).
+A crash during the script is therefore an indeterminate run, never a second
+one. Exit 0 continues to the adapter. Exit 42 settles the run as completed with
+`skipped: 'nothing-to-do'`, which neither the failure count nor
+`lastSuccessAt` reads as a success. Everything else settles the occurrence as
+failed, with no retry, so a second try that finds nothing cannot hide it; it
+notifies and counts toward fatigue. Retries are for an agent that did not start
+after `work`, which the next attempt reuses. The script holds the attempt's
+permit and has its own time and output limits. What it leaves running is ended
+before the run settles, inside the same time limit. That includes a process in a
+session of its own: [`OwnedDescendants`](../../../src-server/services/terminal/owned-descendants.ts)
+ties it to the script by its parent and start time while the script runs, and by
+an environment value and an open file it inherited. It never signals a process
+with none of these. One that leaves its parent between two looks and drops both
+marks is not found, nor is one a separate service (launchd, cron, a container
+engine) starts on request.
+[The composition](../../../src-server/runtime/routes/check-script-composition.ts)
+reads the `checkScriptsEnabled` setting, off by default, and picks the folder.
+
+A job is *held* while that setting is off or can't be read, on a Windows host, or while an
+imported check waits for review (`checkNeedsReview`). The hold is read before
+the claim, before a check's answer is reused, right before the script is
+spawned and right before the agent starts. `claimDue` leaves a held job
+unclaimed and a dead process's retry claimed but unstarted, so a waiting retry
+survives a restart. Such a retry is listed with `waitingFor` and projects as a
+`queued` run. A hold found after the attempt began records it with
+`skipped: 'held'` and the reason: no notification, no fatigue. A retry it still
+has then waits; a manual run ends as `refused`. A manual run
+that has not begun is refused with `CheckScriptHeldError`, which
+the route answers with its typed code. `parseStoredJob` quarantines a record
+whose check is outside `isSchedulerJobCheck`, so no path runs its agent without
+the check.
+
+The routes require `mayRunCommandsOnHost` to set a script and for every action
+that starts or changes a job that has one, judged on the stored job;
+`assertCheckSeen` refuses if the check changed since that reading. Scheduled
+runs do not ask again.
+
 **Operator and internal interfaces.** Jobs accept `cron`, `every` or `at`
 schedules; the legacy `cron` field remains for compatibility. The authenticated
 scheduler routes, React-free SDK client, CLI and station-control MCP expose the
@@ -503,7 +543,8 @@ monitors and retries. The ledger records a targeted occurrence more than six
 hours late as missed (`skipped: 'late'`, with every passed-over occurrence in
 `missedCount`, stamped so the failure outbox skips it). Fatigue disables a
 job after five consecutive failed occurrences (retries of one occurrence count
-once; a re-enable resets the count) through `applyFatigue`, one transaction
+once; a re-enable resets the count, and a check script that finds nothing to do
+clears earlier failures of the script) through `applyFatigue`, one transaction
 that disables the job and records its owed notification
 (`scheduler_fatigue_announcements`), reconciled at startup, each tick and
 after every failed run. The same row stores the one failure the paused runs

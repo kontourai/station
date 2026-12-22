@@ -1128,6 +1128,14 @@ export class AgentPluginLoader {
     return undefined;
   }
 
+  /** An installed package that did not load may have supplied tool servers. */
+  integrationsIncomplete(): boolean {
+    return (
+      this.listInstalled().length <
+      this.recognizedInstalledPackageRoots().length
+    );
+  }
+
   listIntegrations(composition?: PluginActivationComposition): ToolMetadata[] {
     if (composition)
       return new AgentPluginLoader({

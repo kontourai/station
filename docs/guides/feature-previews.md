@@ -161,6 +161,12 @@ responses. While it is off, code review and shared answer comments return
 the typed 404 below. Decision reads and writes return 404 without disclosing
 the answer. The switch grants no execution or approval authority.
 
+An ordinary setting that is off by default needs no preview when it only
+switches a host behavior on, such as **Keep computer awake**
+([settings](../user/settings.md#keep-this-computer-awake)) or **Check scripts**
+([settings](../user/settings.md#check-scripts)). The owner decided this for
+that kind of switch on December 21, 2026.
+
 ## Gate every entry point
 
 Inventory every path that can reach the feature, including direct callers that

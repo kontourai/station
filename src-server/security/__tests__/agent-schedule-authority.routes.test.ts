@@ -463,6 +463,7 @@ async function boot(options: {
         mayReadAutomationJob: composition.mayReadAutomationJob,
         mayReadAutomationRun: composition.mayReadAutomationRun,
         jobOwner: composition.jobOwner,
+        checkScripts: { supported: true, enabled: () => true },
         ...(options.projectAccess
           ? { maySetProjectJob: composition.maySetProjectJob }
           : {}),
@@ -3747,6 +3748,7 @@ describe('acting on an untargeted job is admitted against its owner', () => {
       target?: SchedulerAutomationTarget;
       /** A Project job (#5070), whose runs go to the Project runner. */
       projectId?: string;
+      check?: { script: string };
     } = {},
   ) {
     const scheduler = new SchedulerService({
@@ -3755,6 +3757,15 @@ describe('acting on an untargeted job is admitted against its owner', () => {
         ledger: createSchedulerLedger({
           directory: makeTempDir('untargeted-owner-'),
         }),
+        ...(extra.check
+          ? {
+              checkScripts: {
+                supported: true,
+                enabled: () => true,
+                folderFor: async () => makeTempDir('owned-check-'),
+              },
+            }
+          : {}),
         turnAdapter: {
           invoke: async (input) => {
             turns.push(input.prompt);
@@ -3804,6 +3815,7 @@ describe('acting on an untargeted job is admitted against its owner', () => {
     });
     await scheduler.addJob({
       name: 'owned-job',
+      ...(extra.check ? { check: extra.check } : {}),
       schedule: { kind: 'every', everyMs: 60_000 },
       prompt: 'Original',
       createdBy: { userId: owner },
@@ -4198,6 +4210,50 @@ describe('acting on an untargeted job is admitted against its owner', () => {
       );
       expect(ran.status).toBe(403);
       expect(turns).toEqual([]);
+    } finally {
+      await world.close();
+    }
+  });
+
+  test('a job with a check script: an agent acting for its owner may stop it, and nothing else', async () => {
+    const check = { script: 'exit 0' };
+    const world = await ownedWorld(
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+      undefined,
+      undefined,
+      { check },
+    );
+    const act = (method: string, path: string, body?: unknown) =>
+      agent(
+        'bound',
+        nextSession(),
+        method,
+        `/scheduler/jobs/owned-job${path}`,
+        body,
+        world.at,
+      );
+    try {
+      for (const refused of [
+        await act('POST', '/run'),
+        await act('PUT', '/enable'),
+        await act('PUT', '', { prompt: 'Injected' }),
+        await act('PUT', '', { check: null }),
+        await act('PUT', '', { check: { script: 'touch injected' } }),
+      ]) {
+        expect(refused.status).toBe(403);
+        expect(refused.body.code).toBe('command-not-granted');
+      }
+      expect(turns).toEqual([]);
+      expect((await act('PUT', '/disable')).status).toBe(200);
+      // The operator in person still starts it.
+      const ran = await personRequest(
+        'POST',
+        '/scheduler/jobs/owned-job/run',
+        undefined,
+        world.at.baseUrl,
+      );
+      expect(ran.status).toBe(200);
+      expect(turns).toHaveLength(1);
     } finally {
       await world.close();
     }

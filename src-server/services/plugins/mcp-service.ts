@@ -50,6 +50,7 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import {
+  type IntegrationListingGaps,
   markIntegrationEnabledExplicit,
   readIntegrationInstanceId,
   saveIntegrationConfig,
@@ -533,8 +534,12 @@ export class MCPService {
     }
   }
 
-  async listIntegrations(): Promise<ToolMetadata[]> {
-    return this.configLoader.listIntegrations();
+  async listIntegrations(
+    gaps?: IntegrationListingGaps,
+  ): Promise<ToolMetadata[]> {
+    return gaps
+      ? this.configLoader.listIntegrations(undefined, gaps)
+      : this.configLoader.listIntegrations();
   }
 
   executionReview(def: ToolDef): string {

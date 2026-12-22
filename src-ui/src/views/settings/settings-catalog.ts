@@ -946,6 +946,27 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['image', 'screenshot', 'picture', 'reply', 'temporary folder'],
   },
   {
+    id: 'keep-computer-awake',
+    title: 'Keep computer awake',
+    section: 'agent-runs',
+    configKeys: ['keepComputerAwake'],
+    keywords: ['sleep', 'caffeinate', 'overnight', 'power'],
+  },
+  {
+    id: 'keep-screen-awake',
+    title: 'Keep screen on',
+    section: 'agent-runs',
+    configKeys: ['keepScreenAwake'],
+    keywords: ['sleep', 'display', 'lock', 'computer access'],
+  },
+  {
+    id: 'check-scripts',
+    title: 'Check scripts',
+    section: 'agent-runs',
+    configKeys: ['checkScriptsEnabled'],
+    keywords: ['automation', 'schedule', 'shell', 'command', 'check first'],
+  },
+  {
     id: 'review-guides',
     title: 'Review guides',
     section: 'agent-runs',

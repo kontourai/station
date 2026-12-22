@@ -292,6 +292,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Command processes and the children they start, ended by pid or group
   // (taskkill or POSIX group signals); no ports or host state.
   'src-server/services/terminal/__tests__/command-process.process.test.ts',
+  // Real check scripts and the children they start, ended by group signals,
+  // in private homes; no ports or host state.
+  'src-server/services/scheduling/__tests__/check-scripts.process.test.ts',
+  // One short caffeinate tied to a disposable process (macOS); no ports.
+  'src-server/services/infra/__tests__/keep-awake.process.test.ts',
   // Two disposable workers contend on private SQLite connections; no shared host output or timing assertion.
   'src-server/services/outside-agent/__tests__/oauth-concurrency.test.ts',
   // Two cache-enabled server bootstrap processes drive real MCP, Strands, CLI and shell children.

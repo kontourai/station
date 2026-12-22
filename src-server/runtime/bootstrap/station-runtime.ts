@@ -259,6 +259,7 @@ import { OperatorPasskeyEnrollmentService } from '../../services/identity/operat
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
 import { FleetCandidateService } from '../../services/inference/fleet-candidate-service.js';
 import { FleetProbeService } from '../../services/inference/fleet-probe-service.js';
+import { KeepAwake } from '../../services/infra/keep-awake.js';
 import { installSessionTmpDirPolicy } from '../../services/infra/session-tmpdir.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
@@ -944,6 +945,8 @@ export class StationRuntime {
   private readonly sessionExitFinalizations = new Set<Promise<void>>();
   private readonly assignmentClaimUpdates = new Set<Promise<void>>();
   private schedulerService?: SchedulerService;
+  /** #6864: holds the computer awake while agents work, when chosen. */
+  private keepAwake?: KeepAwake;
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
@@ -6540,6 +6543,15 @@ export class StationRuntime {
         this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
+    this.keepAwake?.stop();
+    this.keepAwake = new KeepAwake({
+      readAppConfig: () => this.configLoader.readAppConfigSync(),
+      working: () =>
+        this.orchestrationService.hasWorkInProgress() ||
+        schedulerService.activeRunCount() > 0,
+      logger: this.logger,
+    });
+    this.keepAwake.start();
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
@@ -7386,6 +7398,7 @@ export class StationRuntime {
 
   private async shutdownAfterConfigurationDrain(): Promise<void> {
     this.recordRuntimeLifecycle('stopping');
+    this.keepAwake?.stop();
     this.taskWorktreeRetryAdmissionClosed = true;
     const taskLifecycleDeadline = performance.now() + this.drainGraceMs();
     const [taskWorktreeRetries, configuration] = await Promise.allSettled([

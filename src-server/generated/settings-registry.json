@@ -719,6 +719,33 @@
       "configKey": "chatHostImages"
     },
     {
+      "id": "keep-computer-awake",
+      "label": "Keep computer awake",
+      "help": "This Station’s computer doesn’t go to sleep on its own while an agent is working.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=keep-computer-awake",
+      "configKey": "keepComputerAwake"
+    },
+    {
+      "id": "keep-screen-awake",
+      "label": "Keep screen on",
+      "help": "The screen of this Station’s computer stays on while an agent is working.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=keep-screen-awake",
+      "configKey": "keepScreenAwake"
+    },
+    {
+      "id": "check-scripts",
+      "label": "Check scripts",
+      "help": "Scripts run commands with the access of the account Station runs under.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=check-scripts",
+      "configKey": "checkScriptsEnabled"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",

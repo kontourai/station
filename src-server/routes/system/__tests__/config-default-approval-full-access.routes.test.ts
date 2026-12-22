@@ -260,8 +260,11 @@ test.each([
   { mcpUiHost: false },
   { registryTrust: { profiles: [] } },
   { chatServerLogApproval: true },
+  { keepComputerAwake: true },
+  { keepScreenAwake: true },
+  { checkScriptsEnabled: true },
 ] satisfies Partial<AppConfig>[])(
-  'only an Owner can change Station tool UI, registry trust and chat log request settings (%j)',
+  'only an Owner can change Station tool UI, registry trust, chat log, keep awake and check script settings (%j)',
   async (patch) => {
     const f = await fixture();
     const member = f.pairPhone();

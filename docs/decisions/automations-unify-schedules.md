@@ -128,6 +128,15 @@ that proposed it, so an approved job runs on that chat's own engine.
   `every` schedule shorter than 6 hours is never more than one interval
   late; the cutoff bounds cron, one-time and long-interval schedules after
   Station was off. Legacy jobs keep run-latest-once.
+- **Check script (#6862, a Station setting that is off by default).** A job may run a script before its agent.
+  Exit 0 starts the agent, 42 records nothing to do, and every other ending is
+  a failed occurrence with no retry, so a broken script is never read as a
+  quiet one. A quiet occurrence does not move the watermark. For fatigue it
+  clears earlier failures of the script only. Setting one, and starting,
+  resuming or editing a job that has one, takes the authority to run commands
+  on the host, which an agent never has. Pausing and deleting stay open.
+  Scheduled runs of a saved script do not ask again, and revoking the device
+  that saved it does not disable it.
 - **`notifyStart`** is accepted for compatibility and ignored. The UI does
   not offer it.
 

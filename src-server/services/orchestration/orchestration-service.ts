@@ -20062,6 +20062,21 @@ export class OrchestrationService {
   }
 
   /**
+   * Whether any Session this process runs has an open turn or engine work
+   * behind one. In memory only, so it is cheap to ask often (#6864).
+   */
+  hasWorkInProgress(): boolean {
+    return (
+      this.sessionExecutionCoordinator
+        .threadIdsWithTurnState()
+        .some((id) => this.sessionExecutionCoordinator.hasActiveTurn(id)) ||
+      [...this.sessionAdapters.keys()].some((id) =>
+        this.hasBackgroundEngineWork(id),
+      )
+    );
+  }
+
+  /**
    * archive#3350: every event reaching the publish body below pays a
    * read-model projection, a SQLite append with four projections, an
    * execution-coordinator and recovery observation, a monitoring call and a

@@ -215,6 +215,11 @@
   border: 1.5px solid var(--k-text-muted);
 }
 
+/* Ran its check and stopped there: a low bar, not an empty outline. */
+.automations-strip__cell--nothing-to-do {
+  border-bottom: 4px solid var(--k-text-muted);
+}
+
 .automations-strip__cell--unknown {
   border: 1.5px dashed var(--k-text-muted);
 }

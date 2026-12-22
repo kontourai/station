@@ -63,8 +63,9 @@ export function getSchedulerEventInvalidationKeys(
   switch (event) {
     case 'job.started':
     case 'job.missed':
-    case 'job.deferred':
       return [['scheduler']];
+    // A run that check scripts hold is recorded as skipped or waiting.
+    case 'job.deferred':
     case 'job.completed':
     case 'job.failed':
     case 'job.retrying':
@@ -172,6 +173,11 @@ export function useSchedulerEvents(enabled = true) {
             const dur = evt.duration_secs
               ? ` (${evt.duration_secs.toFixed(1)}s)`
               : '';
+            if (evt.skipped === 'nothing-to-do') {
+              // Quiet by design: no agent ran, and there is no output to open.
+              invalidateSchedulerEventQueries(qc, evt.event);
+              return;
+            }
             showToast(
               `${eventJobLabel(qc, evt.job)} completed${dur}`,
               undefined,

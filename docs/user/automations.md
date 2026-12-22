@@ -5,7 +5,9 @@ An automation is work Station runs for you on a schedule: every weekday at
 (it was called Schedule; old `/schedule` links still work).
 
 For a one-time job, the built-in scheduler sets a timer for the scheduled
-time as it approaches. Keep the host running and awake. A busy host, the
+time as it approaches. Keep the host running and awake. On a Mac, Station can
+[stay awake while agents work](settings.md#keep-this-computer-awake); it does
+not wake a computer that is already asleep. A busy host, the
 agent and notification delivery can all add delay. The regular minute check
 picks up jobs if the timer is missed.
 
@@ -20,14 +22,16 @@ Below it, **All automations** has one row per automation: its name, the agent
 and where results go, the schedule as a sentence ("Weekdays at 8:00 AM", with
 the zone named when it is not yours), the next run, and a strip of its last 12
 runs. A filled square worked, a red square with a dot failed, an outline was
-skipped because it was too late, and a dashed outline means Station cannot
-tell how it ended. The status reads **Active**, **Paused** or **Running**, or
+skipped because it was too late, a low bar means its
+[check script](#check-before-running) found nothing to do, and a dashed
+outline means Station cannot tell how it ended. The status reads **Active**, **Paused** or **Running**, or
 **Done** for a one-time automation that has had its run (it lists last, says
 when it ran, and has no Pause or Resume; **Run now** still runs it again), or
 **Missed** when its time came while Station was off and it was more than 6
 hours late, so it never ran. A
 row can carry a flag: **Last 2 runs didn't work**, or **Paused itself after 5
-runs that didn't work** when Station turned it off. "Didn't work" covers runs
+runs that didn't work** when Station turned it off. It also flags a
+[lost tool server](#before-the-next-run). "Didn't work" covers runs
 that failed and runs whose outcome Station cannot tell. Open **⋯** on a row
 for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
 **Delete**; if one of them fails, the page says so. Automations that share a
@@ -122,6 +126,34 @@ the list; otherwise it says nothing about the scheduler.
 A job whose stored record needs repair appears separately for the Station
 operator, with a job ID for recovery. Healthy automations remain available.
 
+## Before the next run
+
+If an automation uses a tool server it can no longer reach, its row and its
+page say so before the next run. The page names each server and links to the
+fix:
+
+- **Isn't on this Station**: the agent or its Project still names a server
+  this Station no longer has. Edit the agent, or the Project's settings.
+- **Turned off**: turn it on in Customize → Tools. This includes Station's own
+  servers.
+- **Was replaced**: another server now has the same name. Runs refuse it until
+  you review it on the agent's page.
+- **Can't read its settings**: the server is saved here, but its file is
+  damaged.
+- **Couldn't connect**, **needs sign-in** or **needs setup**: Station's last
+  check of the server failed.
+
+The warning goes away when the server is back; an open page checks once a
+minute. Station warns only about what it knows. It says nothing about a server
+it has never checked, or while it can't read the full list of servers. A
+server can still fail between its last check and the run. The page also covers
+servers the Project adds; the row covers only the agent's own.
+
+Two kinds of automation are not checked yet, so no warning there does not mean
+their servers are fine: one that runs in an existing chat, which uses that
+chat's agent, and one that watches a pull request, whose Task has an agent of
+its own.
+
 ## Create or edit an automation
 
 Start with **What should it do?**, choose the agent and where results go,
@@ -139,6 +171,70 @@ Under **Who runs it**, choose an agent and check its engine and model. For
 **This chat**, Station uses the agent already assigned to the chat. At the
 bottom, **Name** suggests a short name from the instructions. Type your own
 or clear it to return to the suggestion. Renaming keeps the existing runs.
+
+## Check before running
+
+An automation can run a small script first and start its agent only when there
+is work, so a quiet run uses no model credits. The Station operator turns on
+[Check scripts](settings.md#check-scripts) in Settings → General → Agent runs.
+Then fill in **Check first** in the form.
+
+The script's exit code decides the run:
+
+| Exit code | Meaning | Recorded as |
+| --- | --- | --- |
+| `0` | There is work. The agent runs. | How the agent's run ended |
+| `42` | Nothing to do. No agent runs. | **Nothing to do** |
+| Anything else | The check failed. No agent runs. | **Failed**, with the reason |
+
+A timeout, a signal, more than 64 KB of output and a script that can't start
+are also failures. They notify you and count toward pausing the automation,
+like any run that didn't work. So a broken script never looks like a quiet
+one. This check starts the agent when the tracked branch has new commits:
+
+```sh
+git fetch -q || exit 1
+new=$(git log ..@{u}) || exit 1
+[ -n "$new" ] || exit 42
+```
+
+Check each command that can fail, as here. Without `|| exit 1`, a failed
+`git log` prints nothing and would read as nothing to do.
+
+- The script runs on Station's computer with `/bin/sh`, as the account Station
+  runs under. A Station on Windows can't run check scripts: the form says so,
+  and an automation that already has one doesn't run.
+- It runs in the folder the agent works in: the Project's folder, or the
+  chat's own. An automation that writes to an output file has no folder, so
+  its script runs in the home folder.
+- It stops after 1 minute unless you choose another limit, up to 10 minutes.
+  When it stops or exits, Station also stops the programs it started, and the
+  limit covers that too, including programs that detach, such as a background
+  `git gc`.
+- Station does not keep what it prints. To see why it failed, run it yourself
+  in that folder. Anyone who can see the automation can see the script, so
+  keep credentials out of it.
+- **Run now** runs the check too. A quiet run does not move "since the last
+  successful run". It clears earlier failures of the check, but not of the
+  agent.
+- A check that fails ends the run, even if the automation retries. Retries are
+  for an agent that could not start after the check found work, and they don't
+  repeat the check.
+
+Only the Station operator, or a device allowed to run commands, can set a
+script, or edit, resume or **Run now** an automation that has one. An agent
+can't, whoever it acts for. Anyone who could already pause or delete the
+automation still can. Scheduled runs go on without anyone being asked again,
+so taking a device's access away does not stop scripts it saved: review your
+automations after you do.
+
+Turning **Check scripts** off holds every automation with a script: none runs, a
+waiting retry stays waiting, even after a restart, and **Run now** is refused.
+Its page says so. A run already under way doesn't start its agent: it shows as
+**Skipped** with the reason, and doesn't count as a failure. An automation imported from an older Station's file with a
+script is also held, until someone allowed to run commands opens **Edit**,
+reads the script and saves it. A script can't be combined with a pull request
+watch, and a Setup Bundle leaves out automations that have one.
 
 ## Where results go
 

@@ -196,6 +196,13 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // client offers renaming only on this flag. Hosted deployments withdraw
   // it: see servesSchedulerRoutes.
   schedulerJobDisplayName: true,
+  // #6862: a job `check`, a script run before its agent:
+  // src-server/routes/operations/scheduler.ts and
+  // src-server/services/scheduling/check-script.ts. An older host drops the
+  // field and runs the agent every time. While the
+  // `checkScriptsEnabled` setting is off, routes refuse with their own code. Hosted deployments withdraw it: see
+  // servesSchedulerRoutes.
+  scheduledCheckScripts: true,
   // #5067: the Project Library, `/api/projects/:slug/library…`
   // (src-server/routes/projects/project-library-routes.ts). Hosted
   // deployments withdraw it: see servesProjectLibrary.
@@ -402,6 +409,7 @@ const DEPLOYMENT_SERVED_FLAGS: Readonly<
   pullRequestFeedback: servesPullRequestFeedback,
   projectSchedules: servesScheduledConversationTarget,
   schedulerJobDisplayName: servesSchedulerRoutes,
+  scheduledCheckScripts: servesSchedulerRoutes,
   projectRoomCoordinator: servesProjectRoomCoordinator,
   cliSessionGroups: servesCliSessionGroups,
   remoteSessionHistory: servesRemoteSessionReads,

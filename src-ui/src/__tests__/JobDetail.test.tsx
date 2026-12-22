@@ -81,6 +81,28 @@ function statusCell(label: string): HTMLElement {
 }
 
 describe('JobDetail run-history status column', () => {
+  test.each([
+    ['Waiting', 'queued', { waitingFor: 'Check scripts are off.' }],
+    ['Skipped', 'failed', { skipped: 'held' }],
+  ] as const)(
+    '#6862: a run check scripts hold reads %s, with why',
+    (label, status, metadata) => {
+      renderWithRuns([
+        {
+          ...makeRun(status, 'r1'),
+          ...(status === 'failed'
+            ? { failureMessage: 'Check scripts are off.' }
+            : {}),
+          metadata,
+        },
+      ]);
+      statusCell(label);
+      expect(screen.getByText('Check scripts are off.')).toBeTruthy();
+      expect(screen.queryByText('Queued')).toBeNull();
+      expect(screen.queryByText('Failed')).toBeNull();
+    },
+  );
+
   test.each<[RunStatus, string]>([
     ['completed', 'Idle'],
     ['cancelled', 'Canceled'],

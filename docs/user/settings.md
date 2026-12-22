@@ -1356,6 +1356,36 @@ card shows the install in progress and then the installed version. If the
 install fails, the card says why and offers **Retry**. Agent access stays on,
 because agents control devices through the device helper.
 
+## Keep this computer awake
+
+On a Mac, **Settings → General → Agent runs** has two switches, both off:
+
+- **Keep computer awake** stops the computer from going to sleep on its own
+  while an agent is working.
+- **Keep screen on** also keeps its screen on, for work with
+  [Computer access](#computer-access), which can't use a locked screen.
+  Anyone near the computer can see the screen while an agent works.
+
+Station holds this only while an agent is working, which includes a turn that
+is waiting for your answer, and lets go within a few seconds of the work
+ending. It also lets go if Station stops or crashes. Closing a laptop's lid,
+choosing Sleep or locking the screen yourself still works as usual.
+
+On Linux and Windows both switches are off and say they aren't available.
+Only the Station operator can change them.
+
+## Check scripts
+
+**Settings → General → Agent runs → Check scripts** lets an automation run a
+small script before its agent, so a run with nothing to do uses no model
+credits. It is off by default, and only the Station operator can change it.
+Not available on Windows.
+
+The scripts run commands on Station's computer, with the access of the account
+Station runs under. Only the operator, or a device allowed to run commands, can
+add one. While the setting is off, automations that have a script don't run.
+See [Check before running](automations.md#check-before-running).
+
 ## Computer access
 
 Only the Station operator sees this section, on a personal Station. Turn on
