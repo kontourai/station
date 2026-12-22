@@ -1,5 +1,4 @@
-import { createServer as createHttpServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import type { Server } from 'node:http';
 import { expect } from '@playwright/test';
 import { waitForSeededAgent } from './helpers/agents-journey';
 import {
@@ -7,11 +6,21 @@ import {
   createAuthenticatedE2ERequest,
 } from './helpers/authenticated-request';
 import { test } from './helpers/fixture-audit';
-import { closeFixtureServer } from './helpers/ollama-fixture';
+import {
+  closeFixtureServer,
+  type OllamaFixtureStream,
+  startOllamaFixture,
+} from './helpers/ollama-fixture';
 
 /**
  * #3112: "Send again" on a stored failure card, against a real Station and a
- * model server that fails every turn with HTTP 500.
+ * model server that fails every turn after its stream has opened.
+ *
+ * The failure must follow admission. Station acknowledges a turn once the model
+ * stream starts; a request the model refuses outright leaves delivery
+ * unconfirmed, so that send is refused as indeterminate and is not one a person
+ * may safely send again. Each stream therefore opens with no visible text and is
+ * held until the turn's `turn.started` is readable, then fails.
  *
  * The resend must read exactly as the original prompt did, so its
  * `turn.started` prompt carries no ambient context prefix. A failed
@@ -52,38 +61,6 @@ function storedText(message: StoredMessage): string {
     .join('\n');
   if (fromParts) return fromParts;
   return typeof message.content === 'string' ? message.content : '';
-}
-
-/** A model server whose every chat completion fails with HTTP 500. */
-function startFailingModelFixture(model: string): Promise<{
-  server: Server;
-  origin: string;
-}> {
-  return new Promise((resolve, reject) => {
-    const server = createHttpServer((request, response) => {
-      const url = new URL(request.url ?? '/', 'http://fixture.invalid');
-      if (request.method === 'GET' && url.pathname === '/api/tags') {
-        response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ models: [{ name: model }] }));
-        return;
-      }
-      request.resume();
-      request.on('end', () => {
-        response.writeHead(500, {
-          'content-type': 'application/json',
-          connection: 'close',
-        });
-        response.end(
-          JSON.stringify({ error: { message: 'fixture model failure' } }),
-        );
-      });
-    });
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address() as AddressInfo;
-      resolve({ server, origin: `http://127.0.0.1:${port}` });
-    });
-  });
 }
 
 async function enabledLlmConnections(
@@ -149,7 +126,17 @@ test.describe('Send again on a stored failed turn (#3112)', () => {
 
     suspended = await enabledLlmConnections(authenticatedRequest);
     await setConnectionsEnabled(authenticatedRequest, suspended, false);
-    const fixture = await startFailingModelFixture(FIXTURE_MODEL);
+    // Every streamed model request, held open until the test fails it.
+    const modelStreams: OllamaFixtureStream[] = [];
+    const fixture = await startOllamaFixture(
+      FIXTURE_MODEL,
+      undefined,
+      undefined,
+      (stream) => {
+        stream.text('');
+        modelStreams.push(stream);
+      },
+    );
     fixtureServer = fixture.server;
     const connectionCreated = await authenticatedRequest.post(
       '/api/connections',
@@ -235,6 +222,11 @@ test.describe('Send again on a stored failed turn (#3112)', () => {
         storedText(message).startsWith('[SYSTEM_EVENT] [CHAT_ERROR]'),
       );
 
+    // The first turn is admitted, then its open model stream fails.
+    await expect.poll(readTurnPrompts, { timeout: 60_000 }).toEqual([PROMPT]);
+    expect(modelStreams).toHaveLength(1);
+    modelStreams[0]!.fail('fixture model failure');
+
     // The first turn fails and its prompt and marker are stored.
     await expect
       .poll(async () => failureMarkers(await readMessages()).length, {
@@ -257,6 +249,8 @@ test.describe('Send again on a stored failed turn (#3112)', () => {
     await expect
       .poll(readTurnPrompts, { timeout: 90_000 })
       .toEqual([PROMPT, PROMPT]);
+    expect(modelStreams, 'one click runs the model once').toHaveLength(2);
+    modelStreams[1]!.fail('fixture model failure');
 
     // The conversation read gains the resent prompt and its failure marker.
     await expect
@@ -303,5 +297,6 @@ test.describe('Send again on a stored failed turn (#3112)', () => {
     );
     expect(deleted.status()).toBe(409);
     expect(failureMarkers(await readMessages())).toHaveLength(2);
+    expect(modelStreams, 'neither failed turn was retried').toHaveLength(2);
   });
 });

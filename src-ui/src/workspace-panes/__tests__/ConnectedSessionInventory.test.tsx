@@ -288,7 +288,10 @@ function buildInventoryFixtureCss(): string {
   return css;
 }
 
-function renderWorkItemMarkup(inventory = workItemInventory()): string {
+function renderWorkItemMarkup(
+  inventory = workItemInventory(),
+  groupButton = 'Work items 1',
+): string {
   configure();
   hooks.inventory.mockReturnValue({
     data: inventory as never,
@@ -301,7 +304,7 @@ function renderWorkItemMarkup(inventory = workItemInventory()): string {
       currentProjectId="project"
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Work items 1' }));
+  fireEvent.click(screen.getByRole('button', { name: groupButton }));
   const markup = view.container.innerHTML;
   view.unmount();
   return markup;
@@ -675,20 +678,76 @@ describe('ConnectedSessionInventory', () => {
       expect(
         screen.queryAllByRole('heading', { level: 2, name: 'Chat inventory' }),
       ).toHaveLength(ownTitles);
-      // Named either way, and the description and Scope stay.
+      // Named either way, and what the reader may see and Scope stay.
       expect(
         screen.getByRole('region', { name: 'Chat inventory' }),
       ).toBeTruthy();
       expect(
-        screen.getByText(
-          'A navigable record of what Station is authorized to show.',
-        ),
+        screen.getByText('What you can access in this Session'),
       ).toBeTruthy();
       expect(
         screen.getByRole('group', { name: 'Inventory scope' }),
       ).toBeTruthy();
     },
   );
+
+  test('a group with items names itself once, with its count and no status', () => {
+    configure();
+    hooks.inventory.mockReturnValue({
+      data: inputInventory,
+      isLoading: false,
+      error: null,
+    });
+    render(<ConnectedSessionInventory sessionId="session" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inputs 1' }));
+
+    const detail = within(screen.getByRole('region', { name: 'Inputs' }));
+    expect(detail.getAllByText(/inputs/i)).toHaveLength(1);
+    expect(detail.getByText('1 item')).toBeTruthy();
+    expect(detail.queryByText('Available')).toBeNull();
+    expect(
+      detail.getByRole('button', { name: 'Authored message View details' }),
+    ).toBeTruthy();
+  });
+
+  test('a group with nothing recorded stays distinct from one never captured', () => {
+    configure();
+    hooks.inventory.mockReturnValue({
+      data: {
+        ...projection,
+        groups: [
+          {
+            id: 'decisions',
+            owner: { owner: 'thread', id: 'decisions' },
+            state: 'empty',
+            count: { kind: 'exact', value: 0 },
+            gaps: [],
+            items: [],
+          },
+        ],
+      },
+      isLoading: false,
+      error: null,
+    });
+    render(<ConnectedSessionInventory sessionId="session" />);
+    const selectGroup = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Group'), { target: { value } });
+
+    selectGroup('decisions');
+    const empty = within(screen.getByRole('region', { name: 'Decisions' }));
+    expect(empty.getByText('0 items')).toBeTruthy();
+    expect(empty.getByText('Empty')).toBeTruthy();
+    expect(
+      empty.getByText('No decisions were recorded for this scope.'),
+    ).toBeTruthy();
+
+    selectGroup('sources');
+    const missing = within(screen.getByRole('region', { name: 'Sources' }));
+    expect(missing.getByText('Count unavailable')).toBeTruthy();
+    expect(missing.getByText('Not captured')).toBeTruthy();
+    expect(missing.getByText('Not captured by this owner.')).toBeTruthy();
+    expect(missing.queryByText('0 items')).toBeNull();
+  });
 
   test('the drill-down cue says what a press will do, and a second press closes it', () => {
     openInputDetails(SUCCESS_INPUT);
@@ -1098,7 +1157,11 @@ describe('ConnectedSessionInventory', () => {
       />,
     );
     expect(screen.queryByText('Grounded')).toBeNull();
-    expect(screen.getByText('What this session contains')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'At a glance' })).getByText(
+        'What you can access in this Session',
+      ),
+    ).toBeTruthy();
     expect(screen.getByText('Chat inventory')).toBeTruthy();
   });
 });
@@ -1426,6 +1489,11 @@ describe.skipIf(!chromiumAvailable)(
       // theme foreground rather than inheriting any accent.
       const kept = workItemInventory();
       kept.groups[0]!.items[0]!.relations = ['observed-during', 'kept-in-task'];
+      // A status chip shows only for a group without listed items.
+      const missing = renderWorkItemMarkup(
+        undefined,
+        'Sources —, count unavailable',
+      );
       const css = buildInventoryFixtureCss();
       const page = await browser.newPage({
         viewport: { width: 1152, height: 768 },
@@ -1434,7 +1502,7 @@ describe.skipIf(!chromiumAvailable)(
         await page.setContent(
           `<!doctype html><html data-app-channel="nightly"><style>${css}
           :root { --accent-primary: rgb(255, 0, 255); --success-text: rgb(0, 255, 0); --warning-text: rgb(255, 255, 0); }
-          </style><main>${renderWorkItemMarkup()}${renderWorkItemMarkup(kept)}</main>
+          </style><main>${renderWorkItemMarkup()}${renderWorkItemMarkup(kept)}${missing}</main>
           <span id="foreground" style="color: var(--text-primary)">probe</span></html>`,
         );
         const foreground = await page
