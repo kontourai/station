@@ -768,7 +768,7 @@ The new chat starts with a text copy of recent messages. Its first request
 is your draft or a short catch-up request. The original chat, files and
 provider credentials stay here. The picker lists uncommitted changes and
 unpushed commits. Commit and push first if you need them on the other machine.
-With **Parallel worktree changes** enabled, you can also
+You can also
 [share the last turn’s patch as context](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md#share-a-patch-with-a-paired-station).
 Review it for private data before including it. The other checkout stays unchanged.
 
@@ -801,7 +801,7 @@ channels. React to a message with an emoji, and tap a reaction to add or take
 back yours. You can edit or delete your own messages (press ↑ in an empty
 composer to edit your last one); a deleted message leaves "Message deleted" so
 replies still make sense. Use **Bring an Agent** for an explicit request whose answer returns
-to the channel. With the **Coordinator in #general** preview on, the Agent you
+to the channel. The Agent you
 ask in `#general` answers, proposes Tasks you start from a card, or passes your
 message to a running Task, and posts each Task's result back
 ([Coordinator in #general](settings.md#coordinator-in-general)). Direct Agent conversations stay in the chat
@@ -1924,12 +1924,11 @@ Task mode stays on through clarifying questions and reloads until you accept a
 proposal or choose **Stop shaping this Task** in the chat’s More menu. No Task
 is created until acceptance.
 
-To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
+To keep one chat as your personal agent, the Station operator turns on **Coordinator chat** in Settings → Agent runs, then you choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
 ### Bring an issue into your backlog
 
-On a personal Station, enable **GitHub issue import** in **Settings → Advanced →
-Feature previews**. Open a local **Project → Tasks → Import issue**. The
+On a personal Station, open a local **Project → Tasks → Import issue**. The
 Station operator can browse open issues from the Project’s GitHub origin
 using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
 
@@ -2275,9 +2274,8 @@ git -C "/path/to/repository" worktree remove --force --force "/path/to/worktree"
 ```
 
 You can also open **Project settings → Chat workspace → Kept worktrees** to
-see which chats have kept folders. Turn on **Kept worktree sizes** in
-**Settings → Advanced → Feature previews** to see the size of each folder
-Station can check. Station measures one folder in the background at a time.
+see which chats have kept folders and the size of each folder Station can
+check. Station measures one folder in the background at a time.
 It rotates across Projects and starts with the least recently active chat in
 each. Sizes are estimates. Shared storage can change how much space removal
 frees. **At least** shows the amount Station counted before reaching a limit or

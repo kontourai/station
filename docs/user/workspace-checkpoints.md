@@ -17,8 +17,7 @@ fresh preview of the affected paths. Review it, then
 choose **Restore workspace**. Cancel closes the preview without changing files.
 The preview lists at most 200 paths and tells you when more are omitted.
 
-With **Parallel worktree changes** enabled in **Settings → Advanced → Feature previews**,
-expand a turn’s changed-file list and choose **Diff** to compare its two checkpoints.
+Expand a turn’s changed-file list and choose **Diff** to compare its two checkpoints.
 With **Chat workspace** also enabled, choose **Open turn patch** to open
 the patch in Changes. Use the line’s comment marker to open its thread.
 **Comment and attach** adds feedback to the next message. Remove it in
@@ -33,8 +32,7 @@ one checkpoint list per execution session in the loaded turns. A missing
 checkpoint leaves a gap. A file can change between checkpoints for reasons
 outside the chat.
 
-With **Parallel worktree changes** also on, choose **View patch** for the
-whole turn. **Mark reviewed** remembers this patch revision on this device
+Choose **View patch** for the whole turn. **Mark reviewed** remembers this patch revision on this device
 for this person, Station and chat. A different revision shows **Changed since
 review**. **Undo review** clears the mark. Neither action approves work,
 changes a file or sends a message. Turning off **Chat workspace** hides these
@@ -60,7 +58,7 @@ The capture-timing contract is tracked in
 
 ## Share a patch with a paired Station
 
-With **Paired Station chats** and **Parallel worktree changes** enabled, choose
+With **Paired Station chats** enabled, choose
 a paired destination for the chat and select **Review last turn’s patch**.
 Check the diff for sensitive content, then select **Include patch as context**
 to send it with the chat. Leave it unchecked to send just the conversation.

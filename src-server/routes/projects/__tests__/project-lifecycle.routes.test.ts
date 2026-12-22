@@ -17,7 +17,6 @@ const temp = trackTempDirs();
 
 async function harness(
   options: {
-    previewOn?: boolean;
     member?: boolean;
     stuck?: string;
     duringStop?: (storage: FileStorageAdapter) => Promise<void>;
@@ -26,7 +25,6 @@ async function harness(
     library?: boolean;
   } = {},
 ) {
-  const previewOn = options.previewOn ?? true;
   const home = temp('station-lifecycle-routes-');
   const storage = new FileStorageAdapter(home);
   const projects = new ProjectService(storage);
@@ -67,10 +65,6 @@ async function harness(
     listAgents: async () => [],
     memberProjectAdmission: async () => (options.member ? null : undefined),
     projectLifecycle: lifecycle,
-    projectLifecyclePreview: {
-      select: (branches) =>
-        previewOn ? branches.enabled() : branches.disabled(),
-    },
     projectSchedules: {
       list: async (projectId) => {
         await options.duringScheduleRead?.(storage);
@@ -144,19 +138,8 @@ describe('POST /:slug/lifecycle', () => {
     expect(lifecycle.admitTurn({ threadId: 'a1' }).allowed).toBe(true);
   });
 
-  test('Archive and restore work with the preview off, while Pause is refused', async () => {
-    const { app, interrupted, storage } = await harness({ previewOn: false });
-    const refused = await app.request(
-      '/atlas/lifecycle',
-      post({ action: 'pause' }),
-    );
-    expect(refused.status).toBe(404);
-    expect(await json(refused)).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'project-pause-archive',
-    });
-    expect(interrupted).toEqual([]);
-
+  test('Archive stops running chats and Unarchive restores the Project', async () => {
+    const { app, interrupted, storage } = await harness();
     const archived = await app.request(
       '/atlas/lifecycle',
       post({ action: 'archive' }),
@@ -173,17 +156,11 @@ describe('POST /:slug/lifecycle', () => {
     expect(storage.getProject('atlas').lifecycle).toBeUndefined();
   });
 
-  test.each([true, false])(
-    'a member Archive is 404 whether Pause preview is %s',
-    async (previewOn) => {
-      const { app, storage, interrupted } = await harness({
-        previewOn,
-        member: true,
-      });
-      const response = await app.request(
-        '/atlas/lifecycle',
-        post({ action: 'archive' }),
-      );
+  test.each(['archive', 'pause'] as const)(
+    'a member %s is 404',
+    async (action) => {
+      const { app, storage, interrupted } = await harness({ member: true });
+      const response = await app.request('/atlas/lifecycle', post({ action }));
       expect(response.status).toBe(404);
       expect(await json(response)).toEqual({
         success: false,

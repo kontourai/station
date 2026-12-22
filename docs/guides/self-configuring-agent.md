@@ -195,7 +195,7 @@ owed.
 - `respond_to_task_request` for an open approval or permission request from a
   delegated worker
 - `coordinator_picture_read` and `coordinator_picture_update` for the bound
-  designated coordinator, when the **Coordinator chat** preview is enabled.
+  designated coordinator, when the **Coordinator chat** setting is on.
   They keep short, person-scoped notes about readable conversations;
   Station rechecks source access on reads and updates. Notes are the
   coordinator's account, not authoritative live status. See [Houston's
@@ -1172,8 +1172,8 @@ tool is never proposable (`station_control_person_only`). Station records the
 proposing chat as the job's `target`. Each approved run is a turn in that chat,
 on its own engine. With `projectId` (a Project's id), each run starts a new Task
 in the Project. That needs the chat to be able to start work there
-(`job_proposal_project_out_of_scope`) and the `project-schedules` Feature
-Preview to be on (`job_proposal_project_unavailable`).
+(`job_proposal_project_out_of_scope`) and the default-off **Project
+schedules** setting to be on (`job_proposal_project_unavailable`).
 The agent learns only the proposal's id and `open`. A conversation holds at
 most 3 open proposals (`job_proposal_limit_reached`).
 
@@ -1212,7 +1212,7 @@ An agent cannot create an Automation source or rule. It can ask for one
 
 Set `match.type` to `github.workflow_run.completed` for completed workflow
 runs. Only these rules accept an `episode`. With a `github-poll` source and
-[the new item preview](../design/automations.md#new-issues-and-pull-requests),
+[new item triggers](../design/automations.md#new-issues-and-pull-requests),
 you can also propose `github.issue.opened` or `github.pull_request.opened`.
 Include `issue.author_association` or `pull_request.author_association`,
 respectively, in `match.where`. Station checks the preview again when the

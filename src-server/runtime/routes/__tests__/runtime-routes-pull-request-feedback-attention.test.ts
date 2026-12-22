@@ -121,6 +121,8 @@ describe('pull request feedback reaches Needs you through the production composi
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
+        // Graduated previews keep a catalog entry for older clients.
+        keepGraduated: () => {},
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
             definition.id === 'pull-request-agent-feedback'

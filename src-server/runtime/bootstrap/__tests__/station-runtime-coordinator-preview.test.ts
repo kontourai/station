@@ -1,12 +1,13 @@
 /**
- * #3628: the runtime binds the `coordinator-session` preview, off by default,
- * and hands that one selector to the Claude adapter grant, its in-process
+ * #3628: the runtime composes the `coordinatorChat` setting, off by default,
+ * and hands that one switch to the Claude adapter grant, its in-process
  * caller records, `initializeRuntime` and the route composition.
  */
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import {
@@ -76,13 +77,17 @@ const logger = {
   getLevel: vi.fn(() => 'info' as const),
 };
 const stores: EventStore[] = [];
+const loaders: ConfigLoader[] = [];
 afterEach(() => {
   for (const store of stores.splice(0)) store.close();
+  for (const loader of loaders.splice(0)) loader.dispose();
 });
 
 function runtimeWithDesignation() {
   const home = makeTempDir('station-runtime-coordinator-');
   const registry = new FeaturePreviewRegistry(home, logger);
+  const configLoader = new ConfigLoader({ projectHomeDir: home });
+  loaders.push(configLoader);
   const store = new EventStore(join(home, 'orchestration.sqlite'));
   stores.push(store);
   store.coordinatorStore().designate({
@@ -93,6 +98,7 @@ function runtimeWithDesignation() {
   });
   const runtime = Object.create(StationRuntime.prototype) as any;
   runtime.featurePreviews = registry;
+  runtime.configLoader = configLoader;
   runtime.logger = logger;
   runtime.orchestrationEventStore = store;
   runtime.orchestrationService = {
@@ -102,11 +108,13 @@ function runtimeWithDesignation() {
     }),
     firstStartedMetadataOfThread: () => undefined,
   };
-  runtime.bindCoordinatorSessionPreview();
-  return { runtime, registry, store };
+  runtime.composeCoordinatorChatSetting();
+  const turn = (coordinatorChat: boolean) =>
+    configLoader.updateAppConfig({ coordinatorChat });
+  return { runtime, registry, store, turn };
 }
 
-describe('#3628 coordinator-session preview in the runtime', () => {
+describe('#3628 the coordinatorChat setting in the runtime', () => {
   test('runtime route composition wraps requests in the real consent publication scope', async () => {
     const runtime = new StationRuntime({
       projectHomeDir: makeTempDir('station-runtime-publication-compose-'),
@@ -131,22 +139,36 @@ describe('#3628 coordinator-session preview in the runtime', () => {
     }
   });
 
-  test('is offered off, and the Claude adapter treats the designated chat as ordinary until it is on', async () => {
-    const { runtime, registry } = runtimeWithDesignation();
-    expect(registry.list()).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 'coordinator-session', enabled: false }),
-      ]),
+  test('is off by default, and the Claude adapter treats the designated chat as ordinary until it is on', async () => {
+    const { runtime, registry, turn } = runtimeWithDesignation();
+    // No switch is offered; clients read graduated entries that follow it.
+    expect(registry.list().map(({ id }) => id)).not.toContain(
+      'coordinator-session',
     );
+    const entries = () =>
+      registry
+        .graduated()
+        .filter(({ id }) =>
+          ['coordinator-session', 'project-supervision'].includes(id),
+        )
+        .map(({ id, enabled }) => [id, enabled]);
+    expect(entries()).toEqual([
+      ['coordinator-session', false],
+      ['project-supervision', false],
+    ]);
     expect(runtime.isClaudeCoordinatorSession('chat-a')).toBe(false);
-    await registry.setEnabled('coordinator-session', true);
+    await turn(true);
     expect(runtime.isClaudeCoordinatorSession('chat-a')).toBe(true);
-    await registry.setEnabled('coordinator-session', false);
+    expect(entries()).toEqual([
+      ['coordinator-session', true],
+      ['project-supervision', true],
+    ]);
+    await turn(false);
     expect(runtime.isClaudeCoordinatorSession('chat-a')).toBe(false);
   });
 
-  test('a designation-derived credential is refused while the preview is off', async () => {
-    const { runtime, registry } = runtimeWithDesignation();
+  test('a designation-derived credential is refused while the setting is off', async () => {
+    const { runtime, turn } = runtimeWithDesignation();
     runtime.storageAdapter = {
       getProject: () => {
         throw new Error('no projects');
@@ -170,38 +192,38 @@ describe('#3628 coordinator-session preview in the runtime', () => {
     expect(resolveStationControlCallerFromToken(minted.token, resolver)).toBe(
       null,
     );
-    await registry.setEnabled('coordinator-session', true);
+    await turn(true);
     expect(
       resolveStationControlCallerFromToken(minted.token, resolver),
     ).toMatchObject({ sessionId: 'chat-a' });
   });
 
-  test('initializeRuntime and the routes receive the bound selector', async () => {
+  test('initializeRuntime and the routes receive the composed switch', async () => {
     const runtime = new StationRuntime({
       projectHomeDir: makeTempDir('station-runtime-coordinator-compose-'),
       port: 43198,
       logLevel: 'error',
     }) as any;
     try {
-      const bound = runtime.coordinatorSessionPreview;
+      const bound = runtime.coordinatorChatSetting;
       expect(bound).toBeDefined();
       // Composition stops at the captured call; the failed-start cleanup
       // that follows is not under test.
       await runtime.runInitialize(undefined).catch(() => {});
-      expect(composed.initialize?.coordinatorSessionPreview).toBe(bound);
+      expect(composed.initialize?.coordinatorChatSetting).toBe(bound);
       runtime.stationEnvironmentId = 'station-test';
       runtime.runtimeSearch = { stop() {}, close: async () => {} };
       expect(() => runtime.configureRoutes(new Hono())).toThrow(
         StopComposition,
       );
-      expect(composed.routes?.coordinatorSessionPreview).toBe(bound);
+      expect(composed.routes?.coordinatorChatSetting).toBe(bound);
     } finally {
       runtime.runtimeSearch = undefined;
       await runtime.shutdown();
     }
   });
 
-  test('the Claude and Codex in-process callers refuse a coordinator credential while the preview is off', async () => {
+  test('the Claude and Codex in-process callers refuse a coordinator credential while the setting is off', async () => {
     const runtime = new StationRuntime({
       projectHomeDir: makeTempDir('station-runtime-coordinator-callers-'),
       port: 43199,
@@ -244,7 +266,7 @@ describe('#3628 coordinator-session preview in the runtime', () => {
         expect(resolveStationControlCallerFromToken(token, resolver)).toBe(
           null,
         );
-      await runtime.featurePreviews.setEnabled('coordinator-session', true);
+      await runtime.configLoader.updateAppConfig({ coordinatorChat: true });
       for (const resolver of Object.values(sites))
         expect(
           resolveStationControlCallerFromToken(token, resolver),

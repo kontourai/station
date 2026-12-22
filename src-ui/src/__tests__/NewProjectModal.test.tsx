@@ -408,7 +408,6 @@ function chooseClone() {
 
 describe('NewProjectModal', () => {
   test('an unsubmitted chat draft stays off other Projects and follows the created Project after renaming', async () => {
-    continuationFlags.add('continue-in-project');
     const source = {
       sessionId: 'chat-session',
       latestTurnId: 'completed-turn',
@@ -1127,7 +1126,6 @@ describe('NewProjectModal', () => {
         continuationId: retainedToken,
       }),
     );
-    continuationFlags.add('continue-in-project');
     window.history.replaceState(
       null,
       '',

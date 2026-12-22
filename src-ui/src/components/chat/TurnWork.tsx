@@ -280,12 +280,14 @@ export function TurnFiles({
     { enabled: canInspect },
     scope,
   );
+  // Older hosts refuse these reads while their former `parallel-worktree`
+  // preview is off. Drop this check when those hosts age out.
   const patchTarget =
     canInspect &&
     scope &&
     !previews.isError &&
     !previews.isFetching &&
-    previews.data?.some((p) => p.id === 'parallel-worktree' && p.enabled)
+    previews.data?.every((p) => p.id !== 'parallel-worktree' || p.enabled)
       ? { station, scope, apiBase }
       : undefined;
   const [selected, select] = useState<string>();

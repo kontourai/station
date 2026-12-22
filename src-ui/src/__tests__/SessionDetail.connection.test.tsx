@@ -106,7 +106,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('parallel worktree controls stay hidden and make no feature requests while the preview is off', async () => {
+test('parallel worktree controls stay hidden and make no feature requests on an older host whose preview is off', async () => {
   const station = conversationConnection('host');
   const apiBase = station.targetApiBase;
   const scope = { ...station.requestScope, isCurrent: station.isCurrent };
@@ -116,7 +116,8 @@ test('parallel worktree controls stay hidden and make no feature requests while 
     credential: 'record-fixture',
     requestAuthority: scope,
   }));
-  let enabled = false;
+  // An older host lists its preview; a current one no longer does.
+  let enabled: boolean | undefined = false;
   const requests: URL[] = [];
   vi.stubGlobal(
     'fetch',
@@ -126,13 +127,16 @@ test('parallel worktree controls stay hidden and make no feature requests while 
       if (url.pathname === '/api/feature-previews')
         return Response.json({
           success: true,
-          data: [
-            {
-              id: 'parallel-worktree',
-              label: 'Parallel worktree changes',
-              enabled,
-            },
-          ],
+          data:
+            enabled === undefined
+              ? []
+              : [
+                  {
+                    id: 'parallel-worktree',
+                    label: 'Parallel worktree changes',
+                    enabled,
+                  },
+                ],
         });
       if (url.searchParams.get('view') === 'workspace-collisions-v1')
         return Response.json({
@@ -210,7 +214,7 @@ test('parallel worktree controls stay hidden and make no feature requests while 
     ),
   ).toEqual([]);
 
-  enabled = true;
+  enabled = undefined;
   await client.invalidateQueries({ queryKey: ['feature-previews'] });
   expect(await screen.findByText('Diff', { exact: true })).toBeTruthy();
   expect(

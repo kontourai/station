@@ -27,11 +27,12 @@ import {
 } from '../automation-ledger.js';
 import { AutomationStore } from '../automation-store.js';
 import {
-  bindGitHubNewItemsPreview,
   CURSOR_OVERLAP_MS,
   composeGitHubAutomationObservation,
+  composeGitHubNewItemsSetting,
   FUTURE_ITEM_SKEW_MS,
   GitHubPollAutomationPoller,
+  githubNewItemsEnabled,
   pinnedWorkflowFiles,
   withNextPollTimes,
 } from '../github-poll.js';
@@ -278,11 +279,11 @@ describe('GitHubPollAutomationPoller', () => {
     };
   }
 
-  test('hosted composition offers no preview and constructs no poller despite a saved enabled choice', async () => {
-    const registry = new FeaturePreviewRegistry(home, {
-      info: () => undefined,
-    } as never);
-    const personal = composeGitHubAutomationObservation(registry, false, {
+  test('hosted composition constructs no poller despite the setting saved on', async () => {
+    const config = {
+      readAppConfigSync: () => ({ githubAutomationObservations: true }),
+    };
+    const personal = composeGitHubAutomationObservation(config, false, {
       store: new AutomationStore(home),
       ledger: {
         get: () => ledger,
@@ -291,11 +292,10 @@ describe('GitHubPollAutomationPoller', () => {
       },
     });
     expect(personal.poller).toBeDefined();
-    await registry.setEnabled('github-automation-observations', true);
-    const hostedRegistry = new FeaturePreviewRegistry(home, {
-      info: () => undefined,
-    } as never);
-    const hosted = composeGitHubAutomationObservation(hostedRegistry, true, {
+    expect(
+      personal.preview?.select({ enabled: () => true, disabled: () => false }),
+    ).toBe(true);
+    const hosted = composeGitHubAutomationObservation(config, true, {
       store: new AutomationStore(home),
       ledger: {
         get: () => ledger,
@@ -304,11 +304,6 @@ describe('GitHubPollAutomationPoller', () => {
       },
     });
     expect(hosted).toEqual({ preview: undefined, poller: undefined });
-    expect(
-      hostedRegistry
-        .list()
-        .some((preview) => preview.id === 'github-automation-observations'),
-    ).toBe(false);
   });
 
   test('disabled preview does no IO; disabling during a fetch discards the observation', async () => {
@@ -926,7 +921,7 @@ describe('new GitHub items through the poller and ledger', () => {
         select: ({ enabled, disabled }) =>
           observationsOn ? enabled() : disabled(),
       },
-      newItemsPreview: {
+      newItemsSetting: {
         select: ({ enabled, disabled }) => (previewOn ? enabled() : disabled()),
       },
       store: new AutomationStore(home),
@@ -1379,7 +1374,7 @@ describe('new GitHub items through the poller and ledger', () => {
         resetStoppedPollStream: (stream) =>
           shared.get().resetStoppedCreatedPoll(stream),
         preview: enabledPreview,
-        newItemsPreview: enabledPreview,
+        newItemsSetting: enabledPreview,
         store: new AutomationStore(home),
         operator: async () => ({
           id: 'operator',
@@ -1998,20 +1993,31 @@ describe('new GitHub items through the poller and ledger', () => {
     });
   });
 
-  test('the new items preview is bound once on a personal Station and never offered on a hosted one', () => {
+  test('new item triggers follow the observations setting on a personal Station, listed as graduated, and are absent on a hosted one', () => {
+    const saved: { githubAutomationObservations?: boolean } = {};
+    const config = { readAppConfigSync: () => saved };
     const personal = new FeaturePreviewRegistry(home, {
       info: () => undefined,
     } as never);
-    expect(bindGitHubNewItemsPreview(personal, false)).toBeDefined();
+    const setting = composeGitHubNewItemsSetting(personal, config, false);
+    const entry = () =>
+      personal
+        .graduated()
+        .filter(({ id }) => id === 'github-automation-new-items')
+        .map(({ enabled }) => enabled);
+    expect(githubNewItemsEnabled(setting)).toBe(false);
+    expect(entry()).toEqual([false]);
+    saved.githubAutomationObservations = true;
+    expect(githubNewItemsEnabled(setting)).toBe(true);
+    expect(entry()).toEqual([true]);
+    // No switch is offered for it any more.
     expect(
       personal.list().some(({ id }) => id === 'github-automation-new-items'),
-    ).toBe(true);
+    ).toBe(false);
     const hosted = new FeaturePreviewRegistry(home, {
       info: () => undefined,
     } as never);
-    expect(bindGitHubNewItemsPreview(hosted, true)).toBeUndefined();
-    expect(
-      hosted.list().some(({ id }) => id === 'github-automation-new-items'),
-    ).toBe(false);
+    expect(composeGitHubNewItemsSetting(hosted, config, true)).toBeUndefined();
+    expect(hosted.graduated()).toEqual([]);
   });
 });

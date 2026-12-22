@@ -423,7 +423,7 @@ test('invitation setup and its created link remain usable at both widths and the
     setClientCredentialResolver(()=>({origin:'http://station.test',requestAuthority:{apiBase:'http://station.test',authorityKey:'fixture',isCurrent:()=>true}}));
     window.fetch=async(input,init)=>{
       const path=new URL(String(input),'http://station.test').pathname;
-      if(path==='/api/feature-previews') return Response.json({success:true,data:[{id:'project-sharing-setting',enabled:true}]});
+      if(path==='/api/feature-previews') return Response.json({success:true,data:[]});
       if(path==='/api/projects/example/access') return Response.json({success:true,data:view});
       if(path==='/api/projects/example/access/invitations' && init?.method==='POST') {
         const requested=JSON.parse(init.body);

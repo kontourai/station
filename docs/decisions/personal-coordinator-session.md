@@ -27,19 +27,21 @@ evidence:
 work needs them, and brings back results and decisions. The product calls it
 **Houston** and its overview **Mission Control**.
 
-## Feature Preview
+## Feature Preview, then a setting
 
-The coordinator was not hardened when it shipped, so it is behind the
-default-off `coordinator-session` Feature Preview (**Coordinator chat**). While
-it is off, every coordinator route but DELETE refuses with
-`feature_preview_disabled`; the wake records nothing, drops waiting items and
+The coordinator was not hardened when it shipped, so it was behind the
+default-off `coordinator-session` Feature Preview (**Coordinator chat**). On
+2026-12-21 that preview and `project-supervision` became the default-off
+`coordinatorChat` Station setting, because each wake is a model call made with
+nobody present; a saved on choice carried into it. While it is off, every
+coordinator route but DELETE refuses with `setting_disabled`; the wake records nothing, drops waiting items and
 refuses a queued wake at placement (`coordinator_preview_disabled`); the
 designated chat gets no coordinator tools or credentials; and Project
 supervision, the working picture and the UI are off too. Designations and
 notes are kept.
 DELETE stays open so a person can withdraw their coordinator from a shared
-Station before someone turns the preview back on. The `coordinatorSession`
-capability stays static: an off preview answers its own refusal.
+Station before someone turns the setting back on. The `coordinatorSession`
+capability stays static: an off setting answers its own refusal.
 
 ## Names
 

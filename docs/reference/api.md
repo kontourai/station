@@ -88,8 +88,7 @@ unconfirmed import. The destination starts a new Session on the next turn.
 No running provider process, checkout or credentials move.
 
 To review a patch, send the same selection with `reviewKey` in place of
-`idempotencyKey` and omit `checkpointDigest`. With **Parallel worktree changes**
-enabled on the sender, this returns `data: { digest, patch }` for the last
+`idempotencyKey` and omit `checkpointDigest`. This returns `data: { digest, patch }` for the last
 completed turn without importing anything. Review the text before sharing.
 Use that key as `idempotencyKey` and that digest as `checkpointDigest` to send.
 The receiver must advertise `conversationStationCheckpoint` and return the
@@ -188,8 +187,7 @@ Each list caller can wait up to eight seconds, after which the route returns
 outstanding. These probes share two filesystem slots with the size reader.
 
 `GET /api/projects/:slug/worktrees/sizes` has the same person-only Project
-and Session read checks. It returns a typed `feature_preview_disabled` 404
-before starting the worktree read when **Kept worktree sizes** is off. It
+and Session read checks. It
 returns cached results and queues only visible, verified kept folders.
 The response is
 `{success: true, data: {sizes: [{conversationId, size}], complete}}`.
@@ -669,9 +667,8 @@ looking again until none runs or `PROJECT_LIFECYCLE_STOP_WAIT_MS` (10 s)
 passes. `interrupted` counts stop requests, `stillRunning` counts turns
 still active, and `failed` counts interrupt failures observed by then.
 The scheduler skips held Projects. Only Unarchive can lift an archive.
-Pause requires the `project-pause-archive` Feature Preview (404
-`feature_preview_disabled` while it is off). Archive, Resume and Unarchive
-remain available with the preview off. Shared members cannot change a
+An older Station refuses Pause with 404 `feature_preview_disabled` while its
+`project-pause-archive` preview is off. Shared members cannot change a
 Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
@@ -705,9 +702,9 @@ reads nothing. A shared member, like an unknown Project, gets 404
 bodies, newest change first; `GET /api/projects/:slug/memory/:id` reads one;
 `POST /api/projects/:slug/memory` saves `{title, body}` (201);
 `PUT /api/projects/:slug/memory/:id` changes one; and
-`DELETE /api/projects/:slug/memory/:id` forgets one (#5065). They sit behind the
-`project-coordination` Feature Preview (404 `feature_preview_disabled` while
-off) and answer only the Station operator, the Project's owner (403
+`DELETE /api/projects/:slug/memory/:id` forgets one (#5065). An older Station
+answers 404 `feature_preview_disabled` while its `project-coordination` preview
+is off. They answer only the Station operator, the Project's owner (403
 `restricted` otherwise). A title is one line of at most 120 characters, a body
 at most 4,000 characters, and a Project holds at most 200 notes (409
 `project_memory_full`). Shapes are in `@kontourai/station-contracts/project-session-context`.
@@ -1735,7 +1732,7 @@ Responses use the Station envelope and disable caching. Invalid commands
 return 400, unavailable access returns 404, and stale or unverifiable
 targets return 422. [Setup and limits](../user/getting-started.md#connect-jira-cloud-or-linear).
 
-With **GitHub issue import** enabled on a personal Station, the operator
+On a personal Station, the operator
 can request `GET /api/projects/:slug/work-items?githubIssues=&page=1`.
 An empty search lists open issues from the local Project’s GitHub origin.
 Supply words, `label:`, `assignee:`, a number or a canonical issue URL to
@@ -2369,15 +2366,15 @@ write deadline. See the [transport decision](../decisions/project-room-realtime.
 
 ### The coordinator in #general
 
-Behind the `project-room-coordinator` Feature Preview and the
-`projectRoomCoordinator` capability flag (personal Stations with Project sharing and
-deployment sign-in disabled), an Agent
+Behind the `projectRoomCoordinator` capability flag (personal Stations with
+Project sharing and deployment sign-in disabled), an Agent
 request in a Project's default channel is answered by the Project's
 coordinator. Its answer ends with a `<station_routing>` block that Station
 parses (`parseCoordinatorReply`) and replaces with a line saying where the
 message went: answered in place, proposed Tasks (a card), or sent to a
-coordinator Task's chat. The leaves exist under `/:slug/room` only. Each
-answers 404 with `code: 'feature_preview_disabled'` while the preview is off.
+coordinator Task's chat. The leaves exist under `/:slug/room` only. An older
+Station answers each with 404 `code: 'feature_preview_disabled'` while its
+`project-room-coordinator` preview is off.
 
 - `GET /api/projects/:slug/room/coordinator` (the room's view action) returns
   `ProjectRoomCoordinatorView`: the Project's effective
@@ -8610,10 +8607,14 @@ capability flag. `notifyStart` is accepted and ignored.
 A body may instead name a `projectId` (#5070): each run starts a new Task in
 that Project, and the job may carry no `target` or `monitor` (400). It is set
 at create only. A Station without a Project runner answers 503
-`project_schedule_unavailable`; while the `project-schedules` Feature Preview
-is off, the route answers 404 `feature_preview_disabled`. Clients gate offering
-it on the `projectSchedules` capability flag, which, like `pullRequestFeedback`,
-says the route exists whatever the preview's state. The Project must exist and
+`project_schedule_unavailable`; while the default-off `projectSchedules`
+setting is off, the route answers 404 `setting_disabled` naming the setting
+(an older Station answers `feature_preview_disabled` for its
+`project-schedules` preview). Clients gate offering it on the
+`projectSchedules` capability flag, which, like `pullRequestFeedback`, says
+the route exists whatever the setting's state, and on the catalog's
+`project-schedules` entry, which a current Station lists as graduated with the
+setting's value. The Project must exist and
 the recorded creator must hold `execute` there. If either prerequisite is
 missing, the route returns 404 `project_not_found`. The same check applies
 when approving a proposal.
@@ -8677,7 +8678,7 @@ steps, Station's sentences about the steps and the wait
 (`description.opensSteps`) and about text-only execution
 (`description.authoritySteps`, shown in place of `description.authority`)
 are their own fields; `opens` and `authority` read as they do for the same
-rule without steps. With the `automation-steps` preview off, the schedule
+rule without steps. With the `githubAutomationTasks` setting off, the schedule
 read and `list_automation_proposals` leave both fields out, so the
 description is the one the same rule without steps gets. The proposal's
 `rule` is the stored rule and is returned as stored, `action.steps`
@@ -8761,9 +8762,10 @@ conversation is another person's. `DELETE` removes it (`undesignated`). The
 user id is the request principal's; a request that may be an agent's is
 refused (403 `person-approval-required`). A hosted Station answers 503
 `coordinator_unavailable` and withdraws the `coordinatorSession` capability.
-While the `coordinator-session` Feature Preview is off, every route here
-except `DELETE` answers 404 `feature_preview_disabled`; the stored designation
-is kept.
+While the default-off `coordinatorChat` setting is off, every route here
+except `DELETE` answers 404 `setting_disabled` naming it (an older Station
+answers `feature_preview_disabled` for its `coordinator-session` preview); the
+stored designation is kept.
 With a designation, GET and PUT also answer `delivery` (`CoordinatorDelivery`):
 `wakes` is `blocked` when the coordinator's last turn has ended but its
 turn boundary is still held, so the inbox would hold a wake indefinitely
@@ -8791,12 +8793,12 @@ Retrying with the same `clientTurnId` requires the original snapshot.
 Observation-bearing sends use live foreground dispatch, so a busy reply may
 need to be resent after the current turn finishes.
 
-With the `coordinator-session` preview on,
+With the `coordinatorChat` setting on,
 `GET /api/orchestration/coordinator/picture` returns the person's readable
 notes, or none while they have no readable designation (a removed
 coordinator's notes are kept and return with the next designation). While
-the preview is off, these reads and writes refuse with
-`feature_preview_disabled` naming `coordinator-session`. The former
+it is off, these reads and writes refuse with `setting_disabled` naming
+`coordinatorChat`. The former
 `coordinator-picture` switch graduated on 2026-12-18; for older clients,
 personal hosts list it in `GET /api/feature-previews` as enabled with
 `graduated: true`, and it has no writable switch.
@@ -8936,9 +8938,11 @@ No payload, instructions, secret or delivery GUID is returned. A `limit` outside
 refused with 400 rather than clamped, an unavailable ledger answers 503 with
 `code: "policy_unavailable"`, and hosted mode answers 404. The route
 ([source](../../src-server/routes/operations/automations.ts)) needs the
-`access:manage` pairing scope and the enabled `github-automation-observations`
-Feature Preview. Disabled previews return 404 with `feature_preview_disabled`,
-`previewId` and `settingsPath`, before opening the ledger. The `polls` projection
+`access:manage` pairing scope and the default-off `githubAutomationObservations`
+setting. While it is off the route returns 404 with `setting_disabled`,
+`setting` and `settingsPath`, before opening the ledger (an older Station
+answers `feature_preview_disabled` for its `github-automation-observations`
+preview). The `polls` projection
 reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
@@ -8983,12 +8987,11 @@ A missing proof returns 403.
 | `DELETE /automations/rules/:target` | A `dispatch-task` rule. |
 | `GET /automations/episodes?limit=<1-200>` | `{episodes, actionsUnavailable?}`: unclosed episodes, newest first, without their internal key (an open one whose start failed before its Agent carries `startFailed`, and `startFailure` when the Agent cannot take the rule's approval mode); `actionsUnavailable` (`{reason, since}`) while no automation Task can start. |
 | `POST /automations/episodes/:ruleId:episodeId/retry` | One more attempt for an exhausted episode, or an open one marked `startFailed`; `{ruleId, episodeId, retry}`. |
-| `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `github-automation-new-items` preview; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
-| `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (`automation-steps` preview); `{runId, waitId, stepIndex, choiceId, next}`. |
+| `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `githubAutomationObservations` setting; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
+| `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (needs the `githubAutomationTasks` setting); `{runId, waitId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the
-`github-automation-observations` Feature Preview (404
-`feature_preview_disabled` otherwise). A missing source, rule or episode
+`githubAutomationObservations` setting (404 `setting_disabled` otherwise). A missing source, rule or episode
 answers 404 `automation_not_found`; a stale fingerprint or invalid change 409
 `invalid_automation`; an unreadable policy 503 `policy_unavailable`. A retry
 refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
@@ -9003,7 +9006,7 @@ with unverifiable assignments returns 409 `team-access-changed`. Answering
 without the named reviewer can return 403 `reviewer-required`.
 
 A `dispatch-task` rule's `action.steps` is accepted only while the
-`automation-steps` Feature Preview is on; off, it is refused with 400 like
+`githubAutomationTasks` setting is on; off, it is refused with 400 like
 any unknown field. The `runId` an answer names is
 `automation.steps.runId` on the Task (`GET /api/tasks/:taskId`), which also
 carries the open `question` with its `waitId`, `choices` and `expiresAt`,
@@ -9011,7 +9014,7 @@ and `answers`: every recorded choice (step, choice id and label, who, when),
 kept after the run settles. An answer must name the open question's
 `waitId`: choice ids repeat between questions, the wait id does not. An
 answer is refused with 404 `automation_not_found` (no such run) or
-`feature_preview_disabled`; 400 `automation_step_wait_required` (no
+`setting_disabled` (GitHub automation Tasks is off); 400 `automation_step_wait_required` (no
 `waitId`) or `unknown-choice`; or 409 `automation_step_wait_stale` (the
 `waitId` is not the open question's, for example a retry of an earlier
 answer), `not-waiting`, `taken-over`, `already-answered`, `expired` or
@@ -9727,15 +9730,13 @@ archived range neither fails nor repeats, and the cursor moves on.
 Station's own sign-in answer, or the Station Control guard's answer to an
 agent's request) is the Station's, unchanged.
 
-While the `milestone-feed` Feature Preview is off the route answers exactly as
-Station answers any unknown path under `/api/orchestration/milestones`: the
-same status, body and headers, with no `no-store`, no typed preview answer and
-no mention of the feature. The feature's own entry in the Feature previews
-catalog (`GET /api/feature-previews`) is the one thing a Station with the feed
-adds that one without it does not. The handshake advertises no capability
-flag for it. Refusals of the route's own carry a `code`, so a client reads a
-`404` with none as a Station that has no such route: preview off, hosted, or
-a Station that predates it.
+A hosted Station does not mount the route, and an older Station whose
+`milestone-feed` Feature Preview is off answers exactly as it answers any
+unknown path under `/api/orchestration/milestones`: the same status, body and
+headers, with no `no-store`. The handshake advertises no capability flag for
+it. Refusals of the route's own carry a `code`, so a client reads a `404` with
+none as a Station that has no such route: hosted, an older one with the
+preview off, or one that predates it.
 
 ### Station Control Work Claims
 
@@ -10970,7 +10971,7 @@ state before staging and requesting a handoff. Responses are
 | Status | `code` | When |
 | --- | --- | --- |
 | 403 | `operator_required` | The caller is not the Station operator. |
-| 404 | `feature_preview_disabled` | The `project-sharing-setting` preview is off. |
+| 404 | `feature_preview_disabled` | An older Station whose `project-sharing-setting` preview is off. |
 | 400 | `invalid_request` | The body is malformed, too large or has another field. |
 | 400 | `origin_not_offered` | `publicOrigin` is not a selectable offered origin. |
 | 409 | `set_by_deployment` | Deployment variables decide; the message names them. |
@@ -11975,10 +11976,11 @@ source bytes rather than a Station-maintained price table. See
 
 ## Isolated GitHub repair preview
 
-`/api/isolated-repairs` is a personal-host operator API behind
-`isolated-github-repairs`. Its transport tier is `access:manage`; it additionally
+`/api/isolated-repairs` is a personal-host operator API behind the
+default-off `isolatedGitHubRepairs` setting (404 `setting_disabled` while it is
+off). Its transport tier is `access:manage`; it additionally
 requires the current operator in person and rejects agent/MCP and hosted calls.
-An operator read may inspect retained audit state after disabling the preview.
+An operator read may inspect retained audit state after turning the setting off.
 Disabling, revoking, canceling, resolving and archiving remain maintenance;
 creation, enabling, review, grants and publication require the preview again
 inside their mutation authority. A grant given before the preview was last

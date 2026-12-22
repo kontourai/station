@@ -125,7 +125,7 @@ interface RuntimeInitializationContext {
   orchestrationEventStore: EventStore;
   /** Chat images from the host, the setting station-runtime composes. */
   hostImagesEnabled?: () => boolean;
-  coordinatorSessionPreview?: FeaturePreviewSelector;
+  coordinatorChatSetting?: FeaturePreviewSelector;
   /** #6067: default orchestration tools (`station-default-tools`). */
   stationDefaultToolsPreview?: FeaturePreviewSelector;
   stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
@@ -241,7 +241,7 @@ export function createRuntimeInitializationDeps(
     onACPConnectionsReady: context.onACPConnectionsReady,
     orchestrationEventStore: context.orchestrationEventStore,
     hostImagesEnabled: context.hostImagesEnabled,
-    coordinatorSessionPreview: context.coordinatorSessionPreview,
+    coordinatorChatSetting: context.coordinatorChatSetting,
     stationDefaultToolsPreview: context.stationDefaultToolsPreview,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,

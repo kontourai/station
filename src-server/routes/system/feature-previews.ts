@@ -71,6 +71,63 @@ const TRANSITIONAL_PREVIEWS = [
   },
 ] as const;
 
+/**
+ * Previews retired on 2026-12-21, when every preview but Chat workspace was
+ * retired. Clients released since December 4 drop `transitional` entries,
+ * and clients from then until the retirement still show each of these
+ * controls only while its preview reads as on, so each entry is
+ * `graduated`: the SDK keeps it and Settings shows no switch for it.
+ * Remove each entry once no supported client still reads it.
+ */
+const RETIRED_PREVIEWS = [
+  {
+    id: 'continue-in-project',
+    label: 'Save to Project',
+    description:
+      'Now part of a chat’s More menu. This switch can no longer be changed.',
+  },
+  {
+    id: 'kept-worktree-sizes',
+    label: 'Kept worktree sizes',
+    description:
+      'Now part of Project settings → Workspace. This switch can no longer be changed.',
+  },
+  {
+    id: 'parallel-worktree',
+    label: 'Parallel worktree changes',
+    description:
+      'Now part of checkpoint details. This switch can no longer be changed.',
+  },
+  {
+    id: 'project-pause-archive',
+    label: 'Pause Projects',
+    description:
+      'Now part of Project settings → General. This switch can no longer be changed.',
+  },
+  {
+    id: 'project-sharing-setting',
+    label: 'Project sharing setting',
+    description:
+      'Now part of Settings → System. This switch can no longer be changed.',
+  },
+  // Current clients also read this entry: they offer Project memory and
+  // usage, and save coordinator and Task models, only while it reads as on.
+  {
+    id: 'project-coordination',
+    label: 'Project memory, models and usage',
+    description:
+      'Now part of Project settings. This switch can no longer be changed.',
+  },
+  // Older builds of the Ops Cockpit reference pane open only while this
+  // entry reads as on.
+  {
+    id: 'ops-cockpit',
+    label: 'Ops Cockpit',
+    description:
+      'Now part of the installed Ops Cockpit layout. This switch can no longer be changed.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -142,6 +199,7 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...RETIRED_PREVIEWS,
     ...(hostSettings
       ? [
           {

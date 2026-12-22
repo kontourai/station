@@ -218,12 +218,6 @@ export class FeaturePreviewRegistry {
       description:
         'Move between recently visited pages from the desktop toolbar.',
     });
-    this.rememberConsumer({
-      id: 'ops-cockpit',
-      label: 'Ops Cockpit',
-      description:
-        'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
-    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
@@ -271,15 +265,6 @@ export class FeaturePreviewRegistry {
       label: 'Content trust settings',
       description:
         'Configure how tool servers and built-in tools behave after reading untrusted content.',
-    });
-    // UI-only: Continue in Project and Setup recommendations draft in the
-    // browser and create Projects and Tasks through their ordinary routes,
-    // which keep their own access checks; no server branch reads this choice.
-    this.rememberConsumer({
-      id: 'continue-in-project',
-      label: 'Save to Project',
-      description:
-        'Save work from a chat as a Task or use it to start a Project.',
     });
     // UI-only: the shell reads the link from its own address and opens a
     // draft, and the composer builds the link in the browser; no server branch

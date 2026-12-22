@@ -50,7 +50,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   extractUIBlocks: () => [],
   readEnvelopeOrThrow: async (data: unknown) => data,
   useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'parallel-worktree', enabled: true }],
+    data: [],
   }),
 }));
 vi.mock('@kontourai/station-sdk/client/checkpoint-restore', () => ({

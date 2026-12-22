@@ -545,11 +545,13 @@ describe('enabling sharing with an operator passkey step-up (#4306)', () => {
 });
 
 test.each([true, false])(
-  'shows only the next setup step and browser requests (preview enabled=%s)',
+  'shows only the next setup step and browser requests (current host=%s)',
   async (enabled) => {
     vi.mocked(fetch).mockImplementation(async (url) =>
       String(url).endsWith('/api/feature-previews')
-        ? reply([{ id: 'project-sharing-setting', enabled }])
+        ? reply(
+            enabled ? [] : [{ id: 'project-sharing-setting', enabled: false }],
+          )
         : reply(view()),
     );
     mount();
@@ -623,7 +625,7 @@ function publication(
 }
 
 test.each([true, false])(
-  'local invitation names the limitation and links to the right settings when the sharing preview is enabled=%s',
+  'local invitation names the limitation and links to the right settings (current host=%s)',
   async (enabled) => {
     const paths: string[] = [];
     vi.mocked(fetch).mockImplementation(async (url, init) => {
@@ -633,7 +635,9 @@ test.each([true, false])(
         return reply({ ...view(), invitationOrigin: 'http://localhost:45678' });
       if (path.endsWith('/shared-work')) return reply([publication()]);
       if (path === '/api/feature-previews')
-        return reply([{ id: 'project-sharing-setting', enabled }]);
+        return reply(
+          enabled ? [] : [{ id: 'project-sharing-setting', enabled: false }],
+        );
       throw new Error(`Unexpected request to ${path}`);
     });
     mount(share);

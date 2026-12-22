@@ -52,7 +52,6 @@ function fixture(
     preview?: boolean;
     /** Conversations an automation rule started that are held. */
     held?: readonly string[];
-    patchPreview?: boolean;
   } = {},
 ) {
   const peer = {
@@ -104,12 +103,6 @@ function fixture(
             : undefined,
       },
       readPatch: options.readPatch,
-      patchPreview: {
-        select: (branches) =>
-          options.patchPreview === false
-            ? branches.disabled()
-            : branches.enabled(),
-      },
     },
   });
   const fetch = vi.fn(
@@ -259,29 +252,6 @@ describe('continuing a conversation on a paired Station (source side)', () => {
     conversationId: 'conversation-one',
     targetAgent: 'helper',
   };
-
-  test('requires Parallel worktree changes before reading a patch or chat for review or transfer', async () => {
-    const { call, fetch, readSource } = fixture({ patchPreview: false });
-    for (const request of [
-      review,
-      {
-        idempotencyKey: review.reviewKey,
-        conversationId: review.conversationId,
-        targetAgent: review.targetAgent,
-        checkpointDigest: 'a'.repeat(64),
-      },
-    ]) {
-      const reply = await call(request);
-      expect(reply.status).toBe(404);
-      expect(await reply.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'parallel-worktree',
-      });
-    }
-    expect(readSource).not.toHaveBeenCalled();
-    expect(fetch).not.toHaveBeenCalled();
-    expect((await call()).status).toBe(200);
-  });
 
   test('only the exact reviewed patch can leave after a local review, and an unconfirmed receipt is ambiguous', async () => {
     let currentPatch = patch;

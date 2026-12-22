@@ -228,6 +228,41 @@ describe('Scheduler Routes', () => {
     expect(svc.createJob.mock.calls[0]?.[0]).not.toHaveProperty('notifyStart');
   });
 
+  test('POST /jobs refuses a Project schedule while the projectSchedules setting is off, and creates it once on', async () => {
+    const svc = createMockService();
+    const setting = { on: false };
+    const app = createSchedulerRoutes(svc as any, logger as any, {
+      maySetProjectJob: () => true,
+      jobOwner: () => ({ userId: 'owner' }),
+      projectJobsSetting: { enabled: () => setting.on },
+    });
+    const create = () =>
+      app.request('/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'weekly-review',
+          prompt: 'Review',
+          cron: '0 8 * * 1',
+          projectId: 'project-1',
+        }),
+      });
+    const refused = await create();
+    expect(refused.status).toBe(404);
+    await expect(json(refused)).resolves.toMatchObject({
+      code: 'setting_disabled',
+      setting: 'projectSchedules',
+      persisted: false,
+      settingsPath: '/settings?view=agent-runs&highlight=project-schedules',
+    });
+    expect(svc.createJob).not.toHaveBeenCalled();
+    setting.on = true;
+    expect((await create()).status).toBe(200);
+    expect(svc.createJob.mock.calls[0]?.[0]).toMatchObject({
+      projectId: 'project-1',
+    });
+  });
+
   test('POST /jobs rejects ambiguous cron plus schedule input', async () => {
     const { app, svc } = setup();
     const response = await app.request('/jobs', {

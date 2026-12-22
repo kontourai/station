@@ -450,6 +450,36 @@
       "default": true,
       "description": "Copy images an agent saves on this Station and names in a finished reply into the chat's attachment storage, and give engines started while it is on a per-session temporary folder. Default on; while absent, a saved choice for the retired chat-host-images Feature Preview decides."
     },
+    "continueUnattendedAfterRestart": {
+      "type": "boolean",
+      "default": false,
+      "description": "After a restart, continue Task and delegated turns it cut off, once each. Default off."
+    },
+    "coordinatorChat": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let people make one chat their personal agent, woken when their work needs them. Default off."
+    },
+    "projectSchedules": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run Project schedules; each run starts a new Task in its Project. Default off: every Project schedule is held."
+    },
+    "githubAutomationObservations": {
+      "type": "boolean",
+      "default": false,
+      "description": "Observe configured GitHub automation sources, including new issues and pull requests, without starting agents. Default off."
+    },
+    "githubAutomationTasks": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let granted, live GitHub automation rules start Tasks, including rules in steps. Default off."
+    },
+    "isolatedGitHubRepairs": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run granted GitHub repairs in Docker and keep each proposal for review. Default off."
+    },
     "agentConnections": {
       "type": "object",
       "description": "Per-agent connection overrides keyed by agent slug.",

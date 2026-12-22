@@ -51,7 +51,7 @@ export async function workFixture(width: number, theme: 'dark' | 'light') {
         const row={kind:'station-session-output',key:'output',owner,relations:['produced-by'],output:{ref:{sessionId,eventId:'out-1'},turnId:'turn-82',toolCallId:'tool-1',declaredAt:'2026-01-01T00:00:00Z',label:sessionId==='second'?'Settings review.md':'Search notes.md',descriptor:{kind:'workspace-file',relativePath:'review.md',digest:'a'.repeat(64),length:60}}};
         result={version:'station.session-inventory/v2',scope:{kind:'whole-session',sessionId},groups:SESSION_INVENTORY_V2_GROUP_IDS.map(id=>({id,owner,state:id==='outputs'?'available':'empty',count:{kind:'exact',value:id==='outputs'?1:0},items:id==='outputs'?[row]:[],gaps:[]}))};
       }
-      else if(url.pathname.endsWith('/feature-previews'))result=[{id:'parallel-worktree',enabled:true},{id:'chat-workspace',enabled:true}];
+      else if(url.pathname.endsWith('/feature-previews'))result=[{id:'chat-workspace',enabled:true}];
       else if(url.searchParams.has('diff'))result={patch:window.patch??'',revision:'r1',comments:[]};
       else if(url.pathname.endsWith('/checkpoints'))result=data.flatMap((t,i)=>url.pathname.includes('/'+t.sessionId+'/')?[{turnId:t.turnId,changedFiles:{status:'available',files:files[i-80]?[files[i-80]]:[]}}]:[]);
       else return new Response('{}',{status:404});

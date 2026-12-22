@@ -101,7 +101,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'navigation-history', enabled: false }),
-      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
@@ -116,7 +115,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'integration-content-trust',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
@@ -148,7 +146,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'navigation-history', enabled: false }),
-      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
@@ -163,7 +160,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'integration-content-trust',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',
@@ -298,7 +294,6 @@ describe('FeaturePreviewRegistry', () => {
         enabled: false,
       }),
       expect.objectContaining({ id: 'navigation-history', enabled: false }),
-      expect.objectContaining({ id: 'ops-cockpit', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
@@ -313,7 +308,6 @@ describe('FeaturePreviewRegistry', () => {
         id: 'integration-content-trust',
         enabled: false,
       }),
-      expect.objectContaining({ id: 'continue-in-project', enabled: false }),
       expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({
         id: 'engine-launch-settings',

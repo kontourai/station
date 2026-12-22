@@ -269,8 +269,10 @@ export function ConversationStationHandoff({
       ? target.context
       : undefined;
   const previews = useFeaturePreviewsQuery();
-  const patchPreview = previews.data?.some(
-    (preview) => preview.id === 'parallel-worktree' && preview.enabled,
+  // Older hosts refuse these reads while their former `parallel-worktree`
+  // preview is off. Drop this check when those hosts age out.
+  const patchPreview = previews.data?.every(
+    (preview) => preview.id !== 'parallel-worktree' || preview.enabled,
   );
   const patchSupport = useQuery({
     queryKey: ['conversation-checkpoint-capability', apiBase],

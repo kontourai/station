@@ -1,0 +1,847 @@
+{
+  "revision": "1726d74acedd2d376a5f22237663d2232d2b93bb",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Second pass: the stream reset and step answer table rows now name the githubAutomationObservations and githubAutomationTasks settings.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","src-server/routes/operations/scheduler.ts","src-server/routes/projects/projects.ts","src-server/routes/system/config.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/scheduling/builtin-scheduler.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/TaskProposalCard.tsx","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts","src-server/routes/projects/project-room-routes.ts","src-server/routes/operations/automations.ts","src-server/routes/operations/repairs.ts","src-server/routes/environments/peer-chat-routes.ts","packages/contracts/src/project-room-coordinator.ts","src-server/runtime/routes/project-room-coordinator-runtime.ts","src-server/routes/projects/project-worktree-routes.ts","src-server/routes/orchestration/github-issue-import.ts","src-server/routes/orchestration/__tests__/work-items.routes.test.ts","src-server/routes/orchestration/__tests__/task-from-work-item.routes.test.ts","src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts","src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts","src-server/capabilities/__tests__/consumed-capability-flags.test.ts","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The confirmation consequence now names the default-off GitHub automation observations and Tasks settings that replaced the previews.","inputs":["docs/decisions/agent-proposed-automations.md","src-server/routes/operations/__tests__/automations.routes.test.ts","src-server/routes/operations/automations.ts","src-server/routes/orchestration/automation-proposals.ts","src-server/runtime/automation-actions-runtime.ts","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/automation-proposals.ts","src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the binds and gates of kept-worktree-sizes, parallel-worktree, project-sharing-setting, milestone-feed, github-issue-import, project-room-coordinator, project-coordination, continue-unattended-after-restart and the automation step selectors; added BooleanSettingSwitch reads for continueUnattendedAfterRestart, projectSchedules and githubAutomationTasks, graduated catalog entries where routes serve, and the Settings-save observe hook. Other routes, scopes and authority checks are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the project-sharing-setting and project-coordination binds; Coordinator chat is now the coordinatorChat setting with graduated coordinator-session and project-supervision entries; startup lifts saved preview choices into the six new settings. Other composition is unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a doc comment changed: the coordinator selector is now the coordinatorChat setting.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment on the Project memory route changed (no preview); scopes are unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Save to Project is no longer behind continue-in-project; the transcript snapshot is passed for every host conversation. Other dock behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed: Project Task defaults no longer depend on a preview.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added six boolean settings (continueUnattendedAfterRestart, coordinatorChat, projectSchedules, githubAutomationObservations, githubAutomationTasks, isolatedGitHubRepairs), each default false. Existing keys are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The System sharing row now hides only on an older host that lists project-sharing-setting off. Other Settings behavior is unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The System sharing row now hides only on an older host that lists project-sharing-setting off. Other Settings behavior is unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The System sharing row now hides only on an older host that lists project-sharing-setting off. Other Settings behavior is unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The System sharing row now hides only on an older host that lists project-sharing-setting off. Other Settings behavior is unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The System sharing row now hides only on an older host that lists project-sharing-setting off. Other Settings behavior is unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The System sharing row now hides only on an older host that lists project-sharing-setting off. Other Settings behavior is unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the continue-in-project and ops-cockpit UI consumers. Registry behavior is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the continue-in-project and ops-cockpit UI consumers. Registry behavior is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the continue-in-project and ops-cockpit UI consumers. Registry behavior is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the continue-in-project and ops-cockpit UI consumers. Registry behavior is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the continue-in-project and ops-cockpit UI consumers. Registry behavior is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Removed the continue-in-project and ops-cockpit UI consumers. Registry behavior is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation, Tasks and repair composition read the githubAutomationObservations, githubAutomationTasks and isolatedGitHubRepairs settings instead of preview binds; the repair generation comes from the setting switch. Other support services are unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause no longer needs project-pause-archive; the coordinator settings write checks roomCoordinatorServed instead of a preview. Other Project routes are unchanged.","inputs":["src-server/routes/projects/projects.ts"]},
+
+    {"path":"README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The six new settings join STATION_SAFETY_KEYS, so only the operator in person can change them. Other config handling is unchanged.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The handoff patch review no longer needs parallel-worktree. Other peer chat routes are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The handoff patch review no longer needs parallel-worktree. Other peer chat routes are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The handoff patch review no longer needs parallel-worktree. Other peer chat routes are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The handoff patch review no longer needs parallel-worktree. Other peer chat routes are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The handoff patch review no longer needs parallel-worktree. Other peer chat routes are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The handoff patch review no longer needs parallel-worktree. Other peer chat routes are unchanged.","inputs":["src-server/routes/environments/peer-chat-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed (coordinatorChat setting). Flags are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed (coordinatorChat setting). Flags are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed (coordinatorChat setting). Flags are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed (coordinatorChat setting). Flags are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The milestones help no longer says the command needs a preview. Other help is unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The milestones help no longer says the command needs a preview. Other help is unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The milestones help no longer says the command needs a preview. Other help is unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The milestones help no longer says the command needs a preview. Other help is unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The milestones help no longer says the command needs a preview. Other help is unchanged.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The sharing settings command shows unless an older host lists project-sharing-setting off. Other commands are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The sharing settings command shows unless an older host lists project-sharing-setting off. Other commands are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The sharing settings command shows unless an older host lists project-sharing-setting off. Other commands are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The sharing settings command shows unless an older host lists project-sharing-setting off. Other commands are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and new item triggers read the githubAutomationObservations setting; refusals are setting_disabled. Poll behavior is unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and new item triggers read the githubAutomationObservations setting; refusals are setting_disabled. Poll behavior is unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and new item triggers read the githubAutomationObservations setting; refusals are setting_disabled. Poll behavior is unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and new item triggers read the githubAutomationObservations setting; refusals are setting_disabled. Poll behavior is unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and new item triggers read the githubAutomationObservations setting; refusals are setting_disabled. Poll behavior is unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and new item triggers read the githubAutomationObservations setting; refusals are setting_disabled. Poll behavior is unchanged.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added graduated catalog entries for retired previews that clients still gate on. Catalog behavior for other previews is unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added graduated catalog entries for retired previews that clients still gate on. Catalog behavior for other previews is unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added graduated catalog entries for retired previews that clients still gate on. Catalog behavior for other previews is unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added graduated catalog entries for retired previews that clients still gate on. Catalog behavior for other previews is unchanged.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The #general coordinator leaves no longer check a preview; absence of the coordinator still means not served. Other room routes are unchanged.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/decisions/project-room-realtime.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The #general coordinator leaves no longer check a preview; absence of the coordinator still means not served. Other room routes are unchanged.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The #general coordinator leaves no longer check a preview; absence of the coordinator still means not served. Other room routes are unchanged.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The #general coordinator leaves no longer check a preview; absence of the coordinator still means not served. Other room routes are unchanged.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The #general coordinator leaves no longer check a preview; absence of the coordinator still means not served. Other room routes are unchanged.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The #general coordinator leaves no longer check a preview; absence of the coordinator still means not served. Other room routes are unchanged.","inputs":["src-server/routes/projects/project-room-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). GitHub issue import no longer has an enabled() gate; the operator check stays. Other Task routes are unchanged.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). A Project job is refused with setting_disabled while projectSchedules is off. Other scheduler routes are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). A Project job is refused with setting_disabled while projectSchedules is off. Other scheduler routes are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). A Project job is refused with setting_disabled while projectSchedules is off. Other scheduler routes are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). A Project job is refused with setting_disabled while projectSchedules is off. Other scheduler routes are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). A Project job is refused with setting_disabled while projectSchedules is off. Other scheduler routes are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added registry entries for the six new settings. Existing entries are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added registry entries for the six new settings. Existing entries are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added registry entries for the six new settings. Existing entries are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added registry entries for the six new settings. Existing entries are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added registry entries for the six new settings. Existing entries are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added catalog entries for the six new settings in Agent runs. Existing entries are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added catalog entries for the six new settings in Agent runs. Existing entries are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added catalog entries for the six new settings in Agent runs. Existing entries are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added catalog entries for the six new settings in Agent runs. Existing entries are unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed; issue import still reads the host's catalog entry.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed; issue import still reads the host's catalog entry.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed; issue import still reads the host's catalog entry.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed; issue import still reads the host's catalog entry.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed; issue import still reads the host's catalog entry.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed; issue import still reads the host's catalog entry.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Run now's refusal now names the Project schedules setting. Scheduling is unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Run now's refusal now names the Project schedules setting. Scheduling is unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Run now's refusal now names the Project schedules setting. Scheduling is unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Run now's refusal now names the Project schedules setting. Scheduling is unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Run now's refusal now names the Project schedules setting. Scheduling is unchanged.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-dispatch-scope.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The refusal is setting_disabled for isolatedGitHubRepairs. Repair routes are otherwise unchanged.","inputs":["src-server/routes/operations/repairs.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The refusal is setting_disabled for isolatedGitHubRepairs. Repair routes are otherwise unchanged.","inputs":["src-server/routes/operations/repairs.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The refusal is setting_disabled for isolatedGitHubRepairs. Repair routes are otherwise unchanged.","inputs":["src-server/routes/operations/repairs.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The refusal is setting_disabled for isolatedGitHubRepairs. Repair routes are otherwise unchanged.","inputs":["src-server/routes/operations/repairs.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The refusal is setting_disabled for isolatedGitHubRepairs. Repair routes are otherwise unchanged.","inputs":["src-server/routes/operations/repairs.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added the six new AppConfig keys. Existing keys are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added the six new AppConfig keys. Existing keys are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added the six new AppConfig keys. Existing keys are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Added the six new AppConfig keys. Existing keys are unchanged.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/glossary.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/decisions/agent-authored-tracker-updates.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Agent runs lists the six new settings. Other sections are unchanged.","inputs":["src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Sign-in setup shows the preview step only on an older host whose preview is off.","inputs":["src-ui/src/views/settings/LocalAccountsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Sign-in setup shows the preview step only on an older host whose preview is off.","inputs":["src-ui/src/views/settings/LocalAccountsSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause hides only on an older host; memory, usage, coordinator and schedules sections are no longer grouped under Previews, and Schedules off points to Agent runs.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause hides only on an older host; memory, usage, coordinator and schedules sections are no longer grouped under Previews, and Schedules off points to Agent runs.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Pause hides only on an older host; memory, usage, coordinator and schedules sections are no longer grouped under Previews, and Schedules off points to Agent runs.","inputs":["src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Overlap and diff controls hide only on an older host whose parallel-worktree preview is off.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Patch review hides only on an older host whose parallel-worktree preview is off.","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Patch review hides only on an older host whose parallel-worktree preview is off.","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/SessionDetail.connection.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). The coordinator no longer reads a preview port; enabled() means not closed. Routing and limits are unchanged.","inputs":["src-server/services/projects/project-room-coordinator.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/projects/__tests__/project-session-context-seam.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only comments changed (githubAutomationTasks setting).","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only comments changed (githubAutomationTasks setting).","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only comments changed (githubAutomationTasks setting).","inputs":["src-server/services/automation/automation-proposals.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/automation/__tests__/github-poll.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/automation/__tests__/github-poll.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/automation/__tests__/github-poll.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/security/__tests__/automation-proposal-authority.routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/security/__tests__/automation-proposal-authority.routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/security/__tests__/automation-proposal-authority.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Composition no longer takes a preview selector. Other behavior is unchanged.","inputs":["src-server/runtime/routes/project-room-coordinator-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Composition no longer takes a preview selector. Other behavior is unchanged.","inputs":["src-server/runtime/routes/project-room-coordinator-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Only a comment changed (coordinatorChat setting).","inputs":["src-server/runtime/mcp/station-control-caller.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the coordinator selector dependency to coordinatorChatSetting; behavior is unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Takes tasksSetting and stepsSetting selectors instead of binding previews; production passes the githubAutomationTasks setting for both. Action behavior is unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Takes tasksSetting and stepsSetting selectors instead of binding previews; production passes the githubAutomationTasks setting for both. Action behavior is unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Takes tasksSetting and stepsSetting selectors instead of binding previews; production passes the githubAutomationTasks setting for both. Action behavior is unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Takes tasksSetting and stepsSetting selectors instead of binding previews; production passes the githubAutomationTasks setting for both. Action behavior is unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Takes tasksSetting and stepsSetting selectors instead of binding previews; production passes the githubAutomationTasks setting for both. Action behavior is unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Takes tasksSetting and stepsSetting selectors instead of binding previews; production passes the githubAutomationTasks setting for both. Action behavior is unchanged.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the new item selector to newItemsSetting; comments name the settings. Behavior is unchanged.","inputs":["src-server/routes/orchestration/automation-proposals.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Renamed the new item selector to newItemsSetting; comments name the settings. Behavior is unchanged.","inputs":["src-server/routes/orchestration/automation-proposals.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and step refusals are setting_disabled; selectors renamed to settings. Route behavior is otherwise unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and step refusals are setting_disabled; selectors renamed to settings. Route behavior is otherwise unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and step refusals are setting_disabled; selectors renamed to settings. Route behavior is otherwise unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and step refusals are setting_disabled; selectors renamed to settings. Route behavior is otherwise unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Observation and step refusals are setting_disabled; selectors renamed to settings. Route behavior is otherwise unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/routes/operations/__tests__/automations.routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Test changes only: preview-off refusal cases were removed or moved to the replacing setting, and fixtures stopped enabling retired previews. Behavior tests are kept.","inputs":["src-server/routes/operations/__tests__/automations.routes.test.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Regenerated with the six new settings.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"packages/supervisor/README.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/design/process-supervisor.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Retirement of 19 Feature Previews (lane proj-1, 2026-12-21). Edited only the passages describing the retired previews; each now states the setting, the graduated behavior or the older-host case. Claims cited from it elsewhere are otherwise unchanged.","inputs":["docs/architecture/modules/orchestration.md"]}
+  ]
+}

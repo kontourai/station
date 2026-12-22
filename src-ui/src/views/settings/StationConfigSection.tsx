@@ -108,6 +108,13 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
     'chatHostImages',
+    // Work Station starts with nobody present; each off by default.
+    'continueUnattendedAfterRestart',
+    'coordinatorChat',
+    'projectSchedules',
+    'githubAutomationObservations',
+    'githubAutomationTasks',
+    'isolatedGitHubRepairs',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',

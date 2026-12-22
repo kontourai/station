@@ -270,7 +270,7 @@ async function boot(adapters: ProviderAdapterShape[]): Promise<World> {
     '/api/orchestration',
     createCoordinatorRoutes({
       store: store.coordinatorStore(),
-      preview,
+      setting: preview,
       person: () => ({
         userId: OWNER,
         mayRead: () => true,

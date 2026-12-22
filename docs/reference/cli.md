@@ -1697,9 +1697,8 @@ own devices. Any other credential is refused (`insufficient_scope`). A cursor
 is opaque and good on this Station only. The feed covers the events still in
 Station's live record: a milestone whose chat was archived before you read it
 is not returned, and a chat attached from outside Station is not in the feed
-yet. The command needs the `milestone-feed` Feature Preview
-(Settings → Advanced → Feature previews). With the preview off, or on a hosted
-Station, there is no such route and the command says so in one line. Agents in
+yet. On a hosted Station, or an older one whose `milestone-feed` Feature
+Preview is off, there is no such route and the command says so in one line. Agents in
 Station do not read the feed.
 
 ### `board` and `boards`
@@ -2801,7 +2800,7 @@ verb under `/automations` (see
 management access. Configuration changes and retries require the operator
 in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
-automation observations** Feature Preview.
+automation observations** setting (Settings → Agent runs).
 
 `stream-reset` starts a stopped new issue or pull request stream again from
 now. Its next look takes a new baseline, so items opened while it was stopped
@@ -2841,7 +2840,7 @@ pending or running work, an event older than 72 hours, or a rule that may not
 act now.
 
 `answer-step` records your choice at a stepped run's open question (the
-**Automation steps** Feature Preview): the run then continues with its next
+**GitHub automation Tasks** setting): the run then continues with its next
 step or stops, as the choice says. The run id, the open question's wait id
 and the choice ids are on the Task (`automation.steps` in
 `GET /api/tasks/<task-id>`: `runId`, `question.waitId`,

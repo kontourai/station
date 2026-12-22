@@ -308,10 +308,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
-  // The System sharing row renders only while its Feature Preview is on.
+  // Older hosts refuse the System sharing row while their former
+  // `project-sharing-setting` preview is off. Drop this check when those
+  // hosts age out.
   const projectSharingSetting =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
+    previews.data?.every(
+      ({ id, enabled }) => id !== 'project-sharing-setting' || enabled,
     ) === true;
   const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the

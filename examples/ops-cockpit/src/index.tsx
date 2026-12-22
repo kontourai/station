@@ -1,6 +1,5 @@
 import {
   type StandingAgentInventoryRead,
-  useFeaturePreviewsQuery,
   useStandingAgentInventory,
   useStationReadScope,
   useWorkLanes,
@@ -149,29 +148,8 @@ function Operations() {
 
 function OpsCockpit() {
   const scope = useStationReadScope();
-  const previews = useFeaturePreviewsQuery(
-    scope?.apiBase,
-    {
-      enabled: !!scope,
-      retry: false,
-      refetchInterval: 30_000,
-      refetchOnMount: 'always',
-    },
-    scope,
-  );
-  if (!scope || previews.isError)
+  if (!scope)
     return <p role="status">Ops Cockpit is unavailable on this Station.</p>;
-  if (!previews.isFetchedAfterMount || !previews.data)
-    return <p role="status">Checking Feature previews…</p>;
-  if (
-    !previews.data.some(({ id, enabled }) => id === 'ops-cockpit' && enabled)
-  ) {
-    return (
-      <p role="status">
-        Enable Ops Cockpit in Settings → Advanced → Feature previews.
-      </p>
-    );
-  }
   return (
     <Operations key={JSON.stringify([scope.apiBase, scope.authorityKey])} />
   );

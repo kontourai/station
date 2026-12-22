@@ -2597,7 +2597,7 @@ transitions; only `TaskGraphService.resumeTask` leaves `done`.
 ### Project issue import
 
 The optional `githubIssues` page on `WorkItemsListResponse` carries
-`WorkItemObservation` entries. Under the GitHub issue import preview,
+`WorkItemObservation` entries. On a personal Station,
 `githubIssueImport: true` requests an exact check against the Project’s
 repository for a direct start or an accepted proposal. The
 `work-item-provider` helper `proposalGitHubIssueRef(goal)` recognizes a single

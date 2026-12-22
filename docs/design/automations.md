@@ -80,7 +80,7 @@ Delivery deduplication, opening/closing episodes and their delivery references
 commit together. A failed episode write leaves the delivery retryable after
 restart. Repeat observations do not reopen or re-close episodes. An episode here
 records rule matching only: it does not establish diagnosis, repair or release
-completion. The separate `github-automation-actions` preview consumes retained
+completion. The separate default-off `githubAutomationTasks` setting consumes retained
 normalized action intents through the real Task dispatcher and durable inbox.
 Signed push ingress and automatic publication remain separate.
 
@@ -306,7 +306,7 @@ The Settings source row counts only the streams armed now, never the
 source-wide outcome.
 
 Before running an older Station, delete every new issue and pull request rule
-while both GitHub automation Tasks and this preview are still on, and let
+while both GitHub automation Tasks and observations are still on, and let
 their intents settle: pending ones are refused on the next scheduler tick, and
 running or waiting Tasks finish or can be stopped. An older Station refuses an
 automation configuration that names these types, and its action scan stops at
@@ -526,9 +526,11 @@ no approval control.
 
 ### Steps
 
-Enable **Automation steps** (`automation-steps`) separately from the actions
-preview ([#5869](https://github.com/kontourai/station/issues/5869)). A
-`dispatch-task` action may then declare `steps`: two to four ordered steps,
+Steps are part of the default-off **GitHub automation Tasks** setting
+(`githubAutomationTasks`), which replaced the `automation-steps` and
+`github-automation-actions` previews
+([#5869](https://github.com/kontourai/station/issues/5869)). A
+`dispatch-task` action may declare `steps`: two to four ordered steps,
 each with its own instructions. Every step but the last ends in `ask`: a
 question and one to four named choices, each of which continues or stops (at
 least one continues). The last step ends the run and cannot ask.
@@ -863,7 +865,7 @@ Waiting and the budget:
 
 What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
 (steps are authority, so editing a rule's steps is `rule-changed`, and
-turning the `automation-steps` preview off is `steps-preview-disabled`); a
+turning the `githubAutomationTasks` setting off is `steps-preview-disabled`); a
 closed or superseded episode, or a Task that is done or canceled; a person
 taking over the chat (`person_takeover`); a Session that is no longer the
 conversation's current one (`step_session_ended`); an engine that no longer
@@ -918,9 +920,9 @@ Restart behaviour. Every write involved is idempotent:
 | First start invoked, result lost | The intent is `indeterminate` (`dispatch_response_unknown`) with its reserved Session and no conversation. It is never replayed, and gives up its slot once that Session is quiet. |
 | Run settled, question still open | The next tick closes the question. |
 
-With the preview off, the rule routes and `propose_automation_rule` refuse
+With the setting off, the rule routes and `propose_automation_rule` refuse
 `steps` as they refuse any unknown field. A stored stepped rule still loads;
-its pending intents are held, not refused, as the actions preview holds
+its pending intents are held, not refused, as the same setting holds
 them. A stepped run in flight is revoked, and turning the preview back on
 does not revive it.
 
@@ -1141,7 +1143,7 @@ preparation still belongs to the workspace/preparation owner.
 
 ### Isolated repair and draft publication
 
-The **Isolated GitHub repairs** preview (`isolated-github-repairs`) is independent
+The default-off **Isolated GitHub repairs** setting (`isolatedGitHubRepairs`, which replaced the `isolated-github-repairs` preview) is independent
 of ordinary Task dispatch. A source must grant `isolated-repair` to the same
 Project/Agent pair as its rule. The rule names an enabled execution profile,
 immutable Docker image, explicit model, and provider-request/wall budget. It
@@ -1486,7 +1488,7 @@ text. The agent fetches logs itself with `gh`.
   `propose_automation_rule`. Station validates the proposal and writes a plain
   description: what it watches, what it opens, which agent it wakes and with
   what authority. Nothing is created until a person confirms the card in that
-  chat. With the `automation-steps` preview on, a proposed rule may carry
+  chat. With the `githubAutomationTasks` setting on, a proposed rule may carry
   [steps](#steps); the card lists them with what the agent wrote.
   Confirming needs the Station operator in person. It decides the
   proposing chat's scope again, and requires each Agent named to be
@@ -1636,7 +1638,7 @@ episode.
   does not replay; `fullAccessGrant` is null. A repair turn starts end to
   end here.
 - **S3b. Steps (#5869).** A `dispatch-task` action as an ordered list of
-  steps with a wait for a person between them, behind `automation-steps`:
+  steps with a wait for a person between them, behind `githubAutomationTasks`:
   the `waiting` intent state, the answer route, reserved Task question keys,
   and the restart rules in [Steps](#steps). New issue and new pull request
   triggers are separate work.

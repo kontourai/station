@@ -53,6 +53,10 @@ import type {
   FeaturePreviewSelector,
 } from '../feature-previews/feature-preview-registry.js';
 import {
+  booleanSettingSwitch,
+  settingDisabledRefusal,
+} from '../feature-previews/retired-preview-settings.js';
+import {
   type GitHubWorkflowRunListing,
   listGitHubWorkflowRuns,
   withGitHubCredential,
@@ -225,35 +229,33 @@ export function withNextPollTimes(
  */
 export const FUTURE_ITEM_SKEW_MS = 10 * 60_000;
 
-export function githubNewItemsPreviewEnabled(
-  preview: FeaturePreviewSelector | undefined,
+/** New issue and pull request triggers poll only while observations are on. */
+export function githubNewItemsEnabled(
+  setting: FeaturePreviewSelector | undefined,
 ): boolean {
   return (
-    preview?.select({ enabled: () => true, disabled: () => false }) === true
+    setting?.select({ enabled: () => true, disabled: () => false }) === true
   );
 }
 
-export const GITHUB_NEW_ITEMS_PREVIEW_REFUSAL = {
-  success: false,
-  error:
-    'Enable GitHub new issue and pull request triggers in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId: 'github-automation-new-items',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-} as const;
+export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal(
+  'githubAutomationObservations',
+  'GitHub automation observations',
+  'github-automation-observations',
+);
 
-export class GitHubNewItemsPreviewDisabled extends Error {
+export class GitHubNewItemsDisabled extends Error {
   constructor() {
-    super(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL.error);
+    super(GITHUB_NEW_ITEMS_REFUSAL.error);
   }
 }
 
-export function assertGitHubNewItemsPreview(
+export function assertGitHubNewItemsEnabled(
   type: unknown,
-  preview: FeaturePreviewSelector | undefined,
+  setting: FeaturePreviewSelector | undefined,
 ): void {
-  if (isGitHubNewItemEventType(type) && !githubNewItemsPreviewEnabled(preview))
-    throw new GitHubNewItemsPreviewDisabled();
+  if (isGitHubNewItemEventType(type) && !githubNewItemsEnabled(setting))
+    throw new GitHubNewItemsDisabled();
 }
 
 type MonitorFetch = (input: string, init: RequestInit) => Promise<Response>;
@@ -277,7 +279,7 @@ export type GitHubPollSourceSummary = Readonly<{
 
 export interface GitHubPollAutomationPollerOptions {
   preview: FeaturePreviewSelector;
-  newItemsPreview?: FeaturePreviewSelector | undefined;
+  newItemsSetting?: FeaturePreviewSelector | undefined;
   store: Pick<AutomationStore, 'read' | 'actionableRules'>;
   /** Opened on the first due poll; closed with the poller. */
   ledger: Pick<SharedAutomationLedger, 'get' | 'getExisting' | 'close'>;
@@ -287,34 +289,37 @@ export interface GitHubPollAutomationPollerOptions {
 }
 
 /**
- * The `github-automation-new-items` preview, bound once at runtime
- * composition. Hosted Stations never bind it, so it is never offered there.
+ * New issue and pull request triggers, composed once at runtime: the
+ * default-off `githubAutomationObservations` setting, which replaced the
+ * `github-automation-observations` and `github-automation-new-items`
+ * previews. Clients offer the triggers only while the graduated
+ * `github-automation-new-items` catalog entry reads as on. Hosted Stations
+ * have neither.
  */
-export function bindGitHubNewItemsPreview(
+export function composeGitHubNewItemsSetting(
   featurePreviews: FeaturePreviewRegistry,
+  config: Parameters<typeof booleanSettingSwitch>[0],
   hosted: boolean,
 ): FeaturePreviewSelector | undefined {
   if (hosted) return undefined;
-  return featurePreviews.bind({
+  const setting = booleanSettingSwitch(config, 'githubAutomationObservations');
+  featurePreviews.keepGraduated({
     id: 'github-automation-new-items',
     label: 'GitHub new issue and pull request triggers',
     description:
-      'Watch for new GitHub issues and pull requests using GitHub API requests. With GitHub automation Tasks enabled, rules can let outside contributors start Tasks that require approval.',
+      'Now part of the GitHub automation observations setting in Settings → Agent runs. This switch can no longer be changed.',
+    enabled: () => setting.enabled(),
   });
+  return setting;
 }
 
 export function composeGitHubAutomationObservation(
-  featurePreviews: FeaturePreviewRegistry,
+  config: Parameters<typeof booleanSettingSwitch>[0],
   hosted: boolean,
   options: Omit<GitHubPollAutomationPollerOptions, 'preview'>,
 ) {
   if (hosted) return { preview: undefined, poller: undefined };
-  const preview = featurePreviews.bind({
-    id: 'github-automation-observations',
-    label: 'GitHub automation observations',
-    description:
-      'Observe configured GitHub workflow runs without starting agents. Uses GitHub API requests and stores bounded delivery history.',
-  });
+  const preview = booleanSettingSwitch(config, 'githubAutomationObservations');
   const poller = new GitHubPollAutomationPoller({ ...options, preview });
   return { preview, poller };
 }
@@ -441,9 +446,7 @@ export class GitHubPollAutomationPoller {
       const configuration = this.options.store.read();
       sources = configuration.sources.filter(isDuePollSource);
       if (existing) {
-        const newItems = githubNewItemsPreviewEnabled(
-          this.options.newItemsPreview,
-        );
+        const newItems = githubNewItemsEnabled(this.options.newItemsSetting);
         const armed = sources.flatMap((source) =>
           armedAutomationPollStreams(source, configuration.rules, newItems)
             .filter((stream) => stream !== 'workflow_run')
@@ -506,7 +509,7 @@ export class GitHubPollAutomationPoller {
     if (
       !this.observationsEnabled() ||
       (isGitHubNewItemEventType(type) &&
-        !githubNewItemsPreviewEnabled(this.options.newItemsPreview))
+        !githubNewItemsEnabled(this.options.newItemsSetting))
     )
       return 'skipped-disabled';
     return undefined;
@@ -548,7 +551,7 @@ export class GitHubPollAutomationPoller {
   ): Promise<GitHubPollSourceSummary> {
     const counts = emptyCounts();
     const rules = this.options.store.actionableRules(source.id);
-    const enabled = githubNewItemsPreviewEnabled(this.options.newItemsPreview);
+    const enabled = githubNewItemsEnabled(this.options.newItemsSetting);
     const workflowRules = rules.filter(
       (rule) => rule.match.type === WORKFLOW_RUN_COMPLETED,
     );

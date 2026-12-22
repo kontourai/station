@@ -9,13 +9,14 @@
  * composition derives that from trusted request ingress. This surface edits
  * only `dispatch-task` rules: isolated-repair rules and the sources that
  * grant repair or publication keep their own surface
- * (`/api/isolated-repairs`), which checks that preview's setup. Disabling
+ * (`/api/isolated-repairs`), which checks that setting's setup. Disabling
  * and deleting narrow authority, so they need no expected fingerprint and
- * stay available while the observation preview is off.
+ * stay available while the default-off `githubAutomationObservations`
+ * setting is off.
  *
  * #5869: a `dispatch-task` rule may declare `steps` only while the
- * `automation-steps` preview is on; off, the field is refused as any unknown
- * field is. `POST /runs/:target/answer` records a person's choice at a
+ * default-off `githubAutomationTasks` setting is on; off, the field is
+ * refused as any unknown field is. `POST /runs/:target/answer` records a person's choice at a
  * stepped run's question. It is the only thing that admits the run's next
  * step. Team runs require the named reviewer, other runs the operator.
  */
@@ -59,13 +60,14 @@ import {
   projectAutomationSource,
 } from '../../services/automation/automation-store.js';
 import {
-  assertGitHubNewItemsPreview,
-  GITHUB_NEW_ITEMS_PREVIEW_REFUSAL,
-  GitHubNewItemsPreviewDisabled,
+  assertGitHubNewItemsEnabled,
+  GITHUB_NEW_ITEMS_REFUSAL,
+  GitHubNewItemsDisabled,
   withNextPollTimes,
 } from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-settings.js';
 import type { Logger } from '../../utils/logger.js';
 import { mayReviewAutomation } from './automation-operator-proof.js';
 
@@ -89,6 +91,7 @@ export type AutomationOperator = Readonly<{
 type ReviewerSession = Readonly<{ principalId: string; current(): boolean }>;
 
 export interface AutomationRouteDependencies {
+  /** The default-off `githubAutomationObservations` setting. */
   preview: FeaturePreviewSelector | undefined;
   listDeliveries(limit: number): AutomationDeliveryRecord[];
   listPolls(): AutomationPollRecord[];
@@ -117,9 +120,9 @@ export interface AutomationRouteDependencies {
   /** Why no automation Task can start now, while that lasts. */
   actionsUnavailable?(): AutomationActionsUnavailable | undefined;
   retryEpisode?(ruleId: string, episodeId: string): RetryEpisodeOutcome;
-  /** #5869: the `automation-steps` preview; absent means off. */
-  stepsPreview?: FeaturePreviewSelector;
-  newItemsPreview?: FeaturePreviewSelector | undefined;
+  /** #5869: the `githubAutomationTasks` setting; absent means off. */
+  stepsSetting?: FeaturePreviewSelector;
+  newItemsSetting?: FeaturePreviewSelector | undefined;
   /**
    * #5869: whether a rule's Agent runs on an engine that may run a rule in
    * steps. Absent, no stepped rule is written.
@@ -355,8 +358,7 @@ const ANSWER_REFUSALS: Record<
   },
   'preview-disabled': {
     status: 404,
-    message:
-      'Enable Automation steps in Settings → Advanced → Feature previews.',
+    message: 'Turn on GitHub automation Tasks in Settings → Agent runs.',
   },
   unavailable: {
     status: 409,
@@ -420,15 +422,11 @@ export function createAutomationRoutes(
     true;
   const previewDisabled = (c: Context) =>
     c.json(
-      {
-        success: false,
-        error:
-          'Enable GitHub automation observations in Settings → Advanced → Feature previews.',
-        code: 'feature_preview_disabled',
-        previewId: 'github-automation-observations',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      },
+      settingDisabledRefusal(
+        'githubAutomationObservations',
+        'GitHub automation observations',
+        'github-automation-observations',
+      ),
       404,
     );
   const body = async (request: Request): Promise<unknown> => {
@@ -492,8 +490,8 @@ export function createAutomationRoutes(
       }
       return await work(operator, reviewer);
     } catch (error) {
-      if (error instanceof GitHubNewItemsPreviewDisabled)
-        return c.json(GITHUB_NEW_ITEMS_PREVIEW_REFUSAL, 404);
+      if (error instanceof GitHubNewItemsDisabled)
+        return c.json(GITHUB_NEW_ITEMS_REFUSAL, 404);
       if (error instanceof RouteRefusal)
         return c.json(
           {
@@ -547,7 +545,7 @@ export function createAutomationRoutes(
       await operator?.assertCurrent();
       if (needsPreview && !previewOn())
         throw new RouteRefusal(404, 'Automation observations are off.');
-      assertGitHubNewItemsPreview(rule?.match.type, deps.newItemsPreview);
+      assertGitHubNewItemsEnabled(rule?.match.type, deps.newItemsSetting);
       if (
         rule?.action.kind === 'dispatch-task' &&
         rule.action.responsibility &&
@@ -563,7 +561,7 @@ export function createAutomationRoutes(
     rules.find((rule) => rule.id === ruleId);
   /** The request's rule: `steps` is read only while its preview is on. */
   const parseRule = (value: unknown): z.infer<typeof STEPPED_DISPATCH_RULE> =>
-    deps.stepsPreview?.select({ enabled: () => true, disabled: () => false })
+    deps.stepsSetting?.select({ enabled: () => true, disabled: () => false })
       ? parse(STEPPED_DISPATCH_RULE, value)
       : parse(DISPATCH_RULE, value);
 
@@ -638,7 +636,7 @@ export function createAutomationRoutes(
     guard(c, 'mutation', async (operator) => {
       const type = NEW_ITEM_TYPE_BY_RESOURCE.get(c.req.param('stream'));
       if (!type) throw new RouteRefusal(400, 'Invalid automation stream');
-      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
+      assertGitHubNewItemsEnabled(type, deps.newItemsSetting);
       if (!deps.resetStoppedPollStream)
         throw new RouteRefusal(404, 'Automations not found');
       const source = store()
@@ -652,7 +650,7 @@ export function createAutomationRoutes(
         );
       // The write lock re-proves the operator, then this stream's preview.
       await current(operator, true)();
-      assertGitHubNewItemsPreview(type, deps.newItemsPreview);
+      assertGitHubNewItemsEnabled(type, deps.newItemsSetting);
       if (
         !deps.resetStoppedPollStream({
           sourceId: source.id,
@@ -778,7 +776,7 @@ export function createAutomationRoutes(
       ).sourceId;
       const { sourceId: _sourceId, ...rest } = raw as Record<string, unknown>;
       const rule = parseRule(rest);
-      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
+      assertGitHubNewItemsEnabled(rule.match.type, deps.newItemsSetting);
       await assertSteppedEngine(rule);
       const created = await store().createRule(
         { ...rule, sourceId },
@@ -800,7 +798,7 @@ export function createAutomationRoutes(
         unknown
       >;
       const rule = parseRule(rest);
-      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
+      assertGitHubNewItemsEnabled(rule.match.type, deps.newItemsSetting);
       await assertSteppedEngine(rule);
       const updated = await store().updateRule(
         {
@@ -831,7 +829,7 @@ export function createAutomationRoutes(
           'Enable an isolated repair rule from the isolated repair surface.',
           'repair_surface_required',
         );
-      assertGitHubNewItemsPreview(rule.match.type, deps.newItemsPreview);
+      assertGitHubNewItemsEnabled(rule.match.type, deps.newItemsSetting);
       await store().setEnabled(
         {
           kind: 'rule',
@@ -970,7 +968,7 @@ export function createAutomationRoutes(
           outcome.kind === 'not-found'
             ? 'automation_not_found'
             : outcome.kind === 'preview-disabled'
-              ? 'feature_preview_disabled'
+              ? 'setting_disabled'
               : outcome.kind === 'stale-wait'
                 ? 'automation_step_wait_stale'
                 : outcome.kind,

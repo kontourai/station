@@ -164,8 +164,9 @@ chat automations uses its own engine and saves the output to a file.
 
 ## Project schedules
 
-A schedule can belong to a Project. It is a Feature Preview: turn on
-**Project schedules** in Settings → Advanced → Feature previews. Create one
+A schedule can belong to a Project. Project schedules run only while
+**Project schedules** is on in **Settings → Agent runs** (off by default;
+only the Station operator can change it). Create one
 from Project settings →
 **Schedules** → **New schedule**, or approve one an agent proposed in a chat
 (`propose_job` with the Project's id). Each run starts a new **Task** in that
@@ -190,7 +191,7 @@ While the Project is paused or archived its schedules wait: Station does not
 start a run, and **Run now** is refused. After **Resume**, a schedule that
 came due while paused runs once, unless it is more than six hours late, in
 which case that occurrence is recorded missed. A schedule's Project is set
-when it is created and cannot change. Turning the preview off holds every
+when it is created and cannot change. Turning the setting off holds every
 Project schedule the same way.
 
 Station removes the Project before cleaning up its schedules. If deletion
@@ -316,7 +317,7 @@ overnight"): the agent proposes an automation for you to approve.
   re-creates it.
 - Start notifications are not sent; the old `notifyStart` setting is ignored.
 - GitHub rules can match a completed workflow run. Poll sources can also
-  match new issues and pull requests with an additional preview.
+  match new issues and pull requests.
 
 See [the decision record](https://github.com/kontourai/station/blob/main/docs/decisions/automations-unify-schedules.md) for
 the rules behind this behaviour.
@@ -338,7 +339,7 @@ so fork runs omit that field. Use `run.cross_repository` with the string
 `run.head_repository_id` to match a known head repository ID. The base
 `repository` condition ignores ASCII letter case. A source entered as
 `Owner/Repo` now picks up runs from `owner/repo` too. A matching live rule
-can start a Task when the action preview is on and the source grants it.
+can start a Task when **GitHub automation Tasks** is on and the source grants it.
 For isolated repairs, use GitHub's exact spelling in the source, the repair
 profiles and the Project's Git origin.
 
@@ -348,8 +349,7 @@ action within the rule's rate limit. The recovery matcher cannot close
 those episodes. A fork run named `main` cannot close the source repository's
 `main` episode either.
 
-With the **GitHub automation Tasks** feature preview enabled, a Station
-operator can choose a standing Task for a GitHub workflow rule. Pick an
+With **GitHub automation Tasks** on, a Station operator can choose a standing Task for a GitHub workflow rule. Pick an
 existing Task created by that rule for the same workflow and branch. Use
 `station automation rules` to find the rule and
 `station automation rule-update <rule-id> --file=<path>` to update it.
@@ -375,8 +375,7 @@ completion when the rule also owns remediation or review.
 
 ## Run a GitHub rule in steps and answer between them
 
-With the **Automation steps** feature preview enabled (and **GitHub
-automation Tasks**), a GitHub rule can run in two to four steps and wait for
+With **GitHub automation Tasks** on, a GitHub rule can run in two to four steps and wait for
 your answer between them.
 
 A rule in steps needs an Agent that runs on Station's own engine with a
@@ -437,8 +436,8 @@ also propose a rule with steps. Its card shows them.
 
 ### Assign recurring triage to a team
 
-Use the **GitHub automation observations**, **GitHub automation Tasks** and
-**Automation steps** previews. Pick a shared Project and two different
+Turn on **GitHub automation observations** and **GitHub automation Tasks**.
+Pick a shared Project and two different
 people. The accountable owner needs permission to execute work. The reviewer
 needs an account on this deployment and permission to approve work in that
 Project. The team name labels the assignment. It grants no access.
@@ -540,8 +539,8 @@ the question's wait id and the choice ids in
   past that does not start; **Settings → Advanced → GitHub automations** says so on its
   episode, and you can retry it after answering or ending one.
 - The Task keeps each answer: what was chosen, by whom and when.
-- Changing the rule's steps, turning the rule off, or turning the preview
-  off stops a run that is waiting. Editing the instructions keeps the
+- Changing the rule's steps, turning the rule off, or turning **GitHub
+  automation Tasks** off stops a run that is waiting. Editing the instructions keeps the
   question open. If you lower a limit to what the run has already used or
   less, Station closes the question on its next check. An answer sent
   before that check also triggers it. The chat shows why the run stopped
@@ -777,7 +776,8 @@ Delivery reasons in **Recent deliveries** read in words, for example
 An older Station refuses a configuration that names these triggers. Before
 running one:
 
-1. With **GitHub automation Tasks** and this preview both still on, delete
+1. With **GitHub automation Tasks** and **GitHub automation observations**
+   both still on, delete
    every new issue and new pull request rule.
 2. Let their runs settle. Pending runs are refused on the next scheduler
    tick; finish or stop any Task that is running or waiting.

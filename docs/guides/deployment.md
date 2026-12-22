@@ -517,7 +517,7 @@ also rewrite the corresponding session, event, cursor, or related store state.
 Whole-store authenticated integrity with key authority outside that writer is
 follow-up scope.
 
-The GitHub automation observation preview is not offered in hosted mode, and
+GitHub automation observations are not offered in hosted mode, and
 every `/automations` route answers 404 there (reads and operator changes alike)
 because its configuration and shared ledger have no tenant binding.
 

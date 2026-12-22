@@ -214,7 +214,6 @@ test('the account-bound size leaf admits a signed-in person and refuses device-o
         sessionReadAuthorityFromRequest('test-person', undefined, undefined),
       canReadUnrecorded: () => false,
       canReachDiscard: () => false,
-      sizesPreview: { select: ({ enabled }) => enabled() },
       worktreeSizes: sizes,
       readWorktrees,
     }),
@@ -525,7 +524,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   }
 
   test('list and sizes share a Git scan until worktree activity changes', async () => {
-    const { call, projects, store, previews, orchestration } = await setup();
+    const { call, projects, store, orchestration } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'kept');
     git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
@@ -535,7 +534,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       workingDirectory: repo,
     });
     recordWorktree(store, 'kept', repo, checkout);
-    await previews.setEnabled('kept-worktree-sizes', true);
     const scan = vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees');
     const route = '/api/projects/one/worktrees';
     const list = async () => {
@@ -592,7 +590,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   });
 
   test('checks the Git registration again before measuring a previously listed checkout', async () => {
-    const { call, projects, store, previews } = await setup();
+    const { call, projects, store } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'kept');
     const replacement = join(repo, '..', 'replacement');
@@ -606,7 +604,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       workingDirectory: repo,
     });
     recordWorktree(store, 'kept', repo, checkout);
-    await previews.setEnabled('kept-worktree-sizes', true);
     const route = '/api/projects/one/worktrees';
     const scan = vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees');
     expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
@@ -629,8 +626,8 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     expect(scan).toHaveBeenCalledTimes(1);
   });
 
-  test('refuses sizes with the preview off before any worktree filesystem call', async () => {
-    const { call, projects, store, previews } = await setup();
+  test('refuses sizes to a delegated credential before any worktree filesystem call', async () => {
+    const { call, projects, store } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'kept');
     git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
@@ -644,20 +641,9 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const lstat = vi.spyOn(fsPromises, 'lstat');
     const opendir = vi.spyOn(fsPromises, 'opendir');
     const route = '/api/projects/one/worktrees/sizes';
-    expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
-      status: 404,
-      json: {
-        code: 'feature_preview_disabled',
-        previewId: 'kept-worktree-sizes',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      },
-    });
+    expect(await call(DELEGATION, 'GET', route)).toMatchObject({ status: 404 });
     expect(realpath).not.toHaveBeenCalled();
     expect(lstat).not.toHaveBeenCalled();
-    expect(opendir).not.toHaveBeenCalled();
-    await previews.setEnabled('kept-worktree-sizes', true);
-    expect(await call(DELEGATION, 'GET', route)).toMatchObject({ status: 404 });
     expect(opendir).not.toHaveBeenCalled();
     expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
       status: 200,
@@ -679,7 +665,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   });
 
   test('answers queued before walking a large real folder and later returns its size', async () => {
-    const { call, projects, store, previews } = await setup();
+    const { call, projects, store } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'large');
     git(repo, 'worktree', 'add', '--quiet', '-b', 'large', checkout);
@@ -702,7 +688,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       }
       return opendir(...args);
     });
-    await previews.setEnabled('kept-worktree-sizes', true);
     const route = '/api/projects/one/worktrees/sizes';
     try {
       expect(
@@ -765,7 +750,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   }, 15_000);
 
   test('answers busy when a previously listed folder has one timed-out verification probe', async () => {
-    const { call, projects, store, previews } = await setup();
+    const { call, projects, store } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'kept');
     git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
@@ -775,7 +760,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       workingDirectory: repo,
     });
     recordWorktree(store, 'kept', repo, checkout);
-    await previews.setEnabled('kept-worktree-sizes', true);
     const route = '/api/projects/one/worktrees';
     expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
       status: 200,
@@ -820,7 +804,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   });
 
   test('shares two hung filesystem slots between sizes and the list without starting another probe', async () => {
-    const { call, projects, store, previews } = await setup();
+    const { call, projects, store } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'kept');
     const otherRepo = createRepository();
@@ -859,7 +843,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const stat = vi.spyOn(fsPromises, 'lstat');
     const listRoute = '/api/projects/one/worktrees';
     const sizesRoute = `${listRoute}/sizes`;
-    await previews.setEnabled('kept-worktree-sizes', true);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       expect(await call(READ_ONLY, 'GET', sizesRoute)).toMatchObject({
@@ -913,13 +896,11 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       expect(probe).not.toHaveBeenCalled();
     } finally {
       release.resolve();
-      await previews.setEnabled('kept-worktree-sizes', false);
     }
   });
 
   test('returns the list refusal without logging a rejected size inventory read', async () => {
-    const { call, projects, store, previews, orchestration, logger } =
-      await setup();
+    const { call, projects, store, orchestration, logger } = await setup();
     const repo = createRepository();
     const checkout = join(repo, '..', 'kept');
     git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
@@ -929,7 +910,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       workingDirectory: repo,
     });
     recordWorktree(store, 'kept', repo, checkout);
-    await previews.setEnabled('kept-worktree-sizes', true);
     vi.spyOn(orchestration, 'listSessionReadModel').mockRejectedValueOnce(
       new Error(`Cannot read ${checkout}`),
     );
@@ -942,98 +922,84 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  test.each(['preview off', 'turn started'] as const)(
-    '%s cancels the worker before its next filesystem read',
-    async (action) => {
-      const { call, projects, store, previews, orchestration } = await setup();
-      const repo = createRepository();
-      const checkout = join(repo, '..', 'kept');
-      git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
-      projects.set('one', {
-        id: 'project-one',
-        slug: 'one',
-        workingDirectory: repo,
+  test('a turn that starts cancels the worker before its next filesystem read', async () => {
+    const { call, projects, store, orchestration } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    const entered = deferred();
+    const resume = deferred();
+    const closed = deferred();
+    const opendir = fsPromises.opendir;
+    const probe = vi.spyOn(fsPromises, 'realpath');
+    const stat = vi.spyOn(fsPromises, 'lstat');
+    const open = vi
+      .spyOn(fsPromises, 'opendir')
+      .mockImplementation(async (...args) => {
+        const dir = await opendir(...args);
+        if (args[0] === checkout) {
+          const close = dir.close.bind(dir);
+          vi.spyOn(dir, 'close').mockImplementationOnce(async () => {
+            await close();
+            closed.resolve();
+          });
+          entered.resolve();
+          await resume.promise;
+        }
+        return dir;
       });
-      recordWorktree(store, 'kept', repo, checkout);
-      const entered = deferred();
-      const resume = deferred();
-      const closed = deferred();
-      const opendir = fsPromises.opendir;
-      const probe = vi.spyOn(fsPromises, 'realpath');
-      const stat = vi.spyOn(fsPromises, 'lstat');
-      const open = vi
-        .spyOn(fsPromises, 'opendir')
-        .mockImplementation(async (...args) => {
-          const dir = await opendir(...args);
-          if (args[0] === checkout) {
-            const close = dir.close.bind(dir);
-            vi.spyOn(dir, 'close').mockImplementationOnce(async () => {
-              await close();
-              closed.resolve();
-            });
-            entered.resolve();
-            await resume.promise;
-          }
-          return dir;
-        });
-      await previews.setEnabled('kept-worktree-sizes', true);
-      const route = '/api/projects/one/worktrees/sizes';
-      try {
-        expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
-          status: 200,
-        });
-        await entered.promise;
-        if (action === 'preview off')
-          await previews.setEnabled('kept-worktree-sizes', false);
-        else
-          expect(
-            orchestration.publishDurableStationEvent({
-              eventId: 'kept:turn-started',
-              threadId: 'kept',
-              provider: 'station-agent',
-              method: 'turn.started',
-              createdAt: new Date().toISOString(),
-              turnId: 'kept-turn',
-              prompt: 'Fixture only',
-            }),
-          ).toBe(true);
-        open.mockClear();
-        probe.mockClear();
-        stat.mockClear();
-      } finally {
-        resume.resolve();
-      }
-      await closed.promise;
-      expect(open).not.toHaveBeenCalled();
-      expect(probe).not.toHaveBeenCalled();
-      expect(stat).not.toHaveBeenCalled();
-      if (action === 'preview off') {
-        expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
-          status: 404,
-        });
-        expect(probe).not.toHaveBeenCalled();
-      } else {
-        expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
-          status: 200,
-          json: {
-            data: {
-              sizes: [
-                {
-                  conversationId: 'kept',
-                  size: { state: 'not-measured', reason: 'turn-running' },
-                },
-              ],
+    const route = '/api/projects/one/worktrees/sizes';
+    try {
+      expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
+        status: 200,
+      });
+      await entered.promise;
+      expect(
+        orchestration.publishDurableStationEvent({
+          eventId: 'kept:turn-started',
+          threadId: 'kept',
+          provider: 'station-agent',
+          method: 'turn.started',
+          createdAt: new Date().toISOString(),
+          turnId: 'kept-turn',
+          prompt: 'Fixture only',
+        }),
+      ).toBe(true);
+      open.mockClear();
+      probe.mockClear();
+      stat.mockClear();
+    } finally {
+      resume.resolve();
+    }
+    await closed.promise;
+    expect(open).not.toHaveBeenCalled();
+    expect(probe).not.toHaveBeenCalled();
+    expect(stat).not.toHaveBeenCalled();
+    expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          sizes: [
+            {
+              conversationId: 'kept',
+              size: { state: 'not-measured', reason: 'turn-running' },
             },
-          },
-        });
-      }
-    },
-  );
+          ],
+        },
+      },
+    });
+  });
 
   test.skipIf(process.platform === 'win32')(
     'refuses a verified root swapped for a link during the open',
     async () => {
-      const { call, projects, store, previews } = await setup();
+      const { call, projects, store } = await setup();
       const repo = createRepository();
       const checkout = join(repo, '..', 'kept');
       const original = join(repo, '..', 'saved');
@@ -1069,7 +1035,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
         }
         return resolved;
       });
-      await previews.setEnabled('kept-worktree-sizes', true);
       const route = '/api/projects/one/worktrees/sizes';
       try {
         expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
@@ -2181,7 +2146,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
   });
 
   test('collision reads require the preview and show only readable active worktrees in the same Project', async () => {
-    const { store, orchestration, call, previews } = await setup();
+    const { store, orchestration, call } = await setup();
     const repo = createRepository();
     const now = new Date().toISOString();
     const startWriter = (
@@ -2240,11 +2205,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     ]);
     const view = (id: string) =>
       `/api/orchestration/sessions/${id}?view=workspace-collisions-v1`;
-    expect(await call(OPERATE, 'GET', view('subject'))).toMatchObject({
-      status: 404,
-      json: { code: 'feature_preview_disabled' },
-    });
-    await previews.setEnabled('parallel-worktree', true);
     expect(await call(OPERATE, 'GET', view('private'))).toEqual({
       status: 404,
       json: { success: false, error: 'Session not found' },
@@ -2294,11 +2254,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     git(repo, 'config', 'diff.noprefix', 'true');
     const checkpoints = `/api/orchestration/sessions/${threadId}/checkpoints`;
     const diff = `${checkpoints}?diff=${turnId}`;
-    expect(await call(OPERATE, 'GET', diff)).toMatchObject({
-      status: 404,
-      json: { code: 'feature_preview_disabled' },
-    });
-    await previews.setEnabled('parallel-worktree', true);
     const mutation = vi.spyOn(orchestration, 'canUserMutateSession');
     mutation.mockReturnValueOnce(false);
     expect(await call(OPERATE, 'GET', checkpoints)).toMatchObject({
@@ -2400,13 +2355,6 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
         previewId: preview.json.data.previewId,
         expectedCurrentTreeSha: preview.json.data.currentTreeSha,
       });
-    await previews.setEnabled('parallel-worktree', false);
-    expect(await confirm()).toMatchObject({
-      status: 404,
-      json: { code: 'feature_preview_disabled' },
-    });
-    expect(readFileSync(file, 'utf8')).toBe('settle\n');
-    await previews.setEnabled('parallel-worktree', true);
     const recheck = vi
       .spyOn(orchestration, 'canUserMutateSession')
       .mockReturnValueOnce(true)

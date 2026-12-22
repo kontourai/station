@@ -7,7 +7,6 @@
  * `PUT    /api/projects/:slug/memory/:id`   change a note
  * `DELETE /api/projects/:slug/memory/:id`   forget a note
  *
- * Behind the `project-coordination` Feature Preview (a typed 404 while off).
  * Memory is the Project owner's until multiplayer Projects (#3278) decide
  * its audience, so every leaf requires the Station operator. Agents reach
  * the same store through Station Control tools, not these routes.
@@ -28,38 +27,22 @@ import {
 const MAX_BODY_BYTES = 32 * 1024;
 
 export interface ProjectMemoryRouteDeps {
-  enabled(): boolean;
   memory: ProjectMemoryStore;
   projectExists(slug: string): boolean;
   /** The operator as a note author, or `undefined` for anyone else. */
   authorize(request: Request): Promise<ProjectMemoryNoteAuthor | undefined>;
 }
 
-function previewDisabled(c: Context) {
-  return c.json(
-    {
-      success: false,
-      code: 'feature_preview_disabled',
-      previewId: 'project-coordination',
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
-      error: 'Enable Project brief, memory and models in Feature previews.',
-    },
-    404,
-  );
-}
-
 export function createProjectMemoryRoutes(deps: ProjectMemoryRouteDeps) {
   const app = new Hono();
 
-  /** Preview, Project and caller checks every leaf shares. */
+  /** Project and caller checks every leaf shares. */
   async function admit(
     c: Context,
   ): Promise<
     | { ok: true; slug: string; author: ProjectMemoryNoteAuthor }
     | { ok: false; response: Response }
   > {
-    if (!deps.enabled()) return { ok: false, response: previewDisabled(c) };
     const slug = c.req.param('slug') ?? '';
     if (!slug || !deps.projectExists(slug))
       return {

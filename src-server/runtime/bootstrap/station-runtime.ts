@@ -253,7 +253,11 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftRetiredPreviewChoices,
+} from '../../services/feature-previews/retired-preview-choices.js';
+import { booleanSettingSwitch } from '../../services/feature-previews/retired-preview-settings.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -1587,7 +1591,6 @@ export class StationRuntime {
   private chatHostImages!: ChatHostImagesSetting;
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
-  private accountSharingSettingPreview!: FeaturePreviewSelector;
   /** #6048: absent in a hosted runtime, which never binds it. */
   private hostReachabilityPreview?: FeaturePreviewSelector;
   private codexBoundToolsPreview?: FeaturePreviewSelector;
@@ -1601,10 +1604,10 @@ export class StationRuntime {
       }) ?? false
     );
   }
-  private coordinatorSessionPreview?: FeaturePreviewSelector;
+  private coordinatorChatSetting?: FeaturePreviewSelector;
   /** #6067: default orchestration tools; never bound on a hosted Station. */
   private stationDefaultToolsPreview?: FeaturePreviewSelector;
-  /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
+  /** #5062/#5065/#5068: Project memory, models and usage. */
   /**
    * Composed with the services; absent until then, so every reader below
    * (initialization deps, routes, dispatch) treats it as optional, like the
@@ -2442,8 +2445,7 @@ export class StationRuntime {
       }
       this.composeChatHostImagesSetting();
       this.bindMemberPasskeysPreview();
-      this.bindAccountSharingSettingPreview();
-      this.bindCoordinatorSessionPreview();
+      this.composeCoordinatorChatSetting();
       // #6067: not offered on a hosted Station, where no session is given
       // the default tools; an unbound selector reads as off everywhere.
       if (
@@ -5347,11 +5349,11 @@ export class StationRuntime {
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
-          coordinatorSessionPreview: this.coordinatorSessionPreview,
+          coordinatorChatSetting: this.coordinatorChatSetting,
           stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
-            if (this.projectCoordination?.enabled() !== true) return undefined;
+            if (!this.projectCoordination) return undefined;
             try {
               return this.storageAdapter.getProject(projectSlug)
                 .coordinatorEffort;
@@ -5466,6 +5468,18 @@ export class StationRuntime {
                 { error },
               );
             });
+            // Six previews retired on 2026-12-21 became default-off
+            // settings; a saved on choice carries into each. An unreadable
+            // preview file leaves them off.
+            await liftRetiredPreviewChoices(
+              projectHomeDir,
+              this.configLoader,
+              (previewId, error) =>
+                this.logger.warn(
+                  'Could not carry a retired preview choice into its setting.',
+                  { previewId, error },
+                ),
+            );
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -5706,10 +5720,9 @@ export class StationRuntime {
                     ),
                   ),
                 // #5068: the Project's Task model and effort, read at each
-                // dispatch, while the `project-coordination` preview is on.
+                // dispatch.
                 projectTaskDefaults: (projectSlug) => {
-                  if (this.projectCoordination?.enabled() !== true)
-                    return undefined;
+                  if (!this.projectCoordination) return undefined;
                   let project: ProjectConfig;
                   try {
                     project = this.storageAdapter.getProject(projectSlug);
@@ -6367,7 +6380,6 @@ export class StationRuntime {
       deploymentAuthentication: this.deploymentAuthentication,
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
-      accountSharingPreview: this.accountSharingSettingPreview,
       ...(this.hostReachabilityPreview
         ? { hostReachabilityPreview: this.hostReachabilityPreview }
         : {}),
@@ -6499,7 +6511,7 @@ export class StationRuntime {
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
-      coordinatorSessionPreview: this.coordinatorSessionPreview,
+      coordinatorChatSetting: this.coordinatorChatSetting,
       stationDefaultToolsPreview: this.stationDefaultToolsPreview,
       projectCoordination: this.projectCoordination,
       projectWorkingConfiguration: this.projectWorkingConfiguration,
@@ -6950,28 +6962,39 @@ export class StationRuntime {
   }
 
   /**
-   * #3628: the person's coordinator chat. Bound here rather than with the
+   * #3628: the person's coordinator chat, behind the default-off
+   * `coordinatorChat` setting that replaced the `coordinator-session` and
+   * `project-supervision` previews. Composed here rather than with the
    * routes because the Session tool grant (the agent resolver and the Claude
    * adapter) is composed in this constructor. Hosted Stations have none.
    */
-  private bindCoordinatorSessionPreview(): void {
+  private composeCoordinatorChatSetting(): void {
     if (
       !servesCoordinatorSession({
         hosted: loadHostedTenantRegistryFromEnvironment() !== undefined,
       })
     )
       return;
-    this.coordinatorSessionPreview = this.featurePreviews.bind({
-      id: 'coordinator-session',
-      label: 'Coordinator chat',
-      description:
-        'Make one chat your personal agent, woken when work you can read needs you, fails or finishes. Each wake is a model call; on an engine with Station tools it acts with your permissions.',
-    });
+    const setting = booleanSettingSwitch(this.configLoader, 'coordinatorChat');
+    this.coordinatorChatSetting = setting;
+    // Clients show Coordinator chat and Task supervision only while these
+    // entries read as on; both follow the one setting.
+    for (const [id, label] of [
+      ['coordinator-session', 'Coordinator chat'],
+      ['project-supervision', 'Project supervision'],
+    ] as const)
+      this.featurePreviews.keepGraduated({
+        id,
+        label,
+        description:
+          'Now a setting in Settings → Agent runs. This switch can no longer be changed.',
+        enabled: () => setting.enabled(),
+      });
   }
 
   private coordinatorSessionEnabled(): boolean {
     return (
-      this.coordinatorSessionPreview?.select({
+      this.coordinatorChatSetting?.select({
         enabled: () => true,
         disabled: () => false,
       }) === true
@@ -7017,12 +7040,6 @@ export class StationRuntime {
   private composeProjectCoordination(): ProjectCoordinationRuntime {
     return composeProjectCoordinationRuntime({
       knowledge: this.knowledgeService,
-      preview: this.featurePreviews.bind({
-        id: 'project-coordination',
-        label: 'Project memory, models and usage',
-        description:
-          'Add the Project memory index to new Sessions, choose coordinator and Task models, and review Project usage.',
-      }),
       projectHomeDir: this.configLoader.getProjectHomeDir(),
       getProject: (slug) => {
         try {
@@ -7075,21 +7092,6 @@ export class StationRuntime {
       label: 'Member passkeys',
       description:
         'Let invited people using Station accounts create an account, sign in and recover with passkeys at the configured sign-in address.',
-    });
-  }
-
-  /**
-   * #4305: the Settings control for Project sharing with local accounts. It
-   * gates the operator route and its section only. Deployment variables and
-   * an already committed stored choice keep working when it is off, so
-   * turning the preview off never signs invited people out.
-   */
-  private bindAccountSharingSettingPreview(): void {
-    this.accountSharingSettingPreview = this.featurePreviews.bind({
-      id: 'project-sharing-setting',
-      label: 'Project sharing setting',
-      description:
-        'Turn on Project sharing with local accounts from Settings → System. Applying it restarts Station.',
     });
   }
 

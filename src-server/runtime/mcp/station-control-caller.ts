@@ -254,7 +254,7 @@ export function stationControlCallerRecordSources(runtime: {
     };
   };
   getProject(slug: string): { readonly id: string };
-  /** The `coordinator-session` preview: off, no coordinator credential is honored. */
+  /** The `coordinatorChat` setting: off, no coordinator credential is honored. */
   coordinatorEnabled(): boolean;
 }): StationControlCallerRecordSources {
   return {

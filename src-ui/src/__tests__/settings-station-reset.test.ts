@@ -198,6 +198,13 @@ describe('buildStationResetPlan', () => {
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',
       'chatHostImages',
+      // Replaced retired Feature Previews; each off by default.
+      'continueUnattendedAfterRestart',
+      'coordinatorChat',
+      'projectSchedules',
+      'githubAutomationObservations',
+      'githubAutomationTasks',
+      'isolatedGitHubRepairs',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',

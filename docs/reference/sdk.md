@@ -90,9 +90,8 @@ inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
-general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Orbit route uses its
-own **Orbit** preview and Station access checks.
+general read-only hooks in a granted Chat layout. Installing it is the opt-in.
+The Orbit route uses its own **Orbit** preview and Station access checks.
 
 ## Terminal sessions
 
@@ -1491,9 +1490,10 @@ or every proposed row when none are named), `runProjectRoomStatusSweep` and
 asked only when enabled), `useProjectRoomCoordinator` (one query per
 Project's `#general`, rechecked every five seconds while a Task waits, starts
 or works), `useStartProjectRoomCoordinatorTasks`, `useProjectRoomStatusSweep`
-and `useSetProjectRoomCoordinatorSettingsMutation`. Gate on the capability and
-the `project-room-coordinator` Feature Preview; with the preview off every
-route answers `feature_preview_disabled`. See the
+and `useSetProjectRoomCoordinatorSettingsMutation`. Gate on the capability
+and on the `project-room-coordinator` catalog entry, which current hosts list
+as graduated; an older host with that preview off answers every route with
+`feature_preview_disabled`. See the
 [client](../../packages/sdk/src/client/project-room-coordinator.ts) and
 [hooks](../../packages/sdk/src/query-domains/projectRoomCoordinator.ts).
 
@@ -2163,9 +2163,9 @@ the first-message route.
 `updateProjectMemoryNote` and `deleteProjectMemoryNote` (from
 `@kontourai/station-sdk/client`) read and edit a Project's memory notes at
 `/api/projects/:slug/memory`, with an explicit `apiBase` and captured request
-options. The host serves them only while the `project-coordination` Feature
-Preview is on (a typed 404 otherwise) and only to the Station operator, the
-Project's owner. Note shapes and limits are in
+options. The host serves them only to the Station operator, the Project's
+owner. An older host answers a typed 404 while its `project-coordination`
+preview is off. Note shapes and limits are in
 `@kontourai/station-contracts/project-session-context`.
 
 ### Notification Hooks
@@ -3056,8 +3056,8 @@ each read at once and holds nothing between them.
   exceeds its deadline (`StationRequestTimeoutError`); a stale request scope
   (`StationRequestAuthorityError`, also when raised while a `5xx` body is
   read); a credential conflict (`StationCredentialConflictError`); a `404` with
-  no code, which is a Station with no such route (the preview is off, it is
-  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); a
+  no code, which is a Station with no such route (it is hosted, an older one
+  with the preview off, or it predates the feed: `MilestoneFeedUnsupportedError`); a
   successful answer that is not JSON or not a page; and a page with `more` that
   returns the cursor it was asked from (`MilestoneFeedProtocolError`).
   Nothing is asked again without the pause.
@@ -5994,7 +5994,7 @@ content, while retaining the observed HTTP status (usually 200).
 Exported from the SDK root and query barrel; see
 [Tracker-backed Tasks](../design/tracker-backed-tasks.md).
 
-- With the personal **GitHub issue import** preview enabled, pass
+- On a personal Station, pass
   `{ query, page }` as the third argument to `useWorkItemsQuery(slug, config, search)`.
   The separate query key returns `githubIssues` with up to 20 open issues,
   `repository`, `partial` and `hasMore`. Page numbers start at 1. An absent
@@ -6288,7 +6288,7 @@ See the [client](../../packages/sdk/src/client/checkpoint-restore.ts),
 [restore service](../../src-server/services/checkpoints/checkpoint-restore.ts),
 and [confirmation UI](../../src-ui/src/components/chat/CheckpointRestoreButton.tsx).
 
-With the Parallel worktree changes preview enabled, pass `'undo'` as the
+Pass `'undo'` as the
 fifth argument to preview Undo turn changes. An Undo preview has
 `undoTurn: true` and requires the workspace tree to match the turn's settle
 checkpoint. Confirm through the same restore client.
@@ -7660,8 +7660,8 @@ own explicit links separately from provider-derived or Task-kept references.
 `getProjectWorktrees(apiBase, slug, options?)`. It reads a Project's kept chat
 worktrees, which ones the caller may discard, the other linked checkouts the
 caller may see, and whether the repository checks were complete.
-`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately
-when the Station offers and enables **Kept worktree sizes**. Check
+`getProjectWorktreeSizes(apiBase, slug, options?)` reads sizes separately.
+An older Station that does not offer sizes answers 404. Check
 `complete` to see whether a later request can measure more folders.
 See the [client](../../packages/sdk/src/client/project-worktrees.ts).
 
@@ -8086,8 +8086,9 @@ filter; all accounts, the default profile, and a named profile remain distinct.
 Gate the connection filters on the `usageConnectionFilters` capability: an
 older host ignores them and returns unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
-Project; send them only while the host offers the `project-coordination`
-Feature Preview, since an older host ignores the filter. Pass a Project's
+Project; send them only while the host's catalog lists `project-coordination`
+as on (current hosts list it as graduated), since an older host ignores the
+filter. Pass a Project's
 `groupBy: 'task'` rows to `projectUsageTotals` from
 `@kontourai/station-contracts/usage-rollup` for its total and coordinator
 share.
@@ -8678,9 +8679,10 @@ by rule ID. All calls need management access. For a stepped rule with
 `action.responsibility`, only the assigned reviewer can answer from a
 current direct deployment session. The operator must make every other
 change in person. Everything except the disable and
-delete functions needs **GitHub automation observations** in Feature previews.
-A `StationHttpError` preserves the server's code: `feature_preview_disabled`
-with its Settings link, `automation_not_found` for a missing rule, source or
+delete functions needs the **GitHub automation observations** setting in
+Settings → Agent runs.
+A `StationHttpError` preserves the server's code: `setting_disabled` (or
+`feature_preview_disabled` from an older Station) with its Settings link, `automation_not_found` for a missing rule, source or
 episode, `operator_required`, or a retry refusal such as `not-exhausted`. Any
 other 404 (an older host) reports the unsupported capability. See
 [Operator surface](../design/automations.md#operator-surface).

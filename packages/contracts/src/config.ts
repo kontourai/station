@@ -312,6 +312,64 @@ export interface AppConfig {
    * each settled turn. Only the Station operator can change it.
    */
   chatHostImages?: boolean;
+  /**
+   * After a restart, continue Task and delegated turns the restart cut off,
+   * once each, oldest Task first. Never a person's own chats, Automations or
+   * Tasks that are done, canceled or blocked. **Default off**: each
+   * continuation starts an agent turn with nobody present. Replaced the
+   * `continue-unattended-after-restart` Feature Preview; a saved on choice
+   * is carried here once at startup. Only the Station operator can change it.
+   */
+  continueUnattendedAfterRestart?: boolean;
+  /**
+   * Coordinator chat: a person may make one chat their personal agent, which
+   * Station wakes when work they can read needs them, fails or finishes, and
+   * which keeps opted-in Task supervision. **Default off**: each wake is a
+   * model call made with nobody present. Off keeps each person's chosen chat
+   * and notes; nothing is woken. Replaced the `coordinator-session` and
+   * `project-supervision` Feature Previews; a saved on choice for Coordinator
+   * chat is carried here once at startup. Only the Station operator can
+   * change it.
+   */
+  coordinatorChat?: boolean;
+  /**
+   * Project schedules: each run starts a new Task in its Project. **Default
+   * off**: off holds every Project schedule, so none runs and Run now is
+   * refused; the schedules are kept. Replaced the `project-schedules`
+   * Feature Preview; a saved on choice is carried here once at startup. Only
+   * the Station operator can change it.
+   */
+  projectSchedules?: boolean;
+  /**
+   * Observe configured GitHub automation sources (workflow runs, and new
+   * issues and pull requests for rules that watch them) without starting
+   * agents. **Default off**: polling uses GitHub API requests on its own.
+   * Off stops new observation effects and discards in-flight results;
+   * history stays. Replaced the `github-automation-observations` and
+   * `github-automation-new-items` Feature Previews; a saved on choice for
+   * observations is carried here once at startup. Only the Station operator
+   * can change it.
+   */
+  githubAutomationObservations?: boolean;
+  /**
+   * Let explicitly granted, live GitHub automation rules start Tasks,
+   * including rules that run in steps and wait for a person between them.
+   * **Default off**: each start spends model tokens with nobody present.
+   * Off holds matching rules and stops stepped runs that are waiting.
+   * Replaced the `github-automation-actions` and `automation-steps` Feature
+   * Previews; a saved on choice for actions is carried here once at
+   * startup. Only the Station operator can change it.
+   */
+  githubAutomationTasks?: boolean;
+  /**
+   * Run explicitly granted GitHub repairs in Docker and keep each Task and
+   * exact proposal for review. **Default off**: a repair spends provider
+   * credits with nobody present. Off ends every unused draft publication
+   * grant; audit and cleanup stay available. Replaced the
+   * `isolated-github-repairs` Feature Preview; a saved on choice is carried
+   * here once at startup. Only the Station operator can change it.
+   */
+  isolatedGitHubRepairs?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

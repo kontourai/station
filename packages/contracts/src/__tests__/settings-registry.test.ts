@@ -329,6 +329,14 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // saved choice for the retired preview, is on (startup migrates a
         // saved off choice into the key).
         'chatHostImages',
+        // Six settings that replaced retired Feature Previews, each read
+        // through `BooleanSettingSwitch` (`=== true`) — absent is off.
+        'continueUnattendedAfterRestart',
+        'coordinatorChat',
+        'projectSchedules',
+        'githubAutomationObservations',
+        'githubAutomationTasks',
+        'isolatedGitHubRepairs',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',

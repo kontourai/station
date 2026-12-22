@@ -5,6 +5,7 @@ import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contract
 import { PROJECT_GOAL_MAX_CHARS } from '@kontourai/station-contracts/project-session-context';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import {
+  useFeaturePreviewsQuery,
   useGitStatusQuery,
   useProjectLayoutsQuery,
   useUpdateProjectMutation,
@@ -114,6 +115,21 @@ const PREVIEWS = {
   'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
   'open-factory-runs': [OPEN_FACTORY_RUNS_PREVIEW_ID, 'Factory runs'],
 } as const;
+/**
+ * Sections whose preview has retired. A current host lists a graduated
+ * entry for each, read as on; an older host still lists its own choice.
+ * They are ordinary sections, not grouped under Previews.
+ */
+const RETIRED_PREVIEW_SECTIONS: ReadonlySet<string> = new Set([
+  'memory',
+  'usage',
+  'coordinator',
+  'schedules',
+]);
+/** Sections whose retired preview became a Station setting, and where it is. */
+const SETTING_SECTIONS: Readonly<Record<string, string>> = {
+  schedules: '/settings?view=agent-runs&highlight=project-schedules',
+};
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');
 const loadSharedTaskAgent = () =>
@@ -231,6 +247,12 @@ function ProjectSettingsEditor({
   const { navigate } = useNavigation();
   const mobile = useIsMobile();
   const { flags, previewsLoading } = useSurfaceVisibility();
+  // Older hosts refuse Pause while their former `project-pause-archive`
+  // preview is off. Drop this check when those hosts age out.
+  const pauseEnabled =
+    useFeaturePreviewsQuery().data?.every(
+      ({ id, enabled }) => id !== 'project-pause-archive' || enabled,
+    ) === true;
   const coordinationOn = flags.has(PROJECT_COORDINATION_PREVIEW_ID);
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),
@@ -502,7 +524,9 @@ function ProjectSettingsEditor({
           ? previewAllowed(id as keyof typeof PREVIEWS)
           : true,
   );
-  const firstPreview = visible.find(([id]) => id in PREVIEWS)?.[0];
+  const firstPreview = visible.find(
+    ([id]) => id in PREVIEWS && !RETIRED_PREVIEW_SECTIONS.has(id),
+  )?.[0];
   const navigation = {
     label: 'Project settings sections',
     items: visible.map(([key, label]) => ({
@@ -531,16 +555,23 @@ function ProjectSettingsEditor({
       ) : (
         <Empty
           label={`${previewSection[1]} is off`}
-          description={`Turn it on in Settings › Feature previews to use ${title} here.`}
+          description={
+            SETTING_SECTIONS[activeSection]
+              ? `Turn it on in Settings › Agent runs to use ${title} here.`
+              : `Turn it on in Settings › Feature previews to use ${title} here.`
+          }
           action={
             <Button
               onClick={() =>
                 navigate(
-                  '/settings?view=feature-previews&highlight=feature-previews',
+                  SETTING_SECTIONS[activeSection] ??
+                    '/settings?view=feature-previews&highlight=feature-previews',
                 )
               }
             >
-              Enable it in Feature previews
+              {SETTING_SECTIONS[activeSection]
+                ? 'Open Agent runs'
+                : 'Enable it in Feature previews'}
             </Button>
           }
         />
@@ -787,7 +818,7 @@ function ProjectSettingsEditor({
                     ? undefined
                     : false,
               graduated,
-              pauseEnabled: flags.has('project-pause-archive'),
+              pauseEnabled,
             }}
             pending={pending}
           />

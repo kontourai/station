@@ -5663,8 +5663,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // and the model and approval mode the caller's own last chat here
     // started with, plus whether the Project has a commit to start from.
     { method: 'GET', path: '/api/projects/:slug/chat-defaults' },
-    // #5065: the Project's memory notes, behind the `project-coordination`
-    // preview. Project-scoped notes in this Station's own Project data; every
+    // #5065: the Project's memory notes. Project-scoped notes in this Station's own Project data; every
     // leaf separately requires the current operator. No peer or other-Station
     // data, no model call, and no execution grant.
     { method: 'GET', path: '/api/projects/:slug/memory' },

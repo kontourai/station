@@ -280,8 +280,8 @@ after a restart.
 
 ## Retain supervision and question delivery
 
-Supervision wakes the person's coordinator, so it also needs the
-`coordinator-session` preview. Opted-in Task supervision retains the Task
+Supervision wakes the person's coordinator, so it needs the default-off
+**Coordinator chat** setting in Settings → Agent runs. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
 coordinator is designated, open an existing chat from **Linked chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
@@ -335,9 +335,8 @@ Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 
-Enable **GitHub automation observations** and **Isolated GitHub repairs**
-(`isolated-github-repairs`) in Settings → Advanced → Feature previews. Both start
-off. This is a personal-host operator API preview: it has no agent/MCP grant
+Turn on **GitHub automation observations** and **Isolated GitHub repairs** in
+**Settings → Agent runs**. Both start off. This is a personal-host operator API: it has no agent/MCP grant
 surface or hosted-tenant execution. Running the model can spend provider credits.
 Docker, Python 3 and an immutable image containing the pinned Codex CLI must be
 available. The command below prepares and separately qualifies that image.

@@ -80,8 +80,6 @@ export type CoordinatorTurnTerminal =
   | { kind: 'failed'; reason: string };
 
 export interface ProjectRoomCoordinatorPorts {
-  /** The `project-room-coordinator` preview, read at each use. */
-  enabled(): boolean;
   settings(projectSlug: string): ProjectRoomCoordinatorSettings;
   /** Where a new Task's Session runs in this Project. */
   placement(projectSlug: string): 'project' | 'worktree';
@@ -234,8 +232,9 @@ export class ProjectRoomCoordinator {
     private readonly ports: ProjectRoomCoordinatorPorts,
   ) {}
 
+  /** False once the coordinator is closed for shutdown. */
   enabled(): boolean {
-    return !this.closed && this.ports.enabled();
+    return !this.closed;
   }
 
   /**
@@ -386,7 +385,7 @@ export class ProjectRoomCoordinator {
     input: ProjectRoomAnswerProposalInput,
     agent: { id: string; displayName: string },
   ): ProjectRoomCoordinatorView {
-    if (!this.enabled()) throw new CoordinatorRefusal('preview_off');
+    if (!this.enabled()) throw new CoordinatorRefusal('closed');
     const project = scope.localProjectSlug;
     const proposal = this.store.recordProposal({
       scope,
@@ -507,7 +506,7 @@ export class ProjectRoomCoordinator {
       try {
         while (entry.again && !this.closed) {
           entry.again = false;
-          if (!this.ports.enabled()) return;
+          if (!this.enabled()) return;
           const sample = this.store.rowsIn(['waiting'], localProjectId)[0];
           if (!sample) return;
           const limit = this.ports.settings(
@@ -558,7 +557,7 @@ export class ProjectRoomCoordinator {
 
   /** Create, dispatch and brief one Task. Every step is keyed by the row. */
   private async startRow(row: CoordinatorRowRecord): Promise<void> {
-    if (!this.ports.enabled()) return;
+    if (!this.enabled()) return;
     const starter = row.starterId;
     if (!starter)
       return this.refuse(row, PUBLIC_START_REFUSALS.starterUnavailable);
@@ -724,7 +723,7 @@ export class ProjectRoomCoordinator {
    * nobody listened, and fill free slots.
    */
   async reconcile(): Promise<void> {
-    if (this.closed || !this.ports.enabled()) return;
+    if (!this.enabled()) return;
     const open = this.store.rowsIn(['starting', 'working']);
     await Promise.all(open.map((row) => this.runRow(row.rowId)));
     await Promise.all(
@@ -797,8 +796,7 @@ export class ProjectRoomCoordinator {
     if (!input.opensPullRequest || !input.conversationId || this.closed)
       return undefined;
     const row = this.store.rowForSession(input.conversationId);
-    if (!row || row.mayOpenPullRequest || !this.ports.enabled())
-      return undefined;
+    if (!row || row.mayOpenPullRequest || !this.enabled()) return undefined;
     this.store.countPullRequestRefusal(row.rowId);
     return {
       decision: 'deny',
@@ -818,7 +816,7 @@ export class ProjectRoomCoordinator {
 
 /** A coordinator operation the person can act on. */
 export class CoordinatorRefusal extends Error {
-  constructor(readonly code: 'not_found' | 'preview_off' | 'conflict') {
+  constructor(readonly code: 'not_found' | 'closed' | 'conflict') {
     super(`Project Room coordinator refused: ${code}`);
   }
 }

@@ -173,6 +173,14 @@ const STATION_SAFETY_KEYS = [
   // storage that every device of the chat can fetch.
   'chatHostImages',
   'chatServerLogApproval',
+  // Work Station starts or polls with nobody present (they replaced retired
+  // Feature Previews, which only the operator could switch).
+  'continueUnattendedAfterRestart',
+  'coordinatorChat',
+  'projectSchedules',
+  'githubAutomationObservations',
+  'githubAutomationTasks',
+  'isolatedGitHubRepairs',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

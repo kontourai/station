@@ -795,18 +795,17 @@ an archived range.
 
 **Admission.** The [route](../../../src-server/routes/orchestration/milestone-feed.ts)
 decides first and synchronously, before it reads the query or looks up the
-Project: the preview is on, the request is a person's own, it resolves (once,
+Project: the request is a person's own, it resolves (once,
 through the resolver every orchestration route uses) to the operator, and it
 has the owner's standing as the pairing records stand
 ([standing](../../../src-server/routes/orchestration/milestone-feed-authority.ts)).
 Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
 every response the handler produces is `no-store`. Nothing the route decides
-outlives the request, so a revoked device, a turned-off preview or a lost
+outlives the request, so a revoked device or a lost
 standing ends a follower at its next read. A hosted Station does not mount the
 route (one function, `servesMilestoneFeed`, decides it for the runtime
 composition and for the tests, from the host's tenant registry and whether
-hosted tenant execution is required); with the preview off the handler passes the request on and Station
-answers as for any unknown path under the prefix.
+hosted tenant execution is required).
 
 Evidence: the
 [read tests](../../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
@@ -818,7 +817,7 @@ attached Session, a deleted tail, an archived range, a restart and the query
 plans; the
 [route tests](../../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
 drive admission (with the real principal resolver and the real standing
-check), the headers of the handler's responses, the preview-off answer
+check), the headers of the handler's responses, the hosted answer
 against an unknown path, and the SDK over HTTP; the
 [mounted matrix](../../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
 drives the operator and the CLI over real session records and the bound
@@ -881,12 +880,15 @@ wakes are blocked (#4051: last turn ended, boundary still held) and whether
 the live Session still lacks the Station tools.
 The turn replays the person's dispatch actor and an internal client origin.
 
-The default-off `coordinator-session` Feature Preview gates all of this, read
-at each branch. While it is off, the routes refuse (DELETE excepted), nothing is
-recorded or sent, waiting items are dropped, and the designated chat gets no
-coordinator tools or credentials; designations are kept. `station-runtime.ts`
-binds it and hands it to the routes, the wake, Station Control caller records
-and Project supervision.
+The default-off `coordinatorChat` setting (which replaced the
+`coordinator-session` and `project-supervision` Feature Previews on
+2026-12-21) gates all of this, read at each branch. While it is off, the
+routes refuse (DELETE excepted) with `setting_disabled`, nothing is recorded or
+sent, waiting items are dropped, and the designated chat gets no coordinator
+tools or credentials; designations are kept. `station-runtime.ts` composes it
+and hands it to the routes, the wake, Station Control caller records and
+Project supervision. The preview catalog keeps graduated `coordinator-session`
+and `project-supervision` entries carrying its value for clients.
 
 The coordinator also keeps bounded, person-scoped conversation notes (the
 working picture), part of Coordinator chat since the `coordinator-picture`
@@ -898,7 +900,7 @@ note is hidden and kept, but a full picture drops the oldest note its person
 can no longer read to admit a new one (the route passes the person's read
 check, not the narrower coordinator scope). Removing a designation keeps the
 notes; the person's read returns none until the next designation. Every wake
-asks the coordinator to update them. The `coordinator-session` preview and
+asks the coordinator to update them. The `coordinatorChat` setting and
 normal caller scope gate the operation; the picture is authored context, not an
 authoritative live status. For older clients, the preview catalog lists
 `coordinator-picture` as on and `graduated: true` wherever the notes are kept
@@ -1451,13 +1453,13 @@ route queued on the inbox, and drops any value an adapter supplies.
 [`isPersonAuthoredTurn` and `isCurrentTurnPersonAuthored`](../../../src-server/services/orchestration/turn-authorship.ts)
 are the one shared reading of it. The dispatch origin's one consumer that
 acts on a Session is [`RestartContinuation`](../../../src-server/services/orchestration/restart-continuation.ts)
-(preview `continue-unattended-after-restart`): after boot it continues each
+(the default-off `continueUnattendedAfterRestart` setting): after boot it continues each
 `task-dispatch` or `delegation` turn interrupted-turn recovery settled
 (`whenInterruptedTurnsRecovered`), once, through the conversation inbox under
 the chat's Continue key, oldest Task first, skipping restart continuations,
 moved-on Sessions and done/canceled/blocked Tasks. The inbox pins the
 interrupted Session with `expectedInboxSessionId`. Before starting a queued
-continuation, including after another boot, it checks the preview, recorded
+continuation, including after another boot, it checks the setting, recorded
 owner and Task again. A Task resume record retires the former lead's
 conversation from automatic recovery. The latest state change must still
 identify the same interruption and follow the newest turn start. A steer
@@ -2091,8 +2093,7 @@ The per-thread queue orders captures with each other, not with engine effects.
 The checkpoint mutation lock coordinates capture, retention, and restore; it
 does not turn a phase label into proof of exact pre-turn or post-turn state.
 
-**Turn patch comments.** The Chat workspace and Parallel worktree changes
-previews expose inline feedback through the authorized checkpoint read. Station
+**Turn patch comments.** The Chat workspace preview exposes inline feedback through the authorized checkpoint read. Station
 binds each comment to a Session, turn, observed checkpoint pair, file, diff side,
 and line. Creation rechecks the current principal and Session authority before
 saving the authenticated author. The composer carries the comment as removable

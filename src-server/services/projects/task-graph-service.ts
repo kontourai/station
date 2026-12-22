@@ -469,8 +469,8 @@ export interface TaskDispatchAdapterDeps {
   /**
    * #5068: the Project's Task model and effort, read at each dispatch so a
    * change reaches the next dispatched Task only. A dispatch that names its
-   * own model or effort keeps it. Absent (or `undefined`, while the
-   * `project-coordination` preview is off): the Agent's own defaults.
+   * own model or effort keeps it. Absent (or `undefined`): the Agent's own
+   * defaults.
    */
   projectTaskDefaults?: (
     projectSlug: string,

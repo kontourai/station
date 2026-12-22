@@ -1621,7 +1621,7 @@ for (const width of [390, 1440]) {
       route.fulfill(
         json({
           success: true,
-          data: [{ id: 'project-sharing-setting', enabled: true }],
+          data: [],
         }),
       ),
     );

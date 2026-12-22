@@ -797,7 +797,7 @@ that imports the chat. The dock binds the imported id to that same peer, even
 if this browser also has a direct Device sign-in. The first turn goes through
 the tab's durable sender and the relay `chat` leaf.
 
-With **Parallel worktree changes** enabled on the source and **Paired Station
+With **Paired Station
 chats** on both Stations, choose **Review last turn’s patch**. Read the diff,
 check for private data and select **Include patch as context**. Review reads
 the captured baseline and settle snapshots for the latest completed turn.
@@ -1388,8 +1388,8 @@ sending holds it in the queue under the same key; an engine that refuses it as
 busy after Station began sending spends that key, and Continue for that
 interruption then only reports the refusal (type a message instead). Only a person's tap
 starts it; the outbox may replay an unanswered tap under the same key, as it
-does any send. Behind the separate `continue-unattended-after-restart`
-preview, Station itself may send that note for Task-dispatched or delegated
+does any send. While the separate default-off `continueUnattendedAfterRestart`
+setting is on, Station itself may send that note for Task-dispatched or delegated
 work after a restart (#4512), under the same key, so a tap after it joins the
 same turn. The note is Station's fixed text whoever sent it, so its row is
 never drawn as a message the person typed: it is a marker labelled
@@ -1549,7 +1549,7 @@ The shared work-status selector keeps a settled conversation with an armed
 check-back in **Working**, labelled **Waiting**. Running work, failures and
 requests for the person retain their existing priority; an unapproved proposal
 does not claim that the conversation will resume.
-With the `automation-steps` preview on, a proposed automation rule's card
+With the `githubAutomationTasks` setting on, a proposed automation rule's card
 also lists its steps, read-only, with what the agent wrote, Station's own
 sentence about the steps and the wait (`description.opensSteps`), and, in
 place of the usual authority line, that the rule answers in text

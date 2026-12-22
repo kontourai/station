@@ -660,8 +660,8 @@ captured request without relaunching it. Request/reconcile routes register the o
 restart or lease expiry requires fresh authorized recovery. Room checkpoint changes
 refresh the UI request handle.
 
-**Coordinator in #general (#5063, preview `project-room-coordinator`).** With the
-preview on, a request in a Project's default channel carries a `coordinator` frame
+**Coordinator in #general (#5063).** Where Station serves it, a request in a
+Project's default channel carries a `coordinator` frame
 (routing instructions and a report per coordinator Task) and its answer is routed
 by [ProjectRoomCoordinator](../../../src-server/services/projects/project-room-coordinator.ts)
 before publication: an answer in place, a card of proposed Tasks bound to the posted

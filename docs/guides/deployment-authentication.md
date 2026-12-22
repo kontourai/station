@@ -102,14 +102,11 @@ these opt-ins are absent.
 
 Without these variables, the Station operator can turn the same configuration
 on in **Settings → System → Project sharing with local accounts**
-([#4305](https://github.com/kontourai/station/issues/4305)). The control is a
-Feature Preview. When accounts are off, select **Show setup** under
-**Accounts and sign-in**. This enables **Project sharing setting**
-(`project-sharing-setting`), also available in **Settings → Advanced →
-Feature previews**. Select a sign-in address and choose **Review change**,
-then **Open review** to confirm the restart separately. While the preview is off
-the route refuses with `feature_preview_disabled`, but a saved choice stays in
-force, so turning the preview off never signs invited people out.
+([#4305](https://github.com/kontourai/station/issues/4305)). Select a sign-in
+address and choose **Review change**, then **Open review** to confirm the
+restart separately. An older Station keeps this control behind its **Project
+sharing setting** preview and refuses the route with `feature_preview_disabled`
+while that preview is off; a saved choice stays in force either way.
 
 - **Who and confirmation.** The operator can request a change with an operator
   credential or a home-possession Device. A paired Device with `access:manage`
@@ -814,9 +811,8 @@ Choose the link based on who will open the Task.
 The member link uses the configured sign-in origin. It is available when
 Station can verify that origin for the published Project. If clipboard
 access fails, select and copy the address in the dialog. If you see **This computer only**,
-choose **Feature previews** and turn on **Project sharing setting**.
-When that preview is already on, choose **Sign-in address** to open
-**Settings → System**. The deployment may control this value.
+choose **Sign-in address** to open **Settings → System**. The deployment may
+control this value.
 Verify that the teammate can reach
 the chosen address before sending a fresh link.
 
@@ -830,9 +826,8 @@ that version is unavailable, Station leaves the answer closed.
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
-When **Project sharing setting** is off, choose **Feature previews** to enable
-it. Once enabled, **Sharing setup** opens **Settings → System** to configure
-account sign-in. Opening either shortcut leaves settings unchanged.
+**Sharing setup** opens **Settings → System** to configure account sign-in.
+Opening it leaves settings unchanged.
 
 The invitation form shows the configured sign-in address. Loopback addresses
 are marked as usable only on the same computer; choose an address the recipient

@@ -36,7 +36,6 @@ import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   boundCarriedMessages,
@@ -95,7 +94,6 @@ export function createPeerChatRoutes(deps: {
   previewGeneration?: () => number;
   /** Continuing a conversation on a paired Station; absent, the route is not served. */
   handoff?: {
-    patchPreview?: FeaturePreviewSelector;
     readPatch?: (
       c: Context,
       turn: { threadId: string; turnId: string },
@@ -181,20 +179,6 @@ export function createPeerChatRoutes(deps: {
     if (!parsed.success)
       return c.json({ success: false, error: 'Invalid handoff request' }, 400);
     const body = parsed.data;
-    if (
-      ('reviewKey' in body || body.checkpointDigest) &&
-      handoff.patchPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) !== true
-    )
-      return c.json(
-        new FeaturePreviewDisabledError(
-          'parallel-worktree',
-          'Parallel worktree changes',
-        ).refusal,
-        404,
-      );
     const id = c.req.param('environmentId')!;
     const peer = deps.peers.get(id);
     if (!peer)
