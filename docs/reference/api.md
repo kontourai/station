@@ -10623,7 +10623,7 @@ may be an agent's is refused with 403 `remote-task-not-granted`.
 
 | Status and `code` | When |
 | --- | --- |
-| 404 `feature_preview_disabled` | The `remote-task-engines` preview is off. The answer also carries `previewId` and `settingsPath`. |
+| 404 `feature_preview_disabled` | A Station from before 2026-12-21 whose `remote-task-engines` preview is off. The answer also carries `previewId` and `settingsPath`. |
 | 403 `remote-task-policy-refused` | The managed policy does not name the vendor. |
 | 403 `remote-task-acknowledgement-required` | No current acknowledgement for the connection's vendor. |
 | 409 `remote-task-credential-missing` | No token is set. |

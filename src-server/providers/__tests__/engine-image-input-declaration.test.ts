@@ -91,7 +91,6 @@ const INTERACTIVE_DISPATCH_ADAPTERS: {
       // No vendor is reached: these tests read declarations only.
       service: {
         readyConnections: () => [],
-        previewEnabled: () => false,
       } as never,
       resolveRepository: async () => undefined,
     }).metadata.capabilities,

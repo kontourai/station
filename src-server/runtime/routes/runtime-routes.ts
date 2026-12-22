@@ -10745,20 +10745,14 @@ export function configureRuntimeRoutes(
       service: engineSignInService,
     }),
   );
-  // docs/decisions/remote-task-engines.md: cloud coding agents. Bound here
-  // unconditionally so the preview is offered; every route, the tracker's
-  // polls and the service's vendor calls read the selector at each use.
+  // docs/decisions/remote-task-engines.md: cloud coding agents. Every
+  // connection needs its own acknowledgement and token before anything is
+  // sent, and the managed policy can turn a vendor off.
   const remoteTaskService = new RemoteTaskEngineService({
     homeDir: context.configLoader.getProjectHomeDir(),
     credentials: new RemoteTaskCredentials(
       () => engineHostAuth()?.vault ?? null,
     ),
-    preview: context.featurePreviews.bind({
-      id: 'remote-task-engines',
-      label: 'Remote task engines',
-      description:
-        "Send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines. Prompts and repository code leave this computer, and each task spends your vendor account's credits.",
-    }),
     managedPolicy: () => context.managedPolicy ?? null,
     fetch: (input, init) => fetch(input, init),
     logger: context.logger,
@@ -10768,9 +10762,9 @@ export function configureRuntimeRoutes(
     logger: context.logger,
   });
   // The remote task engine as a chat: one engine whose model picker lists
-  // the ready connections. Registered always (the preview gates every start
-  // and turn); its engine connection and Agent are adopted into the registry
-  // once a connection is ready, so nothing shows before the person set one up.
+  // the ready connections. Registered always; its engine connection and
+  // Agent are adopted into the registry once a connection is ready, so
+  // nothing shows before the person set one up.
   registerProviderAdapter(
     new RemoteTaskAdapter({
       service: remoteTaskService,
@@ -10790,14 +10784,6 @@ export function configureRuntimeRoutes(
       }),
     );
   adoptRemoteTaskEngine();
-  // Offer the Agent when the preview is enabled after startup.
-  let previewEnabled = remoteTaskService.previewEnabled();
-  const remoteTaskPreviewWatch = setInterval(() => {
-    const enabled = remoteTaskService.previewEnabled();
-    if (enabled && !previewEnabled) adoptRemoteTaskEngine();
-    previewEnabled = enabled;
-  }, 60_000);
-  remoteTaskPreviewWatch.unref?.();
   context.app.route(
     '/remote-task-engines',
     createRemoteTaskEngineRoutes({

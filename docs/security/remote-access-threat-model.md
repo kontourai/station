@@ -1708,7 +1708,7 @@ attempt. A managed machine's engine policy decides which installers may run.
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts
 and repository code leave the host, and confinement and approval do not apply
-there. The `/remote-task-engines` routes are behind a Feature Preview, the
+there. The `/remote-task-engines` routes are behind the
 managed policy's `limits.engines.remoteTasks` (off on a managed machine unless
 it names the vendor), and a per-connection acknowledgement that names the
 vendor. Reads are `orchestration:read` and changes `orchestration:operate`.
