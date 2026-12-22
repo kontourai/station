@@ -26,6 +26,9 @@ import {
 import { useUiMessages } from '../../i18n/UiMessages';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
+export const AUTOPILOT_DESCRIPTION =
+  'Automatically approves routine requests for a limited time. Workspace and policy limits still apply.';
+
 export function useAutopilotStatus(canRead: boolean) {
   const authority = useHostRequestAuthorityScope();
   const grants = useQuery(
@@ -74,6 +77,7 @@ function AutopilotControls({
   );
   const [confirmingUser, setConfirmingUser] = useState(false);
   const durationId = useId();
+  const warningId = useId();
   const client = useQueryClient();
   const endpoint = grantEndpoint(authority, 'autopilot');
   const list = grantListQuery<AutopilotGrant>('autopilot', authority);
@@ -131,10 +135,11 @@ function AutopilotControls({
   return (
     <PageSection
       headingAs="h5"
+      className="page-section--embedded"
+      bodyClassName="content-stack"
       title={
         <>
-          Autopilot{' '}
-          <InfoTip label="Autopilot">Grant full access for a set time.</InfoTip>
+          Autopilot <InfoTip label="Autopilot">{AUTOPILOT_DESCRIPTION}</InfoTip>
         </>
       }
     >
@@ -218,11 +223,15 @@ function AutopilotControls({
           </label>
           {confirmingUser ? (
             <>
-              <StatusChip tone="caution">
-                Auto-allows routine prompts across your chats; workspace sandbox
-                stays on
-              </StatusChip>
-              <Button type="submit" disabled={mutate.isPending}>
+              <p id={warningId}>
+                Autopilot approves routine requests across your chats. Workspace
+                and policy limits still apply.
+              </p>
+              <Button
+                type="submit"
+                aria-describedby={warningId}
+                disabled={mutate.isPending}
+              >
                 Confirm autopilot for all chats
               </Button>
               <Button
