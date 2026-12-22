@@ -14,6 +14,8 @@ const graphRefetchMock = vi.fn(async () => undefined);
 const neo4jRefetchMock = vi.fn(async () => undefined);
 const recordRefetchMock = vi.fn(async () => undefined);
 
+let registration: string;
+
 const PERSONAL_ROOT = {
   id: 'root:personal',
   scope: { kind: 'personal' },
@@ -32,7 +34,8 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useKnowledgeRootsQuery: () => ({
       isLoading: false,
       isError: false,
-      data: [PERSONAL_ROOT],
+      isFetchedAfterMount: true,
+      data: [{ ...PERSONAL_ROOT, registrationId: registration }],
     }),
     useKnowledgeGraphQuery: (...args: unknown[]) => ({
       ...useKnowledgeGraphQueryMock(...args),
@@ -55,11 +58,11 @@ function renderGraphPane() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <GraphPane />
-    </QueryClientProvider>,
-  );
+  return render(<GraphPane />, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 }
 
 function selectPersonalRoot() {
@@ -75,6 +78,7 @@ async function switchToNeo4j() {
 
 describe('GraphPane', () => {
   beforeEach(() => {
+    registration = '89d1fd43-d28c-4a46-bb7a-39232210b91e';
     graphRefetchMock.mockClear();
     neo4jRefetchMock.mockClear();
     recordRefetchMock.mockClear();
@@ -201,7 +205,7 @@ describe('GraphPane', () => {
       },
     });
 
-    renderGraphPane();
+    const view = renderGraphPane();
     selectPersonalRoot();
 
     expect(await screen.findByTestId('mn-graph-node-rec_raw_1')).toBeTruthy();
@@ -225,6 +229,14 @@ describe('GraphPane', () => {
       'No expiry declared',
     );
     expect(screen.getByTestId('mn-graph-detail-link-rec_raw_1')).toBeTruthy();
+    registration = 'ea96f763-34c7-4484-87fa-25fe7b6fc288';
+    view.rerender(<GraphPane />);
+    expect(screen.getByLabelText('Knowledge root')).toHaveProperty('value', '');
+    expect(screen.queryByTestId('mn-graph-detail-body')).toBeNull();
+    expect(screen.queryByTestId('mn-graph-node-rec_raw_1')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain(
+      'Choose a store again',
+    );
   });
 
   test('clicking a linked node in the detail panel re-selects it', async () => {
