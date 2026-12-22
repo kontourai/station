@@ -309,6 +309,26 @@ describe.each(ROUTES)('$name', (route) => {
   });
 });
 
+test('a device without coding:exec can bind an SSH launch to the saved entry it reviewed', async () => {
+  const f = await fixture();
+  const res = await f.send(
+    f.pair('delegation'),
+    '/api/orchestration/delegations',
+    {
+      prompt: 'do the thing',
+      target: {
+        agent: 'builder',
+        environment: { kind: 'saved', id: 'environment-studio' },
+      },
+      expectedSshProfileId: 'reviewed-entry',
+    },
+  );
+  expect(res.status).toBeLessThan(300);
+  expect(f.recorders.delegateTask).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ expectedSshProfileId: 'reviewed-entry' }),
+  );
+});
+
 describe('refusesWorkingDirectoryChoice fails closed', () => {
   const requestFor = (
     principal:

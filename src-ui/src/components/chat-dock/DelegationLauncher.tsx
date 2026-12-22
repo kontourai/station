@@ -211,6 +211,12 @@ export function DelegationLauncher({
       ? project.defaultEnvironment.id
       : 'current';
   const mutation = useDelegateOrchestrationTaskMutation(apiBase);
+  // The saved connection changed after the recheck, so the server started
+  // nothing. The recovery is the one the recheck itself offers.
+  const destinationRefused =
+    mutation.error instanceof Error &&
+    'code' in mutation.error &&
+    mutation.error.code === 'receiver_execution_authority_changed';
 
   // Null follows the Project default; an explicit choice survives inventory
   // refreshes. Missing inventory must never substitute the current machine.
@@ -603,6 +609,11 @@ export function DelegationLauncher({
           ...(selectedPeer
             ? { expectedPeerUpdatedAt: selectedPeer.updatedAt }
             : {}),
+          // The entry the recheck above confirmed. It can still be replaced
+          // before the server resolves it.
+          ...(selectedEnvironment
+            ? { expectedSshProfileId: selectedEnvironment.profile.id }
+            : {}),
           target: {
             environment:
               capturedEnvironmentId === 'current'
@@ -785,13 +796,14 @@ export function DelegationLauncher({
                 onChoose={(input) => {
                   reviewConnection();
                   choosePlacement(input);
+                  if (destinationRefused) mutation.reset();
                   setEnvironmentId(input.destinations[0]!.environmentId);
                   setChosenResourceId(input.resourceId);
                   setAuthorityStale(false);
                 }}
               />
             )}
-          {(pinInvalid || comparisonFailed) && (
+          {(pinInvalid || comparisonFailed || destinationRefused) && (
             <ErrorState
               variant="compact"
               title="This destination could not be confirmed."
@@ -993,6 +1005,7 @@ export function DelegationLauncher({
                     onChange={(event) => {
                       choosePlacement();
                       reviewConnection();
+                      if (destinationRefused) mutation.reset();
                       setEnvironmentId(event.target.value);
                       setTarget('');
                       setModel('');
@@ -1092,7 +1105,7 @@ export function DelegationLauncher({
             </div>
           )}
 
-          {mutation.error && (
+          {mutation.error && !destinationRefused && (
             <p className="delegation-launcher__error" role="alert">
               {describeStationFailure(mutation.error).body}
             </p>

@@ -511,6 +511,7 @@ describe('DelegationLauncher', () => {
       expect(mutateAsync).toHaveBeenCalledWith({
         input: {
           prompt: 'Fix the mobile task controls',
+          expectedSshProfileId: 'media',
           target: {
             environment: { kind: 'saved', id: 'env-media' },
             agent: 'codex',
@@ -1109,6 +1110,71 @@ describe('DelegationLauncher', () => {
       'Review the intended checkout',
     );
   });
+
+  test.each(['SSH entry', 'paired peer'])(
+    'a %s replaced after the last check keeps the draft and offers the same recovery',
+    async (kind) => {
+      if (kind === 'paired peer')
+        peerCredentials = [
+          {
+            environmentId: 'env-peer-b',
+            apiBase: 'https://box-b.example.test',
+            scope: 'orchestration:operate',
+            label: 'box-b',
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ];
+      const onDelegated = vi.fn();
+      const launcher = () => (
+        <DelegationLauncher
+          isOpen
+          apiBase={INVOCATION_API_BASE}
+          initialEnvironmentId={
+            kind === 'paired peer' ? 'env-peer-b' : 'env-media'
+          }
+          initialPrompt="Review the intended checkout"
+          onClose={vi.fn()}
+          onDelegated={onDelegated}
+        />
+      );
+      const refusal = Object.assign(
+        new Error(
+          'The task connection changed. Review the destination and try again.',
+        ),
+        { status: 403, code: 'receiver_execution_authority_changed' },
+      );
+      mutateAsync.mockRejectedValueOnce(refusal);
+      const { rerender } = render(launcher());
+      fireEvent.change(screen.getByLabelText('Task'), {
+        target: { value: 'Edited after opening' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Delegate' }));
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledOnce());
+      mutationError = refusal;
+      rerender(launcher());
+
+      expect(
+        screen.getByText('This destination could not be confirmed.'),
+      ).toBeTruthy();
+      expect(screen.getByText(/Your draft is saved here/)).toBeTruthy();
+      expect(screen.queryByText(/accept this message/)).toBeNull();
+      expect(screen.getByLabelText('Task')).toHaveProperty(
+        'value',
+        'Edited after opening',
+      );
+      expect(mutateAsync).toHaveBeenCalledOnce();
+      expect(onDelegated).not.toHaveBeenCalled();
+
+      // The refusal was about that destination, so another one clears it.
+      reset.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'Change routing' }));
+      fireEvent.change(screen.getByLabelText('Station'), {
+        target: { value: 'current' },
+      });
+      expect(reset).toHaveBeenCalledOnce();
+    },
+  );
 
   test('an edited task cannot follow a replaced saved peer, even after changing the model', () => {
     const peer = {

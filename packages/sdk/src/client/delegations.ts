@@ -179,6 +179,11 @@ export interface DelegatedTaskEnvironment {
 export interface DelegateTaskInput {
   /** Sender-only precondition on the selected saved peer. Never forwarded to the receiver. */
   expectedPeerUpdatedAt?: number;
+  /**
+   * Sender-only precondition on the selected saved SSH entry: its
+   * `SshEnvironmentProfile.id`. Never forwarded to the receiver.
+   */
+  expectedSshProfileId?: string;
   /** Retry key for one create; omission uses attemptId or a fresh key. */
   clientTurnId?: string;
   /**
@@ -213,6 +218,9 @@ function delegationRequestProjection(
     ...(input.expectedPeerUpdatedAt === undefined
       ? {}
       : { expectedPeerUpdatedAt: input.expectedPeerUpdatedAt }),
+    ...(input.expectedSshProfileId === undefined
+      ? {}
+      : { expectedSshProfileId: input.expectedSshProfileId }),
     clientTurnId: input.clientTurnId,
     ...(input.attachmentRefs ? { attachmentRefs: input.attachmentRefs } : {}),
     target: input.target,

@@ -8162,7 +8162,10 @@ Treat a missing route as unavailable. See [the fleet API](api.md#station-fleet-p
 The [delegation client](../../packages/sdk/src/client/delegations.ts) accepts
 `expectedPeerUpdatedAt` on a saved peer dispatch. Pass the revision the
 person selected. The sender checks it after resolution. Older senders may
-ignore this optional field. For a peer task, use the optional
+ignore this optional field. For a saved SSH computer, pass the reviewed
+`SshEnvironmentProfile.id` as `expectedSshProfileId`. The sender refuses the
+launch if another entry has replaced it. A sender that predates this field
+ignores it and uses whichever entry is saved. For a peer task, use the optional
 `DelegatedTaskHandle.activityThreadId` to open the sender’s Activity record.
 Keep the receiver’s Session ID separate. To read output, pass the task ID
 and saved environment ID to `observeDelegatedTaskEvents` on the sender.

@@ -2973,6 +2973,10 @@ The private store keeps the highest issued update timestamp across removals,
 so replacing a destination within the same clock tick or after a clock
 correction invalidates a previous selection. It retains no deleted peer
 identifier or credential for this check.
+An SSH launch can name the saved entry its caller reviewed. The forwarder
+compares that ID as it picks the entry it will connect, so a replacement
+cannot receive the Task in another folder. The ID is a precondition. It
+grants no access and does not choose a folder.
 Removing the sender's credential cannot recall requests already sent.
 Only the receiver can revoke the underlying grant. Its device list reports
 the caller's eligibility for this operation without authorizing the write.

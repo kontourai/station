@@ -1026,6 +1026,7 @@ function validateFiles<T>(schema: z.ZodSchema<T>) {
 
 export const delegateTaskSchema = z.object({
   expectedPeerUpdatedAt: z.number().int().safe().nonnegative().optional(),
+  expectedSshProfileId: z.string().min(1).max(64).optional(),
   appearanceProposal: z.boolean().optional(),
   clientTurnId: z.string().min(1).max(200),
   attachmentRefs: stagedAttachmentReferencesSchema,
@@ -1660,6 +1661,7 @@ const sessionEventWindowQuerySchema = z.object({
 
 interface DelegateTaskRequest {
   expectedPeerUpdatedAt?: number;
+  expectedSshProfileId?: string;
   sessionGroupAdmission?: CliSessionGroupDispatchAdmission;
   createRequestCallerSessionId?: string;
   taskRoomAttachments?: ChatAttachmentInput[];

@@ -672,7 +672,9 @@ the Computers page. Multiple SSH entries for the same Station make the
 destination ambiguous. The picker omits that Station until only one entry
 remains. The [Task launcher](../../src-ui/src/components/chat-dock/useFleetPlacement.ts)
 checks the profile, Station identity, host and verified folder again at
-send time. A changed destination blocks submission and preserves the draft.
+send time. It sends that entry's ID, and the server refuses the launch if
+another entry has replaced it since. Either way a changed destination starts
+nothing, preserves the draft and shows the same notice as a changed peer.
 
 The server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe

@@ -107,7 +107,11 @@ export interface RemoteStationForwarder {
   resolve(
     environmentId: string,
     requestedProjectPath?: string,
-    options?: { peerOnly: boolean },
+    options?: {
+      peerOnly?: boolean;
+      /** Only this saved SSH entry will do. Never another entry or a peer. */
+      sshProfileId?: string;
+    },
   ): Promise<RemoteStationTarget>;
 }
 
@@ -115,6 +119,14 @@ export class RemoteStationPeerRequiredError extends Error {
   constructor() {
     super('The selected Station must be a saved peer.');
     this.name = 'RemoteStationPeerRequiredError';
+  }
+}
+
+/** The saved SSH entry the caller reviewed no longer names this Station. */
+export class RemoteStationSshEntryChangedError extends Error {
+  constructor() {
+    super('The selected SSH entry was replaced or removed.');
+    this.name = 'RemoteStationSshEntryChangedError';
   }
 }
 
@@ -630,8 +642,17 @@ export function createRemoteStationForwarder(
         if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
         // A Station id identifies the remote home, not an SSH folder.
         if (other) throw new Error(AMBIGUOUS_SSH_DESTINATION);
+        // An entry's id is minted once, and a verified entry never changes
+        // its host, Station or folder. `connectSsh` uses this same entry.
+        if (
+          options?.sshProfileId !== undefined &&
+          saved.profile.id !== options.sshProfileId
+        )
+          throw new RemoteStationSshEntryChangedError();
         return connectSsh(saved, environmentId, requestedProjectPath);
       }
+      if (options?.sshProfileId !== undefined)
+        throw new RemoteStationSshEntryChangedError();
       const peer = readPeer(environmentId);
       if (!peer) {
         if (options?.peerOnly) throw new RemoteStationPeerRequiredError();

@@ -237,8 +237,9 @@ on each extra entry. This leaves the remote files alone. If Station refuses
 removal, the confirmation says so. You can cancel and check your access
 or retry there after a connection failure. The
 [Task launcher](../../src-ui/src/components/chat-dock/DelegationLauncher.tsx)
-checks the saved entry again before sending. If it has disappeared or
-changed, your draft stays open so you can review the destination.
+checks the saved entry again before sending, and Station checks it once more
+as the Task starts. If it has disappeared or been replaced, nothing starts and
+your draft stays open so you can review the destination.
 
 **Save an encrypted broker route** — in a native shell, **Add computer** can
 save a Station address, broker address, and exact Station enrollment. A separate

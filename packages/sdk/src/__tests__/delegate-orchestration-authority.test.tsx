@@ -128,6 +128,31 @@ describe('delegateOrchestrationTask per-invocation authority (#480 review)', () 
     });
   });
 
+  test('passes the reviewed saved SSH entry to the sender, and nothing when unset', async () => {
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockImplementation(async () => delegationSuccess());
+    vi.stubGlobal('fetch', fetchMock);
+    const input = {
+      apiBase: HOME_A,
+      prompt: 'Run over SSH',
+      target: {
+        environment: { kind: 'saved' as const, id: environmentId('studio') },
+        agent: agentId('codex'),
+      },
+    };
+    await delegateOrchestrationTask({
+      ...input,
+      expectedSshProfileId: 'entry',
+    });
+    await delegateOrchestrationTask(input);
+    const [bound, unbound] = fetchMock.mock.calls.map(([, init]) =>
+      JSON.parse(String(init?.body)),
+    );
+    expect(bound).toMatchObject({ expectedSshProfileId: 'entry' });
+    expect(unbound).not.toHaveProperty('expectedSshProfileId');
+  });
+
   test('a same-origin credential rotation across resolution sends no wrong-authority POST', async () => {
     let resolveCredential!: (record: ClientCredential | undefined) => void;
     const credentialGate = new Promise<ClientCredential | undefined>(

@@ -5622,6 +5622,17 @@ saved peer. The [dispatcher](../../src-server/tools/station-control-delegation.t
 rejects a changed version or a switch to SSH or local execution before
 forwarding. This precondition stays on the sending Station.
 
+`expectedSshProfileId` does the same for a saved SSH computer. Send the
+`profile.id` of the entry the person reviewed. The
+[forwarder](../../src-server/services/remote-stations/remote-station-forwarder.ts)
+compares it as it picks the entry to connect. A replaced or removed entry, a
+direct peer or this Station returns 403 with
+`receiver_execution_authority_changed`, and nothing starts. An entry's ID never
+moves to another host, Station or verified folder, and reconnecting keeps it.
+The field grants no access and names no folder, so it needs no `coding:exec`.
+Without it, Station uses the entry saved at that moment. A Station that
+predates the field ignores it and does the same.
+
 For a peer dispatch the sender can also return `activityThreadId` on the
 task handle. It identifies the Activity record created on the sender.
 The receiver’s `sessionId` and `currentSessionId` identify work on the

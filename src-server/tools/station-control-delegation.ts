@@ -234,6 +234,7 @@ import {
   peerGrantBinding,
   type RemoteStationForwarder,
   RemoteStationPeerRequiredError,
+  RemoteStationSshEntryChangedError,
   RemoteStationTimeoutError,
 } from '../services/remote-stations/remote-station-forwarder.js';
 import {
@@ -478,6 +479,7 @@ interface DelegationEnvironmentSelection {
 
 export interface DelegateTaskInput {
   expectedPeerUpdatedAt?: number;
+  expectedSshProfileId?: string;
   /** Reserved by the server's group owner for exactly one initial dispatch. */
   sessionGroupAdmission?: import('../services/orchestration/cli-session-group.js').CliSessionGroupDispatchAdmission;
   appearanceProposal?: boolean;
@@ -2849,6 +2851,7 @@ async function resolveTarget(
     'environmentId' | 'projectPath'
   > & {
     peerOnly?: boolean;
+    sshProfileId?: string;
   },
   remote?: RemoteStationForwarder,
   orchestrationService?: OrchestrationService,
@@ -2875,11 +2878,14 @@ async function resolveTarget(
     }
     return { ...here, relayEnvironmentId: input.environmentId };
   }
-  const target = input.peerOnly
-    ? await remote.resolve(input.environmentId, input.projectPath, {
-        peerOnly: true,
-      })
-    : await remote.resolve(input.environmentId, input.projectPath);
+  const { peerOnly, sshProfileId } = input;
+  const target =
+    peerOnly || sshProfileId !== undefined
+      ? await remote.resolve(input.environmentId, input.projectPath, {
+          ...(peerOnly ? { peerOnly } : {}),
+          ...(sshProfileId === undefined ? {} : { sshProfileId }),
+        })
+      : await remote.resolve(input.environmentId, input.projectPath);
   if (!isRemoteStationTarget(target))
     throw new Error('A remote Station target must come from its forwarder');
   return {
@@ -6213,6 +6219,9 @@ function bindDelegationGrantCurrent(
   return () => read?.()?.id === id;
 }
 
+const TASK_CONNECTION_CHANGED =
+  'The task connection changed. Review the destination and try again.';
+
 export async function delegateTask(
   input: DelegateTaskInput,
   orchestrationService?: OrchestrationService,
@@ -6339,6 +6348,9 @@ export async function delegateTask(
           ? input.target.environment.id
           : undefined,
       ...(peerOnly ? { peerOnly } : {}),
+      ...(input.expectedSshProfileId === undefined
+        ? {}
+        : { sshProfileId: input.expectedSshProfileId }),
     },
     remote,
     orchestrationService,
@@ -6353,16 +6365,24 @@ export async function delegateTask(
         'receiver_execution_authority_changed',
         RECEIVER_EXECUTION_REFUSAL_COPY.receiver_execution_authority_changed,
       );
+    if (error instanceof RemoteStationSshEntryChangedError)
+      throw new ReceiverExecutionRefusal(
+        'receiver_execution_authority_changed',
+        TASK_CONNECTION_CHANGED,
+      );
     throw error;
   });
   if (
-    input.expectedPeerUpdatedAt !== undefined &&
-    (selectedTarget.kind !== 'peer' ||
-      selectedTarget.peerUpdatedAt !== input.expectedPeerUpdatedAt)
+    (input.expectedPeerUpdatedAt !== undefined &&
+      (selectedTarget.kind !== 'peer' ||
+        selectedTarget.peerUpdatedAt !== input.expectedPeerUpdatedAt)) ||
+    // The forwarder checked the entry itself; this covers a target that never
+    // reached it, because it names this Station.
+    (input.expectedSshProfileId !== undefined && selectedTarget.kind !== 'ssh')
   ) {
     throw new ReceiverExecutionRefusal(
       'receiver_execution_authority_changed',
-      'The task connection changed. Review the destination and try again.',
+      TASK_CONNECTION_CHANGED,
     );
   }
   if (
