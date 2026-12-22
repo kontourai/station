@@ -332,6 +332,54 @@ describe('feature preview routes', () => {
       expect(offered).not.toContain(id);
   });
 
+  test('older clients still find previews retired on 2026-12-21 on, and cannot change them', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const retired = [
+      'navigation-history',
+      'send-and-start-another',
+      'prompt-links',
+      'native-attention-badge',
+      'linux-tray-actions',
+      'native-project-browser',
+      'inline-browser-activity',
+      'station-voice',
+    ];
+    const read = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: {
+          id: string;
+          enabled: boolean;
+          graduated?: boolean;
+          transitional?: boolean;
+        }[];
+      };
+      return data.filter((entry) => retired.includes(entry.id));
+    };
+    const entries = await read();
+    expect(entries.map((entry) => entry.id).sort()).toEqual(
+      [...retired].sort(),
+    );
+    for (const entry of entries) {
+      // `transitional` entries are dropped by clients from before these
+      // previews retired, so these must read as graduated instead.
+      expect(entry).toMatchObject({ enabled: true, graduated: true });
+      expect(entry.transitional).toBeUndefined();
+    }
+    for (const id of retired) {
+      const toggled = await app.request(`/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(toggled.status).toBe(404);
+      expect(await toggled.json()).toMatchObject({ persisted: false });
+    }
+    expect((await read()).every((entry) => entry.enabled)).toBe(true);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);

@@ -11,6 +11,7 @@ import {
   featurePreviewStatePath,
 } from '../../../services/feature-previews/feature-preview-registry.js';
 import { liftPinnedLocalHostChoice } from '../../../services/feature-previews/retired-preview-choices.js';
+import { liftStationDefaultToolsChoice } from '../../../services/feature-previews/retired-preview-choices.js';
 import {
   engineSessionTmpDir,
   installSessionTmpDirPolicy,
@@ -283,7 +284,11 @@ describe('Chat images from the host after graduation', () => {
     );
     expect(existsSync(join(home, 'config', 'app.json'))).toBe(false);
     // The catalog route reports the unreadable store; the entry reads off.
-    expect(start.registry.graduated()).toEqual([
+    expect(
+      start.registry
+        .graduated()
+        .filter((entry) => entry.id === 'chat-host-images'),
+    ).toEqual([
       expect.objectContaining({ id: 'chat-host-images', enabled: false }),
     ]);
   });
@@ -384,5 +389,97 @@ describe('Private connection for the Station app as a setting', () => {
       (await configLoader.loadAppConfig()).pinnedLocalHost,
     ).toBeUndefined();
     expect(listener.switchedOn()).toBe(false);
+  });
+});
+
+/**
+ * Station tools in chats became the default-off `stationDefaultTools`
+ * setting. These run the runtime's own composition and the startup lift over
+ * a real registry and app config store in one Station home.
+ */
+describe('Station tools in chats after it became a setting', () => {
+  async function start(home: string) {
+    const registry = new FeaturePreviewRegistry(home, logger);
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    const runtime = runtimeFor(registry);
+    runtime.configLoader = configLoader;
+    runtime.composeStationDefaultToolsSetting();
+    await liftStationDefaultToolsChoice(home, configLoader);
+    const enabled = runtime.stationDefaultToolsEnabled as () => boolean;
+    const catalogEntry = async () => {
+      const response = await createFeaturePreviewRoutes(
+        registry,
+        logger,
+      ).request('/');
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { id: string; enabled: boolean; graduated?: boolean }[];
+      };
+      return data.filter((entry) => entry.id === 'station-default-tools');
+    };
+    return { registry, configLoader, enabled, catalogEntry };
+  }
+
+  test('a new home starts with it off and lists it for Settings as graduated', async () => {
+    const home = makeTempDir('station-default-tools-new-');
+    const first = await start(home);
+    expect(first.enabled()).toBe(false);
+    expect(await first.catalogEntry()).toEqual([
+      expect.objectContaining({ enabled: false, graduated: true }),
+    ]);
+    expect(
+      (await first.configLoader.loadAppConfig()).stationDefaultTools,
+    ).toBeUndefined();
+  });
+
+  test('a saved on preview choice turns the setting on, and turning it off stops new chats from getting the tools', async () => {
+    const home = makeTempDir('station-default-tools-saved-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'station-default-tools',
+      label: 'Station tools in chats',
+      description: 'The binding a Station before the retirement offered.',
+    });
+    await older.setEnabled('station-default-tools', true);
+    const upgraded = await start(home);
+    expect(upgraded.enabled()).toBe(true);
+    expect(
+      (await upgraded.configLoader.loadAppConfig()).stationDefaultTools,
+    ).toBe(true);
+    expect(await upgraded.catalogEntry()).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    await upgraded.configLoader.updateAppConfig({ stationDefaultTools: false });
+    // Read at each start: the next chat gets none, with no restart.
+    expect(upgraded.enabled()).toBe(false);
+    expect(await upgraded.catalogEntry()).toEqual([
+      expect.objectContaining({ enabled: false }),
+    ]);
+    // The old switch is gone: a preview write is refused, nothing changes.
+    const toggled = await createFeaturePreviewRoutes(
+      upgraded.registry,
+      logger,
+    ).request('/station-default-tools', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: true }),
+    });
+    expect(toggled.status).toBe(404);
+    expect(upgraded.enabled()).toBe(false);
+    // A later start does not lift the old choice again.
+    const restarted = await start(home);
+    expect(restarted.enabled()).toBe(false);
+  });
+
+  test('a saved off preview choice leaves it off', async () => {
+    const home = makeTempDir('station-default-tools-off-');
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'station-default-tools',
+      label: 'Station tools in chats',
+      description: 'The binding a Station before the retirement offered.',
+    });
+    await older.setEnabled('station-default-tools', false);
+    expect((await start(home)).enabled()).toBe(false);
   });
 });

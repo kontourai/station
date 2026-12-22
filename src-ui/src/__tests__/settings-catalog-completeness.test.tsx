@@ -195,6 +195,8 @@ vi.mock('@kontourai/station-sdk', async () => {
   );
   return {
     authenticatedFetch: vi.fn(),
+    // Voice playback preferences read the speech provider through it.
+    noopSubscribe: () => () => {},
     // #4519: Pairing reads the managed policy; this host has none.
     useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
     useApiQuery: () => ({ data: undefined, isFetching: false, isError: false }),
@@ -487,6 +489,14 @@ vi.mock('@kontourai/station-sdk', async () => {
         {
           id: 'chat-server-log-approval',
           label: 'Log requests in chat',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
+        // ...and Station tools in chats, which shows its setting there too.
+        {
+          id: 'station-default-tools',
+          label: 'Station tools in chats',
           description: '',
           enabled: false,
           graduated: true,

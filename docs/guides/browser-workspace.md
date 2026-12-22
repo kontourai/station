@@ -65,9 +65,8 @@ for the full rules.
 
 ## Open a site on this device
 
-With **Native Project browser** enabled in **Settings → Advanced → Feature
-Previews**, open **More browser actions → Open site separately** in your
-own live session. Confirm the HTTPS site. The separate window starts at the
+Open **More browser actions → Open site separately** in your own live
+session. Confirm the HTTPS site. The separate window starts at the
 site's home page. It leaves the shared page, sign-in and Agent controls alone.
 Other viewers cannot see what you do in this window.
 
@@ -92,9 +91,8 @@ move it back. Use the size buttons or drag the marked corner to resize just
 the floating window. **Match my viewport** uses this device's browser window
 size and changes the page layout for everyone watching the session.
 
-Enable **Inline browser activity** in **Settings → Advanced → Feature
-previews** to try a browser view beside its tool calls. It is off by default.
-The card uses the existing browser session, profile and control checks. It
+In a conversation, the browser appears beside its tool calls. The card uses
+the existing browser session, profile and control checks. It
 does not open a second browser or grant an agent more access.
 
 Browser actions for the same session share one card throughout the agent's
@@ -134,8 +132,8 @@ for the shared owners and promotion evidence.
 
 ## Capture and inspect a page
 
-With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask →
-Share live view** to talk while using the page.
+Choose [**Ask → Share live view**](visual-assistance.md) to talk while using
+the page.
 Use the microphone for dictation or the waveform for hands-free questions.
 Each question includes up to four recent pictures. Use **Pause** before
 entering private information. For a picture you can inspect before sending,
@@ -202,7 +200,7 @@ cover storage and limits.
 Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
-`browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
+`browser_record_to_task`. Both need FFmpeg.
 See [Task clips](walkthroughs.md#record-a-task-clip).
 
 ## Profiles and network reach

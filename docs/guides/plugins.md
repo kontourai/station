@@ -371,8 +371,7 @@ without that requirement, for example `{ "id": "app" }`, and make the
 component work with no project: it renders on the person's own Board, where
 the SDK supplies no project.
 
-With the **Plugin apps** Feature Preview on (`pane-apps`), **Apps › Library**
-shows **Add to my apps** beside each eligible pane under **What it adds**.
+**Apps › Library** shows **Add to my apps** beside each eligible pane under **What it adds**.
 Choosing it creates the person's own Board with one tab that renders the pane
 (`POST /api/me/layouts/from-plugin-pane`, gated on the `pluginPaneApps`
 capability). The Board takes the pane's name, icon and description, appears
@@ -402,8 +401,8 @@ manifest declares; it cannot see which SDK hooks your code calls.
 
 When an app already has a sidebar entry, Library offers **Open** with the
 saved name. With one Project, you can open its existing views or choose
-**Add another view**. If a screen needs the Plugin apps preview, choose
-**Feature previews**. If a contributed Agent needs a model, choose
+**Add another view**. On a Station from before Plugin apps graduated, a screen
+that needs that preview offers **Feature previews**. If a contributed Agent needs a model, choose
 **Connect a model**. Apps with visual skills and no screen can offer
 **Choose a skill** to open the chooser in New chat.
 
@@ -875,7 +874,7 @@ reorder or hide tabs in **Project settings → Views**.
 
 A plugin whose screen is a pane rather than a layout reaches you the same two
 ways. If the pane needs no project, choose **Add to my apps** beside it in
-**Apps › Library** (with the **Plugin apps** preview on) to put it in your
+**Apps › Library** to put it in your
 sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
 A pane that accepts a project is added to that project: open the project,
 expand **Open workspace** and choose **Add pane**.
@@ -897,7 +896,7 @@ one renders Station's explicit unavailable-component recovery state rather than
 silently substituting another layout. Reinstall the same registry item, refresh
 the project, and open the preserved layout again.
 
-With the **Plugin apps** preview on, the same question also names your apps
+The same question also names your apps
 that **Add to my apps** made from the plugin's panes. The ones you have not
 changed are removed from your sidebar once the plugin is. One you renamed or
 gave more tabs is yours: it stays, shows the unavailable state, and the

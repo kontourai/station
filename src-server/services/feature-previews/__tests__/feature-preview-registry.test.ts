@@ -82,45 +82,23 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'station-voice', enabled: false }),
       expect.objectContaining({ id: 'notification-inbox', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-      expect.objectContaining({ id: 'navigation-history', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
-      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
-      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
-      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'station-voice', enabled: false }),
       expect.objectContaining({ id: 'notification-inbox', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-      expect.objectContaining({ id: 'navigation-history', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
-      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
-      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
-      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
@@ -203,23 +181,12 @@ describe('FeaturePreviewRegistry', () => {
     expect(registry.list()).toEqual([
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
       expect.objectContaining({ id: 'task-capabilities', enabled: false }),
-      expect.objectContaining({ id: 'station-voice', enabled: false }),
       expect.objectContaining({ id: 'notification-inbox', enabled: false }),
       expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
       expect.objectContaining({ id: 'task-collaboration', enabled: false }),
-      expect.objectContaining({ id: 'navigation-history', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
-      expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
-      expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
-      expect.objectContaining({ id: 'native-project-browser', enabled: false }),
-      expect.objectContaining({
-        id: 'inline-browser-activity',
-        enabled: false,
-      }),
-      expect.objectContaining({ id: 'prompt-links', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

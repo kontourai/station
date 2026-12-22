@@ -466,6 +466,11 @@
       "default": false,
       "description": "Record database sizes once a day for the storage report's growth figures. Default off. Replaced the storage-report Feature Preview's daily sampler."
     },
+    "stationDefaultTools": {
+      "type": "boolean",
+      "default": false,
+      "description": "Give each new chat a person starts on a personal Station a small set of Station tools (find, read, fork and settle chats, and delegate work), acting with that person's access. Default off."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."

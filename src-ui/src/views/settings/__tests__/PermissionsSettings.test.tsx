@@ -15,6 +15,9 @@ const fixture = vi.hoisted(() => ({
   chatLogRequests: undefined as
     | undefined
     | { id: string; enabled: boolean; graduated?: boolean },
+  stationTools: undefined as
+    | undefined
+    | { id: string; enabled: boolean; graduated?: boolean },
   projectRefetch: vi.fn(),
   projectError: false,
   projectRead: vi.fn(),
@@ -72,6 +75,7 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
     data: [
       { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
       ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
+      ...(fixture.stationTools ? [fixture.stationTools] : []),
     ],
   }),
   usePairedDevicesQuery: () => ({ data: [] }),
@@ -142,6 +146,7 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 beforeEach(() => {
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
+  fixture.stationTools = undefined;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
@@ -376,6 +381,36 @@ test.each([
     ).toBeTruthy();
     expect(
       screen.queryByRole('switch', { name: 'Log requests in chat' }) !== null,
+    ).toBe(shown);
+  },
+);
+
+test.each([
+  {
+    host: 'a personal Station, which lists the graduated entry',
+    entry: { id: 'station-default-tools', enabled: false, graduated: true },
+    shown: true,
+  },
+  {
+    host: 'a hosted Station, which lists no entry',
+    entry: undefined,
+    shown: false,
+  },
+  {
+    host: 'a Station from before the setting, which offers the old preview',
+    entry: { id: 'station-default-tools', enabled: false },
+    shown: false,
+  },
+])(
+  'Station tools in chats is offered on $host: $shown',
+  async ({ entry, shown }) => {
+    fixture.stationTools = entry;
+    await setup();
+    expect(
+      screen.getByRole('switch', { name: 'Approval guardian' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('switch', { name: 'Station tools in chats' }) !== null,
     ).toBe(shown);
   },
 );

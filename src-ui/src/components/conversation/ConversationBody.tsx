@@ -2490,7 +2490,6 @@ function LiveConversationBody({
       )}
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
-          enabled={visibilityFlags.has('inline-browser-activity')}
           experienceEnabled
           apiBase={apiBase}
           requestScope={mentionRequestScope}
@@ -3965,7 +3964,6 @@ function LiveConversationBody({
             updateFromInput={chatInput.updateFromInput}
             closeAll={chatInput.closeAll}
             voiceCall={
-              visibilityFlags.has('station-voice') &&
               !connectionRecord?.readOnly &&
               !activeSession.replay &&
               activeSession.conversationId &&

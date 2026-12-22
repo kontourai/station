@@ -2737,8 +2737,7 @@ host answers the route 404. `useAddPluginPaneAppMutation()` posts
 `{ plugin, paneId }` to `/api/me/layouts/from-plugin-pane` and answers the
 caller's Board that renders that pane, the one it already made when the pane
 was added before. It invalidates `['me', 'layouts']`. The server refuses a pane
-that needs a project, a plugin the caller cannot see, and every call while the
-`pane-apps` Feature Preview is off. `isWorkspacePaneAppScreen` from the Pane
+that needs a project and a plugin the caller cannot see. `isWorkspacePaneAppScreen` from the Pane
 subpath says which panes qualify.
 
 ### `usePluginPaneAppRemovalCapability()`, `usePluginPaneAppBoardsQuery(plugin, config?)` and `useRemovePluginPaneAppsMutation(options?)`
@@ -2760,8 +2759,8 @@ are still unchanged, and invalidates `['me', 'layouts']`.
 `/api/me/layouts/from-plugin-layout` (client: `addPluginLayoutApp`) and
 answers the caller's Board made from that plugin layout, the one it already
 made when the layout was added before. It invalidates `['me', 'layouts']`. The
-server refuses a layout that needs a repository, a plugin the caller cannot
-see, and every call while the `pane-apps` Feature Preview is off.
+server refuses a layout that needs a repository and a plugin the caller cannot
+see.
 
 ### `useConversationsQuery(agentSlug: string | undefined, config?)`
 
@@ -5405,7 +5404,8 @@ pending recognition without delivering text. The host invokes cancellation when
 an owner closes or changes providers. The compatibility voice-session adapter
 projects `transcribing` and uses cancellation when ending a session, falling back
 to `stopListening` for older providers. Station’s built-in **Station (local)**
-registration follows the live `local-speech` preview and selected Station.
+registration follows the selected Station: it registers while that Station
+lists `local-speech` in its preview catalog, which only a personal host does.
 
 ### `TTSProvider` interface
 
@@ -8486,10 +8486,8 @@ Reads return bounded pages, a contract-validated manifest, or bounded JPEG bytes
 These calls retain normal Station authentication and Project authorization.
 
 The [runtime composition](../../src-server/runtime/bootstrap/local-media-runtime.ts)
-shares concrete acquisition/transcription instances. Calls require the default-off
-Walkthroughs Feature Preview; enable it in Settings → Advanced → Feature previews.
-Off responses throw `StationHttpError` with `code:'feature_preview_disabled'`,
-`previewId` and `settingsPath`, also preserved by the MCP tools. See the
+shares concrete acquisition/transcription instances on a personal Station; a
+hosted Station does not serve these calls. See the
 [Walkthrough guide](../guides/walkthroughs.md). Missing tools are typed terminal
 unavailability, never empty transcript success. The CLI and Station-control MCP
 use these same fetchers.

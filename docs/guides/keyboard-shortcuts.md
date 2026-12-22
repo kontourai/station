@@ -153,6 +153,14 @@ closes the notice, so its Undo is not offered for another Station.
 A key saved for the removed **Undo inbox dismissal** command no longer does
 anything; rebind **Undo last action** in Keyboard shortcuts instead.
 
+## Back and Forward
+
+On desktop, the toolbar's Back and Forward arrows move between pages you
+visited in Station. History belongs to the current tab and Station. Opening
+a new destination or a dialog after Back can clear Forward. Use **⌘[** and
+**⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. On a phone,
+use the browser's own Back and Forward.
+
 ## Dispatch and limits
 
 The registry orders matching shortcuts by priority, then registry order.

@@ -104,6 +104,65 @@ export function featurePreviewStateStore(
 }
 
 /**
+ * Built-in UI previews retired into ordinary behavior on 2026-12-21. A client
+ * released before then shows each feature only while the catalog lists it as
+ * on, so the catalog keeps a read-only entry that always reads on. Remove an
+ * entry once no supported client reads it.
+ */
+const GRADUATED_UI_PREVIEWS: readonly Omit<
+  GraduatedFeaturePreviewDefinition,
+  'enabled'
+>[] = [
+  {
+    id: 'navigation-history',
+    label: 'Back and Forward',
+    description:
+      'Now part of Station on desktop. This switch can no longer be changed.',
+  },
+  {
+    id: 'send-and-start-another',
+    label: 'Send and start another',
+    description:
+      'Now part of the chat dock. This switch can no longer be changed.',
+  },
+  {
+    id: 'prompt-links',
+    label: 'Prompt links',
+    description: 'Now part of Station. This switch can no longer be changed.',
+  },
+  {
+    id: 'native-attention-badge',
+    label: 'iPhone attention badge',
+    description:
+      'Now part of the iPhone app. This switch can no longer be changed.',
+  },
+  {
+    id: 'linux-tray-actions',
+    label: 'Linux tray actions',
+    description:
+      'Now part of the Linux desktop app. This switch can no longer be changed.',
+  },
+  {
+    id: 'native-project-browser',
+    label: 'Native Project browser',
+    description:
+      'Now part of the Browser pane. This switch can no longer be changed.',
+  },
+  {
+    id: 'inline-browser-activity',
+    label: 'Inline browser activity',
+    description:
+      'Now part of conversations. This switch can no longer be changed.',
+  },
+  {
+    id: 'station-voice',
+    label: 'Station Voice',
+    description:
+      'Now part of chats and Settings › Chat and voice. This switch can no longer be changed.',
+  },
+];
+
+/**
  * Owns persisted operator choices and the ephemeral set of live consumers.
  * The latter intentionally is not persisted: persistence may remember a
  * choice, but it can never make a removed consumer appear in the UI.
@@ -140,22 +199,10 @@ export class FeaturePreviewRegistry {
         'Start one request on up to four model and effort choices in a worktree Project.',
     });
     this.rememberConsumer({
-      id: 'send-and-start-another',
-      label: 'Send and start another',
-      description:
-        'Send from the chat dock and keep a fresh draft open with the same setup.',
-    });
-    this.rememberConsumer({
       id: 'task-capabilities',
       label: 'Task capabilities',
       description:
         'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
-    });
-    this.rememberConsumer({
-      id: 'station-voice',
-      label: 'Station Voice',
-      description:
-        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
     });
     this.rememberConsumer({
       id: 'notification-inbox',
@@ -175,12 +222,6 @@ export class FeaturePreviewRegistry {
       description:
         'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
     });
-    this.rememberConsumer({
-      id: 'navigation-history',
-      label: 'Back and Forward',
-      description:
-        'Move between recently visited pages from the desktop toolbar.',
-    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
@@ -193,39 +234,8 @@ export class FeaturePreviewRegistry {
       description:
         'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
     });
-    this.rememberConsumer({
-      id: 'native-attention-badge',
-      label: 'iPhone attention badge',
-      description:
-        'Show the active Station’s Needs you count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
-    });
-    this.rememberConsumer({
-      id: 'linux-tray-actions',
-      label: 'Linux tray actions',
-      description:
-        'Click the Linux tray icon to open Station and hover to see pending local access requests. Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click.',
-    });
-    this.rememberConsumer({
-      id: 'native-project-browser',
-      label: 'Native Project browser',
-      description:
-        'Open the current HTTPS site separately on this device from the Browser pane. Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents.',
-    });
-    this.rememberConsumer({
-      id: 'inline-browser-activity',
-      label: 'Inline browser activity',
-      description:
-        'Watch an agent browser beside its tool calls in a conversation, or move the same session to a floating view or Browser pane. Recording remains an explicit action.',
-    });
-    // UI-only: the shell reads the link from its own address and opens a
-    // draft, and the composer builds the link in the browser; no server branch
-    // reads this choice.
-    this.rememberConsumer({
-      id: 'prompt-links',
-      label: 'Prompt links',
-      description:
-        'Open a new chat draft from a link, and copy a link to a draft. You read the draft and press Start.',
-    });
+    for (const entry of GRADUATED_UI_PREVIEWS)
+      this.keepGraduated({ ...entry, enabled: () => true });
     this.state = featurePreviewStateStore(homeDir);
   }
 

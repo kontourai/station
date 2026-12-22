@@ -7,14 +7,11 @@ short Task clips from the Browser and Device panes.
 Limits, storage, routes and evidence live in the
 [Walkthrough reference](../reference/browser-and-devices.md#walkthroughs).
 
-## Turn it on
+## Where it works
 
-Walkthroughs is a Feature Preview, off by default. The operator turns on
-**Walkthroughs** in **Settings → Advanced → Feature previews**. It applies to
-everyone on this Station. While it is off, imports and reads are refused.
-Imports transcribe narration without the separate **Local speech** preview,
-which controls only dictation. Neither preview downloads media tools without
-your explicit consent.
+Walkthroughs work on a personal Station; a hosted Station does not offer them.
+Imports transcribe narration with the same recognizer as dictation. Station
+never downloads media tools without your explicit consent.
 
 ## Import and read
 

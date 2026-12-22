@@ -1745,10 +1745,7 @@ function BrowserSessionPane({
     },
   ];
   const nativeSite = useNativeProjectBrowser({
-    enabled:
-      flags.has('native-project-browser') &&
-      !session.isError &&
-      !session.isPlaceholderData,
+    enabled: !session.isError && !session.isPlaceholderData,
     access,
     session: record,
     scope: requestScope,

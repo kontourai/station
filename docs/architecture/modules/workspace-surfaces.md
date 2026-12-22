@@ -26,7 +26,7 @@
 finds host-installed ffmpeg/ffprobe or a previously verified pin without network
 access. [Transcriber](../../../src-server/services/transcription/transcriber.ts)
 returns timed local speech, explicit unavailability or a typed failure. The
-Walkthrough importer and the preview-gated Station (local) voice provider consume these seams;
+Walkthrough importer and the personal-host Station (local) voice provider consume these seams;
 the device decoder also uses media resolution.
 
 **Adapters and composition.** [MediaToolsAcquisition](../../../src-server/services/media-tools/media-tools-acquisition.ts)
@@ -39,18 +39,17 @@ operator routes, importer, recognizer and device decoder. One recognizer serves
 both imports and transcription requests: one runs, four wait FIFO with queued
 cancellation, and overflow returns `busy`. The 15-minute deadline includes waiting.
 [Runtime composition](../../../src-server/runtime/bootstrap/local-media-runtime.ts)
-binds the default-off Walkthroughs and Local speech previews. Both media-tools
-routes require either switch; transcription requires Local speech. Existing
-device decoding uses already-present tools independently of these switches.
-Device setup is a second consent path for ffmpeg alone, independent of the
-previews: the operator-only, person-only `POST
+composes them on a personal host, which alone mounts the media-tools,
+transcription and Walkthrough routes and lists Walkthroughs and Local speech
+in the preview catalog as graduated entries. Existing device decoding uses
+already-present tools. Device setup is a second consent path for ffmpeg alone: the operator-only, person-only `POST
 /api/mobile-devices/toolchain/ffmpeg` passes the literal consent to the same
 acquisition's download operation with only the ffmpeg component
 ([device toolchain service](../../../src-server/services/devices/toolchain/device-toolchain-service.ts)). The
 [guide](../../guides/local-speech.md) owns platform choices and limits; the adjacent
 service and route tests own executable evidence. The UI reconciles the
-Station (local) registration with the live Local speech preview and selected
-Station, records with MediaRecorder, uploads through the SDK, and publishes only
+Station (local) registration with the selected Station's graduated Local
+speech catalog entry, records with MediaRecorder, uploads through the SDK, and publishes only
 a final transcript. Its `transcribing` state and cancellation are public SDK
 contracts. Disabling removes the client provider and aborts its pending work
 when the preview query refreshes; server recognition already admitted continues.
@@ -1028,8 +1027,8 @@ Project identity and migrates legacy state; `browser-pane/BrowserPane.tsx` and
 appearance are registry-applied emulation shared by every viewer and Agent; the
 pane sizes a page it just opened from a narrow stage once and announces changes
 it did not make ([decision](../../decisions/browser-viewport-is-shared-fit-is-per-viewer.md)).
-The off-by-default **Inline browser activity** preview places the same browser
-beside its qualified transcript calls. The
+**Inline browser activity** places the same browser beside its qualified
+transcript calls. The
 [turn projection](../../../src-ui/src/components/chat/BrowserTurnActivity.tsx) owns one
 activity per execution thread, turn and browser session from loaded messages
 and the current stream. The active viewer has a stable transcript-tail owner;
@@ -1418,7 +1417,7 @@ This serializes one running Station process over its store; it is not a claim
 of cross-process coordination.
 
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
-request's authenticated principal. Behind the `pane-apps` preview,
+request's authenticated principal.
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
 that needs no project as one such Board, idempotently, recording
 `config.paneApp`.

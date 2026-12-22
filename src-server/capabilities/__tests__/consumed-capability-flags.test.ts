@@ -1412,7 +1412,6 @@ const CONSUMED_FLAGS: Record<
         resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
         listAgents: async () => [],
         listPluginPanes: () => catalog.listPluginWorkspacePaneContributions(),
-        paneAppsEnabled: () => true,
       },
     );
     const response = await routes.request('/layouts/from-plugin-pane', {
@@ -1451,7 +1450,6 @@ const CONSUMED_FLAGS: Record<
       {
         resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
         listAgents: async () => [],
-        paneAppsEnabled: () => true,
         resolvePluginLayout: (plugin) => {
           const item = catalog
             .listLayouts()
@@ -1479,7 +1477,6 @@ const CONSUMED_FLAGS: Record<
       {
         resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
         listAgents: async () => [],
-        paneAppsEnabled: () => true,
       },
     );
     const post = (path: string, body: unknown) =>
@@ -1510,7 +1507,6 @@ const CONSUMED_FLAGS: Record<
       {
         resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
         listAgents: async () => [],
-        paneAppsEnabled: () => true,
       },
     );
     await routes.request('/layouts', {

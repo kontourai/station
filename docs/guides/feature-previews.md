@@ -119,8 +119,8 @@ the consuming shape: fleet probes were a composition-bound preview until
 2026-12-21, when they became the `fleetConsumerProbes` setting. Its off branch
 skips optional probe work and continues ordinary routing.
 
-A preview with no server branch, whose only consumer is the UI
-(`send-and-start-another`), is offered by the
+A preview with no server branch, whose only consumer is the UI, is offered
+by the
 [registry's](../../src-server/services/feature-previews/feature-preview-registry.ts)
 own constructor through `rememberConsumer`, not a composition bind. The UI reads
 its choice from the catalog at each entry point; any server operation it uses

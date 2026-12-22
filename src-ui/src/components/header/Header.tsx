@@ -23,14 +23,9 @@ const loadHeaderBreadcrumb = () => import('./HeaderBreadcrumb');
 interface HeaderProps {
   currentView?: NavigationView;
   onNavigate: (view: NavigationView) => void;
-  showNavigationHistory?: boolean;
 }
 
-export function Header({
-  currentView,
-  onNavigate,
-  showNavigationHistory,
-}: HeaderProps) {
+export function Header({ currentView, onNavigate }: HeaderProps) {
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
@@ -129,7 +124,7 @@ export function Header({
         </span>
       </div>
 
-      {showNavigationHistory && !isMobile && !isMobileShell && (
+      {!isMobile && !isMobileShell && (
         <LazyBoundary
           load={loadNavigationHistoryControls}
           pending={null}

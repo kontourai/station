@@ -217,7 +217,6 @@ test('a settled card retains the pending approval and answers its exact request'
 });
 
 test.each([
-  ['preview off', { enabled: false }],
   [
     'different authority',
     {
@@ -236,7 +235,6 @@ test.each([
     const authority = { ...scope.requestScope, isCurrent: () => true };
     render(
       <BrowserActivityProvider
-        enabled
         apiBase="/station"
         requestScope={authority}
         hostAuthority={authority}
@@ -259,7 +257,6 @@ test('matching host authority enables the browser card', async () => {
   const authority = { ...scope.requestScope, isCurrent: () => true };
   render(
     <BrowserActivityProvider
-      enabled
       apiBase="/station"
       requestScope={authority}
       hostAuthority={authority}

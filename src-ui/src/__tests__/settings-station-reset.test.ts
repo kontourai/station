@@ -185,6 +185,7 @@ describe('buildStationResetPlan', () => {
       'defaultApprovalMode',
       'approvalGuardian',
       'chatServerLogApproval',
+      'stationDefaultTools',
       // Agent runs
       'region',
       'systemPrompt',

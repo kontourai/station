@@ -172,7 +172,7 @@ approval rules.
 
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the
-**Station tools in chats** Feature Preview on (off by default), as a small set
+**Station tools in chats** setting on (off by default), as a small set
 (find, read, fork and settle chats, and delegate work) to each chat a person
 starts, on any Agent. Ordinary Agents and Project tool defaults cannot attach
 it. The reason was not recorded with the rule; the
@@ -202,7 +202,7 @@ how the tools reach this Agent's engine and shows the exact guidance Station
 adds for the tools chosen, which changes as you choose. When a new chat on
 this Agent would not get the tools, the row stays, and its status and one line
 give the reason: **Off** when **Station tools in chats** is off for this
-Station (with a link to Feature previews), **Needs update** when the engine
+Station (with a link to the setting), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
 reads **Already included**: it already has every Station tool. A chat another

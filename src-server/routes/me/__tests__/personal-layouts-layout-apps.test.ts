@@ -55,16 +55,12 @@ function installCodingLayout(home: string) {
 }
 
 function harness(
-  options: {
-    previewOn?: boolean;
-    canSeePlugin?: (pluginId: string) => boolean;
-  } = {},
+  options: { canSeePlugin?: (pluginId: string) => boolean } = {},
 ) {
   const home = makeTempDir('station-layout-apps-');
   installEnterprise(home);
   installCodingLayout(home);
   const catalog = new DistributionProfileService(home, undefined, undefined);
-  let preview = options.previewOn ?? true;
   let nextId = 0;
   const app = createPersonalLayoutRoutes(
     ownedLayoutStore(new FileStorageAdapter(home)),
@@ -72,7 +68,6 @@ function harness(
       resolvePrincipal: () => humanPrincipal('test', 'alice', 'Alice'),
       listAgents: async () => [],
       newId: () => `board-${++nextId}`,
-      paneAppsEnabled: () => preview,
       resolvePluginLayout: (plugin, layoutSlug) => {
         const item = catalog
           .listLayouts()
@@ -108,9 +103,6 @@ function harness(
     app,
     add,
     list,
-    setPreview: (on: boolean) => {
-      preview = on;
-    },
   };
 }
 
@@ -215,19 +207,6 @@ describe('POST /layouts/from-plugin-layout', () => {
     expect(
       (await add({ plugin: ENTERPRISE, layoutSlug: 'other' })).status,
     ).toBe(404);
-  });
-
-  test('refuses with the typed preview answer while Plugin apps is off, and writes nothing', async () => {
-    const { add, list, setPreview } = harness({ previewOn: false });
-    const response = await add();
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'pane-apps',
-    });
-    expect(await list()).toEqual([]);
-    setPreview(true);
-    expect((await add()).status).toBe(201);
   });
 
   test('refuses a body with fields it does not take', async () => {

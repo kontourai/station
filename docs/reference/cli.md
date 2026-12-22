@@ -5491,6 +5491,4 @@ webm, follows its operation and prints the completed id. Errors preserve
 unavailability and download sizes, with `station media-tools download --yes`
 as the consent-required remedy. List and show print JSON. Normal
 Station target/authentication flags apply. See the [import guide](../guides/walkthroughs.md)
-for limits and privacy. Enable the default-off **Walkthroughs** preview in
-Settings → Advanced → Feature previews. Off commands exit nonzero and retain the
-server's `feature_preview_disabled`, preview ID and Settings path.
+for limits and privacy. Walkthroughs are served on a personal Station.

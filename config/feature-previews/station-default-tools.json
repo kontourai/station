@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-18",
-  "reviewBy": "2027-02-01",
-  "promotionCriteria": "Observed on/off comparison on a real instance for Claude, Codex and one ACP engine, the never-receive and per-tool scope tests by name, and 30 days without a fix; then promote to a setting or remove.",
-  "extensions": []
-}

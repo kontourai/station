@@ -424,11 +424,10 @@ and [SDK helpers](sdk.md#personal-conversation-resolution-and-turn-directory).
 
 Personal hosts mount these Project-independent routes; hosted deployments do
 not. All requests require current authentication. See [local speech](../guides/local-speech.md)
-for limits and the implementation/evidence owners. **Local speech** and
-**Walkthroughs** are default-off Feature Previews enabled in Settings → Advanced
-→ Feature previews. Transcription requires Local speech; media-tools requires
-either switch. Off routes return HTTP 404 with `success:false`,
-`code:'feature_preview_disabled'`, `previewId`, and `settingsPath`.
+for limits and the implementation/evidence owners. A personal host also lists
+`local-speech` and `walkthroughs` in `GET /api/feature-previews` as read-only
+graduated entries that read on; clients use them to tell that this Station
+serves these routes.
 
 | Route | Authority | Response |
 | --- | --- | --- |
@@ -487,8 +486,7 @@ does not execute HTML on the app origin. Deleting the publishing Session removes
 its page bytes. See [visual replies](../user/html-replies.md) for limits,
 engine approval behavior and physical-deletion semantics.
 
-With the default-off `html-reply-choices` Feature Preview enabled, render
-accepts an optional `choices` array of `{id, label, summary?}` records. A
+Render accepts an optional `choices` array of `{id, label, summary?}` records. A
 page read returns `interactive: true`, any retained choices in `data.choices`,
 and the artifact destinations available to the requester in `actions`. The
 existing `POST /api/board/pin` accepts `{reference, htmlReply}`; the existing
@@ -4085,9 +4083,8 @@ belongs to the caller alone and is kept beside the Boards, under
 `layouts/personal-order/`. A Board created later is listed after the ordered
 ones, and a deleted one drops out. A duplicate slug or one the caller does not
 hold answers 400 with `code: "invalid_order"` and keeps the stored order.
-Extra body fields answer 400. While the `pane-apps` Feature Preview is off, the
-route answers 404 with `code: "feature_preview_disabled"` and writes nothing.
-Hosts that serve it advertise the `personalAppOrder` capability flag. A Board
+Extra body fields answer 400. Hosts that serve it advertise the
+`personalAppOrder` capability flag. A Board
 whose slug is `reorder` stays addressable through `GET`, `PUT` and `DELETE`.
 
 ### Create a Board
@@ -4155,10 +4152,11 @@ Board. A slug another Board uses is numbered past (`drops-2`).
 
 A plugin the caller cannot see and a pane that is not installed share one 404.
 A pane whose every mode needs a project, task or other context answers 400 with
-`code: "pane_needs_context"`. Extra body fields answer 400. While the
-`pane-apps` Feature Preview is off, the route answers 404 with
-`code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
-advertise the `pluginPaneApps` capability flag.
+`code: "pane_needs_context"`. Extra body fields answer 400. Hosts that serve it
+advertise the `pluginPaneApps` capability flag. A Station from before Plugin
+apps graduated on 2026-12-21 answers these routes 404 with
+`code: "feature_preview_disabled"` while its `pane-apps` preview is off; the
+graduated `pane-apps` catalog entry reads on everywhere else.
 
 The Board records how it was made in `config.paneApp`
 (`{ plugin, paneId, component, name }`). A copy of the Board
@@ -4182,9 +4180,8 @@ The POST takes `{ "plugin": "drops", "slugs": ["drops"] }`, the slugs the
 remove question named, and deletes each one that is still unchanged. It
 answers `{ plugin, removed, kept }`; a slug that is not such a Board is
 skipped. Apps › Discover and Apps › Library call it after the plugin's removal
-succeeds. Extra body fields answer 400. Both routes answer the
-`feature_preview_disabled` 404 while `pane-apps` is off. Hosts that serve them
-advertise the `pluginPaneAppRemoval` capability flag.
+succeeds. Extra body fields answer 400. Hosts that serve them advertise the
+`pluginPaneAppRemoval` capability flag.
 ### Add a plugin layout as an app
 
 ```http
@@ -4207,9 +4204,8 @@ numbered past (`enterprise-2`).
 A plugin the caller cannot see and a layout that is not installed share one
 404. A layout that needs a repository answers 400 with
 `code: "layout_needs_project"`: add it to a project instead. Extra body fields
-answer 400. While the `pane-apps` Feature Preview is off, the route answers 404
-with `code: "feature_preview_disabled"` and writes nothing. Hosts that serve it
-advertise the `pluginLayoutApps` capability flag.
+answer 400. Hosts that serve it advertise the `pluginLayoutApps` capability
+flag.
 
 ### Promote a Board into a project
 
@@ -9378,14 +9374,13 @@ selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
 
-With [Visual assistance](../guides/visual-assistance.md) enabled, a nonblank
-`prompt` can include `visual` alongside it. Set `visual.mode` to `ask` or
+For [Visual assistance](../guides/visual-assistance.md), a nonblank `prompt`
+can include `visual` alongside it. Set `visual.mode` to `ask` or
 `guide` and `visual.frames` to one through four JPEG data URLs in time order
 (`data:image/jpeg;base64,` prefix, at most 700,000 characters each).
 The [route](../../src-server/routes/agents/invoke.ts) requires Station Agent
 access and uses only the configured invoke or default model, one step and
-no tools. Omit schema, tools, model selectors, system and maxSteps. A disabled
-preview returns 404 with `code: "feature_preview_disabled"`. Guide may end
+no tools. Omit schema, tools, model selectors, system and maxSteps. Guide may end
 the response with `POINT x y` in percentages from the last image's top left.
 A point is advisory. Draft uses chat attachment intake separately.
 
@@ -11487,9 +11482,7 @@ source contracts.
 
 The personal-host [Walkthrough routes](../../src-server/routes/walkthroughs.ts)
 mount at `/api/projects/:projectSlug/walkthroughs` with the shared runtime
-media resolution and transcription. All leaves require the default-off
-**Walkthroughs** Feature Preview. Off returns the typed HTTP 404 refusal
-`feature_preview_disabled`; enable it in Settings → Advanced → Feature previews. `POST /import?filename=<plain-name>`
+media resolution and transcription. `POST /import?filename=<plain-name>`
 accepts raw video bytes with UUID header `x-walkthrough-request-id`, returning
 202 with an `ActionOperation` and optional typed terminal outcome. Read status
 at `GET /imports/:requestId`, list at `GET /`, read a manifest at `GET /:id`,
@@ -11566,8 +11559,7 @@ Task room request authority. Reads require `orchestration:read`; comment
 mutations and persisting Browser captures require `orchestration:operate`.
 Comment mutations require a stable `operationId`.
 
-The Task clip read leaves also require the **Walkthroughs** preview. They use
-the Task's current person-review authority and `orchestration:read`; internal
+The Task clip read leaves use the Task's current person-review authority and `orchestration:read`; internal
 Station requests are refused. The responses are `Cache-Control: no-store`.
 Clips are scoped to Project, Task and creation time:
 

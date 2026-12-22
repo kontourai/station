@@ -197,6 +197,9 @@ const STATION_SAFETY_KEYS = [
   // gives external engines plugin tools, so only the operator in person may
   // change it.
   'pluginToolGateway',
+  // Whether each new chat gets Station tools that act with its person's
+  // access and can delegate work.
+  'stationDefaultTools',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

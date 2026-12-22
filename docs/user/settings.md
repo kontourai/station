@@ -118,6 +118,20 @@ turning this setting off does not end it. This setting replaced the **Server
 log approvals in chat** preview on December 18, 2026; a Station that had the
 preview on starts with the setting on.
 
+**Station tools in chats**, also under **Settings → Permissions and safety**,
+gives each new chat you start on a personal Station a small set of Station
+tools on any Agent: find, read, fork and settle chats, and delegate work to
+another Agent. Each Agent shows the set as **Station tools** in its Tools tab,
+where you can remove it or choose its tools. It is off by default, and only
+the Station Owner in person can change it. Each tool acts with your access,
+and a chat can start a delegated task, which runs an engine and can spend model
+credits. It adds about 11 KB of tool definitions and 1 KB of instructions to a
+chat's context. A change applies to chats started after it; delegated tasks,
+chats an agent started and hosted Stations never get the set. See
+[Station tools in your own chats](https://github.com/kontourai/station/blob/main/docs/guides/self-configuring-agent.md#station-tools-in-your-own-chats).
+This setting replaced the **Station tools in chats** preview on December 21,
+2026; a Station that had the preview on starts with the setting on.
+
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
 page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See
@@ -702,20 +716,10 @@ removed, or kept for a stated reason
 
 | ID | Name | What turning it on does | Notable cost/risk |
 | --- | --- | --- | --- |
-| `html-reply-choices` | Visual reply actions | Shows agent-declared choices and artifact actions beneath [visual replies](html-replies.md). Choosing fills the reply draft. | Off by default. Board pins still need access to the original conversation. Keeping a Task output uses Task storage. |
-| `station-default-tools` | Station tools in chats | Off by default. Gives each new chat you start a small set of Station tools on any Agent, for Claude Code, Codex, OpenCode and other ACP engines that support HTTP MCP, Muse Code (a version that takes session MCP servers) and the GitHub Copilot SDK engine: find, read, fork and settle chats, and delegate work to another Agent. Each Agent shows the set as **Station tools** in its Tools tab, where you can remove it or choose its tools; with this off the row stays and says so. See [Station tools in your own chats](https://github.com/kontourai/station/blob/main/docs/guides/self-configuring-agent.md#station-tools-in-your-own-chats). | Each tool acts with your access, and a chat can start a delegated task, which runs an engine and can spend model credits. Adds about 11 KB of tool definitions and 1 KB of instructions to a chat's context (less where Claude loads tools on demand). New work starts only in the chat's own Project or folder, never with Station Assistant, and a task it starts never acts as you. Applies to chats started while it is on; delegated tasks, chats an agent started and hosted Stations never get the set. |
 | `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
 | `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `notification-inbox` | Notification inbox | Opens the Inbox with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
-| `native-attention-badge` | iPhone attention badge | Show the active Station’s Needs you count on the app icon while Station is running. | The count can be seen on the Home Screen and can be stale while the app is suspended. |
-| `linux-tray-actions` | Linux tray actions | Click the Linux tray icon to open Station and hover to see pending local access requests. | Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click. |
-| `native-project-browser` | Native Project browser | Open the current HTTPS site separately on this device from the Browser pane. | Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents. |
-| `inline-browser-activity` | Inline browser activity | Shows the browser beside its calls in a conversation, with floating and Browser pane placements. | Off by default. Uses the existing browser session and access checks; recording remains explicit. |
-| `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
-| `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
-| `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
-| `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
 | `task-tracker-follow-ups` | Task tracker follow-ups | Every five minutes, reads new comments, reviews and check results on the GitHub items of tracker-backed Tasks (the issue and pull requests a person kept on the Task) and shows them in the Task brief, labeled member, bot, other or CI. A member's comment or review, or a failing check, sends the Task's lead agent one message. | Uses the host's `gh` login and GitHub API requests. Off by default, personal Stations only. The message waits for the lead's running turn, or starts a turn when it is idle; bots and other authors never send one. Comments made with the same GitHub account Station's `gh` uses never send one either, because agents post with it: on a single-user Station your own GitHub comments are recorded but do not wake the lead, so steer it in Station instead. If that account cannot be determined, only failing checks send one. Turning it off stops polling and waking; recorded follow-ups stay in the brief. |
 | `task-resume` | Resume ended Tasks | Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading its follow-ups (see [Resume an ended Task](concepts.md#resume-an-ended-task)). | Off by default, personal Stations only. Resume starts nothing; dispatch the Task to start work. Canceled Tasks stay ended. Agents, paired devices of other people, account members and GitHub comments cannot resume. Turning it off hides Resume; recorded resumes stay on the Task. |
@@ -727,17 +731,13 @@ removed, or kept for a stated reason
 | `shared-task-agents` | Shared Task agents | Let eligible contributors ask an approved agent to answer in a shared Task. | [Set up an agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models) under Project settings → Agents. The host’s local Ollama model receives the Brief and selected answers. Contributors with participating browsers can read and refine answers. |
 | `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
 | `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | With Shared Task agents enabled, contributors can comment on a published answer. Use **Select feedback → Preview → Send feedback** to pass chosen comments to the original Agent. Sending feedback to a lead Agent or requesting code review may incur provider charges. Screen capture needs a committed workspace. |
-| `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
 | `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms) and post team invitations. | Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
-| `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
 | `staged-agent-changes` | Stage chat Agent changes | Lets a supported composer stage the Agent and model for its next message after reviewing what context carries over. | Sending starts a fresh Session on the selected engine and may use provider credits. Already accepted turns continue if the preview is turned off. |
 | `start-workspace-choice` | Chat workspace choice | Choose a new worktree or the current checkout for a Project chat on this Station. | The current checkout shares files with other work. A new worktree requires a Git commit and uses disk space. |
 | `several-model-start` | Start on several models | Start one request on up to four model and effort choices in a worktree Project. | Station checks each worktree receipt before sending the next start. Each chat bills separately. |
-| `send-and-start-another` | Send and start another | Send from the chat dock and keep a fresh draft open with the same setup. | While the new draft is open, its text stays until Station accepts the first send. If you leave, the notice points to the chat. |
-| `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `side-chats` | Side chats | Adds **Open a side chat** to the chat header's **More** menu, under **Continue elsewhere**, when **Chat workspace** is on and the chat has a finished reply. With **Chat workspace** off, use the composer's **+** menu. The side chat is an empty fork of the chat, opens in its place with a link back, and is nested under that chat in History ([details](getting-started.md#open-a-side-chat)). | A side chat's first message re-reads the text of the chat it was asked from (a very long chat in part), which costs about as much as that chat's history. Turning it off hides the entry points and lists side chats as ordinary chats, with nothing saying which chat they came from; none is deleted. |
 
@@ -929,8 +929,7 @@ Developer tools. A review
 with any unfinished reviewer stays incomplete even when it has zero
 findings. Use **Copy review ID** to share the exact review reference.
 
-With **Walkthroughs** also enabled, Browser clips made by the Task's bound
-agent appear under **Screens** with their commit and duration. With **Device
+Browser clips made by the Task's bound agent appear under **Screens** with their commit and duration. With **Device
 developer loop** enabled too, people and bound agents can record Device clips.
 Open a clip to
 load its video; close the player to release it. See [Task clips](https://github.com/kontourai/station/blob/main/docs/guides/walkthroughs.md#record-a-task-clip).
@@ -998,50 +997,6 @@ arm's worktree is kept with its chat. If Station cannot confirm a stop, check th
 chat for ongoing work before starting another run. See the
 [run reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-runs).
 
-**Prompt links** (`prompt-links`): a prompt link is an address on your Station
-that opens a new chat draft with the request already written. Use one to keep
-a request in a note, a ticket or a pull request comment, or to hand it to
-someone who uses the same Station. A link only fills the draft: you read it
-and press **Start**.
-
-To make one, write the request on Home or in New Chat, then choose **⋯ → Copy
-link to this draft**. The link carries the text and the draft’s Project. The
-Agent, the Model choice and attached files stay with your draft, so whoever
-opens the link starts on their own choices. You can also write a link by hand,
-URL-encoding each value:
-
-```text
-https://<your Station>/#prompt=Fix%20the%20failing%20build
-https://<your Station>/#prompt=Review%20the%20diff&project=<project>
-```
-
-| Key | Meaning |
-| --- | --- |
-| `prompt` | The draft text, up to 8,000 characters. Longer text is refused, not shortened. |
-| `project` | A Project on this Station: the name in its address, after `/projects/`. |
-
-The link’s contents come after the `#`, which a browser keeps to itself: the
-text is not sent to the Station when the page loads, so it does not appear in
-request logs. It is still in the link wherever you paste it.
-
-When a link opens:
-
-- Characters that hide or reorder text are removed: direction overrides,
-  zero-width spaces, tag and control characters, and joiners that join nothing.
-  More than two blank lines in a row become two, and a very long run of spaces
-  becomes one. Station says when it changed the text. Read the whole draft
-  before you start it: a link can come from anyone.
-- A draft of more than two lines comes with a notice of how many lines it has,
-  because the draft box shows only the first ones until you scroll. When text
-  was also removed, the one notice says both.
-- A Project this Station can’t find is left out, and Station says so.
-- A draft you already have open is kept. Clear it and open the link again to
-  use the link’s text.
-- The link leaves the address as soon as the page reads it, so reloading or
-  going Back doesn’t fill a draft again.
-
-A link works for a browser that is signed in to the Station it names. The
-desktop and phone apps don’t open prompt links.
 
 **Continue after restart**: when Station
 restarts while an agent is working, the chat marks the cut-off turn ("Station
@@ -1126,13 +1081,11 @@ Turning a preview on affects everyone who uses this Station.
 device. If a saved choice disappears after a Station switch or a failed
 capability check, choose another service to resume. Station keeps your selection and does not redirect speech to another provider.
 
-For **Local speech**, choose **Station (local)** in **Settings → Chat and voice →
-Speech-to-text** after enabling the preview. Click the composer microphone to
-record and click again to stop; final text appears after transcription. On a phone with **Station Voice** on, the microphone opens a menu first: choose **Dictate**. With the **Station Voice** preview also enabled, the operator can check and
+On a personal Station, choose **Station (local)** in **Settings → Chat and voice →
+Speech-to-text** to transcribe on the Station. Click the composer microphone to
+record and click again to stop; final text appears after transcription. On a phone, the microphone opens a menu first: choose **Dictate**. The operator can check and
 download missing tools in **Customize → Providers → Speech services**.
-The command `station media-tools download --yes` also works.
-Disabling the preview removes the provider when the UI observes the change and
-cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
+The command `station media-tools download --yes` also works. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
 
 ## Developer tools

@@ -20,7 +20,6 @@ export const useBrowserActivityScope = () => useContext(BrowserActivityContext);
 
 /** The caller must supply the conversation's captured authority, not the viewer's target. */
 export function BrowserActivityProvider({
-  enabled,
   experienceEnabled = false,
   apiBase,
   requestScope,
@@ -30,7 +29,6 @@ export function BrowserActivityProvider({
   session,
   children,
 }: {
-  enabled: boolean;
   experienceEnabled?: boolean;
   apiBase: string;
   requestScope?: ApiRequestScope & { isCurrent(): boolean };
@@ -46,7 +44,6 @@ export function BrowserActivityProvider({
   children: React.ReactNode;
 }) {
   const scope =
-    enabled &&
     !readOnly &&
     routeKind === 'host' &&
     requestScope &&

@@ -1,7 +1,6 @@
 # Ask about a screen
 
-Turn on **Settings → Advanced → Feature previews → Visual assistance** for
-this Station. The preview starts off. Ask and Guide need an image-capable
+Ask and Guide need an image-capable
 [invoke model](../reference/api.md#global-invoke-no-agent-context) on Station.
 The model can differ from the Agent in your chat.
 
@@ -33,7 +32,7 @@ To work with an Agent, select **Use the open chat** before sharing. Keep a
 writable, image-capable chat open in the same Project on this Station with
 its composer clear. **Send** or hands-free speech adds the pictures and
 question to that chat. The Agent can use its normal tools and approvals.
-With [Station Voice](local-speech.md#talk-in-an-existing-chat) enabled,
+With [Station Voice](local-speech.md#talk-in-an-existing-chat),
 browser playback uses your chosen speed and the voice assigned to that Agent.
 Sharing alone leaves control with you. On Device, tap **You** beside the
 device name to hand control back to the Agent. Tap **Agent** to take it back.

@@ -160,12 +160,6 @@ export interface PersonalLayoutRouteDeps {
    */
   listPluginPanes?: () => readonly InstalledPluginWorkspacePaneContribution[];
   /**
-   * The `pane-apps` Feature Preview's current choice, read per request.
-   * Absent or false: `POST /layouts/from-plugin-pane` answers the typed
-   * preview refusal and writes nothing.
-   */
-  paneAppsEnabled?: () => boolean;
-  /**
    * An installed, enabled plugin's layout, read per request.
    * `POST /layouts/from-plugin-layout` adds it as the caller's own app
    * (#5462). Absent, or `undefined` for a plugin with no such layout: no
@@ -181,18 +175,6 @@ export interface PersonalLayoutRouteDeps {
 const layoutOrderSchema = z
   .object({ slugs: z.array(z.string().min(1).max(200)).max(500) })
   .strict();
-
-/**
- * The typed refusal the Plugin apps routes (`from-plugin-pane`,
- * `from-plugin-layout`, `reorder`) answer while the `pane-apps` preview is off.
- */
-const PANE_APPS_PREVIEW_DISABLED = {
-  success: false,
-  error: 'Enable Plugin apps in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId: 'pane-apps',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
-} as const;
 
 const paneAppSchema = z
   .object({ plugin: z.string().min(1), paneId: z.string().min(1) })
@@ -481,8 +463,6 @@ export function createPersonalLayoutRoutes(
     '/layouts/reorder',
     validate(layoutOrderSchema),
     withOwner(async (c, owner) => {
-      if (deps.paneAppsEnabled?.() !== true)
-        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
       try {
         const ordered = await service.reorder(owner, getBody(c).slugs);
         return c.json({
@@ -567,8 +547,6 @@ export function createPersonalLayoutRoutes(
     '/layouts/from-plugin-pane',
     validate(paneAppSchema),
     withOwner(async (c, owner) => {
-      if (deps.paneAppsEnabled?.() !== true)
-        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
       const { plugin, paneId } = getBody(c);
       const notFound = () =>
         c.json({ success: false, error: 'Plugin pane not found' }, 404);
@@ -664,8 +642,6 @@ export function createPersonalLayoutRoutes(
     '/layouts/from-plugin-layout',
     validate(layoutAppSchema),
     withOwner(async (c, owner) => {
-      if (deps.paneAppsEnabled?.() !== true)
-        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
       const { plugin, layoutSlug } = getBody(c);
       const notFound = () =>
         c.json({ success: false, error: 'Plugin layout not found' }, 404);
@@ -757,8 +733,6 @@ export function createPersonalLayoutRoutes(
     // two-segment read, and a Board may be named that.
     '/layouts/from-plugin-pane/boards',
     withOwner((c, owner) => {
-      if (deps.paneAppsEnabled?.() !== true)
-        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
       const plugin = c.req.query('plugin');
       if (!plugin)
         return c.json({ success: false, error: 'Name a plugin.' }, 400);
@@ -783,8 +757,6 @@ export function createPersonalLayoutRoutes(
     '/layouts/from-plugin-pane/remove',
     validate(paneAppRemovalSchema),
     withOwner(async (c, owner) => {
-      if (deps.paneAppsEnabled?.() !== true)
-        return c.json(PANE_APPS_PREVIEW_DISABLED, 404);
       const { plugin, slugs } = getBody(c);
       const removed: string[] = [];
       const kept: string[] = [];

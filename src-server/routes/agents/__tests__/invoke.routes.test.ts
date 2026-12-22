@@ -1474,10 +1474,9 @@ describe('Invoke Routes', () => {
   });
 });
 
-function voltInvocation(onGenerate?: () => void) {
+function voltInvocation() {
   const model = new MockLanguageModelV3({
     doGenerate: async (options) => {
-      onGenerate?.();
       return {
         content: [
           {
@@ -1500,24 +1499,12 @@ function voltInvocation(onGenerate?: () => void) {
   const framework = new VoltAgentFramework();
   vi.spyOn(framework, 'createModel').mockResolvedValue(model);
   const runtime = createMockCtx({ framework });
-  let enabled = false;
-  const app = createInvokeRoutes(runtime as any, {
-    visualAssistance: {
-      select: (branches) =>
-        enabled ? branches.enabled() : branches.disabled(),
-    },
-  });
-  return {
-    app,
-    model,
-    enable: (value = true) => {
-      enabled = value;
-    },
-  };
+  const app = createInvokeRoutes(runtime as any);
+  return { app, model };
 }
 
-test('visual guidance is gated on every request and sends image data without tools to the model', async () => {
-  const { app, model, enable } = voltInvocation();
+test('visual guidance sends image data without tools to the model', async () => {
+  const { app, model } = voltInvocation();
   const send = (changes: object = {}) =>
     app.request('/invoke', {
       method: 'POST',
@@ -1528,13 +1515,6 @@ test('visual guidance is gated on every request and sends image data without too
         ...changes,
       }),
     });
-  const disabled = await send();
-  expect(disabled.status).toBe(404);
-  expect(await json(disabled)).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'visual-assistance',
-  });
-  enable();
   for (const invalid of [
     { tools: ['bash'] },
     { maxSteps: 5 },
@@ -1575,24 +1555,6 @@ test('visual guidance is gated on every request and sends image data without too
       { type: 'file', mediaType: 'image/jpeg', data: '/9j/2Q==' },
       { type: 'text', text: 'Which control?' },
     ],
-  });
-});
-
-test('revoking visual assistance while answering withholds the answer', async () => {
-  const { app, model, enable } = voltInvocation(() => enable(false));
-  enable();
-  const response = await app.request('/invoke', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      prompt: 'What is visible?',
-      visual: { mode: 'ask', frames: ['data:image/jpeg;base64,/9j/2Q=='] },
-    }),
-  });
-  expect(model.doGenerateCalls).toHaveLength(1);
-  expect(response.status).toBe(404);
-  expect(await json(response)).toMatchObject({
-    code: 'feature_preview_disabled',
   });
 });
 

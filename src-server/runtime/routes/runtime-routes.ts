@@ -355,7 +355,7 @@ import { WalkthroughService } from '../../services/walkthroughs/walkthrough-serv
 import { errorMessage } from '../../utils/error-message.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
-import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
+import { keepLocalMediaCatalogEntries } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
 import type { StationHttpApp } from '../bootstrap/station-http-app.js';
@@ -1811,8 +1811,8 @@ export interface ConfigureRuntimeRoutesContext {
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
   coordinatorChatSetting?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
-  stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6067: the Station tools in chats setting; absent on a hosted Station. */
+  stationDefaultToolsEnabled?: () => boolean;
   /** #5062/#5065/#5068: Project memory, models and usage. */
   projectCoordination?: import('../project-coordination-runtime.js').ProjectCoordinationRuntime;
   projectWorkingConfiguration?: import('../project-working-configuration-runtime.js').ProjectWorkingRuntime;
@@ -5587,11 +5587,15 @@ export function configureRuntimeRoutes(
   const taskAnswerSupport = isHostedTenantExecutionRequired()
     ? undefined
     : createPersonalTaskAnswerSupportModule(context);
-  const htmlReplyChoicesPreview = context.featurePreviews.bind({
-    id: 'html-reply-choices',
+  // Visual reply actions graduated on 2026-12-21. A chat reads this entry
+  // from its own Station, so an older Station that can still refuse them
+  // answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
+    id: HTML_REPLY_CHOICES_PREVIEW_ID,
     label: 'Visual reply actions',
     description:
-      'Show choices and artifact actions beneath HTML replies and actions beneath MCP App previews.',
+      'Now part of visual replies. This switch can no longer be changed.',
+    enabled: () => true,
   });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
@@ -5887,9 +5891,7 @@ export function configureRuntimeRoutes(
   // wherever the Browser pane is, on a personal host.
   const browserExperienceEnabled = () => isPersonalHost;
   const mediaTools = context.mediaTools;
-  const localMediaPreviews = isPersonalHost
-    ? bindLocalMediaPreviews(context.featurePreviews)
-    : undefined;
+  if (isPersonalHost) keepLocalMediaCatalogEntries(context.featurePreviews);
   // Who may use which device (D5/D12): bound in the mobile-device block
   // below (`deviceAccessFromShares`); read at request time, so every request
   // sees the bound implementation and one with none bound is refused.
@@ -6768,13 +6770,6 @@ export function configureRuntimeRoutes(
   // `/api/tasks/*` prime below runs before the Task routes that serve it.
   if (!isHostedTenantExecutionRequired() && context.orchestrationEventStore)
     context.app.use('/api/tasks', primeRoomRequestPrincipal);
-  function authorizeVisualReplyPreview() {
-    requireFeaturePreview(
-      htmlReplyChoicesPreview,
-      HTML_REPLY_CHOICES_PREVIEW_ID,
-      'Visual reply actions',
-    );
-  }
   function visualReplyTask(sessionId: string) {
     const store = runtimeContext.orchestrationEventStore;
     const tasks = context.taskGraphService;
@@ -6869,10 +6864,7 @@ export function configureRuntimeRoutes(
       return undefined;
     const event = recordedMcpApp(source);
     if (!event) return undefined;
-    const actions = htmlReplyChoicesPreview.select({
-      enabled: () => visualReplyActions(source.sessionId, request),
-      disabled: () => undefined,
-    });
+    const actions = visualReplyActions(source.sessionId, request);
     return {
       reference: source,
       toolRef: event.toolName,
@@ -6889,7 +6881,6 @@ export function configureRuntimeRoutes(
     board: BoardReference,
     request: Request,
   ) {
-    authorizeVisualReplyPreview();
     if (
       !canActOnVisualReply(source.sessionId, request) ||
       !runtimeRequestPrincipalMayAccessHttpRoute(
@@ -6917,7 +6908,6 @@ export function configureRuntimeRoutes(
     reference: HtmlReplyReference,
     request: Request,
   ) {
-    authorizeVisualReplyPreview();
     const pages = runtimeContext.orchestrationEventStore.htmlReplyPages();
     if (
       isHostedTenantExecutionRequired() ||
@@ -6931,7 +6921,6 @@ export function configureRuntimeRoutes(
       ? {
           page,
           current: () => {
-            authorizeVisualReplyPreview();
             const actual = visualReplyTask(reference.sessionId);
             return (
               canActOnVisualReply(reference.sessionId, request) &&
@@ -10727,11 +10716,7 @@ export function configureRuntimeRoutes(
       // #6067: the Agent editor's Station tools row reads what a new chat
       // would get, from the switch and resolver a start uses.
       agentStationToolsRouteDeps({
-        enabled: () =>
-          context.stationDefaultToolsPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) === true,
+        enabled: () => context.stationDefaultToolsEnabled?.() === true,
         hosted: () =>
           Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
         loadAgent: (slug) => context.agentService.getAgent(slug),
@@ -10764,15 +10749,19 @@ export function configureRuntimeRoutes(
   });
   for (const path of REQUEST_STATION_CONTROL_PATHS)
     context.app.use(path, requestStationControl);
+  // Visual assistance graduated on 2026-12-21. Clients read this entry from
+  // the Station that answers, so an older Station that can still refuse a
+  // visual question answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
+    id: 'visual-assistance',
+    label: 'Visual assistance',
+    description:
+      'Now part of the Browser and Device panes. This switch can no longer be changed.',
+    enabled: () => true,
+  });
   context.app.route(
     '/',
     createInvokeRoutes(runtimeContext, {
-      visualAssistance: context.featurePreviews.bind({
-        id: 'visual-assistance',
-        label: 'Visual assistance',
-        description:
-          'Ask about a screen, get a visual guide or draft work for an agent. Sharing images can use model credits.',
-      }),
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );
@@ -11312,29 +11301,24 @@ export function configureRuntimeRoutes(
   // #90 Browser pane: personal hosts only (same gate as the device routes),
   // and every request is authorized per Project (operator or Project admin).
   if (isPersonalHost) {
-    // Media routes also need the previews, bound only on a personal host.
-    if (localMediaPreviews) {
-      context.app.route(
-        '/api/media-tools',
-        createMediaToolsRoutes({
-          tools: mediaTools,
-          preview: localMediaPreviews.mediaToolsPreview,
-          authorizeOperator: createBrowserOperatorAuthorizer({
-            operator: (request) =>
-              projectMembershipAuthority(request).operator(),
-          }),
-          isRequestPrincipalCurrent,
+    // Walkthroughs and Local speech are served only on a personal host.
+    context.app.route(
+      '/api/media-tools',
+      createMediaToolsRoutes({
+        tools: mediaTools,
+        authorizeOperator: createBrowserOperatorAuthorizer({
+          operator: (request) => projectMembershipAuthority(request).operator(),
         }),
-      );
-      context.app.route(
-        '/api/transcription',
-        createTranscriptionRoutes({
-          transcriber: context.walkthroughImportDependencies.transcriber,
-          preview: localMediaPreviews.localSpeechPreview,
-          isRequestPrincipalCurrent,
-        }),
-      );
-    }
+        isRequestPrincipalCurrent,
+      }),
+    );
+    context.app.route(
+      '/api/transcription',
+      createTranscriptionRoutes({
+        transcriber: context.walkthroughImportDependencies.transcriber,
+        isRequestPrincipalCurrent,
+      }),
+    );
     const browserMembership = context.projectMembership;
     const browserAccess = {
       operator: (request: Request) =>
@@ -11519,7 +11503,7 @@ export function configureRuntimeRoutes(
     ];
     const taskCaptures = taskCaptureService;
     const taskWalkthroughs =
-      taskCaptures && liveSurfaceRegistry && localMediaPreviews
+      taskCaptures && liveSurfaceRegistry
         ? new TaskWalkthroughStore({
             files: () =>
               new ProjectFileTransactions(
@@ -11534,33 +11518,23 @@ export function configureRuntimeRoutes(
             forbiddenRoots: captureForbiddenRoots,
           })
         : undefined;
-    if (
-      taskCaptures &&
-      taskWalkthroughs &&
-      captureRuntime &&
-      localMediaPreviews
-    ) {
+    if (taskCaptures && taskWalkthroughs && captureRuntime) {
       humanTaskClip = new BrowserHumanTaskClip({
         runtime: captureRuntime,
         captures: taskCaptures,
         store: taskWalkthroughs,
-        preview: localMediaPreviews.walkthroughsPreview,
         localProjectIdFor: captureProjectIdFor,
         isCurrent: isRequestPrincipalCurrent,
       });
     }
     taskRecordings =
-      taskCaptures &&
-      taskWalkthroughs &&
-      liveSurfaceRegistry &&
-      localMediaPreviews
+      taskCaptures && taskWalkthroughs && liveSurfaceRegistry
         ? new TaskBrowserRecording({
             captures: taskCaptures,
             registry: captureRegistry,
             surfaces: liveSurfaceRegistry,
             surfaceIdFor: browserService.surfaceIdFor,
             resolver: context.walkthroughImportDependencies.resolver,
-            preview: localMediaPreviews.walkthroughsPreview,
             store: taskWalkthroughs,
             limiter: recordingLimiter,
           })
@@ -11579,13 +11553,12 @@ export function configureRuntimeRoutes(
           logger: context.logger,
           runtime: captureRuntime,
           captures: taskCaptures,
-          ...(deviceRecordings && liveSurfaceRegistry && localMediaPreviews
+          ...(deviceRecordings && liveSurfaceRegistry
             ? {
                 deviceRecordings: {
                   manager: deviceRecordings,
                   surfaces: liveSurfaceRegistry,
                   enabled: deviceLoopEnabled,
-                  walkthroughPreview: localMediaPreviews.walkthroughsPreview,
                 },
               }
             : {}),
@@ -11644,14 +11617,7 @@ export function configureRuntimeRoutes(
                 }),
               }
             : {}),
-          ...(taskWalkthroughs && localMediaPreviews
-            ? {
-                walkthroughs: {
-                  store: taskWalkthroughs,
-                  preview: localMediaPreviews.walkthroughsPreview,
-                },
-              }
-            : {}),
+          ...(taskWalkthroughs ? { walkthroughs: taskWalkthroughs } : {}),
           registry: captureRegistry,
           authorizeProject: authorizeBrowserProject,
           isStationInternalRequest,
@@ -12856,11 +12822,15 @@ export function configureRuntimeRoutes(
     buildProjectResolutionRouteDeps(context).resolver;
   // #6000: adding an installed plugin's pane as a person's own app, and
   // #5462 its layout.
-  const paneAppsPreview = context.featurePreviews.bind({
+  // Plugin apps graduated on 2026-12-21. Clients read this entry from the
+  // Station they add an app on, so an older Station that still refuses
+  // these routes answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
     id: 'pane-apps',
     label: 'Plugin apps',
     description:
-      'Add a plugin screen that needs no project to your apps in the sidebar.',
+      'Now part of Apps › Library. This switch can no longer be changed.',
+    enabled: () => true,
   });
   context.app.route(
     '/api/me',
@@ -12930,8 +12900,6 @@ export function configureRuntimeRoutes(
       canSeePlugin: canSeePluginForRequest,
       listPluginPanes: () =>
         layoutCatalog.listPluginWorkspacePaneContributions(),
-      paneAppsEnabled: () =>
-        paneAppsPreview.select({ enabled: () => true, disabled: () => false }),
       // #5462: an installed, enabled plugin layout, for adding it as an app.
       resolvePluginLayout: (plugin, layoutSlug) => {
         const item = layoutCatalog
@@ -14326,7 +14294,7 @@ export function configureRuntimeRoutes(
       code: 'project_conversations_unavailable',
     });
   });
-  if (localMediaPreviews) {
+  if (isPersonalHost) {
     const walkthroughs = new WalkthroughService({
       ...context.walkthroughImportDependencies,
       files: new ProjectFileTransactions(
@@ -14340,7 +14308,6 @@ export function configureRuntimeRoutes(
       '/api/projects/:projectSlug/walkthroughs',
       createWalkthroughRoutes({
         service: walkthroughs,
-        preview: localMediaPreviews.walkthroughsPreview,
         project: (slug) => context.projectService.getProject(slug),
         authorize: createBrowserProjectAuthorizer({
           operator: (request) => projectMembershipAuthority(request).operator(),
@@ -16221,7 +16188,6 @@ export function configureRuntimeRoutes(
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
-      choicesPreview: htmlReplyChoicesPreview,
       actions: visualReplyActions,
       capturePublisher: (sessionId) =>
         context.orchestrationService.captureHtmlReplyPublisher(sessionId),
@@ -16708,7 +16674,6 @@ export function configureRuntimeRoutes(
         readMcpAppPreview,
         authorizeMcpAppPreviewPin,
         resolveHtmlReplyPin: (page, board, request) => {
-          authorizeVisualReplyPreview();
           if (!canActOnVisualReply(page.sessionId, request)) return undefined;
           if (board.kind === 'session') {
             if (board.id !== page.sessionId) return undefined;

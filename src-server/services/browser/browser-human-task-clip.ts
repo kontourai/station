@@ -1,7 +1,6 @@
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createLogger } from '../../utils/logger.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   ProjectTaskRoomRuntime,
   TaskReviewAccess,
@@ -44,7 +43,6 @@ export class BrowserHumanTaskClip {
       >;
       captures: Pick<TaskBrowserCapture, 'pin'>;
       store: Pick<TaskWalkthroughStore, 'stage' | 'publish' | 'discard'>;
-      preview: FeaturePreviewSelector;
       localProjectIdFor(identity: string): string | undefined;
       isCurrent(request: Request): boolean;
     },
@@ -55,9 +53,7 @@ export class BrowserHumanTaskClip {
     conversationId: string,
     browser: BrowserSessionRecord,
   ): Promise<HumanTaskPreparation> {
-    const enabled = () =>
-      this.deps.preview.select({ enabled: () => true, disabled: () => false });
-    if (!enabled() || !this.deps.isCurrent(request)) return { kind: 'none' };
+    if (!this.deps.isCurrent(request)) return { kind: 'none' };
     const unavailable = {
       kind: 'unavailable' as const,
       reason: "You don't have access to this Task.",
@@ -95,7 +91,7 @@ export class BrowserHumanTaskClip {
     const current = async (
       next: Request,
     ): Promise<TaskReviewAccess | undefined> => {
-      if (!enabled() || !this.deps.isCurrent(next)) return undefined;
+      if (!this.deps.isCurrent(next)) return undefined;
       const bound =
         await this.deps.runtime.sessionTaskReviewAccess(conversationId);
       const access = await this.deps.runtime.personTaskReviewAccess({

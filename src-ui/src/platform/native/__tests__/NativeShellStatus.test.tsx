@@ -1,12 +1,11 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { NativeShellPreviews } from '../NativeShellPreviews';
+import { NativeShellStatus } from '../NativeShellStatus';
 
 const host = vi.hoisted(() => ({
   target: 'ios',
   main: true,
-  enabled: true,
   failed: false,
   current: true,
   pending: 3,
@@ -26,18 +25,6 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => authority,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [
-      {
-        id:
-          host.target === 'ios'
-            ? 'native-attention-badge'
-            : 'linux-tray-actions',
-        enabled: host.enabled,
-      },
-    ],
-    isError: host.failed,
-  }),
   useAttentionQuery: host.query,
 }));
 beforeEach(() => {
@@ -45,19 +32,19 @@ beforeEach(() => {
     current: true,
     target: 'ios',
     main: true,
-    enabled: true,
     failed: false,
     pending: 3,
   });
   host.invoke.mockReset().mockResolvedValue(null);
   host.query.mockReset().mockImplementation(() => ({
     data: { pendingCount: 9, needsYouCount: host.pending, items: [] },
+    isError: host.failed,
   }));
 });
 afterEach(cleanup);
 
-test('the iOS badge follows the bell and clears on loss of preview state even with cached data', async () => {
-  const view = render(<NativeShellPreviews />);
+test('the iOS badge follows the bell and clears when its feed fails even with cached data', async () => {
+  const view = render(<NativeShellStatus />);
   await waitFor(() =>
     expect(host.invoke).toHaveBeenCalledWith('station_attention_badge', {
       count: 3,
@@ -65,14 +52,14 @@ test('the iOS badge follows the bell and clears on loss of preview state even wi
   );
   expect(host.query).toHaveBeenCalledWith(authority, { enabled: true });
   host.pending = 1;
-  view.rerender(<NativeShellPreviews />);
+  view.rerender(<NativeShellStatus />);
   await waitFor(() =>
     expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
       count: 1,
     }),
   );
   host.failed = true;
-  view.rerender(<NativeShellPreviews />);
+  view.rerender(<NativeShellStatus />);
   await waitFor(() =>
     expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
       count: 0,
@@ -80,14 +67,14 @@ test('the iOS badge follows the bell and clears on loss of preview state even wi
   );
 });
 test('a Station switch clears the prior badge even when the query retains its data', async () => {
-  const view = render(<NativeShellPreviews />);
+  const view = render(<NativeShellStatus />);
   await waitFor(() =>
     expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
       count: 3,
     }),
   );
   host.current = false;
-  view.rerender(<NativeShellPreviews />);
+  view.rerender(<NativeShellStatus />);
   expect(host.query).toHaveBeenLastCalledWith(authority, { enabled: false });
   await waitFor(() =>
     expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
@@ -95,19 +82,9 @@ test('a Station switch clears the prior badge even when the query retains its da
     }),
   );
 });
-test('a disabled badge clears the prior launch without opening an attention feed', async () => {
-  host.enabled = false;
-  render(<NativeShellPreviews />);
-  await waitFor(() =>
-    expect(host.invoke).toHaveBeenCalledWith('station_attention_badge', {
-      count: 0,
-    }),
-  );
-  expect(host.query).not.toHaveBeenCalled();
-});
 test('the Linux tray only receives a switch and releases it on unmount', async () => {
   host.target = 'linux';
-  const view = render(<NativeShellPreviews />);
+  const view = render(<NativeShellStatus />);
   await waitFor(() =>
     expect(host.invoke).toHaveBeenCalledWith('station_linux_tray_actions', {
       enabled: true,
@@ -126,7 +103,7 @@ test.each(['web', 'android', 'windows', 'macos', 'linux'])(
   async (target) => {
     host.target = target;
     host.main = target !== 'linux';
-    render(<NativeShellPreviews />);
+    render(<NativeShellStatus />);
     await Promise.resolve();
     expect(host.invoke).not.toHaveBeenCalled();
     expect(host.query).not.toHaveBeenCalled();

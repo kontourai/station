@@ -24,8 +24,6 @@
 
     "config/feature-previews/session-goals.json",
 
-    "config/feature-previews/inline-browser-activity.json",
-
     "src-ui/src/__tests__/IntegrationsView.test.tsx",
 
     "src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts",

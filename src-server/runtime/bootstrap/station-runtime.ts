@@ -1631,8 +1631,11 @@ export class StationRuntime {
     return this.codexBoundToolsSeen.epoch;
   }
   private coordinatorChatSetting?: FeaturePreviewSelector;
-  /** #6067: default orchestration tools; never bound on a hosted Station. */
-  private stationDefaultToolsPreview?: FeaturePreviewSelector;
+  /**
+   * #6067: the Station tools in chats setting, read at each start; never
+   * composed on a hosted Station.
+   */
+  private stationDefaultToolsEnabled?: () => boolean;
   /** #5062/#5065/#5068: Project memory, models and usage. */
   /**
    * Composed with the services; absent until then, so every reader below
@@ -2439,23 +2442,12 @@ export class StationRuntime {
       this.composeMemberPasskeysSetting();
       this.composeCoordinatorChatSetting();
       // #6067: not offered on a hosted Station, where no session is given
-      // the default tools; an unbound selector reads as off everywhere.
+      // the default tools; an absent reader reads as off everywhere.
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
-      ) {
-        this.stationDefaultToolsPreview = this.featurePreviews.bind({
-          id: 'station-default-tools',
-          label: 'Station tools in chats',
-          // #6067 DEFAULT SWITCH. Off until the security review's blockers
-          // (docs/decisions/html-replies.md, "Review findings and the
-          // default") are closed and re-reviewed. Turning the default on is
-          // this one line: `defaultEnabled: true`.
-          defaultEnabled: false,
-          description:
-            'Give each new chat you start a small set of Station tools, on any Agent and engine: find, read, fork and settle chats, and delegate work to another Agent. Each acts with your access.',
-        });
-      }
+      )
+        this.composeStationDefaultToolsSetting();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
@@ -5394,7 +5386,7 @@ export class StationRuntime {
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
           coordinatorChatSetting: this.coordinatorChatSetting,
-          stationDefaultToolsPreview: this.stationDefaultToolsPreview,
+          stationDefaultToolsEnabled: this.stationDefaultToolsEnabled,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
             if (!this.projectCoordination) return undefined;
@@ -6562,7 +6554,7 @@ export class StationRuntime {
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
       coordinatorChatSetting: this.coordinatorChatSetting,
-      stationDefaultToolsPreview: this.stationDefaultToolsPreview,
+      stationDefaultToolsEnabled: this.stationDefaultToolsEnabled,
       projectCoordination: this.projectCoordination,
       projectWorkingConfiguration: this.projectWorkingConfiguration,
       learningReview: this.learningReview,
@@ -7109,6 +7101,38 @@ export class StationRuntime {
    * released before the graduation, and a chat on this Station seen from
    * another, still read to show stored copies.
    */
+  /**
+   * #6067: **Station tools in chats** (`AppConfig.stationDefaultTools`),
+   * the default-off setting that replaced the `station-default-tools`
+   * preview on 2026-12-21. Read synchronously at each start and each
+   * resolution; an unreadable config reads as off. The catalog keeps a
+   * graduated entry that follows the setting, which Settings reads as "this
+   * Station offers it" before showing the switch.
+   */
+  private composeStationDefaultToolsSetting(): void {
+    const enabled = () => {
+      try {
+        return (
+          this.configLoader.readAppConfigSync().stationDefaultTools === true
+        );
+      } catch (error) {
+        this.logger.warn(
+          'Station tools in chats: the app configuration could not be read; treating the setting as off',
+          { error },
+        );
+        return false;
+      }
+    };
+    this.stationDefaultToolsEnabled = enabled;
+    this.featurePreviews.keepGraduated({
+      id: 'station-default-tools',
+      label: 'Station tools in chats',
+      description:
+        'Now a setting in Permissions and safety. This switch can no longer be changed.',
+      enabled,
+    });
+  }
+
   private composeChatHostImagesSetting(): void {
     const setting = new ChatHostImagesSetting({
       readAppConfig: () => this.configLoader.readAppConfigSync(),

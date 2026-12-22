@@ -1334,27 +1334,10 @@ test.describe('Settings discovery and preferences', () => {
 });
 async function withNavigationHistory(
   page: import('@playwright/test').Page,
-  request: import('@playwright/test').APIRequestContext,
   journey: () => Promise<void>,
 ) {
-  await page.goto('/settings?view=feature-previews');
-  const preview = page.getByRole('switch', { name: 'Enable Back and Forward' });
-  await expect(preview).not.toBeChecked();
-  await expect(
-    page.getByRole('group', { name: 'Station navigation history' }),
-  ).toHaveCount(0);
-  try {
-    await preview.click();
-    await expect(preview).toBeChecked();
-    await journey();
-  } finally {
-    const operator = createAuthenticatedE2ERequest(request);
-    const saved = await operator.put(
-      `${resolveE2EApiBase()}/api/feature-previews/navigation-history`,
-      { data: { enabled: false } },
-    );
-    expect(saved.ok()).toBe(true);
-  }
+  await page.goto('/settings');
+  await journey();
 }
 
 test.describe('Desktop Settings shortcuts', () => {
@@ -1493,11 +1476,10 @@ test.describe('Desktop Settings shortcuts', () => {
 test.describe('Back and Forward on desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 
-  test('the preview connects the keyboard and toolbar to the same history', async ({
+  test('the keyboard and toolbar share the same history', async ({
     page,
-    request,
   }, testInfo) => {
-    await withNavigationHistory(page, request, async () => {
+    await withNavigationHistory(page, async () => {
       const history = page.getByRole('group', {
         name: 'Station navigation history',
       });
@@ -1559,9 +1541,8 @@ test.describe('Back and Forward on a phone', () => {
 
   test('browser history works on a phone without adding Station controls', async ({
     page,
-    request,
   }) => {
-    await withNavigationHistory(page, request, async () => {
+    await withNavigationHistory(page, async () => {
       const history = page.getByRole('group', {
         name: 'Station navigation history',
       });
@@ -1588,74 +1569,43 @@ test.describe('Back and Forward on a phone', () => {
 
 test('voice settings persist without downloading speech tools', async ({
   page,
-  request,
 }, testInfo) => {
   test.setTimeout(120_000);
   expect(process.env.STATION_E2E_HOME).toBeTruthy();
-  const operator = createAuthenticatedE2ERequest(request);
   const downloads: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/media-tools/download')
       downloads.push(request.method());
   });
-  await page.goto('/settings?view=feature-previews');
-  const changed: string[] = [];
-  try {
-    for (const [id, label] of [
-      ['station-voice', 'Station Voice'],
-      ['local-speech', 'Local speech'],
-    ] as const) {
-      const toggle = page.getByRole('switch', {
-        name: `Enable ${label}`,
-        exact: true,
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto('/settings?view=voice');
+      const rate = page.getByRole('combobox', { name: 'Playback speed' });
+      await rate.selectOption('1.25');
+      await page.reload();
+      await expect(rate).toHaveValue('1.25');
+      await page.screenshot({
+        path: testInfo.outputPath(`voice-${width}-${theme}.png`),
       });
-      await expect(toggle).not.toBeChecked();
-      changed.push(id);
-      await toggle.click();
-      await expect(toggle).toBeChecked();
-    }
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const theme of ['dark', 'light'] as const) {
-        await page.emulateMedia({ colorScheme: theme });
-        await page.goto('/settings?view=voice');
-        const rate = page.getByRole('combobox', { name: 'Playback speed' });
-        await rate.selectOption('1.25');
-        await page.reload();
-        await expect(rate).toHaveValue('1.25');
-        await page.screenshot({
-          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
-        });
-        await page
-          .getByRole('link', { name: 'Manage speech services' })
-          .click();
-        const group = page.getByRole('region', { name: 'Speech services' });
-        await expect(group.getByText('Parakeet · English')).toBeVisible();
-        await group
-          .getByRole('button', { name: 'Set up', exact: true })
-          .click();
-        await expect(group.getByLabel('Server address')).toHaveValue(
-          'http://localhost:8000',
-        );
-        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
-        await page.screenshot({
-          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
-        });
-        expect(
-          await group.evaluate(
-            (element) => element.scrollWidth - element.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(1);
-      }
-    }
-    expect(downloads).toEqual([]);
-  } finally {
-    for (const id of changed.reverse()) {
-      const restored = await operator.put(
-        `${resolveE2EApiBase()}/api/feature-previews/${id}`,
-        { data: { enabled: false } },
+      await page.getByRole('link', { name: 'Manage speech services' }).click();
+      const group = page.getByRole('region', { name: 'Speech services' });
+      await expect(group.getByText('Parakeet · English')).toBeVisible();
+      await group.getByRole('button', { name: 'Set up', exact: true }).click();
+      await expect(group.getByLabel('Server address')).toHaveValue(
+        'http://localhost:8000',
       );
-      expect.soft(restored.ok(), id).toBe(true);
+      await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+      });
+      expect(
+        await group.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
     }
   }
+  expect(downloads).toEqual([]);
 });

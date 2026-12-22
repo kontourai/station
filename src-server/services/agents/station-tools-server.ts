@@ -376,7 +376,7 @@ const UNAVAILABLE: Record<
   'switch-off': {
     reason: 'switch-off',
     message: 'Station tools in chats is off for this Station.',
-    action: { kind: 'feature-previews', label: 'Open Feature previews' },
+    action: { kind: 'station-tools-setting', label: 'Open the setting' },
   },
   'no-tools': {
     reason: 'no-tools',

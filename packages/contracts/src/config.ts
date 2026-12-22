@@ -227,6 +227,7 @@ export interface AppConfig {
    * Feature Preview; a saved preview choice of on carries over once.
    */
   pinnedLocalHost?: boolean;
+  /**
    * Retired Feature Previews that became default-off Station settings on
    * 2026-12-21 (owner decision: retire every preview but `chat-workspace`).
    * A home whose saved preview choice was on starts with its setting on.
@@ -257,6 +258,16 @@ export interface AppConfig {
   pluginToolGateway?: boolean;
   /** `storage-report`: Station keeps one local database size sample per day for the storage report's growth figures. */
   storageSizeSamples?: boolean;
+  /**
+   * Gives each new chat a person starts on a personal Station a small set
+   * of Station tools on any Agent and engine: find, read, fork and settle
+   * chats, and delegate work to another Agent. Each acts with that person's
+   * access, and a delegated task can spend model credits. **Default off**,
+   * and only the operator in person may change it. Read at each start, so a
+   * change applies to new chats. Replaced the `station-default-tools`
+   * Feature Preview; a saved on choice carries over once.
+   */
+  stationDefaultTools?: boolean;
   /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches

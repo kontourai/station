@@ -30,7 +30,7 @@ export async function invokeGlobalPrompt(
     model?: string;
     structureModel?: string;
     system?: string;
-    visual?: { frames: string[]; check: () => void; signal: AbortSignal };
+    visual?: { frames: string[]; signal: AbortSignal };
   },
 ) {
   const configurationLease = captureRuntimeConfigurationLease(ctx);
@@ -143,10 +143,7 @@ export async function invokeGlobalPrompt(
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
 
   const { visual } = payload;
-  if (visual) {
-    visual.check();
-    visual.signal.throwIfAborted();
-  }
+  visual?.signal.throwIfAborted();
   const generate = visual
     ? tempAgent.generateVisualAnswer?.bind(tempAgent)
     : undefined;
@@ -173,7 +170,6 @@ export async function invokeGlobalPrompt(
     },
   );
 
-  visual?.check();
   if (!schema) {
     return {
       success: true,

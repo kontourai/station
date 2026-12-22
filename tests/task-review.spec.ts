@@ -611,13 +611,6 @@ syncBuiltinESMExports();
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      expect(
-        await apiJson(page, '/api/feature-previews/walkthroughs', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: true }),
-        }),
-      ).toMatchObject({ success: true });
       const current = await apiJson<{
         data: { projectId: string; id: string; createdAt: string };
       }>(page, `/api/tasks/${taskId}`);

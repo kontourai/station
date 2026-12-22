@@ -22,12 +22,6 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
-    "config/feature-previews/native-attention-badge.json",
-
-    "config/feature-previews/linux-tray-actions.json",
-
-    "config/feature-previews/native-project-browser.json",
-
     "src-ui/src/views/plugin-management/PluginUpdates.tsx",
 
     "docs/user/html-replies.md",

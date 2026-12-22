@@ -80,13 +80,16 @@ export function PermissionsSettings({
   const { devices } = useDevicesWithAccess();
   const autopilot = useAutopilotStatus(!readOnly);
   const delegation = useDelegationStatus(!readOnly);
-  // Only a Station where agents can ask in chat to read the server logs lists
-  // this graduated entry; hosted Stations never offer that card.
-  const chatLogRequestsServed =
-    useFeaturePreviewsQuery().data?.some(
-      ({ id, graduated }) =>
-        id === 'chat-server-log-approval' && graduated === true,
+  // A Station lists each retired preview as graduated only where its
+  // setting applies: hosted Stations never offer the chat log card or Station
+  // tools in chats, and an older Station still shows its preview switch.
+  const previews = useFeaturePreviewsQuery().data;
+  const settingServed = (previewId: string) =>
+    previews?.some(
+      ({ id, graduated }) => id === previewId && graduated === true,
     ) === true;
+  const chatLogRequestsServed = settingServed('chat-server-log-approval');
+  const stationToolsServed = settingServed('station-default-tools');
   const stationDefault =
     savedConfig.defaultApprovalMode ?? 'connection-default';
   const exceptions: PermissionException[] = [];
@@ -365,11 +368,13 @@ export function PermissionsSettings({
           </p>
           <StationConfigSection
             {...settingProps}
-            settingKeys={
-              chatLogRequestsServed
-                ? ['approvalGuardian', 'chatServerLogApproval']
-                : ['approvalGuardian']
-            }
+            settingKeys={[
+              'approvalGuardian',
+              ...(chatLogRequestsServed
+                ? (['chatServerLogApproval'] as const)
+                : []),
+              ...(stationToolsServed ? (['stationDefaultTools'] as const) : []),
+            ]}
             readOnly={readOnly}
           />
           {!readOnly && (

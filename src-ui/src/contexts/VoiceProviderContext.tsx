@@ -27,7 +27,6 @@ import {
 } from './DeviceSettingsContext';
 
 interface VoiceProviderContextValue {
-  stationVoice: boolean;
   connectionId?: string;
   connectSpeech: (dispose: () => void) => void;
   disconnectSpeech: () => void;
@@ -68,8 +67,7 @@ export function VoiceProviderContext({
     },
     [disconnectSpeech],
   );
-  const { stationVoice, connectionId } =
-    useLocalSpeechProvider(disconnectSpeech);
+  const { connectionId } = useLocalSpeechProvider(disconnectSpeech);
 
   // Subscribe to registry changes — re-renders when providers are added/removed
   const availableSTT = useSyncExternalStore(
@@ -130,7 +128,6 @@ export function VoiceProviderContext({
 
   const value = useMemo(
     () => ({
-      stationVoice,
       connectionId,
       connectSpeech,
       disconnectSpeech,
@@ -142,7 +139,6 @@ export function VoiceProviderContext({
       setTTSProvider,
     }),
     [
-      stationVoice,
       connectionId,
       connectSpeech,
       disconnectSpeech,

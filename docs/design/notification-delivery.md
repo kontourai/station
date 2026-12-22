@@ -1197,12 +1197,12 @@ wake-from-cold can be verified without a sender — see
 
 ## Native status indicators
 
-The [native status previews](../../src-ui/src/platform/native/NativeShellPreviews.tsx)
+The [native status indicators](../../src-ui/src/platform/native/NativeShellStatus.tsx)
 run only in the main shell. On iOS, the app icon mirrors the bell's Needs you
 count. It clears when the Station scope expires or the feed is unavailable.
 It needs existing badge permission and a running client. It adds no background delivery or permission prompt. On Linux,
 tray activation opens Station and the tooltip shows the local access request
-count. Neither preview sends notification content to the tray or icon.
+count. Neither sends notification content to the tray or icon.
 
 ## Desktop local access review
 

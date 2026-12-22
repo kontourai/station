@@ -6,12 +6,8 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { readPromptLink } from '../../lib/promptLink';
 
-const flags = vi.hoisted(() => ({ current: new Set<string>() }));
 const copied = vi.hoisted(() => [] as string[]);
 
-vi.mock('../useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => flags.current,
-}));
 const origin = vi.hoisted(() => ({
   current: { verified: true, origin: 'http://station.test' } as
     | { verified: true; origin: string }
@@ -32,20 +28,11 @@ import { usePromptLinkActions } from '../usePromptLinkActions';
 const trigger = document.createElement('button');
 
 beforeEach(() => {
-  flags.current = new Set(['prompt-links']);
   origin.current = { verified: true, origin: 'http://station.test' };
   copied.length = 0;
 });
 
 describe('Copy link to this draft', () => {
-  test('is not offered while the preview is off', () => {
-    flags.current = new Set();
-    const { result } = renderHook(() =>
-      usePromptLinkActions({ prompt: 'hello', context: '__global__' }),
-    );
-    expect(result.current).toEqual([]);
-  });
-
   test('copies a link on this address that reads back as this draft', () => {
     const { result } = renderHook(() =>
       usePromptLinkActions({ prompt: 'Fix the build', context: 'api' }),

@@ -265,8 +265,8 @@ Agent grouping and Agent & model overrides. Today, Project Overview offers
 to the prompt. If the empty Project finishes loading while you’re navigating
 the sidebar, focus stays in the sidebar.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
-New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
-`prompt-links` is on.
+New Chat offers it once a visual skill is installed. **Copy link to this draft** now appears
+there too.
 
 The Project comparison captures also precede the shared Project Room and
 Overview-first navigation. They retain their original revisions. Overview starts a direct Agent chat or helps shape a Task for the current
@@ -371,7 +371,7 @@ permissions pick. The same model can be chosen twice with different effort
 options. The list and header name each compared chat's model while its tab is
 open. Comparison membership stays in browser memory.
 
-The **Send and start another** preview adds a second action to the dock's
+**Send and start another** adds a second action to the dock's
 start composer. It uses the same first send. Once Station accepts that send,
 the draft clears and keeps the Project, Agent, models and effort. The desktop
 composer regains focus. On a phone, the keyboard waits for a tap. Files and
@@ -2157,7 +2157,7 @@ simple per-device preference rather than claiming to detect an attached keyboard
   dictation and takes the transcript with it. An unavailable mic stays focusable;
   tapping or activating it opens its reason, including when the composer cannot
   accept dictation.
-  With the Station Voice preview, Talk in an existing writable host chat
+  Talk in an existing writable host chat
   sends a separate speech turn through the same composer controller and
   binds playback to the accepted provider turn. A draft does not block it:
   with anything in the composer, the words go out as a message the composer

@@ -638,6 +638,15 @@
       "configKey": "chatServerLogApproval"
     },
     {
+      "id": "station-default-tools",
+      "label": "Station tools in chats",
+      "help": "New chats you start get Station tools to find, read, fork and settle chats and delegate work.",
+      "scope": "station",
+      "section": "permissions",
+      "route": "/settings?view=permissions&highlight=station-default-tools",
+      "configKey": "stationDefaultTools"
+    },
+    {
       "id": "default-model",
       "label": "Default model",
       "help": "The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.",

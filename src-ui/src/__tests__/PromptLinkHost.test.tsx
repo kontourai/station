@@ -29,12 +29,6 @@ import {
 } from '../lib/newChatIntent';
 
 const state = vi.hoisted(() => ({
-  previews: {
-    isSuccess: true,
-    data: [{ id: 'prompt-links', enabled: true }] as
-      | Array<{ id: string; enabled: boolean }>
-      | undefined,
-  },
   projects: {
     projects: [] as Array<{ slug: string }>,
     isLoading: false,
@@ -45,13 +39,6 @@ const setDockState = vi.hoisted(() => vi.fn());
 const toasts = vi.hoisted(() => [] as string[]);
 const fetchMock = vi.hoisted(() => vi.fn());
 
-const previewReads = vi.hoisted(() => ({ count: 0 }));
-vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => {
-    previewReads.count += 1;
-    return state.previews;
-  },
-}));
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => state.projects,
 }));
@@ -137,13 +124,8 @@ const link = (prompt: string, rest = '') =>
   `/?chat=keep#prompt=${encodeURIComponent(prompt)}${rest}`;
 
 beforeEach(() => {
-  state.previews = {
-    isSuccess: true,
-    data: [{ id: 'prompt-links', enabled: true }],
-  };
   state.projects = { projects: [], isLoading: false, isConfirmedLoaded: true };
   toasts.length = 0;
-  previewReads.count = 0;
   setDockState.mockReset();
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
@@ -439,51 +421,9 @@ test('a page without a link asks Station for nothing', async () => {
   );
   render(page());
   await act(async () => {});
-  expect(previewReads.count).toBe(0);
+  expect(fetchMock).not.toHaveBeenCalled();
   expect(window.location.hash).toBe('#station-message=m1');
   // A link arriving later is still read.
   openAddress(link('hello'));
   await waitFor(() => expect(message().value).toBe('hello'));
-  expect(previewReads.count).toBeGreaterThan(0);
-});
-
-describe('with the preview off or unread', () => {
-  test('off: opens no draft and takes the link out of the address', async () => {
-    state.previews = {
-      isSuccess: true,
-      data: [{ id: 'prompt-links', enabled: false }],
-    };
-    openAddress(link('hello', '&project=api'));
-    render(page());
-    await waitFor(() => expect(window.location.hash).toBe(''));
-    await act(async () => {});
-    expect(message().value).toBe('');
-    expect(toasts).toEqual([]);
-    expect(setDockState).not.toHaveBeenCalled();
-    // Turning the preview on later does not bring an old link back.
-    state.previews = {
-      isSuccess: true,
-      data: [{ id: 'prompt-links', enabled: true }],
-    };
-    act(() => {
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-    });
-    await act(async () => {});
-    expect(message().value).toBe('');
-  });
-
-  test('not read, or the read failed: nothing opens until the previews are known', async () => {
-    state.previews = { isSuccess: false, data: undefined };
-    openAddress(link('hello'));
-    const view = render(page());
-    await act(async () => {});
-    expect(message().value).toBe('');
-    expect(setDockState).not.toHaveBeenCalled();
-    state.previews = {
-      isSuccess: true,
-      data: [{ id: 'prompt-links', enabled: true }],
-    };
-    view.rerender(page());
-    await waitFor(() => expect(message().value).toBe('hello'));
-  });
 });
