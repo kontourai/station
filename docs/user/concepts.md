@@ -360,7 +360,7 @@ Display-only notes appear immediately without sending anything to an engine.
 
 ### Resume an ended Task
 
-With **Resume ended Tasks** on in Settings → Advanced → Feature previews, a
+On a personal Station, a
 `done` Task on a GitHub item from the Project board shows when it ended, when
 it can no longer be resumed (14 days later) and how many GitHub follow-ups were
 recorded since. If you are the Station operator, in person, choose **Resume**,

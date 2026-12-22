@@ -56,7 +56,7 @@ and backs off for 15 minutes (a restart tries again).
   into the ended status and never moved by an edit. A Task that ended before
   Station recorded end times has none; for it alone `updatedAt` stands in, so
   an edit after its end can extend following, never shorten it. Polling never
-  changes a Task's status. With the `task-resume` preview on, the Station
+  changes a Task's status. On a personal Station, the Station
   operator in person can resume a `done` Task after reading its follow-ups
   ([Resuming ended Tasks](ended-task-resume.md)).
 - **Followed items.** The primary work item and each github.com pull request

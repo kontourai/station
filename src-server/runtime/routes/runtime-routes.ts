@@ -7411,21 +7411,23 @@ export function configureRuntimeRoutes(
         createPersonalTaskAnswerSupportModule(context),
     }),
   );
-  // #4554: resume an ended Task, behind the `task-resume` Feature Preview.
-  // Personal mode only: hosted mode neither binds the preview nor mounts the
-  // route, and `taskResume` is withdrawn from its handshake (one predicate).
+  // #4554: resume an ended Task. Personal mode only: hosted mode does not
+  // mount the route, and `taskResume` is withdrawn from its handshake (one
+  // predicate).
   if (
     servesTaskResume({
       hosted:
         hostedTenantRegistry !== undefined || isHostedTenantExecutionRequired(),
     })
   ) {
-    const taskResumePreview = context.featurePreviews.bind({
-      // A literal, as docs:feature-previews:check reads it.
+    // Graduated 2026-12-21: older clients show Resume only while this entry
+    // reads as on.
+    context.featurePreviews.keepGraduated({
       id: 'task-resume',
       label: 'Resume ended Tasks',
       description:
-        'Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading follow-ups.',
+        'Now part of ended Tasks. This switch can no longer be changed.',
+      enabled: () => true,
     });
     const taskResumeEvents = context.orchestrationEventStore;
     const taskResumeLeadConversation = (sessionId: string) =>
@@ -7435,11 +7437,6 @@ export function configureRuntimeRoutes(
       '/api/tasks',
       createTaskResumeRoutes({
         service: context.taskGraphService,
-        enabled: () =>
-          taskResumePreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
         inPersonPrincipal: (request) => {
           try {
             if (

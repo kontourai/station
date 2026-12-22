@@ -873,8 +873,8 @@ const CONSUMED_FLAGS: Record<
     }
   },
   // #4554: GET /api/tasks/:taskId/resume answers only where the runtime
-  // mounts it, from the same predicate as the flag (personal mode), with the
-  // `task-resume` preview on and a permitted person.
+  // mounts it, from the same predicate as the flag (personal mode), for a
+  // permitted person.
   taskResume: async (deployment) => {
     const task = {
       id: 'task-1',
@@ -896,7 +896,6 @@ const CONSUMED_FLAGS: Record<
         '/api/tasks',
         createTaskResumeRoutes({
           service: { readTaskView: () => task } as never,
-          enabled: () => true,
           inPersonPrincipal: () => 'owner',
           authorizeTask: () => true,
           isTaskSessionTurnActive: () => false,

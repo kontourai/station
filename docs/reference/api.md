@@ -2740,12 +2740,10 @@ operate-tier viewer next refreshes that conversation, and nothing reconciles
 without one. A store carrying the flag is refused by older Station builds: clear
 it before a rollback.
 
-`GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), behind
-the default-off `task-resume` Feature Preview and only on a personal Station:
-hosted mode mounts neither, and its handshake withdraws the `taskResume` flag.
-With the preview off both answer `404` `task_resume_unavailable`; the `POST`
-reads the preview again under the Task store lock, so a write or replay already
-admitted when the preview is turned off is refused the same way. The caller must
+`GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), only on
+a personal Station: hosted mode mounts neither, and its handshake withdraws the
+`taskResume` flag. A Station from before December 21, 2026 with its
+`task-resume` preview off answers both with `404` `task_resume_unavailable`. The caller must
 be the Station operator in person and not a request that may be an agent's
 (`isOperatorInPersonNotAgent`), on top of the task family's tier (read for the
 `GET`, operate for the `POST`), and must currently be able to read the Task,
