@@ -6,13 +6,17 @@ receipts, and availability are always read from their owning feature.
 
 ## Pin and arrange work
 
-Open a Project, expand **Open workspace**, then choose **Add pane** and
-**Work Board**. Enter the
-exact reference ID and any required owner scope. A Task's owner scope is the
-exact Station Project **slug** (not its UUID); a Flow run's scope is the exact
-Project ID. You can pin Projects, Tasks, Sessions, approval requests, gate or
-Flow runs, scheduled outcomes, receipts, artifacts, and Agents. Station keeps
+Open a Project, select **Files**, then choose **Add a pane** and
+**Work Board**. The **Add a pin** form starts open. Collapse it to make
+room for the Board. Reopening it keeps your draft and focuses **Reference
+kind**. Enter the exact reference ID and any required owner scope to enable
+**Pin work**.
+Use the exact Project **slug** for a Task and the Project ID for a Flow run.
+You can pin Projects, Tasks, Sessions, approval requests, gate or Flow runs,
+scheduled outcomes, receipts, artifacts, and Agents. Station keeps
 the typed identity you entered and never tries to repair a mismatched owner.
+You can type the next reference ID while a pin saves. When the save succeeds,
+Station clears the ID field only if it still contains the submitted text.
 
 Each card keeps its linked title separate from its **Drag** handle, so opening
 work never starts a move. Drag that handle to move a pin, and use the small
@@ -24,12 +28,15 @@ choose **Open canvas**; this avoids duplicate canvas controls in the compact
 focus path.
 
 Use the zoom controls to zoom in or out, or **Reset** to restore the default
-camera. Drag an empty part of the canvas to pan. Motion is not animated when
+camera. Drag an empty part of the canvas to pan. Moving a pin, resizing it or
+panning saves once on release, using the Board revision from the start of the
+drag. If the Board changed during the drag, review the refreshed Board and
+repeat the move if you still want it. Motion is not animated when
 your system requests reduced motion.
 
 ## Name, clean up, and restore
 
-Edit the Board title and choose **Save title**. **Undo** restores the prior
+Enter a new, nonblank Board title to enable **Save title**. **Undo** restores the prior
 Board snapshot. **Remove missing** appears for references reported missing by
 the last loaded owner resolution. The cleanup request checks the Board revision
 and asks the owners again about the selected pins. If any are no longer

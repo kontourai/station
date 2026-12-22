@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -19,6 +19,7 @@ import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
+import { ListRefreshPull } from '../../components/refresh/ListRefresh';
 import { SkeletonBlock } from '../../components/state';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
@@ -215,6 +216,7 @@ export function HomeSurface({
     Boolean(model.remoteReadError) ||
     model.remoteUnavailable.length > 0 ||
     model.remoteAuthenticationRequired.length > 0;
+  const showWork = hasWork || !showWelcome || hasRemoteWorkNotice;
   const showRecentWork =
     !continued ||
     model.workLoading ||
@@ -297,6 +299,7 @@ export function HomeSurface({
   // engines and their links; with work on the page it follows the composer.
   const card = <HomeCardSlot fresh={showWelcome} onNavigate={onNavigate} />;
 
+  const pageRef = useRef<HTMLDivElement>(null);
   const page = (
     <>
       {/* U2: the first inbox row sat 35 tab stops in. A keyboard reader lands
@@ -349,7 +352,7 @@ export function HomeSurface({
           {actions}
           {card}
           <HomeCoordinatorCard />
-          {(!showWelcome || hasRemoteWorkNotice) && recentWork}
+          {showWork && recentWork}
         </>
       )}
     </>
@@ -359,7 +362,19 @@ export function HomeSurface({
   // remounted when first run ends; it only stops offering the shared start.
   return (
     <FirstRunStartProvider found={found} enabled={model.firstSession}>
-      {homeShown ? page : <SkeletonBlock count={3} label="Loading your Home" />}
+      {homeShown ? (
+        <div ref={pageRef}>
+          <ListRefreshPull
+            surfaceRef={pageRef}
+            refresh={model.refreshWork}
+            enabled={showWork}
+          >
+            {page}
+          </ListRefreshPull>
+        </div>
+      ) : (
+        <SkeletonBlock count={3} label="Loading your Home" />
+      )}
       {/* Closes by itself once the engine is found: the choice is made and
           the page moves on to its sign-in. */}
       {choosingEngine && installing && (

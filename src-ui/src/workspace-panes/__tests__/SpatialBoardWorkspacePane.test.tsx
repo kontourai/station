@@ -1,7 +1,15 @@
 /** @vitest-environment jsdom */
 
 import { createWorkspaceSpatialBoardPaneInstance } from '@kontourai/station-contracts/workspace-spatial-board';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const replace = vi.fn();
@@ -222,7 +230,7 @@ describe('SpatialBoardWorkspacePane', () => {
     expect(resolutionRefetch).toHaveBeenCalledTimes(1);
   });
 
-  test('makes an empty board actionable and focuses disclosed pin controls', () => {
+  test('reopening the only pin form focuses its first field and keeps the draft', async () => {
     board.pins = [];
     const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
     if (!instance) throw new Error('expected board instance');
@@ -232,11 +240,18 @@ describe('SpatialBoardWorkspacePane', () => {
         instance={instance}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add a pin' }));
-    expect(document.querySelector('details')?.hasAttribute('open')).toBe(true);
-    expect(document.activeElement).toBe(
-      screen.getByLabelText('Reference kind'),
-    );
+    const user = userEvent.setup();
+    const disclosure = screen.getByText('Add a pin');
+    const kind = screen.getByLabelText('Reference kind');
+    const id = screen.getByLabelText('Exact reference ID');
+    expect(document.activeElement).not.toBe(kind);
+    await user.type(id, 'draft-task');
+    await user.click(disclosure);
+    expect(disclosure.closest('details')?.open).toBe(false);
+    await user.click(disclosure);
+    await waitFor(() => expect(document.activeElement).toBe(kind));
+    expect(screen.getByDisplayValue('draft-task')).toBe(id);
+    expect(create).not.toHaveBeenCalled();
   });
 
   test('does not mount performance hooks or marker attributes in an ordinary build', () => {
@@ -278,7 +293,7 @@ describe('SpatialBoardWorkspacePane', () => {
     });
   });
 
-  test('pins exact user-entered Session identity', () => {
+  test('pins the exact Session and preserves the next ID typed while saving', () => {
     const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
     if (!instance) throw new Error('expected board instance');
     render(
@@ -301,8 +316,12 @@ describe('SpatialBoardWorkspacePane', () => {
           reference: { kind: 'session', id: 'session-new' },
         }),
       },
-      expect.objectContaining({ onSuccess: expect.any(Function) }),
+      expect.anything(),
     );
+    const field = screen.getByLabelText('Exact reference ID');
+    fireEvent.change(field, { target: { value: 'session-next' } });
+    act(() => create.mock.calls[0][1].onSuccess());
+    expect(field).toHaveProperty('value', 'session-next');
   });
 
   test('pins a Task only with its exact canonical Project slug', () => {
@@ -314,15 +333,18 @@ describe('SpatialBoardWorkspacePane', () => {
         instance={instance}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Exact reference ID'), {
-      target: { value: 'task-current' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Pin work' }));
+    const pin = screen.getByRole('button', { name: 'Pin work' });
+    const id = screen.getByLabelText('Exact reference ID');
+    const slug = screen.getByLabelText('Exact Task Project slug');
+    expect(pin).toHaveProperty('disabled', true);
+    fireEvent.change(id, { target: { value: 'task-current' } });
+    fireEvent.change(slug, { target: { value: '   ' } });
+    expect(pin).toHaveProperty('disabled', true);
+    fireEvent.click(pin);
     expect(create).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Exact Task Project slug'), {
-      target: { value: 'station-berd-dogfood' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Pin work' }));
+    fireEvent.change(slug, { target: { value: ' station-berd-dogfood ' } });
+    expect(pin).toHaveProperty('disabled', false);
+    fireEvent.click(pin);
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         pin: expect.objectContaining({
@@ -471,6 +493,44 @@ describe('SpatialBoardWorkspacePane', () => {
     });
   });
 
+  test.each(['move', 'resize', 'pan'])(
+    'a refresh during a %s keeps the gesture on its original Board revision',
+    (gesture) => {
+      const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
+      if (!instance) throw new Error('expected board instance');
+      const pane = () => (
+        <SpatialBoardWorkspacePane
+          descriptor={WORKSPACE_SPATIAL_BOARD_PANE_DESCRIPTOR}
+          instance={instance}
+        />
+      );
+      const view = render(pane());
+      const target =
+        gesture === 'pan'
+          ? screen.getByRole('region', { name: 'Spatial canvas' })
+          : screen.getByRole('button', {
+              name: gesture === 'move' ? /Move task / : /Resize task /,
+            });
+      fireEvent.pointerDown(target, {
+        pointerId: 1,
+        button: 0,
+        clientX: 10,
+        clientY: 10,
+      });
+      fireEvent.pointerMove(target, { pointerId: 1, clientX: 30, clientY: 40 });
+      board.revision = 4;
+      board.camera = { x: 50, y: 80, zoom: 2 };
+      board.pins = board.pins.map((pin) => ({ ...pin, x: 500 }));
+      view.rerender(pane());
+      fireEvent.pointerUp(target, { pointerId: 1, clientX: 30, clientY: 40 });
+      const write = gesture === 'pan' ? setCamera : replace;
+      expect(write).toHaveBeenCalledTimes(1);
+      expect(write).toHaveBeenCalledWith(
+        expect.objectContaining({ expectedRevision: 3 }),
+      );
+    },
+  );
+
   test('raises the focused interaction card without persisting a z-order change', () => {
     const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
     if (!instance) throw new Error('expected board instance');
@@ -611,10 +671,14 @@ describe('SpatialBoardWorkspacePane', () => {
         instance={instance}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Board title'), {
-      target: { value: 'My board' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save title' }));
+    const save = screen.getByRole('button', { name: 'Save title' });
+    const title = screen.getByLabelText('Board title');
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(title, { target: { value: '   ' } });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(title, { target: { value: ' My board ' } });
+    expect(save).toHaveProperty('disabled', false);
+    fireEvent.click(save);
     expect(setTitle).toHaveBeenCalledWith({
       expectedRevision: 3,
       title: 'My board',

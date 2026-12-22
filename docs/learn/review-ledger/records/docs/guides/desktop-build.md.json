@@ -302,7 +302,9 @@
 
     "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
 
-    "src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts"
+    "src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts",
+
+    "src-ui/src/views/settings/settings-pages.ts"
   ],
 
   "checks": [
