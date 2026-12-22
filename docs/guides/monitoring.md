@@ -1176,6 +1176,7 @@ Cache-only and total-only engine measurements count in token-reporting coverage.
 In **Usage across Stations**, select the coverage status to check each Station
 and provider. Unknown coverage means the source supplied no coverage details.
 Reported costs and estimates describe usage. Check your provider account for charges.
+Tokens used to generate summaries appear in compaction details, outside these totals.
 An empty receipt page leaves the window totals intact. Use **Next receipts**
 when available, even if the current page is empty. **View receipts**
 appears only when the page contains receipts.
