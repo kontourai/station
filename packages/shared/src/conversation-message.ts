@@ -336,7 +336,7 @@ export interface ConversationMessage {
   };
 }
 
-export function turnAbortDisplayText(
+export function abortReasonForDisplay(
   reason: string | undefined,
 ): string | undefined {
   return reason === 'stream_ended_without_finish'
