@@ -15,7 +15,7 @@ The kernel is the lower layer. The private experimental
 [`@kontourai/agent-runtime`](../agent-runtime/README.md) package now consumes its
 public contracts for the model journal and agent-turn journal of #3573.
 Station adopts tool replay safety, approvals and fenced recovery behind its
-off-by-default Crash-durable Station Agent preview. This Station-owned workspace
+off-by-default Crash-durable Station Agent setting (`durableStationAgent`). This Station-owned workspace
 consumer does not qualify a second independent product or a Tier 2 extraction.
 The kernel takes no model dependency; the upper package binds the existing
 native framework loops.
