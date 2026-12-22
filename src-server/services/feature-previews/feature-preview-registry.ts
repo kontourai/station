@@ -104,6 +104,24 @@ export function featurePreviewStateStore(
 }
 
 /**
+ * Built-in UI previews retired into ordinary behavior on 2026-12-21. A client
+ * released before then shows each feature only while the catalog lists it as
+ * on, so the catalog keeps a read-only entry that always reads on. Remove an
+ * entry once no supported client reads it.
+ */
+const GRADUATED_UI_PREVIEWS: readonly Omit<
+  GraduatedFeaturePreviewDefinition,
+  'enabled'
+>[] = [
+  {
+    id: 'navigation-history',
+    label: 'Back and Forward',
+    description:
+      'Now part of Station on desktop. This switch can no longer be changed.',
+  },
+];
+
+/**
  * Owns persisted operator choices and the ephemeral set of live consumers.
  * The latter intentionally is not persisted: persistence may remember a
  * choice, but it can never make a removed consumer appear in the UI.
@@ -213,12 +231,6 @@ export class FeaturePreviewRegistry {
         'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
-      id: 'navigation-history',
-      label: 'Back and Forward',
-      description:
-        'Move between recently visited pages from the desktop toolbar.',
-    });
-    this.rememberConsumer({
       id: 'ops-cockpit',
       label: 'Ops Cockpit',
       description:
@@ -307,6 +319,8 @@ export class FeaturePreviewRegistry {
       label: 'Usage views',
       description: 'Chart recorded usage and save custom views on this device.',
     });
+    for (const entry of GRADUATED_UI_PREVIEWS)
+      this.keepGraduated({ ...entry, enabled: () => true });
     this.state = featurePreviewStateStore(homeDir);
   }
 

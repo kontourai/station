@@ -1334,27 +1334,10 @@ test.describe('Settings discovery and preferences', () => {
 });
 async function withNavigationHistory(
   page: import('@playwright/test').Page,
-  request: import('@playwright/test').APIRequestContext,
   journey: () => Promise<void>,
 ) {
-  await page.goto('/settings?view=feature-previews');
-  const preview = page.getByRole('switch', { name: 'Enable Back and Forward' });
-  await expect(preview).not.toBeChecked();
-  await expect(
-    page.getByRole('group', { name: 'Station navigation history' }),
-  ).toHaveCount(0);
-  try {
-    await preview.click();
-    await expect(preview).toBeChecked();
-    await journey();
-  } finally {
-    const operator = createAuthenticatedE2ERequest(request);
-    const saved = await operator.put(
-      `${resolveE2EApiBase()}/api/feature-previews/navigation-history`,
-      { data: { enabled: false } },
-    );
-    expect(saved.ok()).toBe(true);
-  }
+  await page.goto('/settings');
+  await journey();
 }
 
 test.describe('Desktop Settings shortcuts', () => {
@@ -1493,11 +1476,10 @@ test.describe('Desktop Settings shortcuts', () => {
 test.describe('Back and Forward on desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
 
-  test('the preview connects the keyboard and toolbar to the same history', async ({
+  test('the keyboard and toolbar share the same history', async ({
     page,
-    request,
   }, testInfo) => {
-    await withNavigationHistory(page, request, async () => {
+    await withNavigationHistory(page, async () => {
       const history = page.getByRole('group', {
         name: 'Station navigation history',
       });
@@ -1559,9 +1541,8 @@ test.describe('Back and Forward on a phone', () => {
 
   test('browser history works on a phone without adding Station controls', async ({
     page,
-    request,
   }) => {
-    await withNavigationHistory(page, request, async () => {
+    await withNavigationHistory(page, async () => {
       const history = page.getByRole('group', {
         name: 'Station navigation history',
       });

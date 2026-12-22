@@ -256,6 +256,45 @@ describe('feature preview routes', () => {
     ]);
   });
 
+  test('older clients still find previews retired on 2026-12-21 on, and cannot change them', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const retired = ['navigation-history'];
+    const read = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: {
+          id: string;
+          enabled: boolean;
+          graduated?: boolean;
+          transitional?: boolean;
+        }[];
+      };
+      return data.filter((entry) => retired.includes(entry.id));
+    };
+    const entries = await read();
+    expect(entries.map((entry) => entry.id).sort()).toEqual(
+      [...retired].sort(),
+    );
+    for (const entry of entries) {
+      // `transitional` entries are dropped by clients from before these
+      // previews retired, so these must read as graduated instead.
+      expect(entry).toMatchObject({ enabled: true, graduated: true });
+      expect(entry.transitional).toBeUndefined();
+    }
+    for (const id of retired) {
+      const toggled = await app.request(`/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(toggled.status).toBe(404);
+      expect(await toggled.json()).toMatchObject({ persisted: false });
+    }
+    expect((await read()).every((entry) => entry.enabled)).toBe(true);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -264,7 +303,7 @@ describe('feature preview routes', () => {
 
     const before = await app.request('/');
     const catalog = (await before.json()) as {
-      data: { transitional?: boolean; id: string }[];
+      data: { transitional?: boolean; graduated?: boolean; id: string }[];
     };
     expect(catalog.data).toContainEqual(
       expect.objectContaining({ id: 'permissions-preview', enabled: false }),
@@ -279,7 +318,7 @@ describe('feature preview routes', () => {
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
     expect(
-      catalog.data.filter((p: { transitional?: boolean }) => !p.transitional),
+      catalog.data.filter((p) => !p.transitional && !p.graduated),
     ).toEqual(expectedCatalog);
     expect(
       catalog.data

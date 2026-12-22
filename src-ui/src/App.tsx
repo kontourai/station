@@ -230,7 +230,6 @@ function App({
   const workspaceRoot = useRef<HTMLDivElement>(null);
   const visibility = useSurfaceVisibility();
   const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
-  const showNavigationHistory = visibility.flags.has('navigation-history');
   const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
   const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
   const mainRef = useRef<HTMLDivElement>(null);
@@ -851,7 +850,6 @@ function App({
                     <Header
                       currentView={displayCurrentView}
                       onNavigate={navigateToView}
-                      showNavigationHistory={showNavigationHistory}
                     />
                   )}
                   <ConnectionBannerSource />

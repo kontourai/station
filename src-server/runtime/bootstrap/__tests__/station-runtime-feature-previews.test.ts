@@ -240,7 +240,11 @@ describe('Chat images from the host after graduation', () => {
     );
     expect(existsSync(join(home, 'config', 'app.json'))).toBe(false);
     // The catalog route reports the unreadable store; the entry reads off.
-    expect(start.registry.graduated()).toEqual([
+    expect(
+      start.registry
+        .graduated()
+        .filter((entry) => entry.id === 'chat-host-images'),
+    ).toEqual([
       expect.objectContaining({ id: 'chat-host-images', enabled: false }),
     ]);
   });
