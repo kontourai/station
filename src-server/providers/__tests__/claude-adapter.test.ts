@@ -1360,6 +1360,54 @@ describe('ClaudeAdapter', () => {
     await adapter.stopSession('thread-steer');
   });
 
+  test('#6859 steerTurn asks the live query to background the command it waits on', async () => {
+    const controlled = Object.assign(createControlledMockQuery(), {
+      backgroundTasks: vi.fn().mockResolvedValue(true),
+    });
+    mockQuery.mockReturnValue(controlled);
+    const adapter = new ClaudeAdapter();
+    const events = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'claude',
+      threadId: 'thread-steer-move',
+    });
+    const turn = await adapter.sendTurn({
+      threadId: 'thread-steer-move',
+      input: 'run the tests',
+    });
+    controlled.push({
+      type: 'assistant',
+      parent_tool_use_id: null,
+      message: {
+        content: [
+          {
+            type: 'tool_use',
+            id: 'tests',
+            name: 'Bash',
+            input: { command: 'npm test' },
+          },
+        ],
+      },
+      uuid: 'assistant-1',
+      session_id: 'thread-steer-move',
+    });
+    for (;;) {
+      const { value } = await events.next();
+      if (value.method === 'tool.started') break;
+    }
+    const later = Date.now() + 5_000;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(later);
+    try {
+      await adapter.steerTurn('thread-steer-move', 'stop at one', turn.turnId);
+    } finally {
+      now.mockRestore();
+    }
+    await vi.waitFor(() =>
+      expect(controlled.backgroundTasks.mock.calls).toEqual([['tests']]),
+    );
+    await adapter.stopSession('thread-steer-move');
+  });
+
   test('a designated running chat adds Station Control in place before its next turn and keeps authored servers', async () => {
     const controlled = createControlledMockQuery();
     controlled.mcpServerStatus.mockResolvedValueOnce([]);

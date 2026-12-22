@@ -315,6 +315,7 @@ import {
   sweepStaleSkillOverlays,
 } from './claude-skills-overlay.js';
 import { resolveClaudeStationDocs } from './claude-station-docs.js';
+import { moveWorkForUnreadClaudeSteer } from './claude-steer-background.js';
 import { applyEngineProxyAuthPrerequisite } from './engine-proxy-auth-prerequisite.js';
 import {
   EngineWorkloadNotices,
@@ -4071,6 +4072,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // #2324: the engine reports this message by its uuid when it takes it;
     // that is this turn continuing, never a new one.
     recordClaudeSteer(record, steerUuid, turnId);
+    this.moveWorkForUnreadSteer(record);
     this.publish({
       eventId: crypto.randomUUID(),
       provider: this.provider,
@@ -6358,6 +6360,22 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       interruptEngine: () => {
         void record.query.interrupt().catch(() => undefined);
       },
+    });
+    this.moveWorkForUnreadSteer(record);
+  }
+
+  /** #6859: see `claude-steer-background.ts`. */
+  private moveWorkForUnreadSteer(record: ClaudeSessionRecord): void {
+    const { query } = record;
+    moveWorkForUnreadClaudeSteer(record, {
+      ...(typeof query.backgroundTasks === 'function'
+        ? { backgroundTasks: (id: string) => query.backgroundTasks(id) }
+        : {}),
+      onUnavailable: (reason) =>
+        (this.options.logger ?? console).warn?.(
+          'Claude cannot move running work to the background; a steer waits for it to finish',
+          { threadId: record.session.threadId, reason },
+        ),
     });
   }
 

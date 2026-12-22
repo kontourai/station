@@ -1,0 +1,230 @@
+import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  type ClaudeMessageState,
+  mapClaudeSdkMessage,
+} from '../adapters/claude-adapter-events.js';
+import {
+  recordClaudeSteer,
+  recordClaudeTurnDispatched,
+  recordClaudeTurnStopRequested,
+} from '../adapters/claude-sdk-turns.js';
+import {
+  type ClaudeSteerBackgroundState,
+  moveWorkForUnreadClaudeSteer,
+} from '../adapters/claude-steer-background.js';
+
+/** #6859: a steer reaches Claude while a command or subagent is running. */
+const SESSION = '11111111-1111-4111-8111-111111111111';
+const TURN = '22222222-2222-4222-8222-222222222222';
+const STEER = '33333333-3333-4333-8333-333333333333';
+
+function harness(backgroundTasks = vi.fn(async (_toolUseId: string) => true)) {
+  const record = {
+    session: {
+      provider: 'claude',
+      threadId: 'thread-1',
+      status: 'running',
+      createdAt: '2026-12-22T00:00:00.000Z',
+      updatedAt: '2026-12-22T00:00:00.000Z',
+    },
+    lastSessionState: 'running',
+  } as ClaudeMessageState & ClaudeSteerBackgroundState;
+  const onUnavailable = vi.fn();
+  const move = () =>
+    moveWorkForUnreadClaudeSteer(record, { backgroundTasks, onUnavailable });
+  /** One engine message, handled as the adapter handles it. */
+  const receive = (message: Record<string, unknown>) => {
+    mapClaudeSdkMessage({
+      provider: 'claude',
+      record,
+      message: { session_id: SESSION, ...message } as unknown as SDKMessage,
+      publish: () => undefined,
+    });
+    move();
+  };
+  recordClaudeTurnDispatched(record, TURN);
+  receive({
+    type: 'system',
+    subtype: 'init',
+    capabilities: ['msg_lifecycle_v1'],
+    tools: [],
+    mcp_servers: [],
+  });
+  receive({ type: 'command_lifecycle', command_uuid: TURN, state: 'started' });
+  return {
+    record,
+    backgroundTasks,
+    onUnavailable,
+    receive,
+    call: (id: string, name = 'Bash', input: Record<string, unknown> = {}) =>
+      receive({
+        type: 'assistant',
+        parent_tool_use_id: null,
+        message: { content: [{ type: 'tool_use', id, name, input }] },
+      }),
+    result: (id: string) =>
+      receive({
+        type: 'user',
+        parent_tool_use_id: null,
+        message: {
+          content: [{ type: 'tool_result', tool_use_id: id, content: 'ok' }],
+        },
+      }),
+    steer: () => {
+      recordClaudeSteer(record, STEER, TURN);
+      move();
+    },
+    steerRead: () =>
+      receive({
+        type: 'command_lifecycle',
+        command_uuid: STEER,
+        state: 'started',
+      }),
+  };
+}
+
+const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
+
+describe('#6859 moving work for an unread Claude steer', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test.each(['Bash', 'PowerShell', 'Task', 'Agent'])(
+    'a %s call already past the grace is moved at once, and only once',
+    async (name) => {
+      const h = harness();
+      h.call('long', name);
+      await pass(10_000);
+      expect(h.backgroundTasks).not.toHaveBeenCalled();
+      h.steer();
+      await pass(0);
+      expect(h.backgroundTasks.mock.calls).toEqual([['long']]);
+      await pass(60_000);
+      expect(h.backgroundTasks).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('a command that finishes within the grace is left alone', async () => {
+    const h = harness();
+    h.call('short');
+    h.steer();
+    await pass(2_900);
+    h.result('short');
+    await pass(60_000);
+    expect(h.backgroundTasks).not.toHaveBeenCalled();
+  });
+
+  test('a call that starts while the steer is unread is moved too', async () => {
+    const h = harness();
+    h.steer();
+    h.call('later');
+    await pass(2_900);
+    expect(h.backgroundTasks).not.toHaveBeenCalled();
+    await pass(200);
+    expect(h.backgroundTasks.mock.calls).toEqual([['later']]);
+  });
+
+  test('once Claude has read the steer, nothing more is moved', async () => {
+    const h = harness();
+    h.steer();
+    h.steerRead();
+    h.call('after');
+    await pass(60_000);
+    expect(h.backgroundTasks).not.toHaveBeenCalled();
+  });
+
+  test('a call Claude has not registered yet is retried, within a bound', async () => {
+    const later = harness(
+      vi
+        .fn(async (_toolUseId: string) => true)
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(false),
+    );
+    later.call('slow-to-register');
+    later.steer();
+    await pass(5_100);
+    expect(later.backgroundTasks).toHaveBeenCalledTimes(3);
+    await pass(60_000);
+    expect(later.backgroundTasks).toHaveBeenCalledTimes(3);
+
+    const never = harness(vi.fn(async (_toolUseId: string) => false));
+    never.call('never-registers');
+    never.steer();
+    await pass(120_000);
+    expect(never.backgroundTasks).toHaveBeenCalledTimes(15);
+  });
+
+  test('a stopped turn, an ended turn and a closing session move nothing', async () => {
+    const stopped = harness();
+    stopped.call('long');
+    stopped.steer();
+    recordClaudeTurnStopRequested(stopped.record, TURN);
+    const ended = harness();
+    ended.call('long');
+    ended.steer();
+    ended.receive({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: 'done',
+      stop_reason: 'end_turn',
+      num_turns: 1,
+      usage: { input_tokens: 1, output_tokens: 1 },
+      user_message_uuid: TURN,
+    });
+    const closing = harness();
+    closing.call('long');
+    closing.steer();
+    closing.record.stopping = true;
+    await pass(60_000);
+    for (const h of [stopped, ended, closing])
+      expect(h.backgroundTasks).not.toHaveBeenCalled();
+  });
+
+  test('work already in the background, and tools that cannot move, are left alone', async () => {
+    const h = harness();
+    h.call('asked', 'Bash', { run_in_background: true });
+    h.call('read', 'Read');
+    h.call('subagent', 'Agent');
+    h.receive({
+      type: 'system',
+      subtype: 'task_started',
+      task_id: 'task-1',
+      tool_use_id: 'subagent',
+      task_type: 'local_agent',
+      description: 'Review',
+      is_backgrounded: false,
+    });
+    h.receive({
+      type: 'system',
+      subtype: 'task_updated',
+      task_id: 'task-1',
+      patch: { is_backgrounded: true },
+    });
+    h.steer();
+    await pass(60_000);
+    expect(h.backgroundTasks).not.toHaveBeenCalled();
+  });
+
+  test('a session with background work disabled is asked once and reported once', async () => {
+    const h = harness(
+      vi.fn(async (_toolUseId: string): Promise<boolean> => {
+        throw new Error('Background tasks are disabled');
+      }),
+    );
+    h.call('first');
+    h.steer();
+    await pass(4_000);
+    h.call('second');
+    await pass(60_000);
+    expect(h.backgroundTasks).toHaveBeenCalledTimes(1);
+    expect(h.onUnavailable.mock.calls).toEqual([
+      ['Background tasks are disabled'],
+    ]);
+  });
+});
