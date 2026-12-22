@@ -986,7 +986,7 @@ export function InboxRow({
     onActivate(item);
   };
   const actions = inboxRowActions({
-    task: readOnlyTask,
+    task: readOnlyTask || item.kind === 'task',
     title: item.title,
     now,
     open: activate,

@@ -173,6 +173,15 @@ describe('a chat row, with no preview on', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  test('a Task shown as a work row, as on Home, says it opens a Task', () => {
+    row({
+      item: { ...chat, id: 'task-1', kind: 'task' },
+      onSnoozeWake: vi.fn(),
+    });
+    rightClick(screen.getByRole('button', { name: /^Fix the dock/ }));
+    expect(rows('Actions for Fix the dock')[0]).toBe('Open task');
+  });
+
   test('a finger’s long-press on a hover row still opens nothing', () => {
     row({ onSnoozeWake: vi.fn() });
     const open = screen.getByRole('button', { name: /^Fix the dock/ });
