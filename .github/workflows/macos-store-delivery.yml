@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   macos-testflight:
-    runs-on: macos-15
+    runs-on: blacksmith-6vcpu-macos-15
     timeout-minutes: 120
     environment: native-release
     permissions:

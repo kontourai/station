@@ -64,7 +64,7 @@ jobs:
     # the publish; no long-lived npm credential exists in this repo.
     needs: [qualification, advisory]
     if: ${{ always() && !cancelled() && (github.event_name == 'push' || (github.ref == 'refs/heads/main' && needs.qualification.result == 'success' && needs.advisory.result == 'success')) }}
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-4vcpu-ubuntu-2604
     # ci.yml's heavy jobs budget 90; a ceiling that lands inside
     # `changeset publish` produces a partial publish, so keep the headroom.
     timeout-minutes: 60
@@ -96,7 +96,7 @@ jobs:
       # would need — which is fine: the changesets step below pushes through
       # the GitHub API (action v2's default; `push-with-git-cli` stays false),
       # authenticated by its `github-token` input.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@v1 # v7.0.1
         with:
           persist-credentials: false
           # Full history, fetched while checkout still holds its ephemeral
