@@ -1301,6 +1301,8 @@ costs for the conversation and its children. The weekly limit belongs to the
 engine account shown above the bar. It covers that account across chats.
 If the provider supplies a reset time, it appears below the bar. Switching
 engines can change that allowance while earlier work stays in the chat totals.
+For a chat on another Station, open **Usage** on that Station to check its
+account limits. A matching connection name here can refer to a different account.
 
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
 ring fills. On Home this refreshes **Continue** and **Recent work** together.

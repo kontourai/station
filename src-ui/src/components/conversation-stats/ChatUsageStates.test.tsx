@@ -1,5 +1,9 @@
 /** @vitest-environment jsdom */
 
+import {
+  agentId,
+  engineConnectionId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import {
   SESSION_INVENTORY_V1,
@@ -14,7 +18,9 @@ import {
   type StationConnection,
 } from '../../connections/station-connection';
 import { installNotificationOpener } from '../../lib/notificationStationOpen';
+import { conversationConnection } from '../conversation/__tests__/fixtures';
 import { ChatDetailsUsage, SharedChatUsage } from './ContextPercentage';
+import { chatUsageSource } from './chatUsageSource';
 
 const scope = {
   apiBase: 'https://usage-station.example.test',
@@ -147,6 +153,59 @@ test('Usage loads the memory breakdown for the selected chat and retries a faile
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+function subscriptionSource(station?: StationConnection, resolved = true) {
+  const id = engineConnectionId('claude-work');
+  const source = chatUsageSource({
+    chat: {
+      id: 'chat',
+      conversationId: 'chat',
+      currentSessionId: 'child',
+      stationBinding: station?.binding,
+      agentSlug: agentId('agent'),
+      agentName: 'Agent',
+      agentConnectionId: id,
+      agentConnectionObservedFor: 'child',
+      orchestrationProvider: 'claude',
+      title: 'Review',
+      source: 'manual',
+      messages: [],
+      input: '',
+      inputHistory: [],
+      attachments: [],
+      queuedMessages: [],
+      status: 'idle',
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    engine: resolved ? { name: 'Claude Code', config: {} } : undefined,
+    execution: { agentConnectionId: id, credentialProfileRef: 'work' },
+    station,
+    scope,
+    apiBase: scope.apiBase,
+    poll: false,
+    cachePreview: false,
+  });
+  if (!source) throw new Error('Expected a chat usage source');
+  return source;
+}
+
+test('matching connection IDs cannot carry a host subscription into another Station', () => {
+  const remote = conversationConnection('direct');
+  const source = subscriptionSource(remote);
+  expect(source.apiBase).toBe(remote.targetApiBase);
+  expect(source.account).toBeUndefined();
+  mount(source, remote);
+  expect(
+    screen.getByRole('heading', { name: 'Context · Claude Code' }),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Reading account limits')).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Account limits' })).toBeNull();
+});
+
+test('a missing engine record cannot prove the chat uses a subscription', () => {
+  expect(subscriptionSource(undefined, false).account).toBeUndefined();
+});
+
 test.each([false, true])(
   'subscription selects the chat profile and honors account access (restricted = %s)',
   async (restricted) => {
@@ -211,13 +270,7 @@ test.each([false, true])(
       throw new Error(`Unexpected allowance request ${url.href}`);
     });
     mount({
-      account: {
-        kind: 'subscription',
-        id: 'claude-work',
-        name: 'Claude subscription',
-        profileRef: 'work',
-      },
-      engineName: 'Claude Code',
+      ...subscriptionSource(),
       liveUsage: { contextTokens: 118_000, contextWindowTokens: 200_000 },
     });
     expect(

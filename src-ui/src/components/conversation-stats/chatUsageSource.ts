@@ -37,14 +37,19 @@ export function chatUsageSource({
     session?.modelRoute?.connectionId ??
     (plan?.kind === 'station-resolved' ? plan.modelConnectionId : undefined);
   const engineId = chat.agentConnectionId;
+  // The execution profile belongs to this Station. Connection IDs can repeat on peers.
+  const local = !station || station.routeKind === 'host';
   let account: ChatUsageAccountBinding | undefined;
-  if (modelConnection) account = { kind: 'model', id: modelConnection };
+  if (local && modelConnection)
+    account = { kind: 'model', id: modelConnection };
   else if (
+    local &&
+    engine &&
     engineId &&
     (provider === 'claude' || provider === 'codex') &&
     chat.currentSessionId &&
     chat.agentConnectionObservedFor === chat.currentSessionId &&
-    engine?.config.proxyConnectionId === undefined
+    engine.config.proxyConnectionId === undefined
   ) {
     account = {
       kind: 'subscription',
