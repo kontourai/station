@@ -406,7 +406,7 @@ export function ChatDockMobileHeader({
               type: 'button' as const,
               onClick: dockToggle?.onExpand,
               'aria-label': resumeTask
-                ? `Open read-only task on ${resumeTask}: ${sessionTitle}`
+                ? `Open task on ${resumeTask}: ${sessionTitle}`
                 : `Open chat: ${sessionTitle}`,
             }
           : {})}
@@ -445,7 +445,7 @@ export function ChatDockMobileHeader({
           )}
           {resumeTask && (
             <span className="chat-dock__mobile-eyebrow">
-              <StationRunLabel readOnlyTask label={resumeTask} />
+              <StationRunLabel peerTask label={resumeTask} />
             </span>
           )}
           {!resumeTask &&

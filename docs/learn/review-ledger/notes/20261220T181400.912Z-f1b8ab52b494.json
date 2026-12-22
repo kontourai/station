@@ -1,0 +1,9 @@
+{
+  "revision": "f2c456e2269a5e2c9e50d24a4c03889b0473811a",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Traced VoicePreferences through the shared ActionRow and Manage speech services link to Customize → Providers. Chromium at f2c456e226 verified both themes at 390 and 1440, touch edges and tap on phone, Enter on desktop, Set up, Back and the retained playback speed after reload with zero download requests. Device choices, service scopes and the acquisition and transcription instructions for walkthroughs remain accurate. No microphone or speech model was exercised.","inputs":["docs/guides/local-speech.md","src-ui/src/views/settings/VoicePreferences.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Settings case against the E2E coverage matrix and the UX campaign. The product suite still owns this journey. Chromium at f2c456e226 verified a phone tap and desktop Enter through to speech setup, Back and the retained playback rate in both themes without downloading a tool. The coverage boundaries still apply. No physical or provider proof.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

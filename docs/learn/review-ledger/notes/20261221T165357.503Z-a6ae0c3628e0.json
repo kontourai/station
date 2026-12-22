@@ -1,0 +1,7 @@
+{
+  "revision": "e5aca72f01c43b5f6321633284a8fe4c8efbd016",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"MessageContent changed only how reasoning renders (live edge, closed settled step, batch preload while thinking); the approval, refusal and tool-call row claims this page cites from it are unaffected.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

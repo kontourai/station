@@ -166,11 +166,22 @@ Codex receives your instructions with the first message in each new chat, at
 the same priority as that message. (An Agent that has Station controls also gets Station's own guidance on using them in that first message, unless its **Station instructions** switch on the Tools tab is off.) You can edit or clear them before saving. See the [Agents guide](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#mcp-tool-configuration)
 for tool selection and approval details.
 
-In **Coding**, use **Files** to open a project file, **Diff** to inspect changes,
-and **Terminal** for a shell. These controls sit in the right-hand rail. Chat
-and its inbox remain available alongside them. A successful answer to a file
-question and a successful Station tool call establish different capabilities;
-check both before relying on the Agent for work.
+To browse a Project folder in Chats, open the Project’s **Files** tab and
+choose **Browse files**. To open the Files pane from the Project instead,
+choose **Add a pane**, then **Files**. If the row says **In rail**, select it
+to show the existing pane. If the folder is missing, choose **Select
+workspace** and set **Working Directory** in Project settings. Select a file
+to preview it. If the preview replaces the tree, choose **Up to Files** to
+return to the selected file. On a phone, **Back** leaves the docked file
+browser. If the tree stays visible, you can hide the preview alongside it.
+
+Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
+either from **Files → Add a pane** requires an existing Coding layout.
+If the Project has none, select it in the dock and use the dock’s pane
+chooser to open **Changes** or **Terminal**.
+
+Check that the Agent can both answer a question about a file and run a
+Station tool before you rely on it for work.
 
 If Terminal loses its connection, it keeps its output visible and offers
 **Reconnect terminal**. Commands typed while disconnected are not sent or
@@ -806,8 +817,9 @@ review, ready to land or merged pull requests. The Task page and Tasks view show
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
 pull request's number, URL or title. Chats filters the loaded list. Use
-Search to include older local chats, or Search Project to limit results to one
-Project. When several pull requests are linked, the matching one appears first.
+Search to include older local chats. For results in one Project, choose
+**Search** in its view bar or tap **Search project** beside the tabs on a phone.
+When several pull requests are linked, the matching one appears first.
 
 On a personal Station, enable **Work map** in
 [Feature previews](settings.md#feature-previews). In a Project's Overview,
@@ -1302,13 +1314,17 @@ the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
 
 In **Chats**, look for the monitor icon and Station name to see where remote
-work runs. A lock by the Station name marks a read-only task record.
-A checkmark means the task finished. **Task output** shows the replies returned
-to the sending Station. With **Paired Station chats** enabled and permission
-to read the conversation, **Task conversation** shows the transcript and
-**Details**. To reply, open the original chat with a sign-in that can continue
-it. The task keeps its original outcome. If a task needs a decision, its
-approval or question has separate permissions.
+work runs. **Task** marks delegated work. Open it to see the result.
+
+- **Task output** shows the replies returned to the sending Station.
+- With **Paired Station chats** on, you can open the receiving Station’s
+  conversation if you have access. Reply in the same chat. A lock means
+  this connection can only read the conversation. To see the original task
+  status and session ID, open **Details** or **This chat** and look under
+  **Task**.
+
+The task keeps its original outcome. Approvals and questions have separate
+permissions.
 
 With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
 Choose **Runs on** to filter by Station or **Group by** to compare Stations,
@@ -1739,9 +1755,18 @@ device to put it in that chat's composer. Saving leaves the current message in
 place; restoring replaces the destination composer's content without sending it.
 Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
-draft, and lists any dropped or unreadable images. The trash icon clears the
-current message. Hold or focus
-either icon to read its label. Choose **Chat settings → Return in chat** to change
+draft, and lists any dropped or unreadable images. If you see **Draft not saved**,
+the message and attachments stay in the composer and your saved prompts stay
+unchanged. Check storage on this device and choose **Save current prompt** again
+before closing the chat. The trash icon clears the current message. Hold or
+focus either icon to read its label.
+
+If you use several tabs, finish saving in one before editing in another.
+Editing or clearing a message keeps drafts already saved in other chats.
+Reopen **Saved drafts** to see prompts saved in another tab. Station can’t
+merge edits made at the same time.
+
+Choose **Chat settings → Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
@@ -1936,7 +1961,8 @@ checklists. Remote images stay unloaded. Open the issue number to see the origin
   It can ask a question, check for duplicates, suggest a first slice or
   recommend dropping the idea. Supply the details if it cannot read the link.
 - **Customize how the agent helps** lets you change those instructions,
-  remove them or add your own. You can reuse short, text-only saved prompts.
+  remove them or add your own. You can reuse text-only saved prompts
+  up to 1,200 characters long.
   **Save for this Project** keeps your choices for this account on this device.
   To undo them, choose **Restore defaults** and save again.
 - Review the goal, checklist and first step. If the proposal omits the
@@ -2401,7 +2427,7 @@ explanation alongside any work it could load locally.
 
 ## Arrange Work You Already Own
 
-In a Project, use **Add Pane** and choose **Work Board** to arrange exact
+In a Project, select **Files**, then **Add a pane** and **Work Board** to arrange exact
 references to current work. It does not replace Home or create a new route.
 See [Work Board](work-board.md) for pinning, keyboard controls, recovery, and
 the meaning of linked-work states.

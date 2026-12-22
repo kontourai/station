@@ -168,13 +168,11 @@ describe('Windows owned guard build', () => {
       // A saturated host (the pre-push publishes x4 under CPU pressure).
       process.env.STATION_LIVENESS_SCALE = '4';
       const scaled = attempt();
-      expect(seen).toEqual([10_000, 40_000]);
+      expect(seen).toEqual([30_000, 120_000]);
       // The diagnostic names the bound that was actually applied.
       expect(
         String((scaled as AggregateError | Error)?.message ?? scaled),
-      ).toMatch(
-        /compiler timed out after 40000ms|Windows Job guard compilation failed/,
-      );
+      ).toMatch(/compiler timed out after 120000ms/);
     } finally {
       if (saved === undefined) delete process.env.STATION_LIVENESS_SCALE;
       else process.env.STATION_LIVENESS_SCALE = saved;
@@ -212,7 +210,7 @@ describe('Windows owned guard build', () => {
         errors: [
           expect.objectContaining({
             message: expect.stringMatching(
-              /compiler timed out after 10000ms[\s\S]*compiler pid 4242; status null; signal SIGTERM[\s\S]*partial compiler output/,
+              /compiler timed out after 30000ms[\s\S]*compiler pid 4242; status null; signal SIGTERM[\s\S]*partial compiler output/,
             ),
             cause: compilerFailure,
           }),
@@ -302,7 +300,7 @@ describe('Windows owned guard build', () => {
           windir: root,
           tempDirectory: root,
           spawnProcess: (_compiler, args, options) => {
-            expect(options.timeout).toBe(10_000);
+            expect(options.timeout).toBe(30_000);
             expect(options.maxBuffer).toBe(1024 * 1024);
             const staged = args.find((argument) =>
               argument.startsWith('/out:'),
@@ -326,7 +324,7 @@ describe('Windows owned guard build', () => {
       expect(failure).toBeInstanceOf(Error);
       const message = failure instanceof Error ? failure.message : '';
       expect(message).toMatch(
-        /compiler timed out after 10000ms[\s\S]*partial compiler output/,
+        /compiler timed out after 30000ms[\s\S]*partial compiler output/,
       );
       const evidenceLine = message
         .split('\n')
@@ -340,7 +338,7 @@ describe('Windows owned guard build', () => {
       );
       expect(evidence).toMatchObject({
         schemaVersion: 1,
-        timeoutMs: 10_000,
+        timeoutMs: 30_000,
         elapsedMs: 75,
         coordinator: {
           pid: process.pid,

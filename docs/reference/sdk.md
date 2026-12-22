@@ -1265,6 +1265,12 @@ reads, edit planning and batch submission honor the same per-call
 append. Set `requireCredential: true` to refuse a mismatched Station origin
 before sending. Live presence and event streams have separate transports.
 
+For presence in a mounted Task, pass the original `requestScope` alongside
+each command to `useCommandProjectTaskRoomLiveMutation(taskId)`. The hook
+checks the scope at dispatch and sends only the command to that Station.
+This keeps a delayed departure from acting on a replacement session.
+Callers that omit the scope continue to use the configured Station.
+
 The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
 uses these operations behind Task review on each Station. Each operator
 keeps their own credential. A signed invitation authorizes the example to

@@ -1,0 +1,25 @@
+{
+  "revision": "8ba638d2d1d584c3cb0bcf1868367e0c30c61204",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced Project deletion through the Library's keyed write queue, the exact revision callback and the route's remaining cleanup. A refused revision restores the checked folder. After a successful removal the owner checks the retired directory again, logs cleanup failure without a host path and leaves a replacement untouched. The route test covers both outcomes with real folders and Project storage.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/project-library-uploads.ts","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the route returns 409 on a changed Project with uploads and jobs preserved. After a committed removal, the identity-change regression expects 200, a subsequent 404, released lifecycle hold, exact job removals and one terminal cleanup for the deleted Project. Checked personal and hosted composition and member refusal. No wire format changed.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The module map still points to the Project Library and Project storage transaction owners. Shared Task channels and work handoffs are unaffected by the isolated post-commit cleanup.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed terminal, shared-channel and integration callers. Delete uses the same route and authority. This change preserves downstream cleanup and does not add an integration requirement or a terminal permission.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed terminal, shared-channel and integration callers. Delete uses the same route and authority. This change preserves downstream cleanup and does not add an integration requirement or a terminal permission.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed terminal, shared-channel and integration callers. Delete uses the same route and authority. This change preserves downstream cleanup and does not add an integration requirement or a terminal permission.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The changed test uses real revision removal and physically replaces the retired folder before cleanup. Schedule and terminal calls are observed through the route ports. The background service, terminal transport, shared Task and external integration boundaries are unchanged. No actual terminal process is claimed by this test.","inputs":["src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The changed test uses real revision removal and physically replaces the retired folder before cleanup. Schedule and terminal calls are observed through the route ports. The background service, terminal transport, shared Task and external integration boundaries are unchanged. No actual terminal process is claimed by this test.","inputs":["src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The changed test uses real revision removal and physically replaces the retired folder before cleanup. Schedule and terminal calls are observed through the route ports. The background service, terminal transport, shared Task and external integration boundaries are unchanged. No actual terminal process is claimed by this test.","inputs":["src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated from the Project Library module and checked search and the bundled documentation. Topic selection and access are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}
