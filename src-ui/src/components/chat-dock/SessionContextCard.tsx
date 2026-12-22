@@ -95,7 +95,9 @@ export interface SessionContextCardProps {
     usage?: ReactNode;
     /** More of Usage: the bound account's week and the chat's engine history. */
     usageMore?: ReactNode;
-    /** Top of Work: what is running, its checkout, linked changes, lineage. */
+    /** Above the sections: what runs the chat, what it is doing, its checkout. */
+    now?: ReactNode;
+    /** Top of Work: linked changes, lineage and delegated work. */
     overview?: ReactNode;
     /** A folded section's main figure, so nobody opens it to learn if it matters. */
     summaries?: Partial<Record<'setup' | 'usage' | 'work', string>>;
@@ -655,9 +657,11 @@ export function SessionContextRows({
           </>
         )}
       </div>
+      {details.now}
       <DetailsSection
         section="setup"
         target={details.target}
+        foldedByDefault={details.redesigned}
         summary={details.summaries?.setup}
       >
         {details.setup ? (
@@ -698,6 +702,7 @@ export function SessionContextRows({
       <DetailsSection
         section="work"
         target={details.target}
+        foldedByDefault={details.redesigned}
         summary={details.summaries?.work}
       >
         {details.overview}

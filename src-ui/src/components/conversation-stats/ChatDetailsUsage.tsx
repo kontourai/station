@@ -108,12 +108,17 @@ export function ChatDetailsUsage() {
   return (
     <div className="conversation-usage">
       <h4>Now</h4>
-      {(engineName || modelLabel) && (
-        <p>{[engineName, modelLabel?.name].filter(Boolean).join(' · ')}</p>
+      {(label || modelLabel) && (
+        <p>{[label, modelLabel?.name].filter(Boolean).join(' · ')}</p>
       )}
       {awaiting && stats?.contextAwaiting && (
         <div>
-          <p>Waiting for {engineName ?? stats.contextAwaiting.provider}</p>
+          <p>
+            Waiting for{' '}
+            {label ??
+              engineDisplayLabel(stats.contextAwaiting.provider) ??
+              stats.contextAwaiting.provider}
+          </p>
           <div className="conversation-usage__awaiting" aria-hidden="true" />
         </div>
       )}

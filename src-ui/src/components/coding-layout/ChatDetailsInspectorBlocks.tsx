@@ -9,6 +9,7 @@ import {
   ChatInspectorDetails,
 } from './ChatInspectorDetails';
 import { EngineHistory, useChatInspectorLineage } from './ChatInspectorLineage';
+import './ChatCodingInspectorPanel.css';
 
 /**
  * The /chats inspector's Details blocks, mounted in Details' one scroll (the
@@ -23,12 +24,39 @@ interface BlocksProps {
   checkout?: { projectSlug: string; workingDir: string };
 }
 
-function useLineage(data: ChatInspectorData) {
+function useLineage(data: ChatInspectorData, enabled = true) {
   return useChatInspectorLineage(
     data.conversationId,
     data.apiBase,
     data.requestScope,
-    true,
+    enabled,
+  );
+}
+
+/**
+ * Details opens short: what runs the chat and what it is doing, with its
+ * checkout, lead the scroll above the folded sections.
+ */
+export function ChatDetailsNow({
+  data,
+  details,
+  checkout,
+  onOpenChanges,
+  onOpenFiles,
+}: BlocksProps & { onOpenChanges: () => void; onOpenFiles: () => void }) {
+  // Now running needs no lineage; the read waits for Work or Usage.
+  const history = useLineage(data, false);
+  return (
+    <ChatInspectorDetails
+      data={data}
+      details={details}
+      history={history}
+      checkout={checkout}
+      only={['running']}
+      customize={false}
+      onOpenChanges={onOpenChanges}
+      onOpenFiles={onOpenFiles}
+    />
   );
 }
 
@@ -52,7 +80,7 @@ export function ChatDetailsOverview({
         details={details}
         history={history}
         checkout={checkout}
-        only={['running', 'checks', 'lineage']}
+        only={['checks', 'lineage']}
         onOpenUsage={onOpenUsage}
         onOpenChanges={onOpenChanges}
         onOpenFiles={onOpenFiles}

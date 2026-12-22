@@ -239,7 +239,7 @@ async function openChatDetails(
   await page.getByRole('menuitem', { name: /^Details\b/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
   const inline = page.getByRole('complementary', {
-    name: 'This chat',
+    name: 'Details',
     exact: true,
   });
   await expect(dialog.or(inline)).toBeVisible();

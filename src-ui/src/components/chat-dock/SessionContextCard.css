@@ -355,3 +355,11 @@
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+
+/* The sheet's sections line up with their headings; the inline inspector
+   (.chat-inspector__details) pads its own scroll. */
+.session-context-card--sheet
+  :is([data-chat-details-section="setup"], [data-chat-details-section="work"])
+  > div {
+  padding-inline: var(--k-space-2);
+}

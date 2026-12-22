@@ -75,6 +75,7 @@ import {
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   CONVERSATION_FORK_REFUSAL_CODES,
   SIDE_CHATS_PREVIEW,
@@ -526,6 +527,10 @@ const loadChatInspectorPanel = () =>
 const loadChatDetailsUsage = () =>
   import('../conversation-stats/ChatDetailsUsage').then((module) => ({
     default: module.ChatDetailsUsage,
+  }));
+const loadChatDetailsNow = () =>
+  import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
+    default: module.ChatDetailsNow,
   }));
 const loadChatDetailsOverview = () =>
   import('../coding-layout/ChatDetailsInspectorBlocks').then((module) => ({
@@ -5725,7 +5730,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               agent: activeChatAgent?.name ?? activeSession.agentName,
               engine:
                 chatEngineConnection?.name ??
-                activeSession.orchestrationProvider,
+                (activeSession.orchestrationProvider &&
+                  (engineDisplayLabel(activeSession.orchestrationProvider) ??
+                    activeSession.orchestrationProvider)),
               model: activeChatModelLabel ?? undefined,
               effort:
                 typeof activeOrchestrationSession?.effectiveModelOptions
@@ -5928,11 +5935,65 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // scroll (N-1): what is running and its checkout, linked changes, lineage
   // and delegated work at Work's top; the account's week and the engine
   // history in Usage. The same in the dock's sheet and in /chats.
+  const detailsCheckout =
+    hostConversation && activeSession?.projectSlug && sessionDisplayCwd
+      ? {
+          projectSlug: activeSession.projectSlug,
+          workingDir: sessionDisplayCwd,
+        }
+      : undefined;
+  // Details' checkout rows open Changes: the inspector's tab in /chats, the
+  // changed files panel beside the dock's chat.
+  const openDetailsChanges = () => {
+    if (inChatsRoute) selectInspectorTab('changes');
+    else {
+      setIsSessionContextSheetOpen(false);
+      setActiveWorkPanel('files');
+    }
+  };
+  // Open files browses the checkout in /chats; the dock has no file browser,
+  // so it shows the chat's changed files.
+  const openDetailsFiles = () => {
+    if (inChatsRoute) selectInspectorTab('files');
+    else openDetailsChanges();
+  };
+  // The blocks read the chat's facts (approvals, goal, running work) from
+  // the card's details, as the inspector's Details did.
+  const blockDetails = (
+    cardProps: SessionContextCardProps,
+  ): SessionContextCardProps => ({
+    ...cardProps,
+    details: { ...cardProps.details, ...previewDetails, runningWork },
+  });
   const detailsBlocks = (
     cardProps: SessionContextCardProps | null | undefined,
   ) =>
     chatWorkspace && chatInspectorData && cardProps
       ? {
+          summaries: {
+            setup: [
+              chatInspectorData.model,
+              chatInspectorData.engine &&
+                (engineDisplayLabel(chatInspectorData.engine) ??
+                  chatInspectorData.engine),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+          },
+          now: (
+            <LazyBoundary
+              load={loadChatDetailsNow}
+              surface={{ id: 'chat-details-now', label: 'what is running' }}
+              pending={<SkeletonBlock label="Loading what is running" />}
+              componentProps={{
+                data: chatInspectorData,
+                details: blockDetails(cardProps),
+                checkout: detailsCheckout,
+                onOpenChanges: openDetailsChanges,
+                onOpenFiles: openDetailsFiles,
+              }}
+            />
+          ),
           overview: (
             <LazyBoundary
               load={loadChatDetailsOverview}
@@ -5943,31 +6004,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               pending={<SkeletonBlock label="Loading what is running" />}
               componentProps={{
                 data: chatInspectorData,
-                details: cardProps,
-                checkout:
-                  hostConversation &&
-                  activeSession?.projectSlug &&
-                  sessionDisplayCwd
-                    ? {
-                        projectSlug: activeSession.projectSlug,
-                        workingDir: sessionDisplayCwd,
-                      }
-                    : undefined,
+                details: blockDetails(cardProps),
+                checkout: detailsCheckout,
                 onOpenUsage: () => openDetailsAt({ section: 'usage' }),
-                onOpenChanges: () => {
-                  if (inChatsRoute) selectInspectorTab('changes');
-                  else {
-                    setIsSessionContextSheetOpen(false);
-                    setActiveWorkPanel('files');
-                  }
-                },
-                onOpenFiles: () => {
-                  if (inChatsRoute) selectInspectorTab('files');
-                  else {
-                    setIsSessionContextSheetOpen(false);
-                    setActiveWorkPanel('files');
-                  }
-                },
+                onOpenChanges: openDetailsChanges,
+                onOpenFiles: openDetailsFiles,
               }}
             />
           ),
@@ -5979,7 +6020,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 label: 'engine history',
               }}
               pending={<SkeletonBlock label="Loading engine history" />}
-              componentProps={{ data: chatInspectorData, details: cardProps }}
+              componentProps={{
+                data: chatInspectorData,
+                details: blockDetails(cardProps),
+              }}
             />
           ),
         }

@@ -223,7 +223,7 @@ export function ChatInspectorPanel({
     <aside
       id={id}
       className="chat-inspector"
-      aria-label="This chat"
+      aria-label={chatWorkspace ? 'Details' : 'This chat'}
       data-summary={chatWorkspace && tab === 'details' ? '' : undefined}
     >
       {content}
@@ -232,7 +232,7 @@ export function ChatInspectorPanel({
     <ResponsiveDialogSurface
       layer="popover"
       historyMode="entry"
-      ariaLabel="This chat"
+      ariaLabel={chatWorkspace ? 'Details' : 'This chat'}
       onClose={onClose}
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
