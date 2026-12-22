@@ -31,3 +31,6 @@
 .learning-source-disclosure {
   color: var(--text-secondary);
 }
+.learning-source-facts code {
+  user-select: all;
+}
