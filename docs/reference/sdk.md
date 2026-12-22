@@ -5830,9 +5830,17 @@ The [attention API](session-api.md#review-work-in-the-attention-inbox) owns
 validation and versioning: attention snoozes must end strictly in the future
 and within 30 days, and a newer source version resurfaces immediately. Pending
 counts exclude both acknowledged and actively snoozed items while retaining
-them in the projection's `items`. The stored-notification route keeps its
-existing validation and delivery behavior; the new SDK helper does not change
-it.
+them in the projection's `items`.
+
+Snoozing a stored notification changes its delivery time for everyone who
+can read that record. Send a future UTC timestamp with milliseconds, as
+returned by `Date.toISOString()`. The [route](../../src-server/routes/operations/notifications.ts)
+returns 400 for an invalid or elapsed time, 404 for a missing or unreadable
+record and 403 for a Project member trying to postpone a live approval.
+The [service](../../src-server/services/notifications/notification-service.ts)
+reschedules only pending or delivered records. A settled notification or
+one with an action in progress returns 409. Refresh the Inbox before
+choosing another action.
 
 Source: [attention domain](../../packages/sdk/src/query-domains/attention.ts),
 [notification domain](../../packages/sdk/src/query-domains/notifications.ts).
