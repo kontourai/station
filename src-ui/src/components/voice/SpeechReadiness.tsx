@@ -73,7 +73,10 @@ export function SpeechReadiness({
       <PageRow
         label={`Local speech is off on ${station}`}
         control={
-          <InlineLink to="/settings?view=feature-previews&highlight=feature-previews">
+          <InlineLink
+            to="/settings?view=feature-previews&highlight=feature-previews"
+            className="button button--secondary"
+          >
             Feature previews
           </InlineLink>
         }

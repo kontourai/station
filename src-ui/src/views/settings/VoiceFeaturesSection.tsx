@@ -105,7 +105,10 @@ export function VoiceFeaturesSection({
             Using a dictation app? Focus the chat input and use its shortcut.
           </div>
           {!stationVoice && voice.localSpeech === 'on' && (
-            <InlineLink to="/customize/providers">
+            <InlineLink
+              to="/customize/providers"
+              className="button button--secondary"
+            >
               Manage speech services
             </InlineLink>
           )}
@@ -127,7 +130,10 @@ export function VoiceFeaturesSection({
             }
             control={
               stationVoice ? undefined : (
-                <InlineLink to="/settings?view=feature-previews&highlight=feature-previews">
+                <InlineLink
+                  to="/settings?view=feature-previews&highlight=feature-previews"
+                  className="button button--secondary"
+                >
                   Feature previews
                 </InlineLink>
               )
