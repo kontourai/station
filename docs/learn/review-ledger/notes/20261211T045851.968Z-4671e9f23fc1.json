@@ -1,0 +1,13 @@
+{
+  "revision": "4da7fc7f7cb2daa817e803b456adbde0d9beff94",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The connect fixture centers its section after validation and checks that the ready message clears the phone dock. The shared sheet geometry and transitions are unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The connect form uses ordinary validation and an independent phone geometry assertion to keep the ready status visible in the capture.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The connect gallery's ready state is now framed above the Chats dock using the mounted section's bounds.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The gallery recapture changes scroll framing only. It does not send a chat turn or change telemetry collection.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

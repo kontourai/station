@@ -235,6 +235,19 @@ describe('FileTreeService', () => {
   });
 
   describe('mutations', () => {
+    test('a replacement and its retry leave an existing staging file and the original intact', () => {
+      const target = join(dir, 'index.ts');
+      const staging = `${target}.station-replace-${process.pid}`;
+      writeFileSync(staging, 'another draft');
+      for (const content of ['next', 'retry']) {
+        expect(() => svc.writeTextFileWithin(dir, 'index.ts', content)).toThrow(
+          expect.objectContaining({ code: 'EEXIST' }),
+        );
+        expect(readFileSync(staging, 'utf8')).toBe('another draft');
+        expect(readFileSync(target, 'utf8')).toBe('export {}');
+      }
+    });
+
     test('atomically replaces bounded text inside the workspace', () => {
       const entry = svc.writeTextFileWithin(dir, 'src/app.ts', 'next\n');
       expect(entry.path).toBe(join('src', 'app.ts'));

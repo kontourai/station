@@ -1,0 +1,7 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the project-lifecycle.spec.ts change: the git-folder creation journey no longer expects the Project created toast on the Overview landing. The coverage matrix row for Projects (create/edit/delete) still holds.","inputs":["tests/project-lifecycle.spec.ts"]}
+  ]
+}

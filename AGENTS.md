@@ -1,5 +1,7 @@
 # Station agent instructions
 
+Lead with outcomes. Prefer hierarchy, familiar action icons and useful charts to verbose UI, docs and reports.
+
 ## Start here
 
 - GitHub owns live work state. Check `git status -sb` against `origin/main`.
@@ -10,30 +12,32 @@
 - Arm Git hooks with `npm run dependencies:ci` (pinned pnpm, never raw npm installs). Check Codex setup with `npm run doctor:hooks`.
 - Before editing run `npm run gate:for -- <paths...>` and find the existing owner. After each coherent edit run [`npm run check:implementation`](docs/guides/code-quality.md#during-implementation), then `npm run test:focused -- <file...>`. Avoid ad-hoc `npx vitest`.
 - Never `git push --no-verify`: no required CI check re-runs the pre-push gates. The transfer gate uses `STATION_TRANSFER_BASELINE_ROOT`; slow captures use `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` ([testing](docs/guides/testing.md#pre-push-orchestration-transfer-gate)).
-- Use focused evidence and normal hooks. Hosted CI owns broad integration and full typechecking. Explanations, deferrals (`test:changed` exit 3) and reruns cannot prove completion. Run local `ci:fast` only for a specific failure or explicit request, never `full:regression` merely because `main` moved. Never background a full `typecheck` or `ci:fast` to poll its sentinel. [Verification](docs/guides/development.md#verification) owns lane selection and exact-SHA receipts; focused evidence, hosted qualification, and Nightly usability remain distinct.
+- Use focused tests and hooks. CI owns integration and full typechecking. Explanations, deferrals (`test:changed` exit 3) and reruns cannot prove completion. Run local `ci:fast` only for a specific failure or explicit request, never `full:regression` merely because `main` moved. Never background a full `typecheck` or `ci:fast` to poll its sentinel. [Verification](docs/guides/development.md#verification) covers lanes and exact-SHA receipts. Distinguish focused, hosted and Nightly proof.
 - Diagnose the failure rather than rerun-to-green. Red is a signal to diagnose, not a request to rerun until green. For identical digests, join or reuse the existing lease.
 - A new Station Control tool or `station` CLI action needs a counterpart or exemption in `scripts/cli-mcp-parity.json` ([parity](docs/guides/development.md#cli-and-station-control-parity)).
 - If an explicit submission handoff is active, freeze the worktree. Never use shell background or relaunch loops, and do not edit or remove a worktree with a live handoff.
 
 ## Landing a pull request
 
-Check overlap. Batch edits in a draft. For startup changes, measure Cold Home and leave headroom. Check conflicts, then mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) without a method flag and confirm once. Never merge by hand or arm another lane's PR. Only `MERGED` is done. Watch with host PR tooling or report armed with its link. Never busy-poll. Report blockers. After dequeue, check the first failure on the composed candidate against its base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) for confirmation, attribution and base freshness. The ruleset owns checks, strategy and batching.
+Check overlap and conflicts. Batch edits in a draft. For startup changes, measure Cold Home and leave headroom. Mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) without a method flag and confirm once. Never merge by hand or arm another lane's PR. Only `MERGED` is done. Use host watches or report armed with link and blockers. Never busy-poll. After dequeue, check the first failure on the composed candidate against its base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) and the ruleset.
+
+## Review the change
+
+Trace changed actions across entry points, clients, engines, connections and automation. Check visibility, reversal and recovery. Explain omissions. Before removal or tightening, inventory base-revision readers and verify compatibility. For review findings, search for sibling defects and fix the shared cause in scope. Revisit the design if it recurs.
 
 ## Test evidence
 
-Tests must reach the behavior their names claim and fail when it breaks. Helper tests do not prove caller integration; missing prerequisites and caught errors must not become success. For fault injection, commit and confirm a clean tree first, preserve intervening edits, and report baseline, injected failure, and restored outcomes. Fixture, cleanup, and performance work follows [the test-effectiveness route](docs/guides/testing.md#fixture-fidelity-and-test-effectiveness).
+Test the named behavior through real callers. Broken behavior, caught errors and missing prerequisites must never pass. For fault injection, commit and confirm a clean tree first, preserve intervening edits, and report baseline, injected failure, and restored outcomes. See [fixture, cleanup and performance rules](docs/guides/testing.md#fixture-fidelity-and-test-effectiveness).
 
 ## Issue references
 
-`archive#NNNN` is [kontourai/station-archive](https://github.com/kontourai/station-archive), the pre-2026-08-28 history. Here, #27–#601 re-file archive issues under new numbers (see the [map](docs/migration/issue-number-map.json)), so low numbers exist in both repos.
-
-Use `#NNNN` here and `archive#NNNN` there. Check both for ambiguous pre-reset references in `packages/cli`, `packages/sdk`, `packages/connect`, `scripts` or `docs/adr`.
+Use `#NNNN` here and `archive#NNNN` for [pre-2026-08-28 issues](https://github.com/kontourai/station-archive). Numbers overlap. See the [#27–#601 map](docs/migration/issue-number-map.json). Check both for ambiguous older references, especially in `packages/cli`, `packages/sdk`, `packages/connect`, `scripts` and `docs/adr`.
 
 ## Read only the route you need
 
-For behavior or public-contract changes, use [documentation-audit](.agents/skills/documentation-audit/SKILL.md). Ship a new user-facing capability behind a [Feature Preview](docs/guides/feature-previews.md).
+For behavior or public-contract changes, use [documentation-audit](.agents/skills/documentation-audit/SKILL.md). Add a [Feature Preview](docs/guides/feature-previews.md) only when its off state protects the operator; at most 15 may exist.
 
-Codex loads only this root automatically; read the routed scope explicitly. Claude's nested `CLAUDE.md` imports its paired `AGENTS.md`.
+Codex loads only this root. Read the routed scope. Claude imports it via `CLAUDE.md`.
 
 | Touched path | Read |
 | --- | --- |

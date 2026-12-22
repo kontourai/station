@@ -97,6 +97,7 @@ export const SERVER_EVENTS = {
   ORCHESTRATION_EVENT: 'orchestration:event',
   /** Committed inbox transition; conversation read authority required. */
   ORCHESTRATION_INBOX_CHANGED: 'orchestration:inbox-changed',
+  ORCHESTRATION_PROMPT_SUGGESTION: 'orchestration:prompt-suggestion',
   /** Empty wire invalidation for the captured pre-deletion read audience only. */
   ORCHESTRATION_SESSIONS_CHANGED: 'orchestration:sessions-changed',
   /** A live session projection changed without creating a runtime event. */
@@ -237,6 +238,7 @@ export const SERVER_EVENT_BROADCAST_SAFETY: {
   [SERVER_EVENTS.ORCHESTRATION_EVENT]: 'scoped',
   [SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED]: 'scoped',
   [SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED]: 'scoped',
+  [SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION]: 'scoped',
   // `{threadId}` names one session, so this follows the same ownership gate
   // as canonical orchestration events on the dedicated stream.
   [SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED]: 'scoped',
@@ -616,6 +618,20 @@ export interface TurnStartedEvent
    */
   ambientContext?: SpillableText;
   metadata?: Record<string, unknown>;
+}
+
+/** Plain, single-line text only. A suggestion must never invoke a composer command or conceal part of a send. */
+export function normalizePromptSuggestion(value: unknown): string | undefined {
+  if (typeof value !== 'string') return;
+  const text = value.trim();
+  if (
+    !text ||
+    text.length > 160 ||
+    !/^\p{L}/u.test(text) ||
+    /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}<>[\]{}]/u.test(text)
+  )
+    return;
+  return text;
 }
 
 export interface TurnCompletedEvent extends CanonicalRuntimeEventBase {

@@ -466,7 +466,9 @@
 
     "src-ui/src/hooks/orchestration/sessionHandlers.ts",
 
-    "tests/native-conversation-restart.spec.ts"
+    "tests/native-conversation-restart.spec.ts",
+
+    "src-ui/src/hooks/orchestration/promptSuggestions.ts"
   ],
 
   "checks": [

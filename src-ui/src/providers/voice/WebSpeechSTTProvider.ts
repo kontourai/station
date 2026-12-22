@@ -1,18 +1,18 @@
 /**
  * WebSpeechSTTProvider — STTProvider backed by the Web Speech API.
  */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import { ListenerManager } from '@kontourai/station-sdk';
 
 import type { CallInputOptions } from './voiceActivity';
 
 // What each recognizer error needs from the person. Anything else keeps the
-// generic line.
+// generic line. `service-not-allowed` names the device, so it is read when
+// the error arrives (see `recognitionFailure`).
 const RECOGNITION_FAILURES: Record<string, string> = {
   'not-allowed':
     'Microphone permission was denied. Allow microphone access and try again.',
-  'service-not-allowed':
-    'This browser does not allow speech recognition. Choose another input service in Voice settings.',
   network:
     'The browser’s speech service could not be reached. Check the connection and try again.',
   'no-speech': 'No speech detected. Try again.',
@@ -21,6 +21,15 @@ const RECOGNITION_FAILURES: Record<string, string> = {
   'language-not-supported':
     'The browser’s speech service does not support this language.',
 };
+
+function recognitionFailure(error: string | undefined): string | undefined {
+  if (error === 'service-not-allowed') {
+    return `${currentDeviceNoun().sentenceStart} does not allow speech recognition. Choose another input service in Voice settings.`;
+  }
+  return error && Object.hasOwn(RECOGNITION_FAILURES, error)
+    ? RECOGNITION_FAILURES[error]
+    : undefined;
+}
 
 interface Recognizer {
   continuous: boolean;
@@ -66,10 +75,10 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
       return 'Microphone input needs a secure connection. Open Station over HTTPS.';
     }
     if (!recognitionConstructor()) {
-      return 'This browser has no speech recognition. Choose another input service in Voice settings.';
+      return `Speech recognition is unavailable ${currentDeviceNoun().location}. Choose another input service in Voice settings.`;
     }
     if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-      return 'Microphone capture is unavailable in this browser.';
+      return `Microphone capture is unavailable ${currentDeviceNoun().location}.`;
     }
     return undefined;
   }
@@ -142,7 +151,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     rec.onerror = (event) => {
       if (this._rec === rec)
         this._setError(
-          RECOGNITION_FAILURES[event?.error ?? ''] ??
+          recognitionFailure(event?.error) ??
             'Speech recognition failed. Try the microphone again.',
         );
     };

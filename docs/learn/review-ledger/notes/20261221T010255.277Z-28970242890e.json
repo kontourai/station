@@ -1,0 +1,7 @@
+{
+  "revision": "8cff6dc0681ec5b1b5797b5542f1542e0d25535a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Cite paragraph now says the quote appears as a numbered marker such as “1 with a chip showing the quoted words, and the cursor stays after it; matches ComposerMentionChips and insertCitation focus for every cite path.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/composer-mention-wire.ts","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

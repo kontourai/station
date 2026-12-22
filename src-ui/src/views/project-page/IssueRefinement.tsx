@@ -9,7 +9,10 @@ import {
   SettingsGlyph,
 } from '../../components/icons/Glyph';
 import { ErrorState } from '../../components/state';
-import { chatDraftsStore } from '../../contexts/chat-drafts-store';
+import {
+  isTextOnlyPrompt,
+  portableDraftsStore,
+} from '../../contexts/portable-drafts-store';
 
 const defaults = [
   'Check for duplicates, previous fixes and counterexamples. Separate evidence from assumptions.',
@@ -142,17 +145,11 @@ export function useIssueRefinement(namespace: string | null, project: string) {
 
 function AddInstruction({ add }: { add: (text: string) => void }) {
   const drafts = useSyncExternalStore(
-    chatDraftsStore.subscribe,
-    chatDraftsStore.getPortableSnapshot,
+    portableDraftsStore.subscribe,
+    portableDraftsStore.getSnapshot,
   );
   const available = drafts.filter(
-    (draft) =>
-      draft.text.trim() &&
-      draft.text.length <= maxLength &&
-      !draft.attachments.length &&
-      !draft.quotes?.length &&
-      !draft.droppedImageNames.length &&
-      !draft.unreadableImageNames.length,
+    (draft) => draft.text.length <= maxLength && isTextOnlyPrompt(draft),
   );
   return (
     <>

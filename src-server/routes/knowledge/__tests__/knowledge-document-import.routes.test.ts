@@ -94,6 +94,50 @@ test('bounded HTTP upload preserves admitted Request identity and downloads exac
   expect(download.headers.get('cache-control')).toBe('no-store');
 });
 
+test('disconnect and same-ID reconnection retire the saved original link and conflict with the old receipt', async () => {
+  const input = selection();
+  const uploaded = await post('/document-imports', input);
+  expect(uploaded.status).toBe(200);
+  const { data } = await readJson<{
+    data: { documents: { recordId: string }[] };
+  }>(uploaded);
+  const record = await (await provider.adapterFor(root.id)).get(
+    data.documents[0]!.recordId,
+  );
+  expect(record?.provenance.agent).toBe('station.document-import');
+  const provenance = JSON.parse(record!.provenance.note!);
+  expect(provenance.registrationId).toBe(root.registrationId);
+  const link = provenance.original.replace('/api/knowledge', '');
+  const download = await app.request(link);
+  expect(download.status).toBe(200);
+  expect(Buffer.from(await download.arrayBuffer())).toEqual(original);
+
+  const checkDisconnected = async () => {
+    const denied = await app.request(link);
+    expect(denied.status).toBe(404);
+    expect(await readJson(denied)).toEqual({
+      success: false,
+      error: 'Original not found.',
+    });
+    expect((await app.request(path(input.requestId))).status).toBe(409);
+  };
+  await provider.removeRoot(root.id, root);
+  await checkDisconnected();
+  const replacement = await provider.createRoot({
+    scope: root.scope,
+    projectId: root.projectId,
+    adapterId: root.adapterId,
+    storeRoot: root.storeRoot,
+    displayName: root.displayName,
+  });
+  expect(replacement.id).toBe(root.id);
+  expect(replacement.registrationId).not.toBe(root.registrationId);
+  expect(
+    await (await provider.adapterFor(replacement.id)).get(record!.id),
+  ).toEqual(record);
+  await checkDisconnected();
+});
+
 test('non-operator cannot upload, observe receipts or resume, while permitted Project readers can download originals', async () => {
   const input = selection();
   expect((await post('/document-imports', input)).status).toBe(200);

@@ -3,11 +3,14 @@
  * Project storage and the real `ProjectLifecycleService`. The orchestration
  * is a fake set of running turns that only `interruptTurn` empties.
  */
-import { describe, expect, test } from 'vitest';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { putProject } from '../../../domain/__tests__/file-storage-test-helpers.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ProjectLibraryUploads } from '../../../services/projects/project-library-uploads.js';
 import { ProjectLifecycleService } from '../../../services/projects/project-lifecycle-service.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { createProjectRoutes } from '../projects.js';
@@ -22,6 +25,7 @@ async function harness(
     duringStop?: (storage: FileStorageAdapter) => Promise<void>;
     duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
     failedRemoval?: string;
+    library?: boolean;
   } = {},
 ) {
   const previewOn = options.previewOn ?? true;
@@ -53,12 +57,17 @@ async function harness(
     stopWaitMs: 50,
     pollMs: 1,
   });
+  const library = options.library
+    ? new ProjectLibraryUploads({ homeDir: home })
+    : undefined;
   const jobs = new Map([
     ['digest', 'id-atlas'],
     ['report', 'id-atlas'],
     ['elsewhere', 'id-birch'],
   ]);
+  const endProjectTerminals = vi.fn(async (_projectId: string) => 1);
   const app = createProjectRoutes(projects, storage, home, {
+    endProjectTerminals,
     listAgents: async () => [],
     memberProjectAdmission: async () => (options.member ? null : undefined),
     projectLifecycle: lifecycle,
@@ -85,14 +94,18 @@ async function harness(
     },
     countProjectTasks: () => 7,
     countProjectSessions: () => 12,
+    ...(library ? { libraryUploads: library } : {}),
   });
   return {
     app,
+    projects,
+    endProjectTerminals,
     storage,
     running,
     interrupted,
     jobs,
     lifecycle,
+    library,
   };
 }
 
@@ -263,6 +276,74 @@ describe('Delete', () => {
     expect(response.status).toBe(409);
     expect(storage.getProject('atlas').name).toBe('Edited Atlas');
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('an edit while chats stop keeps the Library files with the edited Project', async () => {
+    const { app, storage, jobs, library } = await harness({
+      library: true,
+      duringStop: async (store) => {
+        const revision = store.projectRevision('atlas');
+        await revision.replace({ ...revision.value, name: 'Edited Atlas' });
+      },
+    });
+    await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Edited Atlas');
+    expect(
+      (await library!.list('id-atlas')).uploads.map((u) => u.relativePath),
+    ).toEqual(['notes/brief.md']);
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('Delete removes the counted Library files with the Project', async () => {
+    const { app, library } = await harness({ library: true });
+    await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
+    const preview = await app.request('/atlas/deletion-preview');
+    expect((await json(preview)).data.removes).toMatchObject({
+      libraryFiles: 1,
+      schedules: 2,
+    });
+    const deleted = await app.request('/atlas', { method: 'DELETE' });
+    expect(deleted.status).toBe(200);
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect((await library!.list('id-atlas')).uploads).toEqual([]);
+  });
+
+  test('a replaced Library folder after commit survives and does not block schedule or terminal cleanup', async () => {
+    const { app, projects, library, jobs, lifecycle, endProjectTerminals } =
+      await harness({ library: true });
+    await library!.write('id-atlas', 'brief.md', Buffer.from('brief'));
+    const root = dirname(library!.folderFor('id-atlas'));
+    const remove = projects.deleteProject.bind(projects);
+    let replacement = '';
+    vi.spyOn(projects, 'deleteProject').mockImplementation(async (revision) => {
+      await remove(revision);
+      const [retired] = await readdir(root);
+      const path = join(root, retired);
+      await rename(path, join(root, 'moved'));
+      await mkdir(path);
+      replacement = join(path, 'keep.md');
+      await writeFile(replacement, 'independent file');
+    });
+
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect(await readFile(replacement, 'utf8')).toBe('independent file');
+    expect(await readFile(join(root, 'moved', 'brief.md'), 'utf8')).toBe(
+      'brief',
+    );
+    expect({
+      status: response.status,
+      remainingJobs: [...jobs.keys()],
+      ended: endProjectTerminals.mock.calls,
+      held: !lifecycle.admitTurn({ threadId: 'a1' }).allowed,
+    }).toEqual({
+      status: 200,
+      remainingJobs: ['elsewhere'],
+      ended: [['id-atlas']],
+      held: false,
+    });
   });
 
   test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {

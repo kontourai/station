@@ -60,6 +60,7 @@ async function station(enabled: boolean) {
     id: 'id-1',
     slug: 'atlas',
     name: 'Atlas',
+    description: 'Display text for the operator.',
     workingDirectory: checkoutBehind(),
   };
   const reader = createProjectCheckoutFreshnessReader();
@@ -69,7 +70,7 @@ async function station(enabled: boolean) {
   const app = new Hono().route(
     '/api/projects',
     createProjectRoutes(
-      { getProject: () => project } as never,
+      { getProject: () => project, listProjects: () => [project] } as never,
       {} as never,
       home,
       {
@@ -84,7 +85,7 @@ async function station(enabled: boolean) {
   return { app, project };
 }
 
-async function getProjectTool(): Promise<ToolHandler> {
+async function projectReadTools() {
   const { registerProjectReadTools } = await import(
     '../station-control-project-read-tools.js'
   );
@@ -101,8 +102,10 @@ async function getProjectTool(): Promise<ToolHandler> {
       _registeredTools: Record<string, { handler: ToolHandler }>;
     }
   )._registeredTools;
-  return asStationControlCaller({ get_project: registry.get_project.handler })
-    .get_project;
+  return asStationControlCaller({
+    get_project: registry.get_project.handler,
+    list_projects: registry.list_projects.handler,
+  });
 }
 
 describe('get_project', () => {
@@ -118,7 +121,9 @@ describe('get_project', () => {
     fetchMock.mockImplementation(async (input, init) =>
       app.fetch(new Request(input as string, init)),
     );
-    const result = await (await getProjectTool())({ slug: 'atlas' });
+    const result = await (await projectReadTools()).get_project({
+      slug: 'atlas',
+    });
     const payload = JSON.parse(result.content[0]?.text ?? '{}');
     expect(payload).toMatchObject({
       success: true,
@@ -139,10 +144,40 @@ describe('get_project', () => {
     fetchMock.mockImplementation(async (input, init) =>
       app.fetch(new Request(input as string, init)),
     );
-    const result = await (await getProjectTool())({ slug: 'atlas' });
+    const result = await (await projectReadTools()).get_project({
+      slug: 'atlas',
+    });
     const payload = JSON.parse(result.content[0]?.text ?? '{}');
     expect(payload.success).toBe(true);
     expect(payload.data.slug).toBe('atlas');
     expect(payload.data).not.toHaveProperty('checkoutFreshness');
+  });
+
+  test('the Project catalog and detail omit the display-only Description from agent reads', async () => {
+    const { app, project } = await station(false);
+    fetchMock.mockImplementation(async (input, init) =>
+      app.fetch(new Request(input as string, init)),
+    );
+    const operatorResponse = await app.request('/api/projects/atlas');
+    expect(await operatorResponse.json()).toMatchObject({
+      success: true,
+      data: { description: project.description },
+    });
+
+    const tools = await projectReadTools();
+    const detail = await tools.get_project({ slug: 'atlas' });
+    const list = await tools.list_projects({});
+    const detailPayload = JSON.parse(detail.content[0]?.text ?? '{}');
+    const listPayload = JSON.parse(list.content[0]?.text ?? '{}');
+    expect(detailPayload).toMatchObject({
+      success: true,
+      data: { slug: 'atlas', name: 'Atlas' },
+    });
+    expect(listPayload).toMatchObject({
+      success: true,
+      data: [{ slug: 'atlas', name: 'Atlas' }],
+    });
+    expect(detailPayload.data).not.toHaveProperty('description');
+    expect(listPayload.data[0]).not.toHaveProperty('description');
   });
 });

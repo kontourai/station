@@ -1,0 +1,7 @@
+{
+  "revision": "68ab7d1a85045c701539e2802cb53932e9d4e954",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The change gates the project-sharing Settings catalog entry on the Project sharing setting Feature Preview in search, the command palette and highlight links, and marks its anchor with settingsRow. The plan cites the Settings catalog as the owner of targets; that ownership is unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

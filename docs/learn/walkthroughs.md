@@ -14,9 +14,9 @@ files in the [review ledger](review-ledger/captures/docs/learn/media/).
 
 ## Projects and Tasks
 
-A Project gives work a workspace and a durable identity. Here, the Project
-contains a saved Task even though no Agent Session has started. That distinction
-matters: work can exist before an engine is ready to execute it.
+A Project gives work a workspace and a durable identity. This earlier Tasks
+layout shows a saved Task before any Agent Session starts. Open the **Tasks**
+tab to reach the current board.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
@@ -32,9 +32,9 @@ The screenshot shows no revision history. Current saves retain an unlinked
 candidate. A [revision reference](../design/revision-bound-evidence.md#freeze-and-retention-decision)
 requests an immutable receipt.
 
-The current Task workspace opens on **Overview**. **Conversation** opens the
-discussion, **Plan** opens the Brief, and **Work chats** links separately
-authorized Agent conversations. **Details › Task identity and workspace**
+The current Task workspace opens on **Overview**. **Chat** opens the
+discussion and **Plan** opens the brief. **Linked chats** on Overview lists
+separately authorized Agent conversations. **Details › Task identity and workspace**
 holds technical identity and the **Local workspace** section.
 See [Getting started](../user/getting-started.md) for current controls.
 

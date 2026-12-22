@@ -86,20 +86,6 @@ async function documentReceipt(
   };
 }
 
-function waitForDocumentReceipt(page: Page) {
-  // Query cancellation can abort a 200 after headers. Only a complete body
-  // establishes the authoritative document used by the mounted browser.
-  return page
-    .waitForResponse(
-      async (response) =>
-        response.request().method() === 'GET' &&
-        new URL(response.url()).pathname.endsWith('/room/document') &&
-        response.status() === 200 &&
-        (await response.finished()) === null,
-    )
-    .then(documentReceipt);
-}
-
 async function liveFixtureCommand(
   page: Page,
   taskId: string,
@@ -107,7 +93,7 @@ async function liveFixtureCommand(
   expected = 'updated',
 ) {
   // Explicit server fixture seam for the retained cursor/watch protocol. The
-  // product journey below uses implicit presence and the visible Plan/Conversation tabs.
+  // product journey below uses implicit presence and the visible Plan and Chat tabs.
   const response = await page.evaluate(
     async ({ taskId, command }) => {
       const result = await fetch(
@@ -157,8 +143,14 @@ async function expectAgentPresence(
   taskId: string,
   sessionId: string,
   runId: string,
+  expectedParticipants: number,
 ) {
-  await page.getByRole('tab', { name: 'Conversation', exact: true }).click();
+  await page.getByRole('tab', { name: 'Chat', exact: true }).click();
+  // An old avatar alone can outlive a server restart. Wait for the full
+  // published roster before issuing any fixture heartbeat.
+  await expect(participants(page)).toHaveCount(expectedParticipants, {
+    timeout: 15_000,
+  });
   const here = page.getByRole('region', {
     name: 'Present in this Task',
     exact: true,
@@ -292,9 +284,7 @@ test.describe
           repository,
           'room-refusal',
         );
-        await page
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await page.getByRole('tab', { name: 'Chat', exact: true }).click();
 
         const alert = page
           .getByRole('region', { name: 'Present in this Task' })
@@ -592,9 +582,7 @@ test.describe
           await route.abort();
         });
         await draft.goto(taskUrl);
-        await draft
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await draft.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(draft.locator('html')).toHaveAttribute(
           'data-theme',
           theme,
@@ -710,6 +698,17 @@ test.describe
       const peer = await peerContext.newPage();
       try {
         const taskUrl = `${live.ui}/tasks/${encodeURIComponent(taskId)}`;
+        // The browser can forget its cookie after a 401. Check the original
+        // Device credential separately so a signed-out page alone cannot pass.
+        const peerRoomStatus = async () => {
+          const response = await fetch(
+            `${live.api}/api/tasks/${encodeURIComponent(taskId)}/room`,
+            { headers: { Authorization: `Bearer ${paired.credential}` } },
+          );
+          await response.body?.cancel();
+          return response.status;
+        };
+        expect(await peerRoomStatus()).toBe(200);
         await Promise.all([owner.goto(taskUrl), peer.goto(taskUrl)]);
         for (const [name, context] of [
           ['owner', owner],
@@ -727,9 +726,7 @@ test.describe
           await expect(
             context.getByRole('tab', { name: 'Overview', exact: true }),
           ).toHaveAttribute('aria-selected', 'true');
-          await context
-            .getByRole('tab', { name: 'Conversation', exact: true })
-            .click();
+          await context.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(
             context.getByRole('textbox', { name: 'Message the Task' }),
           ).toBeVisible();
@@ -826,8 +823,8 @@ test.describe
         ).toBeUndefined();
 
         await Promise.all([
-          owner.getByRole('tab', { name: 'Conversation', exact: true }).click(),
-          peer.getByRole('tab', { name: 'Conversation', exact: true }).click(),
+          owner.getByRole('tab', { name: 'Chat', exact: true }).click(),
+          peer.getByRole('tab', { name: 'Chat', exact: true }).click(),
         ]);
         await peer
           .getByRole('textbox', { name: 'Message the Task' })
@@ -935,56 +932,25 @@ test.describe
         );
         await expect(peerDocument).toHaveValue(retryAuthoritative.text);
 
-        // Drop both real browser networks so the existing SSE clients must
-        // reconnect. Their reconnect snapshots drive document queries; no
-        // Resync button or page reload participates in convergence.
+        // A reconnect snapshot can supersede and cancel the document GET.
+        // Publish a new revision while both browsers are offline so neither
+        // pre-disconnect editor can pass by retaining its cached text.
+        expect(sharedBase).not.toBe(converged);
         await Promise.all([
           owner.context().setOffline(true),
           peerContext.setOffline(true),
         ]);
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        const ownerReconnectedDocument = waitForDocumentReceipt(owner);
-        const peerReconnectedDocument = waitForDocumentReceipt(peer);
-        await Promise.all([
-          owner.context().setOffline(false),
-          peerContext.setOffline(false),
-        ]);
-        const [ownerDurable, peerDurable] = await Promise.all([
-          ownerReconnectedDocument,
-          peerReconnectedDocument,
-        ]);
-        expect(ownerDurable).toEqual(peerDurable);
-        expect(ownerDurable).toMatchObject({
-          revision: expect.stringMatching(/^swsr-v2:[0-9a-f]{64}$/),
-          text: converged,
+        for (const page of [owner, peer])
+          await expect
+            .poll(() => page.evaluate(() => navigator.onLine))
+            .toBe(false);
+        // Chromium can keep reading an established stream while offline.
+        // Stop its source so the edit must cross a new connection.
+        await stopStation(live);
+        await startStation(live, false, {
+          taskRoomControlSocket,
+          logFile: testInfo.outputPath('offline-restart.log'),
         });
-        for (const page of [owner, peer]) {
-          await expect(
-            page.getByRole('tab', { name: 'Plan', exact: true }),
-          ).toHaveAttribute('aria-selected', 'true');
-          expect(new URL(page.url()).searchParams.get('taskView')).toBe('plan');
-          const panel = page.getByRole('tabpanel', {
-            name: 'Plan',
-            exact: true,
-          });
-          await expect(panel).toBeVisible();
-          // A protected-tree remount starts the fresh editor in preview mode.
-          // Prove the selected view displays the durable text before editing.
-          const mode = panel.getByRole('button', {
-            name: /^(Edit|View) brief$/,
-          });
-          if ((await mode.textContent()) === 'Edit brief') {
-            await expect(
-              panel
-                .getByText(converged, { exact: true })
-                .filter({ visible: true }),
-            ).toBeVisible();
-            await mode.click();
-          }
-        }
-        await expect(ownerDocument).toHaveValue(converged);
-        await expect(peerDocument).toHaveValue(converged);
-        expect(sharedBase).not.toBe(converged);
 
         const agentText =
           'The Station agent settled this authoritative shared edit.';
@@ -1004,23 +970,99 @@ test.describe
           agentId: 'station',
           text: agentText,
         });
-        for (const context of [owner, peer]) {
+        expect(agentEdit.revision).not.toBe(retryAuthoritative.revision);
+        expect(agentEdit.revision).toMatch(/^swsr-v2:[0-9a-f]{64}$/);
+        for (const page of [owner, peer]) {
+          await expect(page.locator('body')).not.toContainText(agentText);
           await expect(
-            context.getByRole('textbox', { name: 'Task brief' }),
-          ).toHaveValue(agentText);
-          await expectAgentPresence(
+            page.locator(
+              `[data-station-working-revision="${agentEdit.revision}"]`,
+            ),
+          ).toHaveCount(0);
+        }
+        const publications = [owner, peer].map((page) => {
+          const commands: string[] = [];
+          page.on('request', (request) => {
+            if (
+              request.method() !== 'POST' ||
+              !new URL(request.url()).pathname.endsWith('/room/live')
+            )
+              return;
+            const { command } =
+              request.postDataJSON() as ProjectTaskRoomLiveCommand;
+            if (command === 'join' || command === 'announce')
+              commands.push(command);
+          });
+          return commands;
+        });
+        await Promise.all([
+          owner.context().setOffline(false),
+          peerContext.setOffline(false),
+        ]);
+        for (const page of [owner, peer]) {
+          await expect(
+            page.getByRole('tab', { name: 'Plan', exact: true }),
+          ).toHaveAttribute('aria-selected', 'true');
+          expect(new URL(page.url()).searchParams.get('taskView')).toBe('plan');
+          const panel = page.getByRole('tabpanel', {
+            name: 'Plan',
+            exact: true,
+          });
+          await expect(panel).toBeVisible();
+          // A protected-tree remount starts the fresh editor in preview mode.
+          // Prove the selected view displays the durable text before editing.
+          const mode = panel.getByRole('button', {
+            name: /^(Edit|View) brief$/,
+          });
+          await expect(mode).toBeVisible();
+          if ((await mode.textContent()) === 'Edit brief') {
+            await expect(
+              panel
+                .getByText(agentText, { exact: true })
+                .filter({ visible: true }),
+            ).toBeVisible();
+            await mode.click();
+          }
+        }
+        for (const editor of [ownerDocument, peerDocument]) {
+          await expect(editor).toHaveValue(agentText);
+          await expect(editor).toHaveAttribute(
+            'data-station-working-revision',
+            agentEdit.revision,
+          );
+        }
+        const humans = [stoppedAfterInput.viewerActorId, peerActorId].sort();
+        let recoveredGeneration: string | undefined;
+        for (const context of [owner, peer]) {
+          const restored = await expectAgentPresence(
             context,
             taskId,
             agentEdit.sessionId,
             agentEdit.runId,
+            3,
           );
+          expect(restored.generation).not.toBe(stoppedAfterInput.generation);
+          recoveredGeneration ??= restored.generation;
+          expect(restored.generation).toBe(recoveredGeneration);
+          expect(restored.viewerActorId).toBe(
+            context === owner ? stoppedAfterInput.viewerActorId : peerActorId,
+          );
+          expect(
+            restored.participants
+              .filter((p) => p.actor.kind === 'human')
+              .map((p) => p.actor.actorId)
+              .sort(),
+          ).toEqual(humans);
+          expect(restored.participants).toHaveLength(3);
         }
+        expect(publications).toEqual([
+          ['join', 'announce'],
+          ['join', 'announce'],
+        ]);
         await expect(await rawHistory(owner)).toContainText(
           agentEdit.sessionId,
         );
-        await owner
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await owner.getByRole('tab', { name: 'Chat', exact: true }).click();
         await peer.getByRole('tab', { name: 'Plan', exact: true }).click();
 
         const peerEditor = peer.getByRole('textbox', {
@@ -1043,7 +1085,9 @@ test.describe
           `${live.api}/api/pairing/devices/${encodeURIComponent(paired.device.id)}`,
           {
             method: 'DELETE',
-            headers: e2eOperatorAuthorizationHeaders(operatorCredential),
+            headers: e2eOperatorAuthorizationHeaders(
+              readE2EOperatorCredential(live.home),
+            ),
           },
         );
         expect(revoked.status).toBe(200);
@@ -1070,6 +1114,9 @@ test.describe
           path: testInfo.outputPath('project-task-room-revoked-peer.png'),
           fullPage: true,
         });
+        // Keep this browser's storage, but stop the revoked tab's background
+        // requests before they can consume the restarted host's 401 budget.
+        await peer.goto('about:blank');
 
         await stopStation(live);
         await startStation(live, false);
@@ -1105,7 +1152,14 @@ test.describe
           taskId,
           agentEdit.sessionId,
           agentEdit.runId,
+          2,
         );
+        expect(
+          restartedPresence.participants.some(
+            (p) => p.actor.actorId === peerActorId,
+          ),
+        ).toBe(false);
+        expect(publications[1]).toEqual(['join', 'announce']);
         expect(restartedPresence.cursors).toEqual([]);
         expect(restartedPresence.panes).toEqual([]);
         await owner.getByRole('tab', { name: 'Plan', exact: true }).click();
@@ -1121,12 +1175,27 @@ test.describe
         await expect(
           owner.getByRole('button', { name: 'Stop watching' }),
         ).toHaveCount(0);
-        await owner
-          .getByRole('tab', { name: 'Conversation', exact: true })
-          .click();
+        await owner.getByRole('tab', { name: 'Chat', exact: true }).click();
         await expect(
           owner.getByRole('list', { name: 'Task room history' }),
         ).toContainText('Peer is working in the same Task room.');
+
+        expect(await peerRoomStatus()).toBe(401);
+        await peer.goto(taskUrl);
+        await expect(
+          peer
+            .getByRole('region', { name: 'Station access required' })
+            .getByRole('heading', { name: 'Connect to your Station' }),
+        ).toBeVisible();
+        await expect(peerEditor).toHaveCount(0);
+        await expect(peerComposer).toHaveCount(0);
+        await expect(peer.locator('body')).not.toContainText(
+          'Shared room acceptance',
+        );
+        await expect(peer.locator('body')).not.toContainText(agentText);
+        await expect(peer.locator('body')).not.toContainText(
+          'Peer is working in the same Task room.',
+        );
       } finally {
         await peerContext.close();
       }

@@ -1,0 +1,7 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Test expectations follow the helper-named copy; no product behavior documented by citing pages changed.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]}
+  ]
+}

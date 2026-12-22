@@ -204,7 +204,13 @@
 
     "src-ui/src/components/usage-stats/OutsideEngineUsage.tsx",
 
-    "packages/contracts/src/runtime-events.ts"
+    "packages/contracts/src/runtime-events.ts",
+
+    "src-ui/src/pages/UsageExplorer.tsx",
+
+    "src-ui/src/components/monitoring/PersonalInsights.tsx",
+
+    "src-ui/src/components/monitoring/InsightsDashboard.tsx"
   ],
 
   "checks": [

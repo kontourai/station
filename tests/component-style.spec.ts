@@ -101,9 +101,11 @@ test('shared primary actions keep instant press and faster release motion', asyn
     return {
       transform: durations[properties.indexOf('transform')],
       background: durations[properties.indexOf('background-color')],
+      fast: style.getPropertyValue('--motion-fast').trim(),
     };
   });
-  expect(released.transform).toBe(0.15);
+  expect(released.transform).toBeGreaterThan(0);
+  expect(`${released.transform}s`).toBe(released.fast);
   expect(released.transform).toBeLessThan(released.background);
 });
 
@@ -217,9 +219,14 @@ for (const theme of ['light', 'dark']) {
       const trigger = page.getByRole('button', { name: 'Remove server' });
       await trigger.click();
       const dialog = page.getByRole('alertdialog', {
-        name: 'Delete tool server',
+        name: 'Remove tool server',
+        exact: true,
       });
       await expect(dialog).toBeVisible();
+      await expect(dialog).toContainText('Fixture server');
+      await expect(
+        dialog.getByRole('button', { name: 'Remove', exact: true }),
+      ).toBeEnabled();
       await expect(
         dialog.getByRole('button', { name: 'Cancel', exact: true }),
       ).toBeFocused();

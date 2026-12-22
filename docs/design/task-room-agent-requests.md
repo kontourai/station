@@ -323,7 +323,7 @@ the same receipt check keeps a delivered answer from showing as blocked.
 Station can still publish subsequent replies in that thread. Without a receipt,
 the unreadable turn stays blocked until reconciliation can confirm it.
 
-Conversation hides brief revision links and presence events; Details retains the raw
+Chat hides brief revision links and presence events. Details retains the raw
 history. Owner history rebuilds display names and run identities from durable
 principal, agent and Session sources. The Project shared-work history projection
 retains anonymized Participant/Agent labels and filters owner status and thread
@@ -331,7 +331,7 @@ fragments. Direct personal Task-room history for an admitted member is a separat
 projection of room-published history; opening a private Session still needs its
 own authority.
 Answers are clamped with Show more, and Keep remains disabled after confirmation.
-The Conversation view groups replies to an agent answer by its Session. The thread replaces
+The Chat tab groups replies to an agent answer by its Session. The thread replaces
 the desktop rail and fills the room on narrow screens. A reply uses
 `POST /api/orchestration/delegations/:sessionId/continue` with `taskRoomReply`
 (Task identity, creation time and operation ID). The server verifies the exact
@@ -726,9 +726,9 @@ real-provider, native-device, public-sharing or installed-release behavior.
 
 ## Room action hierarchy and draft ownership
 
-Overview is the default Task view and includes kept deliverables. Conversation
-holds the shared discussion, Plan holds the shared document, Work chats links
-separately authorized conversations, and Details holds identity and execution
+Overview is the default Task view. It shows kept work in Activity and separately
+authorized conversations in Linked chats. Chat holds the shared discussion,
+Plan holds the shared document, and Details holds identity and execution
 inspection. Opening an
 agent thread replaces its navigation button with answer-local Keep and run
 inspection actions. Every answer in that thread can be kept, including its first

@@ -11,15 +11,18 @@ For usage context, see [docs/guides/agent-configuration.md](../guides/agent-conf
 
 ## Project brief and models
 
-With the `project-coordination` Feature Preview on,
-[ProjectConfig](../../packages/contracts/src/project.ts) also carries the
-Project brief and models (#5062, #5068): `goal` (one line, at most 200
-characters), `instructions` (at most 16,000 characters), `coordinatorEffort`
-(`low`, `medium` or `high`, for the Project's own chats; a new Project starts at
-`medium`), and `taskProviderId`, `taskModel` and `taskEffort` for Tasks it
-dispatches. `PUT /api/projects/:slug` drops each on `null` or blank text.
-`instructionsMigratedAt` records the one-time copy of legacy `project-rules.md`
-into `instructions`. See
+[ProjectConfig](../../packages/contracts/src/project.ts) holds `goal` (one line,
+up to 200 characters) and `instructions` (up to 16,000 characters). Every new
+Project Session can receive these fields. The operator saves them in
+**Project settings → General → Instructions for agents**. When the operator
+saves **Copy them here** or **Dismiss**, `legacyRulesResolution` records that
+choice. Older records can also carry `instructionsMigratedAt`. A creation-time
+stamp alone does not end legacy rules delivery.
+
+Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
+choices apply with the `project-coordination` preview on. Clear these values in
+**Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
+fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).
 
 ## Project tool defaults
@@ -101,7 +104,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 | field | type | default | description |
 |---|---|---|---|
-| `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → System → Station name, or Rename on the Station page. |
+| `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → Advanced → System → Station name, or Rename on the Station page. |
 | `defaultMaxTurns` | positive integer | `200` | VoltAgent fallback after an authored Agent cap. It also sets the built-in Agent’s cap when explicitly configured. Without an explicit value, the built-in Agent uses VoltAgent’s own default. Strands and external engines use their own limits. |
 | `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale for the `stale-project-checkout` preview ([Project checkout freshness](api.md#project-checkout-freshness)). |
 | `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |
@@ -109,6 +112,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `systemPrompt` | string | [seeded Station prompt](../../src-server/domain/app-config-seed.ts) | Prepended when Station builds an authored Agent’s prompt. It replaces the built-in Station instructions. External runtimes receive their own Agent’s authored prompt. An absent or empty value is reseeded on load. |
 | `templateVariables` | array | seeded `AGENT_NAME=Station` on a new home | Named replacements used by Station's prompt processing; built-in date/time and user variables are separate. |
 | `defaultChatFontSize` | number | `14` | Chat UI font size in pixels (10–24) |
+| `promptSuggestions` | boolean | `false` | Station Owner setting for [suggested follow-ups](../user/settings.md) across engines. New Claude Code and Codex sessions can use extra provider quota. Other engines that accept Station context receive an optional follow-up instruction on personal turns. |
 | `titleModel` | string (≤255) | unset | Model that names a Station-run conversation after its first completed turn, in the background. Only this setting turns it on: unset, no model is called (`structureModel` is never used for titles, since the prompt quotes the conversation), and the conversation keeps the title derived from its first message that names something (a prompt like "Continue" or "ok" never titles it). A generated title replaces only a prompt-derived one, never one supplied with the start. A hosted Station never generates titles. The generator uses bounded text generation, not a structured-output pass: it truncates each source text after 500 characters, requests at most 64 output tokens, waits up to 10 seconds, and normalizes accepted titles to NFC with a 60-character limit. The timeout stops waiting, not the provider call; failure leaves the existing title. See the [runtime caller](../../src-server/services/orchestration/conversation-title-generation.ts) and [model call](../../src-server/routes/chat/chat-title-generation.ts). |
 | `registryUrl` | string | bundled starter registry, if present | Plugin registry URL or path. Relative paths resolve from the process working directory (the install root under the CLI). When unset, `examples/registry/default.json` is used if present; otherwise no default registry provider is registered. Changing it takes effect after restarting Station. See [Plugin registry](../guides/plugins.md#plugin-registry). |
 | `builtinAgentEngineConnectionId` | engine connection id \| `null` | unset | Which engine runs the built-in Station identity. `null` is an authored choice of Station's own engine. When unset, Station adopts the single ready control-plane-capable engine and records that adoption here, so a later readiness change does not move it; genuine ambiguity records nothing and leaves the choice to you. See [agent engine unification](../design/agent-engine-unification.md#711-the-station-identitys-engine-is-app-state-not-agent-state). |
@@ -140,14 +144,17 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 ### Delegation grants
 
 Enable **Delegation grants** in **Settings → Advanced → Feature previews**.
-The host runtime settings list grants and let the operator add or revoke them.
+As the operator, open **Settings → Permissions and safety → Delegation**.
+Choose **Add a grant** to set the limits. You can review or revoke existing grants with the form closed.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.
 `station config` includes active grants for the operator. A bound Agent's
 `get_config` read lists the grants visible in its Project and conversation.
 
-A grant lists its Agents, models, and Projects. Project is the default scope.
+Settings requires at least one Agent, model and Project. Separate names with
+commas. A saved grant with an empty list matches no delegation. Project is
+the default scope.
 A matching parent conversation takes precedence over a Project grant, which
 takes precedence over a Station grant. An explicit allowlist is refused when
 the engine cannot enforce it. Codex supports open network through its own

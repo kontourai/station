@@ -1,0 +1,21 @@
+{
+  "revision": "2e83a68bc818b1cd9641136f4b63670e078a4698",
+
+  "notes": [
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Root relevance still uses only scope and the active Project. The recall views accept the same public metadata as the queried root listing.","inputs":["docs/design/knowledge-recall-ui.md","examples/knowledge-library/src/KnowledgeLibrary.tsx","examples/meeting-notes/src/GraphPane.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The SDK component accepts the scope fields read by the picker. Both bundled examples can browse records when the host path is omitted.","inputs":["docs/guides/knowledge.md","examples/knowledge-library/src/KnowledgeLibrary.tsx","examples/knowledge-library/src/RootPicker.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"The repository graph uses the library name and ID. Its displayed data and navigation are unchanged by the narrower TypeScript read model.","inputs":["docs/guides/repository-knowledge-graph.md","examples/knowledge-library/src/KnowledgeLibrary.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Knowledge Library example still follows the same selection and graph workflow with the public registration shape.","inputs":["docs/learn/walkthroughs.md","examples/knowledge-library/src/KnowledgeLibrary.tsx","examples/knowledge-library/src/RootPicker.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The root picker and graph consume the public listing type. Registration choice and record rendering require no host path.","inputs":["examples/knowledge-library/README.md","examples/knowledge-library/src/KnowledgeLibrary.tsx","examples/knowledge-library/src/RootPicker.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"The picker and graph consume the public listing type, preserving selection and capture workflow by registration ID.","inputs":["examples/meeting-notes/README.md","examples/meeting-notes/src/GraphPane.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The desktop frame shows only public registration and graph data. The relevant changes are TypeScript annotations with unchanged render behavior.","inputs":["docs/learn/media/repository-knowledge.png","examples/knowledge-library/src/KnowledgeLibrary.tsx","examples/knowledge-library/src/RootPicker.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The phone frame shows only public registration and graph data. The narrower TypeScript annotations do not change its layout or copy.","inputs":["docs/learn/media/repository-knowledge-narrow.png","examples/knowledge-library/src/KnowledgeLibrary.tsx","examples/knowledge-library/src/RootPicker.tsx","packages/sdk/src/components/KnowledgeRecall.tsx"]}
+  ]
+}

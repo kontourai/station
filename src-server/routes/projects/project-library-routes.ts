@@ -20,7 +20,9 @@ import type { TaskOutputRecord } from '@kontourai/station-contracts/task-graph';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import { isDeploymentAccountPrincipalId } from '../../services/identity/deployment-authentication-service.js';
 import {
+  ProjectLibraryFullError,
   ProjectLibraryNotFoundError,
   ProjectLibraryPathError,
   ProjectLibraryTooLargeError,
@@ -64,45 +66,8 @@ export interface ProjectLibraryProject {
 const projectKeys = (project: ProjectLibraryProject) =>
   project.slug === project.id ? [project.id] : [project.id, project.slug];
 
-/** The `project-library` Feature Preview's branch selector. */
-export interface ProjectLibraryPreview {
-  select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-}
-
-const PROJECT_LIBRARY_PREVIEW_ID = 'project-library';
-
-/** The typed refusal every Library route answers while the preview is off. */
-function previewDisabled(c: Context) {
-  return c.json(
-    {
-      success: false,
-      error:
-        'Enable Project Library in Settings → Advanced → Feature previews.',
-      code: 'feature_preview_disabled',
-      previewId: PROJECT_LIBRARY_PREVIEW_ID,
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
-    },
-    404,
-    NO_STORE,
-  );
-}
-
-/** Off: refuse before any Library work, read or write. */
-function gated(
-  preview: ProjectLibraryPreview,
-  handler: (c: Context) => Promise<Response>,
-) {
-  return (c: Context) =>
-    preview.select({
-      enabled: () => handler(c),
-      disabled: () => Promise.resolve(previewDisabled(c)),
-    });
-}
-
 export interface ProjectLibraryDeps {
   uploads: ProjectLibraryUploads;
-  preview: ProjectLibraryPreview;
   /** Absent: this Station keeps no Task outputs (hosted), so none are listed. */
   outputs?: ProjectLibraryOutputsPort;
   readTask(
@@ -205,11 +170,23 @@ function contentResponse(
 }
 
 function respondError(c: Context, error: unknown) {
+  if (error instanceof ProjectLibraryFullError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-full',
+        persisted: false,
+        error: "This project's Library is full (2 GB or 2,000 files).",
+      },
+      413,
+      NO_STORE,
+    );
   if (error instanceof ProjectLibraryPathError)
     return c.json(
       {
         success: false,
         code: 'library-path-invalid',
+        persisted: false,
         error:
           'This path cannot be in the Library. Hidden files and node_modules are skipped.',
       },
@@ -221,6 +198,7 @@ function respondError(c: Context, error: unknown) {
       {
         success: false,
         code: 'library-file-too-large',
+        persisted: false,
         error: `Library files can be up to ${PROJECT_LIBRARY_UPLOAD_MAX_BYTES / (1024 * 1024)} MB.`,
       },
       413,
@@ -271,128 +249,123 @@ export function createProjectLibraryRoutes(
   };
   const pathParam = (c: Context) => c.req.query('path') ?? '';
 
-  app.get(
-    '/:slug/library',
-    gated(deps.preview, async (c) => {
-      const admission = await admit(c);
-      if (!admission) return notFound(c);
-      try {
-        const page = await readProjectLibrary(deps, admission.project);
-        if (!(await admission.isCurrent())) return notFound(c);
-        return c.json({ success: true, data: page }, 200, NO_STORE);
-      } catch (error) {
-        return respondError(c, error);
-      }
-    }),
-  );
+  app.get('/:slug/library', async (c) => {
+    const admission = await admit(c);
+    if (!admission) return notFound(c);
+    try {
+      const page = await readProjectLibrary(deps, admission.project);
+      if (!(await admission.isCurrent())) return notFound(c);
+      return c.json({ success: true, data: page }, 200, NO_STORE);
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
 
-  app.get(
-    '/:slug/library/uploads/content',
-    gated(deps.preview, async (c) => {
-      const admission = await admit(c);
-      if (!admission) return notFound(c);
-      try {
-        const { upload, bytes } = await deps.uploads.read(
-          admission.project.id,
-          pathParam(c),
-        );
-        if (!(await admission.isCurrent())) return notFound(c);
-        return contentResponse(
-          bytes,
-          upload.mediaType,
-          upload.relativePath.slice(upload.relativePath.lastIndexOf('/') + 1),
-        );
-      } catch (error) {
-        return respondError(c, error);
-      }
-    }),
-  );
-
-  app.put(
-    '/:slug/library/uploads',
-    gated(deps.preview, async (c) => {
-      const admission = await admit(c);
-      if (!admission) return notFound(c);
-      const declared = c.req.header('content-length');
-      if (
-        declared !== undefined &&
-        (!/^\d+$/.test(declared) ||
-          Number(declared) > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
-      )
-        return respondError(c, new ProjectLibraryTooLargeError('too large'));
-      const body = await readBoundedRequestBodyBytes(
-        c.req.raw,
-        PROJECT_LIBRARY_UPLOAD_MAX_BYTES,
+  app.get('/:slug/library/uploads/content', async (c) => {
+    const admission = await admit(c);
+    if (!admission) return notFound(c);
+    try {
+      const { upload, bytes } = await deps.uploads.read(
+        admission.project.id,
+        pathParam(c),
       );
-      if (body.status === 'too-large')
-        return respondError(c, new ProjectLibraryTooLargeError('too large'));
-      const bytes =
-        body.status === 'ok'
-          ? body.bytes
-          : body.status === 'no-body'
-            ? new Uint8Array()
-            : undefined;
-      if (!bytes)
-        return c.json(
-          { success: false, error: 'The upload did not finish. Try again.' },
-          400,
-          NO_STORE,
-        );
-      try {
-        if (!(await admission.isCurrent())) return notFound(c);
-        const upload = await deps.uploads.write(
-          admission.project.id,
-          pathParam(c),
-          bytes,
-        );
-        return c.json({ success: true, data: upload }, 201, NO_STORE);
-      } catch (error) {
-        return respondError(c, error);
-      }
-    }),
-  );
+      if (!(await admission.isCurrent())) return notFound(c);
+      return contentResponse(
+        bytes,
+        upload.mediaType,
+        upload.relativePath.slice(upload.relativePath.lastIndexOf('/') + 1),
+      );
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
 
-  app.delete(
-    '/:slug/library/uploads',
-    gated(deps.preview, async (c) => {
-      const admission = await admit(c);
-      if (!admission) return notFound(c);
-      try {
-        await deps.uploads.remove(admission.project.id, pathParam(c));
-        return c.json(
-          { success: true, data: { deleted: true } },
-          200,
-          NO_STORE,
-        );
-      } catch (error) {
-        return respondError(c, error);
-      }
-    }),
-  );
+  app.put('/:slug/library/uploads', async (c) => {
+    const admission = await admit(c);
+    if (!admission) return notFound(c);
+    const declared = c.req.header('content-length');
+    if (
+      declared !== undefined &&
+      (!/^\d+$/.test(declared) ||
+        Number(declared) > PROJECT_LIBRARY_UPLOAD_MAX_BYTES)
+    )
+      return respondError(c, new ProjectLibraryTooLargeError('too large'));
+    const body = await readBoundedRequestBodyBytes(
+      c.req.raw,
+      declared === undefined
+        ? PROJECT_LIBRARY_UPLOAD_MAX_BYTES
+        : Number(declared),
+      c.req.raw.signal,
+    );
+    if (body.status === 'too-large')
+      return respondError(c, new ProjectLibraryTooLargeError('too large'));
+    const bytes =
+      body.status === 'ok'
+        ? body.bytes
+        : body.status === 'no-body'
+          ? new Uint8Array()
+          : undefined;
+    if (!bytes)
+      return c.json(
+        {
+          success: false,
+          persisted: false,
+          error: 'The upload did not finish. Try again.',
+        },
+        400,
+        NO_STORE,
+      );
+    try {
+      if (!(await admission.isCurrent())) return notFound(c);
+      const upload = await deps.uploads.write(
+        admission.project.id,
+        pathParam(c),
+        bytes,
+        admission.isCurrent,
+      );
+      if (!upload) return notFound(c);
+      return c.json({ success: true, data: upload }, 201, NO_STORE);
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
 
-  app.get(
-    '/:slug/library/outputs/:outputId/content',
-    gated(deps.preview, async (c) => {
-      const admission = await admit(c);
-      if (!admission) return notFound(c);
-      if (!deps.outputs) return respondError(c, new TaskOutputNotFoundError());
-      try {
-        const { output, bytes } = await deps.outputs.readContentForProject(
-          projectKeys(admission.project),
-          c.req.param('outputId') ?? '',
-        );
-        if (!(await admission.isCurrent())) return notFound(c);
-        return contentResponse(
-          bytes,
-          output.materialization.mediaType,
-          output.materialization.fileName,
-          output.materialization.digest,
-        );
-      } catch (error) {
-        return respondError(c, error);
-      }
-    }),
-  );
+  app.delete('/:slug/library/uploads', async (c) => {
+    const admission = await admit(c);
+    if (!admission) return notFound(c);
+    try {
+      const removed = await deps.uploads.remove(
+        admission.project.id,
+        pathParam(c),
+        admission.isCurrent,
+      );
+      if (!removed) return notFound(c);
+      return c.json({ success: true, data: { deleted: true } }, 200, NO_STORE);
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
+
+  app.get('/:slug/library/outputs/:outputId/content', async (c) => {
+    const admission = await admit(c);
+    if (!admission) return notFound(c);
+    if (!deps.outputs) return respondError(c, new TaskOutputNotFoundError());
+    try {
+      const { output, bytes } = await deps.outputs.readContentForProject(
+        projectKeys(admission.project),
+        c.req.param('outputId') ?? '',
+      );
+      if (!(await admission.isCurrent())) return notFound(c);
+      return contentResponse(
+        bytes,
+        output.materialization.mediaType,
+        output.materialization.fileName,
+        output.materialization.digest,
+      );
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
 
   return app;
 }
@@ -428,6 +401,13 @@ export function createSessionProjectLibraryRoutes(
           NO_STORE,
         ),
       };
+    if (
+      authority.caller.principal &&
+      isDeploymentAccountPrincipalId(authority.caller.principal.id)
+    )
+      return {
+        refusal: c.json({ error: { code: 'not_found' } }, 404, NO_STORE),
+      };
     // Only the Project Station stamped on the Session when it started: a slug
     // looked up now could name a different Project that reused it.
     const projectId =
@@ -451,96 +431,92 @@ export function createSessionProjectLibraryRoutes(
     return { project };
   };
 
-  app.get(
-    '/station-control/project-library',
-    gated(deps.preview, async (c) => {
-      const caller = callerProject(c);
-      if ('refusal' in caller) return caller.refusal;
-      try {
-        return c.json(
-          {
-            success: true,
-            data: await readProjectLibrary(deps, caller.project),
-          },
-          200,
-          NO_STORE,
-        );
-      } catch (error) {
-        return respondError(c, error);
-      }
-    }),
-  );
+  app.get('/station-control/project-library', async (c) => {
+    const caller = callerProject(c);
+    if ('refusal' in caller) return caller.refusal;
+    try {
+      return c.json(
+        {
+          success: true,
+          data: await readProjectLibrary(deps, caller.project),
+        },
+        200,
+        NO_STORE,
+      );
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
 
-  app.get(
-    '/station-control/project-library/file',
-    gated(deps.preview, async (c) => {
-      const caller = callerProject(c);
-      if ('refusal' in caller) return caller.refusal;
-      const path = c.req.query('path');
-      const outputId = c.req.query('outputId');
-      if ((path === undefined) === (outputId === undefined))
-        return c.json(
-          {
-            success: false,
-            code: 'library_file_target_invalid',
-            error: 'Name exactly one of path (an upload) or outputId.',
-          },
-          400,
-          NO_STORE,
+  app.get('/station-control/project-library/file', async (c) => {
+    const caller = callerProject(c);
+    if ('refusal' in caller) return caller.refusal;
+    const path = c.req.query('path');
+    const outputId = c.req.query('outputId');
+    if ((path === undefined) === (outputId === undefined))
+      return c.json(
+        {
+          success: false,
+          code: 'library_file_target_invalid',
+          error: 'Name exactly one of path (an upload) or outputId.',
+        },
+        400,
+        NO_STORE,
+      );
+    try {
+      let bytes: Buffer;
+      let mediaType: string;
+      let name: string;
+      if (path !== undefined) {
+        const read = await deps.uploads.read(caller.project.id, path);
+        bytes = read.bytes;
+        mediaType = read.upload.mediaType;
+        name = read.upload.relativePath;
+      } else {
+        if (!deps.outputs) throw new TaskOutputNotFoundError();
+        const read = await deps.outputs.readContentForProject(
+          projectKeys(caller.project),
+          outputId!,
         );
-      try {
-        let bytes: Buffer;
-        let mediaType: string;
-        let name: string;
-        if (path !== undefined) {
-          const read = await deps.uploads.read(caller.project.id, path);
-          bytes = read.bytes;
-          mediaType = read.upload.mediaType;
-          name = read.upload.relativePath;
-        } else {
-          if (!deps.outputs) throw new TaskOutputNotFoundError();
-          const read = await deps.outputs.readContentForProject(
-            projectKeys(caller.project),
-            outputId!,
-          );
-          bytes = read.bytes;
-          mediaType = read.output.materialization.mediaType;
-          name = read.output.materialization.fileName;
-        }
-        const text = isReadableText(bytes);
-        return c.json(
-          {
-            success: true,
-            data: text
-              ? {
-                  name,
-                  mediaType,
-                  byteLength: bytes.byteLength,
-                  encoding: 'utf-8',
-                  truncated: bytes.byteLength > SESSION_READ_MAX_TEXT_BYTES,
-                  text: bytes
-                    .subarray(0, SESSION_READ_MAX_TEXT_BYTES)
-                    .toString('utf8'),
-                }
-              : {
-                  name,
-                  mediaType,
-                  byteLength: bytes.byteLength,
-                  encoding: 'base64',
-                  truncated: bytes.byteLength > SESSION_READ_MAX_TEXT_BYTES,
-                  base64: bytes
-                    .subarray(0, SESSION_READ_MAX_TEXT_BYTES)
-                    .toString('base64'),
-                },
-          },
-          200,
-          NO_STORE,
-        );
-      } catch (error) {
-        return respondError(c, error);
+        bytes = read.bytes;
+        mediaType = read.output.materialization.mediaType;
+        name = read.output.materialization.fileName;
       }
-    }),
-  );
+      const text = isReadableText(bytes);
+      return c.json(
+        {
+          success: true,
+          data: text
+            ? {
+                name,
+                contentIs: 'data',
+                mediaType,
+                byteLength: bytes.byteLength,
+                encoding: 'utf-8',
+                truncated: bytes.byteLength > SESSION_READ_MAX_TEXT_BYTES,
+                text: bytes
+                  .subarray(0, SESSION_READ_MAX_TEXT_BYTES)
+                  .toString('utf8'),
+              }
+            : {
+                name,
+                contentIs: 'data',
+                mediaType,
+                byteLength: bytes.byteLength,
+                encoding: 'base64',
+                truncated: bytes.byteLength > SESSION_READ_MAX_TEXT_BYTES,
+                base64: bytes
+                  .subarray(0, SESSION_READ_MAX_TEXT_BYTES)
+                  .toString('base64'),
+              },
+        },
+        200,
+        NO_STORE,
+      );
+    } catch (error) {
+      return respondError(c, error);
+    }
+  });
 
   return app;
 }

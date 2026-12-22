@@ -179,12 +179,25 @@ export function installChildWorkloadLauncher(value: WorkloadLauncher): void {
   launcher = value;
 }
 
+/**
+ * #6019 S3: the environment every child this launcher starts receives. An
+ * absent `env` is the server's own, and the server's own holds its boot
+ * credentials (`STATION_INTERNAL_API_TOKEN` among them), so it is never
+ * passed through as it is: a caller that forgot to scrub, or passed none,
+ * still hands the child no Station credential.
+ */
+function childWorkloadEnvironment(
+  env: NodeJS.ProcessEnv | undefined,
+): NodeJS.ProcessEnv {
+  return withoutStationCredentials(env ?? process.env);
+}
+
 export function prepareChildWorkload(
   command: string,
   args: readonly string[],
-  env: NodeJS.ProcessEnv = process.env,
+  env?: NodeJS.ProcessEnv,
 ): ChildWorkloadLaunch | undefined {
-  return launcher?.(command, args, env);
+  return launcher?.(command, args, childWorkloadEnvironment(env));
 }
 
 export function trackChildWorkload(
@@ -232,7 +245,8 @@ export function spawnChildWorkload(
   options: SpawnOptions = {},
   defaultSpawn: typeof spawn = spawn,
 ): ChildProcess {
-  const launch = prepareChildWorkload(command, args, options.env);
+  const env = childWorkloadEnvironment(options.env);
+  const launch = prepareChildWorkload(command, args, env);
   let child: ChildProcess;
   try {
     const spawnProcess = launch ? spawn : defaultSpawn;
@@ -241,7 +255,7 @@ export function spawnChildWorkload(
       launch?.args ?? [...args],
       {
         ...options,
-        env: launch?.env ?? options.env,
+        env: launch?.env ?? env,
         windowsHide: true,
       },
     );
@@ -270,9 +284,10 @@ export async function execFileChildWorkload(
   args: readonly string[],
   options: ExecFileOptionsWithStringEncoding,
 ): Promise<{ stdout: string; stderr: string }> {
-  const launch = prepareChildWorkload(command, args, options.env);
+  const env = childWorkloadEnvironment(options.env);
+  const launch = prepareChildWorkload(command, args, env);
   if (!launch)
-    return execFile(command, args, { ...options, windowsHide: true });
+    return execFile(command, args, { ...options, env, windowsHide: true });
   let pid: number | undefined;
   try {
     const execution = execFile(launch.command, launch.args, {

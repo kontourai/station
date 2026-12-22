@@ -620,14 +620,14 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/project-membership` | Exact Station/local/portable Project scope, member roles/actions including Commenter (view and discuss), invitations, administration projections, sharing enablement and refusal details |
 | `@kontourai/station-contracts/provider` | Provider kinds and provider-facing contract enums/types, including `PROVIDER_OPENCODE` and `isAcpFamilyEngine` (`ACP_FAMILY_ENGINE_IDS`: `acp` and `opencode`, the engines that run saved ACP connection records). Read it where a behaviour belongs to the ACP connection a session runs on, never to tell the engines apart. See [the OpenCode native transport decision](../decisions/opencode-native-transport.md) |
 | `@kontourai/station-contracts/runtime` | Session metadata, workflow metadata, runtime responses. `ConversationStatsResponse.engineMcp` is the folded engine MCP status (`foldEngineMcpStatus`, also the live chat's reducer); the stats parser drops a server entry that does not parse and keeps the first 64 of the rest, and refuses an `engineMcp` of the wrong shape. `ConversationStatsResponse.engines` (`ConversationEngineUsage`) is each engine's own usage, one row per engine on every engine-events view (one row for a single-engine conversation); `reportsEngineTokens` says whether a row reported any token figure, cache figures included; the parser refuses a malformed entry, an engine listed twice and a list longer than `CONVERSATION_STATS_ENGINES_MAX` |
-| `@kontourai/station-contracts/runtime-events` | Runtime event stream payloads; `engine-mcp.status` bounds (`ENGINE_MCP_STATUS_MAX_SERVERS` 64, `ENGINE_MCP_SERVER_NAME_MAX_CHARS` 128, `ENGINE_MCP_ERROR_MAX_CHARS` 512) |
+| `@kontourai/station-contracts/runtime-events` | Runtime event stream payloads including [live prompt suggestions](session-api.md#reading-session-activity). `normalizePromptSuggestion` accepts a single line starting with a letter, up to 160 UTF-16 code units, and rejects control characters, formatting controls and bracket markup. `engine-mcp.status` bounds (`ENGINE_MCP_STATUS_MAX_SERVERS` 64, `ENGINE_MCP_SERVER_NAME_MAX_CHARS` 128, `ENGINE_MCP_ERROR_MAX_CHARS` 512) |
 | `@kontourai/station-contracts/session-inventory` | Closed Session inventory rows, gaps, and current-answer Basis projection |
 | `@kontourai/station-contracts/session-work-item` | Closed immutable Session-to-work-item association observations |
 | `@kontourai/station-contracts/scheduler` | Scheduler jobs, stats, capabilities, notifications |
 | `@kontourai/station-contracts/system-status` | Device presentation, the answering server's runtime identity, update-provenance issue codes, service and server update state, engine workload memory budgets, and database storage reports |
 | `@kontourai/station-contracts/troubleshoot` | In-app troubleshooting (#4470): the prepare route request and response, the seed's fields and limits (route, error summary, conversation and turn ids, which the host refuses rather than truncates), the `troubleshoot-report.yml` field ids, and a prefilled issue-link builder that returns over-limit fields separately instead of truncating |
 | `@kontourai/station-contracts/task-room-work` | Versioned Task agent request intent, explicit engine/model/options digest identity, authorized request records, list and submission outcomes. Requester IDs are Task-scoped display pseudonyms; execution references do not grant Session access or prove completion |
-| `@kontourai/station-contracts/task-lane` | Derived Task lanes: `deriveTaskLane` computes a Task's board lane (Needs you, Running, In review, Ready to merge, Idle) or shelf (Backlog, Done, Canceled), its status word and its one next action from the Task, its run summary and its kept pull requests' provider facts; `partitionTaskLanes` keeps lane order stable. Pure; never stored. Also the `GET /api/tasks/pull-request-facts` projection shapes; a fact's optional `feedback` (agent feedback, for a reader of its chat) becomes a card's `feedbackNote` and never moves a lane |
+| `@kontourai/station-contracts/task-lane` | `deriveTaskLane` derives activity, a status word, and a next action from a Task, its run summary, and its kept pull requests' provider facts. The published `placement` field and `partitionTaskLanes` retain the activity lanes and shelves. `activity` carries the same placement, `waitingOnYou` reports the waiting flag, and `board` and `partitionTaskBoard` group by stored Task status. All projections are pure. Also defines `GET /api/tasks/pull-request-facts`; a fact's optional `feedback` becomes a card's `feedbackNote` without moving a card. |
 | `@kontourai/station-contracts/task-overview` | Project Overview groups (#5064): `deriveTaskOverviewPlacement` files a Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved, with the "not queued" note for a ready pull request nobody armed and auto-resolve of an Idle Task after its Project's `overviewAutoResolveDays` (default 7, restarted by `TaskRecord.overviewReopenedAt`); `partitionTaskOverview` orders the groups. Waiting on you reads only the run and the Task, never pull requests. Pure; the caller passes `now`; never stored |
 | `@kontourai/station-contracts/task-memory` | Task memory (#4003): the Task summary revision and keyed record shapes, limits, default importance, the stateless write check (`checkTaskRecordWrite`, `taskSummaryRefusal`), refusal wording, the person's views, `taskAwaitsAnswer` for the Tasks list's `openQuestionCount`, `openQuestionCountUnavailable` for a failed read, `openAutomationWaitIds` for the caller's matching automation questions with Task Inbox actions enabled, the mark on a question a stepped automation run wrote (`TaskRecordAutomationMark` as `TaskMemoryRecord.automation`, read-only and never accepted as input; an ordinary write to a marked question is refused as `automation-question`, and a question's key decides nothing), and the Learning shapes (`TaskLearningView`, candidates, promotion and dismissal input, limits) for a done Task's promotion candidates. Echo an offered `TaskLearningStore.registrationId` as `TaskLearningPromotion.expectedRegistrationId` to pin the destination. Every bound is a refusal |
 | `@kontourai/station-contracts/task-review` | Task review thread, event, evidence, capture and independent code-review checkout projections; person and caller-bound station-control DTOs; strict boundary parsing, append-transition checks, derived views/counts, quote relocation and freshness. Code-review request identity retains Project and Task incarnations. [Contract source](../../packages/contracts/src/task-review.ts) and [pure contract tests](../../packages/contracts/src/__tests__/task-review.test.ts). Runtime integration and evidence belong to the Task review API and SDK references |
@@ -1345,7 +1345,9 @@ the same way on every engine. `engineToolPhrase` covers engine built-ins that
 name no file, command or query (Claude's `TodoWrite`, Codex's `update_plan` and
 OpenCode's `todowrite` all read "Updated the plan · 3 of 6 done"; also web
 fetch and search, skills, tool loading, questions, subagents and background
-commands). It claims only a bare name with no `server`. `externalToolOf` reads
+commands; OpenCode's code-mode `execute` reads "Ran a script" only when it
+carries `code`, so it is never counted as a shell command). It claims only a
+bare name with no `server`. `externalToolOf` reads
 another MCP server's tool from any engine's spelling (`mcp__server__tool`,
 `server/tool`, or a bare name plus `server`), never a Station tool;
 `externalServerLabel` names the server ("GitHub", "Linear") and
@@ -2886,6 +2888,19 @@ The `physical` provider uses the hardware ID in `model` and requires
 Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
+
+## Computer access
+
+`@kontourai/station-contracts/computer-access` owns `ComputerAccessStatus`,
+`ComputerHostStatus` and its `ComputerHostBlocker` codes, `ComputerWindow`,
+`ComputerAccessRequest`, `ComputerBinding`, `ComputerAgentRefusalCode` and the
+`ComputerAgentAction` union (click, scroll, and typing into an element row).
+It exports the pure `parseComputerAgentAction`, `isComputerPid`,
+`isComputerWindowId` and `compareComputerDriverVersions` helpers and the
+Settings path, request and binding lifetimes. A window id is a decimal
+string. A listed window or a binding grants nothing by itself: the server
+re-derives the caller and re-checks the binding on every call. See
+[Computer access](../guides/computer-access.md).
 
 ## Native push registration
 

@@ -126,7 +126,11 @@
 
     "src-server/runtime/routes/setup-bundle-routes.ts",
 
-    "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"
+    "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts",
+
+    "src-server/services/projects/project-library-uploads.ts",
+
+    "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"
   ],
 
   "checks": []

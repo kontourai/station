@@ -1,0 +1,9 @@
+{
+  "revision": "b1275e41a91eeee6f24a893cb09f33127faa2ec0",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the child-work control against the Agents pane placement and engine-specific Stop contracts. The shared touch minimum applies on narrow and coarse displays. The change preserves the existing mouse layout, task scope, stop authority and consequences.","inputs":["src-ui/src/workspace-panes/agents/ChildWorkRow.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the keyboard path through Activity and Chat actions against the Agents pane coverage. Both touch sizes now check that the enabled Stop control belongs to the named task and receives hits on all four sides without sending a cancellation.","inputs":["tests/agents-pane.spec.ts"]}
+  ]
+}

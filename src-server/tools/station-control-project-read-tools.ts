@@ -1,3 +1,7 @@
+import type {
+  ProjectConfig,
+  ProjectMetadata,
+} from '@kontourai/station-contracts/project';
 import {
   getProject,
   getProjectCheckoutFreshness,
@@ -12,6 +16,13 @@ import {
   resolveControlApiBase,
   toToolEnvelope,
 } from './station-control-shared.js';
+
+function forAgent<T extends { description?: string }>({
+  description: _description,
+  ...project
+}: T) {
+  return project;
+}
 
 /**
  * The Project, with `checkoutFreshness` when the host answers it (the Stale
@@ -35,8 +46,8 @@ async function getProjectWithCheckoutFreshness(slug: string) {
 export function registerProjectReadTools(
   server: Pick<StationControlToolRegistry, 'tool'>,
   reads: {
-    list(): Promise<unknown>;
-    get(slug: string): Promise<unknown>;
+    list(): Promise<ProjectMetadata[]>;
+    get(slug: string): Promise<ProjectConfig>;
     layouts?(slug: string): Promise<unknown>;
   } = {
     list: () => listProjects(resolveControlApiBase(), controlRequestOptions()),
@@ -50,7 +61,11 @@ export function registerProjectReadTools(
   },
 ) {
   server.tool('list_projects', 'List readable projects', {}, async () =>
-    jsonToolResult(await toToolEnvelope(reads.list())),
+    jsonToolResult(
+      await toToolEnvelope(
+        reads.list().then((projects) => projects.map(forAgent)),
+      ),
+    ),
   );
   server.tool(
     'get_project',
@@ -58,7 +73,8 @@ export function registerProjectReadTools(
     // carries `checkoutFreshness`, so the description does not promise it.
     'Get project details',
     { slug: z.string() },
-    async ({ slug }) => jsonToolResult(await toToolEnvelope(reads.get(slug))),
+    async ({ slug }) =>
+      jsonToolResult(await toToolEnvelope(reads.get(slug).then(forAgent))),
   );
   const layouts = reads.layouts;
   if (layouts) {

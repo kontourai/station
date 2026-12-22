@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe('citation chips', () => {
-  const value = 'Why @[q:exit 1: boom|cite01abc] ?';
+  const value = 'Why @[q:1|cite01abc] ?';
 
   test('a chip opens its citation and its × removes only the anchor', () => {
     const onChange = vi.fn();
@@ -49,14 +49,15 @@ describe('citation chips', () => {
         onOpenCitation={onOpen}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: 'Quote “exit 1: boom”, with a comment. Open',
-      }),
-    );
+    const chip = screen.getByRole('button', {
+      name: 'Quote 1 “exit 1: boom”, with a comment. Open',
+    });
+    // The chip carries the quoted words; the draft shows only “1.
+    expect(chip.textContent).toBe('“1exit 1: boom· note');
+    fireEvent.click(chip);
     expect(onOpen).toHaveBeenCalledWith('cite01abc');
     fireEvent.click(
-      screen.getByRole('button', { name: 'Remove quote “exit 1: boom”' }),
+      screen.getByRole('button', { name: 'Remove quote 1 “exit 1: boom”' }),
     );
     expect(onChange).toHaveBeenCalledWith('Why ?');
   });
@@ -75,7 +76,7 @@ describe('citation chips', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Quote “exit 1: boom” lost its source',
+          name: 'Quote 1 lost its source',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);

@@ -1,4 +1,6 @@
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
+import { parseWorkspacePaneInstance } from '@kontourai/station-contracts/workspace-pane';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
   useKnowledgeDocsQuery,
@@ -7,7 +9,10 @@ import {
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { findWorkspacePaneHostLayout } from '../app-shell/project-layout-kind';
 import { Button } from '../components/Button';
+import { LazyBoundary } from '../components/LazyBoundary';
+import { PageSection } from '../components/PageSection';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -15,10 +20,16 @@ import {
   type ProjectConfig,
   useScopedProjectPageViewQuery,
 } from '../contexts/ProjectsContext';
+import { useRegionModelOptional } from '../contexts/RegionModelContext';
+import {
+  describeOpenInRegionRefusal,
+  openInRegion,
+} from '../contexts/useOpenInRegion';
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
@@ -33,7 +44,6 @@ import { MemberProjectPage } from './project-page/MemberProjectPage';
 import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
-import { ProjectLibrarySection } from './project-page/ProjectLibrarySection';
 import {
   ProjectLoadState,
   useSelectedNativeRelay,
@@ -45,6 +55,14 @@ import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection'
 import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
+
+const loadLibrary = () =>
+  import('./project-page/ProjectLibrarySection').then(
+    ({ ProjectLibrarySection }) => ({ default: ProjectLibrarySection }),
+  );
+
+const loadKnowledgeSources = () =>
+  import('./project-settings/ProjectKnowledgeSources');
 
 export function ProjectPage({
   slug,
@@ -111,7 +129,8 @@ function ProjectOperatorPage({
     ReturnType<typeof useScopedProjectPageViewQuery>['requestScope']
   >;
 }) {
-  const { setLayout, navigate } = useNavigation();
+  const { navigate } = useNavigation();
+  const regionModel = useRegionModelOptional();
   useForegroundProject(project.id);
   const { destination, room, openRoom, openThread, leaveRoom } =
     useProjectDestination(slug);
@@ -157,34 +176,39 @@ function ProjectOperatorPage({
     isError: docsError,
     error: docsFailure,
     refetch: refetchDocs,
-  } = useKnowledgeDocsQuery(slug);
-  const knowledgeStatusQuery = useKnowledgeStatusQuery(slug);
+  } = useKnowledgeDocsQuery(slug, undefined, { enabled: page === 'files' });
+  const knowledgeStatusQuery = useKnowledgeStatusQuery(slug, {
+    enabled: page === 'files',
+  });
   const knowledgeStatus = knowledgeStatusQuery.data;
-  const namespacesQuery = useKnowledgeNamespacesQuery(slug);
+  const namespacesQuery = useKnowledgeNamespacesQuery(slug, {
+    enabled: page === 'files',
+  });
   const namespaces = namespacesQuery.data ?? [];
   const paneCatalog = useResolvedWorkspacePaneCatalog(slug);
 
   const [showAddPane, setShowAddPane] = useState(false);
-  const [layoutOpenBlocked, setLayoutOpenBlocked] = useState(false);
+  const [paneNotice, setPaneNotice] = useState<string>();
+  function closePicker() {
+    setShowAddPane(false);
+    setPaneNotice(undefined);
+  }
   function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
-    if (!entry.instance) return;
+    if (!entry.instance || !requestScope.isCurrent()) return;
     const requiresLayout = workspacePaneRequiresLayoutIdentity(
       entry.descriptor,
     );
     if (requiresLayout && layoutOpenNotice) {
-      setLayoutOpenBlocked(true);
+      setPaneNotice('layouts');
       return;
     }
-    setShowAddPane(false);
     // Every renderer in today's closed `requiresLayout` set reads Coding
     // layout configuration, so Coding is the intentional host capability.
     // Making this generic requires a versioned descriptor field naming its
     // accepted layout type(s), plus parser and retained-LayoutTab adaptation
     // checks so contributed routing metadata cannot bypass integrity checks.
     const hostingLayout = requiresLayout
-      ? layouts.find(
-          (layout: { slug: string; type?: string }) => layout.type === 'coding',
-        )
+      ? findWorkspacePaneHostLayout(layouts)
       : undefined;
     const directRoute = workspacePaneDirectRoute(
       slug,
@@ -192,26 +216,58 @@ function ProjectOperatorPage({
       entry.instance,
       hostingLayout?.slug,
     );
-    if (!directRoute) {
-      // Layout-bound panes cannot manufacture workspace identity. Start the
-      // existing layout creation flow instead of advertising a route that is
-      // guaranteed to reject the user on its next screen.
-      setLayoutOpenBlocked(true);
+    if (directRoute) {
+      // The URL already selects its layout. Going via setLayout first puts
+      // the retired Coding route between the picker and the pane in history.
+      closePicker();
+      navigate(directRoute);
       return;
     }
-    if (hostingLayout && requiresLayout) {
-      setLayout(slug, hostingLayout.slug);
+    // Only the built-in Files pane can also browse this Project directly.
+    // Keep layout-bound URLs strict and never create or reveal a layout here.
+    if (
+      entry.descriptor.id !== WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID
+    ) {
+      setPaneNotice('This pane needs an existing Coding layout.');
+      return;
     }
-    navigate(directRoute);
+    if (!project.workingDirectory?.trim()) {
+      setPaneNotice(
+        'Choose a folder in Project settings, then try Files again.',
+      );
+      return;
+    }
+    const instance = parseWorkspacePaneInstance(entry.instance);
+    const dockProject = deviceSettingsStore.get('chatDockProjectSlug');
+    if (
+      !regionModel ||
+      project.slug !== slug ||
+      (dockProject && dockProject !== slug) ||
+      instance?.boundContext?.projectId !== project.id ||
+      instance.boundContext.layoutId ||
+      instance.descriptorId !== entry.descriptor.id
+    ) {
+      setPaneNotice('Reopen this Project and try Files again.');
+      return;
+    }
+    const outcome = openInRegion(regionModel, instance);
+    if (!outcome.ok) {
+      setPaneNotice(describeOpenInRegionRefusal(outcome.reason));
+      return;
+    }
+    closePicker();
   }
 
   function canExecutePaneAction(
-    _entry: WorkspacePaneAvailabilityCatalogEntry,
+    entry: WorkspacePaneAvailabilityCatalogEntry,
     action: WorkspacePaneAvailabilityAction,
   ) {
     return (
       action.code === 'retry-availability-check' ||
-      action.code === 'enable-distribution'
+      action.code === 'enable-distribution' ||
+      (action.code === 'select-workspace' &&
+        entry.descriptor.id ===
+          WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID)
     );
   }
 
@@ -219,6 +275,13 @@ function ProjectOperatorPage({
     _entry: WorkspacePaneAvailabilityCatalogEntry,
     action: WorkspacePaneAvailabilityAction,
   ): string {
+    if (!requestScope.isCurrent() || project.slug !== slug)
+      return 'Reopen this Project to continue.';
+    if (action.code === 'select-workspace') {
+      closePicker();
+      navigate(`/projects/${encodeURIComponent(slug)}/settings`);
+      return 'Choose a working directory for this Project.';
+    }
     if (action.code === 'retry-availability-check') {
       void paneCatalog.refetch();
       return 'Checking the current pane availability.';
@@ -283,64 +346,121 @@ function ProjectOperatorPage({
             )}
 
             {page === 'files' && (
-              <section aria-label="Files">
-                <ProjectLibrarySection slug={slug} />
+              <section
+                aria-label="Files"
+                className="content-stack project-page__gutter"
+              >
                 <ProjectSourcesSection
                   slug={slug}
                   projectId={project.id}
-                  showRepositories
+                  folder={project.workingDirectory}
+                  branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
                   actions={
-                    <Button onClick={() => setShowAddPane(true)}>
-                      Add a pane
-                    </Button>
+                    <>
+                      <Button onClick={() => setShowAddPane(true)}>
+                        Add a pane
+                      </Button>
+                      <Button
+                        disabled={!project.workingDirectory}
+                        onClick={() =>
+                          navigate('/chats', {
+                            project: slug,
+                            inspector: 'files',
+                          })
+                        }
+                      >
+                        Browse files
+                      </Button>
+                    </>
                   }
                 />
-                {namespacesQuery.isError && (
-                  <ErrorState
-                    title="Couldn't load document categories"
-                    description={errorText(namespacesQuery.error)}
-                    action={
-                      <Button onClick={() => void namespacesQuery.refetch()}>
-                        Retry categories
-                      </Button>
-                    }
-                  />
-                )}
-                {knowledgeStatusQuery.isError && (
-                  <ErrorState
-                    title="Couldn't load indexing status"
-                    description={errorText(knowledgeStatusQuery.error)}
-                    action={
-                      <Button
-                        onClick={() => void knowledgeStatusQuery.refetch()}
-                      >
-                        Retry indexing status
-                      </Button>
-                    }
-                  />
-                )}
-                {docsPending ? (
-                  <SkeletonBlock count={2} label="Loading project documents" />
-                ) : (
-                  <ProjectKnowledgeSection
-                    slug={slug}
-                    projectId={project.id}
-                    projectWorkingDirectory={project.workingDirectory}
-                    docs={docs}
-                    docsError={docsError}
-                    docsFailure={docsFailure}
-                    onRetryDocs={() => void refetchDocs()}
-                    namespaces={namespaces}
-                    knowledgeStatus={knowledgeStatus}
-                  />
-                )}
+                <LazyBoundary
+                  load={loadLibrary}
+                  componentProps={{ slug }}
+                  surface={{ id: 'project-library', label: 'Library' }}
+                  pending={
+                    <SkeletonBlock count={2} label="Loading project files" />
+                  }
+                />
+                <LazyBoundary
+                  key={JSON.stringify([
+                    requestScope.apiBase,
+                    requestScope.authorityKey,
+                    project.id,
+                  ])}
+                  load={loadKnowledgeSources}
+                  componentProps={{
+                    slug,
+                    projectId: project.id,
+                    authority: requestScope,
+                  }}
+                  surface={{
+                    id: 'project-knowledge-libraries',
+                    label: 'Knowledge libraries',
+                  }}
+                  pending={
+                    <SkeletonBlock
+                      count={1}
+                      label="Loading knowledge libraries"
+                    />
+                  }
+                />
+                <PageSection title="Knowledge">
+                  {namespacesQuery.isError && (
+                    <ErrorState
+                      title="Couldn't load document categories"
+                      description={errorText(namespacesQuery.error)}
+                      action={
+                        <Button onClick={() => void namespacesQuery.refetch()}>
+                          Retry categories
+                        </Button>
+                      }
+                    />
+                  )}
+                  {knowledgeStatusQuery.isError && (
+                    <ErrorState
+                      title="Couldn't load indexing status"
+                      description={errorText(knowledgeStatusQuery.error)}
+                      action={
+                        <Button
+                          onClick={() => void knowledgeStatusQuery.refetch()}
+                        >
+                          Retry indexing status
+                        </Button>
+                      }
+                    />
+                  )}
+                  {docsPending ? (
+                    <SkeletonBlock
+                      count={2}
+                      label="Loading project documents"
+                    />
+                  ) : (
+                    <ProjectKnowledgeSection
+                      key={JSON.stringify([
+                        requestScope.apiBase,
+                        requestScope.authorityKey,
+                        project.id,
+                      ])}
+                      slug={slug}
+                      projectId={project.id}
+                      projectWorkingDirectory={project.workingDirectory}
+                      docs={docs}
+                      docsError={docsError}
+                      docsFailure={docsFailure}
+                      onRetryDocs={() => void refetchDocs()}
+                      namespaces={namespaces}
+                      knowledgeStatus={knowledgeStatus}
+                    />
+                  )}
+                </PageSection>
               </section>
             )}
           </section>
           {extensionAccess.dialog}
           <ProjectWorkspacePaneModal
             show={showAddPane}
-            notice={layoutOpenBlocked ? layoutOpenNotice : undefined}
+            notice={paneNotice === 'layouts' ? layoutOpenNotice : paneNotice}
             entries={paneCatalog.entries}
             loading={paneCatalog.isLoading}
             error={paneCatalog.isError}
@@ -359,7 +479,7 @@ function ProjectOperatorPage({
             onAction={handlePaneAction}
             canExecuteAction={canExecutePaneAction}
             onReviewExtensions={extensionAccess.review}
-            onClose={() => setShowAddPane(false)}
+            onClose={closePicker}
           />
         </div>
       </div>
