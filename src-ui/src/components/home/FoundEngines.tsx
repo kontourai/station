@@ -1,41 +1,16 @@
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
-import {
-  useEngineAccountsQuery,
-  useEngineAccountUsageQuery,
-} from '@kontourai/station-sdk/engine-accounts';
-import { useRef, useState } from 'react';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { useAddFoundEngine } from '../../hooks/useAddFoundEngine';
+import { useConfig } from '../../contexts/ConfigContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import { useNewChatDefaultEngineId } from '../../hooks/useNewChatDefaultEngineId';
 import {
   type EngineRecheck,
   useEngineRecheck,
   useSystemStatus,
 } from '../../hooks/useSystemStatus';
-import {
-  allowancePercent,
-  weeklyAllowanceLeft,
-} from '../../lib/accountAllowance';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
-import { AgentIcon } from '../icons/AgentIcon';
-import {
-  NewChatDefaultChooser,
-  NewChatDefaultWords,
-  useNewChatDefaultChoices,
-  useNewChatDefaultSentence,
-} from '../NewChatDefaultChooser';
-import { StatusChip } from '../StatusChip';
-import { ErrorState, SkeletonList } from '../state';
-import { Tag } from '../Tag';
-import { installedButNoneSignedIn } from './first-run-sign-in';
-import { useFirstRunStart } from './first-run-start';
-import {
-  buildFoundEngines,
-  type FoundEngine,
-  foundEnginesLede,
-} from './found-engines';
+import { LazyBoundary } from '../LazyBoundary';
+import { ErrorState, SkeletonBlock, SkeletonList } from '../state';
+import { buildFoundEngines, foundEnginesLede } from './found-engines';
 import './FoundEngines.css';
 import './HomeSlotNarrow.css';
 
@@ -90,124 +65,15 @@ export function useFoundEngines(enabled = true, canStart = false) {
   };
 }
 
-/**
- * The share of the week's allowance left, for the two engines that report one.
- * The provider-reported allowance needs credential-management access, so a
- * viewer without it, or a provider that reports no weekly window, shows no
- * number rather than a guess.
- */
-function AllowanceLeft({
-  row,
-  scope,
-}: {
-  row: FoundEngine;
-  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-}) {
-  const accounts = useEngineAccountsQuery(row.id, scope, true);
-  const active = accounts.isSuccess
-    ? accounts.data.accounts.find(
-        (item) => item.ref === accounts.data.activeProfileRef,
-      )
-    : undefined;
-  const signedIn = active?.authState === 'authenticated';
-  const usage = useEngineAccountUsageQuery(
-    row.id,
-    active?.ref ?? null,
-    scope,
-    signedIn,
-  );
-  const left =
-    signedIn && !usage.isError && usage.data?.status === 'ok'
-      ? weeklyAllowanceLeft(usage.data.windows)
-      : undefined;
-  // The allowance is read with the subscription sign-in credential (an API
-  // key cannot answer it), so a successful read is what names the subscription.
-  return left === undefined ? null : (
-    <p className="home-found__detail">
-      Signed in with your {row.subscription} subscription ·{' '}
-      {allowancePercent(left)} of this week left
-    </p>
-  );
-}
-
-function FoundEngineRow({
-  row,
-  isDefault,
-  onSignIn,
-  onUse,
-  onAdd,
-  adding,
-}: {
-  row: FoundEngine;
-  isDefault: boolean;
-  onSignIn: () => void;
-  /** Start with this engine though Station cannot check its sign-in; absent when something verified runs. */
-  onUse?: () => void;
-  onAdd: () => void;
-  adding: boolean;
-}) {
-  const scope = useHostRequestAuthorityScope();
-  return (
-    <li className="home-found__row" data-step={row.step}>
-      <span className="home-found__icon" aria-hidden="true">
-        <AgentIcon
-          agent={{ name: row.name, slug: row.id }}
-          size={24}
-          markAfterHomePaint
-        />
-      </span>
-      <div className="home-found__main">
-        <div className="home-found__title">
-          <strong>{row.name}</strong>
-          {isDefault && <Tag>Default for new chats</Tag>}
-        </div>
-        {row.step === 'signed-in' && row.allowanceEngine && scope ? (
-          <AllowanceLeft row={row} scope={scope} />
-        ) : row.detail ? (
-          <p className="home-found__detail">{row.detail}</p>
-        ) : null}
-      </div>
-      <div className="home-found__state">
-        {row.step === 'signed-in' && (
-          <StatusChip tone="positive">Signed in</StatusChip>
-        )}
-        {row.step === 'sign-in-not-checked' &&
-          (onUse ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={onUse}
-              aria-label={`Use ${row.name}`}
-            >
-              Use {row.name}
-            </Button>
-          ) : (
-            <StatusChip tone="neutral">Sign-in not checked</StatusChip>
-          ))}
-        {row.step === 'off' && <StatusChip tone="neutral">Off</StatusChip>}
-        {row.step === 'sign-in-needed' && row.signIn && (
-          <Button
-            size="sm"
-            onClick={onSignIn}
-            aria-label={`Sign in to ${row.name}`}
-          >
-            Sign in
-          </Button>
-        )}
-        {row.step === 'add' && (
-          <Button
-            size="sm"
-            onClick={onAdd}
-            pending={adding}
-            aria-label={`Add ${row.name}`}
-          >
-            Add
-          </Button>
-        )}
-      </div>
-    </li>
-  );
-}
+// Empty Home can offer setup and retry without loading account or default controls.
+const loadRows = () =>
+  import('./FoundEngineRows').then(({ FoundEngineRows }) => ({
+    default: FoundEngineRows,
+  }));
+const loadDefault = () =>
+  import('./FoundEngineRows').then(({ HomeChatDefault }) => ({
+    default: HomeChatDefault,
+  }));
 
 /**
  * What Station found on the computer, with the one step each row needs, and
@@ -237,30 +103,7 @@ export function FoundEngines({
     failed: boolean;
   };
 }) {
-  const { add, addingId, addError } = useAddFoundEngine(
-    found.hostName,
-    found.refetch,
-  );
-  const firstRun = useFirstRunStart();
-  const choice = useNewChatDefaultChoices();
-  const [changingDefault, setChangingDefault] = useState(false);
-  const sentence = useNewChatDefaultSentence();
-  const changeDefault = useRef<HTMLButtonElement>(null);
-  const defaultConnectionId = useNewChatDefaultEngineId();
-
-  const { rows } = found;
-  const isDefault = (row: FoundEngine) =>
-    row.step !== 'add' && row.id === defaultConnectionId;
-  const offerUse = firstRun && installedButNoneSignedIn(rows);
-  // Explain a default without a row only after discovery succeeds. A failed
-  // refresh hides cached rows and cannot confirm the default is available.
-  const sayDefault =
-    !nothingInstalled &&
-    !found.loading &&
-    !found.error &&
-    sentence !== null &&
-    !rows.some(isDefault);
-  const canChange = !nothingInstalled && choice.canChange;
+  const stored = useConfig()?.newChatDefault;
   return (
     <section
       className="home-found"
@@ -278,27 +121,22 @@ export function FoundEngines({
           description="Try again, or open Customize."
           action={<Button onClick={found.refetch}>Retry</Button>}
         />
-      ) : rows.length ? (
-        <ul className="home-found__list">
-          {rows.map((row) => (
-            <FoundEngineRow
-              key={`${row.step === 'add' ? 'add' : 'connection'}:${row.id}`}
-              row={row}
-              isDefault={isDefault(row)}
-              onSignIn={() => firstRun?.signIn(row)}
-              // With nothing verified signed in, an engine Station cannot check
-              // is offered as a way to start; otherwise the pill says so.
-              onUse={offerUse ? () => firstRun.chooseEngine(row) : undefined}
-              adding={addingId === row.registryEntryId}
-              onAdd={() => {
-                if (row.addOnEnginePage) return onSetUpEngine(row.id);
-                if (row.registryEntryId) add(row.registryEntryId, row.name);
-              }}
-            />
-          ))}
-        </ul>
+      ) : found.rows.length ? (
+        <LazyBoundary
+          shareAcrossMounts
+          load={loadRows}
+          surface={{ id: 'found-engines', label: 'coding engines' }}
+          pending={
+            <div className="home-found__list">
+              <SkeletonList
+                count={found.rows.length}
+                label="Loading engine actions"
+              />
+            </div>
+          }
+          componentProps={{ found, onSetUpEngine }}
+        />
       ) : null}
-      {addError && <ErrorState variant="compact" title={addError} />}
       {nothingInstalled?.failed && !nothingInstalled.checking ? (
         <p className="home-found__detail home-found__note" role="status">
           Station couldn’t check for engines on {found.hostName}.
@@ -330,33 +168,14 @@ export function FoundEngines({
             : 'Connect something else'}
         </Button>
       </nav>
-      {(sayDefault || canChange) && (
-        <div className="home-found__default">
-          {sayDefault && (
-            <span data-testid="home-found-default">
-              <NewChatDefaultWords segments={sentence} />
-            </span>
-          )}
-          {canChange && (
-            <Button
-              variant="ghost"
-              tone="link"
-              ref={changeDefault}
-              aria-expanded={changingDefault}
-              onClick={() => setChangingDefault((open) => !open)}
-            >
-              Change default
-            </Button>
-          )}
-        </div>
-      )}
-      {changingDefault && canChange && (
-        <div className="home-found__chooser">
-          <NewChatDefaultChooser
-            onClose={() => setChangingDefault(false)}
-            restoreFocusTo={changeDefault}
-          />
-        </div>
+      {stored && !nothingInstalled && !found.loading && !found.error && (
+        <LazyBoundary
+          shareAcrossMounts
+          load={loadDefault}
+          surface={{ id: 'home-chat-default', label: 'the new chat default' }}
+          pending={<SkeletonBlock count={1} label="Loading chat default" />}
+          componentProps={{ rows: found.rows }}
+        />
       )}
     </section>
   );
