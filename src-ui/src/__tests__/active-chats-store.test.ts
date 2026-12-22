@@ -40,11 +40,19 @@ describe('ActiveChatsStore', () => {
   test('a name a person gave titles every open chat on it, survives a reload, and is undone when cleared', () => {
     const storage = new MemoryStorage();
     const store = new ActiveChatsStore({ storage });
-    store.initChat('mine', { agentSlug: 'dev', title: 'Automatic title' });
+    store.initChat('mine', {
+      agentSlug: 'dev',
+      agentName: 'Dev',
+      title: 'Automatic title',
+    });
     store.assignConversationId('mine', 'conv-1');
-    store.initChat('other', { agentSlug: 'dev', title: 'Another chat' });
+    store.initChat('other', {
+      agentSlug: 'dev',
+      agentName: 'Dev',
+      title: 'Another chat',
+    });
     store.assignConversationId('other', 'conv-2');
-    const titles = (from: ActiveChatsStore) =>
+    const titles = (from: typeof store) =>
       ['mine', 'other'].map((id) => from.getSnapshot()[id]?.title);
     const session = { conversationId: 'conv-1', displayTitle: 'Friday notes' };
 

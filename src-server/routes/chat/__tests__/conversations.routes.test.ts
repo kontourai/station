@@ -2194,7 +2194,10 @@ describe('Conversation Routes', () => {
             body: JSON.stringify(body),
           },
         );
-        return { status: response.status, body: await response.json() };
+        return {
+          status: response.status,
+          body: (await response.json()) as any,
+        };
       };
       return { adapter, app, patch };
     }
