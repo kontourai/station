@@ -2248,7 +2248,9 @@ The Chats list and reader stay mounted while switching between them, preserving
 list position, the search, and unsent composer text. Collapse and reopen retain
 the selected view. Browser Back returns a phone reader to the Chats list even
 after a direct link or reload; reopening it restores its canonical chat identity.
-Back does not return to a chat closed from its own menu, until a reload.
+Back does not return to a chat closed from its own menu, until a reload. In
+browsers that cannot report entry positions, two Back presses then show nothing
+new, and a chat closed and opened again can still return.
 Late send admission does not select a chat the reader has left. A collapsed chat retains its title and actions. Activating
 a chat command in the collapsed header reveals the dock. A new conversation
 URL reveals its reader. A covered reader

@@ -172,8 +172,8 @@ test('without entry positions, Back never shows the closed chat', async () => {
     await heading(page, 'Chats');
     await settled(page);
     await probe(page, 'shown.splice(0)');
-    // A press may show nothing new here.
-    for (let press = 0; press < 2; press++) {
+    // Two of these presses show nothing new here.
+    for (let press = 0; press < 3; press++) {
       await go(page, -1);
       await settled(page);
     }
