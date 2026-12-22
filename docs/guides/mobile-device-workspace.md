@@ -254,7 +254,7 @@ Start outside immersive mode on a full device display.
 
 - **Capture → Save screenshot** downloads a PNG.
 - **Capture → Record to Task** saves a clip of up to 30 seconds to a Task. It needs the
-  **Device developer loop** and **Walkthroughs** previews.
+  **Device developer loop** preview.
 - **⋯ → Logs** samples recent logs for one running app.
 
 ## Install and inspect an app

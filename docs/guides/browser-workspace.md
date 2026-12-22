@@ -203,7 +203,7 @@ cover storage and limits.
 Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
-`browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
+`browser_record_to_task`. Both need FFmpeg.
 See [Task clips](walkthroughs.md#record-a-task-clip).
 
 ## Profiles and network reach

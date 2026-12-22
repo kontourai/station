@@ -524,7 +524,7 @@ and expands inline to edit effort and speed or check the context window.
 Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 On phones, replies put attachments and draft actions in `+`, with the Agent
 mark and Mic beside the text; Send takes Mic's place once there is a draft, and
-Stop shows during a turn. With Station Voice on, that one mic opens a Voice
+Stop shows during a turn. That one mic opens a Voice
 menu (**Dictate**, and **Talk with** the agent's name) instead of standing
 beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
 Queue or Steer above the draft. A Project chat offers Coding from its menu when available: the desktop header keeps a button for it, and a phone's chat menu lists **Open in Coding**.

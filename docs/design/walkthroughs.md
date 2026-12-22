@@ -1,12 +1,12 @@
 # Walkthroughs
 
-**Status (2026-10-25, Feature Preview integration):** The branch combines the
-Walkthrough contract, video importer, local acquisition and transcription, CLI,
-and MCP reading path. **Walkthroughs** and **Local speech** are separate
-Station-wide Feature Previews, **off by default**. Enable them in
-**Settings → Advanced → Feature previews**. The owning runtime binds their live
-selectors with the shared downloader/recognizer; see [Walkthrough imports](../guides/walkthroughs.md)
-and [local speech](../guides/local-speech.md) for gating, costs and recovery.
+**Status (2026-10-25, Feature Preview integration; graduated 2026-12-21):** The
+branch combines the Walkthrough contract, video importer, local acquisition and
+transcription, CLI, and MCP reading path. **Walkthroughs** and **Local speech**
+were Station-wide Feature Previews until 2026-12-21; both now work on every
+personal Station with the shared downloader/recognizer. See
+[Walkthrough imports](../guides/walkthroughs.md) and
+[local speech](../guides/local-speech.md) for costs and recovery.
 Publication and unsynthesized human-speech accuracy remain unverified.
 Later Device Task clips extend the source identity and use the shared recorder;
 see the [current guide](../guides/walkthroughs.md#record-a-task-clip).
@@ -158,8 +158,7 @@ Station-control callers also stay in their recorded Project.
 
 ## Speech and media tools, on demand
 
-Nothing is installed with Station. After enabling either preview, use
-`station media-tools status` to inspect missing components and their sizes,
+Nothing is installed with Station. Use `station media-tools status` to inspect missing components and their sizes,
 then `station media-tools download --yes` to consent. Status/import/transcription
 never download automatically. This follows the
 Browser pane's [Chromium acquisition](../../src-server/services/browser/chromium-acquisition.ts):
@@ -185,9 +184,8 @@ Linux (x64, arm64) and Windows x64. `ffmpeg-static` has no Windows arm64
 build; that platform reports the tool as unavailable rather than guessing.
 
 The device decoder resolves ffmpeg through the same media-tools resolver.
-Already-present tools remain available to existing decoding with both previews
-off. Its `install-ffmpeg-or-consent-to-pinned-download` remedy requires either
-preview and is served by
+Already-present tools remain available to existing decoding. Its
+`install-ffmpeg-or-consent-to-pinned-download` remedy is served by
 `station media-tools download --yes`; decoder/status reads never download.
 
 ### Why sherpa-onnx and Parakeet
@@ -255,7 +253,7 @@ an empty transcript. It has two consumers:
   One adapter is shared across importer and transcription routes. Only one
   transcription runs at once; at most four requests wait FIFO and honor queued
   cancellation. Overflow returns `failed/busy` (HTTP 503, `Retry-After: 5`).
-  This bounds recognition work and retained uploads across previews.
+  This bounds recognition work and retained uploads across both paths.
   `POST /api/transcription` is authenticated and Project-independent, accepts
   a raw browser audio body up to 32 MiB, and streams to a private temporary file.
 - Archive links and special files are refused before extraction; the selected

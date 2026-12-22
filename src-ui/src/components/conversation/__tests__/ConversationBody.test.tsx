@@ -1235,13 +1235,6 @@ describe('a conversation this person settled', () => {
   });
 
   test('the host composer offers a call only with consent and available providers', async () => {
-    const first = renderSettled('host', false);
-    await screen.findByRole('textbox');
-    expect(
-      screen.queryByRole('button', { name: 'Talk with Codex' }),
-    ).toBeNull();
-    first.unmount();
-    flags.add('station-voice');
     renderSettled('host', false);
     await userEvent.click(
       await screen.findByRole('button', { name: 'Talk with Codex' }),
@@ -1259,7 +1252,6 @@ describe('a conversation this person settled', () => {
 
   /** Start a call over `draft`, speak, and send what was heard. */
   async function speakOver(draft: string) {
-    flags.add('station-voice');
     voice.on = true;
     voice.spoken.mockClear();
     onTestFinished(() => {

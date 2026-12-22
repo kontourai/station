@@ -256,8 +256,7 @@ export default function TurnActionsMenu({
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
   const voice = useOptionalVoiceProviderContext();
-  const canRead =
-    voice?.stationVoice && voice.activeTTS?.isSupported && readText;
+  const canRead = voice?.activeTTS?.isSupported && readText;
   const follow = taskTarget?.followUpMessageId;
   const rowCount =
     (canRead ? 1 : 0) +

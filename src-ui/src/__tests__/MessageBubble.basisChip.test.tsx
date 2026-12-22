@@ -65,7 +65,6 @@ vi.mock('../components/chat/message-bubble/MessageRating', () => ({
 }));
 vi.mock('../contexts/VoiceProviderContext', () => {
   const voice = {
-    stationVoice: true,
     activeTTS: { isSupported: true, speaking: false },
   };
   return {

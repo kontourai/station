@@ -267,6 +267,7 @@ describe('feature preview routes', () => {
       'linux-tray-actions',
       'native-project-browser',
       'inline-browser-activity',
+      'station-voice',
     ];
     const read = async () => {
       const response = await app.request('/');

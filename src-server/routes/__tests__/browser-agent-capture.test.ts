@@ -18,7 +18,6 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ProjectFileTransactions } from '../../domain/project-file-transactions.js';
-import { bindLocalMediaPreviews } from '../../runtime/bootstrap/local-media-runtime.js';
 import { StationRuntime } from '../../runtime/bootstrap/station-runtime.js';
 import {
   createStationControlCallerRecordResolver,
@@ -47,10 +46,6 @@ import {
   locateExecutable,
   runBoundedToolCapture,
 } from '../../services/devices/device-host-tools.js';
-import {
-  FeaturePreviewRegistry,
-  type FeaturePreviewSelector,
-} from '../../services/feature-previews/feature-preview-registry.js';
 import { jpegSize } from '../../services/live-surface/jpeg-size.js';
 import { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import {
@@ -74,7 +69,6 @@ import {
 } from '../../tools/station-browser-policy.js';
 import { STATION_CONTROL_CALLER_TOKEN_HEADER } from '../../tools/station-control-shared.js';
 import { execGit } from '../../utils/git-exec.js';
-import { createLogger } from '../../utils/logger.js';
 import { createBrowserAgentRoutes } from '../browser-agent.js';
 import { createTaskReviewRoutes } from '../orchestration/task-review.js';
 import { createTaskReviewCaptureRoutes } from '../orchestration/task-review-captures.js';
@@ -168,9 +162,6 @@ async function harness(
     maxHomeBytes?: number;
     storageInRepository?: boolean;
     recording?: boolean;
-    recordingPreview?: boolean;
-    /** The Walkthroughs selector, when a test composes the real previews. */
-    walkthroughsPreview?: FeaturePreviewSelector;
     continuousFrames?: boolean;
     stillFrame?: boolean;
     encoderPath?: string;
@@ -370,12 +361,6 @@ async function harness(
         authorizeProject,
       })
     : undefined;
-  const preview = options.walkthroughsPreview ?? {
-    select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-      options.recordingPreview === false
-        ? branches.disabled()
-        : branches.enabled(),
-  };
   const taskWalkthroughs = options.recording
     ? new TaskWalkthroughStore({
         files: () => projectFiles,
@@ -429,7 +414,6 @@ async function harness(
           runtime: room,
           captures,
           store: taskWalkthroughs,
-          preview,
           localProjectIdFor: captureProjectIdFor,
           isCurrent: (request) => personFor(request) !== undefined,
         })
@@ -456,7 +440,6 @@ async function harness(
                   : { status: 'unsupported-platform', platform: 'test' };
               },
             },
-            preview,
             store: taskWalkthroughs,
           })
         : undefined;
@@ -497,9 +480,7 @@ async function harness(
         runtime: room,
         captures,
         registry,
-        ...(taskWalkthroughs
-          ? { walkthroughs: { store: taskWalkthroughs, preview } }
-          : {}),
+        ...(taskWalkthroughs ? { walkthroughs: taskWalkthroughs } : {}),
         authorizeProject,
         isStationInternalRequest: (request) =>
           request.headers.get('x-internal') === '1',
@@ -888,14 +869,8 @@ test('person recording binds a clean Task at start and publishes through the Tas
   expect(Buffer.from(await video.arrayBuffer()).toString()).toBe('webm');
 });
 
-test('a person Task clip follows Walkthroughs alone through preparation, publication and retry', async () => {
-  const previews = new FeaturePreviewRegistry(
-    temporary('station-capture-previews-'),
-    createLogger({ name: 'task-clip-preview-test', level: 'error' }),
-  );
-  const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
-  await previews.setEnabled('walkthroughs', true);
-  const h = await harness({ recording: true, walkthroughsPreview });
+test('a person Task clip publishes once from its preparation, with nothing left staged', async () => {
+  const h = await harness({ recording: true });
   const clips = join(
     h.home,
     'projects',
@@ -909,7 +884,9 @@ test('a person Task clip follows Walkthroughs alone through preparation, publica
           String(name).includes('.pending-'),
         )
       : [];
-  const publishInput = () => ({
+  const prepared = await h.prepareHumanTask();
+  if (prepared.kind !== 'ready') throw new Error('Expected Task pin');
+  const result = await prepared.clip.publish({
     bytes: Buffer.from('webm'),
     durationMs: 500,
     width: 640,
@@ -920,38 +897,6 @@ test('a person Task clip follows Walkthroughs alone through preparation, publica
     signal: new AbortController().signal,
     browserCurrent: async () => true,
   });
-  // Prepared with Walkthroughs on and Local speech (dictation) off.
-  const prepared = await h.prepareHumanTask();
-  if (prepared.kind !== 'ready') throw new Error('Expected Task pin');
-
-  // Local speech cannot stand in for Walkthroughs before publication.
-  await previews.setEnabled('local-speech', true);
-  await previews.setEnabled('walkthroughs', false);
-  expect((await h.prepareHumanTask()).kind).toBe('none');
-  await expect(prepared.clip.publish(publishInput())).rejects.toThrow(
-    'Task access changed.',
-  );
-  expect(pending()).toEqual([]);
-
-  // Turned off during publication: the staged clip is removed unpublished.
-  await previews.setEnabled('walkthroughs', true);
-  const publish = TaskWalkthroughStore.prototype.publish;
-  const spy = vi
-    .spyOn(TaskWalkthroughStore.prototype, 'publish')
-    .mockImplementationOnce(async function (
-      this: TaskWalkthroughStore,
-      ...args
-    ) {
-      await previews.setEnabled('walkthroughs', false);
-      return publish.apply(this, args);
-    });
-  await expect(prepared.clip.publish(publishInput())).rejects.toThrow();
-  expect(spy).toHaveBeenCalledOnce();
-  expect(pending()).toEqual([]);
-
-  // Back on, the same prepared clip publishes once, with nothing left staged.
-  await previews.setEnabled('walkthroughs', true);
-  const result = await prepared.clip.publish(publishInput());
   expect(pending()).toEqual([]);
   expect(
     await (await h.person('task-a/review/walkthroughs')).json(),
@@ -1071,9 +1016,6 @@ test('person recording gives a refusal when the active Task is not authorized', 
     } as never,
     captures: { pin: vi.fn() } as never,
     store: {} as never,
-    preview: {
-      select: ({ enabled }: { enabled: () => boolean }) => enabled(),
-    } as never,
     localProjectIdFor: () => h.browser.projectId,
     isCurrent: () => true,
   });
@@ -1139,157 +1081,6 @@ test('recording requires a bound Task caller and rejects dirty or over-limit req
     existsSync(join(h.home, 'projects', PROJECT_SLUG, 'walkthroughs')),
   ).toBe(false);
 });
-
-test('recording and Task reads are refused while the Walkthrough preview is disabled', async () => {
-  const h = await harness({ recording: true, recordingPreview: false });
-  expect(await h.record()).toMatchObject({
-    ok: false,
-    code: 'feature_preview_disabled',
-  });
-  expect((await h.person('task-a/review/walkthroughs')).status).toBe(404);
-  expect(h.streams()).toBe(0);
-});
-
-test.skipIf(process.platform === 'win32')(
-  'agent Task recording follows Walkthroughs alone: dictation off records, Walkthroughs off mid-capture never encodes, off again refuses before streaming',
-  async () => {
-    const previewHome = temporary('station-capture-previews-');
-    const previews = new FeaturePreviewRegistry(
-      previewHome,
-      createLogger({ name: 'task-recording-preview-test', level: 'error' }),
-    );
-    const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
-    const dir = temporary('station-fake-encoder-');
-    const encoder = join(dir, 'ffmpeg');
-    const marker = join(dir, 'encoded');
-    writeFileSync(
-      encoder,
-      `#!/bin/sh\nprintf x >> '${marker}'\nprintf webm\n`,
-      { mode: 0o700 },
-    );
-    const encodes = () =>
-      existsSync(marker) ? readFileSync(marker, 'utf8').length : 0;
-    let turnOffDuringCapture = false;
-    let turnedOff: Promise<unknown> | undefined;
-    const h = await harness({
-      recording: true,
-      encoderPath: encoder,
-      walkthroughsPreview,
-      duringFrame: () => {
-        if (turnOffDuringCapture)
-          turnedOff = previews.setEnabled('walkthroughs', false);
-      },
-    });
-    const clips = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
-    const staged = () =>
-      existsSync(clips)
-        ? readdirSync(clips, { recursive: true }).filter((name) =>
-            String(name).includes('.pending-'),
-          )
-        : [];
-
-    // Walkthroughs on, Local speech (dictation) off: the clip publishes.
-    await previews.setEnabled('walkthroughs', true);
-    expect(previews.list().find((p) => p.id === 'local-speech')?.enabled).toBe(
-      false,
-    );
-    const recorded = await h.record(h.bound, { durationMs: 400 });
-    expect(recorded, JSON.stringify(recorded)).toMatchObject({
-      ok: true,
-      commit: h.commit,
-      walkthroughId: expect.any(String),
-    });
-    expect(encodes()).toBe(1);
-    expect(h.streams()).toBe(1);
-
-    // Local speech on cannot keep a recording alive once Walkthroughs is
-    // turned off during capture: nothing is encoded or published.
-    await previews.setEnabled('local-speech', true);
-    turnOffDuringCapture = true;
-    const interrupted = await h.record(h.bound, { durationMs: 400 });
-    await turnedOff;
-    expect(interrupted).toMatchObject({
-      ok: false,
-      code: 'feature_preview_disabled',
-    });
-    expect(encodes()).toBe(1);
-    expect(h.streams()).toBe(2);
-    expect(staged()).toEqual([]);
-
-    // Off again with Local speech still on: refused before any stream.
-    turnOffDuringCapture = false;
-    expect(await h.record(h.bound, { durationMs: 400 })).toMatchObject({
-      ok: false,
-      code: 'feature_preview_disabled',
-    });
-    expect(h.streams()).toBe(2);
-    expect(encodes()).toBe(1);
-    const list = await (await h.person('task-a/review/walkthroughs')).json();
-    expect(list).toMatchObject({ success: false });
-    await previews.setEnabled('walkthroughs', true);
-    const items = await (await h.person('task-a/review/walkthroughs')).json();
-    expect(items).toMatchObject({
-      success: true,
-      data: {
-        items: [{ id: (recorded as { walkthroughId: string }).walkthroughId }],
-      },
-    });
-  },
-);
-
-test.skipIf(process.platform === 'win32')(
-  'a Device Task recording stops at its next frame once Walkthroughs is turned off while Local speech stays on',
-  async () => {
-    const previews = new FeaturePreviewRegistry(
-      temporary('station-capture-previews-'),
-      createLogger({ name: 'device-recording-preview-test', level: 'error' }),
-    );
-    const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
-    await previews.setEnabled('walkthroughs', true);
-    await previews.setEnabled('local-speech', true);
-    const dir = temporary('station-fake-encoder-');
-    const encoder = join(dir, 'ffmpeg');
-    const marker = join(dir, 'encoded');
-    writeFileSync(
-      encoder,
-      `#!/bin/sh\nprintf x >> '${marker}'\nprintf webm\n`,
-      { mode: 0o700 },
-    );
-    let consumed = 0;
-    const h = await harness({
-      recording: true,
-      encoderPath: encoder,
-      walkthroughsPreview,
-    });
-    await expect(
-      h.recordSyntheticDevice({
-        durationMs: 2000,
-        onFrameConsumed: () => {
-          if (++consumed === 1) void previews.setEnabled('walkthroughs', false);
-        },
-      }),
-    ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
-    expect(existsSync(marker)).toBe(false);
-    const clips = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
-    expect(
-      readdirSync(clips, { recursive: true }).filter((name) =>
-        String(name).includes('.pending-'),
-      ),
-    ).toEqual([]);
-  },
-);
 
 test.skipIf(!mediaReady)(
   'real encoder stores a commit-pinned Walkthrough and isolates its list, document, and video by Task',

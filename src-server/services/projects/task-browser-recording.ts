@@ -18,7 +18,6 @@ import {
 } from '../../tools/station-browser-policy.js';
 import type { BrowserAgentAuthority } from '../browser/browser-agent-authority.js';
 import type { BrowserSessionRecord } from '../browser/browser-session-registry.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type { LiveSurfaceRegistry } from '../live-surface/registry.js';
 import type { MediaToolsResolver } from '../media-tools/media-tools-resolver.js';
 import type { TaskReviewAccess } from '../orchestration/project-task-room-runtime.js';
@@ -39,13 +38,6 @@ const CLEANUP_TIMEOUT_MS = 10_000;
 
 function cancelled(): TaskBrowserRecordingError {
   return new TaskBrowserRecordingError('cancelled', 'Recording was cancelled.');
-}
-
-function previewDisabled(): TaskBrowserRecordingError {
-  return new TaskBrowserRecordingError(
-    'feature_preview_disabled',
-    'Enable Walkthroughs in feature previews.',
-  );
 }
 
 function throwIfCancelled(signal: AbortSignal): void {
@@ -294,7 +286,6 @@ export class TaskBrowserRecording {
       surfaces: Pick<LiveSurfaceRegistry, 'get'>;
       surfaceIdFor(browserSessionId: string): string | undefined;
       resolver: MediaToolsResolver;
-      preview: FeaturePreviewSelector;
       store: TaskWalkthroughStore;
       limiter?: RecordingLimiter;
     },
@@ -331,13 +322,6 @@ export class TaskBrowserRecording {
   onDispose(callback: () => Promise<void>): void {
     if (this.disposed) throw new Error('Recorder is disposed');
     this.disposeCallbacks.add(callback);
-  }
-
-  private enabled() {
-    return this.deps.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
   }
 
   async record(
@@ -421,7 +405,6 @@ export class TaskBrowserRecording {
     let release = input.releaseAdmission;
     try {
       if (input.signal?.aborted || input.stopSignal?.aborted) throw cancelled();
-      if (!this.enabled()) throw previewDisabled();
       assertRecordingBounds(input);
       release ??= this.admit(access, input.admissionKey);
       return await this.recordAdmitted(access, input, resolveSource);
@@ -437,7 +420,6 @@ export class TaskBrowserRecording {
   ) {
     if (input.signal?.aborted) throw cancelled();
     if (input.stopSignal?.aborted) throw cancelled();
-    if (!this.enabled()) throw previewDisabled();
     const controller = new AbortController();
     const signal = controller.signal;
     const onCancel = () => controller.abort();
@@ -481,13 +463,11 @@ export class TaskBrowserRecording {
       let publicationStarted = false;
       try {
         throwIfCancelled(signal);
-        if (!this.enabled()) throw previewDisabled();
         if (!source.current() || !(await source.authorize()))
           throw new TaskBrowserRecordingError(
             'recording-unavailable',
             'Recording authority changed.',
           );
-        if (!this.enabled()) throw previewDisabled();
         const fallback = entry.hub.snapshotImage();
         const viewer = entry.hub.attach(
           {
@@ -523,8 +503,6 @@ export class TaskBrowserRecording {
           record: Extract<LiveSurfaceRecord, { kind: 'frame' }>,
         ) => {
           this.deps.captures.current(access);
-          // Turning Walkthroughs off stops every source at its next frame.
-          if (!this.enabled()) throw previewDisabled();
           if (
             source.checkEachFrame &&
             (!source.current() || !(await source.authorize()))
@@ -533,7 +511,6 @@ export class TaskBrowserRecording {
               'recording-unavailable',
               'Recording authority changed during capture.',
             );
-          if (!this.enabled()) throw previewDisabled();
           if (source.device && record.header.rotation)
             throw new TaskBrowserRecordingError(
               'recording-unavailable',
@@ -598,9 +575,6 @@ export class TaskBrowserRecording {
           viewer.close();
         }
         throwIfCancelled(signal);
-        // A still surface delivers no frame to check; nothing is encoded
-        // or published once Walkthroughs is off.
-        if (!this.enabled()) throw previewDisabled();
         if (!frames.length && fallback) await appendFrame(fallback);
         if (!frames.length)
           throw new TaskBrowserRecordingError(
@@ -729,9 +703,7 @@ export class TaskBrowserRecording {
                 'workspace-changed',
                 'The workspace or recording source changed during recording.',
               );
-            if (!this.enabled()) throw previewDisabled();
             if (!(await source.authorize())) return false;
-            if (!this.enabled()) throw previewDisabled();
             if (!source.current())
               throw new TaskBrowserCaptureError(
                 'workspace-changed',

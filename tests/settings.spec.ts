@@ -1569,74 +1569,43 @@ test.describe('Back and Forward on a phone', () => {
 
 test('voice settings persist without downloading speech tools', async ({
   page,
-  request,
 }, testInfo) => {
   test.setTimeout(120_000);
   expect(process.env.STATION_E2E_HOME).toBeTruthy();
-  const operator = createAuthenticatedE2ERequest(request);
   const downloads: string[] = [];
   page.on('request', (request) => {
     if (new URL(request.url()).pathname === '/api/media-tools/download')
       downloads.push(request.method());
   });
-  await page.goto('/settings?view=feature-previews');
-  const changed: string[] = [];
-  try {
-    for (const [id, label] of [
-      ['station-voice', 'Station Voice'],
-      ['local-speech', 'Local speech'],
-    ] as const) {
-      const toggle = page.getByRole('switch', {
-        name: `Enable ${label}`,
-        exact: true,
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.goto('/settings?view=voice');
+      const rate = page.getByRole('combobox', { name: 'Playback speed' });
+      await rate.selectOption('1.25');
+      await page.reload();
+      await expect(rate).toHaveValue('1.25');
+      await page.screenshot({
+        path: testInfo.outputPath(`voice-${width}-${theme}.png`),
       });
-      await expect(toggle).not.toBeChecked();
-      changed.push(id);
-      await toggle.click();
-      await expect(toggle).toBeChecked();
-    }
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: 900 });
-      for (const theme of ['dark', 'light'] as const) {
-        await page.emulateMedia({ colorScheme: theme });
-        await page.goto('/settings?view=voice');
-        const rate = page.getByRole('combobox', { name: 'Playback speed' });
-        await rate.selectOption('1.25');
-        await page.reload();
-        await expect(rate).toHaveValue('1.25');
-        await page.screenshot({
-          path: testInfo.outputPath(`voice-${width}-${theme}.png`),
-        });
-        await page
-          .getByRole('link', { name: 'Manage speech services' })
-          .click();
-        const group = page.getByRole('region', { name: 'Speech services' });
-        await expect(group.getByText('Parakeet · English')).toBeVisible();
-        await group
-          .getByRole('button', { name: 'Set up', exact: true })
-          .click();
-        await expect(group.getByLabel('Server address')).toHaveValue(
-          'http://localhost:8000',
-        );
-        await group.getByLabel('Server address').scrollIntoViewIfNeeded();
-        await page.screenshot({
-          path: testInfo.outputPath(`speech-${width}-${theme}.png`),
-        });
-        expect(
-          await group.evaluate(
-            (element) => element.scrollWidth - element.clientWidth,
-          ),
-        ).toBeLessThanOrEqual(1);
-      }
-    }
-    expect(downloads).toEqual([]);
-  } finally {
-    for (const id of changed.reverse()) {
-      const restored = await operator.put(
-        `${resolveE2EApiBase()}/api/feature-previews/${id}`,
-        { data: { enabled: false } },
+      await page.getByRole('link', { name: 'Manage speech services' }).click();
+      const group = page.getByRole('region', { name: 'Speech services' });
+      await expect(group.getByText('Parakeet · English')).toBeVisible();
+      await group.getByRole('button', { name: 'Set up', exact: true }).click();
+      await expect(group.getByLabel('Server address')).toHaveValue(
+        'http://localhost:8000',
       );
-      expect.soft(restored.ok(), id).toBe(true);
+      await group.getByLabel('Server address').scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: testInfo.outputPath(`speech-${width}-${theme}.png`),
+      });
+      expect(
+        await group.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
     }
   }
+  expect(downloads).toEqual([]);
 });

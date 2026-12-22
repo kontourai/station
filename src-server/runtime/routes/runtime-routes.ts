@@ -355,7 +355,7 @@ import { WalkthroughService } from '../../services/walkthroughs/walkthrough-serv
 import { errorMessage } from '../../utils/error-message.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
-import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
+import { keepLocalMediaCatalogEntries } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
 import type { StationHttpApp } from '../bootstrap/station-http-app.js';
@@ -5905,9 +5905,7 @@ export function configureRuntimeRoutes(
       disabled: () => false,
     }) === true;
   const mediaTools = context.mediaTools;
-  const localMediaPreviews = isPersonalHost
-    ? bindLocalMediaPreviews(context.featurePreviews)
-    : undefined;
+  if (isPersonalHost) keepLocalMediaCatalogEntries(context.featurePreviews);
   // Who may use which device (D5/D12): bound in the mobile-device block
   // below (`deviceAccessFromShares`); read at request time, so every request
   // sees the bound implementation and one with none bound is refused.
@@ -11443,29 +11441,24 @@ export function configureRuntimeRoutes(
   // #90 Browser pane: personal hosts only (same gate as the device routes),
   // and every request is authorized per Project (operator or Project admin).
   if (isPersonalHost) {
-    // Media routes also need the previews, bound only on a personal host.
-    if (localMediaPreviews) {
-      context.app.route(
-        '/api/media-tools',
-        createMediaToolsRoutes({
-          tools: mediaTools,
-          preview: localMediaPreviews.mediaToolsPreview,
-          authorizeOperator: createBrowserOperatorAuthorizer({
-            operator: (request) =>
-              projectMembershipAuthority(request).operator(),
-          }),
-          isRequestPrincipalCurrent,
+    // Walkthroughs and Local speech are served only on a personal host.
+    context.app.route(
+      '/api/media-tools',
+      createMediaToolsRoutes({
+        tools: mediaTools,
+        authorizeOperator: createBrowserOperatorAuthorizer({
+          operator: (request) => projectMembershipAuthority(request).operator(),
         }),
-      );
-      context.app.route(
-        '/api/transcription',
-        createTranscriptionRoutes({
-          transcriber: context.walkthroughImportDependencies.transcriber,
-          preview: localMediaPreviews.localSpeechPreview,
-          isRequestPrincipalCurrent,
-        }),
-      );
-    }
+        isRequestPrincipalCurrent,
+      }),
+    );
+    context.app.route(
+      '/api/transcription',
+      createTranscriptionRoutes({
+        transcriber: context.walkthroughImportDependencies.transcriber,
+        isRequestPrincipalCurrent,
+      }),
+    );
     const browserMembership = context.projectMembership;
     const browserAccess = {
       operator: (request: Request) =>
@@ -11658,7 +11651,7 @@ export function configureRuntimeRoutes(
     ];
     const taskCaptures = taskCaptureService;
     const taskWalkthroughs =
-      taskCaptures && liveSurfaceRegistry && localMediaPreviews
+      taskCaptures && liveSurfaceRegistry
         ? new TaskWalkthroughStore({
             files: () =>
               new ProjectFileTransactions(
@@ -11673,33 +11666,23 @@ export function configureRuntimeRoutes(
             forbiddenRoots: captureForbiddenRoots,
           })
         : undefined;
-    if (
-      taskCaptures &&
-      taskWalkthroughs &&
-      captureRuntime &&
-      localMediaPreviews
-    ) {
+    if (taskCaptures && taskWalkthroughs && captureRuntime) {
       humanTaskClip = new BrowserHumanTaskClip({
         runtime: captureRuntime,
         captures: taskCaptures,
         store: taskWalkthroughs,
-        preview: localMediaPreviews.walkthroughsPreview,
         localProjectIdFor: captureProjectIdFor,
         isCurrent: isRequestPrincipalCurrent,
       });
     }
     taskRecordings =
-      taskCaptures &&
-      taskWalkthroughs &&
-      liveSurfaceRegistry &&
-      localMediaPreviews
+      taskCaptures && taskWalkthroughs && liveSurfaceRegistry
         ? new TaskBrowserRecording({
             captures: taskCaptures,
             registry: captureRegistry,
             surfaces: liveSurfaceRegistry,
             surfaceIdFor: browserService.surfaceIdFor,
             resolver: context.walkthroughImportDependencies.resolver,
-            preview: localMediaPreviews.walkthroughsPreview,
             store: taskWalkthroughs,
             limiter: recordingLimiter,
           })
@@ -11718,13 +11701,12 @@ export function configureRuntimeRoutes(
           logger: context.logger,
           runtime: captureRuntime,
           captures: taskCaptures,
-          ...(deviceRecordings && liveSurfaceRegistry && localMediaPreviews
+          ...(deviceRecordings && liveSurfaceRegistry
             ? {
                 deviceRecordings: {
                   manager: deviceRecordings,
                   surfaces: liveSurfaceRegistry,
                   enabled: deviceLoopEnabled,
-                  walkthroughPreview: localMediaPreviews.walkthroughsPreview,
                 },
               }
             : {}),
@@ -11783,14 +11765,7 @@ export function configureRuntimeRoutes(
                 }),
               }
             : {}),
-          ...(taskWalkthroughs && localMediaPreviews
-            ? {
-                walkthroughs: {
-                  store: taskWalkthroughs,
-                  preview: localMediaPreviews.walkthroughsPreview,
-                },
-              }
-            : {}),
+          ...(taskWalkthroughs ? { walkthroughs: taskWalkthroughs } : {}),
           registry: captureRegistry,
           authorizeProject: authorizeBrowserProject,
           isStationInternalRequest,
@@ -14547,7 +14522,7 @@ export function configureRuntimeRoutes(
       code: 'project_conversations_unavailable',
     });
   });
-  if (localMediaPreviews) {
+  if (isPersonalHost) {
     const walkthroughs = new WalkthroughService({
       ...context.walkthroughImportDependencies,
       files: new ProjectFileTransactions(
@@ -14561,7 +14536,6 @@ export function configureRuntimeRoutes(
       '/api/projects/:projectSlug/walkthroughs',
       createWalkthroughRoutes({
         service: walkthroughs,
-        preview: localMediaPreviews.walkthroughsPreview,
         project: (slug) => context.projectService.getProject(slug),
         authorize: createBrowserProjectAuthorizer({
           operator: (request) => projectMembershipAuthority(request).operator(),

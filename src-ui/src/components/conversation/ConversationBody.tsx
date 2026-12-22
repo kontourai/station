@@ -3979,7 +3979,6 @@ function LiveConversationBody({
             updateFromInput={chatInput.updateFromInput}
             closeAll={chatInput.closeAll}
             voiceCall={
-              visibilityFlags.has('station-voice') &&
               !connectionRecord?.readOnly &&
               !activeSession.replay &&
               activeSession.conversationId &&

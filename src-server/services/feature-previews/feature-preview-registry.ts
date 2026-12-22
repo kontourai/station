@@ -154,6 +154,12 @@ const GRADUATED_UI_PREVIEWS: readonly Omit<
     description:
       'Now part of conversations. This switch can no longer be changed.',
   },
+  {
+    id: 'station-voice',
+    label: 'Station Voice',
+    description:
+      'Now part of chats and Settings › Chat and voice. This switch can no longer be changed.',
+  },
 ];
 
 /**
@@ -222,12 +228,6 @@ export class FeaturePreviewRegistry {
       label: 'Global find',
       description:
         'Search Tasks, messages and commands together from the header or a Project.',
-    });
-    this.rememberConsumer({
-      id: 'station-voice',
-      label: 'Station Voice',
-      description:
-        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
     });
     this.rememberConsumer({
       id: 'notification-inbox',

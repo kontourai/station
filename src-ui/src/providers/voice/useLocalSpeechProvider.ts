@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 
-/** Reconcile the registration with live server previews and the selected Station. */
+/** Register Station (local) while the selected Station lists Local speech (only a personal host serves it). */
 export function useLocalSpeechProvider(disconnect?: () => void) {
   const flags = useSurfaceVisibilityFlags();
   const enabled = flags.has('local-speech');
@@ -32,11 +32,7 @@ export function useLocalSpeechProvider(disconnect?: () => void) {
       dispose?.();
     };
   }, [enabled, apiBase, connectionId]);
-  const preview = flags.has('station-voice');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A live speech endpoint belongs to exactly one Station and preview lifetime.
-  useLayoutEffect(
-    () => disconnect,
-    [disconnect, connectionId, apiBase, preview],
-  );
-  return { stationVoice: preview, connectionId };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A live speech endpoint belongs to exactly one Station.
+  useLayoutEffect(() => disconnect, [disconnect, connectionId, apiBase]);
+  return { connectionId };
 }

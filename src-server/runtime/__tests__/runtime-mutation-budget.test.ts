@@ -1085,7 +1085,7 @@ it.each([
 
 const makeUploadHome = trackTempDirs();
 
-async function uploadHarness(enabled = true) {
+async function uploadHarness() {
   const { app, request, logger } = createBudgetHarness({
     extraMutationRoutes: [],
     maxMutationsPerWindow: 30,
@@ -1113,15 +1113,10 @@ async function uploadHarness(enabled = true) {
     transcriber: { transcribeFile: vi.fn() },
     diagnostic: vi.fn(),
   });
-  const preview = {
-    select: <T>(branches: { enabled(): T; disabled(): T }) =>
-      enabled ? branches.enabled() : branches.disabled(),
-  };
   app.route(
     '/api/projects/:projectSlug/walkthroughs',
     createWalkthroughRoutes({
       service,
-      preview,
       project: (slug) => storage.getProject(slug),
       authorize: async () => ({ kind: 'operator' }),
       actor: () => ({ accountId: 'human:local:operator' }),
@@ -1131,7 +1126,6 @@ async function uploadHarness(enabled = true) {
   app.route(
     '/api/transcription',
     createTranscriptionRoutes({
-      preview,
       transcriber: { transcribeFile: vi.fn() },
       isRequestPrincipalCurrent: () => true,
     }),
@@ -1166,13 +1160,11 @@ function uploadInit(body: ReadableStream<Uint8Array>): RequestInit {
   } as RequestInit;
 }
 it.each([
-  [false, '/api/projects/alpha/walkthroughs/import?filename=a.mp4', 404],
-  [false, '/api/transcription', 404],
-  [true, '/api/projects/missing/walkthroughs/import?filename=a.mp4', 404],
+  ['/api/projects/missing/walkthroughs/import?filename=a.mp4', 404],
 ])(
-  'composed upload refuses before reading: enabled=%s %s',
-  async (enabled, path, status) => {
-    const { request } = await uploadHarness(enabled);
+  'composed upload refuses before reading: %s',
+  async (path, status) => {
+    const { request } = await uploadHarness();
     const source = countedUpload();
     const response = await request(
       path,
