@@ -375,7 +375,10 @@ describe.skipIf(process.platform === 'win32')(
       'a process in a session of its own is ended, known by %s',
       async (_case, script) => {
         const cwd = makeTempDir('station-check-cwd-');
-        const bystander = spawn('/bin/sleep', ['60'], { detached: true });
+        const bystander = spawn('/bin/sleep', ['60'], {
+          detached: true,
+          windowsHide: true,
+        });
         try {
           const result = await runCheckScript({ script }, cwd);
           expect(result).toMatchObject({
@@ -387,6 +390,32 @@ describe.skipIf(process.platform === 'win32')(
           expect(gone(bystander.pid!)).toBe(false);
         } finally {
           bystander.kill('SIGKILL');
+        }
+      },
+      30_000,
+    );
+
+    // `ps` runs apart from Station and prints times without a zone.
+    test.each(['UTC', 'Asia/Tokyo', 'Pacific/Honolulu'])(
+      'it is found when Station runs in the time zone %s',
+      async (zone) => {
+        const original = process.env.TZ;
+        process.env.TZ = zone;
+        try {
+          expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(zone);
+          const cwd = makeTempDir('station-check-cwd-');
+          await ranCheck(
+            {
+              script: `${detach('exec "/usr/bin/env", "-i", "/bin/sleep", "60"')}; ${written}; exit 42`,
+            },
+            cwd,
+          );
+          const pid = Number(readFileSync(join(cwd, 'child'), 'utf8'));
+          expect(pid).toBeGreaterThan(1);
+          expect(gone(pid)).toBe(true);
+        } finally {
+          if (original === undefined) delete process.env.TZ;
+          else process.env.TZ = original;
         }
       },
       30_000,
@@ -628,6 +657,164 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
     );
   }, 20_000);
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'a held retry whose job no longer wants it',
+  () => {
+    const change = {
+      'its check removed': (scheduler: BuiltinScheduler) =>
+        scheduler.editJob('digest', { check: null }),
+      paused: (scheduler: BuiltinScheduler) => scheduler.disableJob('digest'),
+      deleted: (scheduler: BuiltinScheduler) => scheduler.removeJob('digest'),
+    } as const;
+    const running = async (scheduler: BuiltinScheduler) =>
+      (await scheduler.listRunLogs()).filter((run) => run.state === 'running');
+
+    /** A scheduled retry, held, with check scripts off from then on. */
+    async function heldRetry(manualRetry = false) {
+      const first = setup();
+      first.invoke.mockImplementationOnce(async () => {
+        if (!manualRetry) first.state.enabled = false;
+        return { kind: 'definitely-not-invoked', error: 'busy' } as never;
+      });
+      await first.add('exit 0', {
+        cron: manualRetry ? '0 9 1 1 *' : '* * * * *',
+        retryCount: 2,
+        ...(manualRetry ? { retryDelaySecs: 60 } : {}),
+      });
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
+      if (manualRetry) void first.scheduler.runJob('digest').catch(() => {});
+      else first.scheduler.start();
+      await vi.waitFor(async () =>
+        expect(await running(first.scheduler)).toMatchObject([
+          { attempt: 2, waitingFor: expect.any(String) },
+        ]),
+      );
+      return first;
+    }
+
+    /** The scheduler after a restart, with check scripts still off. */
+    const restarted = async (first: Awaited<ReturnType<typeof heldRetry>>) => {
+      await first.scheduler.stop();
+      return setup({
+        ledger: createSchedulerLedger({
+          directory: join(first.home, 'scheduler'),
+        }),
+        checkScripts: {
+          supported: true,
+          enabled: () => false,
+          folderFor: async () => first.cwd,
+        },
+      });
+    };
+
+    const expectFree = async (
+      scheduler: BuiltinScheduler,
+      invoke: ReturnType<typeof setup>['invoke'],
+      act: keyof typeof change,
+    ) => {
+      await vi.waitFor(
+        async () => expect(await running(scheduler)).toEqual([]),
+        { timeout: 3_000 },
+      );
+      if (act === 'deleted') {
+        expect(await scheduler.listJobs()).toEqual([]);
+        return;
+      }
+      expect((await scheduler.getJobLogs('digest')).at(-1)).toMatchObject({
+        attempt: 2,
+        skipped: 'held',
+        error: 'The automation was changed or paused before its retry.',
+      });
+      // The job runs again although check scripts are still off.
+      await scheduler.editJob('digest', { check: null });
+      invoke.mockClear();
+      expect((await scheduler.runJob('digest')).outcome).toBe('completed');
+      expect(invoke).toHaveBeenCalledTimes(1);
+    };
+
+    test.each(Object.keys(change) as Array<keyof typeof change>)(
+      '%s while Station runs: it ends at once and frees the job',
+      async (act) => {
+        const { scheduler, invoke, schedule } = await heldRetry();
+        schedule.mockClear();
+        await change[act](scheduler);
+        await expectFree(scheduler, invoke, act);
+        expect(schedule).not.toHaveBeenCalled();
+      },
+      20_000,
+    );
+
+    test.each(Object.keys(change) as Array<keyof typeof change>)(
+      '%s, then found after a restart: the first look frees the job',
+      async (act) => {
+        const next = await restarted(await heldRetry());
+        await change[act](next.scheduler);
+        next.scheduler.start();
+        (next.scheduler as unknown as { tick(): void }).tick();
+        await expectFree(next.scheduler, next.invoke, act);
+        expect(next.schedule).not.toHaveBeenCalled();
+      },
+      20_000,
+    );
+
+    test.each([
+      ['a scheduled', false],
+      ['a manual', true],
+    ])(
+      'Run now after a restart is not refused for %s retry left behind',
+      async (_case, manualRetry) => {
+        const next = await restarted(await heldRetry(manualRetry));
+        await change['its check removed'](next.scheduler);
+        // No tick has run: the press itself finds the retry.
+        expect((await next.scheduler.runJob('digest')).outcome).toBe(
+          'completed',
+        );
+        expect(next.invoke).toHaveBeenCalledTimes(1);
+        expect(await running(next.scheduler)).toEqual([]);
+      },
+      20_000,
+    );
+
+    test('one its job still wants stays held after a restart', async () => {
+      const next = await restarted(await heldRetry());
+      await next.scheduler.editJob('digest', { prompt: 'Other words' });
+      next.scheduler.start();
+      (next.scheduler as unknown as { tick(): void }).tick();
+      expect(await running(next.scheduler)).toMatchObject([{ attempt: 2 }]);
+      expect(next.invoke).not.toHaveBeenCalled();
+    }, 20_000);
+  },
+);
+
+test('a retry waiting out its delay reads as waiting, and still runs', async () => {
+  const { scheduler, invoke, add } = setup({ checkScripts: undefined });
+  invoke.mockResolvedValueOnce({
+    kind: 'definitely-not-invoked',
+    error: 'busy',
+  } as never);
+  await add('', { check: undefined, retryCount: 1, retryDelaySecs: 1 });
+  const run = scheduler.runJob('digest');
+  await vi.waitFor(async () =>
+    expect((await scheduler.getJobLogs('digest')).at(-1)).toMatchObject({
+      attempt: 2,
+      state: 'running',
+      waitingFor: "The last try didn't start. It tries again after 1 second.",
+    }),
+  );
+  const waiting = (await scheduler.getJobLogs('digest')).at(-1)!;
+  expect(projectSchedulerLogToRun('built-in', waiting).status).toBe('queued');
+  // It still holds the job: nothing else may start meanwhile.
+  await expect(scheduler.runJob('digest')).rejects.toThrow(/already running/);
+  let during: unknown = 'not read';
+  invoke.mockImplementationOnce(async () => {
+    during = (await scheduler.getJobLogs('digest')).at(-1);
+    return { kind: 'completed', output: 'done' };
+  });
+  expect((await run).outcome).toBe('completed');
+  expect(during).toMatchObject({ attempt: 2, state: 'running' });
+  expect(during).not.toHaveProperty('waitingFor');
+}, 20_000);
 
 describe('what is stored', () => {
   const legacy = (check: unknown) => {

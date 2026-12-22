@@ -8439,7 +8439,8 @@ job turned off for repeated failures and no person has turned it back on;
 absent when they differed). A run's `metadata` also says `skipped: "late"` for
 a late occurrence recorded missed, `skipped: "held"` for a run whose check
 script was turned off under it (`failureMessage` says why), and `waitingFor`, the
-reason a retry is waiting, on a run whose `status` is `queued`. An
+reason a retry is waiting (its delay, a free place, or check scripts being off),
+on a run whose `status` is `queued`. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.

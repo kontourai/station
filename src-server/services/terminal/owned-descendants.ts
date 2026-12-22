@@ -32,6 +32,7 @@ import {
 import { readdir, readFile, readlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
 import {
   forgetOwnedProcess,
   recordOwnedProcess,
@@ -83,14 +84,16 @@ const PS_LINE = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s+(\S.*\S)\s*$/;
 
 /**
  * `ps -A -o pid=,ppid=,pgid=,stat=,lstart=`. Null when any line is not
- * one: a partial table is never read as a complete one.
+ * one: a partial table is never read as a complete one. `ps` prints the time
+ * in its own `TZ`, which `run` sets to UTC: the computer's zone need not be
+ * Station's, and an hour repeated in autumn names two times.
  */
 export function parsePsTable(stdout: string): PosixProcess[] | null {
   const table: PosixProcess[] = [];
   for (const line of stdout.split('\n')) {
     if (!line.trim()) continue;
     const match = PS_LINE.exec(line);
-    const start = match ? Date.parse(match[5]!) : Number.NaN;
+    const start = match ? Date.parse(`${match[5]!} UTC`) : Number.NaN;
     if (!match || !Number.isFinite(start)) return null;
     table.push({
       pid: Number(match[1]),
@@ -148,10 +151,11 @@ function run(
       args,
       {
         encoding: 'utf8',
+        windowsHide: true,
         timeout: READ_TIMEOUT_MS,
         killSignal: 'SIGKILL',
         maxBuffer: 32 * 1024 * 1024,
-        env: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LC_ALL: 'C' },
+        env: { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', LC_ALL: 'C', TZ: 'UTC' },
       },
       (error, stdout) =>
         resolve(
@@ -187,6 +191,25 @@ async function readTable(): Promise<PosixProcess[] | null> {
   }
 }
 
+/** What the tracker reads and does outside itself (a test's fake table). */
+export interface DescendantsIo {
+  readTable(): Promise<PosixProcess[] | null>;
+  kill(pid: number, signal: NodeJS.Signals): void;
+  /** A process's birth as the owned-process registry records it. */
+  birth(pid: number): string | null;
+  register(pid: number, birth: string, label: string): void;
+  unregister(pid: number): void;
+}
+
+const systemIo: DescendantsIo = {
+  readTable,
+  kill: (pid, signal) => void process.kill(pid, signal),
+  birth: lookupProcessBirthFingerprint,
+  register: (pid, birth, label) =>
+    void recordOwnedProcess(pid, resolveOwnedProcessOwner(), label, { birth }),
+  unregister: forgetOwnedProcess,
+};
+
 /** Tracks one command's processes, from just after it started. */
 export class OwnedDescendants {
   private readonly owned = new Map<number, number>();
@@ -201,10 +224,14 @@ export class OwnedDescendants {
 
   constructor(
     private readonly root: number,
-    private readonly mark: CommandMark,
+    private readonly mark: Pick<
+      CommandMark,
+      'createdMs' | 'holders' | 'remove'
+    >,
     /** Whether `root` still names the command: Node has not reaped it. */
     private readonly rootIsOurs: () => boolean,
     private readonly label = 'station command',
+    private readonly io: DescendantsIo = systemIo,
   ) {
     this.notBefore =
       process.platform === 'linux'
@@ -233,36 +260,44 @@ export class OwnedDescendants {
     this.looks += 1;
   }
 
-  /** Reads the table once; false when it could not be read. */
+  /**
+   * Brings `owned` up to date; false when the table could not be read. The
+   * table is always read last, after every slower lookup, so a pid that was
+   * reused meanwhile is dropped before anyone signals or records it.
+   */
   private look(searchMarks = false): Promise<boolean> {
     const previous = this.looking ?? Promise.resolve(true);
     const next = previous.then(async () => {
-      let table = await readTable();
+      let table = await this.io.readTable();
       if (!table) return false;
       const root = table.find(({ pid }) => pid === this.root);
       // Asked after the read, so the row can only be the command's own.
       if (root && this.rootIsOurs()) this.owned.set(root.pid, root.start);
       followDescendants(this.owned, table);
-      this.registerGroups(table);
-      if (!searchMarks) return true;
-      const marked = await this.mark.holders(
-        table.filter(
-          (entry) =>
-            entry.start >= this.notBefore &&
-            entry.pid !== process.pid &&
-            !entry.zombie &&
-            !this.owned.has(entry.pid),
-        ),
-      );
-      if (marked.length) {
-        for (const entry of marked) this.owned.set(entry.pid, entry.start);
-        // Reading the marks took time: only pids that still name the same
-        // process now are signaled.
-        table = await readTable();
+      const candidates = searchMarks
+        ? table.filter(
+            (entry) =>
+              entry.start >= this.notBefore &&
+              entry.pid !== process.pid &&
+              !entry.zombie &&
+              !this.owned.has(entry.pid),
+          )
+        : [];
+      if (candidates.length) {
+        for (const entry of await this.mark.holders(candidates))
+          this.owned.set(entry.pid, entry.start);
+        table = await this.io.readTable();
         if (!table) return false;
         followDescendants(this.owned, table);
-        this.registerGroups(table);
       }
+      const births = this.newGroupBirths(table);
+      if (births.size) {
+        table = await this.io.readTable();
+        if (!table) return false;
+        followDescendants(this.owned, table);
+      }
+      this.registerGroups(births);
+      if (!searchMarks) return true;
       for (const entry of table)
         if (entry.zombie && this.owned.get(entry.pid) === entry.start)
           this.owned.delete(entry.pid);
@@ -272,35 +307,45 @@ export class OwnedDescendants {
     return this.looking;
   }
 
+  /** The births of its processes that newly lead a group of their own. */
+  private newGroupBirths(
+    table: readonly PosixProcess[],
+  ): Map<number, { start: number; birth: string }> {
+    const births = new Map<number, { start: number; birth: string }>();
+    for (const { pid, pgid, start, zombie } of table) {
+      if (pid !== pgid || pid === this.root || zombie) continue;
+      if (!this.owned.has(pid) || this.registered.has(pid)) continue;
+      const birth = this.io.birth(pid);
+      if (birth) births.set(pid, { start, birth });
+    }
+    return births;
+  }
+
   /**
-   * Puts a process that made a group of its own in the owned-process
-   * registry, as the command itself is, so that if Station dies the next
-   * start ends it too.
+   * Puts them in the owned-process registry, as the command itself is, so
+   * that if Station dies the next start ends them too. A birth is recorded
+   * only when the table, read after it, still names the same process.
    */
-  private registerGroups(table: readonly PosixProcess[]): void {
-    for (const { pid, pgid, zombie } of table)
-      if (
-        pid === pgid &&
-        pid !== this.root &&
-        !zombie &&
-        this.owned.has(pid) &&
-        !this.registered.has(pid)
-      ) {
-        this.registered.add(pid);
-        try {
-          recordOwnedProcess(pid, resolveOwnedProcessOwner(), this.label);
-        } catch {
-          // Only the crash case is lost; `end` still answers for it.
-        }
-      }
+  private registerGroups(
+    births: ReadonlyMap<number, { start: number; birth: string }>,
+  ): void {
     for (const pid of this.registered)
       if (!this.owned.has(pid)) this.unregister(pid);
+    for (const [pid, { start, birth }] of births) {
+      if (this.owned.get(pid) !== start) continue;
+      this.registered.add(pid);
+      try {
+        this.io.register(pid, birth, this.label);
+      } catch {
+        // Only the crash case is lost; `end` still answers for it.
+      }
+    }
   }
 
   private unregister(pid: number): void {
     this.registered.delete(pid);
     try {
-      forgetOwnedProcess(pid);
+      this.io.unregister(pid);
     } catch {
       // The next start's sweep checks the record again.
     }
@@ -337,7 +382,7 @@ export class OwnedDescendants {
             if (!kill && asked.has(key)) continue;
             asked.add(key);
             try {
-              process.kill(pid, kill ? 'SIGKILL' : 'SIGTERM');
+              this.io.kill(pid, kill ? 'SIGKILL' : 'SIGTERM');
             } catch {
               // Gone, or not ours to signal: the next look says which.
             }

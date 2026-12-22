@@ -1,0 +1,11 @@
+{
+  "revision": "747f8c720dc7e14b5038717aab8269f1ef5ae3c7",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Held retries end when their job no longer wants them, process times are read in UTC, and waiting retries say so. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Held retries end when their job no longer wants them, process times are read in UTC, and waiting retries say so. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Held retries end when their job no longer wants them, process times are read in UTC, and waiting retries say so. Change here: part of that move, or text about it. Searched every citing page for check script, Feature Preview and operator-only setting claims and read the matches; pages whose claims changed were edited in this branch. Not a full reread of each page.","inputs":["docs/reference/api.md"]}
+  ]
+}

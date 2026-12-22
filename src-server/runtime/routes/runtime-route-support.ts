@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  isStationAgentIdentity,
+  parseEngineId,
+  STATION_AGENT_DISPLAY_NAME,
+} from '@kontourai/station-contracts/agent-identity';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
@@ -179,7 +183,9 @@ export function createScheduledTurnAdapter(
       if (!agent) {
         return {
           kind: 'definitely-not-invoked' as const,
-          error: `Agent '${resolvedSlug}' not found`,
+          error: isStationAgentIdentity(agentSlug)
+            ? `${STATION_AGENT_DISPLAY_NAME} has no model connection it can use. Check Customize → Providers, then run this again.`
+            : `Agent '${agentSlug}' isn't ready on this Station. Open it in Customize → Agents to see what it needs.`,
         };
       }
       // #2377 slice D: a run acts for the job's recorded owner, through its

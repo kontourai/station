@@ -231,7 +231,8 @@ automations after you do.
 Turning **Check scripts** off holds every automation with a script: none runs, a
 waiting retry stays waiting, even after a restart, and **Run now** is refused.
 Its page says so. A run already under way doesn't start its agent: it shows as
-**Skipped** with the reason, and doesn't count as a failure. An automation imported from an older Station's file with a
+**Skipped** with the reason, and doesn't count as a failure. If you change the
+script, pause or delete the automation while a retry waits, that retry ends. An automation imported from an older Station's file with a
 script is also held, until someone allowed to run commands opens **Edit**,
 reads the script and saves it. A script can't be combined with a pull request
 watch, and a Setup Bundle leaves out automations that have one.
