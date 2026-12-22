@@ -15,7 +15,8 @@ import {
   formatSettingsMessage,
   localizedSettingsTargetLabel,
   SETTINGS_CATALOG,
-  SETTINGS_SECTIONS,
+  SETTINGS_MESSAGES,
+  type SettingsMessageKey,
   settingsRow,
 } from '../../views/settings/settings-catalog';
 import ar from '../catalog.ar';
@@ -52,12 +53,6 @@ describe('i18n foundation', () => {
   ] as const)(
     '%s keeps named substitutions intact across shell and Settings messages',
     (_locale, translation: Translation) => {
-      expect(Object.keys(translation.targets).sort()).toEqual(
-        SETTINGS_CATALOG.map(({ id }) => id).sort(),
-      );
-      expect(Object.keys(translation.sections).sort()).toEqual(
-        SETTINGS_SECTIONS.map(({ id }) => id).sort(),
-      );
       expect(Object.keys(translation.ui).sort()).toEqual(
         Object.keys(es.ui).sort(),
       );
@@ -67,7 +62,7 @@ describe('i18n foundation', () => {
         translation.sections,
       ]) {
         for (const text of Object.values(group))
-          expect(text.trim()).not.toBe('');
+          expect(text?.trim()).not.toBe('');
       }
       const placeholders = (value: string) =>
         value.match(/\{[^}]+\}/g)?.sort() ?? [];
@@ -85,15 +80,17 @@ describe('i18n foundation', () => {
         ),
       ).toEqual([]);
       for (const [key, text] of Object.entries(enUSCatalog)) {
-        const translated =
-          translation.messages[key as keyof typeof enUSCatalog];
+        const translated = translation.messages[key];
+        // Missing entries render in English; i18n:check reports them.
+        if (translated === undefined) continue;
         expect(translated.trim()).not.toBe('');
         expect(placeholders(translated)).toEqual(placeholders(text));
       }
       for (const key of Object.keys(
-        translation.settings,
-      ) as (keyof Translation['settings'])[]) {
+        SETTINGS_MESSAGES,
+      ) as SettingsMessageKey[]) {
         const translated = translation.settings[key];
+        if (translated === undefined) continue;
         const values = Object.fromEntries(
           placeholders(translated).map((token) => [token.slice(1, -1), token]),
         );

@@ -413,26 +413,28 @@ Run `npm run i18n:check` to find missing literals. Update each language under
 and `details.<language>.json` for English source phrases over 60 characters.
 The build bundles both files together for the selected language. Keep code
 samples and product names unchanged. The check
-covers extracted literals. Review registry values and variable labels at their
-call sites. Unmapped copy falls back to English. Preview translations include
+covers extracted literals, fixed labels, shell messages and the Settings catalog.
+It also reports entries whose Settings or shell key no longer exists. Review
+variable labels at their call sites. A missing translation falls back to English
+and never blocks a change; the check runs on demand, not in CI. Preview translations include
 machine drafts and need review in context by fluent speakers.
 
 - Use `locale.ui('New chat')` for fixed labels. Add the exact English
-  text to [UiText](../../src-ui/src/i18n/ui.ts) and each catalog's `ui`
-  map. These type-only keys keep a second copy of the English labels out
+  text to [UiText](../../src-ui/src/i18n/ui.ts). Translate it in each
+  catalog's `ui` map. These type-only keys keep a second copy of the English labels out
   of the startup bundle. Use `locale.builtIn` only at a Station-owned
   registry boundary where a missing translation should keep the default.
   Never look up arbitrary rendered text, user names, plugin titles, paths,
   commands, prompts or other content in the label map.
 - Call `const locale = useLocale()`, then `locale.message('route.loading')`.
   Add shell messages to [the English catalog](../../src-ui/src/i18n/catalog.en-US.ts)
-  and each translated catalog. Write complete sentences with named
+  and translate them in the other catalogs. Write complete sentences with named
   placeholders such as `{product}`. TypeScript checks the names at shell call
   sites. The [catalog tests](../../src-ui/src/i18n/__tests__/LocaleContext.test.tsx)
   check translations and the set of shell calls. Add new calling files there.
 - Keep Settings text in [the Settings catalog](../../src-ui/src/views/settings/settings-catalog.ts)
   and the corresponding translations. Use stable page and target IDs.
-  Each catalog must cover every section and target title. Settings search
+  A section or target without a translation keeps its English title. Settings search
   accepts translated titles and English terms. The palette keeps the same
   command IDs, keywords, permissions and links.
 - Use `formatDate`, `formatNumber` and `compare` for display and sorting.

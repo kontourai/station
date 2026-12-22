@@ -1,12 +1,4 @@
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
-import type {
-  SettingsCatalogId,
-  SettingsMessageKey,
-  SettingsSectionId,
-} from '../views/settings/settings-catalog';
-import type { SETTINGS_PAGES } from '../views/settings/settings-pages';
-import type { MessageKey } from './catalog.en-US';
-import type { UiText } from './ui';
 
 type Preference = NonNullable<DeviceSettings['experimentalLanguage']>;
 export type Language = Exclude<Preference, 'auto' | 'off'>;
@@ -23,14 +15,21 @@ export type CountForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
   other: string;
 };
 
+type Entries = Readonly<Partial<Record<string, string>>>;
+
+/**
+ * Keys are open so adding or removing a setting never waits for a translator.
+ * Every reader falls back to English. `npm run i18n:check` reports missing and
+ * unused entries.
+ */
 export interface Translation {
-  ui: Readonly<Record<UiText, string>>;
+  ui: Entries;
   interface: Readonly<Record<string, string>>;
-  messages: Readonly<Record<MessageKey, string>>;
-  settings: Readonly<Record<SettingsMessageKey, string>>;
-  pages: Readonly<Record<(typeof SETTINGS_PAGES)[number]['id'], string>>;
-  sections: Readonly<Record<SettingsSectionId, string>>;
-  targets: Readonly<Record<SettingsCatalogId, string>>;
+  messages: Entries;
+  settings: Entries;
+  pages: Entries;
+  sections: Entries;
+  targets: Entries;
   engines: CountForms;
   attention: CountForms;
   matches: CountForms;

@@ -39,7 +39,7 @@ type MessageValues<Key extends MessageKey> = [
       >,
     ];
 
-type Catalog = Readonly<Record<MessageKey, string>>;
+type Catalog = Readonly<Partial<Record<MessageKey, string>>>;
 
 export interface LocaleContextValue {
   readonly locale: string;
@@ -113,7 +113,7 @@ function createLocaleValue(
     message: <Key extends MessageKey>(
       key: Key,
       ...values: MessageValues<Key>
-    ) => interpolate(catalog[key], values[0], rtl),
+    ) => interpolate(catalog[key] ?? enUSCatalog[key], values[0], rtl),
     formatDate: (value, options) => formatDate(locale, value, options),
     formatNumber: (value, options) => formatNumber(locale, value, options),
     compare: (left, right, options) =>
