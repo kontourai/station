@@ -710,7 +710,9 @@ function EnabledWorkspacePlanPane({ instance }: BuiltinWorkspacePaneProps) {
   const projectSlug =
     identity.state === 'resolved' ? identity.project.slug : '';
   const activeChat = useNavigation((state) => state.activeChat);
-  const projectSessions = useDerivedSessions('', null, projectSlug);
+  const projectSessions = useDerivedSessions('', null, projectSlug, {
+    withPlan: true,
+  });
   const flow = useFlowDefinitionsQuery(projectSlug);
   const planSession = useMemo(
     () => selectWorkflowPlanSession(projectSessions, activeChat),
