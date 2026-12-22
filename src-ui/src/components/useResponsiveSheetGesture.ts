@@ -68,10 +68,10 @@ function fullTopGap(handle: HTMLElement | null): number {
  * spelled out literally so the undefined-custom-property scan sees it defined.
  */
 function publishFullHeight(overlay: HTMLElement, height: number | null) {
-  if (height === null)
-    overlay.style.removeProperty('--responsive-sheet-full-height');
-  else
-    overlay.style.setProperty('--responsive-sheet-full-height', `${height}px`);
+  overlay.style.setProperty(
+    '--responsive-sheet-full-height',
+    height === null ? '' : `${height}px`,
+  );
 }
 
 /**
@@ -94,10 +94,12 @@ function measureFullHeight(
 }
 
 function clearInlineGeometry(panel: HTMLElement) {
-  panel.style.removeProperty('transition');
-  panel.style.removeProperty('transform');
-  panel.style.removeProperty('height');
-  panel.style.removeProperty('max-height');
+  Object.assign(panel.style, {
+    transition: '',
+    transform: '',
+    height: '',
+    maxHeight: '',
+  });
 }
 
 /**
@@ -125,8 +127,7 @@ export function useResponsiveSheetGesture({
   onDismiss,
 }: UseResponsiveSheetGestureOptions) {
   const handleRef = useRef<HTMLDivElement>(null);
-  const [docked, setDocked] = useState(false);
-  const [handleStyle, setHandleStyle] = useState<CSSProperties>({});
+  const [handleStyle, setHandleStyle] = useState<CSSProperties>();
   const settleTimerRef = useRef<number | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const onDismissRef = useRef(onDismiss);
@@ -141,10 +142,13 @@ export function useResponsiveSheetGesture({
     // A drag in progress moves the panel on purpose; docking is judged on the
     // resting geometry only, so the handle does not vanish under the finger.
     if (!cleanupRef.current) {
-      const isDocked =
-        panelRect.height > 0 &&
-        Math.abs(overlayRect.bottom - panelRect.bottom) <= DOCKED_TOLERANCE;
-      setDocked(isDocked);
+      if (
+        panelRect.height <= 0 ||
+        Math.abs(overlayRect.bottom - panelRect.bottom) > DOCKED_TOLERANCE
+      ) {
+        setHandleStyle(undefined);
+        return;
+      }
       // Kept current while resting (keyboard, rotation), never mid-drag or
       // mid-settle, where the bottom edge is moving on purpose.
       if (settleTimerRef.current === null)
@@ -156,9 +160,9 @@ export function useResponsiveSheetGesture({
     setHandleStyle({
       // Viewport coordinates: the handle is `position: fixed`, so it does not
       // depend on whether a consumer's overlay is a containing block.
-      top: `${Math.round(panelRect.top - HANDLE_REACH_ABOVE)}px`,
-      left: `${Math.round(panelRect.left + (panelRect.width - HANDLE_WIDTH) / 2)}px`,
-      width: `${HANDLE_WIDTH}px`,
+      top: Math.round(panelRect.top - HANDLE_REACH_ABOVE),
+      left: Math.round(panelRect.left + (panelRect.width - HANDLE_WIDTH) / 2),
+      width: HANDLE_WIDTH,
     });
   }, [overlayRef, panelRef]);
 
@@ -172,15 +176,18 @@ export function useResponsiveSheetGesture({
   // Track the panel's geometry while the gesture is offered.
   useLayoutEffect(() => {
     const panel = panelRef.current;
-    if (!enabled || !panel) return;
+    const overlay = overlayRef.current;
+    if (!enabled || !panel || !overlay) return;
     syncHandle();
     if (startFull) {
-      overlayRef.current?.setAttribute(EXPANDED_ATTRIBUTE, '');
-      overlayRef.current?.removeAttribute('data-sheet-start-full');
+      overlay.setAttribute(EXPANDED_ATTRIBUTE, '');
+      overlay.removeAttribute('data-sheet-start-full');
       syncHandle();
     }
     // Entry translates the panel without resizing it. A ResizeObserver can
     // leave the grip at the first frame's position, across the first control.
+    const listeners = new AbortController();
+    const { signal } = listeners;
     const onPanelMotionEnd = (event: AnimationEvent) => {
       if (
         event.target === panel &&
@@ -189,222 +196,199 @@ export function useResponsiveSheetGesture({
       )
         syncHandle();
     };
-    panel.addEventListener('animationend', onPanelMotionEnd);
-    panel.addEventListener('animationcancel', onPanelMotionEnd);
-    window.addEventListener('resize', syncHandle);
-    window.visualViewport?.addEventListener('resize', syncHandle);
+    panel.addEventListener('animationend', onPanelMotionEnd, { signal });
+    panel.addEventListener('animationcancel', onPanelMotionEnd, { signal });
+    window.addEventListener('resize', syncHandle, { signal });
+    window.visualViewport?.addEventListener('resize', syncHandle, { signal });
     const observer =
       typeof ResizeObserver === 'undefined'
         ? null
         : new ResizeObserver(syncHandle);
     observer?.observe(panel);
-    if (overlayRef.current) observer?.observe(overlayRef.current);
-    const overlay = overlayRef.current;
+    observer?.observe(overlay);
     return () => {
       cleanupRef.current?.();
       clearSettleTimer();
-      overlay?.removeAttribute(EXPANDED_ATTRIBUTE);
-      if (overlay) publishFullHeight(overlay, null);
+      overlay.removeAttribute(EXPANDED_ATTRIBUTE);
+      publishFullHeight(overlay, null);
       clearInlineGeometry(panel);
-      panel.removeEventListener('animationend', onPanelMotionEnd);
-      panel.removeEventListener('animationcancel', onPanelMotionEnd);
-      window.removeEventListener('resize', syncHandle);
-      window.visualViewport?.removeEventListener('resize', syncHandle);
+      listeners.abort();
       observer?.disconnect();
     };
   }, [clearSettleTimer, enabled, overlayRef, panelRef, startFull, syncHandle]);
 
-  const settle = useCallback(
-    (
-      snap: SheetSnap,
-      metrics: { defaultHeight: number; fullHeight: number },
-    ) => {
-      const overlay = overlayRef.current;
-      const panel = panelRef.current;
-      if (!overlay || !panel) return;
-      clearSettleTimer();
-      const duration = motionTokenMs(
-        getComputedStyle(document.documentElement),
-        '--motion-base',
-        200,
-      );
-      const easing = 'var(--ease-emphasized)';
-      panel.style.transition = `height ${duration}ms ${easing}, transform ${duration}ms ${easing}`;
-      const after = (finish: () => void) => {
-        settleTimerRef.current = window.setTimeout(() => {
-          settleTimerRef.current = null;
-          finish();
-          syncHandle();
-        }, duration);
-      };
-
-      if (snap === 'dismiss') {
-        const height = panel.getBoundingClientRect().height;
-        panel.style.transform = `translateY(${Math.ceil(height + HANDLE_REACH_ABOVE)}px)`;
-        after(() => {
-          onDismissRef.current();
-          // The consumer unmounts the surface (or flips `open`) on its next
-          // render. If it is still showing two frames later it refused to
-          // close — an unsaved-changes guard, say — so give the sheet back.
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              const current = panelRef.current;
-              if (!current?.isConnected) return;
-              overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
-              clearInlineGeometry(current);
-              syncHandle();
-            }),
-          );
-        });
-        return;
-      }
-
-      panel.style.transform = 'translateY(0)';
-      if (snap === 'full') {
-        publishFullHeight(overlay, metrics.fullHeight);
-        panel.style.height = `${metrics.fullHeight}px`;
-        after(() => {
-          overlay.setAttribute(EXPANDED_ATTRIBUTE, '');
-          clearInlineGeometry(panel);
-        });
-        return;
-      }
-      panel.style.height = `${metrics.defaultHeight}px`;
-      after(() => {
-        clearInlineGeometry(panel);
-      });
-    },
-    [clearSettleTimer, overlayRef, panelRef, syncHandle],
-  );
-
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return;
-      const overlay = overlayRef.current;
-      const panel = panelRef.current;
-      const handle = event.currentTarget;
-      if (!overlay || !panel) return;
-      // The browser plays no part in this gesture: no focus move, no scroll,
-      // no text selection, and (with `touch-action: none` on the handle) no
-      // native pan claiming the touch before the threshold.
-      event.preventDefault();
-      cleanupRef.current?.();
-      clearSettleTimer();
-
-      const wasExpanded = overlay.hasAttribute(EXPANDED_ATTRIBUTE);
-      const panelRect = panel.getBoundingClientRect();
-      const startHeight = panelRect.height;
-      // Read the current CSS default again after rotation or a keyboard resize.
-      if (wasExpanded) overlay.removeAttribute(EXPANDED_ATTRIBUTE);
-      const defaultHeight = wasExpanded
-        ? panel.getBoundingClientRect().height
-        : startHeight;
-      // Snapshotted per gesture, like the dock's drag (archive#1052): the
-      // Android URL bar collapsing mid-drag must not move the ceiling.
-      const fullHeight = Math.max(
-        defaultHeight,
-        measureFullHeight(overlay, panelRect, handleRef.current),
-      );
-      const metrics = { defaultHeight, fullHeight };
-      const canExpand = sheetCanExpand(defaultHeight, fullHeight);
-
-      // From here the inline style owns the geometry: freeze the current
-      // height before painting and lift the consumer’s height cap.
-      panel.style.transition = 'none';
-      panel.style.height = `${startHeight}px`;
-      panel.style.maxHeight = 'none';
-
-      const pointerId = event.pointerId;
-      const startY = event.clientY;
-      let lastY = startY;
-      let lastTime = event.timeStamp;
-      let velocityY = 0;
-      let moved = false;
-      let frame: number | null = null;
-      let pendingY = startY;
-      handle.setPointerCapture?.(pointerId);
-
-      const apply = () => {
-        frame = null;
-        const deltaY = pendingY - startY;
-        const ceiling = canExpand ? fullHeight : defaultHeight;
-        const height = sheetDragHeight(startHeight, deltaY, ceiling);
-        if (height >= defaultHeight) {
-          panel.style.height = `${height}px`;
-          panel.style.transform = 'translateY(0)';
-        } else {
-          panel.style.height = `${defaultHeight}px`;
-          panel.style.transform = `translateY(${defaultHeight - height}px)`;
-        }
+  function settle(
+    snap: SheetSnap,
+    metrics: { defaultHeight: number; fullHeight: number },
+  ) {
+    const overlay = overlayRef.current;
+    const panel = panelRef.current;
+    if (!overlay || !panel) return;
+    clearSettleTimer();
+    const duration = motionTokenMs(
+      getComputedStyle(document.documentElement),
+      '--motion-base',
+      200,
+    );
+    const easing = 'var(--ease-emphasized)';
+    panel.style.transition = `height ${duration}ms ${easing}, transform ${duration}ms ${easing}`;
+    const after = (finish: () => void) => {
+      settleTimerRef.current = window.setTimeout(() => {
+        settleTimerRef.current = null;
+        finish();
         syncHandle();
-      };
+      }, duration);
+    };
 
-      const onMove = (move: PointerEvent) => {
-        if (move.pointerId !== pointerId) return;
-        if (!moved && Math.abs(move.clientY - startY) < TAP_MOVE_THRESHOLD)
-          return;
-        moved = true;
-        if (move.cancelable) move.preventDefault();
-        const elapsed = Math.max(1, move.timeStamp - lastTime);
-        velocityY = (move.clientY - lastY) / elapsed;
-        lastY = move.clientY;
-        lastTime = move.timeStamp;
-        pendingY = move.clientY;
-        if (frame === null) frame = requestAnimationFrame(apply);
-      };
-
-      const detach = () => {
-        if (frame !== null) cancelAnimationFrame(frame);
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onCancel);
-        handle.removeEventListener('lostpointercapture', onCancel);
-        if (handle.hasPointerCapture?.(pointerId))
-          handle.releasePointerCapture?.(pointerId);
-        cleanupRef.current = null;
-      };
-
-      const onUp = (up: PointerEvent) => {
-        if (up.pointerId !== pointerId) return;
-        detach();
-        const start = wasExpanded ? 'full' : 'default';
-        if (!moved) {
-          // A tap toggles between the two resting heights.
-          settle(start === 'full' || !canExpand ? 'default' : 'full', metrics);
-          return;
-        }
-        // A finger held still before lifting is not a fling.
-        const releaseVelocity = up.timeStamp - lastTime > 100 ? 0 : velocityY;
-        settle(
-          resolveSheetSnap({
-            start,
-            startHeight,
-            defaultHeight,
-            fullHeight,
-            deltaY: up.clientY - startY,
-            velocityY: releaseVelocity,
+    if (snap === 'dismiss') {
+      const height = panel.getBoundingClientRect().height;
+      panel.style.transform = `translateY(${Math.ceil(height + HANDLE_REACH_ABOVE)}px)`;
+      after(() => {
+        onDismissRef.current();
+        // The consumer unmounts the surface (or flips `open`) on its next
+        // render. If it is still showing two frames later it refused to
+        // close — an unsaved-changes guard, say — so give the sheet back.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            const current = panelRef.current;
+            if (!current?.isConnected) return;
+            overlayRef.current?.removeAttribute(EXPANDED_ATTRIBUTE);
+            clearInlineGeometry(current);
+            syncHandle();
           }),
-          metrics,
         );
-      };
+      });
+      return;
+    }
 
-      // An interrupted gesture returns to where it began.
-      const onCancel = () => {
-        detach();
-        settle(wasExpanded ? 'full' : 'default', metrics);
-      };
+    panel.style.transform = 'translateY(0)';
+    const full = snap === 'full';
+    if (full) publishFullHeight(overlay, metrics.fullHeight);
+    panel.style.height = `${full ? metrics.fullHeight : metrics.defaultHeight}px`;
+    after(() => {
+      if (full) overlay.setAttribute(EXPANDED_ATTRIBUTE, '');
+      clearInlineGeometry(panel);
+    });
+  }
 
-      cleanupRef.current = onCancel;
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onCancel);
-      handle.addEventListener('lostpointercapture', onCancel, { once: true });
-    },
-    [clearSettleTimer, overlayRef, panelRef, settle, syncHandle],
-  );
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    const overlay = overlayRef.current;
+    const panel = panelRef.current;
+    const handle = event.currentTarget;
+    if (!overlay || !panel) return;
+    // The browser plays no part in this gesture: no focus move, no scroll,
+    // no text selection, and (with `touch-action: none` on the handle) no
+    // native pan claiming the touch before the threshold.
+    event.preventDefault();
+    cleanupRef.current?.();
+    clearSettleTimer();
+
+    const wasExpanded = overlay.hasAttribute(EXPANDED_ATTRIBUTE);
+    const start = wasExpanded ? 'full' : 'default';
+    const panelRect = panel.getBoundingClientRect();
+    const startHeight = panelRect.height;
+    // Read the current CSS default again after rotation or a keyboard resize.
+    if (wasExpanded) overlay.removeAttribute(EXPANDED_ATTRIBUTE);
+    const defaultHeight = wasExpanded
+      ? panel.getBoundingClientRect().height
+      : startHeight;
+    // Snapshotted per gesture, like the dock's drag (archive#1052): the
+    // Android URL bar collapsing mid-drag must not move the ceiling.
+    const fullHeight = Math.max(
+      defaultHeight,
+      measureFullHeight(overlay, panelRect, handleRef.current),
+    );
+    const metrics = { defaultHeight, fullHeight };
+    const canExpand = sheetCanExpand(defaultHeight, fullHeight);
+
+    // From here the inline style owns the geometry: freeze the current
+    // height before painting and lift the consumer’s height cap.
+    panel.style.transition = 'none';
+    panel.style.height = `${startHeight}px`;
+    panel.style.maxHeight = 'none';
+
+    const pointerId = event.pointerId;
+    const startY = event.clientY;
+    let lastY = startY;
+    let lastTime = event.timeStamp;
+    let velocityY = 0;
+    let moved = false;
+    let frame: number | null = null;
+    handle.setPointerCapture?.(pointerId);
+
+    const apply = () => {
+      frame = null;
+      const deltaY = lastY - startY;
+      const ceiling = canExpand ? fullHeight : defaultHeight;
+      const height = sheetDragHeight(startHeight, deltaY, ceiling);
+      panel.style.height = `${Math.max(defaultHeight, height)}px`;
+      panel.style.transform = `translateY(${Math.max(0, defaultHeight - height)}px)`;
+      syncHandle();
+    };
+
+    const onMove = (move: PointerEvent) => {
+      if (move.pointerId !== pointerId) return;
+      if (!moved && Math.abs(move.clientY - startY) < TAP_MOVE_THRESHOLD)
+        return;
+      moved = true;
+      if (move.cancelable) move.preventDefault();
+      const elapsed = Math.max(1, move.timeStamp - lastTime);
+      velocityY = (move.clientY - lastY) / elapsed;
+      lastY = move.clientY;
+      lastTime = move.timeStamp;
+      if (frame === null) frame = requestAnimationFrame(apply);
+    };
+
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const detach = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      listeners.abort();
+      if (handle.hasPointerCapture?.(pointerId))
+        handle.releasePointerCapture?.(pointerId);
+      cleanupRef.current = null;
+    };
+
+    const onUp = (up: PointerEvent) => {
+      if (up.pointerId !== pointerId) return;
+      detach();
+      if (!moved) {
+        // A tap toggles between the two resting heights.
+        settle(start === 'full' || !canExpand ? 'default' : 'full', metrics);
+        return;
+      }
+      // A finger held still before lifting is not a fling.
+      const releaseVelocity = up.timeStamp - lastTime > 100 ? 0 : velocityY;
+      settle(
+        resolveSheetSnap({
+          start,
+          startHeight,
+          defaultHeight,
+          fullHeight,
+          deltaY: up.clientY - startY,
+          velocityY: releaseVelocity,
+        }),
+        metrics,
+      );
+    };
+
+    // An interrupted gesture returns to where it began.
+    const onCancel = (event?: PointerEvent) => {
+      if (event && event.pointerId !== pointerId) return;
+      detach();
+      settle(start, metrics);
+    };
+
+    cleanupRef.current = onCancel;
+    window.addEventListener('pointermove', onMove, { signal });
+    window.addEventListener('pointerup', onUp, { signal });
+    window.addEventListener('pointercancel', onCancel, { signal });
+    handle.addEventListener('lostpointercapture', onCancel, { signal });
+  }
 
   return {
-    showHandle: enabled && docked,
+    showHandle: enabled && !!handleStyle,
     handleProps: {
       ref: handleRef,
       className: 'responsive-sheet-handle',

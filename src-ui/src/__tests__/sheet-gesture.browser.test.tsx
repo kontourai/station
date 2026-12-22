@@ -202,6 +202,50 @@ describe('sheet gesture preview', () => {
     expect(errors).toEqual([]);
   });
 
+  test('only cancelling the active pointer restores the resting sheet', async () => {
+    await mount();
+    const { handle, panel } = await geometry();
+    const x = handle!.left + handle!.width / 2;
+    const y = handle!.top + handle!.height - 8;
+    const grip = page.locator('[data-sheet-handle]');
+    await grip.evaluate((element) => {
+      element.addEventListener(
+        'pointerdown',
+        (event) => {
+          element.setAttribute(
+            'data-active-pointer',
+            String((event as PointerEvent).pointerId),
+          );
+        },
+        { once: true },
+      );
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    try {
+      const active = Number(await grip.getAttribute('data-active-pointer'));
+      expect(active).toBeGreaterThan(0);
+      const cancel = (pointerId: number) =>
+        grip.dispatchEvent('pointercancel', {
+          pointerId,
+          bubbles: true,
+        });
+      await cancel(active + 1);
+      await page.mouse.move(x, y - 100);
+      await expect
+        .poll(async () => (await geometry()).panel?.height)
+        .toBeGreaterThan(panel!.height);
+      await cancel(active);
+      await expect
+        .poll(async () => (await geometry()).panel?.height)
+        .toBeCloseTo(panel!.height, 0);
+    } finally {
+      await page.mouse.up();
+    }
+    expect((await geometry()).closes).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   test('drag up expands to Full past the consumer’s max-height, drag down restores Default', async () => {
     await mount();
     const bottom = await restingBottom();
