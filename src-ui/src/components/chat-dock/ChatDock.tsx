@@ -5743,7 +5743,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           : switchBlockedReason,
       }
     : undefined;
-  const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
+  // A file opens in a contributed layout that owns Chat. The built-in Coding
+  // layout's address leads to Chats, which would drop the file.
+  const fileLayoutSlug = sessionCodingLayout?.plugin
+    ? sessionCodingLayout.slug
+    : null;
   const conversationProjectDirectory = conversationProjectSlug
     ? (projects.find((project) => project.slug === conversationProjectSlug)
         ?.workingDirectory ?? null)
@@ -5777,9 +5781,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       conversationId,
       openerLabel,
       openPathInMain:
-        conversationProjectSlug && codingLayoutSlug
+        conversationProjectSlug && fileLayoutSlug
           ? (path: string, lineRange?: { start: number; end: number }) =>
-              setLayout(conversationProjectSlug, codingLayoutSlug, {
+              setLayout(conversationProjectSlug, fileLayoutSlug, {
                 openFilePreviewIntent: {
                   projectSlug: conversationProjectSlug,
                   path,
@@ -5789,7 +5793,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
           : null,
     }),
     [
-      codingLayoutSlug,
+      fileLayoutSlug,
       conversationId,
       openerLabel,
       conversationProjectDirectory,
@@ -7500,22 +7504,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               isMobile: false,
                               session: activeSession,
                               gitStatus,
-                              canOpenFiles: !!sessionCodingLayout,
+                              link: markdownLinkContext,
+                              readsSessionDirectory: chatWorkspace,
                               onClose: () => setActiveWorkPanel(null),
-                              onOpenFile: (file) => {
-                                if (sessionCodingLayout) {
-                                  setLayout(
-                                    activeSession.projectSlug!,
-                                    sessionCodingLayout.slug,
-                                    {
-                                      openFilePreviewIntent: {
-                                        projectSlug: activeSession.projectSlug!,
-                                        path: file,
-                                      },
-                                    },
-                                  );
-                                }
-                              },
                               onOpenProjectContext: () =>
                                 setProject(activeSession.projectSlug!),
                             }}
@@ -8191,27 +8182,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     isMobile,
                     session: activeSession,
                     gitStatus,
-                    canOpenFiles: !!sessionCodingLayout,
+                    link: markdownLinkContext,
+                    readsSessionDirectory: chatWorkspace,
                     returnFocusTarget: mobileChatActionsTrigger(
                       activeWorkPanelTriggerRef.current ??
                         composerMenuTriggerRef.current,
                     ),
                     onClose: () => setActiveWorkPanel(null),
-                    onOpenFile: (file) => {
-                      setActiveWorkPanel(null);
-                      if (sessionCodingLayout) {
-                        setLayout(
-                          activeSession.projectSlug!,
-                          sessionCodingLayout.slug,
-                          {
-                            openFilePreviewIntent: {
-                              projectSlug: activeSession.projectSlug!,
-                              path: file,
-                            },
-                          },
-                        );
-                      }
-                    },
                     onOpenProjectContext: () => {
                       setActiveWorkPanel(null);
                       setProject(activeSession.projectSlug!);

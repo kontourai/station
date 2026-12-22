@@ -53,7 +53,6 @@ function admin(request = vi.fn(async () => respond(201))) {
   return {
     request,
     review: null,
-    cancelReview: vi.fn(),
     refresh: vi.fn(),
   };
 }

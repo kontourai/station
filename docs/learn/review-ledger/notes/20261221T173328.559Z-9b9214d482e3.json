@@ -1,0 +1,13 @@
+{
+  "revision": "28f0c64b4fe6739d5f5787fb5754d23bef587d1e",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Compared the disabled Factory deep links against the current Project settings unavailable view. The captures check that exact notice, the absent controls and the inspection read count. Screen selection, capture mechanics, motion, shared utilities and usage sharing screens remain unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the disabled Factory deep links against the current Project settings unavailable view. The captures check that exact notice, the absent controls and the inspection read count. Screen selection, capture mechanics, motion, shared utilities and usage sharing screens remain unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Compared the disabled Factory deep links against the current Project settings unavailable view. The captures check that exact notice, the absent controls and the inspection read count. Screen selection, capture mechanics, motion, shared utilities and usage sharing screens remain unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the disabled Factory deep links against the current Project settings unavailable view. The captures check that exact notice, the absent controls and the inspection read count. Screen selection, capture mechanics, motion, shared utilities and usage sharing screens remain unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

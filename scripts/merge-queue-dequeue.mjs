@@ -24,6 +24,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { REVIEWED_RUNNER_PAIRS } from './lib/ci-runners.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { github, listGithub } from './qualification-evidence.mjs';
 
@@ -564,7 +565,8 @@ const RETRY_DECLINES = {
     'The exact removed merge candidate could not be identified.',
   'starvation-unproven':
     'GitHub did not confirm an unassigned iOS build with zero steps.',
-  'runner-label': 'The cancelled job did not target macos-26.',
+  'runner-label':
+    'The cancelled job did not target the reviewed macOS 26 runner.',
   'other-check-failed': 'Another check recorded a failure.',
   'pr-unavailable': 'The current pull request could not be verified.',
   'pr-closed': 'The pull request is no longer open.',
@@ -955,7 +957,10 @@ async function requeueIosFailure({
   const head = event.pull_request.head.sha;
   const repository = env.GITHUB_REPOSITORY;
   requireRetry(
-    ios.job.labels?.length === 1 && ios.job.labels[0] === 'macos-26',
+    ios.job.labels?.length === 1 &&
+      ['macos-26', REVIEWED_RUNNER_PAIRS['macos-26']].includes(
+        ios.job.labels[0],
+      ),
     'runner-label',
   );
   requireRetry(

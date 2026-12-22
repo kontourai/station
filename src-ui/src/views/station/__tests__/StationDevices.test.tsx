@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   devices: [] as unknown[],
   devicesError: null as Error | null,
   retryDevices: vi.fn(),
+  removed: vi.fn(),
+  current: true,
   people: [] as unknown[],
   peopleReadable: true,
   thisDeviceId: undefined as string | undefined,
@@ -67,7 +69,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'https://studio.example.test:3141',
     authorityKey: state.authorityKey,
-    isCurrent: () => true,
+    isCurrent: () => state.current,
   }),
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
@@ -108,6 +110,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { StationHttpError } from '@kontourai/station-sdk';
+import { BrowserSessionRemoved } from '../../../contexts/BrowserSessionContext';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
 
@@ -149,7 +152,9 @@ function renderDevices() {
   const client = new QueryClient();
   const page = () => (
     <QueryClientProvider client={client}>
-      <StationDevices />
+      <BrowserSessionRemoved.Provider value={state.removed}>
+        <StationDevices />
+      </BrowserSessionRemoved.Provider>
     </QueryClientProvider>
   );
   const { rerender, unmount } = render(page());
@@ -189,9 +194,11 @@ function startRename(name: string, to: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.fetch.mockReset();
   state.devicesError = null;
   state.isMobile = false;
   state.authorityKey = 'a';
+  state.current = true;
   state.hostLocal = true;
   state.preview = false;
   state.managedLimit = undefined;
@@ -543,6 +550,57 @@ describe('Devices with access', () => {
       );
     });
 
+    it.each(['pending', 'approved', 'denied'])(
+      'Escape during a status read checks the next result (%s) without resubmitting',
+      async (status) => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        let finishRead!: (response: Response) => void;
+        const reading = new Promise<Response>((resolve) => {
+          finishRead = resolve;
+        });
+        state.fetch
+          .mockResolvedValueOnce(stepUp('tx-close'))
+          .mockReturnValueOnce(reading)
+          .mockResolvedValueOnce(ok({ status }));
+        renderDevices();
+        startRename('Windows · Chrome', 'Work laptop');
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Confirm it’s you',
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1_600);
+        });
+        expect(state.fetch).toHaveBeenCalledTimes(2);
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        await act(async () => {
+          finishRead(ok({ status: 'pending' }));
+          await vi.advanceTimersByTimeAsync(1_600);
+        });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        if (status !== 'approved') {
+          expect(screen.getByRole('alert').textContent).toContain(
+            status === 'denied'
+              ? 'Cancelled. Nothing was applied.'
+              : 'Confirmation was still pending',
+          );
+          expect(screen.getByRole('textbox')).toHaveProperty(
+            'value',
+            'Work laptop',
+          );
+        } else {
+          expect(screen.queryByRole('alert')).toBeNull();
+          expect(screen.queryByRole('textbox')).toBeNull();
+        }
+        expect(
+          state.fetch.mock.calls.map(([url]) => new URL(url).pathname),
+        ).toEqual([
+          '/api/pairing/devices/d1/name',
+          '/api/pairing/device-access-transactions/tx-close',
+          '/api/pairing/device-access-transactions/tx-close',
+        ]);
+      },
+    );
+
     it('says "Cancelled. Nothing was applied." next to the device, not at the bottom of the page', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       state.fetch
@@ -604,6 +662,10 @@ describe('Devices with access', () => {
       fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
       fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
+      const trigger = await screen.findByRole('button', {
+        name: 'Change access for Windows · Chrome',
+      });
+      expect(document.activeElement).toBe(trigger);
       const [url, init] = state.fetch.mock.calls[0]!;
       expect(url).toBe(
         'https://studio.example.test:3141/api/pairing/devices/d1/scope',
@@ -612,6 +674,73 @@ describe('Devices with access', () => {
         scope: [...PAIRING_SCOPE_PRESETS['read-only']],
         expectedScope: STANDARD,
       });
+    });
+
+    it('refreshes a conflicting grant before reopening without replacing the draft', async () => {
+      state.fetch.mockResolvedValueOnce(
+        refused(409, { error: 'scope_changed' }),
+      );
+      state.retryDevices.mockImplementationOnce(() => {
+        state.devices = [
+          device({ scope: PAIRING_SCOPE_PRESETS.delegation.join(' ') }),
+        ];
+      });
+      renderDevices();
+      const change = { name: 'Change access for Windows · Chrome' };
+      fireEvent.click(screen.getByRole('button', change));
+      fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'changed somewhere else',
+      );
+      expect(screen.getByRole('radio', { name: /^Read-only/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Cancel access change' }),
+      );
+      fireEvent.click(screen.getByRole('button', change));
+      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      expect(
+        screen.getByRole('button', { name: 'Save access' }),
+      ).toHaveProperty('disabled', true);
+      expect(state.fetch).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the next device draft focused when the first save completes', async () => {
+      let finishSave!: (response: Response) => void;
+      const pending = new Promise<Response>((resolve) => {
+        finishSave = resolve;
+      });
+      state.fetch.mockReturnValueOnce(pending);
+      renderDevices();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Windows · Chrome',
+        }),
+      );
+      fireEvent.click(screen.getByRole('radio', { name: /^Read-only/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      expect(state.fetch).toHaveBeenCalledOnce();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Change access for Phone · Safari',
+        }),
+      );
+      const draft = screen.getByRole('radio', { name: /^Delegation/ });
+      draft.focus();
+      fireEvent.click(draft);
+      await act(async () => finishSave(ok()));
+      expect(screen.getByRole('radio', { name: /^Delegation/ })).toHaveProperty(
+        'checked',
+        true,
+      );
+      expect(document.activeElement).toBe(draft);
+      expect(state.fetch).toHaveBeenCalledOnce();
     });
 
     it('labels incoming task access and confirms revocation on the receiver', async () => {
@@ -744,6 +873,8 @@ describe('Devices with access', () => {
         'https://studio.example.test:3141/api/pairing/devices/d1',
       );
       expect(init).toMatchObject({ method: 'DELETE' });
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(state.removed).not.toHaveBeenCalled();
     });
 
     it('docks the Remove confirmation as the shared bottom sheet on a phone, as “Confirm it’s you” is', async () => {
@@ -762,27 +893,47 @@ describe('Devices with access', () => {
       expect(confirm.closest('.responsive-sheet')).not.toBeNull();
     });
 
-    it('warns that removing this browser signs it out', async () => {
-      state.thisDeviceId = 'd1';
-      renderDevices();
-      await waitFor(() =>
-        expect(screen.getAllByText('This device')).toHaveLength(1),
-      );
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
-      );
-      const confirm = await screen.findByRole('alertdialog');
-      expect(
-        within(confirm).getByText(
-          'This browser loses access to Studio Mac immediately. To use it here again you will need a new sign-in link or code.',
-        ),
-      ).toBeTruthy();
-    });
+    it.each(['success', 'refused', 'unavailable', 'switched'])(
+      'signs this browser out only on confirmed removal of the current session (%s)',
+      async (outcome) => {
+        state.fetch.mockImplementationOnce(async () => {
+          if (outcome === 'switched') state.current = false;
+          if (outcome === 'refused') return refused(403);
+          if (outcome === 'unavailable') throw new TypeError('Failed to fetch');
+          return ok();
+        });
+        state.thisDeviceId = 'd1';
+        renderDevices();
+        await waitFor(() =>
+          expect(screen.getAllByText('This device')).toHaveLength(1),
+        );
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Change access for Windows · Chrome',
+          }),
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
+        );
+        const confirm = await screen.findByRole('alertdialog');
+        expect(
+          within(confirm).getByText(
+            'This browser loses access to Studio Mac immediately. To use it here again you will need a new sign-in link or code.',
+          ),
+        ).toBeTruthy();
+        expect(state.removed).not.toHaveBeenCalled();
+        fireEvent.click(
+          within(confirm).getByRole('button', { name: 'Remove' }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+        expect(state.fetch).toHaveBeenCalledTimes(1);
+        expect(state.removed).toHaveBeenCalledTimes(
+          outcome === 'success' ? 1 : 0,
+        );
+      },
+    );
 
     it('says who may change it, in the Station’s own words, when the caller is refused', async () => {
       state.fetch.mockResolvedValueOnce(refused(403));
@@ -864,7 +1015,15 @@ describe('Devices with access', () => {
       // Nothing changed, so there is nothing to send.
       expect((save as HTMLButtonElement).disabled).toBe(true);
 
-      fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
+      fireEvent.click(
+        screen.getByRole('radio', { name: /^Read-only.*without replying/ }),
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Save access',
+          description: 'Saving keeps Manage access.',
+        }),
+      ).toBe(save);
       expect((save as HTMLButtonElement).disabled).toBe(false);
       // Choosing it back is no change either.
       fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
@@ -892,7 +1051,12 @@ describe('Devices with access', () => {
         screen.getByRole('button', { name: 'Change access for Admin phone' }),
       );
       fireEvent.click(screen.getByRole('radio', { name: /Delegation/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Save access',
+          description: 'Saving keeps Manage device access and Home control.',
+        }),
+      );
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
       const { scope } = JSON.parse(state.fetch.mock.calls[0]![1].body) as {
         scope: string[];
@@ -1066,7 +1230,15 @@ describe('Devices with access', () => {
         fireEvent.click(
           screen.getByRole('radio', { name: /Participate in shared Projects/ }),
         );
-        expect(screen.getByText(/removes the other permissions/i)).toBeTruthy();
+        expect(
+          screen.getByRole('button', {
+            name: 'Save access',
+            description:
+              scope === STANDARD
+                ? 'Saving removes Terminal.'
+                : 'Saving removes Home control.',
+          }),
+        ).toBe(save);
         expect(save).toHaveProperty('disabled', false);
         fireEvent.click(save);
         await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));

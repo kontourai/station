@@ -16,6 +16,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { isMcpUiRenderRevoked } from '../../../services/plugins/mcp-ui-permissions.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -89,7 +90,7 @@ describe('runtime routes: MCP-UI render permission wiring', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: isOperator,

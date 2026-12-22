@@ -50,6 +50,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 // Removed in an after-hook even when an assertion fails (#2421).
 const makeTempDir = trackTempDirs();
@@ -180,7 +181,7 @@ function runtimeContext(
           },
         },
       ),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       environmentSecurityService: {
         devicePairing: { environmentId: () => 'test-environment' },
       },

@@ -1,0 +1,31 @@
+{
+  "revision": "bff458cdb5a6d780d4935f46cc761343fabfed1f",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Traced a rejected pairing link received as the manager opens. Restoring held exchanges now leaves the newer remedy visible. The fallback for unavailable history still appears when the dialog has no current rejection. The gate, mounted authority and session recovery suites passed 116 cases at ff4590d053. The request and recovery steps remain accurate.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the pairing link remedy against the manager, including missing local history. Checked the existing Change access instructions against the editor and validation route. The three base choices preserve extra grants and participation replaces them. Save now names the extra permissions kept or the grants removed. The documented behavior remains accurate.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the native pairing link error callback and the deferred Station manager. The gate prioritizes a current rejection when history is unavailable. It changes neither the native link scheme nor the credential store. Native evidence remains historical.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the manager entry, native footer and rejected-link path with delayed history restoration. The same native verification steps still apply. The mounted tests use a bridge fixture and provide no new simulator or keychain evidence.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed startup after the manager extraction and history warning fix. The existing consent and telemetry paths do not consume the new error selection or the dialog load state. No transmission or preference contract changed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Traced the browser grant from Devices through scopeAfterEdit, the conditional scope POST and device validation. The editor labels retained access management separately from its base choice. Credential checks, token preservation, group limits and operator authority remain as documented.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked account-bound browser choices and the role limit against the local grant. Participate in shared Projects still sends read and operate only. Save now identifies any grants that choice drops. The current guidance about participation, Project roles and guest terminal restrictions remains accurate.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked Change access through device-admin and operator step-up. Save describes the pending change before the request. Confirmation still belongs to the consent page and the removal flow is unchanged. No new biometric evidence.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Reviewed the read-only browser and participation edit against the Project role table. The additional description on Save leaves the browser grant, role checks and reply admission unchanged. The dated pilot results still describe their original run.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the onboarding instructions for creating invitations and requesting access. The additional permissions shown while editing an existing device do not change the invitation options or defaults.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"README.md","note":"Checked the initial browser access claim against the later scope editor. The editor still changes an existing grant only when Save is activated. A new guest browser still starts with read access.","inputs":["README.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced the existing device scope request from the editor. It sends the same token list and expected scope through authenticatedFetch. The new description uses contract labels and changes no integration endpoint or authentication format.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Reviewed the action control and contract imports in the access editor. It uses the existing SDK button and shared permission labels, with no new component library or integration dependency. The historical package assessment remains unchanged.","inputs":["docs/strategy/kontour-integration-surface.md"]}
+  ]
+}

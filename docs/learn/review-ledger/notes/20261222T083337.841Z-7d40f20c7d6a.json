@@ -1,0 +1,7 @@
+{
+  "revision": "8c45a5bcc7ea32e3d8b1b285d6a1a33581c17c54",
+
+  "notes": [
+    {"path":"examples/fieldwork-review/README.md","note":"Close review now sends one request; leaving an open review still closes it. The README's close, idle close and disposal statements still match the plugin.","inputs":["examples/fieldwork-review/README.md","examples/fieldwork-review/src/hooks.ts","examples/fieldwork-review/src/index.tsx"]}
+  ]
+}

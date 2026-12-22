@@ -3,7 +3,7 @@ import {
   authenticatedFetch,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
 
 /**
@@ -17,6 +17,7 @@ export class DeviceAdminError extends Error {}
 export interface StepUpReview {
   /** The Station's own confirmation page; the person opens it to confirm. */
   reviewUrl: string;
+  close: () => void;
 }
 
 const POLL_MS = 1_500;
@@ -29,8 +30,10 @@ function stepUpOutcomeMessage(status: string): string {
       return 'This changed since you asked. Nothing was applied; try again.';
     case 'session_ended':
       return 'Your operator session ended; sign in again. Nothing was applied.';
-    default:
+    case 'expired':
       return 'The confirmation expired. Nothing was applied.';
+    default:
+      return 'Check the confirmation page before trying again.';
   }
 }
 
@@ -49,7 +52,6 @@ export function useDeviceAdmin(
   const { apiBase } = scope;
   const queryClient = useQueryClient();
   const [review, setReview] = useState<StepUpReview | null>(null);
-  const cancelled = useRef(false);
 
   const request = useCallback(
     async (path: string, init: RequestInit = {}): Promise<Response> => {
@@ -61,7 +63,6 @@ export function useDeviceAdmin(
           );
       };
       assertCurrent();
-      cancelled.current = false;
       const response = await authenticatedFetch(`${apiBase}${path}`, {
         ...init,
         requestScope,
@@ -89,13 +90,22 @@ export function useDeviceAdmin(
         throw new DeviceAdminError(
           'The Station sent an invalid confirmation address.',
         );
-      setReview({ reviewUrl: reviewHref });
+      // Only the consent page can cancel. Check for a decision even if the
+      // person closes this dialog between approval and the next poll.
+      let closed = false;
+      const confirmation = {
+        reviewUrl: reviewHref,
+        close() {
+          closed = true;
+          setReview(null);
+        },
+      };
+      setReview(confirmation);
       try {
         for (;;) {
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-          if (cancelled.current)
-            throw new DeviceAdminError('Cancelled. Nothing was applied.');
           assertCurrent();
+          const finalCheck = closed;
           const poll = await authenticatedFetch(
             `${apiBase}/api/pairing/device-access-transactions/${encodeURIComponent(id)}`,
             {
@@ -119,9 +129,13 @@ export function useDeviceAdmin(
             throw new DeviceAdminError(
               stepUpOutcomeMessage(transaction.status ?? ''),
             );
+          if (finalCheck)
+            throw new DeviceAdminError(
+              'Confirmation was still pending when you closed the dialog. Check the passkey page before trying again.',
+            );
         }
       } finally {
-        setReview(null);
+        setReview((current) => (current === confirmation ? null : current));
       }
     },
     [apiBase, scope],
@@ -131,9 +145,5 @@ export function useDeviceAdmin(
     () => queryClient.invalidateQueries({ queryKey: ['paired-devices'] }),
     [queryClient],
   );
-  const cancelReview = useCallback(() => {
-    cancelled.current = true;
-  }, []);
-
-  return { request, review, cancelReview, refresh };
+  return { request, review, refresh };
 }

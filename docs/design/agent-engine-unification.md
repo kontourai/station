@@ -562,7 +562,9 @@ here because leaving it implicit is what produced archive#3662:
   OpenCode because Claude Code's credentials had been repaired. The write is
   existence-gated — it runs only while the key is absent, and writing removes
   its own condition — so it converges after one pass and cannot become the
-  reload-writes-its-own-inputs loop archive#3063/#1588 exist to prevent. A home
+  reload-writes-its-own-inputs loop archive#3063/#1588 exist to prevent. Startup
+  and every reload finish it before they start checking for changed settings, so
+  the write cannot make that reload refuse itself. A home
   the process cannot write keeps the previous behavior: the adoption stays
   implicit for that boot.
 - **It is resolved per boot, not persisted onto the Agent.**

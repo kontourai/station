@@ -13,14 +13,14 @@ jobs:
   fleet-plan:
     name: Plan portable staging
     if: ${{ github.ref == 'refs/heads/main' && inputs.source_sha == github.sha }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 30
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
       cohort_id: ${{ steps.plan.outputs.cohort_id }}
       plan_digest: ${{ steps.plan.outputs.plan_digest }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ inputs.source_sha }}", fetch-depth: 0, persist-credentials: false }
       - name: Setup pinned pnpm
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -52,11 +52,11 @@ jobs:
     name: Package portable server
     needs: fleet-plan
     if: ${{ needs.fleet-plan.result == 'success' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions: { contents: read, attestations: write, id-token: write }
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ needs.fleet-plan.outputs.source_sha }}", fetch-depth: 0, persist-credentials: false }
       - name: Setup pinned pnpm
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -90,11 +90,11 @@ jobs:
     name: Admit portable bytes
     needs: [fleet-plan, portable]
     if: ${{ always() && !cancelled() && needs.fleet-plan.result == 'success' && needs.portable.result == 'success' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     permissions: { contents: read, attestations: write, id-token: write }
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: "${{ needs.fleet-plan.outputs.source_sha }}", persist-credentials: false }
       # `staged-fleet-inventory.mjs` validates the stage receipt with ajv, so
       # this job needs the pinned Node and the locked dependencies like its

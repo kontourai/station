@@ -1,0 +1,7 @@
+{
+  "revision": "4bdea69b66cf070609b54d565318ca0d3be64396",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the header selector against the Project and pane rules in index.css. The shared phone controls keep the same owner at either stylesheet order. No dialog, breakpoint or navigation contract changed.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

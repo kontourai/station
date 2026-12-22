@@ -602,7 +602,7 @@ file, then uses the checker read from the exact base commit—not the candidate
 checkout—to bounded-read, strict-parse, and atomically canonicalize it before
 semantic enforcement. Its 30-minute job limit is deliberate headroom over a
 10m55 successful security-extended analysis, not an unbounded retry window. It
-runs on a disposable GitHub-hosted runner and deliberately uses
+runs on a disposable hosted runner and deliberately uses
 `upload: never`: this repository does **not** claim that GitHub ingests or
 displays the result. The analysis runs once per landing, on the merge-group
 candidate; on pull-request events its required context reports skipped while
@@ -646,8 +646,8 @@ repository security-alert state from this workflow.
 ## Hosted dependency review
 
 For pull requests and merge groups, the same base-controlled workflow also calls GitHub's
-`actions/dependency-review-action` directly on a disposable `ubuntu-22.04`
-runner. It has read-only contents permission, checks high and critical
+`actions/dependency-review-action` directly on a disposable hosted
+Linux runner. It has read-only contents permission, checks high and critical
 dependency changes (`fail-on-severity: high`), disables license checks and
 warn-only behavior, and never checks out or executes candidate code. It does
 not use secrets, caches, artifacts, persistent runners, or PR comments.

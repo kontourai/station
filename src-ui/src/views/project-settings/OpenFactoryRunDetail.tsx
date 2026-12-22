@@ -37,6 +37,7 @@ import {
   respondToOpenFactoryGate,
   resumeOpenFactoryRun,
   revokeOpenFactoryGrant,
+  updateFactoryPolicy,
 } from './openFactoryRunClient';
 
 const message = (error: unknown) =>
@@ -130,9 +131,28 @@ function StageRecords({ run }: { run: OpenFactoryRunView }) {
                 <Tag>
                   {`${attempt.worker} · ${hostLabel(attempt.output?.host.id ?? null)}`}
                 </Tag>
-                {attempt.output && <Tag>Model execution disabled</Tag>}
+                {attempt.output && (
+                  <Tag>
+                    {attempt.output.runsModel
+                      ? 'Local model ran'
+                      : 'Model execution disabled'}
+                  </Tag>
+                )}
               </div>
               {attempt.output && <StageOutput output={attempt.output} />}
+              {attempt.output?.inference && (
+                <div className="open-factory-run__group">
+                  <strong>Model response</strong>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>
+                    {attempt.output.inference.text}
+                  </p>
+                  <Folded label="Turn details">
+                    <p>Session {attempt.output.inference.sessionId}</p>
+                    <p>Turn {attempt.output.inference.turnId}</p>
+                    <p>Input {attempt.output.inference.inputDigest}</p>
+                  </Folded>
+                </div>
+              )}
             </div>
           ))}
         </li>
@@ -333,6 +353,20 @@ export function OpenFactoryRunDetail({
     refetchOnReconnect: false,
     queryFn: ({ signal }) => readOpenFactoryRun(authority, runId, signal),
   });
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const applyPolicy = useMutation({
+    mutationFn: (run: OpenFactoryRunView) =>
+      updateFactoryPolicy(
+        authority,
+        projectId,
+        run.id,
+        run.policyRunId ?? null,
+      ),
+    onSuccess: () => {
+      setPolicyOpen(false);
+      void read.refetch();
+    },
+  });
   const [notice, setNotice] = useState<string | null>(null);
   const [previewTurnedOff, setPreviewTurnedOff] = useState(false);
   const [localRevocation, setRevokedAt] = useState<string | null>(null);
@@ -447,7 +481,11 @@ export function OpenFactoryRunDetail({
     <div className="open-factory-run content-stack">
       <StatusSummary title={run.plan.factory.name} badge={badge} />
       <p className="open-factory-run__head">
-        <Tag>Rehearsal · no model ran</Tag>
+        <Tag>
+          {run.local
+            ? `${run.local.agentId} · ${run.local.modelId}`
+            : 'Rehearsal · no model ran'}
+        </Tag>
         <span className="open-factory-run__muted">
           {`Launched ${formatDateTime(run.launchedAt)}`}
         </span>
@@ -462,26 +500,80 @@ export function OpenFactoryRunDetail({
           {notice}
         </PageCallout>
       )}
-      {run.attention && active && (
-        <PageCallout
-          calloutId="open-factory-run-attention"
-          ariaLabel="Run paused"
-          tone="warning"
-          title="Paused: the reviewed setup changed"
-          action={
-            <Button
-              disabled={off || revokedAt !== null}
-              pending={resume.isPending}
-              pendingLabel="Checking…"
-              onClick={() => resume.mutate(run)}
-            >
-              Check and resume
-            </Button>
-          }
-        >
-          {run.attention.message}
-        </PageCallout>
+      {run.local?.subject && (
+        <section className="open-factory-run__group">
+          <h4>Task review</h4>
+          <p>
+            {run.local.taskTitle} · {run.local.subject.taskId}
+          </p>
+          <p>
+            Required answer at every gate: {run.local.subject.requiredAnswer}
+          </p>
+          {run.policyRunId === run.id ? (
+            <Tag>Required for dispatch and resume</Tag>
+          ) : (
+            !off &&
+            !revokedAt &&
+            run.status === 'completed' &&
+            run.responses.every(
+              (r) => r.answer === run.local?.subject?.requiredAnswer,
+            ) && (
+              <Button onClick={() => setPolicyOpen(true)}>
+                Require this review across the Project…
+              </Button>
+            )
+          )}
+          <ConfirmModal
+            isOpen={policyOpen}
+            title="Require review for Task dispatch and resume?"
+            message="Each Task in this Project will need approval with this blueprint, agent and model. This replaces any current review requirement."
+            details={
+              <p>
+                Turning the preview off blocks dispatch and resume while the
+                requirement is active. Existing sessions and Git commands are
+                unaffected.
+              </p>
+            }
+            confirmLabel="Require review"
+            pending={applyPolicy.isPending}
+            error={applyPolicy.isError ? message(applyPolicy.error) : null}
+            onConfirm={() => applyPolicy.mutate(run)}
+            onCancel={() => setPolicyOpen(false)}
+          />
+        </section>
       )}
+      {run.attention && !active && (
+        <ErrorState
+          variant="compact"
+          title="Run stopped"
+          description={run.attention.message}
+        />
+      )}
+      {active && run.attention?.code === 'local-turn-claimed' && (
+        <p role="status">{run.attention.message}</p>
+      )}
+      {run.attention &&
+        active &&
+        run.attention.code !== 'local-turn-claimed' && (
+          <PageCallout
+            calloutId="open-factory-run-attention"
+            ariaLabel="Run paused"
+            tone="warning"
+            title="Paused: the reviewed setup changed"
+            action={
+              <Button
+                disabled={off || revokedAt !== null}
+                pending={resume.isPending}
+                pendingLabel="Checking…"
+                onClick={() => resume.mutate(run)}
+              >
+                Check and resume
+              </Button>
+            }
+          >
+            {run.attention.message}
+          </PageCallout>
+        )}
       {!run.attention && active && !run.pending && (
         <ActionRow
           overflowLabel="More run actions"

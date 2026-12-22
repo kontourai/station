@@ -73,7 +73,8 @@ function runtime(store: EventStore, agentPath: string) {
   value.providerService = { getLaunchabilityRevision: () => 0 };
   value.configLoader = {
     getLaunchabilityRevision: () => 0,
-    loadAppConfig: async () => ({}),
+    // Station's own engine, chosen: a reload has no adoption to record.
+    loadAppConfig: async () => ({ builtinAgentEngineConnectionId: null }),
   };
   value.activeAgents = new Map();
   value.appConfig = {};

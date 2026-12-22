@@ -119,3 +119,11 @@
   flex: 1;
   min-height: 0;
 }
+
+/* Station's kit also styles `.progress`, as an 8px bar. Survey uses the name
+   for the row that holds its bar, count and Apply button. */
+.srw-workbench.survey-workbench-embed .progress {
+  height: auto;
+  background: none;
+  border: 0;
+}

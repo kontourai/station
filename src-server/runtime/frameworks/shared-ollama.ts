@@ -236,7 +236,12 @@ export async function generateSharedOllamaText(
 export async function installedSharedOllamaModels(
   signal: AbortSignal,
 ): Promise<ReadonlySet<string>> {
-  const empty = new Set<string>();
+  return new Set((await installedLocalOllamaInventory(signal)).keys());
+}
+
+/** Bind local runs to the reported artifact as well as the user-facing tag. */
+export async function installedLocalOllamaInventory(signal: AbortSignal) {
+  const empty = new Map<string, string>();
   try {
     const url = `${DEFAULT_OLLAMA_BASE_URL}/api/tags`;
     const bounded = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
@@ -268,6 +273,7 @@ export async function installedSharedOllamaModels(
               name: z.string(),
               model: z.string(),
               size: z.number().positive(),
+              digest: z.unknown().optional(),
               remote_host: z.unknown().optional(),
               remote_model: z.unknown().optional(),
             }),
@@ -286,7 +292,7 @@ export async function installedSharedOllamaModels(
       if (seen.has(name)) duplicate.add(name);
       seen.add(name);
     }
-    return new Set(
+    return new Map(
       result.models
         .filter(
           (entry) =>
@@ -296,7 +302,13 @@ export async function installedSharedOllamaModels(
             entry.remote_model === undefined &&
             !/[:-]cloud$/i.test(entry.name),
         )
-        .map((entry) => entry.name),
+        .map(
+          (entry) =>
+            [
+              entry.name,
+              typeof entry.digest === 'string' ? entry.digest : '',
+            ] as const,
+        ),
     );
   } catch {
     return empty;

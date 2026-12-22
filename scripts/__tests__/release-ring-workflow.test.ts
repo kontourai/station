@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { describe, expect, it } from 'vitest';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
@@ -44,7 +45,7 @@ describe('portable release-ring workflow', () => {
       resolve(repoRoot, '.github/workflows/install-smoke.yml'),
       'utf8',
     );
-    const document = load(smoke) as {
+    const document = load(resolveReviewedRunners(smoke)) as {
       jobs: Record<
         string,
         {

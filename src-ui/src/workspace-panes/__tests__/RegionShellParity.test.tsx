@@ -27,7 +27,7 @@ import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { RegionShells } from '../../app-shell/RegionShells';
 import { DockShell } from '../../components/chat-dock/DockShell';
-import { OverflowMenu } from '../../components/header/OverflowMenu';
+import OverflowMenu from '../../components/header/OverflowMenu';
 import { RegionToolbarControls } from '../../components/header/RegionToolbarControls';
 import {
   KeyboardShortcutsProvider,

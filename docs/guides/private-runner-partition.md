@@ -1,7 +1,7 @@
-# Private runner partition
+# CI runners and the private runner partition
 
-Station's ordinary Linux CI, container smoke, Android, publish, and secret-scan
-jobs run on GitHub-hosted images. A private native Windows host
+Station's ordinary CI runs on [Blacksmith's runners](#blacksmith-and-the-switch-back-to-github),
+with one setting to return to GitHub's. A private native Windows host
 remains available for interactive-workspace performance,
 the Windows Vitest diagnostic, and recovering a
 leaked physical-host capacity lease.
@@ -14,6 +14,50 @@ GitHub Actions treats `runs-on` labels as required set membership, not a
 priority queue: a runner can accept a job whenever it has every requested
 label. A shared broad label therefore lets a heavyweight job claim a feedback
 listener before that job reaches its own resource lease.
+
+## Blacksmith and the switch back to GitHub
+
+Most jobs name two images and the repository variable `STATION_CI_RUNNERS`
+picks one. Unset uses Blacksmith. To put every job back on its original
+GitHub-hosted image, without a commit:
+
+```bash
+gh variable set STATION_CI_RUNNERS --repo kontourai/station --body github
+```
+
+To return to Blacksmith:
+
+```bash
+gh variable delete STATION_CI_RUNNERS --repo kontourai/station
+```
+
+Check which runner a job got by the runner name at the top of its log:
+Blacksmith's start with `blacksmith-`. The choice is read when a job is
+created, so queued and running jobs keep the runner they have. GitHub documents
+that a rerun keeps the original event's commit, so start a new run instead: push,
+turn auto-merge off and on, or let the merge queue build a new group.
+
+These jobs name a GitHub-hosted image directly and ignore the switch:
+
+- Jobs that publish to npm. npm trusted publishing does not accept runners
+  GitHub does not host.
+- Jobs that attest an artifact. GitHub certifies a Blacksmith runner as
+  self-hosted, and Station's verifiers pass `--deny-self-hosted-runners`.
+- The Linux portable archives and `node-pty` prebuilds, which build on Ubuntu
+  22.04 to keep their glibc floor low, and the Intel macOS archive, because
+  Blacksmith's Macs are Apple silicon.
+- TestFlight delivery, which needs the reviewed Xcode 27 image.
+- The secret scan, whose shared workflow treats every self-hosted runner as a
+  physical host that needs a capacity lease.
+
+[`scripts/lib/ci-runners.mjs`](../../scripts/lib/ci-runners.mjs) lists the
+reviewed image pairs. `npm run gate:workflows` refuses any other Blacksmith
+image, a Blacksmith action that is not pinned to its reviewed commit, and a job
+that publishes or attests from Blacksmith. It also keeps Blacksmith's checkout,
+which reads a git mirror that pull-request jobs can write, out of jobs that hold
+write access, release software or run fork code. Keep **Branch Protection for
+sticky disks** on in Blacksmith's dashboard as well: it limits who can change
+that mirror to jobs on the default branch.
 
 ## Label contract
 

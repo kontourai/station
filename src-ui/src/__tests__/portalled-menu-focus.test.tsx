@@ -16,7 +16,7 @@ vi.mock('../platform/PlatformProfileContext', () => ({
 }));
 
 import { HelpMenu } from '../components/header/HelpMenu';
-import { OverflowMenu } from '../components/header/OverflowMenu';
+import OverflowMenu from '../components/header/OverflowMenu';
 import { useMenuFocus } from '../hooks/useMenuFocus';
 
 beforeEach(() => {

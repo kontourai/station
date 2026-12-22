@@ -41,6 +41,7 @@ import {
   revokeStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 /** Every host tool invocation the tools service asked for. */
 const toolCalls: { tool: string; args: string[] }[] = vi.hoisted(() => []);
@@ -298,7 +299,7 @@ describe('device tools lease rule in the runtime composition (S3)', () => {
             }
           : {}),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>

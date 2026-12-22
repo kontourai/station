@@ -360,6 +360,48 @@ test.describe('Mobile surface sweep', () => {
           if (route === '/profile') await checkLocalProfile(page);
         }
       });
+      await test.step('open account settings beside a long pane title', async () => {
+        await page.goto(`/projects/${SWEEP_PROJECT_SLUG}/files`);
+        await page
+          .getByRole('button', { name: 'Add a pane', exact: true })
+          .tap();
+        await page
+          .getByRole('dialog', { name: 'Add a pane' })
+          .getByRole('button', { name: 'Work Board Add', exact: true })
+          .tap();
+        await expect(
+          page.getByRole('region', { name: 'Personal Work Board' }),
+        ).toBeVisible();
+        const toolbar = page.getByRole('banner');
+        const project = toolbar.getByRole('link', { name: SWEEP_PROJECT_NAME });
+        const title = toolbar.getByText('Work Board', { exact: true });
+        await expect(project).toBeVisible();
+        await expect(title).toBeVisible();
+        const account = page.getByRole('button', {
+          name: 'Account and settings AJ',
+          exact: true,
+        });
+        for (const width of [320, 390]) {
+          await page.setViewportSize({ width, height: 844 });
+          await expect(account).toBeInViewport({ ratio: 1 });
+          const link = await project.boundingBox();
+          const pane = await title.boundingBox();
+          expect(pane!.y).toBeGreaterThanOrEqual(link!.y + link!.height);
+          expect(pane!.x + pane!.width).toBeLessThanOrEqual(
+            (await toolbar
+              .getByRole('button', { name: 'Search or run a command' })
+              .boundingBox())!.x,
+          );
+          await account.tap();
+          const menu = page.getByRole('group', {
+            name: 'Account and settings',
+            exact: true,
+          });
+          await expect(menu).toBeVisible();
+          await page.keyboard.press('Escape');
+          await expect(menu).toBeHidden();
+        }
+      });
       await test.step('open a skill by touch and keyboard', () =>
         checkSkill(page));
       await test.step('search without zooming', () => checkSearch(page));
@@ -381,11 +423,18 @@ async function checkLocalProfile(page: Page) {
   await expect(displayName).toBeVisible();
   await assertPhoneLayout(page, 'Open account preferences');
   await displayName.fill(name);
+  await page.getByRole('textbox', { name: 'Avatar', exact: true }).fill('AJ');
   await page.getByRole('button', { name: 'Save profile' }).tap();
   await expect(
     page.getByText('Saved on this device', { exact: true }),
   ).toBeVisible();
+  const account = page.getByRole('button', {
+    name: 'Account and settings AJ',
+    exact: true,
+  });
+  await expect(account.getByText('AJ', { exact: true })).toBeVisible();
   await page.reload();
+  await expect(account).toBeVisible();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   await assertPhoneLayout(page, 'Saved profile');
   await edit.tap();

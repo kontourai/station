@@ -6,6 +6,7 @@
 .github/actionlint.yaml @briananderson1222
 .github/labels.json @briananderson1222
 scripts/actionlint-gate.mjs @briananderson1222
+scripts/lib/ci-runners.mjs @briananderson1222
 scripts/ci-workflow-governance.mjs @briananderson1222
 scripts/dependency-advisory-policy.mjs @briananderson1222
 scripts/native-advisory-gate.mjs @briananderson1222

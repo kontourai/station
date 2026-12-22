@@ -80,7 +80,7 @@ jobs:
   deliver:
     name: Build, sign and audit IPA
     if: ${{ inputs.delivery != 'upload' }}
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: xcode-27
     timeout-minutes: 90
     # Stable retains the existing protected environment. Beta and Nightly are
     # intentionally distinct environments: their profile, app ID and group ID
@@ -111,7 +111,7 @@ jobs:
       NATIVE_APP_UPDATE_ACTION_KIND: ${{ inputs.update_action_kind }}
       NATIVE_APP_UPDATE_ACTION_ORIGINS: ${{ inputs.update_action_origins }}
     steps:
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 1
@@ -619,7 +619,7 @@ jobs:
     if: ${{ always() && !cancelled() && inputs.delivery != 'build' && (needs.advisory.result == 'success' || (inputs.channel == 'nightly' && needs.advisory.result == 'skipped')) && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
     # Use the same hosted pool as the IPA build. The standard macOS ARM
     # pool can cancel a queued upload before it reaches a runner.
-    runs-on: blacksmith-4vcpu-ubuntu-2604
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: ${{ inputs.channel == 'stable' && 'native-release' || format('ios-{0}', inputs.channel) }}
     env:
@@ -660,7 +660,7 @@ jobs:
             echo '::error::Missing, mismatched or expired release scans. Reconcile any partial delivery before starting fresh scans.'
             exit 1
           fi
-      - uses: useblacksmith/checkout@v1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 1

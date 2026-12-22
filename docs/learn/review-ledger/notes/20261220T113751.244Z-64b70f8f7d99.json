@@ -1,0 +1,15 @@
+{
+  "revision": "0bd14e7216a4542f81eb6bbd01d37bc040667b76",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked both the immediate connection event and one received before mount. The selected mode now determines whether the dialog is open. A rejected pairing link stays in that dialog, and a focused request closes on a Station switch without reopening on return.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the native pairing subscription and local reconnect path. Missing modules and rejected provisioning reach the existing panel error state. The supported native capabilities and credential authority have not changed.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the connection list, device review, request access and setup entry points. An event without a mode still opens the list and device review keeps the selected request. No labels or steps changed.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The onboarding tests exercise link rejection during dialog transitions and a Station switch with the rendered request list. Native delivery is simulated. The guide still requires separate platform verification.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the mounted onboarding gate and desktop setup selection. Deriving connection dialog visibility from the selected mode leaves the telemetry disclosure conditions, consent and storage unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

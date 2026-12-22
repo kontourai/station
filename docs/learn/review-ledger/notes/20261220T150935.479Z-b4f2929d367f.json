@@ -1,0 +1,7 @@
+{
+  "revision": "4242f64c4e1b10dd71b79cfa845a3c6042f8926f",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive UI guide against Header and the shared phone toolbar. Removing the narrow-screen shrink override leaves room for the fixed action buttons beside the pane title. The stylesheet owner, touch floor, breakpoints and dialog contracts stay the same.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

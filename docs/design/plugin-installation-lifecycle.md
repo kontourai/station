@@ -358,6 +358,11 @@ recovered first, from leaves to parent. Changed bytes, grants, dependency
 selections, or activation evidence require a new preview or a reviewed original
 source. A previously ready installation is not a pending recovery candidate.
 
+A provider or app setting saved while a plugin activates makes the runtime
+refuse that reload. The same activation then reloads again, up to three passes
+and always under its deadline. The recorded decision is prepared once and the
+plugin is admitted once, after a pass succeeds.
+
 An activation that outruns the runtime's activation deadline, or fails after
 the installation is saved, also leaves a pending recovery candidate. The
 deadline releases the configuration queues, the epoch bump bars the abandoned

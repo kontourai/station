@@ -59,6 +59,10 @@ import {
   AuthorityQueryProvider,
   type FetchAuthorityObservation,
 } from '../contexts/AuthorityQueryContext';
+import {
+  BrowserSessionRemoved,
+  useBrowserAccessRequired,
+} from '../contexts/BrowserSessionContext';
 import { RecoveryQueryBoundary } from '../contexts/RecoveryQueryBoundary';
 import { useInvalidateCachesOnConnectionSwitch } from '../hooks/useInvalidateCachesOnConnectionSwitch';
 import { useRecoveryConfig } from '../hooks/useRecoveryConfig';
@@ -199,6 +203,17 @@ function projectListFor(activeId: string | undefined): ProjectList {
 
 type ConnectionsApi = ReturnType<typeof useConnections>;
 let connections: ConnectionsApi | undefined;
+
+function RecoveryStatus({ read }: { read: () => Promise<string> }) {
+  const required = useBrowserAccessRequired();
+  const status = useQuery({
+    queryKey: ['system-status'],
+    queryFn: read,
+    enabled: !required,
+    staleTime: Infinity,
+  });
+  return <output>{status.data ?? 'No status'}</output>;
+}
 
 function ConnectionsProbe() {
   connections = useConnections();
@@ -422,6 +437,32 @@ afterEach(async () => {
 });
 
 describe('authority recovery composition (real provider tree, mocked wire)', () => {
+  it('clears recovery data on browser refusal without refetching until access returns', async () => {
+    const read = vi.fn(async () => 'Station status');
+    const view = render(
+      <ApiBaseProvider>
+        <ConnectionsProbe />
+        <BrowserSessionRemoved.Provider value={vi.fn()}>
+          <RecoveryQueryBoundary>
+            <RecoveryStatus read={read} />
+          </RecoveryQueryBoundary>
+        </BrowserSessionRemoved.Provider>
+      </ApiBaseProvider>,
+    );
+    const { id } = await addHome('refusal');
+    await switchTo(id);
+    await act(async () => connections?.markDeviceSession(id));
+    await screen.findByText('Station status');
+    read.mockClear();
+    await act(async () => connections?.markCredentialRequired(id));
+    await screen.findByText('No status');
+    expect(read).not.toHaveBeenCalled();
+    await act(async () => connections?.markDeviceSession(id));
+    await screen.findByText('Station status');
+    expect(read).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
+
   it('an open access-request flow survives activation transitions with zero old private rows', async () => {
     const harness = createHarness();
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
