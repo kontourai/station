@@ -479,6 +479,41 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         cursor: previousCursor,
       };
     }
+    // The header that proves whose file this is and the window read from it
+    // must be one revision: a rewrite in place keeps the inode. A plain file is
+    // read with no await from here to its window; a compressed one is checked
+    // to be unchanged once both are read.
+    const compressed = isCompressedCodexRollout(canonical);
+    let revision: string;
+    let current: SourceRegistration | undefined;
+    try {
+      revision = fileRevision(canonical);
+      current = this.registerFile(
+        root!,
+        filesystemIdentity(root!),
+        canonical,
+        affinity,
+        compressed
+          ? await readStoredLeadingLine(canonical, this.maxLineBytes)
+          : readLeadingLine(canonical, this.maxLineBytes),
+      ).registration;
+    } catch {
+      return {
+        outcome: 'rejected_candidate',
+        events: [],
+        cursor: previousCursor,
+      };
+    }
+    if (
+      !current ||
+      !sameDescriptor(registration.descriptor, current.descriptor)
+    ) {
+      return {
+        outcome: 'rejected_candidate',
+        events: [],
+        cursor: previousCursor,
+      };
+    }
     const cursor = decodeCursor(previousCursor);
     if (!cursor) {
       return {
@@ -490,29 +525,10 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
     let fileSize: number;
     let content: Buffer;
     try {
-      // The header that proves whose file this is and the window read from it
-      // must be one revision: a rewrite in place keeps the inode. A plain file
-      // is read with no await in between; a compressed one is checked to be
-      // unchanged once both are read.
-      const compressed = isCompressedCodexRollout(canonical);
-      const revision = compressed ? fileRevision(canonical) : undefined;
       const decoded = compressed
         ? await readCompressedWindow(canonical, cursor.offset, this.maxBytes)
         : undefined;
-      const { registration: current } = this.registerFile(
-        root!,
-        filesystemIdentity(root!),
-        canonical,
-        affinity,
-        compressed
-          ? await readStoredLeadingLine(canonical, this.maxLineBytes)
-          : readLeadingLine(canonical, this.maxLineBytes),
-      );
-      if (
-        !current ||
-        !sameDescriptor(registration.descriptor, current.descriptor) ||
-        (compressed && fileRevision(canonical) !== revision)
-      ) {
+      if (compressed && fileRevision(canonical) !== revision) {
         return {
           outcome: 'rejected_candidate',
           events: [],
