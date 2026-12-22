@@ -646,7 +646,7 @@ function ManageModelsDialog({
         variant="danger"
         title="Turn off shared requests?"
         message={`New and waiting requests for ${agent.name} will stop. Work in progress may continue.`}
-        details="The agent, its audience and past answers stay in place."
+        details="You can't turn shared requests back on for this agent. Its audience and past answers stay in place."
         confirmLabel="Turn off"
         onCancel={() => {
           if (!submitting.current) {

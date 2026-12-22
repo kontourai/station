@@ -136,6 +136,8 @@ function SharedRequestsState({
     const feature = features.data?.find(
       ({ id }) => id === 'shared-task-agents',
     );
+    // Missing means this Station doesn't offer it. If the preview is retired and
+    // always on, it is missing too: change this then.
     if (!feature) return <>Shared requests aren't available on this Station.</>;
     // Nothing else can be changed until they are on, including turning this
     // Agent's own list off.

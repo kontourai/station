@@ -572,6 +572,12 @@ test('a missing connection never substitutes another and offline turn-off requir
     name: 'Turn off shared requests?',
     description: `New and waiting requests for ${saved.name} will stop. Work in progress may continue.`,
   });
+  // The decision is made here, so this is where it says it is final.
+  expect(
+    within(prompt).getByText(
+      "You can't turn shared requests back on for this agent. Its audience and past answers stay in place.",
+    ),
+  ).toBeTruthy();
   fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
   expect(writes).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));

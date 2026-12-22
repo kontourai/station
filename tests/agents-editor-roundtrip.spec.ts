@@ -244,9 +244,10 @@ test.describe('Existing shared model policy', () => {
           await expect(
             page.getByLabel('Engine', { exact: true }),
           ).toBeDisabled();
-          await expect(
-            page.getByLabel('Account', { exact: true }),
-          ).toBeDisabled();
+          // With no separate accounts this is plain text, not a control.
+          const account = page.getByLabel('Account', { exact: true });
+          await expect(account).toBeVisible();
+          await expect(account.and(page.locator(':enabled'))).toHaveCount(0);
           // A CLI without an advertised catalog chooses its own model.
           // Either way the saved policy must leave no editable selector.
           const model = page.getByLabel('Model', { exact: true });
