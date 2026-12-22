@@ -23,6 +23,7 @@ import {
   discoverProjectTaskRoom,
   fetchProjectTaskRoomDocument,
   fetchProjectTaskRoomHistory,
+  type ProjectTaskRoomDiscovery,
   type ProjectTaskRoomLiveCommand,
   ProjectTaskRoomProtocolError,
   parseAuthoritativeProjectTaskRoomDocumentEvent,
@@ -166,7 +167,7 @@ export function useProjectTaskRoomDiscoveryQuery(
       : projectTaskRoomQueries.discovery(taskId).queryKey,
     enabled:
       taskId.length > 0 && (!config || !!config.requestScope?.isCurrent()),
-    queryFn: async () => {
+    queryFn: async ({ client, queryKey }) => {
       if (config && !config.requestScope?.isCurrent())
         throw new ProjectTaskRoomProtocolError('Task room connection changed.');
       const value = await discoverProjectTaskRoom(
@@ -175,7 +176,19 @@ export function useProjectTaskRoomDiscoveryQuery(
         config?.requestScope
           ? { requestScope: config.requestScope }
           : undefined,
-      );
+      ).catch((error: unknown) => {
+        // A failed refetch keeps the last result. A refusal withdraws its
+        // grants, so a later transport failure cannot bring them back.
+        if (
+          error instanceof ProjectTaskRoomProtocolError &&
+          [401, 403, 404].includes(error.status ?? 0)
+        )
+          client.setQueryData<ProjectTaskRoomDiscovery>(
+            queryKey,
+            (last) => last && { kind: 'denied' },
+          );
+        throw error;
+      });
       if (config && !config.requestScope?.isCurrent())
         throw new ProjectTaskRoomProtocolError('Task room connection changed.');
       return value;
@@ -183,12 +196,20 @@ export function useProjectTaskRoomDiscoveryQuery(
     staleTime: 10_000,
   });
 }
-export function useProjectTaskRoomHistoryQuery(taskId: string) {
+/**
+ * Discovery opens a new Task's room, so a history read before it is a 404.
+ * Pass `enabled` from discovery's `historyRead` grant. `refetch` and
+ * `fetchNextPage` ignore it, as in React Query; hold them to the same grant.
+ */
+export function useProjectTaskRoomHistoryQuery(
+  taskId: string,
+  config?: { enabled?: boolean },
+) {
   return useInfiniteQuery({
     // Keep an admitted page visible and let the owner retry the failed page.
     retry: false,
     queryKey: projectTaskRoomQueries.history(taskId).queryKey,
-    enabled: taskId.length > 0,
+    enabled: taskId.length > 0 && config?.enabled !== false,
     initialPageParam: { cursor: undefined as string | undefined },
     queryFn: async ({ pageParam }) =>
       fetchProjectTaskRoomHistory(await _getApiBase(), taskId, pageParam),

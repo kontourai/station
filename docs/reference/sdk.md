@@ -1293,6 +1293,14 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+Discovery opens a new Task's room; a history read sent first is refused with a
+404. Pass `useProjectTaskRoomHistoryQuery(taskId, {enabled})` the current
+discovery result's `historyRead` grant. `enabled` defaults to `true`. As in
+React Query, `refetch` and `fetchNextPage` ignore it, so hold them to the same
+grant. A 401, 403 or 404 from discovery replaces an earlier result with
+`{kind: 'denied'}` and still reports the error; other failures keep the last
+result.
+
 On a Station offering **Visual reply actions**, the React-free client accepts
 `createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
 published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
