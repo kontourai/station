@@ -59,9 +59,13 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     await draft.getByRole('button', { name: 'Start', exact: true }).click();
     await ensureChatDockOpen(page);
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
-    await expect(
-      dock.getByText('The notes are ready.', { exact: true }),
-    ).toBeVisible({ timeout: 30_000 });
+    // A page load has its own allowance, so a slow one is not read as a name
+    // that did not stay.
+    const chatLoaded = (region: Locator) =>
+      expect(
+        region.getByText('The notes are ready.', { exact: true }).first(),
+      ).toBeVisible({ timeout: 30_000 });
+    await chatLoaded(dock);
 
     const chat = async () => {
       const list = await (
@@ -86,6 +90,7 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     await enableChatWorkspacePreview(other);
     await other.goto(page.url());
     const otherDock = other.getByRole('region', { name: 'Dock', exact: true });
+    await chatLoaded(otherDock);
     await expect(title(otherDock)).toHaveText(automatic);
 
     const rename = async (name: string, current: string) => {
@@ -117,6 +122,7 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     ).toHaveCount(2, { timeout: 30_000 });
     expect((await chat()).title).toBe('Friday notes');
     await page.reload();
+    await chatLoaded(dock);
     await expect(title(dock)).toHaveText('Friday notes');
 
     // Emptying the name brings the automatic title back, everywhere.
@@ -143,6 +149,7 @@ test('a person renames a chat an engine runs, and the name stays', async ({
     );
     expect(named.ok(), await named.text()).toBe(true);
     await page.goto(`/?dock=open&chat=${encodeURIComponent(forkId)}`);
+    await chatLoaded(dock);
     await expect(title(dock)).toHaveText('Saturday notes');
     await composer.fill('Now the same for Saturday');
     await composer.press('Enter');
