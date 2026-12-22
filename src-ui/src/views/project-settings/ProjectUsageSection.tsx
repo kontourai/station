@@ -80,6 +80,76 @@ function useProjectUsage(slug: string, groupBy: 'task' | 'model') {
   );
 }
 
+function UsageNote({ children }: { children: string }) {
+  return <p className="project-settings__usage-note">{children}</p>;
+}
+
+/** What the figures leave out: unread records, hidden estimates or no price. */
+function UsageNotes({
+  coverage,
+  rows,
+  showEstimates,
+}: {
+  coverage: readonly { state: string }[];
+  rows: readonly UsageRollupRow[];
+  showEstimates: boolean;
+}) {
+  const estimated = rows.filter(hasEstimate);
+  const incomplete =
+    coverage.length === 0 || coverage.some(({ state }) => state !== 'complete');
+  return (
+    <>
+      {incomplete && (
+        <UsageNote>Some usage may be missing, so totals may be low.</UsageNote>
+      )}
+      {!showEstimates && estimated.length > 0 && (
+        <UsageNote>
+          Estimated costs are hidden. Change this in Settings › Chat and voice.
+        </UsageNote>
+      )}
+      {showEstimates &&
+        estimated.some((row) => row.pricingStatus !== 'priced') && (
+          <UsageNote>
+            Some usage has no price, so estimates may be low.
+          </UsageNote>
+        )}
+    </>
+  );
+}
+
+function ModelUsage({
+  query,
+  failure,
+  unread,
+  showEstimates,
+}: {
+  query: ReturnType<typeof useProjectUsage>;
+  failure: ReturnType<typeof useRetainedReadFailure>;
+  unread: boolean;
+  showEstimates: boolean;
+}) {
+  if (unread)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn't load usage by model"
+        description={failure && describeReadFailureDetail(failure.error)}
+        retrying={failure?.retrying ?? query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    );
+  if (!query.data)
+    return <SkeletonBlock count={1} label="Loading usage by model" />;
+  return (
+    <UsageTable
+      caption="By model"
+      rows={query.data.rows}
+      showEstimates={showEstimates}
+      label={(row) => row.model ?? 'Model not reported'}
+    />
+  );
+}
+
 /**
  * #5068: what this Project's Sessions used over the last 30 days on this
  * Station, by Task (the Project chats' share, its coordinator's, is its own row) and by model.
@@ -115,12 +185,6 @@ export function ProjectUsageSection({ slug }: { slug: string }) {
   // Every Task row has a model row, so an empty answer is a failed one.
   const modelsUnread =
     modelFailure !== null || (!!byModel.data && modelRows.length === 0);
-
-  const incomplete =
-    coverage.length === 0 || coverage.some(({ state }) => state !== 'complete');
-  const estimated = [...taskRows, ...(modelsUnread ? [] : modelRows)].filter(
-    hasEstimate,
-  );
 
   return (
     <PageSection
@@ -161,23 +225,11 @@ export function ProjectUsageSection({ slug }: { slug: string }) {
               <dd>{formatMeasuredTokens(coordinator)}</dd>
             </div>
           </dl>
-          {incomplete && (
-            <p className="project-settings__usage-note">
-              Some usage may be missing, so totals may be low.
-            </p>
-          )}
-          {!showEstimates && estimated.length > 0 && (
-            <p className="project-settings__usage-note">
-              Estimated costs are hidden. Change this in Settings › Chat and
-              voice.
-            </p>
-          )}
-          {showEstimates &&
-            estimated.some((row) => row.pricingStatus !== 'priced') && (
-              <p className="project-settings__usage-note">
-                Some usage has no price, so estimates may be low.
-              </p>
-            )}
+          <UsageNotes
+            coverage={coverage}
+            rows={modelsUnread ? taskRows : [...taskRows, ...modelRows]}
+            showEstimates={showEstimates}
+          />
           <UsageTable
             caption="By Task"
             rows={ordered}
@@ -186,26 +238,12 @@ export function ProjectUsageSection({ slug }: { slug: string }) {
               row.taskId ? `Task ${row.taskId.slice(0, 8)}` : 'Project chats'
             }
           />
-          {modelsUnread ? (
-            <ErrorState
-              variant="compact"
-              title="Couldn't load usage by model"
-              description={
-                modelFailure && describeReadFailureDetail(modelFailure.error)
-              }
-              retrying={modelFailure?.retrying ?? byModel.isFetching}
-              onRetry={() => void byModel.refetch()}
-            />
-          ) : !byModel.data ? (
-            <SkeletonBlock count={1} label="Loading usage by model" />
-          ) : (
-            <UsageTable
-              caption="By model"
-              rows={modelRows}
-              showEstimates={showEstimates}
-              label={(row) => row.model ?? 'Model not reported'}
-            />
-          )}
+          <ModelUsage
+            query={byModel}
+            failure={modelFailure}
+            unread={modelsUnread}
+            showEstimates={showEstimates}
+          />
         </div>
       )}
     </PageSection>
