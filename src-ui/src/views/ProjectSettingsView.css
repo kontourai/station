@@ -265,9 +265,15 @@
   min-block-size: 44px;
 }
 
-.project-views__row-title {
-  min-block-size: 44px;
-  text-align: start;
+/* The reorder wrapper makes each row an only child, which would otherwise drop
+   the shared row's padding and divider. */
+.project-views__row > .page-row.page-row--control-inline {
+  padding-block: var(--k-space-2);
+  border-block-end: 1px solid var(--border-primary);
+}
+
+.project-views__add {
+  margin-block-start: var(--k-space-4);
 }
 
 /* The route scroller keeps the phone save bar at its visible edge. */

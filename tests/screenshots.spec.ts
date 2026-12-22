@@ -8419,6 +8419,17 @@ function projectCoordinationScreens(): Screen[] {
             expect(response.ok()).toBe(true);
             created = true;
             let project = (await response.json()).data;
+            if (settingsSection === 'views') {
+              // Saved for real: the sidebar reads the Project list, not the
+              // detail response staged below. Create refuses `views`.
+              const saved = await request.put(
+                `${resolveE2EApiBase()}/api/projects/${slug}`,
+                { data: { views: { hidden: ['notes'] } } },
+              );
+              expect(saved.ok()).toBe(true);
+              project = (await saved.json()).data;
+              expect(project.views).toEqual({ hidden: ['notes'] });
+            }
             if (section === 'rules-offer') {
               project = {
                 ...project,
@@ -8557,9 +8568,6 @@ function projectCoordinationScreens(): Screen[] {
                     data: {
                       ...project,
                       workingDirectory: '/work/export',
-                      ...(settingsSection === 'views'
-                        ? { views: { hidden: ['notes'] } }
-                        : {}),
                     },
                   },
                 });
@@ -8890,11 +8898,65 @@ function projectCoordinationScreens(): Screen[] {
                   'From your app Release desk · this project only',
                 ),
               ).toBeVisible();
-              await expect(
-                body.getByRole('switch', {
-                  name: 'Show Release notes as a tab',
+              const showNotes = body.getByRole('switch', {
+                name: 'Show Release notes as a tab',
+              });
+              await expect(showNotes).toBeVisible();
+              await expect(showNotes).not.toBeChecked();
+              // Measures the words, so padding inside a tappable title counts.
+              const rows = await body.locator('.page-row').evaluateAll((all) =>
+                all.map((row) => {
+                  const words = document.createRange();
+                  words.selectNodeContents(
+                    row.querySelector('.page-row__label')!,
+                  );
+                  return {
+                    name: words.toString(),
+                    left: Math.round(words.getBoundingClientRect().left),
+                    bottom: row.getBoundingClientRect().bottom,
+                    divider: getComputedStyle(row).borderBottomStyle,
+                  };
                 }),
-              ).not.toBeChecked();
+              );
+              expect(rows.map((row) => row.name)).toEqual([
+                'Overview',
+                'Release notes',
+                'Files',
+              ]);
+              expect(new Set(rows.map((row) => row.left)).size).toBe(1);
+              expect(rows.map((row) => row.divider)).toEqual(
+                rows.map(() => 'solid'),
+              );
+              const addApp = await body
+                .getByRole('button', { name: 'Add one of your apps' })
+                .boundingBox();
+              expect(addApp!.y - rows.at(-1)!.bottom).toBeGreaterThanOrEqual(8);
+              if (size === 'desktop') {
+                // This toolbar replaces its skeleton only once the layouts
+                // read has settled, so Overview proves the list is resolved
+                // before the absence check. A dialog would hide the sidebar.
+                const sidebarViews = page
+                  .getByRole('navigation', {
+                    name: 'Primary navigation',
+                    exact: true,
+                  })
+                  .getByRole('toolbar', {
+                    name: 'Export redesign views in sidebar',
+                    exact: true,
+                  });
+                await expect(
+                  sidebarViews.getByRole('button', {
+                    name: 'Overview',
+                    exact: true,
+                  }),
+                ).toBeVisible();
+                await expect(
+                  sidebarViews.getByRole('button', {
+                    name: 'Release notes',
+                    exact: true,
+                  }),
+                ).toHaveCount(0);
+              }
               if (section === 'views-remove') {
                 if (size === 'mobile') {
                   await body
