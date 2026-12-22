@@ -43,8 +43,9 @@ Background connections require a separate security review under #6019.
 
 **Local server updates (preview)** is a separate desktop preference in the
 app-only build. The desktop maintainers own [#6023](https://github.com/kontourai/station/issues/6023)
-and will review it by 2027-03-14. Open Updates or Settings → System on a
-verified app-managed Station. Choose **Restart when idle** or **Ask me** to
+and will review it by 2027-03-14. On a verified app-managed Station, open
+**Updates** or go to **Settings → Advanced → System**.
+Choose **Restart when idle** or **Ask me** to
 enable signed downloads. **Off** is the default and stops new checks,
 downloads and restart requests. Setup and normal offline startup still work.
 Downloads use bandwidth and storage. A trial needs room for a home backup
