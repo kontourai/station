@@ -1,0 +1,15 @@
+{
+  "revision": "1af42de277398f49d410798c9209cc893542c93a",
+
+  "notes": [
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Corrected: the spec now runs only against the fixture plugin layout, because the built-in Coding address opens Chats. Its three cases pass in Chromium.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/layout-stack-parity.spec.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Assertion message only: a refused install now prints the response. The journey and the claims citing it are unchanged; the spec itself has an open startup activation failure owned elsewhere.","inputs":["tests/related-panes-frame.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Assertion message only: a refused install now prints the response. The journey and the claims citing it are unchanged; the spec itself has an open startup activation failure owned elsewhere.","inputs":["tests/related-panes-frame.spec.ts"]},
+
+    {"path":"examples/related-reports/README.md","note":"Assertion message only: a refused install now prints the response. The journey and the claims citing it are unchanged; the spec itself has an open startup activation failure owned elsewhere.","inputs":["tests/related-panes-frame.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The attention mock now has the contract shape. Continuation, deep link and no-modal-flash coverage is unchanged and passes.","inputs":["tests/root-route-restore.spec.ts"]}
+  ]
+}
