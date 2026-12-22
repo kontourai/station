@@ -57,12 +57,13 @@
   color: var(--k-negative);
 }
 
-@media (max-width: 768px), (pointer: coarse) {
-  .connections-computers .button,
-  .connections-computers__confirm .button {
-    min-width: var(--st-touch);
-    min-height: var(--st-touch);
-  }
+.connections-computers .button--small {
+  min-width: var(--touch-target-min, 0px);
+  min-height: var(--touch-target-min, var(--st-control-h-sm));
+}
+
+.connections-computers__confirm .button {
+  min-height: var(--touch-target-min, var(--st-control-h));
 }
 
 .relay-route-profiles {

@@ -4,10 +4,8 @@
   font-size: var(--k-text-sm);
 }
 
-@media (max-width: 768px), (pointer: coarse) {
-  .ssh-computer-dialog .button {
-    min-height: var(--st-touch);
-  }
+.ssh-computer-dialog .button {
+  min-height: var(--touch-target-min, var(--st-control-h));
 }
 
 .ssh-computer-creator,
