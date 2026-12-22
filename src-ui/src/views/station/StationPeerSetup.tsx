@@ -80,7 +80,9 @@ export function StationPeerSetup({
             label="Connect for tasks"
             description={
               <>
-                Ask the owner to set this up on <bdi>{name}</bdi>.
+                Ask the owner to set this up on <bdi>{name}</bdi>. If you own
+                this Station, check Local task connections and the approval
+                address.
               </>
             }
           />
