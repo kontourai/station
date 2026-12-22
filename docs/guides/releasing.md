@@ -62,7 +62,7 @@ separate claims.
 
 ## Dependency advisory admission
 
-Feature PRs, merge groups and Nightly builds do not run advisory audits. One
+Feature PRs, merge groups and Nightly builds do not wait for advisory audits. One
 central six-hourly scan owns disclosure tracking; its assigned owner and
 operational-versus-finding distinction are documented in
 [dependency security](dependency-security.md#where-the-scan-runs).
@@ -88,8 +88,10 @@ old tag staging/reruns remain tag-owned YAML. Protected publication/provider
 environments must enforce the admitted workflow source. Main-dispatched release
 publication can check old source afresh, but pre-pnpm-11/lock-v9 sources fail
 closed rather than gaining compatibility by passing a tag name.
-Nightly calls skip advisory execution, not their signing, integrity, provenance,
-functional or provider checks. Local tests do not establish completed hosted
+Nightly scans its own source and checks the decision before each publisher. By
+default a bad decision only warns; see
+[Nightly publication](dependency-security.md#nightly-publication). Signing,
+integrity, provenance, functional and provider checks always block. Local tests do not establish completed hosted
 publication or all-artifact acceptance.
 
 ### Expired release scans
@@ -117,7 +119,7 @@ undo an earlier write or replace the signature and provenance checks.
 | Main source qualification | Every full-regression phase and Android viewport tests | Opens or updates one repair episode; source remains unqualified |
 | Scheduled delivery validation | All five packaging/platform families after successful source qualification | Retains delivery failure; does not turn the source receipt into artifact proof |
 | Internal development | Local/dev build with focused and smoke evidence | Must be identified as unqualified; never advertised as a qualified RC or Stable |
-| Nightly | Exact-source lint, typecheck, native boundary and critical browser smoke, then signed artifact and platform/provider gates | Failed source or artifact admission blocks publication |
+| Nightly | Exact-source lint, typecheck, native boundary and critical browser smoke, then signed artifact and platform/provider gates. Publishers also check a dependency security decision | Failed source or artifact admission blocks publication; a failed security decision warns unless [enforcement](dependency-security.md#nightly-publication) is on |
 | Release candidate | Frozen qualified source, Stable-identity signed/staged inventory, store test delivery, installation/update evidence and owner-approved prerelease | Blocks RC publication |
 | Stable | Authenticated transfer of accepted RC bytes and store builds, current qualification/advisory admission and verified public authorities; or a separately accepted direct-final draft | Blocks final publication |
 
@@ -417,7 +419,8 @@ iOS build to the macOS critical path. Other workflows still compete for the
 shared pool. An admitted iOS build can run after a failed macOS job if the
 workflow is still active. GitHub has cancelled macOS jobs it could not place
 on busy weekdays. A failed or cancelled build blocks native cohort
-publication. The npm Nightly CLI can still publish after source admission.
+publication. The npm Nightly CLI can still publish after source admission and
+its security decision.
 Portable publication requires source admission and the native staging plan's
 reservation outputs. Recover a runner cancellation as a staging failure.
 

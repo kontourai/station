@@ -148,6 +148,8 @@ for the exact source. By default a bad decision only adds a warning. When
    through a slow run, and stopping one publisher does not undo another.
 3. For a finding, land the dependency fix and let the next Nightly publish it,
    or request an [emergency exception](dependency-security.md#nightly-publication).
+   Nightly stops retrying a source after three failed runs; from then on, add
+   `rebuild_index` to the dispatch.
 4. For an unfinished or expired scan, dispatch Nightly again. **Re-run failed
    jobs** keeps the old decision, which the new attempt refuses.
 
