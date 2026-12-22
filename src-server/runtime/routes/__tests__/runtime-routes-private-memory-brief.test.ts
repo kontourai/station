@@ -105,7 +105,7 @@ async function liftedHome(saved: boolean) {
 }
 
 /** The real composition on a personal host; returns the brief gate it built. */
-async function composedBriefGate(home: string, configLoader: ConfigLoader) {
+async function composedBriefGate(configLoader: ConfigLoader) {
   const before = composed.gates.length;
   const context = deepStub({
     projectMembership: undefined,
@@ -199,7 +199,7 @@ async function briefFor(home: string, gate: () => boolean) {
 test('a saved "off" for Private memory keeps the brief out of a new chat', async () => {
   const { home, configLoader } = await liftedHome(false);
   expect(configLoader.readAppConfigSync().privateMemoryBrief).toBe(false);
-  const gate = await composedBriefGate(home, configLoader);
+  const gate = await composedBriefGate(configLoader);
   expect(gate()).toBe(false);
   expect(await briefFor(home, gate)).toBeNull();
 });
@@ -207,7 +207,7 @@ test('a saved "off" for Private memory keeps the brief out of a new chat', async
 test('a saved "on" for Private memory briefs a new chat with the confirmed memory', async () => {
   const { home, configLoader } = await liftedHome(true);
   expect(configLoader.readAppConfigSync().privateMemoryBrief).toBeUndefined();
-  const gate = await composedBriefGate(home, configLoader);
+  const gate = await composedBriefGate(configLoader);
   expect(gate()).toBe(true);
   const brief = await briefFor(home, gate);
   expect(brief?.entries).toBe(1);
