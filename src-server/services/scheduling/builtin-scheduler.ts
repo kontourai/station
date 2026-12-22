@@ -2678,7 +2678,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (resolved.kind !== 'applied')
       throw new SchedulerJobConflictError(
         target,
-        'Monitor resolution does not match its exact Task receipt',
+        'Monitor usage is already settled or does not match its exact Task receipt',
       );
     this.options.onMonitorTerminal?.(input.triggerId);
     this.broadcast({

@@ -538,6 +538,8 @@ export type AttachedMonitorTrigger = Readonly<{
   task: MonitorTaskTurnReceipt;
   startedAt: string;
   deadlineAt: string;
+  /** Set by `monitorTrigger` once settled: later turns are not the monitor's. */
+  settledAt?: string;
   limits: Readonly<{ maxTurns: number; maxTokens: number }>;
 }>;
 
@@ -828,7 +830,10 @@ export interface SchedulerLedger {
     terminals: readonly MonitorTerminal[];
     now?: Date;
   }): SchedulerReadOutcome<number>;
-  /** Resolves an indeterminate Task only against its exact adopted receipt. */
+  /**
+   * Resolves an indeterminate Task, or one settled without usage, only against
+   * its exact adopted receipt. Usage already recorded is never replaced.
+   */
   resolveIndeterminateMonitor(input: {
     monitorId: string;
     ownerId: string;
@@ -3036,7 +3041,10 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       return this.transaction(() => {
         const row = this.db
           .prepare(
-            `SELECT task_id, session_id, turn_id, state FROM external_monitor_triggers
+            `SELECT task_id, session_id, turn_id, state,
+                    (SELECT usage_known FROM external_monitor_outcomes o
+                      WHERE o.trigger_id=t.trigger_id) AS usage_known
+               FROM external_monitor_triggers t
               WHERE trigger_id=? AND monitor_id=? AND owner_id=?`,
           )
           .get(input.triggerId, input.monitorId, input.ownerId) as
@@ -3045,11 +3053,13 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               session_id: string | null;
               turn_id: string | null;
               state: string;
+              usage_known: number | null;
             }
           | undefined;
         if (
           !row ||
           !['indeterminate', 'completed', 'failed'].includes(row.state) ||
+          (row.state !== 'indeterminate' && row.usage_known === 1) ||
           row.task_id !== input.task.taskId ||
           (row.session_id ?? undefined) !== input.task.sessionId ||
           (row.turn_id ?? undefined) !== input.task.turnId
@@ -3062,7 +3072,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           .run(input.terminal, new Date().toISOString(), input.triggerId);
         this.db
           .prepare(
-            'UPDATE external_monitor_outcomes SET turns=?, tokens=?, runtime_ms=?, usage_known=1 WHERE trigger_id=?',
+            'UPDATE external_monitor_outcomes SET turns=?, tokens=?, runtime_ms=?, usage_known=1 WHERE trigger_id=? AND usage_known=0',
           )
           .run(
             input.usage.turns,
@@ -3298,7 +3308,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       const row = this.db
         .prepare(
           `SELECT trigger_id, monitor_id, task_id, session_id, turn_id, created_at, deadline_at,
-                  reserved_turns, reserved_tokens
+                  settled_at, reserved_turns, reserved_tokens
              FROM external_monitor_triggers
             WHERE trigger_id=? AND task_id IS NOT NULL`,
         )
@@ -3311,6 +3321,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             turn_id: string | null;
             created_at: string;
             deadline_at: string;
+            settled_at: string | null;
             reserved_turns: number;
             reserved_tokens: number;
           }
@@ -3326,6 +3337,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             },
             startedAt: row.created_at,
             deadlineAt: row.deadline_at,
+            ...(row.settled_at ? { settledAt: row.settled_at } : {}),
             limits: {
               maxTurns: row.reserved_turns,
               maxTokens: row.reserved_tokens,

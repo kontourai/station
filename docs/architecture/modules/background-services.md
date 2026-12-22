@@ -532,7 +532,12 @@ External monitor jobs follow a separate path in the same owner: the
 observes its configured source, and runtime support can create an idempotent
 Task and dispatch it with explicit Project/Agent identity and monitor limits.
 Missing authority or exhausted budget does not fall through to the ordinary
-model-turn adapter. This path is not proof that an arbitrary external source
+model-turn adapter. When a Task settles without usage, an explicit resolve
+reads the stored events of its recorded Session and first turn through the
+[Task turn supervisor](../../../src-server/services/scheduling/monitor-task-supervisor.ts),
+even after the live observer is gone. The read starts no timer and stops no
+turn. It leaves out turns started after settlement, and the monitor stays paused
+until every remaining turn has ended and reported tokens. This path is not proof that an arbitrary external source
 or provider is available.
 
 Automation `github-poll` sources (epic #3439) ride the same tick without a

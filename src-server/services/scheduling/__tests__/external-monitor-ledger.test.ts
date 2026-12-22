@@ -357,11 +357,69 @@ describe('SchedulerLedger external-monitor accounting', () => {
         usage: { turns: 1, tokens: 2, runtimeMs: 3 },
       }),
     ).toEqual({ kind: 'applied' });
+    // A repeated or stale resolve cannot replace the usage it settled.
+    expect(
+      store.resolveIndeterminateMonitor({
+        monitorId: 'm',
+        ownerId: 'u',
+        triggerId: reserved.triggerId,
+        task: { taskId: 'task', sessionId: 'session', turnId: 'turn' },
+        terminal: 'completed',
+        usage: { turns: 9, tokens: 9, runtimeMs: 9 },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      store.readMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
+    ).toMatchObject({
+      value: {
+        completedTurns: 1,
+        consumedTokens: 2,
+        consumedRuntimeMs: 3,
+        usageKnown: true,
+      },
+    });
     expect(
       store.resetMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
     ).toEqual({
       kind: 'applied',
     });
+    store.close();
+  });
+
+  test('resolving a limit stop ends it without replacing the usage it recorded', () => {
+    const store = ledger();
+    const reserved = store.reserveMonitorTrigger({
+      monitorId: 'm',
+      ownerId: 'u',
+      fingerprint: 'limit',
+    });
+    if (reserved.kind !== 'dispatch') throw new Error('expected dispatch');
+    const { triggerId } = reserved;
+    const task = { taskId: 'task', sessionId: 'session', turnId: 'turn' };
+    store.attachMonitorTask({ triggerId, task });
+    store.settleMonitorTrigger({
+      triggerId,
+      terminal: 'indeterminate',
+      usage: { turns: 1, tokens: 2, runtimeMs: 3 },
+    });
+    expect(
+      store.resolveIndeterminateMonitor({
+        monitorId: 'm',
+        ownerId: 'u',
+        triggerId,
+        task,
+        terminal: 'completed',
+        usage: { turns: 9, tokens: 9, runtimeMs: 9 },
+      }),
+    ).toEqual({ kind: 'applied' });
+    expect(
+      store.readMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
+    ).toMatchObject({
+      value: { completedTurns: 1, consumedTokens: 2, consumedRuntimeMs: 3 },
+    });
+    expect(
+      store.resetMonitorAccounting({ monitorId: 'm', ownerId: 'u' }),
+    ).toEqual({ kind: 'applied' });
     store.close();
   });
 

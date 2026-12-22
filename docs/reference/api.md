@@ -8933,7 +8933,9 @@ Task. A missing or blank `triggerId`, or any other `action`, returns 400;
 additional keys are ignored. A trigger that does not exist or belongs to another
 job returns 404. When the Task has not finished or has not reported turns,
 tokens and run time, the request returns 409. The monitor stays paused, and you
-can send the same request again once the Task has reported them.
+can send the same request again once the Task has reported them, including after
+a Station restart. A trigger whose usage is already settled also returns 409 and
+keeps its totals.
 
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported
