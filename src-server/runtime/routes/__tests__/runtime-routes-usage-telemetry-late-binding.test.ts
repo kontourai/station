@@ -45,6 +45,7 @@ import { createLogger, type Logger } from '../../../utils/logger.js';
 import { StationRuntime } from '../../bootstrap/station-runtime.js';
 import type { AgentConfigurationMutationRunner } from '../../types.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const runtimeSupport = vi.hoisted(() => {
   const service = new Proxy({}, { get: () => () => undefined });
@@ -141,7 +142,7 @@ function runtimeContext(
           },
         },
       ),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       ...overrides,
     },
     {

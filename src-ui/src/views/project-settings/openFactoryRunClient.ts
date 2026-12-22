@@ -206,6 +206,12 @@ const write = (
     {
       requestScope: scope,
       maxResponseBytes: MAX_RESPONSE_BYTES,
+      // A stage can take up to two minutes. The host bounds a grant to 30 minutes.
+      ...(path === '/runs' ||
+      path.endsWith('/resume') ||
+      path.endsWith('/responses')
+        ? { timeoutMs: 30 * 60 * 1000 }
+        : {}),
       ...(signal ? { signal } : {}),
     },
     body,
@@ -349,6 +355,37 @@ export function newOpenFactoryRequestKey(): string {
   );
 }
 
+function policyResult(value: unknown): value is { runId: string | null } {
+  return (
+    isRecord(value) && (value.runId === null || typeof value.runId === 'string')
+  );
+}
+export function readFactoryPolicy(
+  scope: ApiRequestScope,
+  projectId: string,
+  signal: AbortSignal,
+) {
+  return settle(
+    () =>
+      getJson(
+        `${base(scope)}/policy?projectId=${encodeURIComponent(projectId)}`,
+        { requestScope: scope, signal },
+      ),
+    policyResult,
+    'read',
+  );
+}
+export function updateFactoryPolicy(
+  scope: ApiRequestScope,
+  projectId: string,
+  runId: string | null,
+  expectedRunId: string | null,
+) {
+  return settle(
+    () => write(scope, '/policy', { projectId, runId, expectedRunId }),
+    policyResult,
+  );
+}
 export const openFactoryRunKeys = {
   list: (scope: ApiRequestScope, projectId: string) =>
     [
