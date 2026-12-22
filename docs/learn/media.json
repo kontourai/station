@@ -644,8 +644,8 @@
       "alt": "Usage across Stations shows 158 Claude Code tokens and 77 Codex tokens. Claude Code reports 0.3700 USD. The dash for Codex means no cost was reported.",
       "caption": "The 14-day totals and Task outcome remain visible on an empty receipt page. This example uses synthetic data.",
       "scenario": "Bounded agent work review",
-      "evidence": "Controlled Chromium component capture at d4919fbf0f with real Usage across Stations controls and synthetic data. The 14-day view shows partial coverage, reported and missing costs, one Task and an empty receipt page. The table stacks labelled values at 390 CSS pixels. No live account, provider, billing or native verification. See agent-efficiency-captures.json for sources.",
-      "capturedRevision": "d4919fbf0fff5b8f9d8170dc73f61b2acb1b7ead",
+      "evidence": "Controlled Chromium component capture at aa974f8e55 with real Usage across Stations controls and synthetic data. The 14-day view shows partial coverage, reported and missing costs, one Task and an empty receipt page. The table stacks labelled values at 390 CSS pixels. No live account, provider, billing or native verification. See agent-efficiency-captures.json for sources.",
+      "capturedRevision": "aa974f8e557e4ec94cca84470c993bfa99cb821a",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]

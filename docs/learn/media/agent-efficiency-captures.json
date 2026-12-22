@@ -134,7 +134,7 @@
     ]
   },
   "usageCapture": {
-    "capturedRevision": "d4919fbf0fff5b8f9d8170dc73f61b2acb1b7ead",
+    "capturedRevision": "aa974f8e557e4ec94cca84470c993bfa99cb821a",
     "harness": "Chromium and the shared choice controls browser fixture mounted UsageRollupPanel with the app styles and bundled fonts in UTC. The synthetic response covers two of three turns. Claude Code reports 120 input and 38 output tokens and 0.37 USD. Codex reports 53 input and 24 output tokens with no cost. A completed Task remains visible on an empty receipt page. Expand Tokens & costs and turn off estimates. Capture the light desktop panel. Both themes fit both widths without horizontal scrolling.",
     "viewports": [
       "390x844 touch",
@@ -143,7 +143,7 @@
     "sourceFiles": [
       {
         "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
-        "sha256": "7fbf14fd8cd8de359e058233026f954907feafa01f66f28068d2d932dd47b9dd"
+        "sha256": "b3ad61173278e0290835189870af7c4de2425cd9eb1e374f78f562da9dd0db55"
       },
       {
         "path": "src-ui/src/components/usage-stats/UsageRollupPanel.css",
