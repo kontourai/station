@@ -681,7 +681,9 @@ test('a suggested follow-up waits for a writable empty composer, inserts for edi
                     ? 'Ready.'
                     : turnId === 'second'
                       ? 'Would you like me to run the tests?'
-                      : 'Fixed.\n\nNext step: Run the tests.',
+                      : turnId === 'assistant-voice'
+                        ? 'Fixed.\n\nNext step: I can add a test for slow searches.'
+                        : 'Fixed.\n\nNext step: Run the tests.',
                 sessionId: 'tab-host',
                 turnId,
                 answerEligible: true,
@@ -721,16 +723,25 @@ test('a suggested follow-up waits for a writable empty composer, inserts for edi
   await user.keyboard('{Escape}');
   expect(suggestion()).toBeNull();
   expect(sent).toEqual([]);
-  view.rerender(tree('native', true));
-  const key = [
+  const key = (turnId: string) => [
     'prompt-suggestion',
     connection.targetApiBase,
     connection.requestScope.authorityKey,
     'tab-host',
-    'native',
+    turnId,
   ];
+  // Sending the assistant's own words would put them in the person's mouth.
+  view.rerender(tree('assistant-voice'));
+  expect(suggestion()).toBeNull();
   act(() => {
-    client.setQueryData(key, 'Review the patch.');
+    client.setQueryData(key('assistant-voice'), 'Add that test.');
+  });
+  await screen.findByRole('button', {
+    name: 'Insert suggestion: Add that test.',
+  });
+  view.rerender(tree('native', true));
+  act(() => {
+    client.setQueryData(key('native'), 'Review the patch.');
   });
   expect(suggestion()).toBeNull();
   view.rerender(tree('native'));
