@@ -23,13 +23,8 @@ import {
   inspectAttentionRequest,
   sendExecutionMessage,
 } from '@kontourai/station-sdk/client';
-import {
-  getChatOperationFailure,
-  recordChatOperationFailure,
-} from './cli-runtime-state.js';
+import { recordChatOperationFailure } from './cli-runtime-state.js';
 import { describeApiError, printJson, requestJson } from './core-api.js';
-
-export { getChatOperationFailure };
 
 import { EXIT_ON_REQUEST_FAIL, type OnRequestMode } from './model-options.js';
 import {

@@ -777,7 +777,7 @@ export function listReviewNoteFilesAt(root, ref) {
  * @param {string} root
  * @param {string} ref
  */
-export function listNoteArchiveFilesAt(root, ref) {
+function listNoteArchiveFilesAt(root, ref) {
   return lsTree(root, ref, ARCHIVES);
 }
 
