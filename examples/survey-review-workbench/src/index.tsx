@@ -28,7 +28,13 @@ import {
 import '@kontourai/survey/review-workbench.css';
 import type { LayoutComponentProps } from '@kontourai/station-sdk';
 import { useApiBase, useNavigation } from '@kontourai/station-sdk';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import './workbench.css';
 
 const PLUGIN_NAME = 'survey-review-workbench';
@@ -76,12 +82,26 @@ async function fetchJson(
   return body;
 }
 
+/** Station resolves its appearance to `light` or `dark` on the root element. */
+function subscribeToTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, {
+    attributeFilter: ['data-theme'],
+  });
+  return () => observer.disconnect();
+}
+
+function hostTheme() {
+  return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+}
+
 export function SurveyReviewWorkbench(_props: LayoutComponentProps) {
   const { apiBase } = useApiBase();
   const navigation = useNavigation();
   const projectSlug = navigation.selectedProject ?? null;
 
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const theme = useSyncExternalStore(subscribeToTheme, hostTheme);
   const [sessions, setSessions] = useState<SessionListEntry[]>([]);
   const [activeSession, setActiveSession] = useState<string | null>(null);
   const [persistence, setPersistence] =
@@ -337,7 +357,13 @@ export function SurveyReviewWorkbench(_props: LayoutComponentProps) {
           </p>
         </div>
       ) : null}
-      <div className="srw-workbench" ref={mountRef} data-testid="srw-mount" />
+      {/* Survey scopes its stylesheet to `.survey-workbench-embed`. */}
+      <div
+        className="srw-workbench survey-workbench-embed theme-survey"
+        data-theme={theme}
+        ref={mountRef}
+        data-testid="srw-mount"
+      />
     </div>
   );
 }
