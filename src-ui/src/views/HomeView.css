@@ -519,8 +519,8 @@
 }
 /* With no activity chart its row is empty, so its gap goes too. */
 .home-view__board:has(> .home-dash ~ .home-dash):not(
-    :has(> .home-dash > .home-dash__card:not([data-lead]))
-  ) {
+  :has(> .home-dash > .home-dash__card:not([data-lead]))
+) {
   margin-block-end: calc(var(--k-space-4) * -1);
 }
 @container home-dash (inline-size >= 40rem) {

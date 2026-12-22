@@ -998,7 +998,7 @@ The implementation is shared by both Inbox presentations; Home and
 sidebar hosts retain their own actions.
 Home lists a chat once. A snoozed chat moves out of Continue and into
 **Recent work → Snoozed**, and one marked done into **Recent work → Marked
-done**, whose rows offer Reopen; Continue then takes the next newest work. Work
+done**, whose rows offer Reopen; Continue then takes the next newest work, never a Task that is over. Work
 that is running or needs the person stays in its lane. Home files by the same
 records as the Inbox (`useWorkDone`). When Continue holds the only item, Home hides
 Recent work unless it needs to show loading, errors or a remote status.
