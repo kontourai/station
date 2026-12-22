@@ -63,9 +63,11 @@ when both sides have room and no side regions are visible. Short touch
 viewports keep one tool at a time.
 This source contract does not renew browser or native geometry qualification.
 
-Checkout file links in Coding's conversation open in the Coding workbench
-while the Chat workspace preview is off. With the preview enabled, those
-links open in a related File preview region. A session file outside the
+Checkout file links in the conversation of a contributed layout that owns Chat
+open in that layout while the Chat workspace preview is off. With the preview
+enabled, those links open in a related File preview region. The dock's Changed
+files open where its chat's file links do. The built-in Coding layout's address
+leads to Chats and cannot carry a file, so no file opens through it. A session file outside the
 checkout still uses the Station-scoped preview in either mode.
 
 ## Mobile tool navigation (2026-10-27)
@@ -899,7 +901,9 @@ layer is open (`RegionChromeBar` `onBackToChat`; the iOS app has no
 swipe-back) — returns to Chat: Chat reselected, its maximize and visibility
 restored, and the tab the layer minted removed (a phone has no tab strip, so
 a tab left behind Chat would be one nobody can see or close;
-`restorePhonePaneLayer`). Where a wide touch device does show a tab strip,
+`restorePhonePaneLayer`). The phone reader keeps its own Back entry while a layer
+covers it, although its view unmounts: Back from the layer lands on that entry
+and the reader re-attaches to it, and the next Back leaves the chat. Where a wide touch device does show a tab strip,
 the strip omits Chat's tab while the layer is open: "‹ Chat" is the way back,
 and a second Chat control beside it named the same move. A minted pane the layer moved out of another
 (hidden) dock region goes back to its tab slot there on Back, "‹ Chat" or a

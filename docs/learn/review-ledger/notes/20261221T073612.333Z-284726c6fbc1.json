@@ -1,0 +1,13 @@
+{
+  "revision": "60981efbcd04bf4f51e38ac9231e5eeaf3a32291",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Inspected project-with-task.png and the Project walkthrough. The capture shows one Backlog task and no document picker. The new .project-page__doc-check selector only stretches the shared checkbox in document selection cells. The board, project navigation, starter work and first-run steps are unchanged.","inputs":["src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Inspected project-with-task.png and the Project walkthrough. The capture shows one Backlog task and no document picker. The new .project-page__doc-check selector only stretches the shared checkbox in document selection cells. The board, project navigation, starter work and first-run steps are unchanged.","inputs":["src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Inspected project-with-task.png and the Project walkthrough. The capture shows one Backlog task and no document picker. The new .project-page__doc-check selector only stretches the shared checkbox in document selection cells. The board, project navigation, starter work and first-run steps are unchanged.","inputs":["src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inspected project-with-task.png and the Project walkthrough. The capture shows one Backlog task and no document picker. The new .project-page__doc-check selector only stretches the shared checkbox in document selection cells. The board, project navigation, starter work and first-run steps are unchanged.","inputs":["src-ui/src/views/ProjectPage.css"]}
+  ]
+}

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { publishCurrentDevicePlatform } from '@kontourai/station-connect/current-device';
 import {
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
@@ -213,7 +214,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
     },
 }));
 
-import { GuidedConnect } from '../components/GuidedConnect';
+import GuidedConnect from '../components/GuidedConnect';
 
 describe('GuidedConnect', () => {
   beforeEach(() => {
@@ -360,6 +361,32 @@ describe('GuidedConnect', () => {
     render(<GuidedConnect />);
     expect(screen.queryByText(/On the computer running Station\?/)).toBeNull();
   });
+
+  test.each([
+    ['This browser', false, false],
+    ['This computer', true, false],
+    ['This device', true, true],
+  ] as const)(
+    'names the removed client and offers recovery: %s',
+    (name, isTauri, isMobile) => {
+      native.isTauri = isTauri;
+      native.isMobile = isMobile;
+      native.isDesktop = isTauri && !isMobile;
+      publishCurrentDevicePlatform(native);
+      try {
+        render(<GuidedConnect notice={{ kind: 'removed' }} />);
+        expect(screen.getByRole('alert').textContent).toBe(
+          `${name} was removed. Use a new sign-in link or code to reconnect.`,
+        );
+      } finally {
+        publishCurrentDevicePlatform({
+          isTauri: false,
+          isMobile: false,
+          isDesktop: false,
+        });
+      }
+    },
+  );
 
   test('says why this browser landed here inside the full-screen layer (#2612)', () => {
     const { container } = render(

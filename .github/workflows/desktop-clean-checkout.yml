@@ -13,10 +13,10 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
@@ -45,7 +45,7 @@ jobs:
 
   windows-bundle:
     name: Windows NSIS packaging
-    runs-on: windows-latest
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025' }}
     timeout-minutes: 120
     permissions: { contents: read }
     steps:
@@ -70,6 +70,7 @@ jobs:
       - name: Verify signed updater install and signature refusals
         shell: pwsh
         env:
-          STATION_UPDATER_RUNNER: ${{ runner.environment }}
+          # GitHub reports Blacksmith's disposable VMs as self-hosted.
+          STATION_UPDATER_RUNNER: ${{ startsWith(runner.name, 'blacksmith-') && 'blacksmith' || runner.environment }}
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: ./scripts/verify-windows-updater-install.ps1

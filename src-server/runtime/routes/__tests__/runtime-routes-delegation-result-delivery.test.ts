@@ -48,6 +48,7 @@ import {
   mintStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const PARENT = 'op-caller-global';
 const CHILD = 'task:child-runtime-1';
@@ -326,7 +327,7 @@ async function composeOver(
     }),
     projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
     taskGraphService: {
-      listTasks: () => [],
+      ...routeTaskGraphStub(),
       readTaskView: (id: string) =>
         id === TASK && support.taskLead
           ? { id, sessionId: support.taskLead }
