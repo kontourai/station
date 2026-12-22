@@ -147,6 +147,31 @@ describe('engineToolPhrase', () => {
     }
   });
 
+  test("OpenCode's code-mode execute is a script, never a shell command", () => {
+    const code = 'const r = await search({ query: "todo" });\nreturn r;';
+    expect(engineToolPhrase('execute', 'done', { args: { code } })).toEqual({
+      text: 'Ran a script',
+      activity: 'script',
+    });
+    expect(
+      engineToolPhrase('execute', 'running', { args: { code } })?.text,
+    ).toBe('Running a script');
+    // Without code it is not the code-mode tool, and another server's
+    // `execute` is that server's tool.
+    expect(engineToolPhrase('execute', 'done', { args: {} })).toBeUndefined();
+    expect(
+      engineToolPhrase('execute', 'done', { args: { code: '  ' } }),
+    ).toBeUndefined();
+    expect(
+      engineToolPhrase('execute', 'done', {
+        args: { code },
+        server: 'sandbox',
+      }),
+    ).toBeUndefined();
+    expect(ENGINE_ACTIVITY_SUMMARY.script.done(2)).toBe('Ran 2 scripts');
+    expect(ENGINE_ACTIVITY_SUMMARY.script.pending(1)).toBe('1 script');
+  });
+
   test('claims only bare engine names, never another server\u2019s tool', () => {
     expect(isEngineBuiltinTool('Task')).toBe(true);
     expect(isEngineBuiltinTool('task', 'linear')).toBe(false);

@@ -3,6 +3,7 @@ import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-se
 import { expect, type Page } from '@playwright/test';
 import type { AuthenticatedE2ERequest } from './authenticated-request';
 import { resolveE2EApiBase } from './e2e-target';
+import { writePreviewFixture } from './preview-write';
 
 const preferencesPath = '/api/me/preferences';
 
@@ -28,7 +29,9 @@ export async function withOfferedPreviews(
     );
   };
   const set = async (id: string, enabled: boolean) => {
-    const response = await operator.put(`${url}/${id}`, { data: { enabled } });
+    const response = await writePreviewFixture(() =>
+      operator.put(`${url}/${id}`, { data: { enabled } }),
+    );
     expect(response.ok(), id).toBe(true);
   };
   const offered = await read();
@@ -62,11 +65,13 @@ export async function withOfferedPreviews(
       }
     }
     expect.soft(failures, 'Could not restore Station previews').toEqual([]);
-    const restored = await operator.patch(preferencesUrl, {
-      data: {
-        developerToolsEnabled: original.values.developerToolsEnabled ?? null,
-      },
-    });
+    const restored = await writePreviewFixture(() =>
+      operator.patch(preferencesUrl, {
+        data: {
+          developerToolsEnabled: original.values.developerToolsEnabled ?? null,
+        },
+      }),
+    );
     expect(restored.ok()).toBe(true);
     expect((await restored.json()).data.values.developerToolsEnabled).toBe(
       original.values.developerToolsEnabled,
@@ -96,7 +101,16 @@ async function enableDeveloperTools(page: Page) {
 }
 
 async function enableDevicePreviews(page: Page, previewCount: number) {
-  await page.goto('/settings?view=feature-previews');
+  const [catalog] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/feature-previews',
+    ),
+    page.goto('/settings?view=feature-previews'),
+  ]);
+  expect(catalog.ok()).toBe(true);
+  expect(await catalog.finished()).toBeNull();
   await expect(
     page.locator('#section-feature-previews [role=switch][aria-checked=true]'),
   ).toHaveCount(previewCount);

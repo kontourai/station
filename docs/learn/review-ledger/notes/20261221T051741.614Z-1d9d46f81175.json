@@ -1,0 +1,9 @@
+{
+  "revision": "effe13fb4770212d8dc1e343c60fc8b1771f5b70",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Confirmed the daily-driver comparison still uses public handshake p99 and observed stalls. Opt-in authenticated identity samples pool separately, require a complete batch and leave the default comparison and live-engine qualification limits intact.","inputs":["scripts/bench/server-scenario-sustained.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Confirmed the daily-driver comparison still uses public handshake p99 and observed stalls. Opt-in authenticated identity samples pool separately, require a complete batch and leave the default comparison and live-engine qualification limits intact.","inputs":["scripts/bench/server-scenario-sustained.mjs"]}
+  ]
+}

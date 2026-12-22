@@ -33,6 +33,10 @@
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
     },
+    "src-ui/src/components/flow/FlowRunConsole.css": {
+      "count": 1,
+      "reason": "The Flow run console's own two-pane geometry: at 768px the fixed 300px run list stacks above the run detail and the console scrolls as one page, so the detail is never a squeezed region that scrolls with nothing to focus (Gallery axe scrollable-region-focusable on project-legacy-flow). It is a builtin layout component, not a SplitPaneLayout surface."
+    },
     "src-ui/src/components/home/HomeSlotNarrow.css": {
       "count": 1,
       "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
@@ -80,10 +84,6 @@
     "src-ui/src/components/editor-controls.css": {
       "count": 1,
       "reason": "This IS the shared editor-button primitive's touch floor \u2014 the one other stylesheets defer to (station#3783 moved their copies here)."
-    },
-    "src-ui/src/components/first-run/Coachmark.css": {
-      "count": 1,
-      "reason": "First-run coachmark: its own action touch floors."
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "count": 2,

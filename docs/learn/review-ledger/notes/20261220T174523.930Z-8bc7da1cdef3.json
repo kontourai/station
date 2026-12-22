@@ -1,0 +1,9 @@
+{
+  "revision": "c060d5423db755f87ef8ea289816d19d869d3066",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the native Diagnostics disclosure against the Monitoring guide, abstraction review and shared providers example. A native toggle requests the existing guard before unmounting. Cancel reopens the disclosure with its draft, and Discard releases the editor. No changes to provider authority, activity history or the other Profile panels.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Reviewed the native Diagnostics disclosure against the Monitoring guide, abstraction review and shared providers example. A native toggle requests the existing guard before unmounting. Cancel reopens the disclosure with its draft, and Discard releases the editor. No changes to provider authority, activity history or the other Profile panels.","inputs":["src-ui/src/pages/ProfilePage.tsx"]}
+  ]
+}

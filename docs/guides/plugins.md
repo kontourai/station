@@ -33,10 +33,25 @@ Installed in-process browser plugins and draft previews load JavaScript by
 same-origin URL, without a shell CSP nonce. Desktop installed plugins use the
 host-authenticated `station-plugin:` protocol (the exact
 `http://station-plugin.localhost` alias only in the Windows configuration). The Rust handler serves
-only `/api/plugins/<name>/bundle.js` and `bundle.css` from this desktop's
-supervised local Station. It attaches the host-held credential, refuses
-redirects and responses over 16 MiB, and revalidates local ownership and active
-authorization before delivering bytes. The server's installed-artifact reader
+only `/api/plugins/<name>/bundle.js` and `bundle.css`, from one of two owners.
+A request without a transport goes to this desktop's supervised local Station
+at `http://127.0.0.1:<port>`, as before. A request with `transport=pinned`
+comes from a Station on this computer that the app reached through the
+[pinned local listener](../design/local-host-trust.md#what-is-built): the
+active saved Station must hold a host-enrolled credential, its enrolled
+origin must be `https://127.0.0.1:<port>` with the requested port, and the
+credential's keychain binding must name this desktop runtime's own home. The
+bundle is fetched only over a TLS connection that proves the identity key in
+that binding, at the port the home publishes now. Each request is bound to
+its transport: a pinned request is never served from a plain server on the
+same port, and a plain request is refused while the active Station is
+host-enrolled. The handler attaches the host-held credential, refuses
+redirects and responses over 16 MiB, and revalidates the owner (local
+ownership, or the pinned binding) and active authorization before
+delivering bytes. A pinned Station's bundles load like the supervised
+Station's, without the remote-bundle prompt, but get no device activity
+port or other native grant, and no plugin permission is approved
+automatically. The server's installed-artifact reader
 checks the recorded content digest when present and rechecks it after reading.
 The credential never crosses into the WebView. Before scheduling work or
 accessing credentials, the registration closure requires an allowed webview

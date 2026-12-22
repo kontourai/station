@@ -45,7 +45,10 @@ const expectedDependencies = new Map(
     'packages/sdk/src/queries.ts': 'sdk-export',
     'packages/sdk/src/terminal-view/index.ts': 'sdk-export',
     'packages/sdk/src/query-domains/chatRuntimeCoding.ts': 'sdk-route-adapter',
+    'packages/sdk/src/query-domains/coding-write-response.ts':
+      'sdk-route-adapter',
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
+    'packages/sdk/src/query-domains/gitStatus.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
     // The Browse route tells only the operator in person which folders are Git
@@ -189,6 +192,7 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/turn-comment-gutter.css':
       'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
+    'src-ui/src/components/coding-layout/diff-files.ts': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.
     'src-ui/src/components/coding-layout/diffGlyphs.tsx': 'presentation',

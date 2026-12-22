@@ -1,0 +1,9 @@
+{
+  "revision": "15cfd73eb74dda8c853ca989d5bfc61d58004fc3",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed Settings, the inline viewer and the updated activity fixture. Agent JavaScript remains off by default. The hit area includes the setting's state word. The fixture now sends events after the existing history watermark. Permission and session requirements stay the same.","inputs":["docs/guides/browser-workspace.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the inline Browser activity example against the conversation window and its event stream. Sequence numbers follow history in the simulated stream. No change to projection, producer or server ownership.","inputs":["docs/architecture/module-map.md","tests/inline-browser-activity.spec.ts"]}
+  ]
+}

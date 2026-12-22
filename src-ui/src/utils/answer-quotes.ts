@@ -1,6 +1,5 @@
 import type { OrchestrationQuoteSource } from '@kontourai/station-contracts/orchestration';
 import {
-  citationLabel,
   newCitationId,
   parseSavedCitation,
   type SavedCitation,
@@ -246,12 +245,13 @@ export function migrateLegacyDraftQuotes(
   if (!quotes.some((quote) => !('kind' in quote)))
     return { text, quotes: [...quotes] };
   let migratedText = text;
-  const taken = new Set<string>();
+  // Anchors are numbered in reading order; these follow any already there.
+  let number = text.split('@[q:').length - 1;
   const migrated = quotes.map((quote) => {
     if ('kind' in quote) return quote;
     const citation = citationFromLegacyQuote(quote);
-    const label = citationLabel(citation.text, taken);
-    taken.add(label);
+    number += 1;
+    const label = String(number);
     migratedText = `${migratedText}${migratedText && !/\s$/u.test(migratedText) ? ' ' : ''}@[q:${label}|${citation.id}] `;
     return citation;
   });
