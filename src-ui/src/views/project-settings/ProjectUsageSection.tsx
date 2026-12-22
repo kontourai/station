@@ -2,58 +2,53 @@ import {
   projectUsageTotals,
   type UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useUsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
-import { Button } from '../../components/Button';
+import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
 import { PageSection } from '../../components/PageSection';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  describeReadFailureDetail,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
+import {
+  usageRowCost,
+  usageRowValue,
+} from '../../components/usage-stats/usage-view-model';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
-import { userFacingErrorMessage } from '../../utils/errorText';
+import { useShowEstimatedCosts } from '../../lib/cost-formatting';
 
 const DAYS = 30;
 
-/** Input plus output tokens, or `undefined` when neither was reported. */
-function rowTokens(row: UsageRollupRow): number | undefined {
-  if (row.inputTokens === undefined && row.outputTokens === undefined)
-    return undefined;
-  return (row.inputTokens ?? 0) + (row.outputTokens ?? 0);
+function hasEstimate(row: UsageRollupRow): boolean {
+  return Boolean(row.estimatedCost ?? row.estimatedCostBuckets?.length);
 }
 
-function formatTokens(value: number | undefined): string {
-  return value === undefined ? '—' : value.toLocaleString();
-}
-
-/** One-currency costs only; anything else is shown as mixed. */
+/** A row priced only by an estimate that is turned off is hidden, not unreported. */
 function rowCost(row: UsageRollupRow, showEstimates: boolean): string {
-  const reported = row.reportedCost
-    ? [row.reportedCost]
-    : row.reportedCostBuckets;
-  const estimates = row.estimatedCost
-    ? [row.estimatedCost]
-    : row.estimatedCostBuckets;
-  const source = reported?.length ? 'reported' : 'estimated';
-  const costs = reported?.length
-    ? reported
-    : showEstimates
-      ? estimates
-      : undefined;
-  if (costs && costs.length > 1)
-    return source === 'estimated'
-      ? 'Mixed currencies (est.)'
-      : 'Mixed currencies';
-  return formatCost(costs?.[0], source, showEstimates) ?? '—';
+  const reported = row.reportedCost ?? row.reportedCostBuckets?.length;
+  return !showEstimates && !reported && hasEstimate(row)
+    ? 'Hidden'
+    : usageRowCost(row, showEstimates);
+}
+
+function isRefusal(error: unknown): boolean {
+  return error instanceof StationHttpError && [401, 403].includes(error.status);
 }
 
 function UsageTable({
   caption,
   rows,
   label,
+  showEstimates,
 }: {
   caption: string;
   rows: readonly UsageRollupRow[];
   label: (row: UsageRollupRow) => string;
+  showEstimates: boolean;
 }) {
-  const showEstimates = useShowEstimatedCosts();
   return (
     <table className="project-settings__usage-table">
       <caption>{caption}</caption>
@@ -68,12 +63,20 @@ function UsageTable({
         {rows.map((row) => (
           <tr key={row.key}>
             <th scope="row">{label(row)}</th>
-            <td>{formatTokens(rowTokens(row))}</td>
+            <td>{formatMeasuredTokens(usageRowValue(row, 'tokens'))}</td>
             <td>{rowCost(row, showEstimates)}</td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+function useProjectUsage(slug: string, groupBy: 'task' | 'model') {
+  const scope = useHostRequestAuthorityScope();
+  return useUsageRollupQuery(
+    { days: DAYS, groupBy, projectSlug: slug, localOnly: true, pageSize: 100 },
+    { requestScope: scope ?? undefined, requireRequestScope: true },
   );
 }
 
@@ -83,116 +86,123 @@ function UsageTable({
  */
 export function ProjectUsageSection({ slug }: { slug: string }) {
   const scope = useHostRequestAuthorityScope();
-  // A held render (`isPlaceholderData`) is the previous Project's or
-  // grouping's rows while this one loads; it is dimmed and labelled below.
-  const { isPlaceholderData: taskRowsHeld, ...byTask } = useUsageRollupQuery(
-    {
-      days: DAYS,
-      groupBy: 'task',
-      projectSlug: slug,
-      localOnly: true,
-      pageSize: 100,
-    },
-    { requestScope: scope ?? undefined, requireRequestScope: true },
-  );
-  const { isPlaceholderData: modelRowsHeld, ...byModel } = useUsageRollupQuery(
-    {
-      days: DAYS,
-      groupBy: 'model',
-      projectSlug: slug,
-      localOnly: true,
-      pageSize: 100,
-    },
-    { requestScope: scope ?? undefined, requireRequestScope: true },
-  );
-  const showingPreviousData = taskRowsHeld || modelRowsHeld;
+  const showEstimates = useShowEstimatedCosts();
+  const byTask = useProjectUsage(slug, 'task');
+  const byModel = useProjectUsage(slug, 'model');
   const taskRows = byTask.data?.rows ?? [];
   const modelRows = byModel.data?.rows ?? [];
+  const coverage = byTask.data?.coverage ?? [];
   const { total, coordinator } = projectUsageTotals(taskRows);
-  const incomplete = (byTask.data?.coverage ?? []).some(
-    (item) => item.state !== 'complete',
-  );
   const ordered = [...taskRows].sort(
     (a, b) => Number(!!a.taskId) - Number(!!b.taskId),
   );
-  const loading = byTask.isLoading || byModel.isLoading;
-  const failed = byTask.error ?? byModel.error;
+
+  // A failed refresh keeps its last answer in the cache. These figures may no
+  // longer be this device's to see, so a failure replaces them. A refused model
+  // read speaks for the same Project: only a later Task answer outlives it.
+  const taskFailure = useRetainedReadFailure(byTask, { held: true });
+  const modelFailure = useRetainedReadFailure(byModel, { held: true });
+  const failure =
+    taskFailure ??
+    (isRefusal(modelFailure?.error) &&
+    byTask.dataUpdatedAt <= byModel.errorUpdatedAt
+      ? modelFailure
+      : null);
+  // Station answers 200 with no rows when it could not read its own records.
+  const unread =
+    taskRows.length === 0 &&
+    coverage.some(({ state }) => state === 'offline' || state === 'stale');
+  // Every Task row has a model row, so an empty answer is a failed one.
+  const modelsUnread =
+    modelFailure !== null || (!!byModel.data && modelRows.length === 0);
+
+  const incomplete =
+    coverage.length === 0 || coverage.some(({ state }) => state !== 'complete');
+  const estimated = [...taskRows, ...(modelsUnread ? [] : modelRows)].filter(
+    hasEstimate,
+  );
 
   return (
     <PageSection
       id="section-usage"
       className="project-settings__section"
-      title="Usage"
-      description="Tokens this Project's Sessions used on this Station in the last 30 days."
+      title={`Last ${DAYS} days`}
+      description="Tokens and cost for this Project's Sessions on this Station."
     >
-      {loading ? (
-        <SkeletonBlock count={2} label="Loading usage" />
-      ) : failed && taskRows.length === 0 ? (
+      {!scope?.isCurrent() ? (
+        <Empty label="Connect to this Station to view usage" />
+      ) : failure || unread ? (
         <ErrorState
           variant="compact"
           title="Couldn't load usage"
-          description={userFacingErrorMessage(failed)}
-          action={
-            <Button
-              onClick={() => {
-                void byTask.refetch();
-                void byModel.refetch();
-              }}
-            >
-              Retry
-            </Button>
-          }
+          description={failure && describeReadFailureDetail(failure.error)}
+          retrying={failure?.retrying ?? byTask.isFetching}
+          onRetry={() => {
+            void byTask.refetch();
+            void byModel.refetch();
+          }}
         />
+      ) : !byTask.data ? (
+        <SkeletonBlock count={2} label="Loading usage" />
       ) : taskRows.length === 0 ? (
         <Empty
           label="Nothing reported yet"
           description="Usage appears after a Session in this Project reports it."
         />
       ) : (
-        <div
-          className={`content-stack${showingPreviousData ? ' project-settings__usage--stale' : ''}`}
-          aria-busy={showingPreviousData || undefined}
-        >
-          {showingPreviousData && (
-            <p className="project-settings__usage-note" role="status">
-              Showing the previous figures while this Project updates.
-            </p>
-          )}
+        <div className="content-stack">
           <dl className="project-settings__usage-totals">
             <div>
-              <dt>Project total</dt>
-              <dd>{formatTokens(total)}</dd>
+              <dt>Total tokens</dt>
+              <dd>{formatMeasuredTokens(total)}</dd>
             </div>
             <div>
-              <dt>Project chats</dt>
-              <dd>{formatTokens(coordinator)}</dd>
+              <dt>Project chat tokens</dt>
+              <dd>{formatMeasuredTokens(coordinator)}</dd>
             </div>
           </dl>
           {incomplete && (
             <p className="project-settings__usage-note">
-              Some engines did not report usage, so totals may be low.
+              Some usage may be missing, so totals may be low.
             </p>
           )}
+          {!showEstimates && estimated.length > 0 && (
+            <p className="project-settings__usage-note">
+              Estimated costs are hidden. Change this in Settings › Chat and
+              voice.
+            </p>
+          )}
+          {showEstimates &&
+            estimated.some((row) => row.pricingStatus !== 'priced') && (
+              <p className="project-settings__usage-note">
+                Some usage has no price, so estimates may be low.
+              </p>
+            )}
           <UsageTable
             caption="By Task"
             rows={ordered}
+            showEstimates={showEstimates}
             label={(row) =>
               row.taskId ? `Task ${row.taskId.slice(0, 8)}` : 'Project chats'
             }
           />
-          {byModel.error ? (
+          {modelsUnread ? (
             <ErrorState
               variant="compact"
               title="Couldn't load usage by model"
-              description={userFacingErrorMessage(byModel.error)}
-              action={
-                <Button onClick={() => void byModel.refetch()}>Retry</Button>
+              description={
+                modelFailure && describeReadFailureDetail(modelFailure.error)
               }
+              retrying={modelFailure?.retrying ?? byModel.isFetching}
+              onRetry={() => void byModel.refetch()}
             />
+          ) : !byModel.data ? (
+            <SkeletonBlock count={1} label="Loading usage by model" />
           ) : (
             <UsageTable
               caption="By model"
               rows={modelRows}
+              showEstimates={showEstimates}
               label={(row) => row.model ?? 'Model not reported'}
             />
           )}
