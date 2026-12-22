@@ -36,8 +36,8 @@ labels:
 
 Each choice has a short explanation and the same row spacing. Detailed's
 **What's included** begins with a short list: app/build and device information,
-feature and connection outcomes, a destination-specific monthly code, the
-anonymous daily counts it also sends without that code, and the
+feature and connection outcomes, the anonymous daily counts (sent without a
+code), a destination-specific monthly code, and the
 account/content/path information that is never collected. The full server-owned
 field definitions remain available in a nested, initially collapsed
 **Technical details** disclosure. Its position does not change the revision

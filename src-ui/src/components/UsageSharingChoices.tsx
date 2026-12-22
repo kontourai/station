@@ -209,31 +209,26 @@ export function UsageSharingIncluded(
         <>
           <ul>
             <li>
-              App build and device information, feature use, and setup or
-              connection outcomes.
+              App build and device information, feature use, setup or connection
+              outcomes, and the anonymous daily counts.
             </li>
             <li>
               A random installation code changes monthly and is different for
               each destination.
             </li>
             <li>
-              It also sends the anonymous daily counts, without that code.
-            </li>
-            <li>
               Never account identity, conversation content, file paths,
               repository names, hostnames or branches.
             </li>
           </ul>
-          {props.dnt ? (
-            props.confirmation !== 'none' && (
-              <p>{`Select ${props.saveLabel ?? 'Save'} to keep this choice for when Do Not Track is off.`}</p>
-            )
-          ) : props.confirmation === 'host' ? (
-            <p>Detailed sharing is confirmed on the host computer.</p>
-          ) : (
-            props.confirmation !== 'none' && (
-              <p>{`Review what's included, then select ${props.saveLabel ?? 'Save'} to confirm detailed sharing.`}</p>
-            )
+          {props.confirmation !== 'none' && (
+            <p>
+              {props.dnt
+                ? `Select ${props.saveLabel ?? 'Save'} to keep this choice for when Do Not Track is off.`
+                : props.confirmation === 'host'
+                  ? 'Detailed sharing is confirmed on the host computer.'
+                  : `Review what's included, then select ${props.saveLabel ?? 'Save'} to confirm detailed sharing.`}
+            </p>
           )}
         </>
       )}
