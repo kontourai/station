@@ -1,0 +1,7 @@
+{
+  "revision": "e5aca72f01c43b5f6321633284a8fe4c8efbd016",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the assistant-row and tool-batch paragraphs against ReasoningSection (opens only on reader action; a live step reads Thinking with its headline on a LiveThought line that folds by height), MessageContent (the live edge is the last visible block, whitespace-only text excluded, on both the streaming row and the running row drawn without streaming renderers; settled rows keep each step as one closed headlined row), ToolCallBatch (shared LiveThought caption drawn as a batch child row; at the live edge the last call keeps its slot) and ChatMessageList's renderReasoning. Rewrote the reasoning-row and batch-caption sentences to match; the retired settings and engine-phrase claims are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ToolCallBatch.test.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/ToolCallBatch.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

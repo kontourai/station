@@ -1351,12 +1351,15 @@ bubble's ⋯ menu), "May have reached the agent" with Check and Discard…, and
 for not sent and may-have-reached, and caution-coloured for a send with no
 answer. An assistant row with nothing to draw renders no bubble: the streaming
 row appears with its first text, reasoning or tool row (the pill carries the
-starting state before that) and eases in, and a settled row whose only content
-is reasoning keeps a collapsed reasoning disclosure. A closed reasoning row
-leads with what the step is about, its opening heading or first sentence
-(**Checking the adapter · 412 words**), and reads **Reasoning** once open,
-where the body says the rest. On a
-phone, live reasoning disclosures also start collapsed. A turn that
+starting state before that) and eases in. A reasoning step opens only when the
+reader opens it, live or settled, on every screen size. While it is the last
+thing the turn has drawn it reads **Thinking · 38 words** with the step's
+opening heading or first sentence on the line under it, two lines at most;
+once anything follows it, that line folds by height and the row leads with
+the headline instead (**Checking the adapter · 412 words**). Open, it reads
+**Reasoning** and the body says the rest. A settled row keeps each step where
+it streamed, as that one closed line, so the answer does not move when the
+turn settles. A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
@@ -1421,8 +1424,12 @@ life, so its running calls changing never resize the card, and the elapsed time
 holds its column from the start, so its appearing never widens it. While the
 turn runs, a collapsed batch with reasoning shows its latest step's headline
 above the running calls, at most two lines, so the reader sees why the calls
-are happening; opening the batch shows every step as its own closed,
-headlined reasoning row, and the caption folds away when the turn settles.
+are happening; a lone step becoming a batch keeps that line where it was, so
+the first call changes the summary's words, not the shape. At the turn's
+live edge the last call keeps its row between calls rather than closing for
+the next one to open it again. Opening the batch shows every step as its own
+closed, headlined reasoning row; the caption and that row fold by height once
+the answer follows the batch or the turn settles.
 Tool rows read the same on every engine (`engine-tool-phrases`): an engine
 built-in such as Claude's `TodoWrite` or Codex's `update_plan` reads "Updated
 the plan · 3 of 6 done", another MCP server's tool reads as its own verb
