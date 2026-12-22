@@ -34,11 +34,6 @@
   overflow-wrap: anywhere;
 }
 
-.workspace-search__metadata {
-  color: var(--st-text-muted);
-  font-size: var(--st-meta);
-}
-
-.menu-row--active .workspace-search__metadata {
+.workspace-search__results .menu-row--active .global-find__context {
   color: color-mix(in srgb, var(--st-text), var(--st-text-muted));
 }

@@ -489,9 +489,10 @@ function RegionTabStrip({
       event.altKey &&
       (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
     ) {
+      // Keep Back and Forward from taking over at either end of the strip.
+      event.preventDefault();
       const toIndex = index + (event.key === 'ArrowRight' ? 1 : -1);
       if (toIndex < 0 || toIndex >= tabs.length) return;
-      event.preventDefault();
       onReorder(surfaceId, toIndex);
       return;
     }
@@ -693,10 +694,9 @@ export function RegionChromeBar({
    */
   regionActionsAbsorbed?: boolean;
   /**
-   * What the way back names: the conversation the layer's pane was opened
-   * from (its relation's opener), else Chat.
+   * Null shows only “Back” when its destination differs from Up.
    */
-  backLabel?: string;
+  backLabel?: string | null;
 }) {
   const barRef = useRef<HTMLDivElement | null>(null);
   // ONE open move menu for the whole bar, whichever trigger opened it (#2160).
@@ -846,12 +846,14 @@ export function RegionChromeBar({
             type="button"
             className="region-chrome__back"
             onClick={onBackToChat}
-            aria-label={`Back to ${backLabel}`}
+            aria-label={backLabel ? `Back to ${backLabel}` : 'Back'}
           >
             <span aria-hidden="true" className="region-chrome__back-glyph">
               ‹
             </span>
-            <span className="region-chrome__back-label">{backLabel}</span>
+            <span className="region-chrome__back-label">
+              {backLabel ?? 'Back'}
+            </span>
           </button>
         ) : null}
         <DockPlacementControl
