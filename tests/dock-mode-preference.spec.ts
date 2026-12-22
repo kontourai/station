@@ -494,7 +494,7 @@ test.describe('Dock Mode Preference', () => {
     await settleDock(page);
 
     // Cycle dock mode with keyboard shortcut
-    await page.keyboard.press('Meta+Shift+M');
+    await page.keyboard.press('ControlOrMeta+Shift+M');
     await settleDock(page);
 
     // URL should now contain dockSlotPlacement, cycled from the device setting.
@@ -503,7 +503,7 @@ test.describe('Dock Mode Preference', () => {
 
     // archive#1989 keeps its documented Developer chord; the two global actions must
     // remain distinct instead of silently resolving by registration priority.
-    await page.keyboard.press('Meta+Shift+D');
+    await page.keyboard.press('ControlOrMeta+Shift+D');
     await expect.poll(() => new URL(page.url()).pathname).toBe('/developer');
   });
 
