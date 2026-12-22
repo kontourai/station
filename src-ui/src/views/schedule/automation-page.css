@@ -192,6 +192,7 @@ p.automation-page__muted {
 .automation-page__monitor a {
   display: inline-flex;
   align-items: center;
+  color: var(--st-link);
 }
 
 /* ── Monitor and Who runs it ── */
