@@ -2,6 +2,38 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-22
+
+Nightly desktop `0.2.0-nightly.20261222` · Nightly for Android `0.2.0-nightly.20261222`
+
+[`eec52f1`](https://github.com/kontourai/station/commit/eec52f174ce7e2ef6e4eadf3b3b6acec9e6407c0)
+
+### Features
+
+- [#6788](https://github.com/kontourai/station/pull/6788) feat(computer): add operator-approved Computer access through Cua Driver
+
+### Fixes
+
+- [#6775](https://github.com/kontourai/station/pull/6775) fix(usage): preserve saved views across tabs and guard unsaved Insights edits
+- [#6821](https://github.com/kontourai/station/pull/6821) fix(ui): move pull-to-refresh to the top of Home and soften the gesture
+- [#6748](https://github.com/kontourai/station/pull/6748) fix(knowledge): preserve drafts, deduplicate memory decisions and withdraw stale access
+- [#6785](https://github.com/kontourai/station/pull/6785) fix(mobile): lead the sample with the conversation and keep controls clear of system bars
+- [#6777](https://github.com/kontourai/station/pull/6777) fix(projects): count retained Tasks by slug and ID before deletion
+- [#6769](https://github.com/kontourai/station/pull/6769) fix(projects): keep settings panel anchors unique and focus the labelled heading
+- [#6780](https://github.com/kontourai/station/pull/6780) fix(settings): show confirmed usage sharing choices and retry status in place
+
+## 2026-12-22
+
+Nightly npm package `0.13.0-nightly.20261222.50948579470`
+
+[`eec52f1`](https://github.com/kontourai/station/commit/eec52f174ce7e2ef6e4eadf3b3b6acec9e6407c0)
+
+### Fixes
+
+- [#6775](https://github.com/kontourai/station/pull/6775) fix(usage): preserve saved views across tabs and guard unsaved Insights edits
+- [#6821](https://github.com/kontourai/station/pull/6821) fix(ui): move pull-to-refresh to the top of Home and soften the gesture
+- [#6748](https://github.com/kontourai/station/pull/6748) fix(knowledge): preserve drafts, deduplicate memory decisions and withdraw stale access
+
 ## 2026-12-21
 
 Nightly npm package `0.13.0-nightly.20261221.50880611351`
@@ -117,52 +149,3 @@ Nightly desktop `0.2.0-nightly.20261219.1` · Nightly for Android `0.2.0-nightly
 - [#6703](https://github.com/kontourai/station/pull/6703) fix(chat): stop an Escape the composer consumed from reaching outer handlers (#6692)
 - [#6702](https://github.com/kontourai/station/pull/6702) fix(settings): hide Log requests in chat on hosted Stations
 - [#6699](https://github.com/kontourai/station/pull/6699) fix(ci): give fast-checks plans dense in process-heavy files more shards (#6693)
-
-## 2026-12-19
-
-Nightly desktop `0.2.0-nightly.20261219` · Nightly for Android `0.2.0-nightly.20261219` · Nightly npm package `0.13.0-nightly.20261219.50466135784`
-
-[`7f1a1d2`](https://github.com/kontourai/station/commit/7f1a1d2a8a8cb4d66bbe38f98d37134644132a35)
-
-### Features
-
-- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
-- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
-- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
-- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
-- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
-- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
-- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
-
-### Fixes
-
-- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
-- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
-- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
-
-## 2026-12-19
-
-Nightly desktop `0.2.0-nightly.20261218.3` · Nightly for Android `0.2.0-nightly.20261218.3`
-
-[`da32af5`](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)
-
-### Features
-
-- [#6357](https://github.com/kontourai/station/pull/6357) feat(sharing): add opt-in Task presence and shared answer review
-- [#6575](https://github.com/kontourai/station/pull/6575) feat(chat): bring the shared Agent & model picker to compact replies
-- [#6593](https://github.com/kontourai/station/pull/6593) feat: replay reviewed Open Factory benchmark cases and compare model runs
-- [#6669](https://github.com/kontourai/station/pull/6669) feat(tasks): rehearse Open Factory Blueprints with operator-only human gates
-- [#6592](https://github.com/kontourai/station/pull/6592) feat: review and exchange Open Factory benchmark cases from done Tasks
-- [#6616](https://github.com/kontourai/station/pull/6616) feat(chat): rank composer menu results and detect /, @, # at the caret
-- [#6324](https://github.com/kontourai/station/pull/6324) feat(fleet): review connections, place Project work and resume chats on their Station
-- [#6649](https://github.com/kontourai/station/pull/6649) feat(runtime): record VoltAgent framework route hits and own the Hono app type
-
-### Fixes
-
-- [#6670](https://github.com/kontourai/station/pull/6670) fix(previews): correct eight preview reviews' defects and record their decisions
-- [#6673](https://github.com/kontourai/station/pull/6673) fix(ci): install Python for node-pty builds in Playwright jobs
-- [#6652](https://github.com/kontourai/station/pull/6652) fix(server): isolate Station credentials from child workloads and sandboxed commands
-- [#6570](https://github.com/kontourai/station/pull/6570) fix(apps): show installed app icons and setup actions
-- [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
-- [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
-- [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)
