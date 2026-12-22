@@ -1887,9 +1887,8 @@ is staged, so preview first — it is the only thing that reports the
 `contentDigest` the install has to name.
 
 A contributed Agent whose `agent.json` names no `execution.agentConnectionId`
-runs on Station's own engine. With the `plugin-agent-engine-choice` Feature
-Preview on, the install instead records an engine for it as the person's
-choice: the one Station's default Agent uses, or one picked in the preview
+runs on Station's own engine unless the install records an engine for it as
+the person's choice: the one Station's default Agent uses, or one picked in the preview
 (`agentEngines`; see [install](../reference/api.md#install-plugin)). Authors
 need not, and cannot portably, name a connection id. A registry install
 (Apps › Discover, `POST /api/registry/plugins/install`) shows the same
@@ -2002,8 +2001,7 @@ DELETE /api/plugins/:name
 GET /api/plugins/check-updates
 ```
 
-Update has no review step. With the `plugin-agent-engine-choice` Feature
-Preview on, an Agent that the new version adds and that names no engine gets
+Update has no review step. An Agent that the new version adds and that names no engine gets
 the engine Station's default Agent uses, recorded as at install. Agents that
 were already installed keep what they run on, and a recorded engine choice is
 never replaced. Change an Agent's engine under **Agents**.
@@ -2117,8 +2115,7 @@ and [installation lifecycle](../design/plugin-installation-lifecycle.md) for
 refusals, retention and the legacy path's limits.
 
 If an install and its compensation both fail, the error gives a retained
-backup id. Enable **Plugin recovery inventory** in **Settings → Advanced →
-Feature previews**. An operator can run `station plugin recovery-backups` against that
+backup id. An operator can run `station plugin recovery-backups` against that
 Station to list the id, creation time, integration names, size, local path and
 manual recovery guidance. The API is `GET /api/plugins/recovery-backups` and
 requires the operator credential. Newly created backups carry their home
@@ -2462,8 +2459,7 @@ Nonempty lists add `chat.channels.register` (trusted),
 `standing-agents.templates.register` (active) to the consent review. Station
 binds grants to the reviewed bytes.
 
-Enable **Plugin operational contributions** under **Settings → Advanced →
-Feature previews**. The Station operator can then read
+The Station operator can read
 `GET /api/plugins/operational-contributions`. The response contains
 `automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
 on each entry. Use the pair of `pluginId` and local `id` as its identity.
@@ -2473,12 +2469,12 @@ kernel-owned surfaces.
 
 Custom transport delivery requires an embedding host that supplies
 `chatChannelAdapters` to `StationRuntime`. Each adapter uses version 1,
-ID `<pluginId>:<channelId>`, and the reviewed package digest. The preview
+ID `<pluginId>:<channelId>`, and the reviewed package digest. Station
 exposes channel binding, identity linking, and kill switches through host
 composition only. Operator UI and routes for those controls are still pending.
 Station checks the installed declaration, grant, channel binding, and kill
-switch before delivery. Turning off the preview, starting in safe mode,
-disabling the plugin in recovery, withdrawing consent, or removing the plugin
+switch before delivery. Starting in safe mode, disabling the plugin in
+recovery, withdrawing consent, or removing the plugin
 blocks new sends and catalog discovery for that plugin. The host can still
 revoke existing identity links for configured adapters. A send already handed
 to the transport can finish and record its result.

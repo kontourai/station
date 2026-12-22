@@ -7432,8 +7432,7 @@ acting as a person. A successful response has `success: true` and the
 `standingAgentTemplates`. Each row identifies its owning `pluginId` and
 local declaration `id`. The route sends `Cache-Control: no-store` and checks
 current installation, validation, and digest-bound grants on each request.
-Grant data that cannot be read returns 503. With the preview off, the route
-returns 404 with `code: "feature_preview_disabled"`. Discovery carries no
+Grant data that cannot be read returns 503. Discovery carries no
 execution authority. See [operational source declarations](../guides/plugins.md#operational-source-declarations).
 
 ### Plugin Command Effects
@@ -7748,9 +7747,8 @@ fake revisions or reuse a preview after its source changes; use the
 [SDK install flow](sdk.md).
 
 Optional `agentEngines` maps a contributed Agent's slug to the engine
-connection it runs on (`null`: Station's own engine). It applies while the
-`plugin-agent-engine-choice` Feature Preview is on, and only to an Agent the
-preview marked with `engine: { defaultConnectionId }`: one whose definition
+connection it runs on (`null`: Station's own engine). It applies only to an
+Agent the preview marked with `engine: { defaultConnectionId }`: one whose definition
 names no engine and that has no engine choice recorded. Such an Agent without
 an entry gets `defaultConnectionId`, the engine Station's default Agent uses;
 when that is `null` it stays on Station's engine as before. A connection id
@@ -7857,8 +7855,7 @@ and 503 `plugin-trust-records-unavailable`. A registry update answers registry
 refusals as install does too, such as 409 `agent-catalog-ambiguous` or 503
 `agent-catalog-unavailable`.
 
-The update takes no engine choice. With the `plugin-agent-engine-choice`
-Feature Preview on, it gives an Agent that the new version adds, and whose
+The update takes no engine choice. It gives an Agent that the new version adds, and whose
 definition names no engine, the engine Station's default Agent uses, recorded
 as at [install](#install-plugin). Agents the previous version declared are left
 as they were, and a recorded engine choice is never replaced.
@@ -8309,8 +8306,7 @@ Install trust refusals keep the direct install's status and `code` (409
 `plugin-trust-records-unavailable`); this route's text is in `message`. The same
 holds when `POST /api/registry/agents/install` resolves a plugin.
 
-Optional `agentEngines` works as on [install](#install-plugin): with the
-`plugin-agent-engine-choice` Feature Preview on, it picks the engine for each
+Optional `agentEngines` works as on [install](#install-plugin): it picks the engine for each
 contributed Agent the preview (`POST /api/plugins/preview` with `registryId`)
 marked with `engine`, and an Agent without an entry gets `defaultConnectionId`.
 An unknown connection id returns 400 with the reason in `message` before

@@ -5194,15 +5194,7 @@ export function configureRuntimeRoutes(
   // #5995, #6085: one engine choice for the direct install, the registry
   // install and update.
   const pluginAgentEngineChoice = context.describePluginAgentEngineChoice
-    ? {
-        preview: context.featurePreviews.bind({
-          id: 'plugin-agent-engine-choice',
-          label: 'Plugin Agent engine choice',
-          description:
-            "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
-        }),
-        describe: context.describePluginAgentEngineChoice,
-      }
+    ? { describe: context.describePluginAgentEngineChoice }
     : undefined;
   context.app.route(
     '/api/plugins',
@@ -5237,12 +5229,6 @@ export function configureRuntimeRoutes(
             : undefined,
         browserRecovery: context.pluginBrowserRecovery,
         operationalContributions: context.pluginOperationalContributions,
-        recoveryInventoryPreview: context.featurePreviews.bind({
-          id: 'plugin-recovery-inventory',
-          label: 'Plugin recovery inventory',
-          description:
-            'List retained plugin recovery material and manual recovery guidance.',
-        }),
         ...(pluginAgentEngineChoice
           ? { agentEngineChoice: pluginAgentEngineChoice }
           : {}),

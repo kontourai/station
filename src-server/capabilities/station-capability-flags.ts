@@ -206,8 +206,7 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // #5995: POST /api/plugins/install (src-server/routes/plugins/
   // plugin-install-routes.ts) accepts `agentEngines`. An older host strips the
   // field and installs on its own default, so a client offers the engine
-  // choice only on this flag. Whether the choice applies is the
-  // `plugin-agent-engine-choice` Feature Preview's. Served in every mode.
+  // choice only on this flag. Served in every mode.
   pluginAgentEngines: true,
   // #6085: POST /api/registry/plugins/install (src-server/routes/plugins/
   // registry.ts) accepts the same `agentEngines`. A separate flag because a

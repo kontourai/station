@@ -11,7 +11,6 @@ import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
@@ -46,7 +45,6 @@ const template = {
 const triggerGrant = 'automations.triggers.register';
 const templateGrant = 'standing-agents.templates.register';
 const channelGrant = 'chat.channels.register';
-const previewId = 'plugin-operational-contributions';
 const path = '/operational-contributions';
 const emptyCatalog = {
   success: true,
@@ -73,16 +71,10 @@ function fixture(bootRequested = false) {
   stores.push(store);
   const journal = store.createPackageMcpAdmissionJournal();
   const recovery = new PluginBrowserRecovery(home, bootRequested);
-  const previews = new FeaturePreviewRegistry(home, logger);
   const service = new PluginOperationalContributions({
     homeDir: home,
     journal,
     recovery,
-    preview: previews.bind({
-      id: previewId,
-      label: 'Plugin operational contributions',
-      description: 'Test catalog and adapters',
-    }),
   });
   let caller: PrincipalRef = {
     id: LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -115,7 +107,6 @@ function fixture(bootRequested = false) {
     asMember: () => {
       caller = { id: 'member', display: 'Member', kind: 'human' };
     },
-    setPreview: (enabled: boolean) => previews.setEnabled(previewId, enabled),
     setPluginEnabled: (enabled: boolean) =>
       app.request('/safe-mode', {
         method: 'PUT',
@@ -179,13 +170,6 @@ test('the catalog requires a person acting as operator and current, digest-bound
     expect(existsSync(join(root, 'executed'))).toBe(false);
     return response.json();
   };
-  const disabled = await get();
-  expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId,
-  });
-  await f.setPreview(true);
   writeFileSync(
     pluginGrantsPath(f.home),
     JSON.stringify({ [name]: [triggerGrant, templateGrant] }),
@@ -241,7 +225,6 @@ test('retiring a managed installation withdraws a still-present package from dis
     throw new Error('Fixture installation missing');
   await installReviewer(f.home, source, observed.installation.incarnation);
   await grantPermissions(f.home, name, [triggerGrant, templateGrant]);
-  await f.setPreview(true);
   expect(await (await f.app.request(path)).json()).toEqual(admittedCatalog);
 
   const retirement = f.journal.requestRetirement(observed.installation);
@@ -256,7 +239,6 @@ test('catalog templates require a loadable installed Agent owned by the plugin',
   const f = fixture();
   const root = join(f.plugins, name);
   writeManifest(root);
-  await f.setPreview(true);
   await grantPermissions(f.home, name, [triggerGrant, templateGrant]);
   const read = async () => {
     const response = await f.app.request(path);
@@ -340,7 +322,6 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
     expect(send).toHaveBeenCalledTimes(priorSends);
     expect(core.deliveryLog()[0].outcome).toEqual({ state: 'refused', reason });
   }
-  await f.setPreview(true);
   await refused('not-connected');
   await grantPermissions(f.home, name, [channelGrant, triggerGrant]);
   expect(await core.isDisabled(app)).toBe(false);
@@ -366,9 +347,6 @@ test('the composed chat core rechecks adapter registration, permission, kill swi
   core.setKillSwitch(killSwitch, currentOperator);
   await refused('app-disabled');
   core.setKillSwitch({ ...killSwitch, disabled: false }, currentOperator);
-  await f.setPreview(false);
-  await refused('not-connected');
-  await f.setPreview(true);
 
   expect((await f.setPluginEnabled(false)).status).toBe(200);
   await refused('not-connected');
@@ -416,7 +394,6 @@ test.each([
   'refuses a host adapter for channel $channel with declaration version $version',
   async ({ channel, version }) => {
     const f = chatFixture({ channel, channelVersion: version });
-    await f.setPreview(true);
     await grantPermissions(f.home, name, [channelGrant]);
     expect(await f.core.isDisabled(f.app)).toBe(true);
     await expect(f.core.bind(f.binding, () => true)).rejects.toThrow(
@@ -436,7 +413,6 @@ test.each([
 
 test('global safe mode blocks chat adapter admission and delivery', async () => {
   const f = chatFixture({ bootRequested: true });
-  await f.setPreview(true);
   await grantPermissions(f.home, name, [channelGrant]);
   await expect(f.core.bind(f.binding, () => true)).rejects.toThrow(
     'Invalid channel binding',
@@ -456,7 +432,6 @@ test('global safe mode blocks chat adapter admission and delivery', async () => 
 
 test('a legacy grant without a digest blocks chat adapter admission and delivery', async () => {
   const f = chatFixture();
-  await f.setPreview(true);
   await grantPermissions(f.home, name, [channelGrant]);
   await f.core.bind(f.binding, () => true);
   writeFileSync(
@@ -488,11 +463,6 @@ test.each([
       expect((await f.setPluginEnabled(enabled)).status).toBe(200);
     },
   },
-  {
-    state: 'preview is off',
-    setAvailable: (f: ReturnType<typeof chatFixture>, enabled: boolean) =>
-      f.setPreview(enabled),
-  },
 ])(
   'an identity link revoked while the $state stays revoked',
   async ({ setAvailable }) => {
@@ -500,7 +470,6 @@ test.each([
     const { app, core, link } = f;
     const isOperator = () => true;
     const revokedAt = '2026-12-10T01:00:00.000Z';
-    await f.setPreview(true);
     await grantPermissions(f.home, name, [channelGrant]);
     await core.links.link(link, isOperator);
     expect(await core.links.lookup(app, link.externalUserId)).toEqual({
@@ -523,7 +492,7 @@ test.each([
   },
 );
 
-test('a configured adapter can be disabled before preview or consent', async () => {
+test('a configured adapter can be disabled before consent', async () => {
   const f = chatFixture();
   const killSwitch = {
     app: f.app,
@@ -533,7 +502,6 @@ test('a configured adapter can be disabled before preview or consent', async () 
   };
   f.core.setKillSwitch(killSwitch, () => true);
 
-  await f.setPreview(true);
   await grantPermissions(f.home, name, [channelGrant]);
   await expect(f.core.deliver(f.context, 'Update')).resolves.toBe(false);
   expect(f.core.deliveryLog()[0].outcome).toEqual({
@@ -550,7 +518,6 @@ test('a configured adapter can be disabled before preview or consent', async () 
 
 test('binding and linking roll back when consent changes before commit', async () => {
   const f = chatFixture();
-  await f.setPreview(true);
   const path = pluginGrantsPath(f.home);
   const revokeBeforeCommit = () => {
     let checks = 0;

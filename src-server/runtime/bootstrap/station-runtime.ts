@@ -2552,12 +2552,6 @@ export class StationRuntime {
         journal:
           this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
         recovery: this.pluginBrowserRecovery,
-        preview: this.featurePreviews.bind({
-          id: 'plugin-operational-contributions',
-          label: 'Plugin operational contributions',
-          description:
-            'Discover consented Automation triggers and Orbit agent templates, and enable consented Chat-App transports supplied by this host.',
-        }),
       });
       this.chatApps = this.pluginOperationalContributions.createChatAppCore(
         options.chatChannelAdapters,

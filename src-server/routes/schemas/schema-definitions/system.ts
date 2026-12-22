@@ -262,8 +262,7 @@ export const pluginRecoverySchema = z
 /**
  * #5995: the engine connection each contributed Agent runs on, by Agent slug;
  * `null` is Station's own engine. Applies only to an Agent the preview
- * offered an `engine` for, while the `plugin-agent-engine-choice` Feature
- * Preview is on.
+ * offered an `engine` for.
  */
 const pluginAgentEnginesSchema = z
   .record(z.string().min(1).max(128), z.string().min(1).max(256).nullable())
