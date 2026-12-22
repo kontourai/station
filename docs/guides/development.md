@@ -1058,10 +1058,15 @@ counterparts reach the same server route.
 
 ## New user-facing capabilities
 
-Ship new capabilities that are not yet hardened behind a Station-wide Feature
-Preview, off by default. Follow [Ship a feature preview](feature-previews.md)
-for scope, runtime binding, entry-point gating, refusal behavior, tests, user
-documentation, and promotion. Device developer previews serve local developer
+Put a new capability behind a Station-wide Feature Preview, off by default,
+only when it is not yet hardened and its off state protects the operator: it
+spends credits, sends data off the Station, runs in the background, or writes
+something hard to undo. Otherwise finish it before it lands, ship it without a
+switch, or make a lasting choice a setting. At most 15 previews may be offered;
+above that, a change that adds one retires another
+([preview budget](feature-previews.md#preview-budget)). Follow
+[Ship a feature preview](feature-previews.md) for scope, runtime binding,
+entry-point gating, refusal behavior, tests, user documentation, and promotion. Device developer previews serve local developer
 UI experiments and do not gate shared server behavior.
 
 ## Plugin Development
