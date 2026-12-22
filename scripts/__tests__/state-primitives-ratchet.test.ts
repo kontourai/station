@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import ts from 'typescript-api';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ALREADY_CANONICAL_EXCLUSIONS,
   applyPreShellLoadingExclusions,
@@ -649,6 +650,34 @@ describe('state-primitives-ratchet', () => {
       expect(
         collectModalFamilies(['a.tsx'], () => 'station-dialog__header').size,
       ).toBe(0);
+    });
+  });
+
+  describe('canonical Button pendingLabel resolution', () => {
+    it('excludes Button pendingLabel without touching disk via ts.createCompilerHost while still catching non-Button pendingLabel', () => {
+      const hostSpy = vi.spyOn(ts, 'createCompilerHost');
+      try {
+        const canonical = [
+          "import { Button } from '../components/Button';",
+          'export const Save = () => <Button pendingLabel="Saving…">Save</Button>;',
+        ].join('\n');
+        expect(
+          scanLoadingStringsFile('src-ui/src/views/Save.tsx', canonical),
+        ).toEqual([]);
+        expect(hostSpy).not.toHaveBeenCalled();
+
+        const bespoke = [
+          "import { Button } from '../components/Button';",
+          'const Custom = ({ pendingLabel }: { pendingLabel: string }) => <span>{pendingLabel}</span>;',
+          'export const Save = () => <Custom pendingLabel="Loading items…" />;',
+        ].join('\n');
+        expect(
+          scanLoadingStringsFile('src-ui/src/views/Save.tsx', bespoke),
+        ).toHaveLength(1);
+        expect(hostSpy).not.toHaveBeenCalled();
+      } finally {
+        hostSpy.mockRestore();
+      }
     });
   });
 

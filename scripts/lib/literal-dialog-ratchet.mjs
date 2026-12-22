@@ -242,7 +242,11 @@ export function checkLiteralDialogs() {
     )
       continue;
     const source = readFileSync(file, 'utf8');
-    if (!source.includes('role')) continue;
+    if (
+      !source.includes('role') ||
+      (!source.includes('dialog') && !/\\(?:[xu0-7]|\r?\n)/.test(source))
+    )
+      continue;
     const findings = literalDialogRoles(file, source);
     total += findings.length;
     const ceiling = Object.hasOwn(baseline, file) ? baseline[file] : 0;
