@@ -209,8 +209,8 @@ Check each command that can fail, as here. Without `|| exit 1`, a failed
   its script runs in the home folder.
 - It stops after 1 minute unless you choose another limit, up to 10 minutes.
   When it stops or exits, Station also stops the programs it started, and the
-  limit covers that too. A program that moves itself into a session of its own
-  is not found.
+  limit covers that too, including programs that detach, such as a background
+  `git gc`.
 - Station does not keep what it prints. To see why it failed, run it yourself
   in that folder. Anyone who can see the automation can see the script, so
   keep credentials out of it.
@@ -230,7 +230,8 @@ automations after you do.
 
 Turning **Check scripts** off holds every automation with a script: none runs, a
 waiting retry stays waiting, even after a restart, and **Run now** is refused.
-Its page says so. An automation imported from an older Station's file with a
+Its page says so. A run already under way doesn't start its agent: it shows as
+**Skipped** with the reason, and doesn't count as a failure. An automation imported from an older Station's file with a
 script is also held, until someone allowed to run commands opens **Edit**,
 reads the script and saves it. A script can't be combined with a pull request
 watch, and a Setup Bundle leaves out automations that have one.

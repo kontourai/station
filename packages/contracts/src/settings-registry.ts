@@ -719,7 +719,7 @@ export const APP_SETTINGS_REGISTRY = [
     // Read before every use (check-script-composition.ts), so a change
     // applies to runs already waiting.
     description:
-      'Scripts run commands with the access of the account Station runs under. Only this Station’s operator, or a device allowed to run commands, can add one. While this is off, automations that have one don’t run. Not available on Windows.',
+      'Scripts run commands with the access of the account Station runs under. Only this Station’s operator, or a device allowed to run commands, can add one. While this is off, automations that have one don’t run.',
     defaultValue: false,
   }),
   defineSetting({
@@ -1130,6 +1130,8 @@ export const INTERNAL_APP_CONFIG_FIELDS = [
   'defaultTerminalShell',
   // #6864: whether this host can be kept awake, for the two settings' rows.
   'keepAwakeSupported',
+  // #6862: whether this host can run check scripts, for that setting's row.
+  'checkScriptsSupported',
 ] as const satisfies readonly (keyof AppConfig)[];
 
 /**

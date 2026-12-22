@@ -76,14 +76,18 @@ afterEach(() => {
 });
 
 describe('scheduler event invalidation', () => {
+  test('a deferral refreshes runs: a held run is recorded as skipped or waiting', () => {
+    expect(getSchedulerEventInvalidationKeys('job.deferred')).toEqual([
+      ['scheduler'],
+      ['runs'],
+    ]);
+  });
+
   test('keeps started and missed events scheduler-only', () => {
     expect(getSchedulerEventInvalidationKeys('job.started')).toEqual([
       ['scheduler'],
     ]);
     expect(getSchedulerEventInvalidationKeys('job.missed')).toEqual([
-      ['scheduler'],
-    ]);
-    expect(getSchedulerEventInvalidationKeys('job.deferred')).toEqual([
       ['scheduler'],
     ]);
   });

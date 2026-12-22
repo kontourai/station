@@ -1242,6 +1242,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
     return job.checkNeedsReview ? 'needs-review' : undefined;
   }
 
+  /** Why a claimed retry that has not started is waiting, if it is. */
+  private readonly heldRetryWords = (job: StoredSchedulerJob) => {
+    const hold = this.checkScriptHold(job);
+    return hold && heldWords(hold);
+  };
+
   /**
    * Waits, holding no permit, while a claimed retry's check script may not
    * run. False when the scheduler stops first: the claim stays in the
@@ -1278,11 +1284,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
    */
   private async checkFor(
     receipt: SchedulerDispatchReceipt,
-  ): Promise<CheckScriptResult> {
+  ): Promise<CheckScriptResult | Readonly<{ heldFor: string }>> {
     const { job } = receipt;
     // First, so a retry never reuses an answer while check scripts are off.
     const hold = this.checkScriptHold(job);
-    if (hold) return checkNotStarted(new CheckScriptHeldError(hold));
+    if (hold) return { heldFor: heldWords(hold) };
     if (receipt.attempt > 1) {
       // A retry can have waited a long time for the setting.
       const stored = this.requireRead(this.ledger.list()).find(
@@ -1316,10 +1322,11 @@ export class BuiltinScheduler implements ISchedulerProvider {
     } catch (error) {
       return checkNotStarted(error);
     }
-    return runCheckScript(job.check!, cwd, {
+    const result = await runCheckScript(job.check!, cwd, {
       signal: this.stopController.signal,
       held: () => this.checkScriptHold(job),
     });
+    return 'held' in result ? { heldFor: heldWords(result.held) } : result;
   }
 
   /**
@@ -1482,7 +1489,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
             return this.stoppedRetryResult({ durationSecs: 0 }, receipt);
           continue;
         }
-        // A manual retry has someone waiting, so it ends as a failed check.
+        // A manual retry has someone waiting, so it ends there, as held.
         // A targeted run's own work is one hand-off to a conversation; it
         // draws on its own pool and never on the invocation permits. It has
         // no retries, so the waiting-retry branch below is never its path.
@@ -1699,6 +1706,17 @@ export class BuiltinScheduler implements ISchedulerProvider {
           // `stale` is the one recovery that wrote nothing: no failed row
           // exists for this attempt, so there is nothing to announce.
           if (recovered.kind === 'stale') return result;
+          if (pending.input.held) {
+            if (recovered.kind === 'terminal')
+              return {
+                ...result,
+                outcome: 'refused',
+                error: pending.input.error,
+                pendingNotInvoked: undefined,
+              };
+            receipt = recovered.receipt;
+            continue;
+          }
           // `terminal` and `claimed` both mean the retained transition landed
           // and THIS attempt is now a durable failed run. The execution path
           // could not announce it — its own transition came back unavailable,
@@ -3104,6 +3122,12 @@ export class BuiltinScheduler implements ISchedulerProvider {
         runId,
         ...(run.skipped === 'nothing-to-do' ? { skipped: run.skipped } : {}),
       };
+    if (run.skipped === 'held')
+      return {
+        outcome: 'refused',
+        message: `Job '${run.job}' refused: ${run.error}`,
+        runId,
+      };
     return {
       outcome: run.state === 'indeterminate' ? 'indeterminate' : 'failed',
       message: `Job '${run.job}' ${run.state ?? 'failed'}: ${run.error ?? 'scheduler receipt unavailable'}`,
@@ -3120,7 +3144,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   async getJobLogs(target: string, count = 20): Promise<SchedulerLogEntry[]> {
     const terminal = this.requireRead(this.ledger.logs(target, count));
-    const active = this.requireRead(this.ledger.runningLogs(target));
+    const active = this.requireRead(
+      this.ledger.runningLogs(target, this.heldRetryWords),
+    );
     return [...terminal, ...active]
       .sort((left, right) => left.startedAt.localeCompare(right.startedAt))
       .slice(-count);
@@ -3129,7 +3155,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
   async listRunLogs(): Promise<SchedulerLogEntry[]> {
     return [
       ...this.requireRead(this.ledger.allLogs()),
-      ...this.requireRead(this.ledger.runningLogs()),
+      ...this.requireRead(
+        this.ledger.runningLogs(undefined, this.heldRetryWords),
+      ),
     ].sort((left, right) => left.startedAt.localeCompare(right.startedAt));
   }
 

@@ -3,6 +3,7 @@
  * and a real shell. Work, nothing to do and failure are three recorded
  * outcomes, and only work reaches the agent.
  */
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -63,6 +64,12 @@ function setup(options: Partial<BuiltinSchedulerOptions> = {}) {
     });
   const job = async () => (await scheduler.listJobs())[0]!;
   return { home, scheduler, invoke, schedule, state, cwd, add, job };
+}
+
+async function ranCheck(...args: Parameters<typeof runCheckScript>) {
+  const result = await runCheckScript(...args);
+  if ('held' in result) throw new Error(`held: ${result.held}`);
+  return result;
 }
 
 const gone = (pid: number) => {
@@ -172,7 +179,7 @@ describe.skipIf(process.platform === 'win32')('bounds', () => {
   }, 20_000);
 
   test('too much output is a failure and stops the script', async () => {
-    const result = await runCheckScript(
+    const result = await ranCheck(
       { script: 'while :; do echo 0123456789012345678901234567890; done' },
       makeTempDir('station-check-cwd-'),
     );
@@ -204,12 +211,9 @@ describe.skipIf(process.platform === 'win32')('bounds', () => {
   test('a script that reads gets end of file, and a missing folder is named', async () => {
     const cwd = makeTempDir('station-check-cwd-');
     expect(
-      (await runCheckScript({ script: 'cat; exit 42' }, cwd)).record.outcome,
+      (await ranCheck({ script: 'cat; exit 42' }, cwd)).record.outcome,
     ).toBe('nothing-to-do');
-    const missing = await runCheckScript(
-      { script: 'exit 0' },
-      join(cwd, 'missing'),
-    );
+    const missing = await ranCheck({ script: 'exit 0' }, join(cwd, 'missing'));
     expect(missing.record).toMatchObject({
       outcome: 'failed',
       reason: 'could-not-start',
@@ -330,7 +334,7 @@ describe.skipIf(process.platform === 'win32')(
 
     test('the time limit still runs while a child refuses to stop, and it is killed', async () => {
       const cwd = makeTempDir('station-check-cwd-');
-      const result = await runCheckScript(
+      const result = await ranCheck(
         {
           script:
             '/bin/sh -c \'trap "" TERM; echo $$ > child; while :; do sleep 1; done\' > /dev/null 2>&1 & while [ ! -s child ]; do sleep 0.05; done; exit 42',
@@ -344,6 +348,49 @@ describe.skipIf(process.platform === 'win32')(
       });
       expect(gone(Number(readFileSync(join(cwd, 'child'), 'utf8')))).toBe(true);
     }, 20_000);
+
+    // Each leaves the script's process group for a session of its own. The
+    // case names what still ties it to the script.
+    const detach = (then: string, forks = 'exit if fork; ') =>
+      `perl -MPOSIX -e '${forks}POSIX::setsid(); ${forks}open F, ">child"; print F $$; close F; ${then}' > /dev/null 2>&1`;
+    const written = 'while [ ! -s child ]; do sleep 0.02; done';
+    test.each([
+      [
+        'its open file',
+        `${detach('exec "/usr/bin/env", "-i", "/bin/sleep", "60"')}; ${written}; exit 42`,
+      ],
+      [
+        'its environment',
+        `${detach(`POSIX::close(3); exec "${process.execPath}", "-e", "setTimeout(() => {}, 60000)"`)}; ${written}; exit 42`,
+      ],
+      [
+        'its parent, seen while the script ran',
+        `${detach('POSIX::close(3); exec "/usr/bin/env", "-i", "/bin/sleep", "60"', '')} & ${written}; sleep 2; exit 42`,
+      ],
+      [
+        'its open file, refusing SIGTERM',
+        `${detach('$SIG{TERM} = "IGNORE"; sleep 1 while 1')}; ${written}; exit 42`,
+      ],
+    ])(
+      'a process in a session of its own is ended, known by %s',
+      async (_case, script) => {
+        const cwd = makeTempDir('station-check-cwd-');
+        const bystander = spawn('/bin/sleep', ['60'], { detached: true });
+        try {
+          const result = await runCheckScript({ script }, cwd);
+          expect(result).toMatchObject({
+            record: { outcome: 'nothing-to-do' },
+          });
+          const pid = Number(readFileSync(join(cwd, 'child'), 'utf8'));
+          expect(pid).toBeGreaterThan(1);
+          expect(gone(pid)).toBe(true);
+          expect(gone(bystander.pid!)).toBe(false);
+        } finally {
+          bystander.kill('SIGKILL');
+        }
+      },
+      30_000,
+    );
   },
 );
 
@@ -389,22 +436,77 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
       },
     });
     await add('touch off; exit 0');
-    expect((await scheduler.runJob('digest')).outcome).toBe('failed');
+    expect((await scheduler.runJob('digest')).outcome).toBe('refused');
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  test('a scheduled run with no tries left is recorded as skipped for the setting, not as failed', async () => {
+    const cwd = makeTempDir('station-check-cwd-');
+    const { scheduler, invoke, schedule, add, job } = setup({
+      checkScripts: {
+        supported: true,
+        enabled: () => !existsSync(join(cwd, 'off')),
+        folderFor: async () => cwd,
+      },
+    });
+    await add('touch off; exit 0', { cron: '* * * * *' });
+    const events: unknown[] = [];
+    scheduler.subscribe((event) => events.push(JSON.parse(event)));
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 120_000 });
+    scheduler.start();
+    await vi.waitFor(async () =>
+      expect(await scheduler.getJobLogs('digest')).toHaveLength(1),
+    );
+    const [log] = await scheduler.getJobLogs('digest');
+    expect(log).toMatchObject({
+      manual: false,
+      skipped: 'held',
+      check: { outcome: 'work' },
+      error: expect.stringMatching(/^The Check scripts setting is off/),
+    });
+    const run = projectSchedulerLogToRun('built-in', log!);
+    expect(run.failureKind).toBeUndefined();
+    expect(run.retryEligible).toBe(false);
+    expect(invoke).not.toHaveBeenCalled();
+    expect((await job()).recentOutcomes?.outcomes).toEqual(['skipped']);
+    expect((await job()).consecutiveFailures).toBe(0);
+    expect((await scheduler.getStats()).jobs[0]).toMatchObject({
+      total: 0,
+      failures: 0,
+      held: 1,
+    });
+    await vi.waitFor(() =>
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          event: 'job.deferred',
+          disposition: 'released',
+        }),
+      ),
+    );
+    expect(events).not.toContainEqual(
+      expect.objectContaining({ event: 'job.failed' }),
+    );
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   test('the setting turned off between tries: a manual run ends without reusing the answer', async () => {
-    const { scheduler, invoke, state, add } = setup();
+    const { scheduler, invoke, state, add, job } = setup();
     invoke.mockImplementationOnce(async () => {
       state.enabled = false;
       return notStarted;
     });
-    await add('exit 0', { retryCount: 1 });
-    expect((await scheduler.runJob('digest')).outcome).toBe('failed');
+    // More tries than are used: someone is waiting, so it ends here.
+    await add('exit 0', { retryCount: 3 });
+    expect(await scheduler.runJob('digest')).toMatchObject({
+      outcome: 'refused',
+      message: expect.stringContaining('The Check scripts setting is off'),
+    });
     expect(invoke).toHaveBeenCalledTimes(1);
-    expect((await scheduler.getJobLogs('digest')).at(-1)?.error).toContain(
-      'Check scripts',
-    );
+    const logs = await scheduler.getJobLogs('digest');
+    expect(logs).toHaveLength(2);
+    expect(logs[1]).toMatchObject({ attempt: 2, skipped: 'held' });
+    // Its newest try decides the run, so the earlier one is no failure of it.
+    expect((await job()).consecutiveFailures).toBe(0);
   });
 
   test('the setting turned off while the folder is found stops the script itself', async () => {
@@ -441,6 +543,16 @@ describe.skipIf(process.platform === 'win32')('retries', () => {
         (await first.scheduler.getJobLogs('digest')).map((run) => run.state),
       ).toEqual(['failed', 'running']),
     );
+    // It has not started, and says so with the reason, also as a run.
+    const waiting = (await first.scheduler.getJobLogs('digest')).at(-1)!;
+    expect(waiting.waitingFor).toContain('The Check scripts setting is off');
+    expect(projectSchedulerLogToRun('built-in', waiting)).toMatchObject({
+      status: 'queued',
+      metadata: { waitingFor: waiting.waitingFor },
+    });
+    expect((await first.scheduler.listRunLogs()).at(-1)).toMatchObject({
+      waitingFor: waiting.waitingFor,
+    });
     await first.scheduler.stop();
     expect(first.invoke).toHaveBeenCalledTimes(1);
 

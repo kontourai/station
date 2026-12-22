@@ -586,6 +586,39 @@ test('publisher controls render registry publishers without borrowing Kontour id
 test.each([
   [
     false,
+    'Not available on this Station’s computer. It doesn’t work on Windows.',
+  ],
+  [undefined, 'Update this Station to use this setting.'],
+  [true, null],
+] as const)(
+  '#6862: check scripts on a host that answers supported=%s',
+  (checkScriptsSupported, words) => {
+    const onChange = vi.fn();
+    render(
+      <StationConfigSection
+        section="agent-runs"
+        settingKeys={['checkScriptsEnabled']}
+        containerScope="station"
+        config={{ checkScriptsSupported }}
+        onChange={onChange}
+      />,
+    );
+    const toggle = screen.getByRole('switch', {
+      name: 'Check scripts',
+    }) as HTMLButtonElement;
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    expect(toggle.disabled).toBe(words !== null);
+    if (words) return void expect(screen.getByText(words)).toBeTruthy();
+    fireEvent.click(toggle);
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ checkScriptsEnabled: true }),
+    );
+  },
+);
+
+test.each([
+  [
+    false,
     'Not available on this Station’s computer. It works on Macs only.',
     true,
   ],

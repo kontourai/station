@@ -329,7 +329,12 @@ export function JobDetail({
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
                 : r.metadata?.skipped === 'nothing-to-do'
                   ? ({ tone: 'idle', label: 'Nothing to do' } as const)
-                  : runStatusVisual(r.status);
+                  : r.metadata?.skipped === 'held'
+                    ? ({ tone: 'idle', label: 'Skipped' } as const)
+                    : r.metadata?.waitingFor
+                      ? ({ tone: 'attention', label: 'Waiting' } as const)
+                      : runStatusVisual(r.status);
+            const reason = r.failureMessage ?? r.metadata?.waitingFor;
             const focused = r.runId === targetRunId;
             return (
               <Fragment key={r.runId}>
@@ -338,9 +343,7 @@ export function JobDetail({
                   className={
                     [
                       focused ? 'schedule__log--focused' : undefined,
-                      r.failureMessage
-                        ? 'schedule__log--has-reason'
-                        : undefined,
+                      reason ? 'schedule__log--has-reason' : undefined,
                     ]
                       .filter(Boolean)
                       .join(' ') || undefined
@@ -398,12 +401,10 @@ export function JobDetail({
                 </tr>
                 {/* The reason sits under its run at the table's full width, so a
                   narrow screen never wraps it a word to a line. */}
-                {r.failureMessage && (
+                {typeof reason === 'string' && (
                   <tr className="schedule__failure-row">
                     <td colSpan={6}>
-                      <span className="schedule__failure-reason">
-                        {r.failureMessage}
-                      </span>
+                      <span className="schedule__failure-reason">{reason}</span>
                     </td>
                   </tr>
                 )}

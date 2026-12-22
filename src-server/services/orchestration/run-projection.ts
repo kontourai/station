@@ -108,9 +108,12 @@ export function projectSchedulerLogToRun(
     providerId,
     source: 'schedule',
     sourceId: log.job,
+    // A retry that is held has not started.
     status:
       log.state === 'running'
-        ? 'running'
+        ? log.waitingFor
+          ? 'queued'
+          : 'running'
         : log.success
           ? 'completed'
           : 'failed',
@@ -118,7 +121,7 @@ export function projectSchedulerLogToRun(
     updatedAt: log.completedAt ?? log.startedAt,
     completedAt: log.completedAt,
     failureKind:
-      log.state === 'running' || log.success
+      log.state === 'running' || log.success || log.skipped === 'held'
         ? undefined
         : log.state === 'indeterminate'
           ? 'unknown'
@@ -132,6 +135,7 @@ export function projectSchedulerLogToRun(
       !log.success &&
       // A failed check script ends its occurrence.
       log.check?.outcome !== 'failed' &&
+      log.skipped !== 'held' &&
       (log.attempt ?? 1) < (log.maxAttempts ?? log.attempt ?? 1),
     attempt: log.attempt ?? 1,
     maxAttempts: log.maxAttempts,
@@ -147,9 +151,10 @@ export function projectSchedulerLogToRun(
       durationSecs: log.durationSecs,
       legacyLogId: log.id,
       ...(log.state ? { schedulerState: log.state } : {}),
-      // A late occurrence recorded missed, or a check script that found
-      // nothing to do: not a failure, and no agent ran.
+      // A late occurrence recorded missed, a check script that found nothing
+      // to do, or one turned off under the run: not a failure, no agent ran.
       ...(log.skipped ? { skipped: log.skipped } : {}),
+      ...(log.waitingFor ? { waitingFor: log.waitingFor } : {}),
       ...(log.check ? { check: log.check } : {}),
     },
   };

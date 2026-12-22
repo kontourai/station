@@ -2394,4 +2394,35 @@ describe('check script (#6862)', () => {
     expect(within(items[1]!).getByText(/exit code 1/)).toBeTruthy();
     expect(screen.getByText('0 of 1 worked, 1 had nothing to do')).toBeTruthy();
   });
+
+  test('a held run is Skipped with the setting it needs, and a held retry is Waiting, not running', () => {
+    const off =
+      'The Check scripts setting is off. Turn it on in Settings → General → Agent runs.';
+    state.runs = [
+      logRun(
+        'w',
+        '2026-11-20T15:00:00.000Z',
+        { status: 'queued', attempt: 2 },
+        { waitingFor: off, schedulerState: 'running', durationSecs: undefined },
+      ),
+      logRun(
+        'h',
+        '2026-11-19T15:00:00.000Z',
+        { status: 'failed', failureMessage: off },
+        { skipped: 'held', schedulerState: 'failed' },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    const [waiting, held] = within(
+      screen.getByRole('list', { name: 'Runs' }),
+    ).getAllByRole('listitem');
+    expect(within(waiting!).getByText('Waiting')).toBeTruthy();
+    expect(within(waiting!).getByText(off)).toBeTruthy();
+    expect(within(waiting!).queryByRole('button')).toBeNull();
+    expect(within(held!).getByText('Skipped')).toBeTruthy();
+    expect(within(held!).getByText(off)).toBeTruthy();
+    expect(held!.textContent).not.toContain('hours late');
+    expect(screen.queryByText('Working')).toBeNull();
+    expect(screen.queryByText('Failed')).toBeNull();
+  });
 });

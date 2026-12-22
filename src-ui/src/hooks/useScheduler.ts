@@ -63,8 +63,9 @@ export function getSchedulerEventInvalidationKeys(
   switch (event) {
     case 'job.started':
     case 'job.missed':
-    case 'job.deferred':
       return [['scheduler']];
+    // A run that check scripts hold is recorded as skipped or waiting.
+    case 'job.deferred':
     case 'job.completed':
     case 'job.failed':
     case 'job.retrying':

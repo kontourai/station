@@ -8434,7 +8434,9 @@ exist) and `pausedItself` (`{failures, at, reason?, reasonsDiffered?}` while Sta
 job turned off for repeated failures and no person has turned it back on;
 `reason` is the one failure those runs shared, as each recorded it, and is
 absent when they differed). A run's `metadata` also says `skipped: "late"` for
-a late occurrence recorded missed. An
+a late occurrence recorded missed, `skipped: "held"` for a run whose check
+script was turned off under it (`failureMessage` says why), and `waitingFor`, the
+reason a retry is waiting, on a run whose `status` is `queued`. An
 agent sees jobs targeting its own conversation; a person
 sees jobs for conversations they can read, plus untargeted jobs. Project jobs
 require a person with current Project `view` or Station operator access.
@@ -8627,7 +8629,9 @@ provider lists `check-scripts` where the computer can run them. An older host
 drops the field and would run the agent every time, so the SDK's `createJob`
 and `updateJob` read the flag first and throw `SchedulerCheckUnsupportedError`,
 sending nothing, unless it is there. `GET /scheduler/stats` counts quiet checks
-only in `nothing_to_do`, and their `job.completed` event carries `skipped`.
+only in `nothing_to_do` and held runs only in `held`. A quiet check's
+`job.completed` event carries `skipped`. A manual run the setting stopped after
+it began answers 422 `scheduler_run_refused` with its receipt.
 
 An optional `target` (`SchedulerAutomationTarget`) makes the job an
 automation that runs in a conversation: `{kind: "conversation",

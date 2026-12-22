@@ -13,7 +13,14 @@ const AUTOMATION_PAGE_RUNS = 16;
 /** The next runs the page lists. */
 
 /** What a run on the page is, in the strip's four shapes plus one in flight. */
-type PageRunOutcome = SchedulerRunOutcome | 'running';
+type PageRunOutcome = SchedulerRunOutcome | 'running' | 'waiting';
+
+/** Whether the run has not ended: it takes no place among finished ones. */
+export function isUnfinished(
+  outcome: PageRunOutcome,
+): outcome is 'running' | 'waiting' {
+  return outcome === 'running' || outcome === 'waiting';
+}
 
 export interface AutomationRun {
   /** The run's own id, the key rows and `?run=` links use. */
@@ -22,7 +29,7 @@ export interface AutomationRun {
   startedAt: string;
   manual: boolean;
   durationSecs?: number;
-  /** The recorded reason, for a run that did not work. */
+  /** The recorded reason, for a run that did not work, was held or waits. */
   reason?: string;
   /** The chat this run's turn is in, when it ran in one. */
   conversationId?: string;
@@ -46,12 +53,26 @@ function idsOf(run: RunSummary): string[] {
 }
 
 function outcomeOf(run: RunSummary): PageRunOutcome {
-  if (run.metadata?.skipped === 'late') return 'skipped';
+  if (run.metadata?.skipped === 'late' || run.metadata?.skipped === 'held')
+    return 'skipped';
   if (run.metadata?.skipped === 'nothing-to-do') return 'nothing-to-do';
   if (run.status === 'completed') return 'worked';
   if (run.metadata?.schedulerState === 'indeterminate') return 'unknown';
   if (run.status === 'failed' || run.status === 'cancelled') return 'failed';
-  return 'running';
+  return run.metadata?.waitingFor ? 'waiting' : 'running';
+}
+
+/** Why the run did not work, was skipped or has not started. */
+function reasonOf(
+  run: RunSummary,
+  outcome: PageRunOutcome,
+): string | undefined {
+  if (outcome === 'waiting') return String(run.metadata?.waitingFor);
+  if (outcome === 'skipped' && run.metadata?.skipped === 'late')
+    return skippedReason();
+  return outcome === 'failed' || outcome === 'unknown' || outcome === 'skipped'
+    ? run.failureMessage
+    : undefined;
 }
 
 function runConversationId(run: RunSummary): string | undefined {
@@ -109,22 +130,19 @@ export function automationRuns(
     const outcome = outcomeOf(run);
     // The window is finished runs; an active receipt is listed however far
     // back it sorts, and takes no place in the window.
-    if (outcome !== 'running') {
+    if (!isUnfinished(outcome)) {
       if (finished >= limit) continue;
       finished += 1;
     }
     const durationSecs = run.metadata?.durationSecs;
+    const reason = reasonOf(run, outcome);
     rows.push({
       id: run.runId,
       outcome,
       startedAt: run.startedAt,
       manual: run.metadata?.manual === true,
       ...(typeof durationSecs === 'number' ? { durationSecs } : {}),
-      ...(outcome === 'failed' || outcome === 'unknown'
-        ? run.failureMessage
-          ? { reason: run.failureMessage }
-          : {}
-        : {}),
+      ...(reason ? { reason } : {}),
       ...(runConversationId(run)
         ? { conversationId: runConversationId(run) }
         : {}),
@@ -140,7 +158,7 @@ export function automationRuns(
  * check found nothing to do started no agent, so it is counted apart.
  */
 export function runsSummary(rows: readonly AutomationRun[]): string {
-  const settled = rows.filter((row) => row.outcome !== 'running');
+  const settled = rows.filter((row) => !isUnfinished(row.outcome));
   const finished = settled.filter((row) => row.outcome !== 'nothing-to-do');
   const quiet = settled.length - finished.length;
   if (quiet > 0) {
@@ -157,10 +175,10 @@ export function runsSummary(rows: readonly AutomationRun[]): string {
 }
 
 /**
- * What a skipped run says. Station records that the occurrence was more than
+ * What a late run says. Station records that the occurrence was more than
  * the cutoff late, not why, so this does not claim Station was off.
  */
-export function skippedReason(): string {
+function skippedReason(): string {
   const hours = AUTOMATION_RUN_POLICY.latenessCutoffMs / 3_600_000;
   return `It was more than ${hours} hours late.`;
 }
@@ -232,7 +250,7 @@ export function runDestination(
   if (
     row.outcome === 'skipped' ||
     row.outcome === 'nothing-to-do' ||
-    row.outcome === 'running'
+    isUnfinished(row.outcome)
   )
     return null;
   if (job.projectId)

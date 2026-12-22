@@ -357,7 +357,8 @@ export const SCHEDULER_RECENT_OUTCOMES_LIMIT = 12;
 /**
  * How one finished run ended, by occurrence (a run that retried is one):
  * `worked`, `failed`, `skipped` (a late occurrence recorded missed instead
- * of run, see `SchedulerLogEntry.skipped`), `nothing-to-do` (the job's check
+ * of run, or a run whose check script was turned off under it, see
+ * `SchedulerLogEntry.skipped`), `nothing-to-do` (the job's check
  * script ran and found nothing, so no agent started), or `unknown` (Station
  * cannot tell whether the run reached the engine).
  */
@@ -561,8 +562,17 @@ export interface SchedulerLogEntry {
    * Not a failure either, and not a success of the agent: it leaves the
    * last successful run as it was, and of the failures before it clears only
    * those of the check script, which it proves works again.
+   *
+   * `held`: check scripts became unavailable after this attempt began, so its
+   * agent did not start; `error` says why. Not a failure: it neither notifies
+   * nor counts toward fatigue. A retry the run still has waits.
    */
-  skipped?: 'late' | 'nothing-to-do';
+  skipped?: 'late' | 'nothing-to-do' | 'held';
+  /**
+   * On a `running` receipt: why this retry is waiting and has not started, in
+   * words. It starts once the reason is gone.
+   */
+  waitingFor?: string;
   /** What the job's check script decided, on a run that had one. */
   check?: SchedulerCheckRecord;
 }
@@ -645,6 +655,8 @@ export interface SchedulerProviderStats {
     success_rate: number;
     /** Checks that found nothing to do; in none of the counts above. */
     nothing_to_do?: number;
+    /** Runs held because check scripts were turned off; in none of the above. */
+    held?: number;
   }[];
 }
 

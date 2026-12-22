@@ -18,6 +18,7 @@ import {
   type WindowsProcessKiller,
   type WindowsProcessLister,
 } from '../infra/process-utils.js';
+import { CommandMark, OwnedDescendants } from './owned-descendants.js';
 import {
   type CommandChild,
   GuardSpawnError,
@@ -108,8 +109,8 @@ class CommandProcess implements IPtyProcess {
   private paused = false;
   private outputIncomplete = false;
   private pending: string[] = [];
-  /** See `ownDescendants`: the exit waits for what the command started. */
-  private readonly ownsDescendants: boolean;
+  /** See `ownDescendants`: POSIX processes that may have left the group. */
+  private readonly descendants: OwnedDescendants | undefined;
 
   constructor(
     private readonly child: CommandChild,
@@ -121,15 +122,21 @@ class CommandProcess implements IPtyProcess {
       kill: killWindowsProcesses,
     },
     ownsDescendants = false,
+    mark?: CommandMark,
   ) {
-    this.ownsDescendants = ownsDescendants;
+    if (mark && child.pid !== undefined)
+      this.descendants = new OwnedDescendants(
+        child.pid,
+        mark,
+        () => !this.leaderExited,
+      );
     child.once('exit', () => {
       this.leaderExited = true;
       this.leaderExitedUs = windowsNowUs();
       if (this.paused) this.outputIncomplete = true;
       // Now, while the group id is still the command's: a process it left
       // running reserves the id, and an empty group ends this at once.
-      if (this.ownsDescendants) void this.terminate().catch(() => undefined);
+      if (ownsDescendants) void this.terminate().catch(() => undefined);
     });
     child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
@@ -264,6 +271,12 @@ class CommandProcess implements IPtyProcess {
   private async terminateGroup(): Promise<void> {
     this.startGroupWatch();
     this.signalGroup('SIGTERM');
+    const outside =
+      this.descendants?.end(
+        () => this.leaderExited && !this.groupAlive(),
+        KILL_GRACE_MS,
+        KILL_DEADLINE_MS,
+      ) ?? true;
     const escalation = setTimeout(
       () => this.signalGroup('SIGKILL'),
       KILL_GRACE_MS,
@@ -273,7 +286,7 @@ class CommandProcess implements IPtyProcess {
         Promise.all([this.closed, this.groupEmpty()]),
         KILL_DEADLINE_MS,
       );
-      if (!ended)
+      if (!ended || !(await outside))
         throw new Error('The command or a process it started did not exit');
     } finally {
       clearTimeout(escalation);
@@ -495,8 +508,10 @@ export async function spawnCommandProcess(
     outputCapBytes?: number;
     /**
      * The command owns every process it starts: when it exits, the rest are
-     * ended. `terminate()` then resolves once none is left, or rejects. Off
-     * by default, since a terminal command may leave a server running.
+     * ended, on POSIX also those that left its process group (see
+     * `OwnedDescendants`). `terminate()` then resolves once none is left, or
+     * rejects. Off by default, since a terminal command may leave a server
+     * running.
      */
     ownDescendants?: boolean;
     /** Test seam: the Windows process table and per-pid kill. */
@@ -554,11 +569,14 @@ export async function spawnCommandProcess(
     let child: ChildProcess;
     // Before the spawn: no later than the process's creation time.
     const spawnedUs = windowsNowUs();
+    let mark: CommandMark | undefined;
     try {
+      if (input.ownDescendants && process.platform !== 'win32')
+        mark = new CommandMark();
       child = spawn(input.command, input.args, {
         cwd: input.cwd,
-        env: input.env,
-        stdio: ['pipe', 'pipe', 'pipe'],
+        env: { ...input.env, ...mark?.env },
+        stdio: ['pipe', 'pipe', 'pipe', ...(mark ? [mark.fd] : [])],
         windowsHide: true,
         detached: process.platform !== 'win32',
         // cmd.exe parses its own line, and Node's quoting for other programs
@@ -566,6 +584,7 @@ export async function spawnCommandProcess(
         windowsVerbatimArguments: isWindowsCommandProcessor(input.command),
       });
     } catch (error) {
+      mark?.remove();
       reject(
         new CommandSpawnError(
           `spawn failed: ${(error as Error).message}`,
@@ -576,12 +595,14 @@ export async function spawnCommandProcess(
     }
     // Later errors (a failed kill or write) are not a spawn failure.
     child.on('error', () => {});
-    child.once('error', (error: NodeJS.ErrnoException) =>
+    child.once('error', (error: NodeJS.ErrnoException) => {
+      if (child.pid === undefined) mark?.remove();
       reject(
         new CommandSpawnError(`spawn failed: ${error.message}`, error.code),
-      ),
-    );
-    child.once('spawn', () =>
+      );
+    });
+    child.once('spawn', () => {
+      mark?.started();
       resolve(
         new CommandProcess(
           child,
@@ -589,8 +610,9 @@ export async function spawnCommandProcess(
           spawnedUs,
           input.windowsCensus,
           input.ownDescendants,
+          mark,
         ),
-      ),
-    );
+      );
+    });
   });
 }

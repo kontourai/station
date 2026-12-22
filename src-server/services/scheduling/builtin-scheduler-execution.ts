@@ -48,7 +48,7 @@ export interface SchedulerExecutionDeps {
    * #6862: the job's check script, run once the attempt is authorized (so a
    * crash during it is recorded, never repeated) and before any agent.
    */
-  runCheck?: () => Promise<CheckScriptResult>;
+  runCheck?: () => Promise<CheckScriptResult | Readonly<{ heldFor: string }>>;
   /** Asked again after the check, right before the agent: why not to start. */
   heldBeforeAgent?: () => string | undefined;
   /** Record the conversation a dedicated target's first run started. */
@@ -93,6 +93,7 @@ export interface SchedulerExecutionResult {
     | 'deferred'
     /** Its check script may not run now; nothing was recorded. */
     | 'held'
+    /** Recorded as skipped: check scripts became unavailable during it. */
     | 'refused';
   success: boolean;
   /** The check script found nothing to do, so no agent ran. */
@@ -151,6 +152,7 @@ function receiptFailureLabel(outcome: ReceiptFailureOutcome): string {
 export async function executeSchedulerJobAttempt({
   job,
   id,
+  manual,
   startedAt,
   receipt,
   refusal,
@@ -193,7 +195,9 @@ export async function executeSchedulerJobAttempt({
 
   let check: CheckScriptResult['record'] | undefined;
   try {
-    const checked = refusal ? undefined : await runCheck?.();
+    const ran = refusal ? undefined : await runCheck?.();
+    const checkHeld = ran && 'heldFor' in ran ? ran.heldFor : undefined;
+    const checked = ran && 'record' in ran ? ran : undefined;
     check = checked?.record;
     if (check?.outcome === 'nothing-to-do') {
       const completedAt = new Date().toISOString();
@@ -261,8 +265,10 @@ export async function executeSchedulerJobAttempt({
       timeoutResolve?.();
     }, timeoutMs);
     let turn: ScheduledTurnOutcome;
+    let held: string | undefined;
     try {
-      const notStarted = refusal ?? heldBeforeAgent?.();
+      held = refusal ? undefined : (checkHeld ?? heldBeforeAgent?.());
+      const notStarted = refusal ?? held;
       const invocation: Promise<ScheduledTurnOutcome> = notStarted
         ? Promise.resolve({ kind: 'definitely-not-invoked', error: notStarted })
         : job.target
@@ -316,7 +322,9 @@ export async function executeSchedulerJobAttempt({
       // the part a reader of the run row cannot otherwise recover — this run
       // failed without the engine ever being asked, which is a different fact
       // from an engine that ran and errored.
-      const notInvokedError = `Engine never invoked: ${turn.error}`;
+      // Held is the setting's doing, not a failure, so it is said as it is.
+      const notInvokedError =
+        held === undefined ? `Engine never invoked: ${turn.error}` : held;
       const notInvoked: Parameters<
         SchedulerDispatchReceipt['recordNotInvoked']
       >[0] = {
@@ -324,6 +332,13 @@ export async function executeSchedulerJobAttempt({
         error: notInvokedError,
         failureCode: turn.failureCode,
         ...(check ? { check } : {}),
+        // Someone is waiting on a manual run, so it does not wait held.
+        ...(held === undefined
+          ? {}
+          : {
+              held: true as const,
+              ...(manual ? { final: true as const } : {}),
+            }),
       };
       let recorded = receipt.recordNotInvoked(notInvoked);
       if (recorded.kind === 'unavailable') {
@@ -344,6 +359,29 @@ export async function executeSchedulerJobAttempt({
           durationSecs: 0,
           ...(recorded.kind === 'unavailable'
             ? { pendingNotInvoked: { receipt, input: notInvoked } }
+            : {}),
+        };
+      }
+      if (held !== undefined) {
+        const waits = recorded.kind === 'claimed';
+        observe(() =>
+          broadcast({
+            event: 'job.deferred',
+            job: job.name,
+            provider: 'built-in',
+            id,
+            disposition: waits ? 'waiting' : 'released',
+          }),
+        );
+        observe(() => logger?.info('Scheduler run held by check scripts'));
+        return {
+          logId: id,
+          outcome: waits ? 'retrying' : 'refused',
+          success: false,
+          error: held,
+          durationSecs: 0,
+          ...(recorded.kind === 'claimed'
+            ? { retryReceipt: recorded.receipt }
             : {}),
         };
       }

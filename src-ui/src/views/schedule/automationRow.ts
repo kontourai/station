@@ -26,8 +26,8 @@ export function hasFinished(job: SchedulerJob, now: number): boolean {
 
 /**
  * A finished one-time automation whose newest outcome is a skipped occurrence:
- * Station was off when it was due and recorded it missed instead of running
- * it late. Its last run row is that record, so "Ran" would be untrue.
+ * Station was off when it was due, or check scripts were turned off under
+ * it, and its agent did not run. Its last run row is that record, so "Ran" would be untrue.
  */
 function wasMissed(job: SchedulerJob): boolean {
   return job.recentOutcomes?.outcomes.at(-1) === 'skipped';

@@ -332,6 +332,8 @@ export interface AppConfig {
    * every use. Only the Station operator can change it.
    */
   checkScriptsEnabled?: boolean;
+  /** Runtime-derived, GET only: whether this host can run check scripts. */
+  checkScriptsSupported?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

@@ -273,3 +273,18 @@ test.each([
   expect(response.status).toBe(400);
   expect(createJob).not.toHaveBeenCalled();
 });
+
+test('a manual run the setting stopped after it began answers refused, naming the setting', async () => {
+  const { send, runJob } = setup('operator', { stored: { check } });
+  runJob.mockResolvedValue({
+    outcome: 'refused',
+    message: 'The Check scripts setting is off.',
+    runId: 'schedule:built-in:digest:r-1',
+  });
+  const response = await send('POST', '/jobs/digest/run', {});
+  expect(response.status).toBe(422);
+  expect(await response.json()).toMatchObject({
+    code: 'scheduler_run_refused',
+    error: expect.stringContaining('Check scripts setting'),
+  });
+});

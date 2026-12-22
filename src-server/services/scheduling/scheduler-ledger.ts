@@ -139,16 +139,18 @@ function failureReasons(
   const decided = new Set<string>();
   const reasons = new Set<string>();
   const codes = new Set<SchedulerLogEntry['failureCode']>();
+  const skipped = new Set<string>();
   let missing = false;
   let checkWorks = false;
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     if (decided.size === count) break;
     const run = runs[index]!;
     checkWorks ||= run.skipped === 'nothing-to-do';
-    if (run.state === 'running' || run.skipped) continue;
-    if (checkWorks && run.check?.outcome === 'failed') continue;
+    if (run.state === 'running') continue;
     const occurrence = runOccurrenceId(run);
-    if (decided.has(occurrence)) continue;
+    if (run.skipped) skipped.add(occurrence);
+    if (skipped.has(occurrence) || decided.has(occurrence)) continue;
+    if (checkWorks && run.check?.outcome === 'failed') continue;
     decided.add(occurrence);
     const reason = run.error?.trim() ?? '';
     codes.add(run.failureCode);
@@ -170,6 +172,10 @@ function failureReasons(
 /** Why a targeted occurrence was recorded missed instead of run. */
 const ANNOUNCEMENT_SKIPPED_LATE_OCCURRENCE =
   'announcement skipped: late occurrence recorded missed, not failed';
+
+/** Why an attempt that check scripts being unavailable stopped is not one. */
+const ANNOUNCEMENT_SKIPPED_HELD =
+  'announcement skipped: check scripts became unavailable, not failed';
 
 /**
  * How many recent runs the fatigue count reads. Larger than the threshold so
@@ -205,10 +211,15 @@ export function countConsecutiveFailures(
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     const run = runs[index]!;
     checkWorks ||= run.skipped === 'nothing-to-do';
-    if (run.state === 'running' || run.skipped) continue;
+    if (run.state === 'running') continue;
+    const occurrence = runOccurrenceId(run);
+    // A skipped newest attempt decides its occurrence, and counts for nothing.
+    if (run.skipped) {
+      decided.add(occurrence);
+      continue;
+    }
     if (checkWorks && run.check?.outcome === 'failed') continue;
     if (Number.isFinite(resetMs) && Date.parse(run.startedAt) < resetMs) break;
-    const occurrence = runOccurrenceId(run);
     if (decided.has(occurrence)) continue;
     decided.add(occurrence);
     if (run.success) break;
@@ -267,6 +278,10 @@ export interface SchedulerDispatchReceipt {
     error: string;
     failureCode?: SchedulerLogEntry['failureCode'];
     check?: SchedulerLogEntry['check'];
+    /** Its check script may not run now: recorded as skipped, not failed. */
+    held?: true;
+    /** Ends the occurrence whatever attempts it has left. */
+    final?: true;
   }): SchedulerNotInvokedOutcome;
   settle(outcome: SchedulerDispatchSettlement): SchedulerSettlementOutcome;
 }
@@ -824,7 +839,11 @@ export interface SchedulerLedger {
   /** Fatigue notifications recorded and not yet delivered. */
   owedFatigueAnnouncements(): SchedulerReadOutcome<FatigueAnnouncement[]>;
   fatigueAnnouncementOutbox(): MonitorProbeTerminalAnnouncementOutbox;
-  runningLogs(name?: string): SchedulerReadOutcome<SchedulerLogEntry[]>;
+  /** `waitingFor` says why a retry that has not started waits, if it does. */
+  runningLogs(
+    name?: string,
+    waitingFor?: (job: StoredSchedulerJob) => string | undefined,
+  ): SchedulerReadOutcome<SchedulerLogEntry[]>;
   stats(): SchedulerReadOutcome<SchedulerProviderStats>;
   readOutput(path: string): SchedulerReadOutcome<string>;
   /** Atomically admits one monitor revision under per-monitor and account fences. */
@@ -2706,19 +2725,35 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     );
   }
 
-  runningLogs(name?: string): SchedulerReadOutcome<SchedulerLogEntry[]> {
-    return this.read(() => this.runningLogsUnsafe(name));
+  runningLogs(
+    name?: string,
+    waitingFor?: (job: StoredSchedulerJob) => string | undefined,
+  ): SchedulerReadOutcome<SchedulerLogEntry[]> {
+    return this.read(() => this.runningLogsUnsafe(name, waitingFor));
   }
 
-  private runningLogsUnsafe(name?: string): SchedulerLogEntry[] {
+  private runningLogsUnsafe(
+    name?: string,
+    waitingFor?: (job: StoredSchedulerJob) => string | undefined,
+  ): SchedulerLogEntry[] {
+    const waiting = (claim: ClaimRow) => {
+      if (!waitingFor || claim.attempt === 1 || claim.invocation_started)
+        return undefined;
+      try {
+        return waitingFor(parseStoredJob(claim.job_data!));
+      } catch {
+        return undefined; // An unreadable definition is listed as it stands.
+      }
+    };
     const rows = this.db
       .prepare(
         `SELECT * FROM scheduler_claims${name === undefined ? '' : ' WHERE job_name = ?'}
          ORDER BY started_ms ASC`,
       )
       .all(...(name === undefined ? [] : [name])) as ClaimRow[];
-    return rows.map((claim) =>
-      Object.freeze({
+    return rows.map((claim) => {
+      const held = waiting(claim);
+      return Object.freeze({
         id: `${claim.run_id}-${claim.attempt}`,
         job: claim.job_name,
         jobId: claim.job_id,
@@ -2734,8 +2769,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         attempt: claim.attempt,
         maxAttempts: claim.max_attempts,
         state: 'running' as const,
-      }),
-    );
+        ...(held ? { waitingFor: held } : {}),
+      });
+    });
   }
 
   private starterIntentRun(runId: string): SchedulerLogEntry | undefined {
@@ -2776,7 +2812,14 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => ({
       jobs: this.listUnsafe().map((job) => {
         const all = this.logsUnsafe(job.name);
-        const logs = all.filter((entry) => entry.skipped !== 'nothing-to-do');
+        const held = all.filter((entry) => entry.skipped === 'held').length;
+        const quiet = all.filter(
+          (entry) => entry.skipped === 'nothing-to-do',
+        ).length;
+        const logs = all.filter(
+          (entry) =>
+            entry.skipped !== 'nothing-to-do' && entry.skipped !== 'held',
+        );
         const successes = logs.filter((entry) => entry.success).length;
         return {
           name: job.name,
@@ -2786,9 +2829,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           success_rate: logs.length
             ? Math.round((successes / logs.length) * 100)
             : 0,
-          ...(all.length > logs.length
-            ? { nothing_to_do: all.length - logs.length }
-            : {}),
+          ...(quiet ? { nothing_to_do: quiet } : {}),
+          ...(held ? { held } : {}),
         };
       }),
     }));
@@ -4251,7 +4293,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     attempt: number,
     input: Parameters<SchedulerDispatchReceipt['recordNotInvoked']>[0],
   ): SchedulerNotInvokedOutcome {
-    const terminal = attempt >= claim.max_attempts;
+    const terminal = attempt >= claim.max_attempts || input.final === true;
     const entry: SchedulerLogEntry = {
       id: `${claim.run_id}-${attempt}`,
       job: job.name,
@@ -4273,6 +4315,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       maxAttempts: claim.max_attempts,
       state: 'failed',
       ...(input.check ? { check: input.check } : {}),
+      ...(input.held ? { skipped: 'held' as const } : {}),
     };
     // A caller may retry this exact capability after a post-commit native
     // exception or transient readback fault. Recognize only the same durable
@@ -4299,6 +4342,12 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           return { kind: 'stale' } as const;
         }
         this.insertRunLog(entry, claim.job_id);
+        if (input.held)
+          this.stampAnnouncement(
+            entry.id,
+            Date.parse(input.completedAt),
+            ANNOUNCEMENT_SKIPPED_HELD,
+          );
         if (terminal) {
           if (!claim.manual && claim.scheduled_for_ms !== null) {
             this.db

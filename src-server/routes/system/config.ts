@@ -102,6 +102,7 @@ import {
 } from '../../services/connections/engine-program.js';
 import { keepAwakeSupported } from '../../services/infra/keep-awake.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import { checkScriptsSupported } from '../../services/scheduling/check-script.js';
 import type { PendingConsentTiers } from '../../services/telemetry-local-state.js';
 import {
   TERMINAL_RETENTION_KEYS,
@@ -610,6 +611,7 @@ export function createConfigRoutes(
           ...projectPublicAppConfig(config),
           ...(delegationGrants?.length ? { delegationGrants } : {}),
           keepAwakeSupported: keepAwakeSupported(),
+          checkScriptsSupported: checkScriptsSupported(),
           projectParallelWriterPolicies:
             config.projectParallelWriterPolicies ?? {},
           lanDiscoveryStatus: lanDiscoveryFor(configLoader).snapshot(),

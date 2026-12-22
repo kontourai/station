@@ -602,12 +602,16 @@ export function createSchedulerRoutes(
               run.providerId === provider &&
               run.sourceId === job.name &&
               run.status !== 'running' &&
+              run.status !== 'queued' &&
               canReadRunSummary(c, job, run),
           );
           const quiet = visible.filter(
             (run) => run.metadata?.skipped === 'nothing-to-do',
           ).length;
-          const total = visible.length - quiet;
+          const held = visible.filter(
+            (run) => run.metadata?.skipped === 'held',
+          ).length;
+          const total = visible.length - quiet - held;
           const successes =
             visible.filter((run) => run.status === 'completed').length - quiet;
           return [
@@ -618,6 +622,7 @@ export function createSchedulerRoutes(
               failures: total - successes,
               success_rate: total ? Math.round((successes / total) * 100) : 0,
               ...(quiet ? { nothing_to_do: quiet } : {}),
+              ...(held ? { held } : {}),
             },
           ];
         });

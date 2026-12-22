@@ -24,6 +24,7 @@ const outcomes: Record<AutomationRun['outcome'], string> = {
   skipped: 'Skipped',
   'nothing-to-do': 'Nothing to do',
   running: 'Running',
+  waiting: 'Waiting',
 };
 const labels: Record<OrbitRunTrigger, string> = {
   manual: 'Manual',

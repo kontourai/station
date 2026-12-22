@@ -1,4 +1,7 @@
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import type {
+  SchedulerJob,
+  SchedulerRunOutcome,
+} from '@kontourai/station-contracts/scheduler';
 import { useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
@@ -21,9 +24,9 @@ import {
   type AutomationRun,
   automationRuns,
   findRunTarget,
+  isUnfinished,
   runDestination,
   runsSummary,
-  skippedReason,
 } from './automationRuns';
 import { OutcomeCells, OutcomeLegend } from './ScheduleAutomationList';
 import type { useRunDestinations } from './useAutomationActions';
@@ -38,6 +41,7 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   'nothing-to-do': 'Nothing to do',
   unknown: 'Outcome unknown',
   running: WORK_STATUS_WORDS.working,
+  waiting: 'Waiting',
 };
 
 function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
@@ -46,10 +50,14 @@ function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
     return <LiveStatusGlyph kind="failed" animate={false} />;
   if (outcome === 'running') return <LiveStatusGlyph kind="working" />;
   // A routine skip is not an alarm: it is the strip's own muted cell.
-  if (outcome === 'skipped' || outcome === 'nothing-to-do')
+  if (
+    outcome === 'skipped' ||
+    outcome === 'nothing-to-do' ||
+    outcome === 'waiting'
+  )
     return (
       <span
-        className={`automations-strip__cell automations-strip__cell--${outcome}`}
+        className={`automations-strip__cell automations-strip__cell--${outcome === 'waiting' ? 'unknown' : outcome}`}
         aria-hidden="true"
       />
     );
@@ -99,10 +107,7 @@ function RunRow({
       <span className="automation-page__run-when">{when}</span>
       <span className="automation-page__run-what">
         <strong>{OUTCOME_WORDS[row.outcome]}</strong>
-        {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
-        {row.outcome === 'skipped' && (
-          <span className="automation-page__muted">{skippedReason()}</span>
-        )}
+        {row.manual ? ' · run now' : ''}
         {row.outcome === 'nothing-to-do' && (
           <span className="automation-page__muted">
             The agent didn’t start.
@@ -116,7 +121,9 @@ function RunRow({
       </span>
       <span className="automation-page__run-end">
         <span className="automation-page__run-length">
-          {row.outcome === 'skipped' ? '—' : durationText(row.durationSecs)}
+          {row.outcome === 'skipped' || row.outcome === 'waiting'
+            ? '—'
+            : durationText(row.durationSecs)}
         </span>
         {destination ? (
           <Button
@@ -169,9 +176,9 @@ export function AutomationRunsSection({
   const targetId = target?.id;
   useDeepLinkRunFocus(runTarget, targetId, focusRef, linkArrival);
 
-  const finished = rows.filter((row) => row.outcome !== 'running');
+  const finished = rows.filter((row) => !isUnfinished(row.outcome));
   const outcomes = finished
-    .map((row) => row.outcome as Exclude<AutomationRun['outcome'], 'running'>)
+    .map((row) => row.outcome as SchedulerRunOutcome)
     .reverse();
   // A file-output or monitor automation has no chat to open: its log is the
   // run table, which also shows each run's output.

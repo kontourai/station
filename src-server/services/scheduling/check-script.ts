@@ -62,6 +62,9 @@ export type CheckScriptResult = Readonly<{
   error?: string;
 }>;
 
+/** The script did not start, because check scripts may not run now. */
+export type CheckScriptNotRun = Readonly<{ held: CheckScriptHold }>;
+
 /** A check that never started, as a failed run records it. */
 export function checkNotStarted(error: unknown): CheckScriptResult {
   return {
@@ -84,7 +87,7 @@ export async function runCheckScript(
     signal?: AbortSignal;
     held?: () => CheckScriptHold | undefined;
   } = {},
-): Promise<CheckScriptResult> {
+): Promise<CheckScriptResult | CheckScriptNotRun> {
   const { signal } = options;
   const startedAt = performance.now();
   const failed = (
@@ -107,9 +110,10 @@ export async function runCheckScript(
     return checkNotStarted(
       new Error("the automation's folder does not exist."),
     );
+  if (!checkScriptsSupported()) return { held: 'unsupported' };
+  let heldNow: CheckScriptHold | undefined;
   let running: Awaited<ReturnType<typeof spawnCommandProcess>>;
   try {
-    if (!checkScriptsSupported()) throw new CheckScriptHeldError('unsupported');
     running = await spawnCommandProcess(
       {
         command: '/bin/sh',
@@ -120,8 +124,8 @@ export async function runCheckScript(
         ownDescendants: true,
       },
       (command, args, spawnOptions) => {
-        const hold = options.held?.();
-        if (hold) throw new CheckScriptHeldError(hold);
+        heldNow = options.held?.();
+        if (heldNow) throw new CheckScriptHeldError(heldNow);
         const child = nodeSpawn(command, [...args], {
           ...spawnOptions,
           windowsHide: true,
@@ -135,6 +139,7 @@ export async function runCheckScript(
       },
     );
   } catch (error) {
+    if (heldNow) return { held: heldNow };
     return checkNotStarted(error);
   }
   type Exit = Parameters<Parameters<typeof running.onExit>[0]>[0];
