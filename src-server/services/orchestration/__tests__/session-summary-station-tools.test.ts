@@ -273,8 +273,7 @@ describe('the engine’s answer and later starts', () => {
       // One session's read, and the batched read a session list makes.
       for (const events of [
         store.listSessionProjectionEvents(THREAD),
-        store.listSessionProjectionEventsForThreads([THREAD]).get(THREAD) ??
-          [],
+        store.listSessionProjectionEventsForThreads([THREAD]).get(THREAD) ?? [],
       ])
         expect(summarize(events.map((event) => event.payload))).toEqual({
           tools: [],
