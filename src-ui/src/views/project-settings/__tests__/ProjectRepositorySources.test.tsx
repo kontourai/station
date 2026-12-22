@@ -56,23 +56,21 @@ function mount(
     failAuth: false,
     identityNotPrepared: options.identityNotPrepared ?? false,
     identityReads: 0,
-    previewsEnabled: true,
+    olderHostPreviewOff: false,
   };
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       const path = new URL(String(url)).pathname;
-      if (path === '/api/feature-previews')
-        return Response.json({
-          success: true,
-          data: [
-            {
-              id: 'repository-auth-details',
-              label: 'Repository sign-in details',
-              enabled: replies.previewsEnabled,
-            },
-          ],
-        });
+      if (path === '/api/integrations/status' && replies.olderHostPreviewOff)
+        return Response.json(
+          {
+            success: false,
+            code: 'feature_preview_disabled',
+            error: 'Enable Repository sign-in details.',
+          },
+          { status: 404 },
+        );
       if (path === '/api/integrations/status')
         return Response.json(
           replies.failAuth
@@ -278,10 +276,13 @@ test('repository links lead the cards, chat placement is plain, and access belon
     within(station).getByRole('button', { name: 'Retry sign-in check' }),
   );
   await within(station).findByText('checkout-owner');
-  replies.previewsEnabled = false;
-  await replies.client.invalidateQueries({ queryKey: ['feature-previews'] });
+  // A Station from before sign-in details graduated, with its preview off.
+  replies.olderHostPreviewOff = true;
+  fireEvent.click(
+    within(station).getByRole('button', { name: 'Check sign-in' }),
+  );
   await within(station).findByText(
-    'Enable Repository sign-in details in Settings → Advanced → Feature previews.',
+    /Enable Repository sign-in details in Settings → Advanced → Feature previews on/,
   );
   expect(within(station).queryByText('checkout-owner')).toBeNull();
   expect(within(station).queryByText('repo, read:org')).toBeNull();

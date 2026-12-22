@@ -24,7 +24,6 @@ function route(
     createIntegrationStatusRoutes({
       readStatus,
       mayRead,
-      githubAuthenticationEnabled: () => true,
     }),
   );
   return app;
@@ -648,43 +647,19 @@ test.each([
   expect(JSON.stringify(status)).not.toMatch(/old-account|private-|ghp_/);
 });
 
-test('metadata preview selects before probing and before release, while ordinary status remains available', async () => {
-  let enabled = false;
-  const readStatus = vi.fn(async () => {
-    enabled = false;
-    return { connections: [] };
-  });
-  const app = new Hono().route(
-    '/api/integrations/status',
-    createIntegrationStatusRoutes({
-      readStatus,
-      mayRead: () => true,
-      githubAuthenticationEnabled: () => enabled,
-    }),
-  );
-  const path = '/api/integrations/status?include=github-authentication';
-  const off = await app.request(path);
-  expect(off.status).toBe(404);
-  expect(await off.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'repository-auth-details',
-  });
-  expect(readStatus).not.toHaveBeenCalled();
-  enabled = true;
-  const disabledDuringRead = await app.request(path);
-  expect(disabledDuringRead.status).toBe(404);
-  expect(readStatus).toHaveBeenCalledOnce();
-  expect((await app.request('/api/integrations/status')).status).toBe(200);
+test('sign-in details are refused without current read authority, before probing', async () => {
   const deniedRead = vi.fn(async () => ({ connections: [] }));
   const denied = new Hono().route(
     '/api/integrations/status',
     createIntegrationStatusRoutes({
       readStatus: deniedRead,
       mayRead: () => false,
-      githubAuthenticationEnabled: () => true,
     }),
   );
-  expect((await denied.request(path)).status).toBe(403);
+  expect(
+    (await denied.request('/api/integrations/status?include=github-authentication'))
+      .status,
+  ).toBe(403);
   expect(deniedRead).not.toHaveBeenCalled();
 });
 

@@ -87,6 +87,14 @@ const GRADUATED_PREVIEWS = [
     enabled: true,
     graduated: true,
   },
+  {
+    id: 'repository-auth-details',
+    label: 'Repository sign-in details',
+    description:
+      'Now part of Project Sources. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

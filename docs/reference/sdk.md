@@ -632,10 +632,11 @@ Set `includeGithubAuthentication: true` on either integration reader to request
 `?include=github-authentication`; the query key separates this opt-in from the
 legacy status read. The GitHub connection may carry bounded `authentication`
 with `state`, Unix-millisecond `observedAt`, optional `account` and `scopes`.
-Missing metadata on an older host stays missing. A preview-disabled 404 preserves
-its typed `StationHttpError.code`, `previewId`, `settingsPath` and enablement
-message; it is not converted to a host-update instruction. Metadata needs the
-owning Station’s operator and enabled Repository sign-in details preview. These
+Missing metadata on an older host stays missing. A preview-disabled 404 from a
+Station released before the preview graduated preserves its typed
+`StationHttpError.code`, `previewId`, `settingsPath` and enablement message; it
+is not converted to a host-update instruction. Metadata needs the owning
+Station’s operator. These
 facts describe the machine CLI, not Project credentials or repository permissions.
 
 

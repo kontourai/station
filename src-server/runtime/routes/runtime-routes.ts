@@ -5834,12 +5834,6 @@ export function configureRuntimeRoutes(
   const githubUpdatesEnabled = () =>
     githubUpdates?.select({ enabled: () => true, disabled: () => false }) ===
     true;
-  const repositoryAuthDetails = context.featurePreviews.bind({
-    id: 'repository-auth-details',
-    label: 'Repository sign-in details',
-    description:
-      'Show the Station’s GitHub CLI sign-in and scopes. Repository access remains unchecked.',
-  });
   const trackerPreview =
     !hostedTenantRegistry &&
     !isHostedTenantExecutionRequired() &&
@@ -5877,11 +5871,6 @@ export function configureRuntimeRoutes(
     '/api/integrations/status',
     createIntegrationStatusRoutes({
       readStatus: integrationStatus,
-      githubAuthenticationEnabled: () =>
-        repositoryAuthDetails.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
       mayRead: (request) =>
         isOperatorInPersonNotAgent(request) &&
         isRequestPrincipalCurrent(request),

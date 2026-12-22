@@ -1442,10 +1442,9 @@ Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`
-is Unix milliseconds. The **Repository sign-in details** preview is off by default;
-an authorized request while off returns 404 with `code: feature_preview_disabled`,
-`previewId: repository-auth-details`, and its Settings path. Authority and preview
-choice are checked before the probe and response release. Default requests keep
+is Unix milliseconds. Authority is checked before the probe and response release.
+A Station from before December 21, 2026 with its **Repository sign-in details**
+preview off returns 404 with `code: feature_preview_disabled`. Default requests keep
 the earlier closed response shape, so older parsers receive no new fields.
 An older host may ignore the opt-in and omit metadata; omission is not a healthy
 account or a repository permission result.
