@@ -2214,7 +2214,8 @@ select only the application source being qualified.
 on admitted ready pull requests, in the same container (#2428, #3342).
 Four FIFO groups, assigned by PR number modulo four, limit PR captures
 to four runners. Another PR in that group waits. Newer events on the same
-PR still supersede obsolete work. An explicit rerun captures all screens.
+PR still supersede obsolete work. Only the `full-checks` label captures all
+screens here.
 Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's

@@ -1910,7 +1910,9 @@ describe('CI verification workflow contracts', () => {
     expect(job.steps[captureIndex]?.run).toContain(
       'npm run test:e2e:screenshot -- --screens="$screens"',
     );
-    expect(job.steps[diffIndex]?.if).toBe("steps.capture.outcome == 'success'");
+    expect(job.steps[diffIndex]?.if).toBe(
+      "steps.capture.outcome == 'success' && steps.capture.outputs.deferred != 'true'",
+    );
     expect(job.steps[diffIndex]?.run).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
@@ -1931,7 +1933,7 @@ describe('CI verification workflow contracts', () => {
       'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(job.steps[assertionsIndex]?.if).toBe(
-      "always() && steps.capture.outcome == 'success'",
+      "always() && steps.capture.outcome == 'success' && steps.capture.outputs.deferred != 'true'",
     );
     // The allowlist may only shrink, judged by the BASE commit's judge.
     const ceiling = pr.jobs['allowlist-ceiling'];
