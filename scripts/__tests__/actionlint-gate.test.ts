@@ -5109,7 +5109,9 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
   let parsed: Workflow[] | undefined;
   const real = () => {
     parsed ??= readWorkflowDocuments() as unknown as Workflow[];
-    return structuredClone(parsed);
+    // Not structuredClone: a step aliased into several jobs parses as one
+    // shared object, and a mutation here must reach only the job it names.
+    return JSON.parse(JSON.stringify(parsed)) as Workflow[];
   };
   const docOf = (workflows: Workflow[], file: string) => {
     const found = workflows.find((workflow) => workflow.file === file);
