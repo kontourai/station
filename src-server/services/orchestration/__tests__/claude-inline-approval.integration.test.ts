@@ -41,6 +41,7 @@ import {
   resetPersonApprovedCalls,
 } from '../../plugins/mediated-untrusted-content-gate.js';
 import { sharedUntrustedContentLedger } from '../../plugins/untrusted-content-policy.js';
+import { foldPersonWait } from '../../scheduling/person-wait.js';
 
 const { mockQuery } = vi.hoisted(() => ({ mockQuery: vi.fn() }));
 
@@ -561,7 +562,7 @@ describe('#2316 inline approval card → Claude adapter', () => {
     ).toMatchObject({ state: 'resolved' });
   });
 
-  test('#6861: only an answer a person typed approves a project’s allow rules', async () => {
+  test('#6861: only the owner, typing in an app, allows a project’s settings file', async () => {
     const repo = join(tmp, 'repo');
     mkdirSync(join(repo, '.claude'), { recursive: true });
     writeFileSync(
@@ -625,6 +626,12 @@ describe('#2316 inline approval card → Claude adapter', () => {
     const question = await opened();
     if (question.method !== 'request.opened') throw new Error('unreachable');
     expect(question.payload).toMatchObject({ claudeWorkspaceRules: true });
+    // What a scheduled run's Task reads to say it is waiting for a person.
+    const wait = foldPersonWait(
+      eventStore.listEvents('claude-inline').map(({ payload }) => payload),
+      Date.now(),
+    );
+    expect(wait.waitingSince).toBe(Date.parse(question.createdAt));
     const answer = (context?: Record<string, unknown>) =>
       service.dispatchWithReceipt(
         {
@@ -635,11 +642,17 @@ describe('#2316 inline approval card → Claude adapter', () => {
         },
         context,
       );
-    await expect(answer()).rejects.toThrow('Only a person can approve');
-    await expect(answer({ personAnswer: true })).rejects.toThrow(
-      'Only a person can approve',
-    );
-    await answer({ personAnswer: true, personTypedAnswer: true });
+    const typed = { personAnswer: true, personTypedAnswer: true };
+    for (const context of [
+      undefined,
+      typed,
+      { ...typed, stationOwnerAnswer: () => false },
+      { personAnswer: true, stationOwnerAnswer: () => true },
+    ])
+      await expect(answer(context)).rejects.toThrow(
+        'Only this Station’s owner can allow',
+      );
+    await answer({ ...typed, stationOwnerAnswer: () => true });
     const ordinary = await opened([question.requestId]);
     if (ordinary.method !== 'request.opened') throw new Error('unreachable');
     expect(ordinary.payload).toMatchObject({ toolName: 'Bash' });

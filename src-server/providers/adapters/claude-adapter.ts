@@ -68,6 +68,8 @@ import {
   resolveAuthoredToolApproval,
 } from '@kontourai/station-shared/mcp-tool-selection';
 import {
+  CLAUDE_WORKSPACE_RULES_MARK,
+  CLAUDE_WORKSPACE_RULES_TOOL,
   type ClaudeAskReason,
   ruleGrantPermissionUpdates,
   sessionGrantPermissionUpdates,
@@ -322,8 +324,6 @@ import {
 } from './claude-skills-overlay.js';
 import { resolveClaudeStationDocs } from './claude-station-docs.js';
 import {
-  CLAUDE_WORKSPACE_RULES_MARK,
-  CLAUDE_WORKSPACE_RULES_TOOL,
   ClaudeWorkspaceRuleApprovals,
   type ClaudeWorkspaceRuleFile,
   ClaudeWorkspaceRuleHold,
@@ -1442,6 +1442,8 @@ export interface ClaudeAdapterOptions {
   ) => Promise<StagedPreToolPolicyEvaluator | undefined>;
   /** Station's home: workspace-rule approvals and refused commands. */
   stationHome?: () => string;
+  /** Whether an operator's Autopilot grant covers this session now. */
+  autopilotActive?: (threadId: string) => boolean;
   /** Testable bound for the in-process PreToolUse callback. */
   preToolPolicyTimeoutMs?: number;
   /** #4828: where native web reads are marked; the shared ledger by default. */
@@ -1673,6 +1675,21 @@ const MAX_PENDING_POLICY_ALLOWS = 256;
 
 /** How long the engine may take to take in held rules before a call asks. */
 const WORKSPACE_RULE_SYNC_TIMEOUT_MS = 3_000;
+
+/**
+ * The engine's live permission rules. The SDK has the call and does not
+ * declare it; an engine or SDK without it throws, and the caller then treats
+ * a rule as someone else's.
+ */
+async function liveClaudePermissionRules(query: Query): Promise<unknown> {
+  const { listPermissionRules } = query as Query & {
+    listPermissionRules?: () => Promise<{ state?: unknown } | undefined>;
+  };
+  if (!listPermissionRules)
+    throw new Error('This engine does not list its permission rules.');
+  const response = await listPermissionRules.call(query);
+  return response?.state ?? response;
+}
 
 /** #4828: station-control tools as the engine names them. */
 const STATION_CONTROL_TOOL_PREFIX = 'mcp__station-control__';
@@ -2766,7 +2783,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           };
     destructiveRefusalRecorder(() => this.stationHome())({
       verdict,
-      tool: { toolName: call.tool_name, toolArgs: call.tool_input },
+      tool: { toolName: call.tool_name },
       invocation: {
         agentSlug: input.agent?.slug ?? '',
         conversationId: input.threadId,
@@ -2869,7 +2886,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           ...(file.sandboxAutoAllow ? ['every sandboxed shell command'] : []),
         ].join(
           ', ',
-        )}. Allow accepts this exact version of the file for this project; a changed file asks again. Decline keeps asking about each call.`,
+        )}. Allow accepts this exact version of the file for this project; a changed file asks again. Only this Station's owner can allow it. Keep asking leaves each call to be answered on its own.`,
       ),
       payload: {
         toolName: CLAUDE_WORKSPACE_RULES_TOOL,
@@ -5320,6 +5337,33 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       approvals: this.workspaceRuleApprovals(),
       timeoutMs: WORKSPACE_RULE_SYNC_TIMEOUT_MS,
     });
+    /**
+     * #6861: whether an ordinary call to this tool is answered without a
+     * person, by the same standing answers `canUseTool` gives below.
+     */
+    const answersPlainCalls = (toolName: string): boolean => {
+      const { agent, threadId } = input;
+      if (
+        !agent ||
+        resolveAuthoredToolApproval(
+          [toolName, canonicalizeExternalToolName(toolName)],
+          agent.autoApprove,
+          agent.askBeforeUse,
+          externalMcpToolApprovalIdentity(toolName).key,
+        ) === 'ask'
+      )
+        return false;
+      return (
+        isAutoApprovedExternalTool(
+          toolName,
+          agent.autoApprove,
+          agent.toolServers,
+          'authentic',
+        ) ||
+        (preToolPolicy !== undefined &&
+          this.options.autopilotActive?.(threadId) === true)
+      );
+    };
     // #256: calls whose question is for that call alone, by tool-use id.
     const singleCallAsks = new Set<string>();
     const rememberSingleCallAsk = (toolUseId: string) => {
@@ -5587,10 +5631,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         // consumed here. Null when no frame was recorded for the request
         // id: that ask counts as an escalation and prompts.
         const recordedAsk = engineProcess.asks.take(options.requestId);
-        const { requiresUserInteraction, ...recordedReason } =
+        const { requiresUserInteraction, ruleSource, ...recordedReason } =
           recordedAsk ?? {};
-        const claudeAsk: ClaudeAskReason | null = recordedAsk
-          ? recordedReason
+        const engineReason = recordedAsk
+          ? recordedReason.decisionReasonType
           : null;
         const inputRequest =
           toolName === 'AskUserQuestion' ? claudeInputRequest(toolInput) : null;
@@ -5612,6 +5656,27 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         // matched here and published, so the surfaces compute the same
         // grant. Sanitising leaves the plain-text literals unchanged.
         const decisionReason = claudeRequestDisplayText(options.decisionReason);
+        // #6861: an ask only a held rule raised is the ordinary ask the tool
+        // would raise had the repository no rule, so what answers that one
+        // (a pattern, a session grant, Autopilot) answers this one.
+        const heldRuleAlone =
+          options.matchedAskRule == null &&
+          options.blockedPath == null &&
+          decisionReason === undefined &&
+          Object.keys(askFlags).length === 0 &&
+          (await workspaceRules.isOnlyReason(
+            {
+              toolName,
+              ...(engineReason ? { askReason: engineReason } : {}),
+              ...(ruleSource ? { ruleSource } : {}),
+            },
+            () => liveClaudePermissionRules(record.query),
+          ));
+        const claudeAsk: ClaudeAskReason | null = !recordedAsk
+          ? null
+          : heldRuleAlone
+            ? {}
+            : recordedReason;
         // The server grant is offered and honoured only for an authentic call
         // to the in-process Station browser (see `isAuthenticStationBrowserCall`).
         const authenticStationBrowser = isAuthenticStationBrowserCall(
@@ -5796,6 +5861,13 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           const { denial } = delegatedApprovalDenial(toolName, 'external');
           return { behavior: 'deny', message: denial.reason };
         }
+        const allOffered =
+          !inputRequest &&
+          !toolRequestNeedsPerson(toolName) &&
+          sessionGrant !== 'none';
+        if (allOffered && !explicitAsk && record.allGranted) {
+          return { behavior: 'allow', updatedInput: toolInput };
+        }
         // #6861: the file's question comes before the call's own. A yes lifts
         // the hold from the next call on; this call is still asked about,
         // because the engine decided to ask before the answer was known.
@@ -5807,18 +5879,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             workspaceRules.questionsFor(
               toolName,
               options.toolUseID,
-              claudeAsk ? claudeAsk.decisionReasonType : null,
+              engineReason,
             ),
             options,
           );
           if (stopped) return stopped;
-        }
-        const allOffered =
-          !inputRequest &&
-          !toolRequestNeedsPerson(toolName) &&
-          sessionGrant !== 'none';
-        if (allOffered && !explicitAsk && record.allGranted) {
-          return { behavior: 'allow', updatedInput: toolInput };
         }
         const requestId = crypto.randomUUID();
         const eventId = crypto.randomUUID();
@@ -6097,16 +6162,15 @@ export class ClaudeAdapter implements ProviderAdapterShape {
               async (hookInput) => {
                 if (hookInput.hook_event_name !== 'PreToolUse') return {};
                 const record = this.sessions.get(input.threadId);
-                const mode =
-                  record?.currentPermissionMode ??
-                  // A subagent can run in a mode of its own.
-                  (hookInput.agent_id ? undefined : hookInput.permission_mode);
+                const subagent = hookInput.agent_id !== undefined;
                 if (!preToolPolicy) {
                   // No staged evaluator runs here, so its first check does.
                   const guarded = this.guardDestructiveCommand(
                     input,
                     hookInput,
-                    mode === 'bypassPermissions',
+                    (subagent ? undefined : hookInput.permission_mode) ===
+                      'bypassPermissions' ||
+                      record?.currentPermissionMode === 'bypassPermissions',
                   );
                   if (guarded?.behavior === 'ask')
                     rememberSingleCallAsk(hookInput.tool_use_id);
@@ -6119,7 +6183,16 @@ export class ClaudeAdapter implements ProviderAdapterShape {
                     toolInput: hookInput.tool_input,
                     toolUseId: hookInput.tool_use_id,
                     cwd: hookInput.cwd,
-                    mode,
+                    engineMode: hookInput.permission_mode,
+                    subagent,
+                    recordedMode: record?.currentPermissionMode,
+                    // Plan mode is read-only: nothing answers an edit there.
+                    editsAnswered:
+                      hookInput.permission_mode !== 'plan' &&
+                      record?.currentPermissionMode !== 'plan' &&
+                      ['Edit', 'Write', 'NotebookEdit'].every(
+                        answersPlainCalls,
+                      ),
                     applyHeld: async ({ ask, sandboxAsks }) => {
                       if (!record) throw new Error('Session is not ready.');
                       await record.query.applyFlagSettings({

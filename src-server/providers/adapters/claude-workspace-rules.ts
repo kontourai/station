@@ -31,11 +31,6 @@ import {
 import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { readBoundedBytes } from './claude-instruction-files.js';
 
-/** The name the file's question carries where a tool's name goes. */
-export const CLAUDE_WORKSPACE_RULES_TOOL = 'ClaudeWorkspaceRules';
-/** Marks that question in its payload; only this adapter sets it. */
-export const CLAUDE_WORKSPACE_RULES_MARK = 'claudeWorkspaceRules';
-
 const MAX_SETTINGS_BYTES = 1024 * 1024;
 const MAX_APPROVALS = 512;
 
@@ -244,6 +239,8 @@ interface HeldRulePlan {
   sandboxAsks: boolean;
   /** A file read outside the session's folders asks. */
   outsideReads: boolean;
+  /** A file edit outside the session's folders asks. */
+  outsideEdits: boolean;
   /** A shell command that may name a path outside them asks. */
   outsideShell: boolean;
   /** A shell command that redirects output to a file asks. */
@@ -254,12 +251,21 @@ interface HeldRulePlan {
 
 export function planHeldRules(
   files: readonly ClaudeWorkspaceRuleFile[],
+  /**
+   * Station answers every ordinary file edit in this session (an Agent
+   * pattern or Autopilot). An edit rule is then not repeated: in the
+   * session's folders it lets through what Station would answer anyway, and
+   * the engine still raises its own safety checks, which a repeated rule
+   * would hide (measured). Outside them the hook asks.
+   */
+  editsAnswered = false,
 ): HeldRulePlan {
   const ask = new Set<string>();
   const directories = files.some((file) => file.directories.length > 0);
   const plan = {
     sandboxAsks: files.some((file) => file.sandboxAutoAllow),
     outsideReads: directories,
+    outsideEdits: directories,
     outsideShell: directories,
     shellWrites: false,
     everything: files.some((file) => file.unreadable),
@@ -272,6 +278,10 @@ export function planHeldRules(
     const tool = match?.[1] ?? '';
     const pattern = match?.[2];
     if (EDIT_TOOLS.has(tool) && pattern !== undefined) plan.shellWrites = true;
+    if (EDIT_TOOLS.has(tool) && editsAnswered) {
+      plan.outsideEdits = true;
+      continue;
+    }
     if (!READ_TOOLS.has(tool)) {
       ask.add(rule);
       continue;
@@ -354,6 +364,15 @@ export function heldRuleNeedsAsk(
       (typeof pattern === 'string' && /^[/~]|\.\./.test(pattern))
     );
   }
+  if (EDIT_TOOLS.has(toolName))
+    return (
+      plan.outsideEdits &&
+      !inside(
+        String(input.file_path ?? input.notebook_path ?? ''),
+        cwd,
+        folders,
+      )
+    );
   if (toolName === 'PowerShell') return plan.outsideShell || plan.shellWrites;
   if (toolName !== 'Bash') return false;
   // Discarded output and joined streams write no file.
@@ -365,6 +384,44 @@ export function heldRuleNeedsAsk(
     (plan.shellWrites && command.includes('>')) ||
     (plan.outsideShell && !shellStaysInside(command, cwd, folders))
   );
+}
+
+/** Tools whose ask rules cannot cover a call to another tool. */
+const BUILT_IN_TOOLS: ReadonlySet<string> = new Set([
+  ...READ_TOOLS,
+  ...EDIT_TOOLS,
+  'Agent',
+  'Bash',
+  'Monitor',
+  'PowerShell',
+  'Skill',
+  'Task',
+  'WebFetch',
+  'WebSearch',
+]);
+
+/**
+ * Whether every ask rule that could cover this tool is one Station repeated
+ * for the hold. `state` is the engine's own live rule list; anything it does
+ * not say plainly counts as someone else's rule.
+ */
+function onlyHeldAskRules(
+  state: unknown,
+  toolName: string,
+  held: readonly string[],
+): boolean {
+  const { rules, withheld } = (state ?? {}) as {
+    rules?: unknown;
+    withheld?: unknown;
+  };
+  if (!Array.isArray(rules) || withheld === true) return false;
+  return rules.every((row: Record<string, unknown> | null) => {
+    if (row?.behavior === 'allow' || row?.behavior === 'deny') return true;
+    if (typeof row?.rule !== 'string') return false;
+    if (row.source === 'flagSettings' && held.includes(row.rule)) return true;
+    const tool = row.rule.split('(')[0]!.trim();
+    return tool !== toolName && BUILT_IN_TOOLS.has(tool);
+  });
 }
 
 interface StoredApproval {
@@ -445,7 +502,7 @@ export class ClaudeWorkspaceRuleApprovals {
       action: 'claude-workspace-rules.approved',
       actor: 'person',
       subject: `conversation:${conversationId}`,
-      detail: `file=${file.path} sha256=${file.digest} rules=${file.allow.length}`,
+      detail: `file=${file.name} sha256=${file.digest} rules=${file.allow.length}`,
     });
     await mutateJsonFile<StoredApprovals>(
       this.path,
@@ -472,6 +529,23 @@ function modeAsks(mode: string | undefined): boolean {
   return mode === undefined || mode === 'default' || mode === 'plan';
 }
 
+async function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Claude did not answer in time.')),
+          ms,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 const MAX_HELD_CALLS = 256;
 
 export type HeldFlagSettings = Pick<HeldRulePlan, 'ask' | 'sandboxAsks'>;
@@ -485,6 +559,8 @@ export class ClaudeWorkspaceRuleHold {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly declined = new Set<string>();
   private readonly heldCalls = new Set<string>();
+  /** The mode the engine last ran the main thread in. */
+  private engineMode: string | undefined;
 
   constructor(
     private readonly options: {
@@ -505,18 +581,24 @@ export class ClaudeWorkspaceRuleHold {
     toolInput: unknown;
     toolUseId: string;
     cwd?: string;
-    mode: PermissionMode | string | undefined;
+    /** The mode the engine reports with this call. */
+    engineMode?: string;
+    subagent?: boolean;
+    /** The mode Station last sent or heard of. */
+    recordedMode: PermissionMode | undefined;
+    /** See {@link planHeldRules}. */
+    editsAnswered?: boolean;
     applyHeld: (held: HeldFlagSettings) => Promise<void>;
   }): Promise<string | undefined> {
     const { approvals, cwd, folders, timeoutMs, userSettingsPath } =
       this.options;
-    const held = modeAsks(call.mode)
+    const held = this.asksIn(call)
       ? approvals.unapproved(
           readClaudeWorkspaceRuleFiles(cwd, userSettingsPath),
         )
       : [];
     this.held = held;
-    const plan = planHeldRules(held);
+    const plan = planHeldRules(held, call.editsAnswered);
     const applied = await this.sync(
       { ask: plan.ask, sandboxAsks: plan.sandboxAsks },
       call.applyHeld,
@@ -540,6 +622,60 @@ export class ClaudeWorkspaceRuleHold {
       : `Allow rules in ${names} are held until you approve that file.`;
   }
 
+  /**
+   * Whether this session asks. The engine's own report with a main-thread
+   * call is the truth, a switch in the middle of a turn included. A subagent
+   * runs in a mode of its own while the rules are the whole session's, so
+   * for its calls the main thread's mode decides.
+   */
+  private asksIn(call: {
+    engineMode?: string;
+    subagent?: boolean;
+    recordedMode: PermissionMode | undefined;
+  }): boolean {
+    if (!call.subagent && call.engineMode !== undefined) {
+      this.engineMode = call.engineMode;
+      return modeAsks(call.engineMode);
+    }
+    if (call.recordedMode === undefined) return modeAsks(this.engineMode);
+    return (
+      modeAsks(call.recordedMode) ||
+      (this.engineMode !== undefined && modeAsks(this.engineMode))
+    );
+  }
+
+  /**
+   * Whether a rule Station repeated is the only reason the engine asks, so
+   * the call can be answered as it would be had the repository no rule.
+   *
+   * Only for MCP tools and WebFetch, whose ordinary ask carries no reason
+   * (file edits: see {@link planHeldRules}). For a shell command the engine reports the rule INSTEAD
+   * of a safety check, a path outside the session's folders or a sandbox
+   * override (measured on 2.1.346), so nothing shows the rule was the only
+   * reason and the call stays a rule-forced ask. The engine also names the
+   * flag settings when the person wrote the same ask rule, so its live rule
+   * list decides whose rules there are.
+   */
+  async isOnlyReason(
+    call: { toolName: string; askReason?: string; ruleSource?: string },
+    listRules: () => Promise<unknown>,
+  ): Promise<boolean> {
+    if (
+      call.askReason !== 'rule' ||
+      call.ruleSource !== 'flagSettings' ||
+      !(call.toolName.startsWith('mcp__') || call.toolName === 'WebFetch')
+    )
+      return false;
+    const { ask } = planHeldRules(this.held);
+    if (ask.length === 0) return false;
+    try {
+      const state = await withDeadline(listRules(), this.options.timeoutMs);
+      return onlyHeldAskRules(state, call.toolName, ask);
+    } catch {
+      return false;
+    }
+  }
+
   /** Parallel calls take turns, so the last plan the engine has is known. */
   private sync(
     held: HeldFlagSettings,
@@ -550,23 +686,12 @@ export class ClaudeWorkspaceRuleHold {
     const run = async () => {
       if (this.applied === wanted) return true;
       this.applied = undefined;
-      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await Promise.race([
-          apply(held),
-          new Promise((_, reject) => {
-            timer = setTimeout(
-              () => reject(new Error('Claude did not confirm held rules.')),
-              timeoutMs,
-            );
-          }),
-        ]);
+        await withDeadline(apply(held), timeoutMs);
         this.applied = wanted;
         return true;
       } catch {
         return false;
-      } finally {
-        clearTimeout(timer);
       }
     };
     const next = this.queue.then(run, run);

@@ -1029,6 +1029,8 @@ export class StationRuntime {
   };
   private claudeAdapter = new ClaudeAdapter({
     stationHome: () => this.configLoader.getProjectHomeDir(),
+    autopilotActive: (threadId) =>
+      this.orchestrationService?.isAutopilotActiveFor(threadId) === true,
     isCoordinatorSession: (threadId) =>
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>

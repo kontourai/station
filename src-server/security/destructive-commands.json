@@ -17,9 +17,18 @@
           "-depth",
           "-d",
           "-print",
-          "-print0"
+          "-print0",
+          "-true"
         ],
-        "neutralOptions": ["-maxdepth", "-mindepth", "-type"]
+        "neutralOptions": ["-maxdepth", "-mindepth", "-type"],
+        "matchAllTests": {
+          "-name": ["*"],
+          "-iname": ["*"],
+          "-path": ["*"],
+          "-ipath": ["*"],
+          "-wholename": ["*"],
+          "-regex": [".*"]
+        }
       }
     },
     "why": "deletes the whole filesystem root or home folder"
@@ -44,9 +53,9 @@
           "--dry-run",
           "--dryrun",
           "--help",
-          "--generate-cli-skeleton",
-          "help"
-        ]
+          "--generate-cli-skeleton"
+        ],
+        "helpWord": "help"
       },
       "az": {
         "valueOptions": ["--subscription", "--output", "-o", "--query"],
@@ -68,7 +77,7 @@
       },
       "gsutil": {
         "valueOptions": ["-o", "-u", "-h", "-i"],
-        "harmlessWith": ["--help", "-n"]
+        "harmlessWith": ["--help"]
       },
       "bq": {
         "valueOptions": [
@@ -89,7 +98,16 @@
       },
       "pulumi": {
         "valueOptions": ["--cwd", "-C", "--stack", "-s", "--color"],
-        "harmlessWith": ["--help", "-h", "--preview-only"]
+        "harmlessWith": ["--help", "-h"]
+      },
+      "terragrunt": {
+        "valueOptions": [
+          "--working-dir",
+          "--terragrunt-working-dir",
+          "--config",
+          "--terragrunt-config"
+        ],
+        "harmlessWith": ["-help", "--help", "-h"]
       }
     },
     "rules": [
@@ -525,7 +543,32 @@
         "id": "pulumi-destroy",
         "cli": "pulumi",
         "command": [],
+        "verbs": ["destroy", "down"]
+      },
+      {
+        "id": "terragrunt-destroy",
+        "cli": "terragrunt",
+        "command": [],
         "verbs": ["destroy"]
+      },
+      {
+        "id": "terragrunt-run-destroy",
+        "cli": "terragrunt",
+        "command": ["run"],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "terragrunt-run-all-destroy",
+        "cli": "terragrunt",
+        "command": ["run-all"],
+        "verbs": ["destroy"]
+      },
+      {
+        "id": "terragrunt-apply-destroy",
+        "cli": "terragrunt",
+        "command": [],
+        "verbs": ["apply"],
+        "onlyWith": ["-destroy", "--destroy"]
       }
     ]
   }

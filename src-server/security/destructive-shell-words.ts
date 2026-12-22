@@ -33,7 +33,14 @@ export const plainWord = (word: string): string =>
   word.replace(/[\ue000-\ue005]/g, (ch) => UNMARKED.get(ch) ?? ch);
 
 export type ShellStep =
-  | { kind: 'command'; words: string[]; stdin?: string }
+  | {
+      kind: 'command';
+      words: string[];
+      /** A heredoc or here-string body. */
+      stdin?: string;
+      /** Reads the previous command's output (`|`). */
+      piped?: true;
+    }
   | { kind: 'open' }
   | { kind: 'close' };
 
@@ -62,7 +69,7 @@ export function readShellSteps(text: string, depth = 0): ShellStep[] {
     strip: boolean;
     command: { stdin?: string };
   }> = [];
-  let command: { kind: 'command'; words: string[]; stdin?: string } = {
+  let command: Extract<ShellStep, { kind: 'command' }> = {
     kind: 'command',
     words: [],
   };
@@ -173,6 +180,9 @@ export function readShellSteps(text: string, depth = 0): ShellStep[] {
       }
     } else if (ch === '&' && text[i + 1] === '>') {
       endWord();
+    } else if (ch === '|' && text[i + 1] !== '|' && text[i - 1] !== '|') {
+      endCommand();
+      command.piped = true;
     } else if (ch === ';' || ch === '&' || ch === '|') {
       endCommand();
     } else if (ch === '(' || ch === ')') {

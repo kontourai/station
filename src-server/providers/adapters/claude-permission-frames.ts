@@ -19,6 +19,8 @@ type ClaudePermissionAsk = {
   classifierApprovable?: boolean;
   decisionReasonCode?: string;
   requiresUserInteraction?: true;
+  /** Which settings the rule came from, for reason type `rule` (#6861). */
+  ruleSource?: string;
 };
 
 /** Unread asks kept per engine process. */
@@ -45,7 +47,8 @@ function sameAsk(a: ClaudePermissionAsk, b: ClaudePermissionAsk): boolean {
     a.decisionReasonType === b.decisionReasonType &&
     a.classifierApprovable === b.classifierApprovable &&
     a.decisionReasonCode === b.decisionReasonCode &&
-    a.requiresUserInteraction === b.requiresUserInteraction
+    a.requiresUserInteraction === b.requiresUserInteraction &&
+    a.ruleSource === b.ruleSource
   );
 }
 
@@ -173,11 +176,13 @@ function permissionAskFromRequest(
 ): ClaudePermissionAsk | undefined {
   const decisionReasonType = optionalString(request.decision_reason_type);
   const decisionReasonCode = optionalString(request.decision_reason_code);
+  const ruleSource = optionalString(request.decision_reason_rule_source);
   const classifierApprovable = request.classifier_approvable;
   const requiresUserInteraction = request.requires_user_interaction;
   if (
     decisionReasonType === null ||
     decisionReasonCode === null ||
+    ruleSource === null ||
     (classifierApprovable !== undefined &&
       typeof classifierApprovable !== 'boolean') ||
     (requiresUserInteraction !== undefined &&
@@ -188,6 +193,7 @@ function permissionAskFromRequest(
     ...(decisionReasonType !== undefined ? { decisionReasonType } : {}),
     ...(classifierApprovable !== undefined ? { classifierApprovable } : {}),
     ...(decisionReasonCode !== undefined ? { decisionReasonCode } : {}),
+    ...(ruleSource !== undefined ? { ruleSource } : {}),
     ...(requiresUserInteraction === true
       ? { requiresUserInteraction: true as const }
       : {}),

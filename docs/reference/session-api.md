@@ -1333,10 +1333,10 @@ not offered. The inbox offers it as the
 A Claude request whose payload carries `claudeWorkspaceRules: true` asks
 whether a project's settings file may allow tools without asking
 ([held allow rules](../conformance/tool-policy-delivery.md#a-workspaces-claude-allow-rules-are-held-until-a-person-approves-the-file-6861)).
-Only an answer a person typed into a Station app can accept it; any other
+Only the Station's owner can accept it, typing in a Station app. Any other
 `accept` is refused with `request_verification_unavailable` and the request
-stays open. It offers no session grant, and any caller that may answer the
-Session can decline it.
+stays open; readers who are not the owner see no accept choice. It offers no
+session grant, and any caller that may answer the Session can decline it.
 
 `sessionGrantScope: 'all'` ("Allow everything for this session") widens an
 `acceptForSession` answer to every later request in that Session that a

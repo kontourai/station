@@ -470,14 +470,21 @@ An entry the operator's own `~/.claude/settings.json` also has is not held.
 2. The hook itself asks for calls an ask rule does not stop (see the table).
 
 The first prompt a held rule can explain is preceded by one question a file:
-**Let .claude/settings.json allow tools without asking?** Allow stores the
-file's SHA-256 with its project and path in
+**Let .claude/settings.json allow tools without asking?** **Allow this file**
+stores the file's SHA-256 with its project and path in
 `<STATION_HOME>/security/trust/claude-workspace-rules.json`, after a security
 audit entry; if the entry cannot be written, the rules stay held. Linked
-worktrees share their repository's approvals. Decline keeps the rules held and
-is not asked again in that session for that content. A changed file asks again.
-Only an answer a person typed into a Station app approves a file: Station
-Control, the CLI and delegating Agents are refused.
+worktrees share their repository's approvals. **Keep asking** leaves the rules
+held and is not asked again in that session for that content. A changed file
+asks again.
+
+Only the Station's owner can allow a file, because it speaks for every later
+chat in the project: the same owner check as a server log read
+(`mayAnswerServerLogRequest`), on an answer typed into a Station app. Station
+Control, the CLI, a delegating Agent, a device tied to another person and a
+device paired without a host shell are refused. The owner's own devices with one
+[act as the owner](../design/operator-device-access.md). Anyone who may answer approvals can keep it asking
+and answer each call. The approval sheet's **Allow all** leaves it out.
 
 **Measured** on SDK 0.3.346 with its bundled Claude Code 2.1.346, and again
 with Claude Code 2.1.354 (same results), against a loopback Messages API with a
@@ -509,10 +516,29 @@ them (`Bash`, `Bash(ls:*)`).
 - a file that changes between Station's read and the engine's use of it;
 - a grant the engine adds to these files in a later version.
 
-**Side effects.** A held rule that matches a call is an escalation, so an
-Agent's `autoApprove` does not answer it until the file is approved. A
-scheduled run in Ask mode that relied on a repository's allow rule waits for a
-person. Approve the file once in a chat on that project.
+**What a held rule changes for standing answers.** A held rule should act as if
+the repository had none, so an Agent's `autoApprove`, a session grant and
+Autopilot should answer what they would answer then.
+
+| Call | Standing answers |
+| --- | --- |
+| MCP tool, WebFetch | Apply, when the repeated rule is the only ask rule that could cover the tool. Station reads the engine's live rule list; an ask rule the person, the repository or managed policy wrote keeps its effect, an equal one included |
+| File edit | Apply for `autoApprove` and Autopilot. The rule is not repeated then, so the engine's safety checks stay visible, and the hook asks outside the session's folders |
+| Chained shell command | Apply as before: the engine reports no part's rule |
+| Single shell command | Do not apply, except **Allow everything** and a session grant given on such a prompt |
+
+The last row is a limit of the engine's report. For a command an ask rule
+matches, Claude Code 2.1.346 reports the rule **instead of** a safety check
+(`touch .git/config`), a path outside the folders or a sandbox override. Station
+cannot show that the rule is the only reason, so a person answers. A chat
+started under Autopilot runs at full access, where nothing is held.
+
+Lifting a hold clears only what the hold set. Rules and sandbox settings from
+managed policy, from Station's spawn settings and from other live settings
+calls were compared before and after, and were the same.
+
+A [scheduled run](../user/automations.md#project-claude-settings-in-runs) in Ask
+mode waits for the owner.
 
 Station's approval surfaces attempt to name the call. Tool approval requests
 can carry a bounded, single-line preview naming **which command, or which file**
@@ -1045,19 +1071,26 @@ approval mode, and asks a person before an irreversible cloud delete. The
 rules are data: [destructive-commands.json](../../src-server/security/destructive-commands.json).
 
 **This is a guard against accidents, not a sandbox.** It reads the command's
-text. It handles quoting, `sudo`, `env` and similar launchers, chained
-commands, subshells, `cd`, `sh -c`, heredocs fed to a shell, `~`, `$HOME`,
-`--no-preserve-root`, trailing slashes and globs. It does not see a path in
-any other variable, a command built at run time (`$(…)` output, `xargs`
-input), a script file, another language's delete call, PowerShell or `cmd`
-syntax, or a command run on another host. Use
+text. It handles quoting, `sudo`, `env` and similar launchers (and the folder
+they switch to), chained commands, subshells, functions, `cd`, `sh -c`,
+heredocs fed to a shell, `find` that matches everything, `xargs` fed by `find`,
+`echo` or a here-string, variables the command itself sets, `~`, `$HOME`,
+`--no-preserve-root`, trailing slashes and globs.
+
+It does not see any other variable, a command built at run time (`$(…)`
+output, a script's `$1`, other piped input), a script file, another language's
+delete call, PowerShell or `cmd` syntax, or a command run on another host. Cloud
+rules cover `aws`, `az`, `gcloud`, `gsutil`, `bq`, `terraform`, `tofu`,
+`terragrunt` and `pulumi` only. `kubectl`, `doctl` and every other CLI are not
+covered. Use
 [OS confinement](../design/approval-posture-server-ordered.md#410-confinement-providers-2494)
 to contain a command that means harm.
 
 A refusal is the first stage of the staged policy, before any grant, guardian
 or Autopilot. It is written to the security audit log as
 `destructive-command.refused` with the Agent, the conversation, the rule, the
-tool and the redacted command. Read it with
+tool and the one refused command, without the rest of the line. Known secret
+forms in it are redacted. Read it with
 [`station security audit`](../reference/cli.md#security). A refusal stands if
 the log cannot be written.
 
@@ -1074,7 +1107,8 @@ sent); the ordinary policy then decides.
 | Codex | Not covered. The policy sees only Station's own tools, never Codex's shell |
 | Copilot SDK, Muse | Not covered. The staged policy is not bound to them |
 
-Tests: [rules](../../src-server/security/__tests__/destructive-commands.test.ts),
+Tests: [rules](../../src-server/security/__tests__/destructive-commands.test.ts)
+and [review lists](../../src-server/security/__tests__/destructive-command-review.test.ts),
 [staged policy](../../src-server/runtime/agents/__tests__/pre-tool-policy-destructive.test.ts),
 [real Claude engine](../../src-server/providers/__tests__/claude-workspace-rules.process.test.ts)
 and [ACP](../../src-server/providers/__tests__/acp-adapter.test.ts). OpenCode

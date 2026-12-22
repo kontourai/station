@@ -684,8 +684,9 @@ sandbox, and coverage differs by engine
 ### A project's Claude allow rules
 
 In Ask mode, allow rules in a project's `.claude/settings.json` or
-`.claude/settings.local.json` do not take effect until you approve that file.
-Station asks the first time one would matter and shows what the file allows.
+`.claude/settings.local.json` do not take effect until the Station's owner allows
+that file. Station asks the first time one would matter and shows what the file
+allows. Anyone else can choose **Keep asking** and answer each call.
 If the file changes, Station asks again. The rest of the file works from the
 start, and rules in your own `~/.claude/settings.json` are not affected
 ([details and limits](../conformance/tool-policy-delivery.md#a-workspaces-claude-allow-rules-are-held-until-a-person-approves-the-file-6861)).

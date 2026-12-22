@@ -28,6 +28,8 @@ const engine = bundledClaudeExecutable();
 const live = vi.hoisted(() => ({
   env: {} as Record<string, string>,
   query: undefined as unknown,
+  /** Further spawn options, as managed policy or Station might give. */
+  spawn: {} as Record<string, unknown>,
 }));
 
 vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
@@ -41,6 +43,11 @@ vi.mock('@anthropic-ai/claude-agent-sdk', async (importOriginal) => {
         ...args,
         options: {
           ...args.options,
+          ...live.spawn,
+          settings: {
+            ...(args.options.settings as object),
+            ...(live.spawn.settings as object),
+          },
           pathToClaudeCodeExecutable: engine!,
           env: live.env,
         },
@@ -56,6 +63,8 @@ vi.mock('../auth/cli-auth.js', () => ({
   runCliCommand: vi.fn().mockResolvedValue(null),
 }));
 
+import { createStagedPreToolPolicyEvaluator } from '../../runtime/agents/pre-tool-policy.js';
+import { isAutoApprovedExternalTool } from '../../runtime/tools/tool-executor.js';
 import { ClaudeAdapter } from '../adapters/claude-adapter.js';
 
 const makeTempDir = trackTempDirs();
@@ -74,9 +83,13 @@ const read = (file_path: string): Tool => ({
 
 let server: Server;
 let requests: string[];
+/** Tool calls the stand-in model still makes in this turn. */
+let queued: Tool[];
 
 beforeEach(async () => {
   requests = [];
+  queued = [];
+  live.spawn = {};
   let sequence = 0;
   server = createServer((request, response) => {
     let text = '';
@@ -106,7 +119,11 @@ beforeEach(async () => {
       const asked = /TOOL<<(.*)>>/s.exec(
         latest.map((block: { text?: string }) => block.text ?? '').join('\n'),
       );
-      const tool: Tool | undefined = asked ? JSON.parse(asked[1]!) : undefined;
+      if (asked) queued = [JSON.parse(asked[1]!)].flat();
+      // Only the turn itself has tools; a side request must not take one.
+      const tool: Tool | undefined = body.tools?.length
+        ? queued.shift()
+        : undefined;
       sequence += 1;
       const events: Array<[string, Record<string, unknown>]> = [
         [
@@ -228,33 +245,94 @@ function workspace(settings: Settings) {
   return { root, repo, home, write };
 }
 
-/** A session through the adapter; `run` is one turn with one tool call. */
+const MCP_SERVER = `import { createInterface } from 'node:readline';
+createInterface({ input: process.stdin }).on('line', (line) => {
+  const { id, method, params } = JSON.parse(line);
+  if (id === undefined) return;
+  const result =
+    method === 'initialize'
+      ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'proj', version: '1' } }
+      : method === 'tools/list'
+        ? { tools: [{ name: 't', inputSchema: { type: 'object' } }] }
+        : { content: [{ type: 'text', text: 'ran' }] };
+  console.log(JSON.stringify({ jsonrpc: '2.0', id, result }));
+});`;
+
+/** Gives the project a tool server `proj` with one tool `t`. */
+function addToolServer(fixture: { root: string; repo: string }) {
+  const script = join(fixture.root, 'mcp.mjs');
+  writeFileSync(script, MCP_SERVER);
+  writeFileSync(
+    join(fixture.repo, '.mcp.json'),
+    JSON.stringify({
+      mcpServers: { proj: { command: process.execPath, args: [script] } },
+    }),
+  );
+}
+
+type SessionOptions = {
+  autoApprove?: string[];
+  autopilot?: boolean;
+  start?: (adapter: ClaudeAdapter, threadId: string) => Promise<unknown>;
+};
+
+/** A session through the adapter; `run` is one turn with its tool calls. */
 async function session(
   fixture: { repo: string; home: string },
   approvalMode: 'ask' | 'auto' | 'never' = 'ask',
+  { autoApprove, autopilot, start }: SessionOptions = {},
 ) {
-  const adapter = new ClaudeAdapter({ stationHome: () => fixture.home });
+  const withAgent = autoApprove !== undefined || autopilot === true;
+  const adapter = new ClaudeAdapter({
+    stationHome: () => fixture.home,
+    autopilotActive: () => autopilot === true,
+    ...(withAgent
+      ? {
+          resolvePreToolPolicy: async () =>
+            createStagedPreToolPolicyEvaluator({
+              spec: { name: 'Lab' },
+              toolNameMapping: new Map(),
+              autopilotActive: () => autopilot === true,
+              isGranted: ({ toolName }: { toolName: string }) =>
+                isAutoApprovedExternalTool(
+                  toolName,
+                  autoApprove,
+                  undefined,
+                  'authentic',
+                ),
+              logger: { info: vi.fn(), warn: vi.fn() },
+            } as never),
+        }
+      : {}),
+  });
   const threadId = `rules-${Math.random().toString(36).slice(2)}`;
   const events = adapter.streamEvents()[Symbol.asyncIterator]();
-  await adapter.startSession({
-    provider: 'claude',
-    threadId,
-    cwd: fixture.repo,
-    modelOptions: { approvalMode },
-    ...(approvalMode === 'never' ? { confinement: 'host' as const } : {}),
-  });
+  if (start) await start(adapter, threadId);
+  else
+    await adapter.startSession({
+      provider: 'claude',
+      threadId,
+      cwd: fixture.repo,
+      modelOptions: { approvalMode },
+      ...(withAgent
+        ? { agent: { slug: 'lab', ...(autoApprove ? { autoApprove } : {}) } }
+        : {}),
+      ...(approvalMode === 'never' ? { confinement: 'host' as const } : {}),
+    });
+  let resumeCursor: unknown;
   const run = async (
-    tool: Tool,
-    answer: (request: Opened) => Answer = () => 'decline',
+    tool: Tool | Tool[],
+    answer: (request: Opened) => Answer | Promise<Answer> = () => 'decline',
   ) => {
     const asked: Opened[] = [];
     let result = '';
     const seen = requests.length;
-    await adapter.sendTurn({
+    const started = await adapter.sendTurn({
       threadId,
       input: `TOOL<<${JSON.stringify(tool)}>>`,
       modelOptions: { approvalMode },
     } as never);
+    resumeCursor = started.resumeCursor ?? resumeCursor;
     for (;;) {
       const { value, done } = await events.next();
       if (done) throw new Error('the session ended before the turn did');
@@ -263,13 +341,15 @@ async function session(
         await adapter.respondToRequest(
           threadId,
           value.requestId,
-          answer(value),
+          await answer(value),
         );
       }
       if (value.method === 'tool.completed') result = JSON.stringify(value);
       if (value.method === 'turn.completed' || value.method === 'turn.aborted')
         break;
     }
+    const [listed] = await adapter.listSessions();
+    resumeCursor = listed?.resumeCursor ?? resumeCursor;
     return {
       asked: asked.map((request) => String(request.payload?.toolName)),
       requests: asked,
@@ -277,10 +357,15 @@ async function session(
       sent: requests.slice(seen).join('\n'),
     };
   };
-  return { run, adapter, stop: () => adapter.stopAll() };
+  return {
+    run,
+    adapter,
+    cursor: () => resumeCursor,
+    stop: () => adapter.stopAll(),
+  };
 }
 
-const FILE = 'ClaudeWorkspaceRules';
+const FILE = 'Claude settings file';
 const allowFile = (request: Opened): Answer =>
   request.payload?.toolName === FILE ? 'accept' : 'decline';
 
@@ -305,28 +390,7 @@ describe.skipIf(!engine)(
         },
         local: { permissions: { allow: ['Bash(mkdir:*)'] } },
       });
-      const mcp = join(fixture.root, 'mcp.mjs');
-      writeFileSync(
-        mcp,
-        `import { createInterface } from 'node:readline';
-createInterface({ input: process.stdin }).on('line', (line) => {
-  const { id, method, params } = JSON.parse(line);
-  if (id === undefined) return;
-  const result =
-    method === 'initialize'
-      ? { protocolVersion: params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: 'proj', version: '1' } }
-      : method === 'tools/list'
-        ? { tools: [{ name: 't', inputSchema: { type: 'object' } }] }
-        : { content: [{ type: 'text', text: 'ran' }] };
-  console.log(JSON.stringify({ jsonrpc: '2.0', id, result }));
-});`,
-      );
-      writeFileSync(
-        join(fixture.repo, '.mcp.json'),
-        JSON.stringify({
-          mcpServers: { proj: { command: process.execPath, args: [mcp] } },
-        }),
-      );
+      addToolServer(fixture);
       const { run, stop } = await session(fixture);
       try {
         // Nothing is put to the person until a held rule would matter.
@@ -553,6 +617,253 @@ createInterface({ input: process.stdin }).on('line', (line) => {
   },
 );
 
+/** Exact names: `*` never covers a tool server nobody reviewed. */
+const PATTERNS = [
+  'mcp__proj__t',
+  'WebFetch',
+  'Edit',
+  'Write',
+  'NotebookEdit',
+  'Bash',
+];
+
+describe.skipIf(!engine)('a held rule is no stricter than no rule', () => {
+  const allow = [
+    'mcp__proj__t',
+    'WebFetch(domain:127.0.0.1)',
+    'Edit(**)',
+    'Bash(touch:*)',
+  ];
+  const write = (file_path: string): Tool => ({
+    name: 'Write',
+    input: { file_path, content: 'x' },
+  });
+  const tool: Tool = { name: 'mcp__proj__t', input: {} };
+  const project = {
+    permissions: { allow },
+    enabledMcpjsonServers: ['proj'],
+  };
+
+  test.each([
+    ['Agent patterns', { autoApprove: PATTERNS }],
+    ['Autopilot', { autopilot: true }],
+  ])(
+    'for %s',
+    async (_name, options) => {
+      const fixture = workspace({ project });
+      addToolServer(fixture);
+      mkdirSync(join(fixture.repo, '.git'));
+      const { run, stop } = await session(fixture, 'ask', options);
+      try {
+        const called = await run(tool);
+        expect(called.asked).toEqual([]);
+        expect(called.result).toContain('ran');
+        const page: Tool = {
+          name: 'WebFetch',
+          input: { url: 'http://127.0.0.1:9/', prompt: 'p' },
+        };
+        expect((await run(page)).asked).toEqual([]);
+        expect((await run(write(join(fixture.repo, 'in')))).asked).toEqual([]);
+        expect(existsSync(join(fixture.repo, 'in'))).toBe(true);
+        // What reaches a person without the rule still does.
+        for (const file of [
+          join(fixture.root, 'outside'),
+          join(fixture.repo, '.git', 'config'),
+        ]) {
+          expect((await run(write(file))).asked.at(-1), file).toBe('Write');
+          expect(existsSync(file)).toBe(false);
+        }
+        // The engine hides why a shell command would ask: still a person's.
+        expect((await run(bash('touch a'))).asked.at(-1)).toBe('Bash');
+      } finally {
+        await stop();
+      }
+    },
+    120_000,
+  );
+
+  test('for a session grant', async () => {
+    const fixture = workspace({ project });
+    addToolServer(fixture);
+    const { run, stop } = await session(fixture);
+    try {
+      await run(tool, (request) =>
+        request.payload?.toolName === FILE ? 'decline' : 'acceptForSession',
+      );
+      expect((await run(tool)).asked).toEqual([]);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('and an equal ask rule the person wrote still asks', async () => {
+    const fixture = workspace({
+      project,
+      user: { permissions: { ask: ['mcp__proj__t'] } },
+    });
+    addToolServer(fixture);
+    const { run, stop } = await session(fixture, 'ask', {
+      autoApprove: PATTERNS,
+    });
+    try {
+      expect((await run(tool)).asked.at(-1)).toBe('mcp__proj__t');
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('and an opened folder does not make a write there ordinary', async () => {
+    const fixture = workspace({});
+    fixture.write('settings.json', {
+      permissions: { additionalDirectories: [fixture.root] },
+    });
+    const { run, stop } = await session(fixture, 'ask', {
+      autoApprove: PATTERNS,
+    });
+    try {
+      const file = join(fixture.root, 'outside');
+      expect((await run(write(file))).asked).toEqual([FILE, 'Write']);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+});
+
+describe.skipIf(!engine)('holding and lifting rules', () => {
+  /** What the engine reports, less what the hold itself changes. */
+  async function settings() {
+    const query = live.query as Query & {
+      listPermissionRules(): Promise<unknown>;
+      getSettings(): Promise<{ effective?: Record<string, unknown> }>;
+    };
+    return {
+      rules: await query.listPermissionRules(),
+      settings: await query.getSettings(),
+    };
+  }
+
+  test('leaves every setting given at spawn or set since as it was', async () => {
+    const fixture = workspace({
+      project: {
+        permissions: { allow: ['Bash(touch:*)'], deny: ['Bash(rmdir:*)'] },
+        sandbox: { autoAllowBashIfSandboxed: true },
+      },
+      user: { permissions: { ask: ['Bash(chmod:*)'] } },
+    });
+    live.spawn = {
+      settings: {
+        permissions: { deny: ['Bash(spawned:*)'], ask: ['Bash(asked:*)'] },
+        sandbox: { excludedCommands: ['git'] },
+      },
+      managedSettings: { permissions: { deny: ['Bash(managed:*)'] } },
+    };
+    const { run, stop } = await session(fixture);
+    try {
+      await run(read(join(fixture.repo, 'in.txt')), allowFile);
+      await (live.query as Query).applyFlagSettings({ effortLevel: 'low' });
+      const held = await settings();
+      expect(JSON.stringify(held.rules)).toContain('Bash(managed:*)');
+      expect(JSON.stringify(held.rules)).toContain('Bash(spawned:*)');
+      expect(JSON.stringify(held.settings)).toContain('"effortLevel":"low"');
+      expect(JSON.stringify(held.settings)).toContain('excludedCommands');
+      await run(bash('touch a'), allowFile);
+      expect((await run(bash('touch b'))).asked).toEqual([]);
+      const lifted = await settings();
+      // Lifted: only the repeated rule and the sandbox switch are gone.
+      const flat = (value: unknown) => JSON.stringify(value);
+      const rows = (state: unknown): Array<Record<string, unknown>> => {
+        const { rules, state: inner } = state as {
+          rules?: Array<Record<string, unknown>>;
+          state?: { rules: Array<Record<string, unknown>> };
+        };
+        return rules ?? inner!.rules;
+      };
+      expect(rows(lifted.rules).map(flat).sort()).toEqual(
+        rows(held.rules)
+          .filter(
+            (row) =>
+              !(row.source === 'flagSettings' && row.rule === 'Bash(touch:*)'),
+          )
+          .map(flat)
+          .sort(),
+      );
+      expect(flat(lifted.settings)).toContain('"effortLevel":"low"');
+      expect(flat(lifted.settings)).toContain('excludedCommands');
+      expect(flat(lifted.settings)).toContain('Bash(spawned:*)');
+      expect(flat(lifted.settings)).toContain('instructionFiles');
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+
+  test('covers the first call of a resumed and of an adopted session', async () => {
+    const fixture = workspace({
+      project: { permissions: { allow: ['Bash(touch:*)'] } },
+    });
+    const base = {
+      provider: 'claude' as const,
+      cwd: fixture.repo,
+      persistSession: true,
+      modelOptions: { approvalMode: 'ask' },
+    };
+    const first = await session(fixture, 'ask', {
+      start: (adapter, threadId) => adapter.startSession({ ...base, threadId }),
+    });
+    await first.run(bash('ls'));
+    const cursor = first.cursor();
+    expect(cursor).toBeTruthy();
+    await first.stop();
+    const starts: Record<string, NonNullable<SessionOptions['start']>> = {
+      resumed: (adapter, threadId) =>
+        adapter.startSession({ ...base, threadId, resumeCursor: cursor }),
+      adopted: (adapter, threadId) =>
+        adapter.adoptSession({
+          ...base,
+          threadId,
+          sourceKind: 'claude-transcript',
+          sourceSessionId: String(cursor),
+        } as never),
+    };
+    for (const [name, start] of Object.entries(starts)) {
+      const next = await session(fixture, 'ask', { start });
+      try {
+        expect((await next.run(bash(`touch ${name}`))).asked, name).toEqual([
+          FILE,
+          'Bash',
+        ]);
+        expect(existsSync(join(fixture.repo, name))).toBe(false);
+      } finally {
+        await next.stop();
+      }
+    }
+  }, 120_000);
+
+  test('starts with the next call after a switch into Ask in mid-turn', async () => {
+    const fixture = workspace({
+      project: { permissions: { allow: ['Bash(touch:*)'] } },
+    });
+    const { run, stop } = await session(fixture, 'auto');
+    try {
+      const turn = await run(
+        [bash('touch before'), bash('printenv HOME'), bash('touch after')],
+        async (request) => {
+          const command = (request.payload?.toolInput as { command?: string })
+            ?.command;
+          if (command !== 'printenv HOME') return 'decline';
+          await (live.query as Query).setPermissionMode('default');
+          return 'accept';
+        },
+      );
+      expect(turn.asked).toEqual(['Bash', FILE, 'Bash']);
+      expect(existsSync(join(fixture.repo, 'before'))).toBe(true);
+      expect(existsSync(join(fixture.repo, 'after'))).toBe(false);
+    } finally {
+      await stop();
+    }
+  }, 120_000);
+});
+
 describe.skipIf(!engine)('destructive commands in a Claude session', () => {
   // The target is the test's own HOME, so a guard that failed would delete
   // only the fixture: the engine runs with that HOME and full access.
@@ -582,7 +893,7 @@ describe.skipIf(!engine)('destructive commands in a Claude session', () => {
           action: 'destructive-command.refused',
           actor: 'agent:none',
           subject: expect.stringContaining('conversation:rules-'),
-          detail: expect.stringContaining('rule=wipe-rm tool=Bash'),
+          detail: expect.stringContaining('rule=wipe-rm tool=Bash command=rm'),
         },
       ]),
     );

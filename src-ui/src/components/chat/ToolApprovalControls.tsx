@@ -1,5 +1,6 @@
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { publishedApprovalDecisionBody } from '@kontourai/station-shared/input-request';
+import { CLAUDE_WORKSPACE_RULES_TOOL } from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useEffect,
@@ -99,6 +100,30 @@ function ApprovalContentStatus({ gate }: { gate?: ApprovalContentGate }) {
       description="It cannot be allowed until it has loaded. You can still deny it."
       action={<Button onClick={gate.retry}>Retry</Button>}
     />
+  );
+}
+
+/**
+ * #6861: what a yes to a project's Claude settings file means, and who can
+ * give it. The server offers "Allow this file" to the Station's owner only.
+ */
+function WorkspaceRulesNotice({
+  toolCall,
+  allowedDecisions,
+}: {
+  toolCall: ToolCallData;
+  allowedDecisions: AllowedApprovalDecision[] | undefined;
+}) {
+  if (toolCall.toolName !== CLAUDE_WORKSPACE_RULES_TOOL) return null;
+  const owner = allowedDecisions?.some(
+    (choice) => choice.decision === 'accept',
+  );
+  return (
+    <p className="tool-call__approval-loading">
+      {owner
+        ? 'Allowing this file lets it skip approvals in every chat in this project, until the file changes.'
+        : 'Only this Station’s owner can allow this file. Choose Keep asking to answer each call yourself.'}
+    </p>
   );
 }
 
@@ -370,7 +395,18 @@ export default function ToolApprovalControls({
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
   // #5869: a held chat's approval says so where it is answered.
   const automationChatHeld = useAutomationChatHeld();
-  const marker = <AutomationChatMarker held={automationChatHeld} />;
+  const rulesNotice = (
+    <WorkspaceRulesNotice
+      toolCall={toolCall}
+      allowedDecisions={props.allowedDecisions}
+    />
+  );
+  const marker = (
+    <>
+      <AutomationChatMarker held={automationChatHeld} />
+      {rulesNotice}
+    </>
+  );
   if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
     return request.threadId ? (
       <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>
@@ -387,6 +423,8 @@ export default function ToolApprovalControls({
         details={null}
         openGrouped={() => false}
         grouped
+        // The sheet shows the automation marker once, above its rows.
+        marker={rulesNotice}
       />
     );
   const review = approvalSheet?.review;
@@ -494,6 +532,7 @@ function ToolApprovalSheet({
   if (grouped)
     return (
       <>
+        {marker}
         <ApprovalContentStatus gate={contentGate} />
         {actions}
         {status}

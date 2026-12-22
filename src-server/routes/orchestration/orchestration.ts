@@ -9730,6 +9730,7 @@ export function createOrchestrationRoutes(
             ...(command.type === 'respondToRequest'
               ? {
                   serverLogReadDecisionAuthorized: () => canAnswerLogInChat(c),
+                  stationOwnerAnswer: () => canAnswerLogInChat(c),
                 }
               : {}),
             // A person's Stop, by Station's person check: never a delegation-

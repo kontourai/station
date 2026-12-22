@@ -12,6 +12,7 @@ import {
   isCardAnsweredRequestEvent,
 } from '@kontourai/station-shared/input-request';
 import {
+  CLAUDE_WORKSPACE_RULES_MARK,
   SESSION_ALL_GRANT_LABEL,
   STATION_BROWSER_SERVER_GRANT_LABEL,
   toolApprovalPolicy,
@@ -25,6 +26,16 @@ import {
 
 function isServerLogApproval(event: RequestOpenedEvent): boolean {
   return event.approvalOrigin === 'server-log';
+}
+
+/** #6861: the Claude adapter asks whether a settings file may allow tools. */
+export function isClaudeWorkspaceRulesRequest(
+  event: Pick<RequestOpenedEvent, 'provider' | 'payload'>,
+): boolean {
+  return (
+    event.provider === 'claude' &&
+    event.payload?.[CLAUDE_WORKSPACE_RULES_MARK] === true
+  );
 }
 
 export function computeAllowedApprovalDecisions(
@@ -45,6 +56,21 @@ export function computeAllowedApprovalDecisions(
       singleCallApproval: true,
     }).map((choice) =>
       choice.decision === 'decline' ? { ...choice, label: 'Decline' } : choice,
+    );
+  }
+  // #6861: it speaks for every later chat in the project, so only the owner
+  // may allow it. Anyone who may answer approvals can keep it asking.
+  if (isClaudeWorkspaceRulesRequest(event)) {
+    return approvalDecisions({
+      onceLabel: 'Allow this file',
+      singleCallApproval: true,
+      includeCancel: true,
+    }).map((choice) =>
+      choice.decision === 'accept'
+        ? { ...choice, requiresOwnerChat: true }
+        : choice.decision === 'decline'
+          ? { ...choice, label: 'Keep asking' }
+          : choice,
     );
   }
   const { payload, provider } = event;

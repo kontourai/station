@@ -7,9 +7,10 @@
  *
  * A guard against accidents, NOT a sandbox. It reads the command's text and
  * does not run or expand it, so it does not see a path held in a variable
- * other than `$HOME`, a command built at run time (`$(…)` output, `xargs`
- * input, a script file, another language's delete call), or a command run
- * on another host or in a container. OS confinement is the boundary for a
+ * the command does not set itself (`$HOME` aside), a command built at run
+ * time (`$(…)` output, a script's `$1`, most piped input, a script file,
+ * another language's delete call), or a command run on another host or in a
+ * container. OS confinement is the boundary for a
  * command that means to do harm.
  */
 import os from 'node:os';
@@ -28,6 +29,11 @@ export interface DestructiveCommandVerdict {
   /** The rule's id in `destructive-commands.json`. */
   ruleId: string;
   why: string;
+  /**
+   * The one simple command the rule matched, its launchers and assignments
+   * left out: all of the call a record needs, and none of its neighbours.
+   */
+  command: string;
 }
 
 export interface DestructiveCommandContext {
@@ -47,6 +53,8 @@ interface CloudRule {
 interface CloudCli {
   valueOptions: string[];
   harmlessWith: string[];
+  /** The word this CLI reads as a help request in place of an argument. */
+  helpWord?: string;
   skipWords?: string[];
 }
 const CLOUD_CLIS: Record<string, CloudCli> = rules.cloud.clis;
@@ -56,16 +64,20 @@ const MAX_NESTING = 6;
 
 /**
  * Programs that run the command in their arguments. `value`: short options
- * that take a value. `long`: long ones that take it as the next word.
- * `inert`: options with which nothing is run. `positional`: arguments before
- * the command.
+ * that take a value. `long`: long ones that take it as the next word. `cwd`:
+ * options whose value is the folder the command starts in. `inert`: options
+ * with which nothing is run. `positional`: arguments before the command.
+ * `exact`: this program reads `-word` as one option, and these take a value.
  */
-const LAUNCHERS: Readonly<
-  Record<
-    string,
-    { value?: string; long?: string[]; inert?: string; positional?: number }
-  >
-> = {
+interface Launcher {
+  value?: string;
+  long?: string[];
+  cwd?: string[];
+  inert?: string;
+  positional?: number;
+  exact?: string[];
+}
+const LAUNCHERS: Readonly<Record<string, Launcher>> = {
   sudo: {
     value: 'CDghpRrTtUu',
     long: [
@@ -81,10 +93,15 @@ const LAUNCHERS: Readonly<
       '--type',
       '--chroot',
     ],
+    cwd: ['D', '--chdir'],
     inert: 'leVv',
   },
   doas: { value: 'Cu' },
-  env: { value: 'uCPa', long: ['--unset', '--chdir', '--argv0'] },
+  env: {
+    value: 'uCPa',
+    long: ['--unset', '--chdir', '--argv0'],
+    cwd: ['C', '--chdir'],
+  },
   command: { inert: 'vV' },
   builtin: {},
   exec: { value: 'a' },
@@ -96,7 +113,19 @@ const LAUNCHERS: Readonly<
   timeout: { value: 'ks', long: ['--kill-after', '--signal'], positional: 1 },
   stdbuf: { value: 'ioe', long: ['--input', '--output', '--error'] },
   caffeinate: { value: 'tw' },
+  arch: { exact: ['-arch', '-d', '-e'] },
   busybox: {},
+};
+/** `xargs`: its command gets further arguments from its input. */
+const XARGS: Launcher = {
+  value: 'adEIJLnPRSs',
+  long: [
+    '--arg-file',
+    '--delimiter',
+    '--max-args',
+    '--max-chars',
+    '--max-procs',
+  ],
 };
 const SHELLS: ReadonlySet<string> = new Set([
   'sh',
@@ -116,74 +145,109 @@ const KEYWORDS: ReadonlySet<string> = new Set([
   'while',
   'until',
   'do',
+  'coproc',
   '!',
   '{',
 ]);
-const isAssignment = (word: string) => /^[A-Za-z_]\w*\+?=/.test(word);
-const programName = (word: string) => path.posix.basename(plainWord(word));
+const ASSIGNMENT = /^([A-Za-z_]\w*)\+?=/;
+const isAssignment = (word: string) => ASSIGNMENT.test(word);
+/** The program a word names; Homebrew's GNU tools drop their `g`. */
+const programName = (word: string) =>
+  path.posix
+    .basename(plainWord(word))
+    .replace(/^g(?=(?:rm|find|xargs|env|nice|nohup|stdbuf|timeout)$)/, '');
+
+/**
+ * Reads a launcher's own options from `words[start]` on. Returns where its
+ * command starts, the folder it switches to, or a script it runs instead;
+ * undefined when it runs nothing.
+ */
+function launcherOptions(
+  program: string,
+  launcher: Launcher,
+  words: readonly string[],
+  start: number,
+): { index: number; cwd?: string; script?: string } | undefined {
+  let index = start;
+  let cwd: string | undefined;
+  for (; index < words.length; index += 1) {
+    const word = plainWord(words[index]!);
+    if (word === '--') {
+      index += 1;
+      break;
+    }
+    if (launcher.exact && /^-./.test(word)) {
+      if (launcher.exact.includes(word)) index += 1;
+    } else if (word.startsWith('--')) {
+      const [name, ...value] = word.split('=');
+      if (program === 'env' && name === '--split-string')
+        return {
+          index,
+          script: value.length
+            ? value.join('=')
+            : plainWord(words[index + 1] ?? ''),
+        };
+      const next = !value.length && launcher.long?.includes(name!);
+      if (launcher.cwd?.includes(name!))
+        cwd = next ? words[index + 1] : words[index]!.slice(name!.length + 1);
+      if (next) index += 1;
+    } else if (word.startsWith('-') && word.length > 1) {
+      // `-nu root`: letters are read in turn; one that takes a value takes
+      // the rest of the word, or the next word when nothing is left.
+      for (let at = 1; at < word.length; at += 1) {
+        const letter = word[at]!;
+        if (launcher.inert?.includes(letter)) return undefined;
+        if (program === 'env' && letter === 'S')
+          return {
+            index,
+            script: [
+              word.slice(at + 1),
+              ...words.slice(index + 1).map(plainWord),
+            ].join(' '),
+          };
+        if (!launcher.value?.includes(letter)) continue;
+        const next = at === word.length - 1;
+        if (launcher.cwd?.includes(letter))
+          cwd = next ? words[index + 1] : words[index]!.slice(at + 1);
+        if (next) index += 1;
+        break;
+      }
+    } else if (word !== '-' && !isAssignment(word)) break;
+  }
+  return {
+    index: index + (launcher.positional ?? 0),
+    ...(cwd === undefined ? {} : { cwd }),
+  };
+}
+
+type Launched = { folders: string[] } & (
+  | { program: string; args: string[] }
+  | { script: string }
+);
 
 /** What one simple command runs, its launchers read past. */
-function launched(
-  words: readonly string[],
-): { program: string; args: string[] } | { script: string } | undefined {
+function launched(words: readonly string[]): Launched | undefined {
   let index = 0;
+  // `function f { …`, `coproc NAME { …`: the body follows the name.
+  if (words[0] === 'function') index = 2;
+  else if (words[0] === 'coproc' && words[2] === '{') index = 2;
   while (
     index < words.length &&
     (KEYWORDS.has(words[index]!) || isAssignment(words[index]!))
   )
     index += 1;
+  const folders: string[] = [];
   while (index < words.length) {
     const program = programName(words[index]!);
     const launcher = Object.hasOwn(LAUNCHERS, program)
       ? LAUNCHERS[program]!
       : undefined;
-    if (!launcher) return { program, args: words.slice(index + 1) };
-    index += 1;
-    while (index < words.length) {
-      const word = plainWord(words[index]!);
-      if (word === '--') {
-        index += 1;
-        break;
-      }
-      if (word.startsWith('--')) {
-        if (program === 'env' && word.startsWith('--split-string'))
-          return {
-            script: word.includes('=')
-              ? word.slice(word.indexOf('=') + 1)
-              : plainWord(words[index + 1] ?? ''),
-          };
-        index += launcher.long?.includes(word) ? 2 : 1;
-        continue;
-      }
-      if (word.startsWith('-') && word.length > 1) {
-        // `-nu root`: letters are read in turn; one that takes a value takes
-        // the rest of the word, or the next word when nothing is left.
-        let takesNext = false;
-        for (let at = 1; at < word.length; at += 1) {
-          const letter = word[at]!;
-          if (launcher.inert?.includes(letter)) return undefined;
-          if (program === 'env' && letter === 'S')
-            return {
-              script: [
-                word.slice(at + 1),
-                ...words.slice(index + 1).map(plainWord),
-              ].join(' '),
-            };
-          if (launcher.value?.includes(letter)) {
-            takesNext = at === word.length - 1;
-            break;
-          }
-        }
-        index += takesNext ? 2 : 1;
-        continue;
-      }
-      if (word === '-' || isAssignment(word)) {
-        index += 1;
-        continue;
-      }
-      break;
-    }
-    index += launcher.positional ?? 0;
+    if (!launcher) return { program, args: words.slice(index + 1), folders };
+    const read = launcherOptions(program, launcher, words, index + 1);
+    if (!read) return undefined;
+    if (read.cwd !== undefined) folders.push(read.cwd);
+    if (read.script !== undefined) return { script: read.script, folders };
+    index = read.index;
   }
   return undefined;
 }
@@ -239,30 +303,42 @@ function holdsHome(target: string | undefined, home: string): boolean {
   return `${comparable(home)}/`.startsWith(`${comparable(target)}/`);
 }
 
-function wipe(
-  program: string,
+function rmWipes(
   args: readonly string[],
   names: (word: string) => boolean,
-): string | undefined {
-  const { rm, find } = rules.wipe.programs;
-  if (program === 'rm') {
-    let recursive = false;
-    let options = true;
-    const targets: string[] = [];
-    for (const word of args) {
-      const arg = plainWord(word);
-      if (options && arg === '--') options = false;
-      else if (options && arg === '--help') return undefined;
-      else if (options && arg.startsWith('--'))
-        // getopt reads any unique prefix of a long option.
-        recursive ||= arg.length > 2 && rm.recursiveLong.startsWith(arg);
-      else if (options && arg.startsWith('-') && arg.length > 1)
-        recursive ||= rm.recursiveShort.some((flag) => arg.includes(flag));
-      else targets.push(word);
-    }
-    return recursive && targets.some(names) ? rm.id : undefined;
+  everyFile: boolean,
+): boolean {
+  const { rm } = rules.wipe.programs;
+  let recursive = everyFile;
+  let options = true;
+  const targets: string[] = [];
+  for (const word of args) {
+    const arg = plainWord(word);
+    if (options && arg === '--') options = false;
+    else if (options && arg === '--help') return false;
+    else if (options && arg.startsWith('--'))
+      // getopt reads any unique prefix of a long option.
+      recursive ||= arg.length > 2 && rm.recursiveLong.startsWith(arg);
+    else if (options && arg.startsWith('-') && arg.length > 1)
+      recursive ||= rm.recursiveShort.some((flag) => arg.includes(flag));
+    else targets.push(word);
   }
-  if (program !== 'find') return undefined;
+  return recursive && targets.some(names);
+}
+
+const FIND = rules.wipe.programs.find;
+/** `find`'s `{}`, also inside quotes, where its brace is marked literal. */
+const FOUND_FILE = /[{\ue005]\}/;
+const FOUND_FILES = /[{\ue005]\}/g;
+const FIND_MATCH_ALL: Record<string, string[]> = FIND.matchAllTests;
+
+/**
+ * Where a `find` starts and what it does to every file it meets. Undefined
+ * when a test narrows it: that is not a wipe.
+ */
+function unfilteredFind(
+  args: readonly string[],
+): { starts: string[]; deletes: boolean; runs?: string[] } | undefined {
   let index = 0;
   while (/^-[HLP]$/.test(args[index] ?? '')) index += 1;
   const starts: string[] = [];
@@ -271,50 +347,208 @@ function wipe(
   let deletes = false;
   for (; index < args.length; index += 1) {
     const arg = args[index]!;
-    if (find.deleteActions.includes(arg)) deletes = true;
-    else if (find.execActions.includes(arg)) {
-      const run = launched(args.slice(index + 1));
-      if (!run || !('program' in run) || run.program !== 'rm') return undefined;
-      deletes = true;
-      break;
-    } else if (find.neutralOptions.includes(arg)) index += 1;
-    // Any other test narrows what is deleted: that is not a wipe.
-    else if (!find.neutralFlags.includes(arg)) return undefined;
+    if (FIND.deleteActions.includes(arg)) deletes = true;
+    else if (FIND.execActions.includes(arg)) {
+      const rest = args.slice(index + 1);
+      const end = rest.findIndex((word) => word === ';' || word === '+');
+      return { starts, deletes, runs: end < 0 ? rest : rest.slice(0, end) };
+    } else if (
+      FIND_MATCH_ALL[arg]?.includes(plainWord(args[index + 1] ?? '')) ||
+      FIND.neutralOptions.includes(arg)
+    )
+      index += 1;
+    else if (!FIND.neutralFlags.includes(arg)) return undefined;
   }
-  return deletes && starts.some(names) ? find.id : undefined;
+  return { starts, deletes };
 }
 
 function cloudDelete(program: string, args: readonly string[]) {
   if (!Object.hasOwn(CLOUD_CLIS, program)) return undefined;
   const cli = CLOUD_CLIS[program]!;
   const words = args.map(plainWord);
-  if (words.some((word) => cli.harmlessWith.includes(word))) return undefined;
-  const operands: string[] = [];
+  /** Words that are not options; `value` when one may belong to an option. */
+  const operands: Array<{ word: string; value: boolean }> = [];
   for (let index = 0; index < words.length; index += 1) {
     const word = words[index]!;
+    if (cli.harmlessWith.includes(word)) return undefined;
     if (word.startsWith('-')) {
       if (cli.valueOptions.includes(word)) index += 1;
     } else if (operands.length > 0 || !cli.skipWords?.includes(word))
-      operands.push(word);
+      operands.push({
+        word,
+        value: index > 0 && /^-[^=]*$/.test(words[index - 1]!),
+      });
   }
-  return CLOUD_RULES.find(
-    (rule) =>
-      rule.cli === program &&
-      rule.command.every((word, at) => operands[at] === word) &&
-      rule.verbs.includes(operands[rule.command.length] ?? '') &&
-      (!rule.onlyWith || rule.onlyWith.some((flag) => words.includes(flag))),
-  )?.id;
+  const has = (flag: string) =>
+    words.some((word) => word === flag || word === `${flag}=true`);
+  return CLOUD_RULES.find((rule) => {
+    if (rule.cli !== program) return false;
+    let at = 0;
+    for (const [index, operand] of operands.entries()) {
+      if (at < rule.command.length) {
+        if (operand.word === rule.command[at]) at += 1;
+        // A value of an option these rules do not list.
+        else if (!operand.value) return false;
+      } else if (rule.verbs.includes(operand.word)) {
+        const next = operands[index + 1];
+        if (cli.helpWord && next?.word === cli.helpWord && !next.value)
+          return false;
+        return !rule.onlyWith || rule.onlyWith.some(has);
+      } else if (!operand.value) return false;
+    }
+    return false;
+  })?.id;
+}
+
+interface Inspection {
+  cwd: string | undefined;
+  home: string;
+  depth: number;
+  /** Values of variables the command itself sets, as written. */
+  variables: Map<string, string[]>;
+  /** The command runs once for each file under its target. */
+  everyFile?: boolean;
+}
+
+/** A word with the command's own variables put in: one word per value. */
+function withVariables(word: string, variables: Map<string, string[]>) {
+  const name = /\$(?:\{(\w+)\}|(\w+))/.exec(word);
+  const values = name && variables.get(name[1] ?? name[2]!);
+  return values
+    ? values.map(
+        (value) =>
+          word.slice(0, name.index) +
+          value +
+          word.slice(name.index + name[0].length),
+      )
+    : [word];
+}
+
+/** What a command prints, where its words say so. */
+function printed(words: readonly string[], variables: Map<string, string[]>) {
+  const run = launched(words);
+  if (!run || !('program' in run)) return undefined;
+  if (run.program === 'echo' || run.program === 'printf')
+    return { words: run.args.filter((arg) => !/^-/.test(arg)) };
+  if (run.program !== 'find') return undefined;
+  const found = unfilteredFind(
+    run.args.flatMap((arg) => withVariables(arg, variables)),
+  );
+  return found && !found.runs && !found.deletes
+    ? { words: found.starts, everyFile: true }
+    : undefined;
+}
+
+function inspectCommand(
+  step: Extract<ShellStep, { kind: 'command' }>,
+  previous: Extract<ShellStep, { kind: 'command' }> | undefined,
+  state: Inspection,
+): DestructiveCommandVerdict | undefined {
+  const words = step.words.flatMap((word) =>
+    withVariables(word, state.variables),
+  );
+  const run = launched(words);
+  if (!run) return undefined;
+  const { home, depth } = state;
+  let { cwd } = state;
+  for (const folder of run.folders) cwd = namedPath(folder, cwd, home);
+  const nested = (
+    inner: readonly ShellStep[],
+    more: Partial<Inspection> = {},
+  ) =>
+    depth < MAX_NESTING
+      ? inspect(inner, {
+          ...state,
+          cwd,
+          depth: depth + 1,
+          variables: new Map(state.variables),
+          ...more,
+        })
+      : undefined;
+  const input = () =>
+    step.piped && previous
+      ? printed(previous.words, state.variables)
+      : step.stdin === undefined
+        ? undefined
+        : { words: step.stdin.split(/\s+/).filter(Boolean) };
+
+  if ('script' in run) return nested(readShellSteps(run.script));
+  const { program, args } = run;
+  const names = (word: string) => holdsHome(namedPath(word, cwd, home), home);
+  const refused = (id: string): DestructiveCommandVerdict => ({
+    action: 'refuse',
+    ruleId: id,
+    why: rules.wipe.why,
+    command: [program, ...args].map(plainWord).join(' '),
+  });
+  if (SHELLS.has(program)) {
+    const script = shellScript(
+      args,
+      step.piped ? input()?.words.map(plainWord).join(' ') : step.stdin,
+    );
+    return script === undefined ? undefined : nested(readShellSteps(script));
+  }
+  if (program === 'eval')
+    return nested(readShellSteps(args.map(plainWord).join(' ')));
+  if (program === 'xargs') {
+    const read = launcherOptions('xargs', XARGS, args, 0);
+    const given = input();
+    if (!read || !given) return undefined;
+    const option = args.slice(0, read.index).find((arg) => /^-I/.test(arg));
+    const token = option && (option.slice(2) || args[args.indexOf('-I') + 1]);
+    const command = args.slice(read.index);
+    const filled = token
+      ? command.flatMap((word) =>
+          word.includes(token)
+            ? given.words.map((value) => word.replaceAll(token, value))
+            : [word],
+        )
+      : [...command, ...given.words];
+    return nested(
+      [{ kind: 'command', words: filled }],
+      'everyFile' in given ? { everyFile: true } : {},
+    );
+  }
+  if (program === 'rm')
+    return rmWipes(args, names, state.everyFile === true)
+      ? refused(rules.wipe.programs.rm.id)
+      : undefined;
+  if (program === 'find') {
+    const found = unfilteredFind(args);
+    if (!found || !found.starts.some(names)) return undefined;
+    if (found.deletes) return refused(FIND.id);
+    if (!found.runs) return undefined;
+    // `find ~ -exec … {}`: the command as it runs on the folder itself.
+    const runs = found.runs.flatMap((word) =>
+      FOUND_FILE.test(word)
+        ? found.starts.map((start) => word.replace(FOUND_FILES, () => start))
+        : [word],
+    );
+    const inner = nested([{ kind: 'command', words: runs }], {
+      everyFile: true,
+    });
+    return inner?.action === 'refuse' ? refused(FIND.id) : inner;
+  }
+  const deleted = cloudDelete(program, args);
+  return deleted
+    ? {
+        action: 'ask',
+        ruleId: deleted,
+        why: rules.cloud.why,
+        command: [program, ...args].map(plainWord).join(' '),
+      }
+    : undefined;
 }
 
 function inspect(
   steps: readonly ShellStep[],
-  startCwd: string | undefined,
-  home: string,
-  depth: number,
+  state: Inspection,
 ): DestructiveCommandVerdict | undefined {
-  let cwd = startCwd;
+  const { home, variables } = state;
+  let { cwd } = state;
   const outer: Array<string | undefined> = [];
   let ask: DestructiveCommandVerdict | undefined;
+  let previous: Extract<ShellStep, { kind: 'command' }> | undefined;
   for (const step of steps) {
     if (step.kind === 'open') {
       outer.push(cwd);
@@ -324,36 +558,30 @@ function inspect(
       if (outer.length > 0) cwd = outer.pop();
       continue;
     }
-    const run = launched(step.words);
-    if (!run) continue;
-    let script: string | undefined;
-    if ('script' in run) script = run.script;
-    else if (SHELLS.has(run.program))
-      script = shellScript(run.args, step.stdin);
-    else if (run.program === 'eval') script = run.args.map(plainWord).join(' ');
-    if (script !== undefined) {
-      const inner =
-        depth < MAX_NESTING
-          ? inspect(readShellSteps(script), cwd, home, depth + 1)
-          : undefined;
-      if (inner?.action === 'refuse') return inner;
-      ask ??= inner;
-      continue;
+    const { words } = step;
+    if (words[0] === 'for' && words[2] === 'in') {
+      variables.set(words[1]!, words.slice(3));
+    } else if (words.every(isAssignment)) {
+      for (const word of words)
+        variables.set(
+          ASSIGNMENT.exec(word)![1]!,
+          withVariables(word.slice(word.indexOf('=') + 1), variables),
+        );
+    } else {
+      const run = launched(words);
+      if (run && 'program' in run && /^(?:cd|pushd)$/.test(run.program)) {
+        const target = run.args.find((arg) => !/^-./.test(arg));
+        cwd =
+          target === undefined
+            ? home
+            : namedPath(withVariables(target, variables)[0]!, cwd, home);
+      } else {
+        const found = inspectCommand(step, previous, { ...state, cwd });
+        if (found?.action === 'refuse') return found;
+        ask ??= found;
+      }
     }
-    if (!('program' in run)) continue;
-    const { program, args } = run;
-    if (program === 'cd' || program === 'pushd') {
-      const target = args.find((arg) => !/^-./.test(arg));
-      cwd = target === undefined ? home : namedPath(target, cwd, home);
-      continue;
-    }
-    const wiped = wipe(program, args, (word) =>
-      holdsHome(namedPath(word, cwd, home), home),
-    );
-    if (wiped) return { action: 'refuse', ruleId: wiped, why: rules.wipe.why };
-    const deleted = cloudDelete(program, args);
-    if (deleted)
-      ask ??= { action: 'ask', ruleId: deleted, why: rules.cloud.why };
+    previous = step;
   }
   return ask;
 }
@@ -392,5 +620,10 @@ export function destructiveCommandVerdict(
       : // An argv runs as given: no shell expands its words. `~` and `$HOME`
         // are still read as the home folder, the likelier intent.
         [{ kind: 'command', words: [...command] }];
-  return inspect(steps, context.cwd, home, 0);
+  return inspect(steps, {
+    cwd: context.cwd,
+    home,
+    depth: 0,
+    variables: new Map(),
+  });
 }

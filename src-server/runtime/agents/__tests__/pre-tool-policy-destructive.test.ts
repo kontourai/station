@@ -1,8 +1,12 @@
 /** #256: the staged policy every managed and external engine seam runs. */
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { SecurityAuditLog } from '../../../security/security-audit-log.js';
+import {
+  SecurityAuditLog,
+  securityAuditLogPath,
+} from '../../../security/security-audit-log.js';
 import { createAgentHooks } from '../agent-hooks.js';
 import { createStagedPreToolPolicyEvaluator } from '../pre-tool-policy.js';
 
@@ -14,6 +18,7 @@ const call = (command: string, toolName = 'Bash') => ({
   toolCallId: 'call-1',
   toolArgs: { command },
 });
+const SECRET = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
 const WIPE = call(`rm -rf ${homedir()}`);
 const CLOUD = call('terraform destroy');
 
@@ -117,7 +122,13 @@ describe('the staged policy and destructive commands', () => {
       logger,
     } as never);
     expect(
-      await hooks.beforeToolCall!(call('rm -rf ~', 'bash'), invocation),
+      await hooks.beforeToolCall!(
+        call(
+          `PGPASSWORD=hunter2 psql; curl -H "X-Key: ${SECRET}" x; rm -rf ~ ${SECRET}`,
+          'bash',
+        ),
+        invocation,
+      ),
     ).toMatchObject({ allowed: false });
     expect(
       await hooks.beforeToolCall!(call('rm -rf ./build', 'bash'), invocation),
@@ -128,9 +139,13 @@ describe('the staged policy and destructive commands', () => {
           action: 'destructive-command.refused',
           actor: 'agent:lab',
           subject: 'conversation:chat-1',
-          detail: expect.stringContaining('command=rm -rf ~'),
+          detail: expect.stringContaining('command=rm -rf ~ [REDACTED]'),
         },
       ]),
     );
+    // Neither the refused command's token nor its neighbours' secrets.
+    const stored = readFileSync(securityAuditLogPath(home), 'utf8');
+    expect(stored).not.toContain(SECRET);
+    expect(stored).not.toContain('hunter2');
   });
 });
