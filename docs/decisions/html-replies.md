@@ -53,8 +53,8 @@ filesystem permission boundary against another process running as that user.
 
 ## Amendment: host-mediated choices and artifact actions
 
-The default-off **Visual reply actions** Feature Preview accepts an optional
-`choices` array on `html_render`. Station validates unique IDs, plain-text
+**Visual reply actions** (a Feature Preview until 2026-12-21) accept an
+optional `choices` array on `html_render`. Station validates unique IDs, plain-text
 labels and optional summaries before retaining the declaration with the page.
 It allows up to eight choices and 2 KiB of serialized UTF-8, with individual
 limits of 48 bytes for an ID, 120 for a label and 320 for a summary.

@@ -5591,11 +5591,15 @@ export function configureRuntimeRoutes(
   const taskAnswerSupport = isHostedTenantExecutionRequired()
     ? undefined
     : createPersonalTaskAnswerSupportModule(context);
-  const htmlReplyChoicesPreview = context.featurePreviews.bind({
-    id: 'html-reply-choices',
+  // Visual reply actions graduated on 2026-12-21. A chat reads this entry
+  // from its own Station, so an older Station that can still refuse them
+  // answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
+    id: HTML_REPLY_CHOICES_PREVIEW_ID,
     label: 'Visual reply actions',
     description:
-      'Show choices and artifact actions beneath HTML replies and actions beneath MCP App previews.',
+      'Now part of visual replies. This switch can no longer be changed.',
+    enabled: () => true,
   });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
@@ -6809,13 +6813,6 @@ export function configureRuntimeRoutes(
   // `/api/tasks/*` prime below runs before the Task routes that serve it.
   if (!isHostedTenantExecutionRequired() && context.orchestrationEventStore)
     context.app.use('/api/tasks', primeRoomRequestPrincipal);
-  function authorizeVisualReplyPreview() {
-    requireFeaturePreview(
-      htmlReplyChoicesPreview,
-      HTML_REPLY_CHOICES_PREVIEW_ID,
-      'Visual reply actions',
-    );
-  }
   function visualReplyTask(sessionId: string) {
     const store = runtimeContext.orchestrationEventStore;
     const tasks = context.taskGraphService;
@@ -6910,10 +6907,7 @@ export function configureRuntimeRoutes(
       return undefined;
     const event = recordedMcpApp(source);
     if (!event) return undefined;
-    const actions = htmlReplyChoicesPreview.select({
-      enabled: () => visualReplyActions(source.sessionId, request),
-      disabled: () => undefined,
-    });
+    const actions = visualReplyActions(source.sessionId, request);
     return {
       reference: source,
       toolRef: event.toolName,
@@ -6930,7 +6924,6 @@ export function configureRuntimeRoutes(
     board: BoardReference,
     request: Request,
   ) {
-    authorizeVisualReplyPreview();
     if (
       !canActOnVisualReply(source.sessionId, request) ||
       !runtimeRequestPrincipalMayAccessHttpRoute(
@@ -6958,7 +6951,6 @@ export function configureRuntimeRoutes(
     reference: HtmlReplyReference,
     request: Request,
   ) {
-    authorizeVisualReplyPreview();
     const pages = runtimeContext.orchestrationEventStore.htmlReplyPages();
     if (
       isHostedTenantExecutionRequired() ||
@@ -6972,7 +6964,6 @@ export function configureRuntimeRoutes(
       ? {
           page,
           current: () => {
-            authorizeVisualReplyPreview();
             const actual = visualReplyTask(reference.sessionId);
             return (
               canActOnVisualReply(reference.sessionId, request) &&
@@ -16442,7 +16433,6 @@ export function configureRuntimeRoutes(
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
-      choicesPreview: htmlReplyChoicesPreview,
       actions: visualReplyActions,
       capturePublisher: (sessionId) =>
         context.orchestrationService.captureHtmlReplyPublisher(sessionId),
@@ -16936,7 +16926,6 @@ export function configureRuntimeRoutes(
         readMcpAppPreview,
         authorizeMcpAppPreviewPin,
         resolveHtmlReplyPin: (page, board, request) => {
-          authorizeVisualReplyPreview();
           if (!canActOnVisualReply(page.sessionId, request)) return undefined;
           if (board.kind === 'session') {
             if (board.id !== page.sessionId) return undefined;

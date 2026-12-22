@@ -491,8 +491,7 @@ does not execute HTML on the app origin. Deleting the publishing Session removes
 its page bytes. See [visual replies](../user/html-replies.md) for limits,
 engine approval behavior and physical-deletion semantics.
 
-With the default-off `html-reply-choices` Feature Preview enabled, render
-accepts an optional `choices` array of `{id, label, summary?}` records. A
+Render accepts an optional `choices` array of `{id, label, summary?}` records. A
 page read returns `interactive: true`, any retained choices in `data.choices`,
 and the artifact destinations available to the requester in `actions`. The
 existing `POST /api/board/pin` accepts `{reference, htmlReply}`; the existing

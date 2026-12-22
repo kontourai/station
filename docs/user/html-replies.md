@@ -40,8 +40,8 @@ the current file bytes and are not retained published pages.
 
 ## Draft references
 
-Turn on **Draft references** and **Visual reply actions** under **Settings →
-Advanced → Feature previews**. In an editable chat on the current Station,
+Turn on **Draft references** under **Settings → Advanced → Feature previews**.
+In an editable chat on the current Station,
 choose **More visual reply actions → Add page to draft** below a published page.
 Station appends the page and Session IDs to your draft. Add your request before
 sending. This action is unavailable in chats on a paired Station.
@@ -204,7 +204,6 @@ The engine, session approval mode or Station policy can still refuse them.
 
 ## Choose or keep a visual reply
 
-Turn on **Visual reply actions** in **Settings → Advanced → Feature previews**.
 When an agent publishes choices, select **Choose** below the visual reply to
 add that choice to your draft. Review the draft and send it when ready. A page
 can highlight one of its choices to point it out. Choices stay visible while

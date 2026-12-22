@@ -18,9 +18,7 @@ import { AcpAdapter } from '../../providers/adapters/acp-adapter.js';
 import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
-import { createLogger } from '../../utils/logger.js';
 import type { ACPProcess } from '../acp/acp-process.js';
-import { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import { EventBus } from '../orchestration/event-bus.js';
 import { EventStore } from '../orchestration/event-store.js';
 import { OrchestrationService } from '../orchestration/orchestration-service.js';
@@ -30,15 +28,6 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
   const root = makeTempDir('html-mcp-persistence-');
   const file = join(root, 'events.sqlite');
   let store = new EventStore(file);
-  const previews = new FeaturePreviewRegistry(
-    root,
-    createLogger({ name: 'html-mcp-test' }),
-  );
-  const choicesPreview = previews.bind({
-    id: 'html-reply-choices',
-    label: 'Visual reply actions',
-    description: 'Show visual reply choices.',
-  });
   store.upsertSession({
     provider: 'codex',
     threadId: 'publisher',
@@ -51,7 +40,6 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: store.htmlReplyPages(),
-      choicesPreview,
       isInternalRequest: () => true,
       resolveCaller: () => ({ sessionId: 'publisher', assurance: 'bound' }),
       sessionContext: () => ({ cwd: root, conversationId: 'publisher' }),
@@ -95,18 +83,6 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
       { id: 'side', label: 'Side panel', summary: 'Uses the right side' },
     ];
     const args = { html: '<h1>MCP retained page</h1>', height: 400, choices };
-    const off = await client.callTool({ name: 'html_render', arguments: args });
-    expect(off.isError).toBe(true);
-    const refusal = off.content.find((part) => part.type === 'text');
-    if (refusal?.type !== 'text') throw new Error('No preview refusal');
-    expect(JSON.parse(refusal.text)).toMatchObject({
-      success: false,
-      code: 'feature_preview_disabled',
-      previewId: 'html-reply-choices',
-      settingsPath:
-        '/settings?view=feature-previews&highlight=feature-previews',
-    });
-    await previews.setEnabled('html-reply-choices', true);
     const invalid = await app.request('/api/html-replies/render', {
       method: 'POST',
       body: JSON.stringify({ ...args, choices: [...choices, ...choices] }),
