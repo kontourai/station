@@ -8,7 +8,7 @@
  */
 
 import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contracts/device-settings';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@kontourai/station-connect', () => ({
@@ -34,20 +34,30 @@ vi.mock('../hooks/useFeatureSettings', () => ({
 }));
 
 const selectSpeech = vi.fn();
+const selectPlayback = vi.fn();
+const speech = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+const browser = { id: 'browser', name: 'Browser', isSupported: true };
+const ready = {
+  availableSTT: [
+    browser,
+    { id: 'cloud', name: 'Cloud words', isSupported: true },
+    { id: 'missing', name: 'Offline', isSupported: false },
+  ],
+  availableTTS: [browser],
+  activeSTT: browser,
+  activeTTS: browser,
+  dictationStatus: 'ready',
+  dictationChoice: 'browser',
+  playbackChoice: '',
+  localSpeech: 'off',
+  stationName: 'Studio',
+  setSTTProvider: selectSpeech,
+  setTTSProvider: selectPlayback,
+};
 vi.mock('../contexts/VoiceProviderContext', () => ({
-  useVoiceProviderContext: () => ({
-    availableSTT: [
-      { id: 'browser', name: 'Browser', isSupported: true },
-      { id: 'local', name: 'Station (local)', isSupported: true },
-      { id: 'missing', name: 'Offline', isSupported: false },
-    ],
-    availableTTS: [],
-    activeSTT: { id: 'browser' },
-    activeTTS: null,
-    setSTTProvider: selectSpeech,
-    setTTSProvider: vi.fn(),
-  }),
+  useVoiceProviderContext: () => speech.value,
 }));
+vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
 const contextProvider = {
   id: 'provider-1',
@@ -72,6 +82,7 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
 
+import { MessageContextSettings } from '../views/settings/MessageContextSettings';
 import {
   NotificationsSection,
   VoiceFeaturesSection,
@@ -81,6 +92,7 @@ function renderRows() {
   render(
     <>
       <VoiceFeaturesSection />
+      <MessageContextSettings />
       <NotificationsSection />
     </>,
   );
@@ -131,23 +143,62 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
   beforeEach(() => {
     toggleFeature.mockClear();
     toggleProvider.mockClear();
+    selectSpeech.mockClear();
+    selectPlayback.mockClear();
+    speech.value = ready;
   });
 
-  test('only available voice services can be selected and changes reach the correct provider', () => {
+  test('Dictation and Read aloud are chosen apart, and each has an Off', () => {
     renderRows();
-    const input = screen.getByRole('combobox', {
-      name: 'Speech-to-text (microphone input)',
-    });
+    const input = screen.getByRole('combobox', { name: 'Transcribe with' });
+    const output = screen.getByRole('combobox', { name: 'Read with' });
     expect(input).toHaveProperty('value', 'browser');
     expect(
       screen.getByRole('option', { name: 'Offline (not available)' }),
     ).toHaveProperty('disabled', true);
-    expect(
-      screen.getByRole('combobox', { name: 'Text-to-speech service' }),
-    ).toHaveProperty('disabled', true);
-    fireEvent.change(input, { target: { value: 'local' } });
-    expect(selectSpeech).toHaveBeenCalledWith('local');
+    fireEvent.change(input, { target: { value: 'cloud' } });
+    expect(selectSpeech).toHaveBeenLastCalledWith('cloud');
+    fireEvent.change(output, { target: { value: 'station:off' } });
+    expect(selectPlayback).toHaveBeenCalledExactlyOnceWith('station:off');
+    expect(selectSpeech).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toMatch(/speech-to-|\bSTT\b|\bTTS\b/);
   });
+
+  test('a saved service that is gone is named, not replaced', () => {
+    speech.value = {
+      ...ready,
+      activeSTT: null,
+      dictationStatus: 'unavailable',
+      dictationChoice: 'speaches-session-input',
+    };
+    renderRows();
+    const input = screen.getByRole('combobox', { name: 'Transcribe with' });
+    expect(input).toHaveProperty('value', '');
+    expect(
+      within(input).getByRole('option', {
+        name: 'Speaches (disconnected), unavailable',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Your saved service isn’t connected/)).toBeTruthy();
+    expect(selectSpeech).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [false, 'on', true, 'which is off'],
+    [true, 'on', true, 'You review your words before sending'],
+    [false, 'off', false, 'which is off'],
+  ])(
+    'with Station Voice %s and Local speech %s, Talk and Manage follow their own switch',
+    (stationVoice, localSpeech, manages, talk) => {
+      speech.value = { ...ready, localSpeech };
+      render(<VoiceFeaturesSection stationVoice={stationVoice} />);
+      expect(
+        screen.queryAllByRole('link', { name: 'Manage speech services' }),
+      ).toHaveLength(manages ? 1 : 0);
+      expect(document.querySelector('#talk')?.textContent).toContain(talk);
+      expect(screen.queryByLabelText('Playback speed')).toBeNull();
+    },
+  );
 
   for (const { label, name, spy } of ROWS) {
     test(`${label}: the row itself is the one native switch, and a click toggles it once`, () => {

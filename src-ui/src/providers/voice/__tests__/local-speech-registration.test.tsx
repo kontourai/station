@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   previews: undefined as { id: string; enabled: boolean }[] | undefined,
   apiBase: 'http://station-a',
   connectionId: 'a',
+  verified: true,
+  scopes: {} as Record<string, object>,
 }));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<object>()),
@@ -21,6 +23,24 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     apiBase: state.apiBase,
     connectionId: state.connectionId,
   }),
+  // One captured authority per connection, held across renders as the app does.
+  useHostRequestAuthorityScope: () => {
+    if (!state.verified) return undefined;
+    state.scopes[state.connectionId] ??= {
+      apiBase: state.apiBase,
+      authorityKey: `${state.connectionId}:1`,
+      isCurrent: () => true,
+    };
+    return state.scopes[state.connectionId];
+  },
+}));
+vi.mock('../../../contexts/AuthorityPersistenceContext', () => ({
+  useAuthorityPersistence: () => ({
+    observation: { environmentId: 'env-a' },
+  }),
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Studio',
 }));
 vi.mock('../../../hooks/useServerCapabilities', () => ({
   useServerCapabilities: () => {},
@@ -28,16 +48,21 @@ vi.mock('../../../hooks/useServerCapabilities', () => ({
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({
     developerToolsEnabled: false,
-    sttProvider: 'station-local',
+    // Dictation follows whichever Station this file connects.
+    sttProvider: `station-local@${JSON.stringify([state.connectionId, 'env-a'])}`,
   }),
   useDeviceSettingsActions: () => ({ setDeviceSetting: vi.fn() }),
 }));
 function Probe() {
-  const { availableSTT, activeSTT } = useVoiceProviderContext();
+  const { availableSTT, activeSTT, dictationStatus } =
+    useVoiceProviderContext();
   return (
-    <div>
-      {availableSTT.map((p) => p.name).join(',')} / {activeSTT?.id}
-    </div>
+    <>
+      <div>
+        {availableSTT.map((p) => p.name).join(',')} / {activeSTT?.id}
+      </div>
+      <output>{dictationStatus}</output>
+    </>
   );
 }
 function tree() {
@@ -51,6 +76,8 @@ beforeEach(() => {
   state.previews = undefined;
   state.apiBase = 'http://station-a';
   state.connectionId = 'a';
+  state.verified = true;
+  state.scopes = {};
 });
 afterEach(() => {
   cleanup();
@@ -128,6 +155,27 @@ test('disable and Station switch dispose the old provider including a late micro
   state.previews = undefined;
   view.rerender(tree());
   expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
+});
+
+test('Station speech is registered only while the Station authority is verified', async () => {
+  state.previews = [{ id: 'local-speech', enabled: true }];
+  state.verified = false;
+  const view = render(tree());
+  await act(async () => {
+    await import('../LocalSpeechSTTProvider');
+  });
+  expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
+  expect(view.getByText('station-unverified')).toBeTruthy();
+
+  state.verified = true;
+  view.rerender(tree());
+  expect(await view.findByText('Station (local) / station-local')).toBeTruthy();
+  expect(view.getByText('ready')).toBeTruthy();
+
+  state.verified = false;
+  view.rerender(tree());
+  expect(voiceRegistry.getSTT('station-local')).toBeUndefined();
+  expect(view.getByText('station-unverified')).toBeTruthy();
 });
 
 test('a missing saved local provider never redirects dictation to a browser service', async () => {

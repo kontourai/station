@@ -873,6 +873,11 @@ vi.mock('../contexts/VoiceProviderContext', () => ({
     availableTTS: [],
     activeSTT: null,
     activeTTS: null,
+    dictationStatus: 'unset',
+    dictationChoice: '',
+    playbackChoice: '',
+    localSpeech: 'off',
+    stationName: 'Studio',
     setSTTProvider: vi.fn(),
     setTTSProvider: vi.fn(),
   }),
@@ -1126,11 +1131,11 @@ describe('settings catalog completeness', () => {
       [account, 'Theme', 'theme'],
       [device, 'Notifications', 'push-notifications'],
       [device, 'Keyboard shortcuts', 'keyboard-shortcuts'],
-      [account, 'Chat and voice', 'model-picker-preferences'],
+      [account, 'Chat', 'model-picker-preferences'],
       [device, 'Show estimates', 'show-estimated-costs'],
       [device, 'Chat layout', 'chat-dock-position'],
       [device, 'Sounds', null],
-      [device, 'Voice input', 'speech-to-text'],
+      [device, 'Voice', 'speech-to-text'],
       [station, 'Permissions and safety', 'default-approval-mode'],
       [station, 'Workspaces and terminals', 'default-workspace-isolation'],
       [station, 'Privacy & sharing', 'usage-telemetry'],
@@ -3304,7 +3309,7 @@ describe('settings catalog completeness', () => {
       '/settings?view=system&highlight=log-level',
     );
     const { container, applyServerSnapshot } = await renderSettings();
-    fireEvent.click(screen.getByRole('link', { name: 'Chat and voice' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Chat' }));
     await waitFor(() => expect(window.location.search).toBe('?view=chat'));
     configSnapshot = { config: { ...INITIAL_CONFIG }, dataUpdatedAt: 1 };
     applyServerSnapshot();

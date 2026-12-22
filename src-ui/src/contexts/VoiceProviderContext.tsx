@@ -18,9 +18,20 @@ import React, {
   useMemo,
   useSyncExternalStore,
 } from 'react';
+import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useServerCapabilities } from '../hooks/useServerCapabilities';
 import { cancelDictation } from '../providers/voice/dictation';
+import {
+  boundLocalSpeech,
+  LOCAL_SPEECH_ID,
+  refuseCapture,
+  resolveDictation,
+  SPEECH_OFF,
+  type SpeechStatus,
+  stationIdentity,
+} from '../providers/voice/speechChoice';
 import { useLocalSpeechProvider } from '../providers/voice/useLocalSpeechProvider';
+import { useAuthorityPersistence } from './AuthorityPersistenceContext';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -35,6 +46,17 @@ interface VoiceProviderContextValue {
   availableTTS: TTSProvider[];
   activeSTT: STTProvider | null;
   activeTTS: TTSProvider | null;
+  /** Whether the saved dictation choice may record now, or why not. */
+  dictationStatus: SpeechStatus;
+  /** The saved choices as stored; see `speechChoice.ts`. */
+  dictationChoice: string;
+  playbackChoice: string;
+  localSpeech: 'on' | 'off' | 'checking';
+  /** What people call the Station that would receive recordings. */
+  stationName: string;
+  /** The verified Station a new Station transcription choice binds to. */
+  identity?: string;
+  scope?: ReturnType<typeof useLocalSpeechProvider>['scope'];
   setSTTProvider: (id: string) => void;
   setTTSProvider: (id: string) => void;
 }
@@ -68,8 +90,14 @@ export function VoiceProviderContext({
     },
     [disconnectSpeech],
   );
-  const { stationVoice, connectionId } =
+  const { stationVoice, localSpeech, connectionId, scope } =
     useLocalSpeechProvider(disconnectSpeech);
+  const stationName = useActiveStationName() ?? 'this Station';
+  const { observation } = useAuthorityPersistence();
+  // Knowing which Station it is does not allow sending to it.
+  const identity = scope
+    ? stationIdentity(connectionId, observation?.environmentId)
+    : undefined;
 
   // Subscribe to registry changes — re-renders when providers are added/removed
   const availableSTT = useSyncExternalStore(
@@ -87,35 +115,55 @@ export function VoiceProviderContext({
     useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
 
-  const setSTTProvider = useCallback(
-    (id: string) => setDeviceSetting('sttProvider', id),
-    [setDeviceSetting],
-  );
-
   const setTTSProvider = useCallback(
     (id: string) => setDeviceSetting('ttsProvider', id),
     [setDeviceSetting],
   );
 
-  const activeSTT = useMemo(
+  const { status: dictationStatus, provider: activeSTT } = useMemo(
     () =>
-      availableSTT.find((p: STTProvider) => p.id === activeSTTId) ??
-      (activeSTTId ? null : availableSTT[0]) ??
-      null,
-    [availableSTT, activeSTTId],
+      resolveDictation(activeSTTId, availableSTT, { identity, localSpeech }),
+    [availableSTT, activeSTTId, identity, localSpeech],
+  );
+  const setSTTProvider = useCallback(
+    (id: string) => {
+      // The same service chosen again is still a new choice: what was being
+      // recorded under the old one is discarded, not delivered.
+      if (activeSTT) cancelDictation(activeSTT);
+      if (id !== LOCAL_SPEECH_ID) setDeviceSetting('sttProvider', id);
+      else if (identity)
+        setDeviceSetting('sttProvider', boundLocalSpeech(identity));
+    },
+    [activeSTT, identity, setDeviceSetting],
   );
   const activeTTS = useMemo(
     () =>
-      availableTTS.find((p: TTSProvider) => p.id === activeTTSId) ??
-      (activeTTSId ? null : availableTTS[0]) ??
-      null,
+      activeTTSId === SPEECH_OFF
+        ? null
+        : (availableTTS.find(
+            (p: TTSProvider) => p.id === (activeTTSId || 'webspeech'),
+          ) ?? null),
     [availableTTS, activeTTSId],
   );
 
+  // Off holds for everything that can reach a provider, a plugin included,
+  // and ends what one is already recording.
+  const off = activeSTTId === SPEECH_OFF;
+  React.useLayoutEffect(() => {
+    if (!off) return;
+    for (const provider of voiceRegistry.getAvailableSTT())
+      if (provider.state === 'listening' || provider.state === 'transcribing')
+        cancelDictation(provider);
+    return refuseCapture();
+  }, [off]);
+
   // Plugins can start the selected microphone without mounting a composer.
+  // A recording also ends with the choice and the Station it began under, so
+  // returning to either cannot revive it.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the choice and Station end a recording even when the provider object is unchanged.
   React.useEffect(() => {
     if (activeSTT) return () => cancelDictation(activeSTT);
-  }, [activeSTT]);
+  }, [activeSTT, activeSTTId, identity, scope?.authorityKey]);
 
   React.useEffect(() => {
     if (!activeTTS) return;
@@ -138,6 +186,13 @@ export function VoiceProviderContext({
       availableTTS,
       activeSTT,
       activeTTS,
+      dictationStatus,
+      dictationChoice: activeSTTId,
+      playbackChoice: activeTTSId,
+      localSpeech,
+      stationName,
+      identity,
+      scope,
       setSTTProvider,
       setTTSProvider,
     }),
@@ -150,6 +205,13 @@ export function VoiceProviderContext({
       availableTTS,
       activeSTT,
       activeTTS,
+      dictationStatus,
+      activeSTTId,
+      activeTTSId,
+      localSpeech,
+      stationName,
+      identity,
+      scope,
       setSTTProvider,
       setTTSProvider,
     ],

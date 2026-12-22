@@ -104,6 +104,8 @@ export interface StartComposerVoice {
   error?: string;
   onStart: () => void;
   onStop: () => void;
+  /** Discards a recording without adding its words. */
+  onCancel?: () => void;
 }
 
 // The chat composer's picker list (FileAttachmentInput): images, including
@@ -441,6 +443,7 @@ export function StartComposer({
     return setup ?? trigger;
   };
   const [fileError, setFileError] = useState<string | null>(null);
+  const [starts, setStarts] = useState(0);
   const drop = useChatPaneFileDrop({
     rootRef,
     enabled: !!files && !pending,
@@ -613,7 +616,9 @@ export function StartComposer({
       aria-label="Start work"
       onSubmit={(event) => {
         event.preventDefault();
-        if (canStart && !pending) onStart();
+        if (!canStart || pending) return;
+        setStarts((count) => count + 1);
+        onStart();
       }}
     >
       {!hideHeading && (
@@ -793,6 +798,9 @@ export function StartComposer({
                 ? pendingMic
                 : voice && (
                     <LazyBoundary
+                      // A press still checking the Station was for the draft
+                      // that just started, not the next one here.
+                      key={starts}
                       load={loadVoiceOrb}
                       shareAcrossMounts
                       pending={pendingMic}

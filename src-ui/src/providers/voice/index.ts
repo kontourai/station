@@ -6,8 +6,9 @@
  */
 import { voiceRegistry } from '@kontourai/station-sdk';
 
+import { markBuiltInSpeech } from './speechChoice';
 import { webSpeechSTTProvider } from './WebSpeechSTTProvider';
 import { webSpeechTTSProvider } from './WebSpeechTTSProvider';
 
-voiceRegistry.registerSTT(webSpeechSTTProvider);
-voiceRegistry.registerTTS(webSpeechTTSProvider);
+voiceRegistry.registerSTT(markBuiltInSpeech(webSpeechSTTProvider));
+voiceRegistry.registerTTS(markBuiltInSpeech(webSpeechTTSProvider));

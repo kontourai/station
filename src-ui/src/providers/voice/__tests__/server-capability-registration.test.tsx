@@ -13,7 +13,10 @@ import {
 } from '../../../contexts/VoiceProviderContext';
 
 vi.mock('../useLocalSpeechProvider', () => ({
-  useLocalSpeechProvider: () => ({ stationVoice: false }),
+  useLocalSpeechProvider: () => ({ stationVoice: false, localSpeech: 'off' }),
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => 'Studio',
 }));
 vi.mock('../../../contexts/DeviceSettingsContext', () => ({
   useDeviceSettings: () => ({

@@ -5,8 +5,8 @@
  * Uses Playwright route interception to avoid a real server dependency.
  *
  * Coverage:
- *  - Settings › Settings shows STT/TTS provider dropdowns
- *  - Default WebSpeech provider is pre-selected among several
+ *  - Settings › Voice shows the Dictation and Read aloud pickers
+ *  - Dictation has no recipient until one is chosen, and Off persists
  *  - Provider selection persists to localStorage
  *  - Context provider toggles (geolocation, timezone) render and toggle
  *  - Exactly one floating mic (the S2S pill) on mobile when voice is enabled
@@ -129,7 +129,9 @@ const STATUS_READY = JSON.stringify({
 /** Open the Voice section directly and wait for its real surface. */
 async function openSettings(page: import('@playwright/test').Page) {
   await page.goto('/settings?section=voice');
-  await expect(page.getByRole('heading', { name: 'Voice' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Voice', exact: true }),
+  ).toBeVisible();
 }
 
 test.describe('Voice Providers — Settings UI', () => {
@@ -161,36 +163,21 @@ test.describe('Voice Providers — Settings UI', () => {
     );
   });
 
-  test('Settings shows STT provider dropdown', async ({ page }) => {
+  test('Settings shows the dictation service picker', async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator('text=Speech-to-text')).toBeVisible();
-    const sttSelect = page.locator('[data-testid="stt-provider-select"]');
+    const sttSelect = page.getByRole('combobox', { name: 'Transcribe with' });
     await expect(sttSelect).toBeVisible();
-    await expect(sttSelect).toContainText('WebSpeech');
+    await expect(sttSelect).toContainText('Browser speech');
   });
 
-  test('Settings shows TTS provider dropdown', async ({ page }) => {
+  test('Settings shows the playback service picker', async ({ page }) => {
     await openSettings(page);
-    await expect(page.locator('text=Text-to-speech')).toBeVisible();
-    const ttsSelect = page.locator('[data-testid="tts-provider-select"]');
+    const ttsSelect = page.getByRole('combobox', { name: 'Read with' });
     await expect(ttsSelect).toBeVisible();
-    await expect(ttsSelect).toContainText('WebSpeech');
+    await expect(ttsSelect).toHaveValue('webspeech');
   });
 
-  test('WebSpeech is the default selected STT provider', async ({ page }) => {
-    // Clear any saved selection so we get the default
-    await page.addInitScript(`
-      window.localStorage.removeItem('station-stt-provider');
-      window.localStorage.removeItem('station-tts-provider');
-    `);
-    // A second configured provider, so the default is a CHOICE: a <select>
-    // holding only WebSpeech reports it whatever the default logic says.
-    // This catches a default that resolves to another registered provider.
-    // It cannot catch a default that resolves to nothing: WebSpeech is
-    // registered at startup, so it is always the first option, and the
-    // browser shows the first option for an unmatched value. The
-    // dictation retry test catches that case
-    // (the orb renders disabled).
+  test('dictation has no recipient until one is chosen', async ({ page }) => {
     await page.route('**/api/system/capabilities', (r) =>
       r.fulfill({
         status: 200,
@@ -205,18 +192,20 @@ test.describe('Voice Providers — Settings UI', () => {
     await openSettings(page);
     const sttSelect = page.locator('[data-testid="stt-provider-select"]');
     await expect(sttSelect).toContainText('ElevenLabs Scribe');
-    await expect(sttSelect).toHaveValue('webspeech');
+    await expect(sttSelect).toHaveValue('');
+    await expect(page.getByTestId('dictation-recipient')).toHaveText(
+      'Choose who hears you before you record.',
+    );
+    await sttSelect.selectOption({ label: 'Off' });
+    await page.reload();
+    await expect(sttSelect).toHaveValue('station:off');
   });
 
   test('provider selection persists to the device-settings envelope', async ({
     page,
   }) => {
-    // Persistence is only observable on a GENUINE change — the device
-    // store's same-value set() is a deliberate no-op (slice-2 review
-    // round). The option list comes from the client-side provider registry
-    // (webspeech is the only registered provider here), so seed the
-    // envelope with a different stored value pre-boot and select the real
-    // provider: value changes 'nova' -> 'webspeech' through the handler.
+    // A saved service that is gone stays shown as unavailable until the
+    // person picks another; only then does the stored choice change.
     await page.addInitScript(() => {
       localStorage.setItem(
         'station-device-settings-v1',
@@ -236,7 +225,9 @@ test.describe('Voice Providers — Settings UI', () => {
   });
 
   test('context provider toggle changes enabled state', async ({ page }) => {
-    await openSettings(page);
+    // The row moved to Chat; its old Voice link still lands on it.
+    await page.goto('/settings?view=voice&highlight=message-context');
+    await expect(page).toHaveURL(/view=chat/);
     await expect(
       page.getByText('Message context', { exact: true }),
     ).toBeVisible();
@@ -253,7 +244,7 @@ test.describe('Voice Providers — Settings UI', () => {
     await expect(toggle).toHaveAttribute('aria-checked', before as string);
   });
 
-  test('dictation app guidance is displayed alongside the speech-to-text setting', async ({
+  test('dictation app guidance is displayed alongside the dictation setting', async ({
     page,
   }) => {
     await openSettings(page);
@@ -400,6 +391,66 @@ test('dictation retries a denied microphone and appends once without sending', a
     form.getByRole('button', { name: 'Dictate message' }),
   );
 });
+
+for (const width of [390, 1440]) {
+  test(`first microphone use at ${width}px names who hears you, then records on request`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 850 });
+    await installSpeechInput(page, false, undefined, false);
+    const sends: string[] = [];
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url());
+      if (
+        request.method() === 'POST' &&
+        ['/api/orchestration/chat', '/api/media-tools/download'].includes(
+          pathname,
+        )
+      )
+        sends.push(pathname);
+    });
+    await page.goto('/');
+    const form = page.getByRole('form', { name: 'Start work' });
+    const draft = form.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await draft.fill('Review');
+    const setup = form.getByRole('button', { name: 'Set up dictation' });
+    await setup.focus();
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Set up dictation' });
+    const record = dialog.getByRole('button', { name: 'Record' });
+    await expect(record).toBeDisabled();
+    await dialog
+      .getByRole('combobox', { name: 'Transcribe with' })
+      .selectOption({ label: 'Browser speech' });
+    await expect(dialog.getByTestId('dictation-recipient')).toContainText(
+      'Your browser’s speech service hears you',
+    );
+    await expect(record).toBeEnabled();
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    for (const theme of ['dark', 'light'] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await page.screenshot({
+        path: testInfo.outputPath(`dictation-setup-${width}-${theme}.png`),
+      });
+    }
+    await expect(page.locator('html')).not.toHaveAttribute(
+      'data-mic-started',
+      'yes',
+    );
+    await record.click();
+    await expect(
+      form.getByRole('button', { name: 'Discard recording' }),
+    ).toBeVisible();
+    await form.getByRole('button', { name: 'Dictate message' }).click();
+    await expect(draft).toHaveValue('Review the release notes');
+    expect(sends).toEqual([]);
+  });
+}
 
 test.describe('Voice Providers — Station Voice calls', () => {
   // Keep the fixture's conversation and preview requests under Playwright routing.

@@ -494,6 +494,8 @@ interface ChatInputAreaProps {
   voiceError?: string;
   onVoiceStart?: () => void;
   onVoiceStop?: () => void;
+  /** Discards a recording without adding its words. */
+  onVoiceCancel?: () => void;
   /**
    * Delegate / Commands / Files / Task-context grouped into one "+" menu
    * (docs/design/chat-composer.md §3.2). Omitted when the active session has
@@ -951,6 +953,7 @@ type ChildReplyProps = Pick<
   | 'voiceError'
   | 'onVoiceStart'
   | 'onVoiceStop'
+  | 'onVoiceCancel'
   | 'turnInFlight'
   | 'allowDraftWhileDisabled'
   | 'onRestorePortableDraft'
@@ -1134,6 +1137,7 @@ function ChatInputAreaContent({
   voiceError,
   onVoiceStart,
   onVoiceStop,
+  onVoiceCancel,
   secondaryActions,
   secondaryActionsPending = false,
   agentLabel,
@@ -3239,8 +3243,14 @@ function ChatInputAreaContent({
               voiceState !== undefined &&
               onVoiceStart &&
               onVoiceStop &&
-              (!phoneCompact || !hasSendableDraft) && (
+              // Typing beside a recording must not take its Stop away.
+              (!phoneCompact ||
+                !hasSendableDraft ||
+                voiceState === 'listening' ||
+                voiceState === 'transcribing') && (
                 <VoiceOrb
+                  // A press still checking the Station belongs to its chat.
+                  key={sessionId}
                   state={voiceState}
                   supported={voiceSupported ?? false}
                   unsupportedReason={voiceUnsupportedReason}
@@ -3251,6 +3261,8 @@ function ChatInputAreaContent({
                   }
                   onStart={onVoiceStart}
                   onStop={onVoiceStop}
+                  onCancel={onVoiceCancel}
+                  rightAnchored={phoneCompact}
                   call={call}
                 />
               )
@@ -3647,6 +3659,7 @@ export function ChildInstructionForm({
         voiceError={voice?.error}
         onVoiceStart={voice?.onStart}
         onVoiceStop={voice?.onStop}
+        onVoiceCancel={voice?.onCancel}
       />
     );
   const ready = !!text.trim() && !!onSubmit && !sending;

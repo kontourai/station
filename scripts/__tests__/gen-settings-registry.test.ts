@@ -272,6 +272,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'terminal-shell': 'station',
   'mcp-ui-host': 'station',
   'surface-trust': 'station',
+  talk: 'informational',
   'attached-sessions-outside-projects': 'station',
   'device-helper-url': 'station',
   'android-sdk-location': 'station',
