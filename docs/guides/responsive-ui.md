@@ -406,9 +406,10 @@ phone Chats list covers the chat it names, the list closes and the request's
 card is brought into view. A tap on the queue's own trigger still opens the
 queue while the chat is covered.
 
-With **Chat workspace** on, editable chats on this Station in Chats offer **More →
-Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
-and the same full-height sheet as Usage on phones. A jump closes the sheet.
+With **Chat workspace** on, editable chats on this Station in Chats offer **Jump
+to a turn…** in **More**, and **Details** holds the chat's Work. Details uses the
+inline inspector on wide screens and a full-height sheet on phones. A jump
+closes the sheet.
 
 The classic chat header's **⋯** menu holds **Browse turns** on desktop and
 phones, and its Details control (⌘I) opens one **Details** sheet with Setup,
