@@ -575,12 +575,12 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     await delegate(base, 'sdk-in-process');
     const turnId = 'child-turn-1';
     emit(CHILD, 'turn.started', { turnId, prompt: CHILD_TITLE });
-    for (let index = 0; index <= 2_000; index += 1)
+    for (let index = 0; index <= 2_010; index += 1)
       store.appendEvent(
         event(CHILD, 'content.text-delta', {
           turnId,
           itemId: 'text',
-          delta: index === 0 ? 'START' : index === 2_000 ? 'CONCLUSION' : 'x',
+          delta: index === 0 ? 'START' : index === 2_010 ? 'CONCLUSION' : 'x',
         }),
       );
     emit(CHILD, 'turn.completed', { turnId });

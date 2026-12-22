@@ -2602,7 +2602,7 @@ describe('delegated task result delivery (#3158)', () => {
     const h = setup();
     await routes(h, PARENT, () => 'running').delegate();
     emit(h, CHILD, 'turn.started', { turnId: 'child-turn-1' });
-    for (let index = 0; index < 2_001; index += 1)
+    for (let index = 0; index <= 2_010; index += 1)
       h.store.appendEvent({
         eventId: `chunk-${index}`,
         provider: 'claude',
@@ -2611,7 +2611,7 @@ describe('delegated task result delivery (#3158)', () => {
         itemId: 'streamed',
         createdAt: new Date(Date.UTC(2026, 9, 12, 1)).toISOString(),
         method: 'content.text-delta',
-        delta: index === 0 ? 'first' : index === 2_000 ? 'end' : 'x',
+        delta: index === 0 ? 'first' : index === 2_010 ? 'end' : 'x',
       } as unknown as CanonicalRuntimeEvent);
     emit(h, CHILD, 'turn.completed', { turnId: 'child-turn-1' });
     await h.delivery.idle();

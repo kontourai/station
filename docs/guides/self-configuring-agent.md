@@ -1368,7 +1368,11 @@ connection returns no sender record, follow the task on the receiving Station.
 
 New Sessions with Station Control can receive built-in guidance on delegating,
 waiting on Sessions, and using Browser and Device tools. Station composes it
-from the tools offered to that Session. Your explicit instructions take
+from the tools offered to that Session. For delegation it says to split only
+independent work, name the proof each child returns, choose a Station that has
+the OS or device the work needs, and prefer another model family for a review;
+the last two appear only with the tools that list Stations and ready models.
+Your explicit instructions take
 precedence over Station's guidance. Engine policy, tool access, and approvals
 still apply.
 
