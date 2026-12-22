@@ -38,27 +38,27 @@ describe('applyConversationNames', () => {
     open('other', 'conv-2', 'Another chat');
 
     // An automatic title from the server never replaces what a chat shows.
-    applyConversationNames(client, [session('Generated title')], []);
+    applyConversationNames(client, [session('Generated title')]);
     expect(title('mine')).toBe(AUTOMATIC);
 
-    applyConversationNames(client, [session('Friday notes', true)], []);
+    applyConversationNames(client, [session('Friday notes', true)]);
     expect([title('mine'), title('other')]).toEqual([
       'Friday notes',
       'Another chat',
     ]);
     // Cleared, on this device or another.
-    applyConversationNames(client, [session('Generated title')], []);
+    applyConversationNames(client, [session('Generated title')]);
     expect(title('mine')).toBe('Generated title');
-    applyConversationNames(client, [session('Later title')], []);
+    applyConversationNames(client, [session('Later title')]);
     expect(title('mine')).toBe('Generated title');
   });
 
   test('a chat reopened with a name cleared meanwhile takes the automatic title', () => {
     const client = new QueryClient();
-    applyConversationNames(client, [session('Friday notes', true)], []);
+    applyConversationNames(client, [session('Friday notes', true)]);
     expect(localStorage.getItem(CHAT_NAMES_KEY)).toContain('Friday notes');
     open('reopened', 'conv-1', 'Friday notes');
-    applyConversationNames(client, [session(AUTOMATIC)], []);
+    applyConversationNames(client, [session(AUTOMATIC)]);
     expect(title('reopened')).toBe(AUTOMATIC);
   });
 
@@ -69,25 +69,23 @@ describe('applyConversationNames', () => {
       invalidate.mock.calls.filter(
         ([filter]) => filter?.queryKey?.[0] === 'conversation-inventory',
       ).length;
-    const stale = [listed(AUTOMATIC, 'prompt')];
-    applyConversationNames(client, [session('Notes one', true)], stale);
-    applyConversationNames(client, [session('Notes one', true)], stale);
+    const show = (item: ReturnType<typeof listed>) =>
+      client.setQueryData(['conversation-inventory'], {
+        pages: [{ items: [item] }],
+      });
+    show(listed(AUTOMATIC, 'prompt'));
+    applyConversationNames(client, [session('Notes one', true)]);
+    applyConversationNames(client, [session('Notes one', true)]);
     expect(reads()).toBe(1);
-    applyConversationNames(
-      client,
-      [session('Notes one', true)],
-      [listed('Notes one', 'user')],
-    );
+    show(listed('Notes one', 'user'));
+    applyConversationNames(client, [session('Notes one', true)]);
     expect(reads()).toBe(1);
     // Cleared elsewhere: the list still carries the name.
-    applyConversationNames(
-      client,
-      [session(AUTOMATIC)],
-      [listed('Notes one', 'user')],
-    );
+    applyConversationNames(client, [session(AUTOMATIC)]);
     expect(reads()).toBe(2);
     // Two automatic titles that differ are not this module's to settle.
-    applyConversationNames(client, [session('Generated')], stale);
+    show(listed(AUTOMATIC, 'prompt'));
+    applyConversationNames(client, [session('Generated')]);
     expect(reads()).toBe(2);
   });
 });

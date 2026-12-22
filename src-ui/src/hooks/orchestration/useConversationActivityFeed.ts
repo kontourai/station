@@ -48,6 +48,14 @@ export function useConversationActivityFeed(input: {
           session.conversationActivity,
         );
     }
+    // Loaded only on a device that has seen a chat someone named.
+    if (
+      sessions.some((session) => session.titleSource) ||
+      'station:chat-names' in localStorage
+    )
+      void import('./conversationNames').then((names) =>
+        names.applyConversationNames(client, sessions),
+      );
   }, [client, sessions, sessionsFetchedAfterMount]);
   useEffect(() => {
     if (!conversationsFetchedAfterMount) return;
@@ -64,16 +72,4 @@ export function useConversationActivityFeed(input: {
         activeChatsStore.applyConversationActivity(conversation.activity);
     }
   }, [client, conversations, conversationsFetchedAfterMount]);
-  useEffect(() => {
-    const listed = conversations ?? [];
-    // Loaded only for someone who has named a chat.
-    if (
-      sessionsFetchedAfterMount &&
-      ([...sessions, ...listed].some((item) => item.titleSource === 'user') ||
-        'station:chat-names' in localStorage)
-    )
-      void import('./conversationNames').then((names) =>
-        names.applyConversationNames(client, sessions, listed),
-      );
-  }, [client, sessions, sessionsFetchedAfterMount, conversations]);
 }

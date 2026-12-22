@@ -36,10 +36,6 @@ const refreshed = new Map<string, string>();
 export function applyConversationNames(
   client: QueryClient,
   sessions: readonly NamedSession[],
-  conversations: readonly Pick<
-    ConversationListItem,
-    'id' | 'title' | 'titleSource'
-  >[],
 ): void {
   const byConversation = new Map(
     sessions.flatMap((session) =>
@@ -77,6 +73,11 @@ export function applyConversationNames(
     } catch {
       // Without storage a cleared name stays on a reopened chat until it loads.
     }
+  const conversations = client
+    .getQueriesData<{ pages: { items: ConversationListItem[] }[] }>({
+      queryKey: ['conversation-inventory'],
+    })
+    .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? []);
   const stale = conversations.filter((item) => {
     const session = byConversation.get(item.id);
     if (
