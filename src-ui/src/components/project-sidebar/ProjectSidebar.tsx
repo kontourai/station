@@ -1,4 +1,7 @@
-import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
+import {
+  attentionProjectCounts,
+  isNeedsYouAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
@@ -17,6 +20,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { buildInfo } from '../../build-info';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -36,6 +40,7 @@ import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -131,7 +136,7 @@ function ProjectSidebarImpl() {
       pathname: state.pathname,
     }),
   );
-  const { navigate } = useNavigationActions();
+  const { navigate, setActiveChat } = useNavigationActions();
   // #928 C2a: Home is a region surface whose only placement is `main`, so
   // "go Home" REVEALS it — `showSurface('home')` places it in `main` and the
   // model navigates to `/` — rather than navigating to `/` and showing
@@ -142,7 +147,34 @@ function ProjectSidebarImpl() {
     showSurface('home');
     if (isMobile) closeMobile();
   };
-  const mainOccupant = useRegionModelOptional()?.regions.main.occupant;
+  const regions = useRegionModelOptional()?.regions;
+  /**
+   * The dock at its chat list, for a Station without the Chats page, by the
+   * dock's own ways there: a phone's list is the dock with no chat chosen, and
+   * a desktop's is a panel beside the chat, which only the bottom dock has.
+   */
+  const openChatList = () => {
+    if (isMobile) {
+      flushSync(closeMobileForChat);
+      setActiveChat(null);
+      showSurface('chat');
+    } else {
+      deviceSettingsStore.set('inboxOpen', true);
+      const inSideDock =
+        regions?.left.panes.includes('chat') ||
+        regions?.right.panes.includes('chat');
+      showSurface(
+        'chat',
+        undefined,
+        inSideDock ? { region: 'bottom' } : undefined,
+      );
+    }
+    void import('./focus-chat-list').then(
+      (module) => module.focusChatList(),
+      () => {},
+    );
+  };
+  const mainOccupant = regions?.main.occupant;
   // Active when `/` is showing Home, not merely when the route is `/`: with
   // another surface in `main`, `/` is not Home.
   const isHomeActive =
@@ -203,6 +235,15 @@ function ProjectSidebarImpl() {
         : attentionProjectCounts(attention?.items ?? []),
     [attention],
   );
+  const chatsNeedYou = useMemo(
+    () =>
+      new Set(
+        (attention?.items ?? [])
+          .filter(isNeedsYouAttentionItem)
+          .flatMap(({ sessionId }) => sessionId ?? []),
+      ).size,
+    [attention],
+  );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
@@ -256,6 +297,13 @@ function ProjectSidebarImpl() {
     navigate('/projects/new');
     if (isMobile) closeMobile();
   };
+  // New chat and Chats close the drawer for the chat dock, which takes focus
+  // itself, so the drawer does not hand it back to its trigger.
+  const keepFocusForChat = useRef(false);
+  const closeMobileForChat = () => {
+    keepFocusForChat.current = true;
+    closeMobile();
+  };
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -263,14 +311,8 @@ function ProjectSidebarImpl() {
     navigate,
     activePath: pathname,
     onAfterNavigate: closeMobile,
-    // The quiet New chat closes the drawer for the chat dock, which takes
-    // focus itself, so the drawer does not hand it back to its trigger.
-    onCloseForChat: () => {
-      keepFocusForChat.current = true;
-      closeMobile();
-    },
+    onCloseForChat: closeMobileForChat,
   } as const;
-  const keepFocusForChat = useRef(false);
   const navigationRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
   const lastNavigationFocus = useRef<Element | null>(null);
@@ -620,6 +662,8 @@ function ProjectSidebarImpl() {
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
+                chatsNeedYou={chatsNeedYou}
+                onOpenChatList={openChatList}
               />
               {arrangeSections ? (
                 <LazyBoundary

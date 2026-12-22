@@ -19,6 +19,7 @@ const regionState = vi.hoisted(() => ({
 const { preloadRoute } = vi.hoisted(() => ({
   preloadRoute: vi.fn(async (_path: string) => {}),
 }));
+const openChatList = vi.fn();
 vi.mock('../app-shell/route-preload', () => ({ preloadRoute }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flagsState.flags,
@@ -58,6 +59,7 @@ describe('sidebar places after Activity retirement', () => {
         collapsed={false}
         isMobile={false}
         navigate={vi.fn()}
+        onOpenChatList={openChatList}
       />,
     );
     expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
@@ -81,6 +83,7 @@ describe('sidebar places after Activity retirement', () => {
           collapsed={false}
           isMobile={false}
           navigate={vi.fn()}
+          onOpenChatList={openChatList}
         />,
       );
       for (const { label } of rows)
@@ -104,6 +107,7 @@ describe('sidebar place order', () => {
         collapsed={collapsed}
         isMobile={false}
         navigate={vi.fn()}
+        onOpenChatList={openChatList}
         activePath="/"
       />,
     );
@@ -120,8 +124,65 @@ describe('sidebar place order', () => {
     expect(rows(true)).toEqual(['Chats', 'Automations']);
   });
 
-  test('without Chat workspace, Automations is the only row', () => {
-    expect(rows()).toEqual(['Automations']);
+  test('without Chat workspace, Chats keeps its place and says it opens the list', () => {
+    expect(rows()).toEqual(['Chats, opens the chat list', 'Automations']);
+    expect(rows(true)).toEqual(['Chats, opens the chat list', 'Automations']);
+  });
+
+  test.each([
+    { flags: ['chat-workspace'], opened: 0, path: '/chats' },
+    { flags: [], opened: 1, path: undefined },
+  ])(
+    'Chats opens its page only with Chat workspace: $flags',
+    ({ flags, opened, path }) => {
+      flagsState.flags = new Set(flags);
+      openChatList.mockClear();
+      const navigate = vi.fn();
+      render(
+        <ProjectSidebarNav
+          collapsed={false}
+          isMobile={false}
+          navigate={navigate}
+          onOpenChatList={openChatList}
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^Chats/ }));
+      expect(openChatList).toHaveBeenCalledTimes(opened);
+      expect(navigate.mock.calls).toEqual(path ? [[path]] : []);
+    },
+  );
+
+  test('Chats counts the chats that need the person, and the rail marks them', () => {
+    const row = (collapsed: boolean, chatsNeedYou: number) => {
+      const { unmount } = render(
+        <ProjectSidebarNav
+          collapsed={collapsed}
+          isMobile={false}
+          navigate={vi.fn()}
+          chatsNeedYou={chatsNeedYou}
+          onOpenChatList={openChatList}
+        />,
+      );
+      const button = screen.getByRole('button', { name: /^Chats/ });
+      const found = {
+        name: button.getAttribute('aria-label'),
+        count: button.querySelector('.nav-row__count')?.textContent,
+        dot: button.querySelector('.nav-row__dot') !== null,
+      };
+      unmount();
+      return found;
+    };
+    expect(row(false, 1)).toEqual({
+      name: 'Chats, 1 needs you, opens the chat list',
+      count: '1',
+      dot: false,
+    });
+    expect(row(true, 3)).toEqual({
+      name: 'Chats, 3 need you, opens the chat list',
+      count: undefined,
+      dot: true,
+    });
+    expect(row(false, 0).count).toBeUndefined();
   });
 
   test('a pointer or focus on a row starts that page', async () => {
@@ -130,6 +191,7 @@ describe('sidebar place order', () => {
         collapsed={false}
         isMobile={false}
         navigate={vi.fn()}
+        onOpenChatList={openChatList}
         activePath="/"
       />,
     );

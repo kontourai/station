@@ -10,8 +10,8 @@ import {
 
 describe('DestinationRegistry', () => {
   test('drives the exact panel and command-palette inventories from one authority', () => {
-    // #2059 (design record D3): the left panel lists PLACES only. Automations
-    // is the one row without a preview — Home is `hiddenFromNav` and the panel
+    // #2059 (design record D3): the left panel lists PLACES only. Chats and
+    // Automations are there whatever the previews — Home is `hiddenFromNav` and the panel
     // renders it directly, Notifications became the header's bell and Settings the
     // footer account menu's Open settings row, and the configuration
     // destinations moved behind the footer's Customize button.
@@ -19,7 +19,7 @@ describe('DestinationRegistry', () => {
       APP_DESTINATION_REGISTRY.getSidebar().map(
         (destination) => destination.id,
       ),
-    ).toEqual(['schedule']);
+    ).toEqual(['chats', 'schedule']);
     // Chats sits above Automations, and Orbit below it.
     expect(
       APP_DESTINATION_REGISTRY.getSidebar(
@@ -32,7 +32,7 @@ describe('DestinationRegistry', () => {
       APP_DESTINATION_REGISTRY.getSidebar(new Set([DEVELOPER_TOOLS_FLAG])).map(
         (destination) => destination.id,
       ),
-    ).toEqual(['schedule']);
+    ).toEqual(['chats', 'schedule']);
     expect(
       APP_DESTINATION_REGISTRY.getPalette().map(
         (destination) => destination.id,
@@ -568,7 +568,7 @@ describe('DestinationRegistry', () => {
       ).toEqual(['providers', 'tools']);
       expect(
         APP_DESTINATION_REGISTRY.getSidebar().map((entry) => entry.id),
-      ).toEqual(['schedule']);
+      ).toEqual(['chats', 'schedule']);
     });
   });
 

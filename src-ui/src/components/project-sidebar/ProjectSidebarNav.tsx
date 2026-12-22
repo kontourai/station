@@ -23,6 +23,10 @@ interface ProjectSidebarNavProps {
   activePath?: string;
   currentPin?: boolean;
   onAfterNavigate?: () => void;
+  /** Chats with something waiting on the person; 0 while that is not known. */
+  chatsNeedYou?: number;
+  /** Opens the dock's chat list, for a Station without the Chats page. */
+  onOpenChatList: () => void;
 }
 
 /** A pointer or focus arriving on a row starts its page before the press. */
@@ -39,6 +43,8 @@ export function ProjectSidebarNav({
   activePath,
   currentPin,
   onAfterNavigate,
+  chatsNeedYou = 0,
+  onOpenChatList,
 }: ProjectSidebarNavProps) {
   const regionModel = useRegionModelOptional();
   const showSurfacePage = useShowSurfacePage();
@@ -48,13 +54,27 @@ export function ProjectSidebarNav({
   // archive#3313: pass the live flags through — calling getSidebar with no
   // flags meant a previewFlag-gated destination could never appear here, even
   // after its preview (or the developer-tools setting) was enabled.
-  const sidebarDestinations = APP_DESTINATION_REGISTRY.getSidebar(
-    useSurfaceVisibilityFlags(),
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const sidebarDestinations = APP_DESTINATION_REGISTRY.getSidebar(flags);
   const pendingSurfaceId = usePendingRouteSurfaceId();
 
   const renderRow = (destination: DestinationDefinition) => {
     const label = destination.label();
+    const needYou = destination.id === 'chats' ? chatsNeedYou : 0;
+    // Chats keeps its row without its page: it opens the dock's list instead,
+    // and says so, because every other row here opens a page.
+    const opensChatList =
+      destination.id === 'chats' &&
+      !!destination.previewFlag &&
+      !flags.has(destination.previewFlag);
+    const accessibleLabel = [
+      label,
+      needYou > 0 && `${needYou} need${needYou === 1 ? 's' : ''} you`,
+      opensChatList && 'opens the chat list',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    const warm = opensChatList ? undefined : () => warmRoute(destination.route);
     // A row backed by a `regionSurface` is a PLACE, like Home: pressing it
     // opens the surface as the page (`useShowSurfacePage` puts it in `main`
     // and the model navigates to `/`), so it is current exactly when `/` is
@@ -83,9 +103,15 @@ export function ProjectSidebarNav({
         label={label}
         current={isCurrent}
         aria-busy={isPending || undefined}
-        onPointerEnter={() => warmRoute(destination.route)}
-        onFocus={() => warmRoute(destination.route)}
+        attention={collapsed && needYou > 0}
+        count={!collapsed && needYou > 0 ? needYou : null}
+        onPointerEnter={warm}
+        onFocus={warm}
         onClick={() => {
+          if (opensChatList) {
+            onOpenChatList();
+            return;
+          }
           // Pressing the current page again is a no-op placement: the model
           // re-selects the surface already in `main` and `/` is already the
           // route. From any other route it goes back to `/`, where the page is.
@@ -95,7 +121,7 @@ export function ProjectSidebarNav({
           if (isMobile) onAfterNavigate?.();
         }}
         title={collapsed ? label : undefined}
-        aria-label={label}
+        aria-label={accessibleLabel}
         trailing={
           isPending ? (
             <span className="sidebar__nav-spinner" aria-hidden="true" />

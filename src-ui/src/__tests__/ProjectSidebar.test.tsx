@@ -58,6 +58,7 @@ vi.mock('../contexts/useShowSurface', () => ({
 // is the no-provider mount every other test here uses.
 const sidebarRegion = vi.hoisted(() => ({
   mainOccupant: undefined as string | null | undefined,
+  chatIn: 'bottom' as 'bottom' | 'right',
 }));
 vi.mock('../contexts/RegionModelContext', () => ({
   useRegionModelOptional: () =>
@@ -76,11 +77,16 @@ vi.mock('../contexts/RegionModelContext', () => ({
               occupant: sidebarRegion.mainOccupant,
             },
             left: { visible: false, size: 400, panes: [], occupant: null },
-            right: { visible: false, size: 400, panes: [], occupant: null },
+            right: {
+              visible: false,
+              size: 400,
+              panes: sidebarRegion.chatIn === 'right' ? ['chat'] : [],
+              occupant: null,
+            },
             bottom: {
               visible: false,
               size: 320,
-              panes: ['chat'],
+              panes: sidebarRegion.chatIn === 'bottom' ? ['chat'] : [],
               occupant: 'chat',
             },
           },
@@ -96,6 +102,7 @@ const {
   chats,
   agents,
   navigate,
+  setActiveChat,
   setProject,
   setLayout,
   projects,
@@ -117,6 +124,7 @@ const {
   chats: {} as Record<string, unknown>,
   agents: [] as Array<{ slug: string; name: string }>,
   navigate: vi.fn(),
+  setActiveChat: vi.fn(),
   setProject: vi.fn(),
   setLayout: vi.fn(),
   projects: [] as Array<{ id: string; slug: string; name: string }>,
@@ -193,6 +201,7 @@ vi.mock('../contexts/NavigationContext', () => {
     selectedProject: null,
     selectedProjectLayout: null,
     navigate,
+    setActiveChat,
     setProject,
     setLayout,
     pathname: presentation.pathname,
@@ -425,6 +434,7 @@ function resetState() {
   presentation.pathname = '/';
   presentation.isMobile = false;
   sidebarRegion.mainOccupant = undefined;
+  sidebarRegion.chatIn = 'bottom';
   for (const key of Object.keys(chats)) delete chats[key];
   agents.length = 0;
   projects.length = 0;
@@ -472,6 +482,64 @@ describe('ProjectSidebar Home affordances reveal the Home surface (#928 C2a)', (
     fireEvent.click(screen.getByRole('button', { name: 'Station home' }));
     expect(showSurfaceStub).toHaveBeenCalledWith('home');
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    { chatIn: 'bottom', options: undefined },
+    // Only the bottom dock draws the list beside the chat.
+    { chatIn: 'right', options: { region: 'bottom' } },
+  ] as const)(
+    'Chats opens the desktop dock with its list shown, from the $chatIn',
+    async ({ chatIn, options }) => {
+      resetState();
+      sidebarRegion.mainOccupant = 'home';
+      sidebarRegion.chatIn = chatIn;
+      deviceSettingsStore.set('inboxOpen', false);
+      showSurfaceStub.mockClear();
+      setActiveChat.mockClear();
+      renderSidebar(<ProjectSidebar />);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Chats, opens the chat list' }),
+      );
+      expect(showSurfaceStub.mock.calls).toEqual([
+        ['chat', undefined, options],
+      ]);
+      expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(true);
+      // The open chat stays open beside the list.
+      expect(setActiveChat).not.toHaveBeenCalled();
+      expect(navigate).not.toHaveBeenCalled();
+
+      // The dock draws its list a moment later, and the list takes focus.
+      const list = document.createElement('aside');
+      list.className = 'chat-dock-inbox';
+      list.tabIndex = -1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      document.body.append(list);
+      try {
+        await waitFor(() => expect(document.activeElement).toBe(list));
+      } finally {
+        list.remove();
+      }
+    },
+  );
+
+  test('a phone reaches the chat list by leaving the open chat, not a desktop setting', () => {
+    resetState();
+    presentation.isMobile = true;
+    deviceSettingsStore.set('inboxOpen', false);
+    showSurfaceStub.mockClear();
+    setActiveChat.mockClear();
+    renderSidebar(<ProjectSidebar />);
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Chats, opens the chat list',
+        hidden: true,
+      }),
+    );
+    expect(setActiveChat.mock.calls).toEqual([[null]]);
+    expect(showSurfaceStub.mock.calls).toEqual([['chat']]);
+    expect(deviceSettingsStore.getSnapshot().inboxOpen).toBe(false);
   });
 
   test('renders the sidebar custom-appearance hook on its navigation', () => {
@@ -882,6 +950,7 @@ describe('ProjectSidebar panel order (#2059)', () => {
     expect(screen.getByRole('button', { name: 'Station home' })).toBeTruthy();
     expect(panelRowLabels()).toEqual([
       'Home',
+      'Chats, opens the chat list',
       'Automations',
       'Station',
       'Ferry',

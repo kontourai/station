@@ -88,7 +88,14 @@ export interface DestinationDefinition {
    * under are gone, and with them the section-order table that existed because
    * `localeCompare` had sorted the top-level band into the middle.
    */
-  sidebar?: { order: number };
+  sidebar?: {
+    order: number;
+    /**
+     * Keeps the row while `previewFlag` is off. The page is not there then, so
+     * the sidebar decides what the row opens.
+     */
+    withoutPreview?: true;
+  };
   /** An item in the Customize page's list. Overrides select the destination's entry tab. */
   customizeNav?: {
     group: CustomizeNavGroupId;
@@ -357,9 +364,14 @@ export function createDestinationRegistry(
     getAdvertised: (flags = defaultFlags) => advertised(flags),
     getSidebar: (flags = defaultFlags) =>
       Object.freeze(
-        advertised(flags)
+        registered
           .filter(
-            (definition) => definition.sidebar && !definition.hiddenFromNav,
+            ({ hiddenFromNav, previewFlag, sidebar }) =>
+              sidebar &&
+              !hiddenFromNav &&
+              (sidebar.withoutPreview ||
+                !previewFlag ||
+                flags.has(previewFlag)),
           )
           .sort((left, right) => left.sidebar!.order - right.sidebar!.order),
       ),
@@ -405,7 +417,8 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     label: () => 'Chats',
     icon: 'chats',
     previewFlag: 'chat-workspace',
-    sidebar: { order: 10 },
+    // Preview off, the row opens the dock's chat list (`ProjectSidebar`).
+    sidebar: { order: 10, withoutPreview: true },
     managementViewTypes: ['chats'],
     view: { type: 'chats' },
   },

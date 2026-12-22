@@ -547,4 +547,54 @@ test.describe('chats stay one step from the sidebar', () => {
       await expect(recent.getByText(title)).toBeVisible();
     });
   }
+
+  // Without the Chats page the row opens the dock's own list, and the list
+  // takes focus whether or not the dock was already showing it.
+  for (const width of [1440, 768, 390]) {
+    test(`with Chat workspace off, Chats opens the dock's list at ${width}px`, async ({
+      page,
+    }) => {
+      const phone = width < 1024;
+      await openHome(page, { width });
+      const nav = page.getByRole('navigation', {
+        name: phone ? 'Mobile navigation' : 'Primary navigation',
+      });
+      const openMenu = async () => {
+        if (phone)
+          await page.getByRole('button', { name: 'Toggle menu' }).click();
+      };
+      const list = phone
+        ? page.getByRole('region', { name: 'Chats', exact: true })
+        : page.getByRole('complementary', { name: 'Chats', exact: true });
+      await openMenu();
+      const places = nav
+        .locator('.sidebar__body')
+        .getByRole('button', { name: /^(Home|Chats|Automations)\b/ });
+      await expect(places).toHaveText([/^Home/, /^Chats/, /^Automations/]);
+      const row = nav.getByRole('button', {
+        name: /^Chats, .*opens the chat list$/,
+      });
+      await row.press('Enter');
+      await expect(list).toBeVisible();
+      await expect(list).toBeFocused();
+      await expect(
+        list
+          .getByTestId('inbox-row')
+          .filter({ hasText: 'Approve the invoice migration' }),
+      ).toBeVisible();
+      expect(new URL(page.url()).pathname).toBe('/');
+
+      // A chat read there, then Chats again: back at the list.
+      await list
+        .getByTestId('inbox-row')
+        .filter({ hasText: 'Trim the pricing bundle' })
+        .getByRole('button', { name: /^Trim the pricing bundle/ })
+        .click();
+      if (phone) await expect(list).toBeHidden();
+      await openMenu();
+      await row.click();
+      await expect(list).toBeVisible();
+      await expect(list).toBeFocused();
+    });
+  }
 });
