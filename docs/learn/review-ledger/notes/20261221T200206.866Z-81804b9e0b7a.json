@@ -1,0 +1,7 @@
+{
+  "revision": "3db0fb382899d4243009649ab3a907028609e35e",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Re-reviewed after AGENTS.md shortened its Feature Preview sentence again; nothing this page states depends on it.","inputs":["docs/guides/code-quality.md","AGENTS.md"]}
+  ]
+}

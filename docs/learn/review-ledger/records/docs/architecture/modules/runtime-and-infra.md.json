@@ -164,7 +164,9 @@
 
     "src-ui/src/hooks/orchestration/queueDrain.ts",
 
-    "scripts/lib/release-variants.mjs"
+    "scripts/lib/release-variants.mjs",
+
+    "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts"
   ],
 
   "checks": []

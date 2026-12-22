@@ -1,0 +1,33 @@
+{
+  "revision": "e8276c6e9626da5debbff0495bf4256a20ffd2a2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the shared Details target, keyboard shortcut and workspace menu inputs. The existing lazy header now constructs its menu. The classic dock still uses the same Orbit eligibility, and neither rendering path changes permissions, commands, pane placement or configuration.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked menu labels, visibility and ordering in the Chat workspace header against the documented actions. Orbit availability now lives in orbitChatCommands.ts and still checks the same preview, host, conversation and mutation conditions.","inputs":["src-ui/src/components/chat-dock/chatHeaderActions.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the relocated import for Orbit eligibility and the existing disabled, replay, imported and host-only checks against Settings. No changes to the preview or its access rules.","inputs":["src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts"]}
+  ]
+}

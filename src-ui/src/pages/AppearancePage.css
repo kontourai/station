@@ -212,7 +212,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
-  min-height: 32px;
+  min-height: max(32px, var(--touch-target-min, 0px));
   padding: 0 var(--k-space-3);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-control);

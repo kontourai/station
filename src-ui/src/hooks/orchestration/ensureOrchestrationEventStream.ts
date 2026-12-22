@@ -1,6 +1,7 @@
 import type { OrchestrationEngineStartWaitFrame } from '@kontourai/station-contracts/orchestration';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
+  normalizePromptSuggestion,
   ORCHESTRATION_STREAM_ACTIVITY_EVENT,
   ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
   SERVER_EVENTS,
@@ -27,6 +28,7 @@ import {
   handleOrchestrationEvent,
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
+import { promptSuggestionKey } from './promptSuggestionKey';
 import {
   recordReplayConnection,
   recordReplaySnapshot,
@@ -865,6 +867,8 @@ function connectOrchestrationEventStream(
   // independent dedup of its own. Safe unconditionally: a pre-archive#1092 host
   // never sets a frame `id:`, so the guard never drops anything against it.
   const cursor = createStreamCursorTracker();
+  const suggestionAuthority =
+    station?.requestScope.authorityKey ?? streamAuthorities.get(apiBase);
   const initialLastEventId = appliedCursors.get(apiBase);
   cursor.adopt(initialLastEventId);
   // archive#1225: the FIRST snapshot this stream instance ever receives is
@@ -1165,6 +1169,34 @@ function connectOrchestrationEventStream(
             workObservation(client, station).streamObserved(
               payload.conversation.activity,
             );
+        } else if (
+          raw.event === SERVER_EVENTS.ORCHESTRATION_PROMPT_SUGGESTION
+        ) {
+          if (!suggestionAuthority || station?.isCurrent() === false) return;
+          const client = currentStreamQueryClient(apiBase, suggestionAuthority);
+          if (!client) return;
+          let frame: { threadId?: unknown; turnId?: unknown; text?: unknown };
+          try {
+            frame = JSON.parse(raw.data);
+          } catch {
+            return;
+          }
+          const text = normalizePromptSuggestion(frame?.text);
+          if (
+            text &&
+            typeof frame.threadId === 'string' &&
+            typeof frame.turnId === 'string'
+          ) {
+            client.setQueryData<string | null>(
+              promptSuggestionKey(
+                apiBase,
+                suggestionAuthority,
+                frame.threadId,
+                frame.turnId,
+              ),
+              (previous) => (previous === undefined ? text : previous),
+            );
+          }
         } else if (raw.event === SERVER_EVENTS.ORCHESTRATION_EVENT) {
           if (!cursor.admit(raw.id)) return;
           if (parseStreamSequence(raw.id) !== undefined)
