@@ -1,0 +1,9 @@
+{
+  "revision": "6591b63313e2de1ee3b37008cbc0012cd6597673",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The text component that shows hidden characters moved to RevealedText.tsx unchanged. Checked the page's references to ToolCallDisplay: none describes where it lives.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The text component that shows hidden characters moved to RevealedText.tsx unchanged. Checked the page's references to ToolCallDisplay: none describes where it lives.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}
