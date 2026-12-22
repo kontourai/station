@@ -2442,6 +2442,11 @@ Open approval requests in **Inbox** and independent-review receipts
 in the Project's **Review** layout. Inspecting a request does not approve or deny
 it. Home no longer offers starter inspection cards.
 
+**Approve all** and **Reject all** in **Review** decide only the proposed changes
+counted in the confirmation. If the list changes or cannot refresh while it is
+open, cancel and review the list again. A decision Station cannot confirm is
+reported there, with whether the change is still pending.
+
 Reading a receipt does not satisfy a gate. See
 [how the inspection keeps the exact target](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#inspect-approval-and-review-evidence).
 
