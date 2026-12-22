@@ -35,11 +35,10 @@ Cargo/config checks establish feature selection; verify actual inspector
 absence on installed Stable RC/final release artifacts and availability on an
 installed Nightly or debug artifact before claiming packaged-platform proof.
 
-## Verify native Feature Previews
+## Verify native shell features
 
-Start with all three switches off. Confirm that the shared Browser works,
-the tray menu opens and the app requests no extra notification permissions.
-Enable one preview at a time in Settings → Advanced → Feature Previews.
+Confirm that the shared Browser works, the tray menu opens and the app requests
+no extra notification permissions.
 
 - **Native Project browser** — Open the same HTTPS site twice from your own
   live session. Confirm that the separate site starts at its origin and the
@@ -49,11 +48,11 @@ Enable one preview at a time in Settings → Advanced → Feature Previews.
   Verify that popups, downloads, cross-origin navigation and Station commands
   are blocked. Change Stations during confirmation and while the site is open.
 - **Native attention badge** — On iOS with badge permission, compare the icon
-  and the bell while marking an item done, undoing, changing Stations and
-  disabling the preview. Verify a zero count clears the icon.
+  and the bell while marking an item done, undoing and changing Stations.
+  Verify a zero count clears the icon.
 - **Linux tray actions** — Verify that left activation opens Station and that
   the tooltip tracks pending local access requests. Right-click should retain
-  the service menu. Disable the preview and repeat.
+  the service menu.
 
 To check desktop storage, set `STATION_TAURI_E2E_SITE_ORIGIN` to a disposable
 HTTPS origin that serves a page at `/` without redirecting or clearing storage.

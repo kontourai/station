@@ -34,7 +34,6 @@ afterAll(() => {
 const nativeSite = vi.hoisted(() => ({
   invoke: vi.fn(),
   target: 'web',
-  enabled: false,
   current: true,
 }));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
@@ -58,10 +57,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 const preview = vi.hoisted(() => ({ enabled: true }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set([
-      ...(preview.enabled ? ['browser-experience'] : []),
-      ...(nativeSite.enabled ? ['native-project-browser'] : []),
-    ]),
+    new Set([...(preview.enabled ? ['browser-experience'] : [])]),
 }));
 const canvasState = vi.hoisted(() => ({
   immersive: undefined as ((immersive: boolean) => void) | undefined,
@@ -246,7 +242,7 @@ function renderPane(
 afterEach(() => {
   cleanup();
   canvasState.report = undefined;
-  Object.assign(nativeSite, { target: 'web', enabled: false, current: true });
+  Object.assign(nativeSite, { target: 'web', current: true });
   nativeSite.invoke.mockReset();
   preview.enabled = true;
   vi.restoreAllMocks();
@@ -2693,8 +2689,8 @@ test('two panes share one browser viewer and transfer it on unmount', async () =
 });
 
 describe('Project browser in the live pane', () => {
-  function sitePane(target = 'macos', own = true, enabled = true) {
-    Object.assign(nativeSite, { target, enabled });
+  function sitePane(target = 'macos', own = true) {
+    Object.assign(nativeSite, { target });
     nativeSite.invoke.mockResolvedValue(null);
     const access = {
       projectId: 'p-alpha',
@@ -2785,15 +2781,15 @@ describe('Project browser in the live pane', () => {
   });
 
   test.each([
-    ['macos', true, false],
-    ['ios', false, true],
-    ['android', true, true],
-    ['web', true, true],
-    ['linux', true, true],
+    ['macos', false],
+    ['ios', false],
+    ['android', true],
+    ['web', true],
+    ['linux', true],
   ] as const)(
-    'menu eligibility on %s with ownership %s and flag %s',
-    async (target, own, enabled) => {
-      sitePane(target, own, enabled);
+    'menu eligibility on %s with ownership %s',
+    async (target, own) => {
+      sitePane(target, own);
       await screen.findByTestId('live-canvas');
       fireEvent.click(
         await screen.findByRole('button', { name: /^More browser actions/ }),

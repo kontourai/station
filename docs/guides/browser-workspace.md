@@ -65,9 +65,8 @@ for the full rules.
 
 ## Open a site on this device
 
-With **Native Project browser** enabled in **Settings → Advanced → Feature
-Previews**, open **More browser actions → Open site separately** in your
-own live session. Confirm the HTTPS site. The separate window starts at the
+Open **More browser actions → Open site separately** in your own live
+session. Confirm the HTTPS site. The separate window starts at the
 site's home page. It leaves the shared page, sign-in and Agent controls alone.
 Other viewers cannot see what you do in this window.
 

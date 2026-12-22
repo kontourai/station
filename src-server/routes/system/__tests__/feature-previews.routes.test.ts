@@ -263,6 +263,9 @@ describe('feature preview routes', () => {
       'navigation-history',
       'send-and-start-another',
       'prompt-links',
+      'native-attention-badge',
+      'linux-tray-actions',
+      'native-project-browser',
     ];
     const read = async () => {
       const response = await app.request('/');

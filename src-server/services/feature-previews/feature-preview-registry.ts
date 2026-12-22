@@ -130,6 +130,24 @@ const GRADUATED_UI_PREVIEWS: readonly Omit<
     label: 'Prompt links',
     description: 'Now part of Station. This switch can no longer be changed.',
   },
+  {
+    id: 'native-attention-badge',
+    label: 'iPhone attention badge',
+    description:
+      'Now part of the iPhone app. This switch can no longer be changed.',
+  },
+  {
+    id: 'linux-tray-actions',
+    label: 'Linux tray actions',
+    description:
+      'Now part of the Linux desktop app. This switch can no longer be changed.',
+  },
+  {
+    id: 'native-project-browser',
+    label: 'Native Project browser',
+    description:
+      'Now part of the Browser pane. This switch can no longer be changed.',
+  },
 ];
 
 /**
@@ -258,24 +276,6 @@ export class FeaturePreviewRegistry {
       label: 'Apps library',
       description:
         'Browse, search and personalize your Boards in an app launcher.',
-    });
-    this.rememberConsumer({
-      id: 'native-attention-badge',
-      label: 'iPhone attention badge',
-      description:
-        'Show the active Station’s Needs you count on the app icon while Station is running. The count can be seen on the Home Screen and can be stale while the app is suspended.',
-    });
-    this.rememberConsumer({
-      id: 'linux-tray-actions',
-      label: 'Linux tray actions',
-      description:
-        'Click the Linux tray icon to open Station and hover to see pending local access requests. Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click.',
-    });
-    this.rememberConsumer({
-      id: 'native-project-browser',
-      label: 'Native Project browser',
-      description:
-        'Open the current HTTPS site separately on this device from the Browser pane. Cookies stay on this device per Station, Project, user and site on supported Apple and Windows versions. Linux uses a temporary window. The separate view is not shared with Agents.',
     });
     this.rememberConsumer({
       id: 'inline-browser-activity',

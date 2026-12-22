@@ -1,4 +1,3 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useEffect } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
@@ -36,26 +35,20 @@ function AttentionBadge() {
   return null;
 }
 
-function StatusIndicator({ ios }: { ios: boolean }) {
-  const previews = useFeaturePreviewsQuery();
-  const id = ios ? 'native-attention-badge' : 'linux-tray-actions';
-  const enabled =
-    !previews.isError &&
-    !previews.isPlaceholderData &&
-    previews.data?.some((entry) => entry.id === id && entry.enabled) === true;
+/** Linux: tray clicks open Station and hovering shows pending local requests. */
+function LinuxTrayActions() {
   useEffect(() => {
-    if (ios) {
-      // Clear a previous launch's badge even if this Station has no preview.
-      if (!enabled) publish(commands.badge, 0);
-    } else {
-      publish(commands.tray, enabled);
-      if (enabled) return () => publish(commands.tray, false);
-    }
-  }, [ios, enabled]);
-  return ios && enabled ? <AttentionBadge /> : null;
+    publish(commands.tray, true);
+    return () => publish(commands.tray, false);
+  }, []);
+  return null;
 }
 
-export function NativeShellPreviews() {
+/**
+ * The iPhone app icon badge (the active Station's Needs you count) and the
+ * Linux tray's click and tooltip actions.
+ */
+export function NativeShellStatus() {
   const { isTauri, target } = usePlatformProfile();
   if (
     !isTauri ||
@@ -63,5 +56,5 @@ export function NativeShellPreviews() {
     !isMainDesktopWindow()
   )
     return null;
-  return <StatusIndicator ios={target === 'ios'} />;
+  return target === 'ios' ? <AttentionBadge /> : <LinuxTrayActions />;
 }
