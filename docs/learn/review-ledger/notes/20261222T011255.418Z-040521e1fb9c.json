@@ -1,0 +1,7 @@
+{
+  "revision": "3150569e517c58bb7e6789b2740a64e931f4c7b7",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Compared the fixture's shared config notification to useRecordNewChatDefaultMutation and useConfigQuery. A successful save invalidates the same config for the row and chooser. Choosing Station removes the tag, and moving to an engine restores it on the matching row. The persisted choice and the user steps are unchanged.","inputs":["src-ui/src/components/home/__tests__/FoundEngines.test.tsx"]}
+  ]
+}
