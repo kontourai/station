@@ -80,7 +80,7 @@ async function render(
           backgroundTasksRunning={0}
           pendingMessages={0}
           conversationId={null}
-          stationTools={{fact: ${JSON.stringify(FACTS[state])}, engineName: 'Kiro', onOpenAgent() { window.__openedAgent = true; }}}
+          stationTools={{key: ${JSON.stringify(JSON.stringify({ fact: FACTS[state], engine: 'Kiro', agent: 'kiro' }))}, onOpen() { window.__openedAgent = true; }}}
         />}
       </>;
     }

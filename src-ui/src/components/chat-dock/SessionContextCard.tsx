@@ -3,6 +3,7 @@ import {
   chatStationToolsDelivery,
   stationToolsReasonMessage,
 } from '@kontourai/station-contracts/chat-station-tools';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import type { SessionWorktreeSettlementRead } from '@kontourai/station-sdk/worktree-settlement';
 import {
@@ -12,6 +13,7 @@ import {
   type Ref,
   useId,
   useLayoutEffect,
+  useMemo,
   useState,
 } from 'react';
 import {
@@ -100,13 +102,13 @@ export interface SessionContextCardProps {
   /**
    * #6067: the Station tools this chat's Session has
    * (`OrchestrationSessionSummary.stationTools`), offered only while the
-   * Station tools in chats preview is on. `onOpenAgent` opens the Agent's
-   * Tools tab, where its Station tools row is.
+   * Station tools in chats preview is on. `key` is a `StationToolsInput` as
+   * JSON, so a caller's memoised props survive every session read; `onOpen`
+   * opens the Agent's Tools tab, where its Station tools row is.
    */
   stationTools?: {
-    fact: ChatStationTools;
-    engineName: string;
-    onOpenAgent?: () => void;
+    key: string;
+    onOpen: (path: string) => void;
   };
   details?: {
     agentModel?: string;
@@ -237,6 +239,17 @@ function PullRequestsRow({
  * the start: the count, with the list folded under it, or that it has none
  * and why. One link goes to the Agent, where they are changed.
  */
+/** What a chat's Station tools row is drawn from (`stationTools.key`). */
+export interface StationToolsInput {
+  fact: ChatStationTools;
+  /** The Agent's engine, or the chat's engine connection, by name. */
+  engine?: string | null;
+  /** The Session's engine, named when `engine` is absent. */
+  provider?: string;
+  /** A host chat's Agent, whose Tools tab the row links to. */
+  agent?: string;
+}
+
 function StationToolsRow({
   stationTools,
   run,
@@ -246,7 +259,16 @@ function StationToolsRow({
 }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
-  const { fact, engineName, onOpenAgent } = stationTools;
+  const { fact, engine, provider, agent } = useMemo(
+    () => JSON.parse(stationTools.key) as StationToolsInput,
+    [stationTools.key],
+  );
+  const engineName =
+    engine ?? (provider ? engineDisplayLabel(provider) : null) ?? 'This engine';
+  const onOpenAgent = agent
+    ? () =>
+        stationTools.onOpen(`/agents/${encodeURIComponent(agent)}?tab=tools`)
+    : undefined;
   const count = fact.tools.length;
   return (
     <li className="session-context-card__row" data-station-tools>

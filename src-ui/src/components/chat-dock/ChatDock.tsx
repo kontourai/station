@@ -77,9 +77,8 @@ import {
 } from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
-import type { ChatStationTools } from '@kontourai/station-contracts/chat-station-tools';
+import type { StationToolsInput } from './SessionContextCard';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
-import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   CONVERSATION_FORK_REFUSAL_CODES,
   SIDE_CHATS_PREVIEW,
@@ -4980,43 +4979,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionStationToolsKey =
     previewFlags.has('station-default-tools') &&
     activeOrchestrationSession?.stationTools
-      ? JSON.stringify(activeOrchestrationSession.stationTools)
+      ? JSON.stringify({
+          fact: activeOrchestrationSession.stationTools,
+          engine:
+            activeExecutionAgent?.engineDisplayName ??
+            chatEngineConnection?.name,
+          provider: activeOrchestrationSession.provider,
+          agent: hostConversation ? activeSession?.agentSlug : undefined,
+        } satisfies StationToolsInput)
       : undefined;
-  const sessionStationToolsEngine =
-    activeExecutionAgent?.engineDisplayName ??
-    chatEngineConnection?.name ??
-    (activeOrchestrationSession
-      ? engineDisplayLabel(activeOrchestrationSession.provider)
-      : null) ??
-    'This engine';
-  const sessionStationToolsAgent = hostConversation
-    ? activeSession?.agentSlug
-    : undefined;
-  const sessionStationTools = useMemo(
-    () =>
-      sessionStationToolsKey
-        ? {
-            fact: JSON.parse(sessionStationToolsKey) as ChatStationTools,
-            engineName: sessionStationToolsEngine,
-            ...(sessionStationToolsAgent
-              ? {
-                  onOpenAgent: () => {
-                    const actions = sessionContextActionsRef.current;
-                    actions.collapseDockForNavigation();
-                    actions.navigate(
-                      `/agents/${encodeURIComponent(sessionStationToolsAgent)}?tab=tools`,
-                    );
-                  },
-                }
-              : {}),
-          }
-        : undefined,
-    [
-      sessionStationToolsKey,
-      sessionStationToolsEngine,
-      sessionStationToolsAgent,
-    ],
-  );
   const sessionContextCardProps = useMemo(() => {
     if (!sessionContextAvailable) return null;
     const actions = () => sessionContextActionsRef.current;
@@ -5088,11 +5059,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
       origin: sessionOriginLabel,
       copyActions,
-      stationTools: sessionStationTools,
+      stationTools: sessionStationToolsKey
+        ? {
+            key: sessionStationToolsKey,
+            onOpen: (path: string) => {
+              actions().collapseDockForNavigation();
+              actions().navigate(path);
+            },
+          }
+        : undefined,
       onPresentChange: setSessionContextCardPresent,
     };
   }, [
-    sessionStationTools,
+    sessionStationToolsKey,
     sessionOriginLabel,
     copyActions,
     sessionContextAvailable,
