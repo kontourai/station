@@ -78,15 +78,15 @@ export function useQueryCacheReconnectSync(): void {
       // Ordinary reconnects refresh runs with the persisted queries below.
       void queryClient.invalidateQueries({ queryKey: ['runs'] });
     }
-    void queryClient.invalidateQueries({
-      queryKey: ['scheduler', 'conversation-target-capability'],
-    });
     if (previous) {
       // Scheduler events missed while offline are not replayed, even if
       // the new subscription opens without observing a stream failure.
       void queryClient.invalidateQueries({ queryKey: ['scheduler', 'jobs'] });
       wakeLiveStreams();
     }
+    void queryClient.invalidateQueries({
+      queryKey: ['scheduler', 'conversation-target-capability'],
+    });
     if (!previous?.connected) {
       void invalidatePersistedQueries(queryClient);
       // archive#3069: when the VPN drops but Wi-Fi stays up, no browser
