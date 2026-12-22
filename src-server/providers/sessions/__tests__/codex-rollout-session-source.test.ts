@@ -1271,6 +1271,25 @@ describe('CodexRolloutSessionSource', () => {
     expect(third.events).toEqual([]);
   });
 
+  test.each([false, true])(
+    'a session whose first record holds hundreds of KB of tool schemas is listed and read (compressed: %s)',
+    async (compressed) => {
+      const homeDir = fixtureRoot();
+      const file = rolloutPath(homeDir);
+      const [, ...rest] = longSession(2).split(/(?<=\n)/);
+      const head = meta() as { payload: Record<string, unknown> };
+      head.payload.dynamic_tools = [{ schema: 'x'.repeat(400 * 1024) }];
+      writeFileSync(file, line(head) + rest.join(''));
+      if (compressed) compressRollout(file);
+      const source = new CodexRolloutSessionSource({ homeDir });
+      expect((await source.discover()).outcome).toBe('ok');
+      const { events } = await drain(source, await discoverOne(source));
+      expect(events.some((event) => event.method === 'turn.completed')).toBe(
+        true,
+      );
+    },
+  );
+
   test('skips one oversized line through bounded windows and reaches the next complete record', async () => {
     const root = fixtureRoot();
     const path = rolloutPath(root);

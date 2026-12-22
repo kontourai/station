@@ -1373,6 +1373,17 @@ export function useActiveChatTranscript(
     messages,
   ]);
 
+  const rowsWithheld =
+    enabled &&
+    !replay &&
+    (serverWindow.catchingUp || liveGap || failedTailWithheld);
+  // A snapshot can leave the open turn unnamed; its newest live event names it.
+  const supersededTurnId = session.openTurnShellSuperseded
+    ? (session.conversationActivity?.openTurn?.turnId ??
+      session.openTurnId ??
+      stitchedEvents.at(-1)?.event.turnId)
+    : undefined;
+
   return {
     ...window,
     ...(unavailable
@@ -1386,16 +1397,27 @@ export function useActiveChatTranscript(
     catchingUp: !replay && (serverWindow.catchingUp || liveGap),
     /** `error` is still being re-read; not yet a failure to report. */
     recovering,
-    openTurnProjected,
-    messages:
-      enabled &&
-      !replay &&
-      (serverWindow.catchingUp || liveGap || failedTailWithheld)
-        ? EMPTY_MESSAGES
-        : enabled
-          ? messages
-          : EMPTY_MESSAGES === session.messages
-            ? EMPTY_MESSAGES
-            : messages,
+    // The live row is hidden for a turn these rows already show. After a
+    // catch-up that could not find the turn's start, they still hold what
+    // streamed since, and so does the live row.
+    openTurnProjected:
+      openTurnProjected ||
+      (!rowsWithheld &&
+        Boolean(session.openTurnShellSuperseded) &&
+        Boolean(session.orchestrationTurnOpen) &&
+        messages.some(
+          (message) =>
+            message.role === 'assistant' &&
+            message.turnId !== undefined &&
+            message.turnEnded === undefined &&
+            message.turnId === supersededTurnId,
+        )),
+    messages: rowsWithheld
+      ? EMPTY_MESSAGES
+      : enabled
+        ? messages
+        : EMPTY_MESSAGES === session.messages
+          ? EMPTY_MESSAGES
+          : messages,
   };
 }

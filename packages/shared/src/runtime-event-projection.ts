@@ -336,30 +336,6 @@ function completedTurnRecoveryFilter() {
 }
 
 /**
- * #6860: `parts` without the last `length` characters of their text: the
- * message a live reply is taking back. Rows and reasoning that arrived while
- * it was written are kept and passed over. `field` is where this caller's
- * parts keep their text.
- */
-export function withoutTrailingText<
-  Field extends string,
-  Part extends { type: string } & { [Key in Field]?: string },
->(parts: readonly Part[], length: number, field: Field): Part[] {
-  const next = [...parts];
-  let left = length;
-  for (let index = next.length - 1; index >= 0 && left > 0; index -= 1) {
-    const part = next[index]!;
-    if (part.type !== 'text') continue;
-    const text: string = part[field] ?? '';
-    if (text.length > left)
-      next[index] = { ...part, [field]: text.slice(0, -left) };
-    else next.splice(index, 1);
-    left -= text.length;
-  }
-  return next;
-}
-
-/**
  * The part a streamed delta belongs to when another item's text or reasoning
  * was written in between: engines such as OpenCode stream several assistant
  * messages at once (one message's reply text beside the next step's

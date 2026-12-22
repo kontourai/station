@@ -5,7 +5,6 @@ import type {
   InputRequestOutcome,
   InputRequestRecord,
 } from '@kontourai/station-contracts/input-request';
-import { withoutTrailingText } from '@kontourai/station-shared/runtime-event-projection';
 import { toolPurposeView } from '../../components/chat/tool-display-view';
 import type { StationStateScope } from '../../connections/station-state';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
@@ -19,12 +18,14 @@ import { extractUIBlocks } from '../../utils/uiBlocks';
 import {
   appendStreamingText,
   createAssistantStreamingMessage,
+  recordTextItem,
   streamingTextTail,
   toolPartSettleableBy,
   upsertTextPart,
   upsertToolPart,
   upsertToolResultBlocks,
   upsertToolResultFiles,
+  withoutTextItem,
 } from './messageParts';
 import type { OrchestrationEvent } from './types';
 
@@ -111,53 +112,6 @@ export function handleReasoningDeltaEvent(
   handleContentDelta(event, 'reasoning', station);
 }
 
-/**
- * #6860: per Session, the newest text item its live reply grew from and how
- * much of it this client received: what a `content.text-discarded` takes back.
- * `end` is where that text ends in the reply. Another length there means
- * something else rewrote the reply, and the count no longer describes it.
- */
-interface ReceivedTextItem {
-  turnId?: string;
-  itemId: string;
-  length: number;
-  end: number;
-  /** An earlier part of the item is in the reply but was not counted. */
-  partial?: true;
-}
-const receivedTextItems = new Map<string, ReceivedTextItem>();
-const RECEIVED_TEXT_ITEMS_MAX = 64;
-
-function receivedTextKey(threadId: string, station?: StationStateScope) {
-  return JSON.stringify([station?.runtimeKey ?? 'host', threadId]);
-}
-
-function countReceivedText(
-  event: Extract<OrchestrationEvent, { method: 'content.text-delta' }>,
-  before: number,
-  station?: StationStateScope,
-) {
-  const key = receivedTextKey(event.threadId, station);
-  const last = receivedTextItems.get(key);
-  const same = last?.itemId === event.itemId && last.turnId === event.turnId;
-  receivedTextItems.delete(key);
-  receivedTextItems.set(key, {
-    turnId: event.turnId,
-    itemId: event.itemId,
-    length: (same ? last.length : 0) + event.delta.length,
-    end: before + event.delta.length,
-    ...((same && (last.partial || last.end !== before)) ||
-    // The first text this client counts, after text it did not.
-    (!last && before > 0)
-      ? { partial: true as const }
-      : {}),
-  });
-  if (receivedTextItems.size > RECEIVED_TEXT_ITEMS_MAX) {
-    const oldest = receivedTextItems.keys().next().value;
-    if (oldest !== undefined) receivedTextItems.delete(oldest);
-  }
-}
-
 /** #6860: the engine is rewriting the message it had half written. */
 export function handleTextDiscardedEvent(
   event: Extract<OrchestrationEvent, { method: 'content.text-discarded' }>,
@@ -166,65 +120,39 @@ export function handleTextDiscardedEvent(
   const chatStore = activeChatsStore.forStation(station);
   const chat = chatStore.getChatForExecutionSession(event.threadId);
   const message = chat?.streamingMessage;
-  const key = receivedTextKey(event.threadId, station);
-  const received = receivedTextItems.get(key);
-  receivedTextItems.delete(key);
-  const content = message?.content ?? '';
+  const contentParts =
+    message && withoutTextItem(message.contentParts ?? [], event);
+  if (!chat || !message || !contentParts) {
+    // None of it is in the live reply; the transcript may show some.
+    scheduleTurnlessRefetch(event.threadId, undefined, station);
+    return;
+  }
+  const streamingMessage = {
+    role: 'assistant' as const,
+    content: contentParts
+      .filter((part) => part.type === 'text')
+      .map((part) => part.content ?? '')
+      .join(''),
+    contentParts,
+  };
   // A plan read from the reply goes with the text it was read from.
-  const plan = chat?.planArtifact;
+  const plan = chat.planArtifact;
   const read =
     plan && derivePlanArtifactFromStreamingState({ streamingMessage: message });
   const planTakenBack =
     plan &&
     read?.source === plan.source &&
     read.rawText.startsWith(plan.rawText);
-  if (
-    !message ||
-    !received ||
-    received.itemId !== event.itemId ||
-    received.turnId !== event.turnId ||
-    received.partial ||
-    received.end !== content.length
-  ) {
-    // What this client holds cannot be told apart from the abandoned text.
-    // As after a reconnect (`reconnectCatchUpUpdates`): the live copy goes, so
-    // the turn's end cannot commit it, and the stored transcript shows the
-    // turn instead.
-    if (chat)
-      chatStore.updateChat(event.threadId, {
-        orchestrationHistoryRevision:
-          (chat.orchestrationHistoryRevision ?? 0) + 1,
-        streamingMessage: undefined,
-        openTurnShellSuperseded: true,
-        ...(planTakenBack ? { planArtifact: null } : {}),
-      });
-    return;
-  }
-  const streamingMessage = {
-    role: 'assistant' as const,
-    content: content.slice(0, content.length - received.length),
-    contentParts: withoutTrailingText(
-      message.contentParts ?? [],
-      received.length,
-      'content',
-    ),
-  };
-  // Everything left was counted: the replacement starts at a known place.
-  receivedTextItems.set(key, {
-    itemId: '',
-    length: 0,
-    end: streamingMessage.content.length,
-  });
   chatStore.updateChat(event.threadId, {
     streamingMessage,
-    ...(planTakenBack
-      ? {
-          planArtifact: derivePlanArtifactFromStreamingState(
-            { streamingMessage },
-            event.createdAt,
-          ),
-        }
-      : {}),
+    // Always named: the store would otherwise read a last plan out of the
+    // text that is going away.
+    planArtifact: planTakenBack
+      ? derivePlanArtifactFromStreamingState(
+          { streamingMessage },
+          event.createdAt,
+        )
+      : plan,
   });
 }
 
@@ -268,7 +196,15 @@ function handleContentDelta(
       };
 
   if (event.method === 'content.text-delta')
-    countReceivedText(event, (streamingMessage.content || '').length, station);
+    // The tail alone while text is appended: reading every part here would
+    // copy a long reply once a delta.
+    recordTextItem(
+      split ? [split.tail] : streamingMessage.contentParts,
+      split
+        ? [streamingTextTail(nextStreamingMessage)!.tail]
+        : nextStreamingMessage.contentParts,
+      event,
+    );
 
   // #2309: no `status: 'sending'` here. A delta is content for a turn some
   // other signal already opened; it never mints liveness on its own.

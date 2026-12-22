@@ -52,6 +52,11 @@ const MAX_HOMES_CEILING = 32;
 const DEFAULT_MAX_CANDIDATES = 128;
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_LINE_BYTES = 128 * 1024;
+/**
+ * The first record alone may be longer: Codex writes a session's instructions
+ * and every tool's schema into it, which passes 128 KiB with a few servers.
+ */
+export const MAX_ROLLOUT_HEADER_BYTES = 4 * 1024 * 1024;
 const DEFAULT_MAX_EVENTS = 512;
 const DEFAULT_MAX_TRAVERSAL_ENTRIES = 1024;
 const DEFAULT_MAX_DEPTH = 8;
@@ -494,8 +499,8 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         canonical,
         affinity,
         compressed
-          ? await readStoredLeadingLine(canonical, this.maxLineBytes)
-          : readLeadingLine(canonical, this.maxLineBytes),
+          ? await readStoredLeadingLine(canonical, MAX_ROLLOUT_HEADER_BYTES)
+          : readLeadingLine(canonical, MAX_ROLLOUT_HEADER_BYTES),
       ).registration;
     } catch {
       return {
@@ -751,7 +756,7 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
         sourceIdentity,
         file,
         affinity,
-        await readStoredLeadingLine(file, this.maxLineBytes),
+        await readStoredLeadingLine(file, MAX_ROLLOUT_HEADER_BYTES),
       );
     } catch {
       return { outcome: 'malformed_record' };

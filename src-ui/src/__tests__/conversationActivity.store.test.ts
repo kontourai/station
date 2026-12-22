@@ -366,19 +366,97 @@ describe('#2309 deltas never mint liveness', () => {
       streamingMessage?.contentParts?.map((part) => part.content).join(''),
     ).toBe('Looking.\n\nDone.');
 
-    // Text this client cannot tell apart: the stored transcript takes over,
-    // and nothing abandoned is left for the turn's end to commit.
+    // Text this client does not hold, or another turn's under the same id:
+    // the reply keeps everything, and the history is read again.
+    vi.useFakeTimers();
     const revision = chatOf(client).orchestrationHistoryRevision ?? 0;
+    for (const discarded of [
+      { itemId: 'received-before-this-client-attached' },
+      { itemId: 'msg_2', turnId: 'an-earlier-turn' },
+    ])
+      client.handleOrchestrationEvent(API, {
+        ...base(),
+        method: 'content.text-discarded',
+        ...discarded,
+      });
+    expect(chatOf(client).streamingMessage).toEqual(streamingMessage);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(chatOf(client).orchestrationHistoryRevision).toBe(revision + 1);
+  });
+
+  test('#6860 a plan whose last line never ended goes with its text', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    const base = {
+      provider: 'codex' as const,
+      threadId: CONVERSATION,
+      createdAt: '2026-09-22T18:56:10.000Z',
+      turnId: TURN,
+      itemId: 'msg_1',
+    };
     client.handleOrchestrationEvent(API, {
-      ...base(),
+      ...base,
+      eventId: 'evt-open-plan',
+      method: 'content.text-delta',
+      delta: '1. Plan to remove the database',
+    });
+    client.handleOrchestrationEvent(API, {
+      ...base,
+      eventId: 'evt-open-plan-discarded',
       method: 'content.text-discarded',
-      itemId: 'received-before-this-client-attached',
     });
-    expect(chatOf(client)).toMatchObject({
-      orchestrationHistoryRevision: revision + 1,
-      openTurnShellSuperseded: true,
+    expect(chatOf(client).planArtifact ?? null).toBeNull();
+    expect(chatOf(client).streamingMessage?.content).toBe('');
+  });
+
+  test('#6860 many other chats streaming in between do not lose track of the text', async () => {
+    const client = await loadClient();
+    client.applyOrchestrationSnapshot(reloadSnapshot(openActivity(300)));
+    let id = 0;
+    const send = (event: Record<string, unknown>) =>
+      client.handleOrchestrationEvent(API, {
+        eventId: `evt-many-${id++}`,
+        provider: 'codex',
+        threadId: CONVERSATION,
+        createdAt: '2026-09-22T18:56:10.000Z',
+        turnId: TURN,
+        ...event,
+      } as never);
+    send({ method: 'content.text-delta', itemId: 'note', delta: 'Kept.' });
+    send({
+      method: 'tool.started',
+      toolCallId: 'tool',
+      itemId: 'tool',
+      toolName: 'Bash',
+      arguments: {},
     });
-    expect(chatOf(client).streamingMessage).toBeUndefined();
+    send({ method: 'content.text-delta', itemId: 'msg_1', delta: 'HALF' });
+    for (let other = 0; other < 100; other += 1) {
+      client.store.initChat(`codex:other-${other}`, {});
+      send({
+        threadId: `codex:other-${other}`,
+        turnId: 'other',
+        method: 'content.text-delta',
+        itemId: 'other',
+        delta: 'other',
+      });
+    }
+    send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    send({ method: 'content.text-delta', itemId: 'msg_2', delta: 'Done.' });
+    send({
+      method: 'turn.completed',
+      finishReason: 'stop',
+      outputText: 'Kept.Done.',
+    });
+    const answer = chatOf(client).messages?.at(-1);
+    expect(answer?.content).toContain('Kept.');
+    expect(answer?.content).toContain('Done.');
+    expect(answer?.content).not.toContain('HALF');
+    expect(answer?.contentParts?.map((part) => part.type)).toEqual([
+      'text',
+      'tool-invocation',
+      'text',
+    ]);
   });
 
   test('#6860 tool updates inside the abandoned text do not leave part of it behind', async () => {

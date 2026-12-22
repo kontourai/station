@@ -935,7 +935,12 @@ function handleCodexItemCompleted(
     const received = (record.turnOutput.get(turnId) ?? '').slice(
       open.textStart,
     );
-    if (text.length > received.length && text.startsWith(received))
+    if (!text.startsWith(received)) {
+      // The retry worded it differently: the completed text is the message.
+      open.abandoned = true;
+      discardAbandonedCodexText(record, turnId, nowIso, publish);
+      writeCodexText(record, turnId, itemId, text, nowIso, publish);
+    } else if (text.length > received.length)
       writeCodexText(
         record,
         turnId,

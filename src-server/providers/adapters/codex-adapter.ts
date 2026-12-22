@@ -144,6 +144,7 @@ import {
   rejectFileAttachments,
 } from '../sessions/chat-attachments.js';
 import { isCodexRolloutName } from '../sessions/codex-rollout-file.js';
+import { MAX_ROLLOUT_HEADER_BYTES } from '../sessions/codex-rollout-session-source.js';
 import {
   isSessionSourceAffinity,
   snapshotSessionSourceAffinity,
@@ -643,7 +644,6 @@ const CODEX_ADOPTION_READ_MAX_CANDIDATES = 32;
 const CODEX_ADOPTION_RECONCILIATION_TIMEOUT_MS = 30_000;
 const CODEX_ADOPTION_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const CODEX_ADOPTION_MAX_FORK_TURNS = 10_000;
-const CODEX_ADOPTION_ROLLOUT_HEADER_BYTES = 128 * 1024;
 /**
  * #2486 review: a child's own `turn/interrupt` only settles on a response or
  * the process exiting (`CodexAdapterTransport.sendRequest`) — unbounded, a
@@ -786,7 +786,7 @@ async function readCodexAdoptionRolloutHeader(
     }
     const first = await readStoredLeadingLine(
       canonicalCandidate,
-      CODEX_ADOPTION_ROLLOUT_HEADER_BYTES,
+      MAX_ROLLOUT_HEADER_BYTES,
     );
     if (!first) return null;
     const envelope = record(JSON.parse(first));

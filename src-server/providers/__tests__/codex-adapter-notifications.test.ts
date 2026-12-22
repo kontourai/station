@@ -306,6 +306,27 @@ describe('codex-adapter-notifications', () => {
       });
     });
 
+    test.each([
+      ['another wording', 'Complete reply.'],
+      ['a missing middle', 'HALF and end'],
+    ])(
+      'a message completed under its first id with %s replaces the text',
+      (_name, whole) => {
+        const turn = replay();
+        turn.write('note', 'Kept.');
+        turn.completed('note');
+        turn.write('msg_1', 'HALF');
+        if (whole.startsWith('HALF')) turn.writeOn('msg_1', ' end');
+        turn.lost();
+        turn.started('tool-1', 'commandExecution');
+        turn.completedWith('msg_1', whole);
+        expect(turn.finish()).toMatchObject({
+          outputText: `Kept.\n\n${whole}`,
+          reply: `Kept.\n\n${whole}`,
+        });
+      },
+    );
+
     test('a message completed after its turn was stopped writes nothing', () => {
       const events: any[] = [];
       const record = buildRecord({ activeTurnId: 'turn-1' });
