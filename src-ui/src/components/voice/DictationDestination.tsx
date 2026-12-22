@@ -103,7 +103,7 @@ export function DictationDestination({ label }: { label: string }) {
       {voice.localSpeech === 'off' && dictationStatus !== 'ready' && (
         <PageRow
           label={`Transcribe on ${station}`}
-          description="Turn on the Local speech preview first."
+          description="Turn on Local speech first."
           control={
             <InlineLink
               to="/settings?view=feature-previews&highlight=feature-previews"
