@@ -14,6 +14,7 @@ import type {
   OrchestrationSessionSummary,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -28,6 +29,7 @@ let inventory: Partial<ConversationListItem>[] = [];
 let replies: Record<string, unknown[]> = {};
 const showSurface = vi.fn();
 const inventoryConfig = vi.fn();
+const refetchActivity = vi.fn();
 
 vi.mock('../../contexts/NavigationContext', () => ({
   useNavigation: (
@@ -68,6 +70,7 @@ vi.mock('@kontourai/station-sdk', () => {
       data: replies[threadId]
         ? { events: replies[threadId].map((event) => ({ event })) }
         : undefined,
+      refetch: refetchActivity,
     }),
     useOrchestrationSessionsQuery: () => ({ data: sessions }),
     useOrchestrationSessionQuery: () => ({ data: undefined }),
@@ -80,6 +83,8 @@ vi.mock('@kontourai/station-sdk', () => {
   };
 });
 
+import { conversationConnection } from '../../components/conversation/__tests__/fixtures';
+import { stationPartitionKey } from '../../connections/station-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { backgroundTasksStore } from '../../contexts/background-tasks-store';
 import { childWorkGlobalStore } from '../../contexts/child-work-global-store';
@@ -88,6 +93,7 @@ import {
   useChatBackgroundTasksRunningCount,
 } from '../../hooks/useBackgroundTasks';
 import { AgentsWorkspacePane } from '../AgentsWorkspacePane';
+import { latestReplyText } from '../agents/chatRollup';
 
 const API = 'http://station.test';
 const STORE_KEY = 'claude-agent:1700000000000';
@@ -98,10 +104,10 @@ const at = (second: number) =>
   new Date(Date.UTC(2026, 11, 20, 0, 0, second)).toISOString();
 
 type Event = Parameters<typeof backgroundTasksStore.ingest>[0];
-const ingest = (event: Record<string, unknown>) =>
+const ingest = (event: Record<string, unknown>, partition = API) =>
   backgroundTasksStore.ingest(
     { provider: 'codex', createdAt: at(1), ...event } as Event,
-    API,
+    partition,
   );
 
 function tool(threadId: string, toolCallId: string, description: string) {
@@ -436,4 +442,96 @@ test('fifty children keep the ones to act on ahead of the finished ones', () => 
   expect(rows).toHaveLength(50);
   expect(rows[0]?.textContent).toContain('Needs approval');
   expect(rows[1]?.textContent).toContain('Needs input');
+});
+
+test('#5780: a peer chat’s sheet, outside its conversation, shows that peer’s work and not this host’s', () => {
+  const peer = conversationConnection('relay');
+  // The phone sheets mount the pane without the conversation's provider.
+  activeChatsStore.initChat(OTHER_KEY, {
+    agentSlug: 'claude-agent',
+    agentName: 'Claude',
+    title: 'Peer chat',
+    conversationId: 'conv-peer',
+    stationBinding: peer.binding,
+  });
+  activeChatsStore.updateChat(
+    OTHER_KEY,
+    { currentSessionId: 'exec-peer', orchestrationProvider: 'claude' },
+    peer,
+  );
+  const started = (toolCallId: string, description: string) => ({
+    threadId: 'exec-peer',
+    method: 'tool.started',
+    itemId: toolCallId,
+    toolCallId,
+    toolName: 'Bash',
+    arguments: { description },
+  });
+  ingest(started('call-peer', 'Build on the peer'), stationPartitionKey(peer));
+  ingest(started('call-host', 'Build on this host'));
+  render(<AgentsWorkspacePane station={peer} runningFor="conv-peer" />);
+  expect(screen.getByText('Build on the peer')).toBeTruthy();
+  expect(screen.queryByText('Build on this host')).toBeNull();
+});
+
+test('a delegate that ends while the pane is open is read once more, until its end is held', () => {
+  delegate('del-1', 'Audit the dependencies');
+  // What the last poll before the end returned.
+  const midTurn = reply('del-1', 'text-1', 'Still reading.');
+  replies = { 'del-1': [midTurn] };
+  const view = render(<AgentsWorkspacePane />);
+  expect(refetchActivity).not.toHaveBeenCalled();
+  act(() =>
+    ingest({
+      threadId: 'del-1',
+      method: 'turn.completed',
+      createdAt: at(30),
+      turnId: 'del-1-turn',
+    }),
+  );
+  expect(headings()).toEqual(['Finished · 1 agent']);
+  expect(refetchActivity).toHaveBeenCalledTimes(1);
+  view.unmount();
+
+  // Once the end is held, opening the pane again asks for nothing more.
+  replies = {
+    'del-1': [midTurn, { threadId: 'del-1', method: 'turn.completed' }],
+  };
+  render(<AgentsWorkspacePane />);
+  expect(refetchActivity).toHaveBeenCalledTimes(1);
+});
+
+test('the last reply is the latest turn’s own message', () => {
+  const event = (fields: Record<string, unknown>) =>
+    ({ threadId: 'd', createdAt: at(1), ...fields }) as unknown as Parameters<
+      typeof latestReplyText
+    >[0][number];
+  const text = (turnId: string, delta: string, itemId?: string) =>
+    event({ method: 'content.text-delta', turnId, delta, itemId });
+  // An engine that names no item: only the unbroken run is one message.
+  expect(
+    latestReplyText(
+      [
+        text('t1', 'I will look first.'),
+        event({ method: 'tool.started', turnId: 't1', toolName: 'Read' }),
+        text('t1', 'All '),
+        text('t1', 'good.'),
+      ],
+      'd',
+    ),
+  ).toBe('All good.');
+  // A newer turn that reported only its output outranks older text.
+  expect(
+    latestReplyText(
+      [
+        text('t1', 'Old answer', 'i1'),
+        event({
+          method: 'turn.completed',
+          turnId: 't2',
+          outputText: 'New answer',
+        }),
+      ],
+      'd',
+    ),
+  ).toBe('New answer');
 });

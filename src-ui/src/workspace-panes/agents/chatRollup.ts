@@ -142,23 +142,31 @@ export function latestReplyText(
   threadId: string,
 ): string | undefined {
   const own = events.filter((event) => event.threadId === threadId);
-  const newestFirst = [...own].reverse();
-  const last = newestFirst.find(
-    (event) => event.method === 'content.text-delta',
-  );
+  const newest = [...own]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'content.text-delta' ||
+        event.method === 'turn.completed',
+    );
+  if (!newest) return undefined;
+  const turn = own.filter((event) => event.turnId === newest.turnId);
+  let end = turn.length - 1;
+  while (end >= 0 && turn[end].method !== 'content.text-delta') end -= 1;
+  const last = turn[end];
   if (last?.method === 'content.text-delta') {
-    const text = own
-      .map((event) =>
-        event.method === 'content.text-delta' && event.itemId === last.itemId
-          ? event.delta
-          : '',
-      )
-      .join('')
-      .trim();
-    if (text) return text;
+    let text = '';
+    for (let index = end; index >= 0; index -= 1) {
+      const event = turn[index];
+      if (event.method === 'content.text-delta' && event.itemId === last.itemId)
+        text = event.delta + text;
+      // Without an item id, only an unbroken run is known to be one message.
+      else if (last.itemId === undefined) break;
+    }
+    if (text.trim()) return text.trim();
   }
-  const end = newestFirst.find((event) => event.method === 'turn.completed');
-  return end?.method === 'turn.completed'
-    ? runtimeEventContentText(end.outputText)?.text.trim() || undefined
+  const completed = turn.find((event) => event.method === 'turn.completed');
+  return completed?.method === 'turn.completed'
+    ? runtimeEventContentText(completed.outputText)?.text.trim() || undefined
     : undefined;
 }

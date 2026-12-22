@@ -398,6 +398,7 @@ function deriveSession(
 }
 
 type SessionCacheEntry = {
+  withPlan: boolean;
   chatState: ChatUIState;
   agent: AgentData | undefined;
   conversationMeta: ConversationMeta | undefined;
@@ -504,6 +505,7 @@ export function useDerivedSessions(
       // plan-only reuse check below.
       const cacheInputsUnchanged =
         cached !== undefined &&
+        cached.withPlan === withPlan &&
         cached.agent === agent &&
         cached.conversationMeta === conversationMeta &&
         cached.backendMessages === backendMessages;
@@ -541,6 +543,7 @@ export function useDerivedSessions(
         );
         cache.set(chatId, {
           chatState,
+          withPlan,
           agent,
           conversationMeta,
           backendMessages,
@@ -560,6 +563,7 @@ export function useDerivedSessions(
       );
       cache.set(chatId, {
         chatState,
+        withPlan,
         agent,
         conversationMeta,
         backendMessages,

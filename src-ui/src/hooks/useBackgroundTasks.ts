@@ -245,8 +245,13 @@ export function useChatBackgroundTasks(
  * third copy. An id the store does not know falls through unchanged: a
  * thread that carries entries but no chat still reads its own.
  */
-export function useChatStoreKey(chatId: string | null): string | null {
-  const station = useOptionalConversationConnection()?.station;
+export function useChatStoreKey(
+  chatId: string | null,
+  /** The chat's Station, for a reader mounted outside its conversation. */
+  chatStation?: StationStateScope,
+): string | null {
+  const connected = useOptionalConversationConnection()?.station;
+  const station = chatStation ?? connected;
   const getSnapshot = useCallback(
     () =>
       chatId

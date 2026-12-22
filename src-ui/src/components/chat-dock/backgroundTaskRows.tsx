@@ -22,7 +22,14 @@ import {
   foldUsageEvents,
 } from '@kontourai/station-shared/usage-fold';
 import { type SemanticTone } from '@kontourai/ui/react';
-import { type ReactNode, useId, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import type {
   BackgroundTaskEntry,
@@ -135,6 +142,13 @@ function TaskGlyph({ kind }: { kind: BackgroundTaskEntry['kind'] }) {
   return kind === 'tool' ? <TerminalGlyph /> : <AgentGlyph />;
 }
 
+const TURN_ENDS: ReadonlySet<string> = new Set([
+  'turn.completed',
+  'turn.aborted',
+  'runtime.error',
+  'session.exited',
+]);
+
 export function TaskRow({
   entry,
   chatPanelChild,
@@ -228,6 +242,21 @@ export function TaskRow({
     () => activity.data?.events.map(({ event }) => event),
     [activity.data],
   );
+  // The last poll can predate the end, and a settled row stops polling. Judged
+  // from what was read, not from seeing the change: a row that settles moves to
+  // another group, so it mounts afresh.
+  const missesEnd =
+    entry.state !== 'running' &&
+    delegateThreadId.length > 0 &&
+    events !== undefined &&
+    !events.some(({ method }) => TURN_ENDS.has(method));
+  const { refetch: refetchActivity } = activity;
+  const readEnd = useRef(false);
+  useEffect(() => {
+    if (!missesEnd || readEnd.current) return;
+    readEnd.current = true;
+    void refetchActivity();
+  }, [missesEnd, refetchActivity]);
   const latestTool = useMemo(
     () =>
       entry.state === 'running' && delegateThreadId && events

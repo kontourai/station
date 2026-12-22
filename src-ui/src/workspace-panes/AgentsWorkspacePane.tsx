@@ -304,7 +304,7 @@ export function AgentsWorkspacePane({
   const activeChat = useNavigation((state) => state.activeChat);
   // Navigation carries the chat's DURABLE id; the stores are keyed by the
   // session key. `useChatStoreKey` is the store's own resolution.
-  const chatKey = useChatStoreKey(runningFor ?? activeChat ?? null);
+  const chatKey = useChatStoreKey(runningFor ?? activeChat ?? null, station);
   const [storedScope, setStoredScope] = useState(readScope);
   // No chat on screen: there is no "this conversation" to show.
   const scope: ChildWorkScope = runningFor
