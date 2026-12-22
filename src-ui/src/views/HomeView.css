@@ -425,15 +425,28 @@
   }
 }
 
-/* --- Where the work has been (the activity chart's frame) ---------------- */
+/* --- The figures and charts, which load after the first view ------------- */
 
-.home-view__activity {
-  margin: 32px 0 8px;
+/* The width they answer to, and the height they will need, held from the
+   first paint so nothing below moves when they arrive. */
+.home-view__dash {
+  display: grid;
+  margin-block-end: var(--k-space-5);
+  container: home-dash / inline-size;
 }
-.home-view__activity-heading {
-  margin: 0 0 12px;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
+.home-view__dash > *,
+.home-view__dash::before {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+.home-view__dash:not(:has(.home-dash))::before {
+  content: "";
+  block-size: calc(68rem + var(--needs) * 5rem);
+}
+@container home-dash (inline-size >= 40rem) {
+  .home-view__dash:not(:has(.home-dash))::before {
+    block-size: calc(41rem + var(--needs) * 5rem);
+  }
 }
 
 /* ── Home role (archive#3122) ─────────────────────────────────── */

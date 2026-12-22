@@ -1,0 +1,392 @@
+/** @vitest-environment jsdom */
+import type {
+  UsageRollup,
+  UsageRollupRow,
+} from '@kontourai/station-contracts/usage-rollup';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+const reads = vi.hoisted(() => ({
+  usage: vi.fn(),
+  jobs: undefined as unknown,
+  tasks: [] as unknown[],
+}));
+const scope = vi.hoisted(() => ({
+  apiBase: 'http://station.test',
+  authorityKey: 'owner',
+  isCurrent: () => true,
+}));
+vi.mock('../../../../contexts/ApiBaseContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../../contexts/ApiBaseContext')
+  >()),
+  useHostRequestAuthorityScope: () => scope,
+}));
+vi.mock('@kontourai/station-sdk/usage-rollup-query', async () => {
+  const { useQuery } = await import('@tanstack/react-query');
+  return {
+    fetchUsageRollup: (query: { provider?: string }) => reads.usage(query),
+    useUsageRollupQuery: (query: { provider?: string }) =>
+      useQuery({
+        queryKey: ['usage', query],
+        queryFn: () => reads.usage(query),
+        retry: false,
+      }),
+  };
+});
+vi.mock('@kontourai/station-sdk', async (importOriginal) => {
+  const { useQuery } = await import('@tanstack/react-query');
+  return {
+    ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+    useSchedulerJobs: () =>
+      useQuery({ queryKey: ['jobs'], queryFn: () => reads.jobs }),
+    useTasksQuery: () => ({ data: reads.tasks }),
+    useOrchestrationSessionsQuery: () => ({ data: [] }),
+  };
+});
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('../../../../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../../contexts/NavigationContext')
+  >()),
+  useNavigation: () => ({ navigate }),
+}));
+vi.mock('../../../../components/home/HomeRecentWorkSection', () => ({
+  HomeNeedsYou: ({ label }: { label: string }) => (
+    <h3 id="home-needs-you-heading" tabIndex={-1}>
+      {label}
+    </h3>
+  ),
+}));
+
+import { deviceSettingsStore } from '../../../../lib/device-settings-store';
+import type { HomeWorkItem } from '../../home-view-model';
+import { HomeDashboard, type HomeDashboardProps } from '../HomeDashboard';
+
+const window14 = { from: '2026-12-09', to: '2026-12-22' };
+const row = (day: string, extra: Partial<UsageRollupRow>): UsageRollupRow => ({
+  key: `day:${day}`,
+  day,
+  stationId: 'local',
+  provider: 'claude',
+  pricingStatus: 'unpriced',
+  receiptCount: 1,
+  ...extra,
+});
+const rollup = (
+  rows: UsageRollupRow[],
+  coverage: Partial<UsageRollup['coverage'][number]> = {},
+): UsageRollup => ({
+  window: window14,
+  rows,
+  receipts: [],
+  coverage: [
+    {
+      stationId: 'local',
+      state: 'complete',
+      window: window14,
+      observedTurnCount: 3,
+      usageReportedTurnCount: 3,
+      providers: ['claude', 'codex'].map((provider) => ({
+        provider,
+        state: 'complete' as const,
+        window: window14,
+        observedTurnCount: 1,
+      })),
+      ...coverage,
+    },
+  ],
+});
+const usageRows = [
+  row('2026-12-21', { inputTokens: 1_200 }),
+  row('2026-12-22', {
+    inputTokens: 3_000,
+    outputTokens: 1_000,
+    reportedCostBuckets: [
+      { currency: 'USD', amount: 4.5 },
+      { currency: 'EUR', amount: 2 },
+    ],
+    estimatedCostBuckets: [
+      { currency: 'USD', amount: 9.25, pricingSnapshotId: 'p' },
+    ],
+  }),
+];
+const byEngine: Record<string, UsageRollupRow[]> = {
+  claude: [
+    row('2026-12-21', { inputTokens: 1_200 }),
+    row('2026-12-22', { inputTokens: 3_000 }),
+  ],
+  codex: [row('2026-12-22', { outputTokens: 1_000 })],
+};
+
+const work = (id: string, lifecycleLabel: HomeWorkItem['lifecycleLabel']) =>
+  ({
+    id,
+    stableId: id,
+    kind: 'orchestration',
+    title: id,
+    projectLabel: 'Web',
+    updatedAt: Date.now(),
+    lifecycleLabel,
+  }) as never;
+const noLanes = {
+  childrenById: new Map(),
+  needsYou: [],
+  running: [],
+  idle: [],
+  recentlyFinished: [],
+  snoozed: [],
+  settled: [],
+  snoozedUntil: new Map(),
+  now: Date.now(),
+  isWoken: () => false,
+  snooze: () => {},
+  wake: () => {},
+} as HomeDashboardProps['lanes'];
+
+function mount(
+  lanes: Partial<HomeDashboardProps['lanes']> = {},
+  listed: Partial<HomeDashboardProps['lanes']> = lanes,
+  model: Record<string, unknown> = {},
+) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <section id="continue" tabIndex={-1} aria-label="Continue" />
+      <HomeDashboard
+        lanes={{ ...noLanes, ...lanes }}
+        listedLanes={{ ...noLanes, ...listed }}
+        continueId="continue"
+        model={
+          {
+            projects: [{ slug: 'web', name: 'Web' }],
+            agents: [],
+            remoteUnavailable: [],
+            remoteAuthenticationRequired: [],
+            continueWork: vi.fn(),
+            ...model,
+          } as never
+        }
+        resolveProjectOpen={() => null}
+      />
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  deviceSettingsStore.reloadFromStorage();
+  Element.prototype.scrollIntoView = vi.fn();
+  reads.jobs = [];
+  reads.tasks = [];
+  reads.usage.mockImplementation(async ({ provider }: { provider?: string }) =>
+    rollup(provider ? (byEngine[provider] ?? []) : usageRows),
+  );
+});
+afterEach(() => {
+  navigate.mockReset();
+  reads.usage.mockReset();
+});
+
+describe('Home’s figures', () => {
+  test('state their period, keep currencies and estimates apart, and open Usage', async () => {
+    mount();
+    const cost = await screen.findByRole('link', {
+      name: /^Reported cost \$4\.50 · €2\.00 Last 14 days \$9\.25 est\.$/,
+    });
+    expect(
+      screen.getByRole('link', { name: /^Tokens 5\.2k Last 14 days$/ }),
+    ).toBeTruthy();
+    fireEvent.click(cost);
+    expect(navigate).toHaveBeenCalledWith('/usage');
+  });
+
+  test('"Show estimates" off leaves the estimate out', async () => {
+    deviceSettingsStore.set('showEstimatedCosts', false);
+    mount();
+    await screen.findByRole('link', { name: /Reported cost \$4\.50/ });
+    expect(screen.queryByText(/est\./)).toBeNull();
+  });
+
+  test('nothing reported is said in words, never as zero', async () => {
+    reads.usage.mockResolvedValue(rollup([row('2026-12-22', {})]));
+    mount();
+    expect(
+      await screen.findByRole('link', { name: /^Tokens Not reported/ }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^Reported cost Not reported/ }),
+    ).toBeTruthy();
+    expect(screen.getByText('No tokens reported in this period')).toBeTruthy();
+  });
+
+  test('a Station that has run nothing says none is recorded', async () => {
+    reads.usage.mockResolvedValue(
+      rollup([], {
+        state: 'unknown',
+        observedTurnCount: 0,
+        usageReportedTurnCount: 0,
+      }),
+    );
+    mount();
+    expect(
+      await screen.findByRole('link', {
+        name: /^Tokens None recorded Last 14 days$/,
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('No usage recorded in this period')).toBeTruthy();
+  });
+
+  test('a partial read says how much it covers', async () => {
+    reads.usage.mockResolvedValue(
+      rollup(usageRows, {
+        state: 'partial',
+        observedTurnCount: 52,
+        usageReportedTurnCount: 41,
+      }),
+    );
+    mount();
+    expect(
+      await screen.findByRole('link', {
+        name: /^Tokens 5\.2k Last 14 days 41 of 52 turns reported usage$/,
+      }),
+    ).toBeTruthy();
+  });
+
+  test('a failed read is unavailable with a Retry, and the work figures stay', async () => {
+    reads.usage.mockRejectedValue(new Error('busy'));
+    mount({ running: [work('a', 'Running')] });
+    expect(
+      await screen.findByRole('link', { name: /^Tokens Unavailable/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Working 1 Now/ })).toBeTruthy();
+    reads.usage.mockImplementation(async () => rollup(usageRows));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(
+      await screen.findByRole('link', { name: /^Tokens 5\.2k/ }),
+    ).toBeTruthy();
+  });
+
+  test('Needs you counts the item in Continue, and leads to what is listed', async () => {
+    const both = [work('a', 'Needs attention'), work('b', 'Needs attention')];
+    mount({ needsYou: both }, { needsYou: [both[1]] });
+    fireEvent.click(screen.getByRole('button', { name: /^Needs you 2 Now/ }));
+    expect(document.activeElement?.textContent).toBe('Also needs you');
+  });
+
+  test('with its only item in Continue, Needs you leads there', () => {
+    mount({ needsYou: [work('a', 'Needs attention')] }, {});
+    fireEvent.click(screen.getByRole('button', { name: /^Needs you 1 Now/ }));
+    expect(document.activeElement?.id).toBe('continue');
+  });
+
+  test('a Station that could not be read is said beside the count', () => {
+    mount(
+      {},
+      {},
+      {
+        remoteUnavailable: [{ environmentId: 'e', environmentName: 'Mini' }],
+      },
+    );
+    expect(screen.getAllByText('Now · some Stations missing')).toHaveLength(2);
+  });
+});
+
+describe('Home’s charts', () => {
+  test('arrow keys move through the days, and a day without a record says so', async () => {
+    mount();
+    const plot = await screen.findByRole('slider', { name: 'Tokens on a day' });
+    await screen.findByRole('list', { name: 'Engines' });
+    expect(plot.getAttribute('aria-valuetext')).toMatch(
+      /Dec 22: 4k tokens \(.*Claude Code 3k.*Codex 1k|Dec 22: 4k tokens \(.*Codex 1k.*Claude Code 3k/,
+    );
+    fireEvent.keyDown(plot, { key: 'Home' });
+    expect(plot.getAttribute('aria-valuetext')).toBe(
+      'Dec 9: no usage recorded',
+    );
+    expect(plot.getAttribute('aria-valuenow')).toBe('0');
+  });
+
+  test('every chart has a table, behind one switch', async () => {
+    reads.tasks = [
+      {
+        id: 't',
+        projectId: 'web',
+        status: 'todo',
+        createdAt: '',
+        updatedAt: '',
+      },
+    ];
+    reads.jobs = [
+      {
+        name: 'nightly',
+        displayName: 'Nightly check',
+        provider: 'built-in',
+        recentOutcomes: { outcomes: ['worked', 'failed'], more: false },
+      },
+    ];
+    mount({
+      idle: [
+        work('a', 'Ready'),
+        { ...(work('b', 'Ready') as object), projectLabel: 'Api' } as never,
+      ],
+    });
+    await screen.findByRole('link', { name: /Nightly check/ });
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show tables' }));
+    const tokens = await screen.findByRole('table', {
+      name: 'Tokens by engine',
+    });
+    expect(
+      within(tokens).getByRole('row', { name: /Dec 22 4,000/ }),
+    ).toBeTruthy();
+    expect(within(tokens).getAllByText('No record')).toHaveLength(12);
+    for (const name of [
+      'Open Tasks by Project',
+      'Automation runs',
+      'Where the work has been',
+    ])
+      expect(screen.getByRole('table', { name })).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  test('each Project and automation row opens its own page', async () => {
+    reads.tasks = [
+      {
+        id: 't',
+        projectId: 'web',
+        status: 'todo',
+        createdAt: '',
+        updatedAt: '',
+      },
+    ];
+    reads.jobs = [
+      {
+        name: 'nightly',
+        provider: 'built-in',
+        recentOutcomes: { outcomes: ['worked'], more: false },
+      },
+    ];
+    mount();
+    fireEvent.click(
+      await screen.findByRole('link', { name: /^Web 1 open: 1 Backlog/ }),
+    );
+    expect(navigate).toHaveBeenLastCalledWith('/projects/web/layouts/tasks');
+    fireEvent.click(await screen.findByRole('link', { name: /^nightly/ }));
+    expect(navigate).toHaveBeenLastCalledWith('/automations/nightly');
+  });
+
+  test('no open Task, one Project and no automation draw no empty chart', async () => {
+    mount({ idle: [work('a', 'Ready')] });
+    expect(await screen.findByText('No automations yet')).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Open Tasks by Project' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Where the work has been' }),
+    ).toBeNull();
+  });
+});

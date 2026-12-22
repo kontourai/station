@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -24,11 +24,7 @@ import { SkeletonBlock } from '../../components/state';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
-import {
-  ActivityBars,
-  buildHeatRows,
-  type HeatRow,
-} from './blocks/activity-bars';
+import type { HeatRow } from './blocks/activity-bars';
 import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
 import { useHomeWorkLanes } from './useHomeWorkLanes';
 
@@ -46,6 +42,12 @@ const loadHomeRecentWorkSection = () =>
   import('../../components/home/HomeRecentWorkSection').then((module) => ({
     default: module.HomeRecentWorkSection,
   }));
+// The figures and charts load after the first view, like Recent work: a cold
+// Home waits on neither their code nor their reads.
+const loadHomeDashboard = () =>
+  import('./dashboard/HomeDashboard').then((module) => ({
+    default: module.HomeDashboard,
+  }));
 const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
 /** How long Home waits to learn whether this is a first run. */
 const FIRST_RUN_ANSWER_WAIT_MS = 3_000;
@@ -58,7 +60,6 @@ export interface HomeSurfaceProps {
   onNavigate: (view: NavigationView) => void;
 }
 
-const ACTIVITY_HEADING_ID = 'home-activity-heading';
 /** The recent-work section's id: the skip target (U2). */
 const RECENT_WORK_SECTION_ID = 'home-recent-work';
 /** Continue leads the work, so the skip link lands there when it shows. */
@@ -67,15 +68,11 @@ const CONTINUE_SECTION_ID = 'home-continue';
 /**
  * The one Home (archive#3122's experiment, concluded).
  *
- * Reading order (#3239): the start form, then
- * the work. With recent work on the page the lanes come right after the
- * form and the heading, the action cards and the chart wait below them —
- * someone with work does not need to be asked what they want to work on
- * above it. The shared composer owns the visible start heading; Home keeps
- * an accessible page title and an empty Station leads with the cards.
- * The counts that used to caption the lanes are gone: the lane headings
- * carry their counts, and the chart draws only once it has more than one
- * row to compare.
+ * Reading order: the start form, the newest work to continue, the figures
+ * with what needs the person under them, the charts, then the rest of the
+ * work. An empty Station has none of the figures or charts: it leads with the
+ * action cards. The shared composer owns the visible start heading; Home
+ * keeps an accessible page title.
  *
  * There is exactly ONE list of recent work on this page, and that is a
  * constraint rather than an accident: the composed variant carried its own
@@ -96,17 +93,6 @@ export function HomeSurface({
   // snooze snapshot, so the counts and the list they caption could disagree
   // about what is snoozed.
   const lanes = useHomeWorkLanes(model.workItems, model.workFacts);
-  // Lanes, not raw `workItems`: `partitionHomeWorkItems` hides a snoozed
-  // item, and reading `workItems` directly here would put every snoozed row
-  // back into the chart the counts beside it say is empty.
-  const visible = [
-    ...lanes.needsYou,
-    ...lanes.running,
-    ...lanes.idle,
-    ...lanes.recentlyFinished,
-    ...lanes.settled,
-  ];
-  const heatRows = buildHeatRows(visible, lanes.now);
   const openProject = projectOpener(model, onNavigate);
   const hasWork = model.workItems.length > 0;
   const hasEstablishedWork = hasWork || model.projects.length > 0;
@@ -209,6 +195,7 @@ export function HomeSurface({
       ? model.primaryWorkItem.id
       : undefined;
   const listedLanes = continued ? withoutItem(lanes, continued) : lanes;
+  const recentLanes = { ...listedLanes, needsYou: [] };
   // With Continue holding the only item, Recent work would be a heading
   // over nothing, so omit it while retaining loading and failure notes.
   // Loading, failure and remote notes still need the section.
@@ -224,7 +211,6 @@ export function HomeSurface({
     model.workError ||
     hasRemoteWorkNotice ||
     [
-      listedLanes.needsYou,
       listedLanes.running,
       listedLanes.idle,
       listedLanes.external ?? [],
@@ -254,7 +240,7 @@ export function HomeSurface({
         }
         componentProps={{
           id: RECENT_WORK_SECTION_ID,
-          lanes: listedLanes,
+          lanes: recentLanes,
           workItems: model.workItems,
           workFacts: model.workFacts,
           workLoading: model.workLoading,
@@ -274,25 +260,28 @@ export function HomeSurface({
       />
     </AfterFirstView>
   );
-  // One bar is not a comparison. The chart earns its height past one row.
-  const chart = heatRows.length > 1 && (
-    <section
-      className="home-view__activity"
-      aria-labelledby={ACTIVITY_HEADING_ID}
+  // The figures count every item; what needs the person is listed under them,
+  // so Recent work leaves that lane out.
+  const dashboard = (
+    <div
+      className="home-view__dash"
+      style={{ '--needs': listedLanes.needsYou.length } as CSSProperties}
     >
-      <h2
-        id={ACTIVITY_HEADING_ID}
-        className="home-view__activity-heading"
-        tabIndex={-1}
-      >
-        Where the work has been
-      </h2>
-      <ActivityBars
-        rows={heatRows}
-        onOpen={model.continueWork}
-        resolveProjectOpen={openProject}
-      />
-    </section>
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadHomeDashboard}
+          pending={null}
+          surface={{ id: 'home-dashboard', label: 'your figures' }}
+          componentProps={{
+            lanes,
+            listedLanes,
+            continueId: continueCard ? CONTINUE_SECTION_ID : undefined,
+            model,
+            resolveProjectOpen: openProject,
+          }}
+        />
+      </AfterFirstView>
+    </div>
   );
 
   // The one card under the composer. On a first visit it follows the found
@@ -342,10 +331,10 @@ export function HomeSurface({
         <>
           {card}
           {continueCard}
+          {dashboard}
           {recentWork}
           {actions}
           <HomeCoordinatorCard />
-          {chart}
         </>
       ) : (
         <>

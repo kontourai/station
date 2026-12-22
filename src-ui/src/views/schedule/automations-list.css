@@ -155,70 +155,6 @@
   font-size: var(--k-text-sm);
 }
 
-/* ── Outcome strip and legend ── */
-
-.automations-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-}
-
-.automations-legend__item {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-1);
-}
-
-.automations-strip {
-  display: inline-flex;
-  gap: var(--k-space-1);
-}
-
-/* Shape carries the outcome as well as colour: filled, filled with a dot,
-   an outline, and a dashed outline. */
-.automations-strip__cell {
-  position: relative;
-  display: inline-block;
-  width: 12px;
-  height: 16px;
-  flex: 0 0 auto;
-  border-radius: 2px;
-  box-sizing: border-box;
-}
-
-.automations-strip__cell--worked {
-  background: var(--k-positive);
-}
-
-.automations-strip__cell--failed {
-  background: var(--k-negative);
-}
-
-.automations-strip__cell--failed::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: var(--k-panel);
-}
-
-.automations-strip__cell--skipped {
-  border: 1.5px solid var(--k-text-muted);
-}
-
-.automations-strip__cell--unknown {
-  border: 1.5px dashed var(--k-text-muted);
-}
-
 /* ── Rows ── */
 
 /* The list owns the tracks and every row takes them as a subgrid, so the
@@ -573,16 +509,6 @@
 
   /* Twelve squares fit beside the status at 390px, and wrap rather than
      run into it on anything narrower. */
-  .automations-strip {
-    flex-wrap: wrap;
-    gap: var(--k-space-1);
-  }
-
-  .automations-strip__cell {
-    width: 9px;
-    height: 14px;
-  }
-
   .automations-row__status {
     padding-left: var(--k-space-2);
   }

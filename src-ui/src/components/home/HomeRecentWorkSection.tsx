@@ -46,6 +46,8 @@ const loadHomeRepeatedTasks = () =>
   }));
 
 const SETTLED_PAGE_SIZE = 5;
+/** Rows a live or finished lane shows before "Show more". */
+const LANE_PREVIEW_ROWS = 3;
 
 /** One heading per live lane (`workStatus`) — the pulse counts reveal them. */
 const LIVE_LANES: readonly {
@@ -184,6 +186,69 @@ function useHomeWorkController(lanes: HomeWorkLanes): HomeWorkController {
     showMoreSettled: () =>
       setSettledVisibleCount((count) => count + SETTLED_PAGE_SIZE),
   };
+}
+
+/** What every row of the lanes reads, from one controller. */
+function useHomeRowContext(
+  controller: HomeWorkController,
+  workFacts?: WorkFactsById,
+): HomeRowContext {
+  // Decided once for every row: hover chrome on a fine pointer, the 44px
+  // touch chrome on a coarse one (B5).
+  const coarsePointer = useCoarsePointer();
+  // The same row facts the dock's inbox reads, from the same derivations.
+  const gitLocationByThreadId = useGitLocationByThreadId();
+  const projectAccentBySlug = useProjectAccents();
+  const projectNames = useProjectNames();
+  const projectIconBySlug = useProjectIcons();
+  return {
+    // The lanes' own clock (it already ticks), never a `Date.now()` per row
+    // render.
+    now: controller.lanes.now,
+    workFacts,
+    childrenById: controller.lanes.childrenById,
+    isWoken: controller.lanes.isWoken,
+    expandedFamilies: controller.expandedFamilies,
+    setExpandedFamilies: controller.setExpandedFamilies,
+    detailsFor: controller.detailsFor,
+    setDetailsFor: controller.setDetailsFor,
+    chrome: coarsePointer ? 'touch' : 'hover',
+    gitLocationByThreadId,
+    projectAccentBySlug,
+    projectIconBySlug,
+    projectNames,
+  };
+}
+
+/**
+ * The Needs you lane on its own, for the top of Home. `label` names the rows
+ * left when the newest one already leads the page as Continue.
+ */
+export function HomeNeedsYou({
+  lanes,
+  label,
+  agents,
+  workFacts,
+  onOpen,
+}: Pick<
+  HomeRecentWorkSectionProps,
+  'lanes' | 'agents' | 'workFacts' | 'onOpen'
+> & { label: string }) {
+  const controller = useHomeWorkController(lanes);
+  const context = useHomeRowContext(controller, workFacts);
+  const ref = useRef<HTMLDivElement>(null);
+  useRowFocusPreservation(ref, '.chat-dock-inbox__item');
+  return (
+    <div ref={ref} tabIndex={-1}>
+      <HomeLiveLane
+        lane={{ ...LIVE_LANES[0], label }}
+        controller={controller}
+        agents={agents}
+        context={context}
+        onOpen={onOpen}
+      />
+    </div>
+  );
 }
 
 export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
@@ -372,14 +437,7 @@ function HomeWorkContent({
   updating,
   controller,
 }: HomeRecentWorkSectionProps & { controller: HomeWorkController }) {
-  // Decided once for every row: hover chrome on a fine pointer, the 44px
-  // touch chrome on a coarse one (B5).
-  const coarsePointer = useCoarsePointer();
-  // The same row facts the dock's inbox reads, from the same derivations.
-  const gitLocationByThreadId = useGitLocationByThreadId();
-  const projectAccentBySlug = useProjectAccents();
-  const projectNames = useProjectNames();
-  const projectIconBySlug = useProjectIcons();
+  const context = useHomeRowContext(controller, workFacts);
   if (workLoading && !workDegraded) {
     return (
       <SkeletonList count={3} withIcon={false} label="Loading recent work" />
@@ -402,23 +460,7 @@ function HomeWorkContent({
     <HomeWorkLanesContent
       controller={controller}
       agents={agents}
-      // The lanes' own clock (it already ticks), never a `Date.now()` per
-      // row render.
-      context={{
-        now: controller.lanes.now,
-        workFacts,
-        childrenById: controller.lanes.childrenById,
-        isWoken: controller.lanes.isWoken,
-        expandedFamilies: controller.expandedFamilies,
-        setExpandedFamilies: controller.setExpandedFamilies,
-        detailsFor: controller.detailsFor,
-        setDetailsFor: controller.setDetailsFor,
-        chrome: coarsePointer ? 'touch' : 'hover',
-        gitLocationByThreadId,
-        projectAccentBySlug,
-        projectIconBySlug,
-        projectNames,
-      }}
+      context={context}
       onOpen={onOpen}
     />
   );
@@ -635,6 +677,7 @@ function HomeLiveLane({
   onOpen: (task: HomeWorkItem) => void;
 }) {
   const items = controller.lanes[lane.id];
+  const [showAll, setShowAll] = useState(false);
   // Empty live lanes render nothing, like Just finished: three "(0)"
   // headings would be noise.
   if (items.length === 0) return null;
@@ -660,6 +703,11 @@ function HomeLiveLane({
         ?.some((member) => workStatus(member, context.now).lane === 'needsYou'),
     ),
   );
+  // What needs the person is never behind a press.
+  const visible =
+    showAll || lane.id === 'needsYou'
+      ? folds
+      : folds.slice(0, LANE_PREVIEW_ROWS);
   return (
     <section aria-labelledby={lane.headingId}>
       {/* `tabIndex={-1}`: the lane's count reveals this lane, and a reveal
@@ -683,7 +731,7 @@ function HomeLiveLane({
         />
       </h3>
       <ul className="home-view__task-list">
-        {folds.map((fold) =>
+        {visible.map((fold) =>
           fold.items.length === 1 ? (
             row(fold.items[0])
           ) : (
@@ -729,6 +777,15 @@ function HomeLiveLane({
           ),
         )}
       </ul>
+      {visible.length < folds.length && (
+        <button
+          type="button"
+          className="home-view__show-more"
+          onClick={() => setShowAll(true)}
+        >
+          Show {folds.length - visible.length} more
+        </button>
+      )}
     </section>
   );
 }
@@ -744,7 +801,12 @@ function HomeRecentlyFinishedLane({
   context: HomeRowContext;
   onOpen: (task: HomeWorkItem) => void;
 }) {
-  if (lanes.recentlyFinished.length === 0) return null;
+  const [showAll, setShowAll] = useState(false);
+  const { recentlyFinished } = lanes;
+  if (recentlyFinished.length === 0) return null;
+  const visible = showAll
+    ? recentlyFinished
+    : recentlyFinished.slice(0, LANE_PREVIEW_ROWS);
   return (
     <section
       className="home-view__settled-tail"
@@ -755,13 +817,10 @@ function HomeRecentlyFinishedLane({
         className="home-view__group-label"
         tabIndex={-1}
       >
-        <WorkGroupLabel
-          label="Just finished"
-          count={lanes.recentlyFinished.length}
-        />
+        <WorkGroupLabel label="Just finished" count={recentlyFinished.length} />
       </h3>
       <ul className="home-view__task-list">
-        {lanes.recentlyFinished.map((task) =>
+        {visible.map((task) =>
           renderHomeWorkRow({
             task,
             isWoken: false,
@@ -771,6 +830,15 @@ function HomeRecentlyFinishedLane({
           }),
         )}
       </ul>
+      {visible.length < recentlyFinished.length && (
+        <button
+          type="button"
+          className="home-view__show-more"
+          onClick={() => setShowAll(true)}
+        >
+          Show {recentlyFinished.length - visible.length} more
+        </button>
+      )}
     </section>
   );
 }
