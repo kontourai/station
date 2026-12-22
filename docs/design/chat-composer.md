@@ -1707,7 +1707,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    region with a shell open, adopting a running one, even where the pane would
    otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
    chat shows; Delegate…); and **This conversation** (Continue with another agent…,
-   then Reset agent context… last, in the error tone). Open terminal is offered on a
+   then Reset agent context… last, in the error tone; with the **Chat workspace**
+   preview on, the composer leaves both to the chat menu's **Switch agent…** and
+   **Start fresh context…**). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
    Terminal pane binds to the dock's Project). In a Project chat, the header also
@@ -1717,8 +1719,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
    **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing
    the separate mobile `⋯` draft button. The sheet keeps **Delegate…**, the command
-   launcher, **Continue with…** and **Reset agent context…**, which have no other phone
-   entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in
+   launcher, **Continue with…** and **Reset agent context…** (with Chat workspace
+   off), which have no other phone entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in
    Coding**, which the chat's own menu offers (the desktop header also keeps a
    button for it). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
