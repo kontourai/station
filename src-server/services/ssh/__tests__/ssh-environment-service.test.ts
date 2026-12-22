@@ -86,6 +86,7 @@ describe('SshEnvironmentService', () => {
       phase: 'connected',
       localUrl: 'http://127.0.0.1:45123',
       instanceId: 'home-media-dogfood',
+      machine: { platform: WORKER.platform, arch: WORKER.arch },
     });
     expect(connected.profile).toMatchObject({
       environmentId: WORKER.environmentId,

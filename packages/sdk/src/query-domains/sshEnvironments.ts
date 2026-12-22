@@ -3,6 +3,7 @@ import {
   type OrchestrationSessionEventWindow,
   withNormalizedAnswerability,
 } from '@kontourai/station-contracts/orchestration';
+import type { StationMachineFacts } from '@kontourai/station-contracts/system-status';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { apiErrorMessage } from '../api-core';
@@ -79,6 +80,8 @@ export type SshEnvironmentState =
        * never started and will never stop; 'managed' for one this connect
        * started or reused. Omitted for `attach` profiles. */
       serverKind?: 'managed' | 'external';
+      /** OS and architecture seen on this connect. Older hosts omit it. */
+      machine?: StationMachineFacts;
     }
   | {
       phase: 'error';

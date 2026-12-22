@@ -146,7 +146,18 @@ function orchestrationSection(
     'Report unavailable targets and alternatives. Get approval to switch Agent or model. Never delegate via shell.',
     'Brief one outcome. Pass `appearanceProposal: true` for local appearance handoffs.',
     'Fresh `clientTurnId` except for identical retries. New task per re-review.',
+    'Split only independent work. Name the proof each child must return.',
   );
+  if (has('list_delegation_environments')) {
+    lines.push(
+      'If work needs an OS or device, choose a Station that has it with `list_delegation_environments`. An unlisted fact is unknown.',
+    );
+  }
+  if (has('list_delegation_targets')) {
+    lines.push(
+      'For a review, prefer a ready model family other than the author’s unless the user named one.',
+    );
+  }
   const follow: string[] = [];
   if (has('continue_task')) follow.push('`continue_task` for follow-ups.');
   if (has('get_task')) {

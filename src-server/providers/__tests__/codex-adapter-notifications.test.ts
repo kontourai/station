@@ -283,7 +283,10 @@ describe('codex-adapter-notifications', () => {
       'I opened the PR.\n\nThe focused tests pass. Waiting on CI.';
     expect(
       events.find((event) => event.method === 'turn.completed'),
-    ).toMatchObject({ outputText: expected });
+    ).toMatchObject({
+      outputText: expected,
+      finalMessageStart: expected.indexOf('The focused tests pass.'),
+    });
     // The replay fold reconciles `outputText` against the streamed text
     // verbatim; the two agreeing is what keeps a reload from duplicating it.
     const text = projectRuntimeEventsToMessages(events)

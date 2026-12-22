@@ -1108,6 +1108,7 @@ import { resolveWorkspaceIdentity } from '../../services/orchestration/workspace
 import { pairedStationImportCaller } from '../../services/peers/peer-conversation-handoff.js';
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
+import { PeerMachineFactsService } from '../../services/peers/peer-machine-facts-service.js';
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
 import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
@@ -9169,7 +9170,7 @@ export function configureRuntimeRoutes(
         ),
       // Opt-in resolution: a delegation result reports the exact reply,
       // even one EventStore stored out of line (event-content-spill).
-      turnEvents: (threadId, turnId, methods, limit, invocationId) =>
+      turnEvents: (threadId, turnId, methods, limit, invocationId, window) =>
         eventStore
           .resolveEventContent(
             eventStore.listTurnEventsByMethods(
@@ -9178,6 +9179,8 @@ export function configureRuntimeRoutes(
               methods,
               limit,
               invocationId,
+              undefined,
+              window,
             ),
           )
           .map((stored) => ({
@@ -14374,6 +14377,10 @@ export function configureRuntimeRoutes(
             hostname(),
           )
         : undefined,
+      new PeerMachineFactsService({
+        peers: peerCredentialStore,
+        readiness: peerReadiness,
+      }),
     ),
   );
   context.app.route(
