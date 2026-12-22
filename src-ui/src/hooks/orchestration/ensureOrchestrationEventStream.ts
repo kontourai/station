@@ -1,6 +1,7 @@
 import type { OrchestrationEngineStartWaitFrame } from '@kontourai/station-contracts/orchestration';
 import {
   ATTACHED_SESSION_CONTINUATION_REFRESH,
+  CONVERSATION_RENAMED_REFRESH,
   normalizePromptSuggestion,
   ORCHESTRATION_STREAM_ACTIVITY_EVENT,
   ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
@@ -1245,6 +1246,14 @@ function connectOrchestrationEventStream(
               threadId?: unknown;
               reason?: unknown;
             } | null;
+            if (projection?.reason === CONVERSATION_RENAMED_REFRESH) {
+              const client = currentStreamQueryClient(
+                apiBase,
+                station?.requestScope.authorityKey,
+              );
+              for (const key of ['conversation-inventory', 'conversations'])
+                void client?.invalidateQueries({ queryKey: [key] });
+            }
             if (
               projection?.reason === ATTACHED_SESSION_CONTINUATION_REFRESH &&
               typeof projection.threadId === 'string'

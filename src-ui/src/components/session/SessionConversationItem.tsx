@@ -33,6 +33,8 @@ interface Conversation {
   title?: string;
   updatedAt: string;
   mutable?: boolean;
+  /** Absent (an older Station) means it cannot be renamed. */
+  canRename?: boolean;
   metadata?: {
     titleSource?: string;
     stats?: {
@@ -445,20 +447,22 @@ export function SessionConversationItem({
               ? `${currentDeviceNoun().sentenceStart} refused clipboard access. The thread ID was not copied.`
               : ''}
         </span>
+        {conv.canRename && (
+          <button
+            type="button"
+            className="session-item__action-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onStartRename();
+            }}
+            title="Rename"
+            aria-label="Rename conversation"
+          >
+            <EditGlyph />
+          </button>
+        )}
         {conv.mutable !== false && (
           <>
-            <button
-              type="button"
-              className="session-item__action-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onStartRename();
-              }}
-              title="Rename"
-              aria-label="Rename conversation"
-            >
-              <EditGlyph />
-            </button>
             {onRegenerateTitle && (
               <button
                 type="button"

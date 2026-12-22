@@ -351,8 +351,9 @@ export async function acknowledgeConversation(
 export async function renameConversation(
   agentSlug: string,
   conversationId: string,
+  /** An empty name clears the one a person gave an engine's chat. */
   title: string,
-): Promise<unknown> {
+): Promise<{ title?: string }> {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(
     `${apiBase}/agents/${encodeURIComponent(agentSlug)}/conversations/${encodeURIComponent(conversationId)}`,
@@ -370,7 +371,7 @@ export async function renameConversation(
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to rename conversation'));
   }
-  return result.data;
+  return (result.data ?? {}) as { title?: string };
 }
 
 export async function regenerateConversationTitle(
@@ -600,7 +601,7 @@ export function useAcknowledgeConversationMutation(
 
 export function useRenameConversationMutation(
   options?: MutationOptions<
-    unknown,
+    { title?: string },
     { agentSlug: string; conversationId: string; title: string }
   >,
 ) {

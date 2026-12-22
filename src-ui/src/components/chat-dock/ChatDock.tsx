@@ -3506,7 +3506,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // other stable callbacks above) — declared here since it depends on
   // `updateChat`, which isn't available until this destructure.
   const handleTitleUpdate = useCallback(
-    (sessionId: string, title: string) => updateChat(sessionId, { title }),
+    (sessionId: string, title: string, titleByPerson: boolean) =>
+      updateChat(sessionId, {
+        title,
+        titleByPerson: titleByPerson || undefined,
+      }),
     [updateChat],
   );
 
@@ -5586,7 +5590,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }
   if (
     hostConversation &&
-    conversationCanMutate &&
+    // An engine's chat answers for itself; a file-store chat has no Session.
+    (activeOrchestrationSession
+      ? activeOrchestrationSession.canRename
+      : conversationCanMutate && !activeSession?.orchestrationSessionStarted) &&
     activeSession?.conversationId &&
     !showNewChatModal &&
     !showOpeningIdentity &&
@@ -8272,9 +8279,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     conversationId: activeSession.conversationId,
                     agentSlug: activeSession.agentSlug,
                     title: activeSession.title,
+                    named: activeOrchestrationSession?.titleSource === 'user',
                     returnFocusTarget: renameTrigger,
-                    onRename: (title) =>
-                      handleTitleUpdate(activeSession.id, title),
+                    onRename: (title, byPerson) =>
+                      handleTitleUpdate(activeSession.id, title, byPerson),
                     onClose: () => setRenameTrigger(null),
                   }}
                   pending={null}

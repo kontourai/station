@@ -64,6 +64,27 @@ function renderItem(
 }
 
 describe('SessionConversationItem', () => {
+  it.each([
+    ['an engine chat this person can rename', false, true, true, false],
+    ['an engine chat they cannot rename', false, false, false, false],
+    [
+      'a chat from an older Station, which says nothing',
+      true,
+      undefined,
+      false,
+      true,
+    ],
+  ] as const)(
+    'offers Rename and Delete each by its own rule: %s',
+    (_name, mutable, canRename, rename, remove) => {
+      renderItem(mutable, { canRename });
+      expect(
+        screen.queryByRole('button', { name: 'Rename conversation' }) !== null,
+      ).toBe(rename);
+      expect(screen.queryByTitle('Delete') !== null).toBe(remove);
+    },
+  );
+
   it('does not rename on IME Enter, then renames on plain Enter', () => {
     const onRename = vi.fn();
     render(
@@ -172,7 +193,7 @@ describe('SessionConversationItem', () => {
   });
 
   it('keeps actions for memory-backed history', () => {
-    renderItem();
+    renderItem(undefined, { canRename: true });
 
     expect(screen.getByTitle('Rename')).toBeTruthy();
     expect(screen.getByTitle('Delete')).toBeTruthy();

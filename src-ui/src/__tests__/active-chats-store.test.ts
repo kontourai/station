@@ -37,6 +37,34 @@ class MemoryStorage {
 }
 
 describe('ActiveChatsStore', () => {
+  test('a name a person gave titles every open chat on it, survives a reload, and is undone when cleared', () => {
+    const storage = new MemoryStorage();
+    const store = new ActiveChatsStore({ storage });
+    store.initChat('mine', { agentSlug: 'dev', title: 'Automatic title' });
+    store.assignConversationId('mine', 'conv-1');
+    store.initChat('other', { agentSlug: 'dev', title: 'Another chat' });
+    store.assignConversationId('other', 'conv-2');
+    const titles = (from: ActiveChatsStore) =>
+      ['mine', 'other'].map((id) => from.getSnapshot()[id]?.title);
+    const session = { conversationId: 'conv-1', displayTitle: 'Friday notes' };
+
+    // An automatic title from the server never replaces what a chat shows.
+    store.applyConversationName(session);
+    expect(titles(store)).toEqual(['Automatic title', 'Another chat']);
+
+    store.applyConversationName({ ...session, titleSource: 'user' });
+    expect(titles(store)).toEqual(['Friday notes', 'Another chat']);
+    store.flushPendingSave();
+    const reloaded = new ActiveChatsStore({ storage });
+    expect(titles(reloaded)).toEqual(['Friday notes', 'Another chat']);
+
+    reloaded.applyConversationName({
+      ...session,
+      displayTitle: 'Weekly release notes',
+    });
+    expect(titles(reloaded)).toEqual(['Weekly release notes', 'Another chat']);
+  });
+
   beforeEach(async () => {
     vi.useFakeTimers();
     vi.stubGlobal('localStorage', {

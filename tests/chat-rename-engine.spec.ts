@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { expect } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 import {
   deleteAgent,
   ensureChatDockOpen,
@@ -63,38 +63,67 @@ test('a person renames a chat an engine runs, and the name stays', async ({
       dock.getByText('The notes are ready.', { exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    const list = await (
-      await authenticatedRequest.get('/api/conversations?limit=20')
-    ).json();
-    console.log('R04 list', JSON.stringify(list).slice(0, 1800));
-    page.on('response', async (response) => {
-      if (response.request().method() === 'PATCH')
-        console.log(
-          'R04 patch',
-          response.status(),
-          new URL(response.url()).pathname,
-          (await response.text()).slice(0, 300),
-        );
+    const chat = async () => {
+      const list = await (
+        await authenticatedRequest.get('/api/conversations?limit=20')
+      ).json();
+      return list.data.items.find(
+        (item: { agentSlug: string }) => item.agentSlug === slug,
+      );
+    };
+    const automatic = 'Draft the release notes for Friday';
+    const title = (region: Locator) =>
+      region.locator('.chat-workspace-header__title');
+    expect(await chat()).toMatchObject({
+      title: automatic,
+      titleSource: 'prompt',
+      canRename: true,
+      mutable: false,
     });
-    await dock.getByRole('button', { name: 'More', exact: true }).click();
-    console.log(
-      'R04 menu',
-      JSON.stringify(await page.getByRole('menuitem').allTextContents()),
-    );
-    await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Rename chat' });
-    await dialog
-      .getByRole('textbox', { name: 'Chat name' })
-      .fill('Friday notes');
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.waitForLoadState('networkidle');
-    console.log(
-      'R04 dialog',
-      await dialog.count(),
-      await dialog.allTextContents(),
-    );
-    await page.screenshot({ path: testInfo.outputPath('rename-today.png') });
-    await expect(dialog).toHaveCount(0);
+
+    // The same person's second window, with its own copy of the chat.
+    const other = await page.context().newPage();
+    await enableChatWorkspacePreview(other);
+    await other.goto(page.url());
+    const otherDock = other.getByRole('region', { name: 'Dock', exact: true });
+    await expect(title(otherDock)).toHaveText(automatic);
+
+    const rename = async (name: string) => {
+      await dock.getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Rename', exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: 'Rename chat' });
+      await dialog.getByRole('textbox', { name: 'Chat name' }).fill(name);
+      await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+    await rename('Friday notes');
+    await expect(title(dock)).toHaveText('Friday notes');
+    await expect(title(otherDock)).toHaveText('Friday notes');
+    expect(await chat()).toMatchObject({
+      title: 'Friday notes',
+      titleSource: 'user',
+    });
+    await page.screenshot({ path: testInfo.outputPath('renamed.png') });
+
+    // A later turn and a reload both keep it.
+    const composer = dock.getByRole('textbox', { name: 'Message' });
+    await composer.fill('Add the known issues as well');
+    await composer.press('Enter');
+    await expect(
+      dock.getByText('The notes are ready.', { exact: true }),
+    ).toHaveCount(2, { timeout: 30_000 });
+    expect((await chat()).title).toBe('Friday notes');
+    await page.reload();
+    await expect(title(dock)).toHaveText('Friday notes');
+
+    // Emptying the name brings the automatic title back, everywhere.
+    await rename('');
+    await expect(title(dock)).toHaveText(automatic);
+    await expect(title(otherDock)).toHaveText(automatic);
+    expect(await chat()).toMatchObject({
+      title: automatic,
+      titleSource: 'prompt',
+    });
   } finally {
     await deleteAgent(authenticatedRequest, slug);
     await waitForAgentRemoved(authenticatedRequest, slug);

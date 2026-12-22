@@ -1011,6 +1011,10 @@ rest under **Agent**, **Continue elsewhere** and **View**. On a phone each
 group opens from its own row. **Continue elsewhere** offers **New chat from
 here** once the chat has an answer, and Project chats can offer **Turn into
 Task** there.
+**Rename** gives the chat a name of your own, up to 80 characters. It stays
+through later turns and shows on your other devices. Clear the name and save to
+go back to the automatic title. **Rename** is missing when the chat runs in
+another app or on another Station. You can also rename a chat in Chat history.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.

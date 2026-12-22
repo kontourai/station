@@ -15,6 +15,9 @@ interface Conversation {
   title?: string;
   updatedAt: string;
   mutable?: boolean;
+  canRename?: boolean;
+  source?: 'runtime' | 'store';
+  titleSource?: string;
   metadata?: {
     titleSource?: string;
     stats?: {
@@ -39,7 +42,11 @@ interface Agent {
 interface UseSessionManagementMenuOptions {
   sessions: Session[];
   agents: Agent[];
-  onTitleUpdate: (sessionId: string, newTitle: string) => void;
+  onTitleUpdate: (
+    sessionId: string,
+    newTitle: string,
+    byPerson: boolean,
+  ) => void;
   onDelete: (sessionId: string) => void;
 }
 
@@ -78,24 +85,29 @@ export function useSessionManagementMenu({
 
   const handleRename = useCallback(
     async (conv: Conversation) => {
-      if (conv.mutable === false) return;
-      if (!newTitle.trim() || newTitle === conv.title) {
+      if (!conv.canRename) return;
+      const name = newTitle.trim();
+      // Emptying the name a person gave an engine's chat clears it, so the
+      // automatic title is back; any other empty name changes nothing.
+      const clears =
+        !name && conv.source === 'runtime' && conv.titleSource === 'user';
+      if ((!name && !clears) || name === conv.title) {
         setRenamingId(null);
         return;
       }
 
       try {
         setActionError(null);
-        await renameConversationMutation.mutateAsync({
+        const renamed = await renameConversationMutation.mutateAsync({
           agentSlug: conv.agentSlug,
           conversationId: conv.id,
-          title: newTitle.trim(),
+          title: name,
         });
         const activeSession = sessions.find(
           (s) => s.conversationId === conv.id,
         );
         if (activeSession) {
-          onTitleUpdate(activeSession.id, newTitle.trim());
+          onTitleUpdate(activeSession.id, renamed.title ?? name, !clears);
         }
         setRenamingId(null);
       } catch (error) {
@@ -117,7 +129,7 @@ export function useSessionManagementMenu({
   const handleRegenerateTitle = useCallback(
     async (conv: Conversation) => {
       if (conv.mutable === false) return;
-      if (conv.metadata?.titleSource === 'user') {
+      if ((conv.titleSource ?? conv.metadata?.titleSource) === 'user') {
         setRegenerateConfirm({ conv });
         return;
       }

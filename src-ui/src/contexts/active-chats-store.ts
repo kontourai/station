@@ -562,6 +562,34 @@ export class ActiveChatsStore {
   }
 
   /**
+   * The name a person gave a conversation, from any device, titles every open
+   * chat on it; once cleared, those chats take the automatic title back. Any
+   * other title an open chat holds is left alone.
+   */
+  applyConversationName(session: {
+    conversationId?: string;
+    displayTitle?: string;
+    titleSource?: 'user';
+  }) {
+    const title = session.displayTitle;
+    if (!session.conversationId || !title) return;
+    const titleByPerson = session.titleSource === 'user' || undefined;
+    let changed = false;
+    for (const [key, chat] of Object.entries(this.chats)) {
+      if (
+        chat.conversationId !== session.conversationId ||
+        !chatBelongsToStation(chat, undefined) ||
+        !(titleByPerson || chat.titleByPerson) ||
+        (chat.title === title && chat.titleByPerson === titleByPerson)
+      )
+        continue;
+      this.chats[key] = { ...chat, title, titleByPerson };
+      changed = true;
+    }
+    if (changed) this.notify(true);
+  }
+
+  /**
    * #2309: forget every server record. Records are per Station: after the
    * tab's authority changes, another Station's sequences are not comparable,
    * and keep-newest would otherwise reject its lower ones for the tab's life.

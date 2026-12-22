@@ -43,10 +43,9 @@ export function useConversationActivityFeed(input: {
         .flatMap(([, data]) => data ?? []),
     );
     for (const session of sessions) {
-      if (current.has(session))
-        activeChatsStore.applyConversationActivity(
-          session.conversationActivity,
-        );
+      if (!current.has(session)) continue;
+      activeChatsStore.applyConversationActivity(session.conversationActivity);
+      activeChatsStore.applyConversationName(session);
     }
   }, [client, sessions, sessionsFetchedAfterMount]);
   useEffect(() => {
