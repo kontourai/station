@@ -231,6 +231,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   useNotificationsQuery: () => ({ data: [], isLoading: false }),
   // The phone overflow's Live work row reads the session inventory.
   useOrchestrationSessionsQuery: () => ({ data: [], isError: false }),
+  // The Help menu picks an Agent for its suggested prompts from this.
+  useEngineConnectionsQuery: () => ({ data: [] }),
 }));
 
 // The sidebar footer's account control names the signed-in user's initials.
