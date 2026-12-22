@@ -14,6 +14,7 @@ import {
   USAGE_PERIOD_OPTIONS,
   type UsagePeriod,
 } from '../components/usage-stats/period';
+import { useUiMessages } from '../i18n/UiMessages';
 import { readDisplay, updateDisplay } from '../lib/account-display';
 
 const widgets = ['Summary', 'Daily records', 'Comparison'] as const;
@@ -100,6 +101,7 @@ export function LayoutEditor({
   change: (value: Layout) => void;
   storageKey: string;
 }) {
+  const text = useUiMessages();
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [views, setViews] = useState(() => parseViews(readDisplay(storageKey)));
@@ -177,7 +179,9 @@ export function LayoutEditor({
             }
           >
             {metrics.map((m) => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>
+                {text(m)}
+              </option>
             ))}
           </Select>
         </label>
@@ -201,14 +205,18 @@ export function LayoutEditor({
                   })
                 }
               />{' '}
-              {w}
+              {text(w)}
             </label>
             {[-1, 1].map((delta) => (
               <Button
                 key={delta}
                 size="sm"
                 variant="ghost"
-                aria-label={`Move ${w} ${delta < 0 ? 'up' : 'down'}`}
+                aria-label={
+                  delta < 0
+                    ? text`Move ${text(w)} up`
+                    : text`Move ${text(w)} down`
+                }
                 disabled={!order[i + delta]}
                 onClick={() => {
                   const reordered = [...order];
