@@ -739,7 +739,7 @@
     {
       "id": "check-scripts",
       "label": "Check scripts",
-      "help": "An automation can run a script on this Station’s computer first, and start its agent only when there is work.",
+      "help": "Scripts run commands with the access of the account Station runs under.",
       "scope": "station",
       "section": "agent-runs",
       "route": "/settings?view=agent-runs&highlight=check-scripts",

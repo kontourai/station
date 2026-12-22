@@ -715,11 +715,11 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'Check scripts',
-    help: 'An automation can run a script on this Station’s computer first, and start its agent only when there is work.',
+    help: 'Scripts run commands with the access of the account Station runs under.',
     // Read before every use (check-script-composition.ts), so a change
     // applies to runs already waiting.
     description:
-      'Scripts run commands with the access of the account Station runs under. Only this Station’s operator, or a device allowed to run commands, can add one. While this is off, automations that have one don’t run.',
+      'An automation can run a script of commands on Station’s computer first, and start its agent only when there is work. Only the operator, or a device allowed to run commands, can add one. While this is off, automations with a script don’t run.',
     defaultValue: false,
   }),
   defineSetting({
