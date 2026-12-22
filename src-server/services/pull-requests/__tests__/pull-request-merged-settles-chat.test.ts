@@ -25,7 +25,7 @@ import {
 import { JsonFileStore } from '../../infra/json-store.js';
 import {
   createSettleWhenMerged,
-  settleWhenMergedPreviewsOn,
+  openSettledInboxOn,
 } from '../../orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../orchestration/conversation-work-state-store.js';
 import { GrantsFileStore } from '../../plugins/grants-file-store.js';
@@ -85,17 +85,20 @@ type ForgeState = 'OPEN' | 'MERGED' | 'CLOSED';
 
 async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   const directory = temp('merged-settles-chat-');
-  // The registry the runtime uses, with the preview bound as there.
+  // The registry the runtime uses, with Open and Settled inbox bound as
+  // there. Settle when merged rides on the agent feedback setting.
   const registry = new FeaturePreviewRegistry(
     directory,
     createLogger({ name: 'merged-settles-chat', level: 'error' }),
   );
   registry.bind({
-    id: 'settle-when-done',
-    label: 'Settle when merged',
-    description: 'Settles a chat when its pull requests are seen to merge.',
+    id: 'conversation-resolution',
+    label: 'Open and Settled inbox',
+    description: 'Keep conversations open until you settle them.',
   });
-  await registry.setEnabled('settle-when-done', true);
+  await registry.setEnabled('conversation-resolution', true);
+  /** The `pullRequestAgentFeedback` setting. */
+  const setting = { agentFeedback: true };
   const feedback = new PullRequestFeedbackStore(
     join(directory, 'pull-request-feedback.sqlite'),
   );
@@ -148,7 +151,7 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
   ordered.set(previewFile, order);
   const settle = createSettleWhenMerged({
     // As the runtime wires it on a self-hosted Station.
-    enabled: () => settleWhenMergedPreviewsOn(registry),
+    enabled: () => openSettledInboxOn(registry) && setting.agentFeedback,
     person: OPERATOR,
     store: work,
     conversationOf: (id) => id,
@@ -272,9 +275,9 @@ async function setup(options: { hook?: 'wired' | 'absent' } = {}) {
       });
       return release;
     },
-    /** Switches the settle preview, as Settings does. */
-    settlePreview: async (enabled: boolean) => {
-      await registry.setEnabled('settle-when-done', enabled);
+    /** Switches the agent feedback setting, as Settings does. */
+    agentFeedbackSetting: async (enabled: boolean) => {
+      setting.agentFeedback = enabled;
     },
     /** Real reads of this home's preview file since `forgetPreviewReads`. */
     previewFileReads: () =>
@@ -395,11 +398,11 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
 
   // Review 5, finding 7, as decided: the preview's value at the evaluation
   // decides. A merge is acted on only in the poll that first stores it.
-  test('a merge stored in a poll that ends with the preview off is never acted on later: not when the preview is turned on, not on a re-read, not when another chat settles, not after its record was dropped and made again', async () => {
+  test('a merge stored in a poll that ends with agent feedback off is never acted on later: not when agent feedback is turned on, not on a re-read, not when another chat settles, not after its record was dropped and made again', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
     await h.linkAndRead('other', 'b');
-    await h.settlePreview(false);
+    await h.agentFeedbackSetting(false);
     h.forgetPreviewReads();
     h.world.forge.set('a', 'MERGED');
     await h.tick();
@@ -409,7 +412,7 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     expect(h.previewFileReads()).toBe(1);
     expect(h.file()).toBeUndefined();
 
-    await h.settlePreview(true);
+    await h.agentFeedbackSetting(true);
     h.forgetPreviewReads();
     // Poll N+1 and a later re-read of the same pull request: no transition
     // is appended, so nothing is passed on and no preview file is read.
@@ -446,17 +449,17 @@ describe('a chat settles when the last of its pull requests is seen to merge', (
     expect(h.evaluate).toHaveBeenCalledTimes(2);
   });
 
-  test('a merge stored with the preview off, the preview turned on before that poll’s evaluation: the chat is settled, with exactly one read of the preview file', async () => {
+  test('a merge stored with agent feedback off, agent feedback turned on before that poll’s evaluation: the chat is settled, with exactly one read of the preview file', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
-    await h.settlePreview(false);
+    await h.agentFeedbackSetting(false);
     h.world.forge.set('a', 'MERGED');
     // Delivery is held; meanwhile the preview is switched on in Settings.
     h.duringNextDelivery(async () => {
       expect(h.feedback.observation(key('a'))?.observation.state).toBe(
         'MERGED',
       );
-      await h.settlePreview(true);
+      await h.agentFeedbackSetting(true);
       h.forgetPreviewReads();
     });
     await h.tick();
@@ -694,7 +697,7 @@ describe('with a preview off the poller is the one without this feature', () => 
       return summary;
     };
     const off = await setup();
-    await off.settlePreview(false);
+    await off.agentFeedbackSetting(false);
     const without = await setup({ hook: 'absent' });
     expect(await script(off)).toEqual(await script(without));
     // Request for request, and delivery for delivery.
@@ -722,12 +725,12 @@ describe('with a preview off the poller is the one without this feature', () => 
     expect(on.reads).toEqual(without.reads);
   });
 
-  test('a merge stored with the preview on, the preview turned off before that poll’s evaluation: nothing is settled and nothing is kept', async () => {
+  test('a merge stored with agent feedback on, agent feedback turned off before that poll’s evaluation: nothing is settled and nothing is kept', async () => {
     const h = await setup();
     await h.linkAndRead('chat', 'a');
     h.world.forge.set('a', 'MERGED');
     h.duringNextDelivery(async () => {
-      await h.settlePreview(false);
+      await h.agentFeedbackSetting(false);
       h.forgetPreviewReads();
     });
     await h.tick();
@@ -736,7 +739,7 @@ describe('with a preview off the poller is the one without this feature', () => 
     expect(h.file()).toBeUndefined();
     // Turned on again, that merge is not seen a second time: a re-read
     // appends no transition, and nothing was kept from the dropped list.
-    await h.settlePreview(true);
+    await h.agentFeedbackSetting(true);
     await h.tick();
     await h.tick();
     expect(h.evaluate).toHaveBeenCalledTimes(1);

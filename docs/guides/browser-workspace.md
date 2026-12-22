@@ -187,7 +187,7 @@ view without zooming the page. See
 
 ## Capture a Screen for Task review
 
-With the **Task review** preview on, open **Task → Review**, choose
+Open **Task → Review**, choose
 **Capture** beside **Screens**, and pick a Browser session. Commit your
 changes first: Station only captures when the Task workspace is clean.
 

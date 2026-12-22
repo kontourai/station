@@ -1911,6 +1911,11 @@ export interface OrchestrationConversationEventWindow
   contextBoundaries: import('./conversation-context-boundary.js').ConversationContextBoundaryTranscriptMarker[];
 }
 
+/**
+ * The graduated Stage chat Agent changes preview. Current hosts list it as
+ * on; a client reads the chat's own Station entry, since an older Station
+ * may still refuse a staged handoff while its preview is off.
+ */
 export const STAGED_CONVERSATION_HANDOFF_PREVIEW = Object.freeze({
   id: 'staged-agent-changes',
   label: 'Stage chat Agent changes',

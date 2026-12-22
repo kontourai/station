@@ -120,7 +120,6 @@ test('daily summary and new blockers are opt-in and deduplicated across restarts
     new WorkFollowUp({
       home,
       inputs: load,
-      enabled: () => true,
       owner: () => true,
       hasTurn: () => true,
     });
@@ -205,7 +204,6 @@ test('a resolved blocker can alert again after dismissal and restart', async () 
     new WorkFollowUp({
       home,
       inputs: () => input,
-      enabled: () => true,
       owner: () => true,
       hasTurn: () => true,
     });

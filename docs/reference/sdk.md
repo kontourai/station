@@ -83,15 +83,15 @@ ids, names, host references, and whether each home chat has started. The home
 chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
-its timestamp. A warm inventory stays visible during a refresh. The
-**Orbit** preview pauses the inventory while off and enables it
-when switched on. A server preview refusal or `unauthorized` also pauses
-inventory polling. For an explicit scoped read, use
+its timestamp. A warm inventory stays visible during a refresh. A Station
+whose catalog lists **Orbit** as off (an older one with its preview off)
+pauses the inventory, and so does a server preview refusal or
+`unauthorized`. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
 general read-only hooks in a granted Chat layout. Installing it is the opt-in.
-The Orbit route uses its own **Orbit** preview and Station access checks.
+The Orbit route uses Station access checks.
 
 ## Terminal sessions
 
@@ -632,10 +632,11 @@ Set `includeGithubAuthentication: true` on either integration reader to request
 `?include=github-authentication`; the query key separates this opt-in from the
 legacy status read. The GitHub connection may carry bounded `authentication`
 with `state`, Unix-millisecond `observedAt`, optional `account` and `scopes`.
-Missing metadata on an older host stays missing. A preview-disabled 404 preserves
-its typed `StationHttpError.code`, `previewId`, `settingsPath` and enablement
-message; it is not converted to a host-update instruction. Metadata needs the
-owning Station’s operator and enabled Repository sign-in details preview. These
+Missing metadata on an older host stays missing. A preview-disabled 404 from a
+Station released before the preview graduated preserves its typed
+`StationHttpError.code`, `previewId`, `settingsPath` and enablement message; it
+is not converted to a host-update instruction. Metadata needs the owning
+Station’s operator. These
 facts describe the machine CLI, not Project credentials or repository permissions.
 
 
@@ -2577,8 +2578,8 @@ personal Tasks and authorized indexed messages. Hosted Task reads are restricted
 until a tenant-owned Task store is composed.
 
 Include `session` in `filters.kinds` to search for chats by linked pull request.
-The `station.linked-pull-requests` source requires **Pull request agent feedback**
-on a personal Station. It checks up to 500 recent history rows and returns up
+The `station.linked-pull-requests` source requires the **Pull request agent
+feedback** setting on a personal Station. It checks up to 500 recent history rows and returns up
 to eight chats. A partial source means the search or result window was limited.
 For these results the `station-resource` intent's `resourceId` is the conversation
 ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
@@ -2874,8 +2875,8 @@ in the start composers, a chat that has not started, and Project settings.
 Fetches `GET /api/projects/:slug/checkout-freshness` through
 `getProjectCheckoutFreshness`: how far the Project's checkout is behind its
 upstream ([Project checkout freshness](api.md#project-checkout-freshness)), or
-`null` when the route answers 404 or 501 (the Stale checkout warning preview is
-off, an older Station, a shared member, or no such Project); other failures
+`null` when the route answers 404 or 501 (an older Station, including one whose
+Stale checkout warning preview is off, a shared member, or no such Project); other failures
 throw. Scoped like `useProjectChatDefaultsQuery`, under
 `[PROJECT_CHECKOUT_FRESHNESS_QUERY_KEY_PREFIX, apiBase, identity, slug]`
 (`'project-checkout-freshness'`), outside the persisted `'projects'` prefix.
@@ -5982,7 +5983,7 @@ content, while retaining the observed HTTP status (usually 200).
   Conversation IDs are a presentation projection, not a lead assignment or
   permission grant. Servers predating that projection may omit it.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
-  report incomplete counts. With **Task Inbox actions** on, positive counts
+  report incomplete counts. Positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
   those wait IDs. Ordinary questions remain separate. Older hosts may omit
   both fields. Refetch before acting and use the answer route for authority.
@@ -7704,8 +7705,9 @@ defaults (the write sends only the two switches, so a stored third is kept);
 branch from the chat for good. A 409 naming
 another chat is read with `pullRequestFeedbackOwnerOf`. Gate the calls on
 `readPullRequestFeedbackCapability` (the `pullRequestFeedback` flag) and the
-`pull-request-agent-feedback` Feature Preview; the routes answer 404 while the
-preview is off. The [client](../../packages/sdk/src/client/pull-request-feedback.ts)
+`pull-request-agent-feedback` catalog entry, which reads as the
+`pullRequestAgentFeedback` setting (an older Station lists its preview
+choice); the routes answer 404 while it is off. The [client](../../packages/sdk/src/client/pull-request-feedback.ts)
 calls the [routes](../../src-server/routes/pull-requests/pull-request-feedback.ts).
 
 `getPullRequestFeedbackByPullRequest(apiBase, identity)` reads one pull
@@ -7714,7 +7716,7 @@ refuses an answer about another pull request. An owner the reader may not
 read is `{ readable: false }`, and a 409 about such a chat reads through
 `pullRequestFeedbackOwnerOf` as `{}` (no id, no title).
 
-With the `pull-request-head-review` preview on, `reviewPullRequestHeadAgain`
+While the `pull-request-head-review` entry reads as on, `reviewPullRequestHeadAgain`
 runs Station's review of the pull request's current head again and
 `sendPullRequestHeadReviewFindings` sends that review's required findings to
 the agent. `pullRequestHeadReviewRefusal(error)` reads either one's refusal
@@ -8706,9 +8708,9 @@ Pass a future time in epoch milliseconds within 30 days, or `null` to wake.
 Send the last `snoozeSnapshot` as `snapshot` and the chat's revision as
 `expectedRevision`, defaulting to zero for a missing entry. On 409, refresh and use the newer state.
 `ConversationWorkState.autoSettled` is, per chat, when the host settled it
-because its pull requests merged (the `settle-when-done` preview); that
-settlement stands while the value equals the chat's `settled` time. It is
-absent with the preview off.
+because its pull requests merged (Settle when merged, part of the
+`pullRequestAgentFeedback` setting); that settlement stands while the value
+equals the chat's `settled` time. It is absent with it off.
 
 `getConversationTurnDirectory` reads paginated, indexed turn metadata from the
 existing Session digest; it returns `null` when that host route is

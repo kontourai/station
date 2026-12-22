@@ -27,17 +27,18 @@ export function bindWorkFollowUp(
 ) {
   const events = context.orchestrationEventStore;
   if (!events) return;
-  const preview = context.featurePreviews.bind({
+  // Work map graduated on 2026-12-21. Clients from before then show it only
+  // while this entry reads as on; it is listed where Work map is composed.
+  context.featurePreviews.keepGraduated({
     id: 'work-follow-up',
     label: 'Work map',
     description:
-      'Trace issues, Tasks, chats and pull requests. Save follow-ups and choose a daily summary. Uses local records on a personal Station.',
+      'Now part of Station for the personal Station owner. This switch can no longer be changed.',
+    enabled: () => true,
   });
   const orchestration = context.orchestrationService;
   return new WorkFollowUp({
     home: context.configLoader.getProjectHomeDir(),
-    enabled: () =>
-      preview.select({ enabled: () => true, disabled: () => false }),
     owner: (r) =>
       options.current(r) &&
       isOperatorInPersonNotAgent(r) &&

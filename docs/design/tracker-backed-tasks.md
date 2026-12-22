@@ -38,8 +38,9 @@ polls and nothing wakes.
 
 ## Tracker follow-ups
 
-With the **Task tracker follow-ups** Feature Preview on (off by default; not
-offered in hosted mode), the built-in scheduler's minute tick reads the
+With the `taskTrackerFollowUps` setting (**Task tracker follow-ups**) on (off
+by default; not offered in hosted mode; it replaced a Feature Preview on
+2026-12-21), the built-in scheduler's minute tick reads the
 followed GitHub items of each eligible Task, at most once every five minutes
 per Task and ten Tasks per tick, oldest poll first. There is no timer, daemon
 or webhook of its own. The tick starts the follow-up poll on its own single
@@ -56,7 +57,7 @@ and backs off for 15 minutes (a restart tries again).
   into the ended status and never moved by an edit. A Task that ended before
   Station recorded end times has none; for it alone `updatedAt` stands in, so
   an edit after its end can extend following, never shorten it. Polling never
-  changes a Task's status. With the `task-resume` preview on, the Station
+  changes a Task's status. On a personal Station, the Station
   operator in person can resume a `done` Task after reading its follow-ups
   ([Resuming ended Tasks](ended-task-resume.md)).
 - **Followed items.** The primary work item and each github.com pull request
@@ -270,11 +271,10 @@ order:
 7. what was left out, each line naming the call that fetches it;
 
 followed by the rules and, for a Task with a tracker item, the tracker
-guidance. With the **Task answer handoff** preview enabled, a person can
-select **Include this answer in new Task sessions** when answering a question.
-The question and answer then compete for space alongside standing decisions.
-With the preview on, a Task conversation switching engines reads the current
-brief for its new session’s first turn. An explicit Task-context refresh uses
+guidance. A person can select **Include this answer in new Task sessions**
+when answering a question. The question and answer then compete for space
+alongside standing decisions. A Task conversation switching engines reads the
+current brief for its new session’s first turn. An explicit Task-context refresh uses
 its own retained snapshot. The optional Task room message attachment contains
 the Task document.
 Other answered questions, retired records and ordinary `on_topic` records

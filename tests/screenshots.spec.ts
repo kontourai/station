@@ -3729,8 +3729,6 @@ function taskCapabilityScreens(): Screen[] {
     [DESKTOP, MOBILE].map((viewport): Screen => {
       const slug = `gallery-task-tools-${theme}-${viewport.width}`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-      let previousEnabled = false;
-      let previewChanged = false;
       let reviewPreviousEnabled = false;
       let reviewChanged = false;
       let releasePreview!: () => void;
@@ -3751,11 +3749,6 @@ function taskCapabilityScreens(): Screen[] {
           );
           expect(previews.ok()).toBe(true);
           const catalog = await previews.json();
-          const preview = catalog.data.find(
-            (entry: { id: string }) => entry.id === 'task-capabilities',
-          );
-          expect(preview).toBeDefined();
-          previousEnabled = preview.enabled;
           const reviewPreview = catalog.data.find(
             (entry: { id: string }) => entry.id === 'task-review',
           );
@@ -3767,12 +3760,6 @@ function taskCapabilityScreens(): Screen[] {
           );
           expect(enabledReview.ok()).toBe(true);
           reviewChanged = true;
-          const enabled = await request.put(
-            `${resolveE2EApiBase()}/api/feature-previews/task-capabilities`,
-            { data: { enabled: true } },
-          );
-          expect(enabled.ok()).toBe(true);
-          previewChanged = true;
           const project = await request.post(
             `${resolveE2EApiBase()}/api/projects`,
             { data: { name: slug, slug } },
@@ -4114,13 +4101,6 @@ function taskCapabilityScreens(): Screen[] {
               const restored = await request.put(
                 `${resolveE2EApiBase()}/api/feature-previews/task-review`,
                 { data: { enabled: reviewPreviousEnabled } },
-              );
-              expect(restored.ok()).toBe(true);
-            }
-            if (previewChanged) {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/task-capabilities`,
-                { data: { enabled: previousEnabled } },
               );
               expect(restored.ok()).toBe(true);
             }

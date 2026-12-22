@@ -665,6 +665,7 @@ function ProjectSettingsEditor({
               componentProps={{ ...fields, coordinationOn }}
               pending={pending}
             />
+            {/* Listed only where the host offers shared Task agents. */}
             {flags.has('shared-task-agents') && (
               <LazyBoundary
                 load={loadSharedTaskAgent}

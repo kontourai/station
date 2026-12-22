@@ -45,11 +45,6 @@ const publicRefusals = [
     message: 'The Project changed. Reopen this Task before requesting review.',
   },
   {
-    code: 'feature_preview_disabled',
-    status: 404,
-    message: 'Enable Task review in Settings → Advanced → Feature previews.',
-  },
-  {
     code: 'forbidden',
     status: 403,
     message:
@@ -87,13 +82,6 @@ describe('Task code-review public refusals', () => {
           success: false,
           error: message,
           code,
-          ...(code === 'feature_preview_disabled'
-            ? {
-                previewId: 'task-review',
-                settingsPath:
-                  '/settings?view=feature-previews&highlight=feature-previews',
-              }
-            : {}),
         });
         expect(JSON.stringify(body)).not.toContain(privateDetail);
       }

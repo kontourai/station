@@ -19,7 +19,8 @@ export const MAX_START_MODELS = 4;
 export const PENDING_START_DRAFT_REASON =
   'Starting this chat. Wait before editing the draft.';
 
-export const ModelComparisonPreview = createContext(false);
+/** The dock's rows name a compared chat's model; other lists do not. */
+export const ShowModelComparison = createContext(false);
 
 export function startModelEfforts(model: SelectableModel): readonly string[] {
   return model.capabilities?.supportsEffort

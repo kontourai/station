@@ -49,8 +49,8 @@ In a Task conversation, choose **Ask an agent**, select an Agent and open
 **Task references** beside the message. The menu also holds **Discard draft**.
 
 - **Task context** lets you choose goals, checklist items and Task memory
-  entries. Add them to the current draft or, with **Chat workspace choice**
-  enabled, choose **New worktree draft** to request a new worktree. Station keeps
+  entries. Add them to the current draft or choose **New worktree draft** to
+  request a new worktree. Station keeps
   an existing draft intact. Review the Agent and workspace before starting.
 - **Link requirement** appears for items under **Done when** or **Checklist**
   in the brief. Select a requirement and choose **Add to draft** to include it

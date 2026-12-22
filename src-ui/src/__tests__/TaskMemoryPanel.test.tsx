@@ -37,7 +37,7 @@ import { TaskMemoryPanel } from '../views/task-workspace/TaskMemoryPanel';
 import { openTaskMemory } from './fixtures/task-memory';
 
 const previewFlags = vi.hoisted(() => ({
-  on: new Set(['task-answer-handoff', 'automation-steps']),
+  on: new Set(['automation-steps']),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => previewFlags.on,
@@ -651,7 +651,7 @@ describe('Task memory panel', () => {
   });
 
   test('with the steps preview off a waiting run’s question shows no choice buttons and no free-text answer (#5869)', async () => {
-    previewFlags.on = new Set(['task-answer-handoff']);
+    previewFlags.on = new Set();
     try {
       askAutomationQuestion();
       renderPanel(WAITING);
@@ -664,7 +664,7 @@ describe('Task memory panel', () => {
         expect(within(open).queryByRole('button', { name })).toBeNull();
       expect(within(open).queryByRole('textbox')).toBeNull();
     } finally {
-      previewFlags.on = new Set(['task-answer-handoff', 'automation-steps']);
+      previewFlags.on = new Set(['automation-steps']);
     }
   });
 

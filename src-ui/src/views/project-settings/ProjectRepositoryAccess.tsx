@@ -1,7 +1,4 @@
-import {
-  useFeaturePreviewsQuery,
-  useIntegrationStatusQuery,
-} from '@kontourai/station-sdk';
+import { useIntegrationStatusQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   StationHttpError,
@@ -21,7 +18,7 @@ export function ProjectRepositoryAccess({
   github: boolean;
 }) {
   const data = useRepositoryAuthentication(authority, github);
-  const { previews, status } = data;
+  const { status } = data;
   return (
     <section
       className="project-repositories__access"
@@ -32,9 +29,7 @@ export function ProjectRepositoryAccess({
         {github && (
           <Button
             variant="secondary"
-            disabled={
-              status.isFetching || previews.isPending || previews.isError
-            }
+            disabled={status.isFetching}
             onClick={() => void status.refetch()}
           >
             Check sign-in
@@ -66,34 +61,24 @@ function useRepositoryAuthentication(
   authority: ApiRequestScope,
   github: boolean,
 ) {
-  const previews = useFeaturePreviewsQuery(authority.apiBase, {
-    enabled: github,
-    keepPreviousData: false,
-  });
-  const preview = previews.data?.find(
-    (item) => item.id === 'repository-auth-details',
-  );
-  const metadataEnabled = !previews.isError && preview?.enabled === true;
   const status = useIntegrationStatusQuery(authority.apiBase, {
     requestScope: authority,
     keepPreviousData: false,
-    includeGithubAuthentication: metadataEnabled,
-    enabled: github && !previews.isPending && !previews.isError,
+    includeGithubAuthentication: true,
+    enabled: github,
   });
+  // A Station from before sign-in details graduated refuses them while its
+  // preview is off.
   const previewOff =
     status.error instanceof StationHttpError &&
     status.error.code === 'feature_preview_disabled';
-  const authentication =
-    metadataEnabled && !status.isError
-      ? status.data?.connections.find(
-          (connection) => connection.provider === 'github',
-        )?.authentication
-      : undefined;
+  const authentication = !status.isError
+    ? status.data?.connections.find(
+        (connection) => connection.provider === 'github',
+      )?.authentication
+    : undefined;
   const signIn = authentication?.state ?? 'unknown';
   return {
-    previews,
-    preview,
-    metadataEnabled,
     status,
     previewOff,
     authentication,
@@ -108,32 +93,20 @@ function AuthenticationFeedback({
   data: ReturnType<typeof useRepositoryAuthentication>;
   stationName: string;
 }) {
-  const { previews, preview, metadataEnabled, status, previewOff } = data;
+  const { status, previewOff } = data;
   return (
     <>
-      {(previews.isPending || status.isPending) && !previews.isError ? (
+      {status.isPending ? (
         <SkeletonBlock
           count={1}
           label={`Checking GitHub sign-in on ${stationName}`}
         />
       ) : null}
-      {(previewOff || (preview && !metadataEnabled)) && (
+      {previewOff && (
         <p className="project-sources__hint">
           Enable Repository sign-in details in Settings → Advanced → Feature
-          previews.
+          previews on {stationName}.
         </p>
-      )}
-      {previews.isError && (
-        <ErrorState
-          variant="compact"
-          title="Sign-in settings unavailable"
-          description={errorText(previews.error)}
-          action={
-            <Button onClick={() => void previews.refetch()}>
-              Retry sign-in settings
-            </Button>
-          }
-        />
       )}
       {status.isError && !previewOff ? (
         <ErrorState

@@ -5704,7 +5704,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // How far the Project's checkout is behind its upstream, from local git
     // refs: its branch, upstream name, commit counts and an update command
     // naming the working directory `GET /:slug` already returns. A read that
-    // never fetches or writes, behind the `stale-project-checkout` preview.
+    // never fetches or writes.
     { method: 'GET', path: '/api/projects/:slug/checkout-freshness' },
     // #6582: what the Project's factory.yaml declares, read on request from
     // its verified checkout root through the Flow Agents inspector: names,

@@ -983,7 +983,7 @@ retained across credential recovery for that session.
 
 ### Send a staged Agent change
 
-With **Stage chat Agent changes** enabled, submit the first message with
+Submit the first message with
 `POST /api/orchestration/conversations/:conversationId/staged-handoff`. Supply
 the ordinary handoff target and idempotency key, `target.expectedEngine`, and
 `stagedHandoff: { expectedCurrentSessionId, contextPolicy: "continue-from-history" }`.

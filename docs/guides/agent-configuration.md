@@ -22,7 +22,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
 | `execution.modelId` | Explicit model preference on that execution binding |
-| `execution.sharedTurns` | Exact models approved for the [Shared Task agents preview](#inspect-shared-task-models) |
+| `execution.sharedTurns` | Exact models approved for [Shared Task agents](#inspect-shared-task-models) |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
@@ -115,8 +115,7 @@ Changes to a selection require a fresh thread. See the
 ### Comment on a shared answer
 
 On a personal Station, [set up a shared Agent](#inspect-shared-task-models)
-and enable **Task review** alongside **Shared Task agents** in **Settings →
-Advanced → Feature previews**. Publish the Task and invite a **Contributor**.
+and publish the Task and invite a **Contributor**.
 In **Devices → Change access**, allow **Participate in shared Projects** on
 their approved browser. This choice applies across that browser's Projects.
 Viewers and Commenters cannot read shared answers or their comments.
@@ -237,15 +236,13 @@ affect running chats. Copying an Agent preserves its portable configuration
 and restrictive choices. Set any foreground or unattended grants again on
 the copy.
 
-For a Task, the default-off **Task capabilities** Feature Preview adds
-**Overview → Inspect Project tools**. It searches this same Project catalog
+For a Task, **Details → Inspect Project tools** searches this same Project catalog
 without changing an Agent's selection or approval rules. See the
 [Task journey](starter-work.md#start-your-first-task) for the work and evidence path.
 
 ### Shared Projects
 
-With **Task collaboration** on, [room avatars](../user/settings.md#agent-profiles-in-rooms)
-open the current profile for the Agent ID on a published channel request or
+[Room avatars](../user/settings.md#agent-profiles-in-rooms) open the current profile for the Agent ID on a published channel request or
 the dispatched request for a Task answer's Session. A personal Project chat
 uses the Agent ID recorded for the individual answer. Changing the default engine
 preserves that ID. The profile shows the description, default engine, approval

@@ -287,7 +287,7 @@ unbounded fan-out, or a second command-palette registry.
 **Linked pull requests.** A request explicitly including `session` in
 `filters.kinds` also selects `station.linked-pull-requests`. The device preview
 requests it in Search and Project search. The host requires personal mode and
-the Pull request agent feedback preview. The provider reads up to 500 recent
+the `pullRequestAgentFeedback` setting. The provider reads up to 500 recent
 owner-scoped history rows in process, excludes remote environments, applies
 the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
@@ -762,9 +762,8 @@ mounts one `ProjectTaskRoomProvider` across Overview, Conversation, Work chats, 
 Details. Overview shows status, completion criteria, subtasks, decisions, blockers and
 kept deliverables; Plan owns the autosaved document, and Work chats opens independently
 authorized canonical Conversations.
-The UI-only, default-off `task-capabilities` preview mounts
-[TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
-only in Overview. Its links use the existing Task view selector. Opening tool
+Details mounts
+[TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx). Its links use the existing Task view selector. Opening tool
 inspection reads the SDK tool library's access projection, then the exact
 Project catalog only for a person who can manage its Agents. Reads are bound to
 the current Station authority and Task incarnation; mismatched Project or
@@ -813,8 +812,8 @@ allowlist does not admit document batch settlement, attachments, review, memory
 or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
-the 15-second idle check retained. The `task-collaboration` preview reveals
-member message names and member avatars in the header; it does not grant access.
+the 15-second idle check retained. Task rooms show member message names and
+member avatars in the header; showing them does not grant access.
 Local real-account route tests and fixture-based renders do not establish the
 two-person, two-device acceptance journey.
 

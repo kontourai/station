@@ -1,4 +1,8 @@
-import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import {
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+  STAGED_CONVERSATION_HANDOFF_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
+import { PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID } from '@kontourai/station-contracts/project-checkout-freshness';
 import { Hono } from 'hono';
 import {
   FeaturePreviewNotOfferedError,
@@ -301,6 +305,87 @@ const RETIRED_PREVIEWS_ENG2 = [
   },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
+/**
+ * Previews that graduated on 2026-12-21 and that clients released since
+ * December 4 still read, so `transitional` would hide them. Each reads as on
+ * and `graduated`, which Settings leaves out of its switches. Previews whose
+ * routes some Stations do not serve register theirs with the registry's
+ * `keepGraduated` where they are served instead.
+ */
+const GRADUATED_PREVIEWS_PROJ2 = [
+  {
+    id: 'pull-request-workspace',
+    label: 'Pull request workspace',
+    description:
+      'Now part of Station, so it stays on. Pull requests open beside their list. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'repository-auth-details',
+    label: 'Repository sign-in details',
+    description:
+      'Now part of Project Sources. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
+    label: 'Stale checkout warning',
+    description:
+      'Now part of Workspace settings. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'several-model-start',
+    label: 'Start on several models',
+    description:
+      'Now part of Station, so it stays on. Choose Add model in Run settings. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'start-workspace-choice',
+    label: 'Chat workspace choice',
+    description:
+      'Now part of Station, so it stays on. Choose the workspace when you start a Project chat. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: STAGED_CONVERSATION_HANDOFF_PREVIEW.id,
+    label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
+    description:
+      'Now part of Station, so it stays on. Switch agent stages the change for your next message. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'task-capabilities',
+    label: 'Task capabilities',
+    description:
+      'Now part of Task Details. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'task-collaboration',
+    label: 'Task collaboration',
+    description:
+      'Now part of Task rooms. Sharing a Task reviews its audience first. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+  {
+    id: 'task-inbox-actions',
+    label: 'Task Inbox actions',
+    description: 'Now part of Chats. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+] as const;
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -382,6 +467,7 @@ export function createFeaturePreviewRoutes(
     ...GRADUATED_PREVIEWS,
     ...(personalHost ? PERSONAL_HOST_GRADUATED_PREVIEWS : []),
     ...RETIRED_PREVIEWS_ENG2,
+    ...GRADUATED_PREVIEWS_PROJ2,
     ...(hostSettings
       ? [
           {

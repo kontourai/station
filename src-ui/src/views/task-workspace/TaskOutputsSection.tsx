@@ -274,6 +274,7 @@ export function TaskOutputRow({
   onDelete?: (trigger: HTMLElement) => void;
 }) {
   const [showContent, setShowContent] = useState(false);
+  // Listed only where the host serves Task review (graduated 2026-12-21).
   const reviewEnabled = useSurfaceVisibilityFlags().has('task-review');
   const { updateParams } = useNavigationActions();
   const [contentReady, setContentReady] = useState(false);

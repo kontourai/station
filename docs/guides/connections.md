@@ -2456,8 +2456,8 @@ and aggregation remain outside this view. Selecting a repository for new chats
 retains the existing execution-root/primary fallback rules and affects new Sessions.
 
 **Source and Station access** separates the checkout from its authentication.
-Enable **Repository sign-in details** in **Settings → Advanced → Feature previews**
-to read the owning Station’s GitHub CLI health, active account and reported scopes.
+**Check sign-in** reads the owning Station’s GitHub CLI health, active account
+and reported scopes.
 This operator-only observation runs `gh auth status --hostname github.com --json
 hosts --no-refresh`, bounded to five seconds and 8 KiB, with a ten-second cache.
 A GitHub CLI older than 2.103.0 has no token refresh and rejects that flag, so it

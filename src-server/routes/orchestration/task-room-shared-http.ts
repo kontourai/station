@@ -56,8 +56,6 @@ export function sharedTaskHttp(
       TaskReviewModule,
       'readSharedAnswer' | 'createSharedAnswer' | 'appendSharedAnswer'
     >;
-    enabled(): boolean;
-    generation(): number;
   },
 ) {
   const app = new Hono();
@@ -65,7 +63,6 @@ export function sharedTaskHttp(
     c: Context,
     run: (reader: Reader) => Promise<unknown> | unknown,
     result = false,
-    previewCurrent: () => boolean = () => true,
   ) {
     c.header('Cache-Control', 'no-store');
     const unavailable = () =>
@@ -73,19 +70,7 @@ export function sharedTaskHttp(
     try {
       const runtime = host();
       if (!runtime) return unavailable();
-      if (!runtime.enabled())
-        return c.json(
-          {
-            success: false,
-            error:
-              'Enable Shared Task agents in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: 'shared-task-agents',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
-          404,
-        );
+      if (!runtime.enabled()) return unavailable();
       const query = new URL(c.req.url).searchParams;
       const keys = result
         ? ['share', 'sequence', 'proposalDigest', 'contentDigest']
@@ -107,7 +92,7 @@ export function sharedTaskHttp(
       if (data === undefined || !reader.current()) return unavailable();
       return await guardProjectResponse(
         c.json({ success: true, data }),
-        async () => previewCurrent() && reader.current(),
+        async () => reader.current(),
       );
     } catch {
       // A failed delivery cannot attest that no request was accepted.
@@ -133,27 +118,18 @@ export function sharedTaskHttp(
         return reader.withdraw(c.req.param('operationId'), value);
     }),
   );
-  function reviewGuard() {
-    const generation = review.generation();
-    return () => review.generation() === generation && review.enabled();
-  }
   app.get('/:taskId/room/agent-decisions/shared', (c) =>
-    handle(c, (reader) => reader.decisions(), false, reviewGuard()),
+    handle(c, (reader) => reader.decisions()),
   );
   app.post('/:taskId/room/agent-decisions/shared', (c) =>
-    handle(
-      c,
-      async (reader) => {
-        const parsed = acceptance.safeParse(await command(c.req.raw));
-        if (parsed.success)
-          return reader.acceptAnswer(
-            parsed.data.expectedActorId,
-            parsed.data.reference,
-          );
-      },
-      false,
-      reviewGuard(),
-    ),
+    handle(c, async (reader) => {
+      const parsed = acceptance.safeParse(await command(c.req.raw));
+      if (parsed.success)
+        return reader.acceptAnswer(
+          parsed.data.expectedActorId,
+          parsed.data.reference,
+        );
+    }),
   );
   app.get('/:taskId/room/agent-results/shared', (c) =>
     handle(c, (reader) => reader.publications()),
@@ -170,20 +146,6 @@ export function sharedTaskHttp(
   );
   async function comments(c: Context) {
     c.header('Cache-Control', 'no-store');
-    if (!review.enabled())
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'task-review',
-          error:
-            'Enable Task review in Settings → Advanced → Feature previews.',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-        },
-        404,
-      );
-    const previewCurrent = reviewGuard();
     return handle(
       c,
       async (reader) => {
@@ -194,7 +156,7 @@ export function sharedTaskHttp(
           return;
         const reference = selectedAnswer(c, reader);
         if (!reference) return;
-        const current = () => previewCurrent() && reader.current();
+        const current = () => reader.current();
         const access = {
           reference,
           actorId: reader.actorId,
@@ -228,7 +190,6 @@ export function sharedTaskHttp(
         return current() ? { reference, thread } : undefined;
       },
       true,
-      previewCurrent,
     );
   }
   app.get('/:taskId/room/agent-results/:sessionId/:turnId/review', comments);

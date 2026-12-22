@@ -16,7 +16,7 @@ to the workspace sidebar and lets the dock show the inbox beside the
 conversation or in place of it, depending on available width.
 Related and Tools are shell siblings of Main.
 
-With the Orbit preview enabled, an agent’s dashboard occupies Main.
+In Orbit, an agent’s dashboard occupies Main.
 On desktop its chat opens in the right panel by default. On phones,
 Open chat brings it up from below. While viewing Orbit, the sidebar
 leaves the session list in Chats. Pinned agents open their own dashboards.

@@ -470,10 +470,10 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import type { LaunchableModelInventory } from '@kontourai/station-contracts/model-inventory';
 import type { TerminalProcessSummary } from '@kontourai/station-contracts/orchestration';
-import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import {
   capScopeToGroup,
   isStationGroup,
@@ -1048,7 +1048,7 @@ import {
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
 import {
   createSettleWhenMerged,
-  settleWhenMergedPreviewsOn,
+  openSettledInboxOn,
 } from '../../services/orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
@@ -2156,6 +2156,12 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
+  /**
+   * The `pullRequestAgentFeedback` setting (default off), read from the
+   * stored app config at each use. Throws when it cannot be read.
+   */
+  const pullRequestAgentFeedbackOn = () =>
+    context.configLoader.readAppConfigSync().pullRequestAgentFeedback === true;
   // #5869: one reader for every route that would copy a chat elsewhere or
   // give it to another chat's Agent, and for the narrow read that keeps the
   // chat's menus to what it allows. Composed first, so every route sees it.
@@ -2229,7 +2235,8 @@ export function configureRuntimeRoutes(
   let reviewEnabled = () => false;
   let sharedReviewModule: TaskReviewModule | undefined;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
-  let keepAnswersInBrief: (() => boolean) | undefined;
+  // Task rooms serve answer handoff wherever they are composed.
+  let keepAnswersInBrief = false;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
     logger: context.logger,
@@ -5546,10 +5553,8 @@ export function configureRuntimeRoutes(
       toolLibrary.reviewAgentTools,
       {
         actor: toolLibrary.actor,
-        generation: () =>
-          sharedAgentHost?.enabled()
-            ? context.featurePreviews.generation('shared-task-agents')
-            : undefined,
+        // Shared Task agents graduated: one generation while offered.
+        generation: () => (sharedAgentHost?.enabled() ? 0 : undefined),
         providers: context.storageAdapter,
         generations: () =>
           context.orchestrationEventStore?.sharedComputeGenerations(),
@@ -5842,12 +5847,6 @@ export function configureRuntimeRoutes(
     });
   }
   const githubUpdatesEnabled = () => taskWriteBackServed;
-  const repositoryAuthDetails = context.featurePreviews.bind({
-    id: 'repository-auth-details',
-    label: 'Repository sign-in details',
-    description:
-      'Show the Station’s GitHub CLI sign-in and scopes. Repository access remains unchecked.',
-  });
   const trackerEnabled = () => taskWriteBackServed;
   const trackerAllowed = (request: Request) =>
     trackerEnabled() &&
@@ -5872,11 +5871,6 @@ export function configureRuntimeRoutes(
     '/api/integrations/status',
     createIntegrationStatusRoutes({
       readStatus: integrationStatus,
-      githubAuthenticationEnabled: () =>
-        repositoryAuthDetails.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
       mayRead: (request) =>
         isOperatorInPersonNotAgent(request) &&
         isRequestPrincipalCurrent(request),
@@ -7245,14 +7239,7 @@ export function configureRuntimeRoutes(
       ...(context.orchestrationEventStore
         ? {
             prepareQuestionInbox: async (request) => {
-              if (
-                !projectTaskRoomRuntime ||
-                isHostedTenantExecutionRequired() ||
-                !context.featurePreviews.taskInboxActions.select({
-                  enabled: () => true,
-                  disabled: () => false,
-                })
-              )
+              if (!projectTaskRoomRuntime || isHostedTenantExecutionRequired())
                 return;
               if (!automationActions || !mayReviewAutomation(request))
                 return () => false;
@@ -7376,21 +7363,23 @@ export function configureRuntimeRoutes(
         createPersonalTaskAnswerSupportModule(context),
     }),
   );
-  // #4554: resume an ended Task, behind the `task-resume` Feature Preview.
-  // Personal mode only: hosted mode neither binds the preview nor mounts the
-  // route, and `taskResume` is withdrawn from its handshake (one predicate).
+  // #4554: resume an ended Task. Personal mode only: hosted mode does not
+  // mount the route, and `taskResume` is withdrawn from its handshake (one
+  // predicate).
   if (
     servesTaskResume({
       hosted:
         hostedTenantRegistry !== undefined || isHostedTenantExecutionRequired(),
     })
   ) {
-    const taskResumePreview = context.featurePreviews.bind({
-      // A literal, as docs:feature-previews:check reads it.
+    // Graduated 2026-12-21: older clients show Resume only while this entry
+    // reads as on.
+    context.featurePreviews.keepGraduated({
       id: 'task-resume',
       label: 'Resume ended Tasks',
       description:
-        'Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading follow-ups.',
+        'Now part of ended Tasks. This switch can no longer be changed.',
+      enabled: () => true,
     });
     const taskResumeEvents = context.orchestrationEventStore;
     const taskResumeLeadConversation = (sessionId: string) =>
@@ -7400,11 +7389,6 @@ export function configureRuntimeRoutes(
       '/api/tasks',
       createTaskResumeRoutes({
         service: context.taskGraphService,
-        enabled: () =>
-          taskResumePreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
         inPersonPrincipal: (request) => {
           try {
             if (
@@ -8314,24 +8298,21 @@ export function configureRuntimeRoutes(
     );
     context.app.route(
       '/api/tasks',
-      sharedTaskHttp(() => sharedAgentHost, {
-        module: taskReviewModule,
-        enabled: () => reviewEnabled(),
-        generation: () => context.featurePreviews.generation('task-review'),
-      }),
+      sharedTaskHttp(() => sharedAgentHost, { module: taskReviewModule }),
     );
-    const taskAnswerHandoff = context.featurePreviews.bind({
+    keepAnswersInBrief = true;
+    // Graduated 2026-12-21: older clients offer "Include this answer" only
+    // while this entry reads as on.
+    context.featurePreviews.keepGraduated({
       id: 'task-answer-handoff',
       label: 'Task answer handoff',
       description:
-        'Choose which answers future agents receive in a Task brief.',
+        'Now part of Task questions. This switch can no longer be changed.',
+      enabled: () => true,
     });
-    keepAnswersInBrief = () =>
-      taskAnswerHandoff.select({ enabled: () => true, disabled: () => false });
     context.app.route(
       '/api/tasks',
       createProjectTaskRoomRoutes(roomRuntime, {
-        keepAnswersInBrief,
         listAgentRequests: async (taskId, request) => {
           const principal = roomRequestPrincipals.get(request);
           const initial =
@@ -8568,12 +8549,16 @@ export function configureRuntimeRoutes(
     }
   }
 
-  const standingAgentsPreview = context.featurePreviews.bind({
-    id: 'standing-agents',
-    label: 'Orbit',
-    description:
-      'Give an agent its own chat, notes and routines. Starting a chat or running a routine can use model credits.',
-  });
+  // Orbit graduated on 2026-12-21; new routines still start paused. Clients
+  // show Orbit only where this entry is listed, which is wherever the host
+  // serves it (not on hosted Stations).
+  if (!isHostedTenantExecutionRequired())
+    context.featurePreviews.keepGraduated({
+      id: STANDING_AGENT_PREVIEW,
+      label: 'Orbit',
+      description: 'Now part of Station. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   const inboundWebhooks = new InboundWebhookAuthorizationService(
     context.configLoader.getProjectHomeDir(),
     undefined,
@@ -8596,11 +8581,6 @@ export function configureRuntimeRoutes(
           conversationId,
         ),
       ),
-    enabled: () =>
-      standingAgentsPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      }),
     peers: () =>
       peerCredentialStore.list().map((peer) => ({
         id: peer.environmentId,
@@ -9373,7 +9353,6 @@ export function configureRuntimeRoutes(
         pairing: context.environmentSecurityService.devicePairing,
       },
       personalHost: () => !isHostedTenantExecutionRequired(),
-      previews: context.featurePreviews,
       nudge: (id) => threadInbox.nudge(id),
       task: (id) => context.taskGraphService.readTaskView(id),
       async readBrief(request, taskId) {
@@ -9381,6 +9360,16 @@ export function configureRuntimeRoutes(
         if (!principal) return;
         return resolveTaskRoomContext(taskId, request, principal);
       },
+    });
+    // Graduated 2026-12-21: clients from before then offer shared Task agent
+    // setup only while this entry reads as on.
+    const sharedHost = sharedAgentHost;
+    context.featurePreviews.keepGraduated({
+      id: 'shared-task-agents',
+      label: 'Shared Task agents',
+      description:
+        'Now part of Project settings → Agents. This switch can no longer be changed.',
+      enabled: () => sharedHost.enabled(),
     });
   }
   // Automations that target a conversation run there as a framed Station
@@ -9823,17 +9812,6 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
-  const startWorkspaceChoice = context.featurePreviews.bind({
-    id: 'start-workspace-choice',
-    label: 'Chat workspace choice',
-    description:
-      'Choose a new worktree or the current checkout for a Project chat on this Station.',
-  });
-  const stagedHandoffPreview = context.featurePreviews.bind({
-    id: 'staged-agent-changes',
-    label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
-    description: STAGED_CONVERSATION_HANDOFF_PREVIEW.description,
-  });
   context.app.route(
     '/api/orchestration',
     createOrchestrationRoutes(context.orchestrationService, {
@@ -10183,12 +10161,6 @@ export function configureRuntimeRoutes(
           references,
           binding,
         ),
-      startWorkspaceChoice,
-      stagedHandoffEnabled: () =>
-        stagedHandoffPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
       handoffConversation: stationServerEntry((input) =>
         handoffExecutionTargetMessage(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -13305,14 +13277,6 @@ export function configureRuntimeRoutes(
     context.configLoader.getProjectHomeDir(),
     context.storageAdapter,
   );
-  // Bound at composition so the preview is offered before it is enabled; the
-  // route selects on every read.
-  const checkoutFreshnessPreview = context.featurePreviews.bind({
-    id: 'stale-project-checkout',
-    label: 'Stale checkout warning',
-    description:
-      "Warn when a Project's checkout is far behind its upstream branch, from local git refs. Station never fetches or updates it.",
-  });
   const checkoutFreshnessReader = createProjectCheckoutFreshnessReader();
   context.app.route(
     '/api/projects',
@@ -13324,7 +13288,6 @@ export function configureRuntimeRoutes(
         repositoryAcquisitions: context.repositoryAcquisitions,
         libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
-          preview: checkoutFreshnessPreview,
           read: async (project) =>
             checkoutFreshnessReader.read(
               project.workingDirectory?.trim()
@@ -13352,11 +13315,6 @@ export function configureRuntimeRoutes(
             locked ? undefined : project.defaultWorkspaceIsolation,
             await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
           );
-          const showChoice = startWorkspaceChoice.select({
-            enabled: () => true,
-            disabled: () => false,
-          });
-          if (!showChoice && defaultMode !== 'worktree') return view;
           const worktreeBase = await readProjectChatWorktreeBase(project);
           return {
             ...view,
@@ -13366,9 +13324,7 @@ export function configureRuntimeRoutes(
                     worktreeBase === 'not-git' ? 'unchecked' : worktreeBase,
                 }
               : {}),
-            ...(showChoice
-              ? { workspaceChoice: { defaultMode, locked, worktreeBase } }
-              : {}),
+            workspaceChoice: { defaultMode, locked, worktreeBase },
           };
         },
         identityMutationCurrent: (request, choosingDirectory) => {
@@ -13687,23 +13643,32 @@ export function configureRuntimeRoutes(
   // #5105: a chat of the Station operator's is settled at the moment the
   // pull request poller first records one of its linked pull requests as
   // merged, if every one of them is then recorded merged
-  // (`conversation-settle-when-merged.ts`). The preview is the opt-in:
-  // there is no setting. It makes no read of its own and owns no timer.
-  // Not registered on a hosted Station, where it would do nothing.
-  if (hostedTenantRegistry === undefined)
-    context.featurePreviews.bind({
-      id: 'settle-when-done',
-      label: 'Settle when merged',
-      description:
-        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only.',
-    });
+  // (`conversation-settle-when-merged.ts`). It rides on the
+  // `pullRequestAgentFeedback` setting, whose poll it reads; it makes no
+  // read of its own and owns no timer. Nothing settles on a hosted Station.
   /**
-   * Settle when merged on, on a self-hosted Station: one read of the preview
-   * file, made at every use. Throws when it cannot be read.
+   * Agent feedback and Open and Settled inbox on, on a self-hosted Station,
+   * read at every use. Throws when either cannot be read.
    */
   const settleWhenMergedEnabled = () =>
     hostedTenantRegistry === undefined &&
-    settleWhenMergedPreviewsOn(context.featurePreviews);
+    openSettledInboxOn(context.featurePreviews) &&
+    pullRequestAgentFeedbackOn();
+  // Graduated 2026-12-21: clients from before then show automatic settles
+  // only while this entry reads as on.
+  if (hostedTenantRegistry === undefined)
+    context.featurePreviews.keepGraduated({
+      id: 'settle-when-done',
+      label: 'Settle when merged',
+      description:
+  // (`conversation-settle-when-merged.ts`). It rides on the
+  // `pullRequestAgentFeedback` setting, whose poll it reads; it makes no
+  // read of its own and owns no timer. Nothing settles on a hosted Station.
+  /**
+   * Agent feedback and Open and Settled inbox on, on a self-hosted Station,
+   * read at every use. Open and Settled inbox graduated on 2026-12-21 and
+   * nothing binds it, so `openSettledInboxOn` reads it as on. Throws when
+   * either cannot be read.
   const settleSessionReaders = context.orchestrationEventStore
     ? createFeedbackSessionReaders({
         eventStore: context.orchestrationEventStore,
@@ -13880,11 +13845,12 @@ export function configureRuntimeRoutes(
     coordination: delegationResults,
     homeDir: context.configLoader.getProjectHomeDir(),
     hosted: hostedTenantRegistry !== undefined,
+    agentFeedbackEnabled: pullRequestAgentFeedbackOn,
     featurePreviews: context.featurePreviews,
     eventStore: context.orchestrationEventStore,
     inbox: threadInbox,
     // #5105: the poller calls this after a poll's deliveries, and only
-    // when that poll saw a pull request merge. The previews are read then,
+    // when that poll saw a pull request merge. The choices are read then,
     // once, inside `evaluate`; never during a read.
     onMerged: (reports) => settleWhenMerged.evaluate(reports),
     orchestration: context.orchestrationService,
@@ -13975,11 +13941,6 @@ export function configureRuntimeRoutes(
           ),
         }),
     );
-  const pullRequestWorkspaceEnabled = () =>
-    context.featurePreviews.pullRequestWorkspace.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
   context.app.route(
     '/api/pull-requests',
     createPullRequestRoutes(
@@ -14030,7 +13991,6 @@ export function configureRuntimeRoutes(
       },
       {
         guides: reviewGuides,
-        workspaceEnabled: pullRequestWorkspaceEnabled,
         references: { reads: new PullRequestReferenceReads() },
         linkOpened: async (request, thread, identity, actor) => {
           const conversationId = conversationIdForResolution(thread) ?? thread;
@@ -14041,7 +14001,6 @@ export function configureRuntimeRoutes(
             () =>
               isRequestPrincipalCurrent(request) &&
               ownerIdentityForRequest(request) === actor &&
-              pullRequestWorkspaceEnabled() &&
               (conversationIdForResolution(thread) ?? thread) ===
                 conversationId &&
               canReadConversation(request, conversationId),
@@ -14608,21 +14567,14 @@ export function configureRuntimeRoutes(
     }),
   );
   if (!isHostedTenantExecutionRequired()) {
-    const taskReviewPreview = context.featurePreviews.bind({
+    // Task review graduated on 2026-12-21: served wherever this composes.
+    reviewEnabled = () => true;
+    context.featurePreviews.keepGraduated({
       id: 'task-review',
       label: 'Task review',
-      description:
-        'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
+      description: 'Now part of Tasks. This switch can no longer be changed.',
+      enabled: () => true,
     });
-    reviewEnabled = () =>
-      taskReviewPreview.select({ enabled: () => true, disabled: () => false });
-    const assertTaskCodeReviewEnabled = () => {
-      if (!reviewEnabled())
-        throw new TaskCodeReviewError(
-          'feature_preview_disabled',
-          'Enable Task review in Settings → Advanced → Feature previews.',
-        );
-    };
     const taskCodeReviews = new TaskCodeReviewModule({
       reviews: reviewEvidence,
       submissions: reviewStore,
@@ -14657,7 +14609,6 @@ export function configureRuntimeRoutes(
             c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
           );
           if (isDeploymentAccountPrincipalId(principal.id)) return undefined;
-          assertTaskCodeReviewEnabled();
           const access = await room.personTaskReviewAccess({
             taskId,
             request: c.req.raw,
@@ -14679,7 +14630,6 @@ export function configureRuntimeRoutes(
           const owner = sessionOwnerForRequest(principal.id, c.req.raw);
           const directory = context.taskGraphService.taskWorkingDirectory(task);
           const assertCurrent = () => {
-            assertTaskCodeReviewEnabled();
             const currentProject = context.projectService.getProject(
               project.slug,
             );
@@ -16975,7 +16925,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/orchestration/standing-agents',
     createStandingAgentRoutes({
-      preview: standingAgentsPreview,
       service: isHostedTenantExecutionRequired() ? undefined : standingAgents,
       person: (c) =>
         isCurrentConversationPerson(c) ? agentSchedule.person(c) : undefined,

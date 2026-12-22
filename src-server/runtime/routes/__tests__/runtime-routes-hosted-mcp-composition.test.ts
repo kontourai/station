@@ -254,9 +254,10 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     }
   });
 
-  // #5105: a hosted Station settles nothing on a merge, so the preview is
-  // not registered there: it is not listed and cannot be switched on.
-  test('hosted runtimes do not offer Settle when merged; a personal runtime offers it', async () => {
+  // #5105: a hosted Station settles nothing on a merge, so it lists no
+  // Settle when merged entry. A personal one lists the graduated entry
+  // (2026-12-21), which cannot be switched.
+  test('hosted runtimes list no Settle when merged; a personal runtime lists it graduated', async () => {
     const offered = async (hosted: boolean) => {
       const home = makeTempDir('station-lifecycle-previews-');
       if (hosted) {
@@ -287,14 +288,20 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       return previews;
     };
     const ids = (previews: FeaturePreviewRegistry) =>
-      previews
-        .list()
+      [...previews.list(), ...previews.graduated()]
         .map((preview) => preview.id)
         .filter((id) => id === 'settle-when-done');
     const hosted = await offered(true);
     expect(ids(hosted)).toEqual([]);
     await expect(hosted.setEnabled('settle-when-done', true)).rejects.toThrow();
-    expect(ids(await offered(false))).toEqual(['settle-when-done']);
+    const personal = await offered(false);
+    expect(ids(personal)).toEqual(['settle-when-done']);
+    expect(
+      personal.graduated().find((entry) => entry.id === 'settle-when-done'),
+    ).toMatchObject({ enabled: false, graduated: true });
+    await expect(
+      personal.setEnabled('settle-when-done', true),
+    ).rejects.toThrow();
   });
 
   // Settings shows Log requests in chat only beside this catalog entry, and

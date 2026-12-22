@@ -1,7 +1,8 @@
 # Resuming ended Tasks
 
-Status: implemented behind the default-off `task-resume` Feature Preview
-(personal Stations only), following the revised option B the owner approved on
+Status: implemented (personal Stations only), first behind the default-off
+`task-resume` Feature Preview, which graduated on 2026-12-21 by owner
+decision, following the revised option B the owner approved on
 2026-11-06 in [the decision record](../decisions/ended-task-resume.md) for
 [#4554](https://github.com/kontourai/station/issues/4554). Choices the design
 left open and the evidence are in [Implementation](#implementation). Sections
@@ -11,7 +12,7 @@ or runtime qualification is claimed.
 
 ## The question
 
-With the **Task tracker follow-ups** preview on, Station keeps recording
+With the **Task tracker follow-ups** setting on, Station keeps recording
 comments, reviews and check runs on an ended Task's followed GitHub items for
 14 days and shows them in the Task brief. Nothing acts on them. When a
 reviewer asks for one more change after the Task is `done`, a person has two

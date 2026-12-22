@@ -339,7 +339,6 @@ export function TaskRoomComposer({
   const locked = pending || checkingBrief || recoveryLocked;
   const [teamOwner, setTeamOwner] = useState<string>();
   const canInvite =
-    flags.has('task-collaboration') &&
     readable &&
     writable &&
     projectSlug &&

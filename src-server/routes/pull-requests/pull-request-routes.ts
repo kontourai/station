@@ -68,7 +68,6 @@ export function createPullRequestRoutes(
     guideWriterIdentityForRequest?: Identity;
     guides?: PullRequestReviewGuideService;
     operatorIdentityForRequest: Identity;
-    workspaceEnabled?: () => boolean;
     linkOpened?: (
       request: Request,
       thread: string,
@@ -414,11 +413,7 @@ export function createPullRequestRoutes(
     c.header('Cache-Control', 'private, no-store');
     if (c.req.query('job') !== undefined) {
       const actor = operator(c);
-      const allowed = () =>
-        !!actor &&
-        current(c) &&
-        operator(c) === actor &&
-        options.workspaceEnabled?.();
+      const allowed = () => !!actor && current(c) && operator(c) === actor;
       if (!allowed())
         return c.json(
           {
@@ -474,7 +469,7 @@ export function createPullRequestRoutes(
       .safeParse(c.req.query('part'));
     if (!part.success)
       return c.json({ success: false, error: 'Unknown review section' }, 400);
-    const canReadLogs = () => !!operator(c) && !!options.workspaceEnabled?.();
+    const canReadLogs = () => !!operator(c);
     const result = part.data
       ? await x.provider.getReviewSnapshot(
           x.context,
@@ -687,7 +682,7 @@ export function createPullRequestRoutes(
           403,
         );
       const thread = c.req.query('thread');
-      const link = thread && options.workspaceEnabled?.() && options.linkOpened;
+      const link = thread && options.linkOpened;
       pullRequestOps.add(1, {
         operation: 'open',
         repo: `${x.context.repository.owner}/${x.context.repository.name}`,
@@ -710,8 +705,7 @@ export function createPullRequestRoutes(
         pr.repository.name === name &&
         /^[1-9]\d*$/.test(pr.ref) &&
         current(c) &&
-        operator(c) === actor &&
-        options.workspaceEnabled?.()
+        operator(c) === actor
       ) {
         try {
           await link(

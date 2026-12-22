@@ -124,6 +124,10 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'githubAutomationObservations',
     'githubAutomationTasks',
     'isolatedGitHubRepairs',
+    // Served on personal Stations only: `servedStationSettingKeys` drops each
+    // one the host does not list as a graduated preview entry.
+    'pullRequestAgentFeedback',
+    'taskTrackerFollowUps',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',
@@ -159,6 +163,8 @@ export const RETIRED_PREVIEW_SETTINGS = {
   memberPasskeys: 'member-passkeys',
   pluginToolGateway: 'plugin-tool-gateway',
   storageSizeSamples: 'storage-report',
+  pullRequestAgentFeedback: 'pull-request-agent-feedback',
+  taskTrackerFollowUps: 'task-tracker-follow-ups',
 } as const satisfies Partial<Record<keyof AppConfig, string>>;
 
 /** A section's keys, without a retired-preview setting this host does not serve. */

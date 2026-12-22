@@ -169,8 +169,6 @@ const GRADUATED_UI_PREVIEWS: readonly Omit<
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
-  readonly pullRequestWorkspace: FeaturePreviewSelector;
-  readonly taskInboxActions: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly graduatedEntries = new Map<
     string,
@@ -187,52 +185,16 @@ export class FeaturePreviewRegistry {
     private readonly logger: Logger,
   ) {
     this.rememberConsumer({
-      id: 'task-review',
-      label: 'Task review',
-      description:
-        'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
-    });
-    this.rememberConsumer({
-      id: 'several-model-start',
-      label: 'Start on several models',
-      description:
-        'Start one request on up to four model and effort choices in a worktree Project.',
-    });
-    this.rememberConsumer({
-      id: 'task-capabilities',
-      label: 'Task capabilities',
-      description:
-        'Inspect Project tool setup and follow Task work to its artifacts and receipts.',
-    });
-    this.rememberConsumer({
       id: 'notification-inbox',
       label: 'Notification inbox',
       description:
         'Review requests beside the list, see mentions and group notifications by Project.',
-    });
-    this.taskInboxActions = this.bind({
-      id: 'task-inbox-actions',
-      label: 'Task Inbox actions',
-      description:
-        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
-    });
-    this.rememberConsumer({
-      id: 'task-collaboration',
-      label: 'Task collaboration',
-      description:
-        'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
     });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
-    });
-    this.pullRequestWorkspace = this.bind({
-      id: 'pull-request-workspace',
-      label: 'Pull request workspace',
-      description:
-        'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
     });
     for (const entry of GRADUATED_UI_PREVIEWS)
       this.keepGraduated({ ...entry, enabled: () => true });

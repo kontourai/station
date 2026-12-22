@@ -304,7 +304,7 @@ Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
 with the changed dot can also need it.
-The **Chat workspace choice** preview adds a draft-only workspace chip to the
+A draft-only workspace chip sits on the
 location line for Project chats on this Station, between the Station and the
 folder. It opens on the Project's effective default.
 The location line is one row of compact pickers: the Station and the workspace
@@ -357,9 +357,8 @@ for a short name, a route and model id and a 40-character name.
 Toggle between **New worktree** and **Current checkout** before starting. A new
 worktree requires a Git commit. The chip explains when a worktree is unavailable
 or the organization has locked the choice.
-The **Start on several models** preview adds **Add model** in **Run settings** so
-one request can start up to four chats in order. With **Chat workspace choice**
-enabled, the draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
+**Add model** in **Run settings** lets one request start up to four chats in
+order. The draft needs **New worktree** and a confirmed Git commit. Each accepted start must return a worktree receipt before Station
 sends the next. Station
 waits up to 30 seconds for a start. An unanswered start, Stop, or unmounting
 the chat pane ends the sequence. Collapsing the dock keeps the sequence running.
@@ -534,8 +533,7 @@ known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
 controller; `/model` shares filtering, availability and choice memory with the popup.
 
-With **Stage chat Agent changes** enabled, choose an Agent and review what
-will carry over. The composer shows the destination engine and requested model
+Choose an Agent and review what will carry over. The composer shows the destination engine and requested model
 for the next message. The Model picker uses the staged Agent's bound engine connection. A Station
 Agent uses its configured model defaults for this Send.
 Choose the original Agent or **Undo** to restore the current composer settings.
@@ -2546,7 +2544,7 @@ snoozing, dismissal and deletion. A closed Task is Settled; automatic Task closu
 continues to follow its existing close-on-merge setting. Linked pull requests
 alone do not automatically settle standalone conversations.
 
-**Settle when merged (preview).** With the `settle-when-done` Feature Preview and Open and Settled inbox both
+**Settle when merged.** With the `pullRequestAgentFeedback` setting and Open and Settled inbox both
 on, on a self-hosted Station, a chat of the Station operator's is settled
 when the Station's own pull request poller sees a pull request it checks for
 that chat merge, if every pull request linked to the chat is then recorded
@@ -2693,7 +2691,7 @@ chat switches to the original Station after normal navigation checks.
 Project-scoped History stays on its own Station. This is a live view. It
 neither merges histories nor changes the owner of a conversation.
 
-With the Pull request agent feedback preview enabled, the inbox also shows
+With the Pull request agent feedback setting on, the inbox also shows
 linked pull request chips and observed worktree diff counts. The PR chip opens
 the selected pull request beside Chat. If several are linked, it opens a chooser.
 The pull request picker below search and scope filters or sorts Chats by observed state.

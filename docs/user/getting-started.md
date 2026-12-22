@@ -717,8 +717,8 @@ show what **Start** will use:
 - **⋯** holds **Use a visual skill** (in New Chat, once a visual skill is
   installed), and [**Copy link to this draft**](#start-from-a-prompt-link).
 
-With [**Start on several models**](settings.md#feature-previews) enabled, open
-**Run settings** in the chat dock and choose **Add model** next to **Model**.
+To start one request on several models, open **Run settings** in the chat
+dock and choose **Add model** next to **Model**.
 In a worktree Project on this Station, you can pick up to four models for
 the same request. If the current branch has no commit, make a first commit
 to use **Add model**.
@@ -814,7 +814,7 @@ holds the Project's context. To change where new Agent work starts, open the
 workspace controls under Project settings. A local folder is execution
 configuration rather than the Project's identity.
 
-With the **Pull request agent feedback** preview on, Chats shows a chip
+With [Pull request agent feedback](settings.md#pull-request-agent-feedback) on, Chats shows a chip
 for known linked pull requests. Select it to open a pull request beside Chat.
 Use the pull request status picker to find chats with failing checks, awaiting
 review, ready to land or merged pull requests. The Task page and Tasks view show the state of kept pull requests on their own chips. The
@@ -825,8 +825,13 @@ Search to include older local chats. For results in one Project, choose
 **Search** in its view bar or tap **Search project** beside the tabs on a phone.
 When several pull requests are linked, the matching one appears first.
 
-On a personal Station, enable **Work map** in
-[Feature previews](settings.md#feature-previews). In a Project's Overview,
+On a personal Station, the Station owner can trace Tasks, chats, pull requests
+and tracker references with **Work map** from Notifications, a Project's
+Overview or a Task's Overview, and keep private follow-ups. Optional alerts
+and one daily summary use the Station scheduler; dates and summary times use
+UTC. Pull request observations need
+[Pull request agent feedback](settings.md#pull-request-agent-feedback). Work
+map was a Feature Preview until December 21, 2026. In a Project's Overview,
 open **Work map** and select a Task to see its subtasks. Choose **Open room**
 for the conversation or **Plan** for decisions and the brief. On narrow screens use
 **Back to list** to return to the same filters. A Task's Overview also offers
@@ -914,8 +919,8 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. With the
-[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+have their own actions, which apply immediately. For
+[Shared Task agents](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
 **Create agent** saves a separate Project Agent immediately and leaves your
 default Agent unchanged. Background refreshes preserve unsaved edits.
 Clearing the working directory removes the configured folder. A Project
@@ -1097,9 +1102,9 @@ with a recorded patch, choose **Open turn patch** to review it under Changes.
 
 To change engines, open **Run settings**, choose **Agent**, and select an Agent
 that uses the engine you want. **Switch agent** explains what carries over and
-what starts fresh. With **Stage chat Agent changes** enabled,
-confirm the change and send your next message when you are ready. With that
-preview off, you can change the destination model in **Switch agent**, and
+what starts fresh. Confirm the change and send your next message when you are
+ready. On a Station from before December 21, 2026 with **Stage chat Agent
+changes** off, you change the destination model in **Switch agent**, and
 confirming starts the switch right away. Use **/model** to pick a model on the
 current engine.
 
@@ -1396,12 +1401,12 @@ conversations. Hover an agent icon to read its name. To browse
 chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
 
-With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
+Tasks in **Needs you** show the
 Project first and explain what needs your attention. Choose **View questions**
 to load the open questions, then **Reply** or **Review choices** to go to that
-question in **Plan**. With **Task review** on, choose **View reviews** to
-open a specific thread or the Task's **Review** tab. Otherwise, **Review**
-opens the Task overview. Opening a request leaves it in **Needs you** until
+question in **Plan**. Choose **View reviews** to open a specific thread or
+the Task's **Review** tab. On a Station without Task review, **Review** opens
+the Task overview. Opening a request leaves it in **Needs you** until
 the Task reports a change.
 
 For a team automation, only the assigned reviewer can answer its question.
@@ -1478,8 +1483,8 @@ that does not run (unknown, or refused) stays in the composer to correct.
 Unfinished conversations stay **Open** after an Agent finishes a turn. Choose **Mark
 done** when the conversation's work is done, or **Reopen** to bring it back. Closed
 Tasks follow their existing close-on-merge setting; standalone linked PRs do
-not settle a conversation automatically, unless the
-[Settle when merged](settings.md#settle-when-merged) preview is on. Sending a message reopens a settled
+not settle a conversation automatically, unless
+[Settle when merged](settings.md#settle-when-merged) is on. Sending a message reopens a settled
 conversation, as does a question, a failure or a stop; the end of a settled
 conversation shows when you settled it and a **Reopen**. Settlement syncs across your devices
 and is separate from deletion. **Working** holds running and
@@ -1517,7 +1522,7 @@ sidebar button collapses the desktop map to a rail of icons, one for each row
 above; clicking a project icon opens its views without navigating first.
 Conversations and composer drafts stay in the chat dock and its inbox (⌘D).
 
-With the **Orbit** preview on, **Pin to sidebar** adds an agent to
+In [Orbit](settings.md#orbit), **Pin to sidebar** adds an agent to
 **Orbit agents**. Pins from Customize appear under **Shortcuts**. These
 sections appear when you pin something. Select a heading to collapse or
 expand its section. Use the heading’s **⋯** menu to move a section up or
@@ -2008,8 +2013,8 @@ You can attach it or prepare a draft. Add the issue details yourself.
 To import the issue itself, [connect Jira Cloud or Linear](#connect-jira-cloud-or-linear)
 and use **Trackers**.
 
-Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
-preview can bring new comments and check results into the Task brief.
+Import leaves GitHub unchanged. The separate
+[Task tracker follow-ups](settings.md#task-tracker-follow-ups) setting can bring new comments and check results into the Task brief.
 For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
 can also review a list of work with you in `#general`.
 

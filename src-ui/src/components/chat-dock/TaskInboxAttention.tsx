@@ -208,6 +208,7 @@ export function TaskInboxAttention({
   onSwipeOpenChange(open: boolean): void;
 }) {
   const { item, now, chrome, isSnoozed, onSnoozeWake } = row;
+  // Listed only where the host serves Task review (graduated 2026-12-21).
   const reviewEnabled = useSurfaceVisibilityFlags().has('task-review');
   const [expanded, setExpanded] = useState(false);
   const swipe = useSwipeActions(chrome === 'touch', {

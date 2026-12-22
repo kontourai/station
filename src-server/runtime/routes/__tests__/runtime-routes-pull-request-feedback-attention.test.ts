@@ -123,11 +123,9 @@ describe('pull request feedback reaches Needs you through the production composi
         generation: () => 0,
         // Graduated previews keep a catalog entry for older clients.
         keepGraduated: () => {},
-        bind: (definition: { id: string }) => ({
+        bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            definition.id === 'pull-request-agent-feedback'
-              ? branches.enabled()
-              : branches.disabled(),
+            branches.disabled(),
         }),
       },
       projectSharedTasks: undefined,
@@ -141,6 +139,8 @@ describe('pull request feedback reaches Needs you through the production composi
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        // Pull request agent feedback is a setting, read synchronously.
+        readAppConfigSync: () => ({ pullRequestAgentFeedback: true }),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),

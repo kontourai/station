@@ -268,6 +268,8 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'github-automation-observations': 'station',
   'github-automation-tasks': 'station',
   'isolated-github-repairs': 'station',
+  'pull-request-agent-feedback': 'station',
+  'task-tracker-follow-ups': 'station',
   'reply-signature': 'device',
   'chat-title-model': 'station',
   'terminal-history': 'station',

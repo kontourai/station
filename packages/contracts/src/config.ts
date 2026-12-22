@@ -438,6 +438,29 @@ export interface AppConfig {
    * here once at startup. Only the Station operator can change it.
    */
   isolatedGitHubRepairs?: boolean;
+  /**
+   * Pull request agent feedback on a personal Station: Station checks the
+   * pull requests a chat or Task keeps with the host's `gh` login every few
+   * minutes, shows their status, and, where a person turned it on for a
+   * pull request or Project, sends the agent its failing checks, review
+   * threads and conflicts, or a review of each new head. A chat whose last
+   * linked pull request merges is settled (with Open and Settled inbox).
+   * **Default off**; only the Station operator can change it. Replaced the
+   * `pull-request-agent-feedback`, `pull-request-head-review` and
+   * `settle-when-done` Feature Previews; a saved preview choice of on for
+   * agent feedback is carried here once at startup.
+   */
+  pullRequestAgentFeedback?: boolean;
+  /**
+   * Task tracker follow-ups on a personal Station: every five minutes,
+   * Station reads new comments, reviews and check results on the GitHub
+   * items of tracker-backed Tasks with the host's `gh` login, records them
+   * in the Task brief, and wakes the Task's lead for a member's comment or
+   * review or a failing check. **Default off**; only the Station operator
+   * can change it. Replaced the `task-tracker-follow-ups` Feature Preview;
+   * a saved preview choice of on is carried here once at startup.
+   */
+  taskTrackerFollowUps?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

@@ -35,10 +35,7 @@ import {
   type ProjectRunLocations,
 } from '@kontourai/station-contracts/project';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
-import {
-  PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-  type ProjectCheckoutFreshness,
-} from '@kontourai/station-contracts/project-checkout-freshness';
+import type { ProjectCheckoutFreshness } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
 import {
   PROJECT_LIFECYCLE_ACTIONS,
@@ -438,12 +435,10 @@ interface ProjectRouteDeps {
     options: { mayGrantFullAccess: boolean; includeWorktreeBase: boolean },
   ) => ProjectChatDefaultsView | Promise<ProjectChatDefaultsView>;
   /**
-   * How far the Project's checkout is behind its upstream, behind the
-   * `stale-project-checkout` preview. Absent: `GET /:slug/checkout-freshness`
-   * answers 501.
+   * How far the Project's checkout is behind its upstream. Absent:
+   * `GET /:slug/checkout-freshness` answers 501.
    */
   checkoutFreshness?: {
-    preview: FeaturePreviewSelector;
     read: (project: ProjectConfig) => Promise<ProjectCheckoutFreshness>;
   };
 }
@@ -1572,23 +1567,7 @@ export function createProjectRoutes(
           { success: false, error: 'Checkout freshness is unavailable.' },
           501,
         );
-      return await freshness.preview.select<Promise<Response>>({
-        enabled: async () =>
-          c.json({ success: true, data: await freshness.read(project) }),
-        disabled: async () =>
-          c.json(
-            {
-              success: false,
-              error:
-                'Enable Stale checkout warning in Settings → Advanced → Feature previews.',
-              code: 'feature_preview_disabled',
-              previewId: PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-              settingsPath:
-                '/settings?view=feature-previews&highlight=feature-previews',
-            },
-            404,
-          ),
-      });
+      return c.json({ success: true, data: await freshness.read(project) });
     } catch (error: unknown) {
       const failure = projectReadFailure(error, 'Project');
       return c.json({ success: false, error: failure.error }, failure.status);

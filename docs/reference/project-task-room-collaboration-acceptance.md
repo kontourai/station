@@ -5,7 +5,7 @@
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
 **Share** opens setup. **Enable sharing** must leave the Project’s invitation
-and publication lists empty. With Task collaboration enabled, the operator
+and publication lists empty. The operator
 reviews the Project name, Task title and current members in both themes.
 At 390 and 1440 pixels, **Share Task** stays visible on the right.
 The test closes one review and checks that the Task remains private.
@@ -220,7 +220,7 @@ Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
 To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
 set it to an exact installed local Ollama tag for the guest suite. Use an
 isolated Station, approved compute and synthetic content. The operator API sets
-the provider, roles and both previews (`shared-task-agents` and `task-review`).
+the provider and roles.
 The operator [creates the Agent](../guides/agent-configuration.md#inspect-shared-task-models)
 in Project settings and checks the saved audience, connection and model.
 The helper enables **Task review** after checking its disabled state.

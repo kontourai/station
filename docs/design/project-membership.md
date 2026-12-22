@@ -195,9 +195,9 @@ Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
 attachments, Task memory, personal Task review or personal Agent requests.
-The [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
-has separate, publication-bound routes requiring `execute` and a participating
-browser. With **Task review** also enabled, eligible members can
+[Shared Task agents](task-room-agent-requests.md#shared-work-negotiation)
+have separate, publication-bound routes requiring `execute` and a participating
+browser. Eligible members can
 [comment on a published answer](../reference/api.md#shared-answer-comments)
 and inspect decisions. A Contributor can preview and send selected feedback
 from other members to the original Agent. Accepting the latest answer also

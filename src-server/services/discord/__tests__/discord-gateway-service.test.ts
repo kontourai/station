@@ -8,7 +8,6 @@ import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createStandingAgentRoutes } from '../../../routes/orchestration/standing-agents.js';
 import { ChatAppCore } from '../../chat-apps/chat-app-core.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { StandingAgentsService } from '../../orchestration/standing-agents-service.js';
 import {
   type DiscordAuthorizationRequest,
@@ -987,17 +986,9 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     deliverMessage,
     readTranscript: () => 'The requested summary.',
   });
-  const registry = new FeaturePreviewRegistry(directory, silentLogger);
-  const preview = registry.bind({
-    id: 'standing-agents',
-    label: 'Standing Agents',
-    description: 'Standing Agent test.',
-  });
   let projectId = 'original-project';
   const service = new StandingAgentsService({
     homeDir: directory,
-    enabled: () =>
-      preview.select({ enabled: () => true, disabled: () => false }),
     scheduler: () => undefined,
     peers: () => [],
     homeProject: (chat, owner) =>
@@ -1013,7 +1004,6 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
   const routes = new Hono().route(
     '/',
     createStandingAgentRoutes({
-      preview,
       service,
       logger: silentLogger,
       person: () => ({
@@ -1049,7 +1039,6 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
       },
       () => true,
     );
-  await registry.setEnabled('standing-agents', true);
   const created = await change('/', 'POST', {
     name: 'Reachable Agent',
     agentSlug: 'station',
@@ -1084,13 +1073,6 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     expect((await change(path, 'POST', channel)).status).toBe(200);
     emitMessage(socket, { author: { id: '4'.repeat(18) } });
     await settle();
-    await registry.setEnabled('standing-agents', false);
-    expect(service.channelKnowledgeScope(conversationId)).toEqual({
-      projectId: 'original-project',
-    });
-    emitMessage(socket);
-    await settle();
-    await registry.setEnabled('standing-agents', true);
     kill(true);
     emitMessage(socket);
     await settle();

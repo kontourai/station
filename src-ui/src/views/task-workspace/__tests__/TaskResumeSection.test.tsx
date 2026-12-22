@@ -12,13 +12,9 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const fixture = vi.hoisted(() => ({
-  flags: new Set<string>(['task-resume']),
   view: vi.fn(),
   resume: vi.fn(),
   dispatch: vi.fn(),
-}));
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => fixture.flags,
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -104,7 +100,6 @@ describe('TaskResumeSection (#4554)', () => {
   });
   beforeEach(() => {
     toastStore.clear();
-    fixture.flags = new Set(['task-resume']);
     fixture.view.mockReset().mockResolvedValue(VIEW);
     fixture.resume.mockReset().mockResolvedValue({
       task: { ...TASK, status: 'ready' },
@@ -114,15 +109,23 @@ describe('TaskResumeSection (#4554)', () => {
     fixture.dispatch.mockReset().mockResolvedValue({});
   });
 
-  test('with the preview off, or on a live Task, nothing is shown and nothing is read', () => {
-    fixture.flags = new Set();
-    const { container, unmount } = renderSection();
-    expect(container.innerHTML).toBe('');
-    unmount();
-    fixture.flags = new Set(['task-resume']);
+  test('on a live Task nothing is shown and nothing is read', () => {
     const live = renderSection({ ...TASK, status: 'in_progress' });
     expect(live.container.innerHTML).toBe('');
     expect(fixture.view).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['a host without resume', new TaskResumeError('unsupported', 404, 'no')],
+    [
+      'an older host with its preview off',
+      new TaskResumeError('task_resume_unavailable', 404, 'off'),
+    ],
+  ])('%s shows nothing', async (_label, error) => {
+    fixture.view.mockRejectedValueOnce(error);
+    const { container } = renderSection();
+    await waitFor(() => expect(fixture.view).toHaveBeenCalledOnce());
+    await waitFor(() => expect(container.innerHTML).toBe(''));
   });
 
   test('the ended header and confirmation work without secure-context crypto; Resume sends what was shown', async () => {

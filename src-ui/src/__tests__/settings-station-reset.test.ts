@@ -209,6 +209,8 @@ describe('buildStationResetPlan', () => {
       'githubAutomationObservations',
       'githubAutomationTasks',
       'isolatedGitHubRepairs',
+      'pullRequestAgentFeedback',
+      'taskTrackerFollowUps',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',

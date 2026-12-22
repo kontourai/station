@@ -388,7 +388,8 @@ admission and returns 404 for an unreadable Session. A host without `hidden` in
 its GET cannot hide Sessions. Deleting a conversation removes every person's
 settled and hidden record for it.
 
-With the `settle-when-done` Feature Preview on, on a self-hosted Station, the GET also returns
+With the `pullRequestAgentFeedback` setting on, on a self-hosted Station, the
+GET also returns
 `autoSettled:{[conversationId]:timestamp}`: when the Station settled each
 conversation because its pull requests merged. That settlement stands while
 the value equals the conversation's `settled` time. The Station settles a
@@ -615,8 +616,7 @@ that reaches its deadline. Shared workspace mode and shared member reads
 omit the field. The composer blocks Start on `no-commits` when the draft runs
 on this Station and rechecks while the blocked composer is visible.
 
-When **Chat workspace choice** is enabled, an eligible local Project read
-also returns `workspaceChoice` with the effective `defaultMode`, the managed
+An eligible local Project read also returns `workspaceChoice` with the effective `defaultMode`, the managed
 `locked` flag and a `worktreeBase` for either default mode. In this view
 `not-git` identifies a folder without a repository and `unchecked` means
 Station could not verify the repository. Shared member reads omit this view.
@@ -687,10 +687,9 @@ with 404.
 ## Project checkout freshness
 
 `GET /api/projects/:slug/checkout-freshness` says how far the Project's
-working directory checkout is behind its upstream branch, behind the
-`stale-project-checkout` Feature Preview. While the preview is off it answers
-404 with `code: 'feature_preview_disabled'`, `previewId` and `settingsPath`, and
-reads nothing. A shared member, like an unknown Project, gets 404
+working directory checkout is behind its upstream branch. A Station from
+before December 21, 2026 with its `stale-project-checkout` preview off answers
+404 with `code: 'feature_preview_disabled'` and reads nothing. A shared member, like an unknown Project, gets 404
 `Project not found`: the answer names a host path.
 
 `GET /api/projects/:slug/memory` lists a Project's memory notes without their
@@ -1433,10 +1432,9 @@ Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`
-is Unix milliseconds. The **Repository sign-in details** preview is off by default;
-an authorized request while off returns 404 with `code: feature_preview_disabled`,
-`previewId: repository-auth-details`, and its Settings path. Authority and preview
-choice are checked before the probe and response release. Default requests keep
+is Unix milliseconds. Authority is checked before the probe and response release.
+A Station from before December 21, 2026 with its **Repository sign-in details**
+preview off returns 404 with `code: feature_preview_disabled`. Default requests keep
 the earlier closed response shape, so older parsers receive no new fields.
 An older host may ignore the opt-in and omit metadata; omission is not a healthy
 account or a repository permission result.
@@ -1678,7 +1676,7 @@ read, each read from its provider at its exact identity:
 readiness?, mergeability, sourceBranch, headSha?}` or `{state: "unavailable" |
 "unsupported", reason}`. A current fact carries `feedback: {state, headSha,
 at?}` (`watching`, `waiting-on-checks`, `sent`, `fixing` or `paused`) only
-while the `pull-request-agent-feedback` preview is on and the requester may
+while the `pullRequestAgentFeedback` setting is on and the requester may
 read the chat that gets that pull request's feedback. It is per Task:
 `fixing` only when that chat is the Task's own run and its open turn is a
 failing-checks feedback message. `readiness` is `clean`, `blocked`, `checks-not-passing`,
@@ -1801,8 +1799,8 @@ Account-bound Devices cannot settle `/room/batches` or reach attachments,
 memory, personal review or personal agent requests. Discovery omits document writing.
 [Shared Task agent requests](#shared-task-agent-requests) use a separate
 preview, publication check and execute permission. General member history
-and live history updates exclude these answers. The default-off
-`task-collaboration` preview changes member presentation and adds a
+and live history updates exclude these answers. Member names show in Task
+rooms, and a private Task's share goes through a
 [publication review](#review-a-task-audience-before-publishing).
 Room permissions stay the same. Hosted and human acceptance remain open.
 
@@ -1939,9 +1937,8 @@ personal-runtime routes; hosted tenancy composes no Task room.
   Clients omit the version when the memory read does not advertise support.
   Older callers may omit the version. On this personal route, an
   `answer` with `keepInBrief: true` retains that version for new Task sessions
-  and engine handoffs. With the Task answer handoff preview off, the request
-  returns `404 feature_preview_disabled` with `previewId: "task-answer-handoff"`
-  and the Feature previews `settingsPath`. An invalid key is `400`
+  and engine handoffs. A Station from before December 21, 2026 with its Task
+  answer handoff preview off returns `404 feature_preview_disabled`. An invalid key is `400`
   (`task_record_key_invalid`); a live-record cap, a missing record or a state
   that does not allow the action is `409`.
   A recorded answer also queues one message for the Task's lead Session
@@ -1959,7 +1956,7 @@ characters, and when that revision was written) to a Task with a summary.
 
 If the open-question count cannot be read, the list still returns the Tasks
 with `openQuestionCountUnavailable: true`. Treat counts as incomplete until
-the next successful read. With **Task Inbox actions** on, a positive count
+the next successful read. A positive count
 includes only automation questions routed to the current reader, alongside
 ordinary questions. `openAutomationWaitIds` lists the included automation
 waits for that Task, or an empty array if none qualify. Neither a count nor
@@ -2533,8 +2530,8 @@ and does not grant native, portable, or financial authority.
 
 ## Shared Task agent requests
 
-The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
-uses a personal host. Append each path below to `/api/tasks/:taskId/room`
+[Shared Task agents](../design/task-room-agent-requests.md#shared-work-negotiation)
+use a personal host. Append each path below to `/api/tasks/:taskId/room`
 and supply exactly one `share` query parameter with the current publication
 UUID. Each call needs a direct local account, its participating browser
 (`orchestration:operate`) and current Project execute access. The response
@@ -2550,7 +2547,7 @@ also return 404. A failed response cannot establish a command's outcome.
 | DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
 | GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
 | GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
-| GET | `/agent-decisions/shared` | With Task review enabled, return `canApprove` and the accepted references, approvers and timestamps for this share. |
+| GET | `/agent-decisions/shared` | Return `canApprove` and the accepted references, approvers and timestamps for this share. |
 | POST | `/agent-decisions/shared` | Send only `expectedActorId` and the exact published `reference`. Requires Project approve permission as well as execute. |
 
 A decision accepts one answer per shared conversation. The host verifies the
@@ -2580,7 +2577,7 @@ and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
 ### Shared answer comments
 
-Enable **Task review** alongside **Shared Task agents**. The account,
+These routes are served with Shared Task agents. The account,
 browser and Project checks above apply even to reads. Start with the exact
 answer URL and append `/review` before the query string. Supply only
 `share`, `sequence`, `proposalDigest` and `contentDigest`, once each. Send
@@ -2742,12 +2739,10 @@ operate-tier viewer next refreshes that conversation, and nothing reconciles
 without one. A store carrying the flag is refused by older Station builds: clear
 it before a rollback.
 
-`GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), behind
-the default-off `task-resume` Feature Preview and only on a personal Station:
-hosted mode mounts neither, and its handshake withdraws the `taskResume` flag.
-With the preview off both answer `404` `task_resume_unavailable`; the `POST`
-reads the preview again under the Task store lock, so a write or replay already
-admitted when the preview is turned off is refused the same way. The caller must
+`GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), only on
+a personal Station: hosted mode mounts neither, and its handshake withdraws the
+`taskResume` flag. A Station from before December 21, 2026 with its
+`task-resume` preview off answers both with `404` `task_resume_unavailable`. The caller must
 be the Station operator in person and not a request that may be an agent's
 (`isOperatorInPersonNotAgent`), on top of the task family's tier (read for the
 `GET`, operate for the `POST`), and must currently be able to read the Task,
@@ -2929,15 +2924,15 @@ names a run or arm that is not this Task's.
 `project` and optional `thread` and `workingDirectory` for checkout resolution.
 Choose `part=checks`, `part=conversation` or `part=files` for a section of
 the [review snapshot](contracts.md). Omit `part` for a full read. For a
-supported GitHub Actions job, the current operator with the workspace
-preview enabled can add `job`, `head` and a zero-based `page` to the checks
+supported GitHub Actions job, the current operator can add `job`, `head`
+and a zero-based `page` to the checks
 request for a log page counted from the end. The server verifies the job on
 the PR head. Responses are private and carry `no-store`. The provider keeps
 at most one completed redacted log in memory for up to a minute for paging.
 
 `POST /api/pull-requests/:provider/:host/:owner/:repo/open` requires the
-operator and a title, with optional body, base and head. When the preview
-is enabled and the request names a readable thread in the Project, Station
+operator and a title, with optional body, base and head. When the request
+names a readable thread in the Project, Station
 tries to link the returned PR to its conversation. Check `linkStatus`
 separately from creation. If the link failed, link the PR that was created.
 
@@ -2963,9 +2958,11 @@ the [route](../../src-server/routes/pull-requests/pull-request-routes.ts) and
 
 ### Pull request agent feedback
 
-Behind the `pull-request-agent-feedback` Feature Preview (every route answers
-404 while it is off) and the `pullRequestFeedback` capability flag, which a
-hosted Station withdraws:
+Behind the `pullRequestAgentFeedback` setting (every route answers 404 while
+it is off; it replaced the `pull-request-agent-feedback`,
+`pull-request-head-review` and `settle-when-done` Feature Previews on
+2026-12-21, whose catalog entries now read as the setting) and the
+`pullRequestFeedback` capability flag, which a hosted Station withdraws:
 
 - `GET /api/pull-request-feedback/conversations/:conversationId` lists each
   pull request linked to or kept on the chat with its owner, switches, status
@@ -3001,8 +2998,7 @@ hosted Station withdraws:
   and `sentChecks`, the failing checks sent about that head. 400 for a
   malformed identity.
 - A `PUT` whose `settings` leave out `reviewEachHead` keeps the value the
-  chat stored; while the `pull-request-head-review` preview is off the
-  field is ignored. Behind that preview as well, both reads add
+  chat stored. Both reads add
   `headReview` (`PullRequestHeadReview`): Station's newest review of one of
   the pull request's heads, whether it is the `current` head's, its state,
   required findings first, and the message that carried them; and
@@ -8371,8 +8367,8 @@ The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The
 `GET /:id/channels` leaf lists eligible and retained Reach from channels.
 The operator binds or unbinds an exact `{kind, id}` on that leaf using
-`POST` or `DELETE`. These leaves require the Orbit preview and
-current access to the caller's own Orbit agent.
+`POST` or `DELETE`. These leaves require current access to the caller's own
+Orbit agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),
@@ -11494,8 +11490,8 @@ authorization, failure, privacy and preview lifecycle limits.
 
 ### Independent code review
 
-Personal hosts expose `GET /api/tasks/:taskId/review/code?taskCreatedAt=...&projectId=...`
-with the existing Task review preview enabled. It returns
+Personal hosts expose `GET /api/tasks/:taskId/review/code?taskCreatedAt=...&projectId=...`.
+It returns
 `station.task-code-review/v1`: the Project ID and creation time, Task checkout
 observation, configured distinct Codex reviewer choices, and the newest 20
 Task-associated review requests. A supplied `projectId` is compared with the

@@ -27,12 +27,13 @@ export function resolveStartContextFromProjectSlug(
 
 export function useStartWorkspaceChoice(
   context: string,
-  enabled: boolean,
   defaults: ProjectChatDefaultsView | undefined,
   initial?: WorkspaceIsolationMode,
 ) {
   const [choice, setChoice] = useState({ context, mode: initial });
-  const availability = enabled ? defaults?.workspaceChoice : undefined;
+  // Absent where the host offers no choice (an older host with its preview
+  // off), so no control appears.
+  const availability = defaults?.workspaceChoice;
   const selected = choice.context === context ? choice.mode : undefined;
   const mode = availability && !availability.locked ? selected : undefined;
   const currentMode = mode ?? availability?.defaultMode;

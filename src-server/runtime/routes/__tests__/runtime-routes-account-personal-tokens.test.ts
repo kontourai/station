@@ -532,7 +532,7 @@ describe('account-tied personal access tokens over the production composition', 
     ]);
   });
 
-  test('repository sign-in details reach gh only for the in-person operator with the preview on, and never refresh', async () => {
+  test('repository sign-in details reach gh only for the in-person operator, and never refresh', async () => {
     const exec = vi.spyOn(gitExec, 'execGitContextCommand').mockResolvedValue({
       stdout: JSON.stringify({
         hosts: {
@@ -569,12 +569,6 @@ describe('account-tied personal access tokens over the production composition', 
       };
     };
 
-    const off = await metadata();
-    expect(off.status).toBe(404);
-    expect(off.body.code).toBe('feature_preview_disabled');
-    expect(exec).not.toHaveBeenCalled();
-
-    await h.previews.setEnabled('repository-auth-details', true);
     const refused = await h.request(path, member.device());
     expect(refused.status, await refused.clone().text()).toBe(403);
     expect(exec).not.toHaveBeenCalled();
@@ -599,10 +593,6 @@ describe('account-tied personal access tokens over the production composition', 
       'hosts',
       '--no-refresh',
     ]);
-
-    await h.previews.setEnabled('repository-auth-details', false);
-    expect((await metadata()).status).toBe(404);
-    expect(exec).toHaveBeenCalledOnce();
   });
 
   test('person notifications isolate paired accounts and persist their read and dismiss state', async () => {

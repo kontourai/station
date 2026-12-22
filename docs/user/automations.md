@@ -34,7 +34,7 @@ for **Run now**, **Pause** or **Resume**, **Edit**, **Duplicate** and
 name each show **Created** and the date, so you can tell them apart. Select
 the name, or a run in **Next 7 days**, to open the automation's own page.
 
-[Orbit routines](settings.md#feature-previews) also show their
+[Orbit routines](settings.md#orbit) also show their
 runs here. In **Orbit**, select the agent and open **Setup** to manage,
 pause or run its routines. Routines
 with a signed webhook trigger have no next scheduled time.
@@ -497,7 +497,7 @@ the Task and choose an answer under **Plan → Open questions** or
 **Details → Started by automation**. By default the Station operator answers
 in person, including through
 `station automation answer-step <run-id> <wait-id> <choice-id>`.
-With **Task Inbox actions** enabled, **Needs you** counts an open team
+**Needs you** counts an open team
 question for its signed-in reviewer on a device with management access.
 An unassigned step goes to the operator. Open **Chats → View questions**
 and choose **Review choices**. A Task can still need your attention for a

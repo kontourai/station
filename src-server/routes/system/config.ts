@@ -200,6 +200,9 @@ const STATION_SAFETY_KEYS = [
   // Whether each new chat gets Station tools that act with its person's
   // access and can delegate work.
   'stationDefaultTools',
+  // Background GitHub reads with the host's gh login that can wake agents.
+  'pullRequestAgentFeedback',
+  'taskTrackerFollowUps',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

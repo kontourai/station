@@ -298,7 +298,7 @@ The floater still checks current access and session availability.
 
 ## Capture a device Screen to a Task
 
-With the **Task review** preview on, open **Task → Review**, choose
+Open **Task → Review**, choose
 **Capture**, and pick the Device session. Commit your workspace changes first.
 An Agent bound to the Task can call `device_capture_to_task`.
 

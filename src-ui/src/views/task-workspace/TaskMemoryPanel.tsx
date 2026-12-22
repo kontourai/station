@@ -29,7 +29,6 @@ import {
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
@@ -473,7 +472,6 @@ function AnswerForm({
   const client = useQueryClient();
   const [expectedVersion, setExpectedVersion] = useState(record.version);
   const questionChanged = expectedVersion !== record.version;
-  const canKeepAnswer = useSurfaceVisibilityFlags().has('task-answer-handoff');
   const [keepInBrief, setKeepInBrief] = useState(false);
   const [text, setText] = useState<string | undefined>(undefined);
   const { DiscardModal } = useUnsavedGuard(Boolean(text));
@@ -503,7 +501,7 @@ function AnswerForm({
         action: 'answer',
         ...(supportsAnswerVersionCheck ? { expectedVersion } : {}),
         text,
-        ...(canKeepAnswer && keepInBrief ? { keepInBrief: true } : {}),
+        ...(keepInBrief ? { keepInBrief: true } : {}),
       },
       {
         onSuccess: () => setText(undefined),
@@ -533,17 +531,15 @@ function AnswerForm({
       <p className="task-memory__hint" aria-live="polite">
         {text.length}/{TASK_MEMORY_LIMITS.recordTextChars}
       </p>
-      {canKeepAnswer && (
-        <label>
-          <input
-            type="checkbox"
-            checked={keepInBrief}
-            disabled={answer.isPending}
-            onChange={(event) => setKeepInBrief(event.target.checked)}
-          />
-          Include this answer in new Task sessions
-        </label>
-      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={keepInBrief}
+          disabled={answer.isPending}
+          onChange={(event) => setKeepInBrief(event.target.checked)}
+        />
+        Include this answer in new Task sessions
+      </label>
       {questionChanged ? (
         <div className="task-memory__conflict">
           <p role="alert">

@@ -161,10 +161,9 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // troubleshoot tools. Served in every deployment mode.
   troubleshootPrepare: true,
   // #4554: GET/POST /api/tasks/:taskId/resume
-  // (src-server/routes/orchestration/task-resume.ts). Whether the route
-  // answers is the `task-resume` Feature Preview's, which refuses with its
-  // own typed code, so an older host's 404 and an off preview stay
-  // distinguishable. Hosted deployments withdraw it: see servesTaskResume.
+  // (src-server/routes/orchestration/task-resume.ts). Hosted deployments
+  // withdraw it: see servesTaskResume. An older host with its `task-resume`
+  // preview off refuses with its own typed code.
   taskResume: true,
   // #4710: GET /api/analytics/usage-rollup (src-server/routes/operations/
   // analytics.ts) filters by `connectionId`/`modelConnectionId` and accepts

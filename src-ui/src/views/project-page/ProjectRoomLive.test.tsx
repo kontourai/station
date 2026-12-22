@@ -361,7 +361,6 @@ test('"is typing" follows the stream and clears when it does', async () => {
 
 test('only the requester can review an answer, save a linked card and choose Start separately', async () => {
   previews.add('project-room-coordinator');
-  previews.add('task-collaboration');
   const answer = message(1, 'Review this change.', {
     actor: { kind: 'agent', id: 'writer', displayName: 'Writer' },
   });
@@ -539,7 +538,6 @@ test('the person who asked can Stop a working request, and Retry asks again with
 });
 
 test('a published channel answer opens only its own Agent profile, and checks visibility again on reopen', async () => {
-  previews.add('task-collaboration');
   const answer = message(1, 'Published answer', {
     actor: { id: 'writer', displayName: 'Original name', kind: 'agent' },
   });
@@ -611,37 +609,4 @@ test('a published channel answer opens only its own Agent profile, and checks vi
   expect(screen.queryByText(/Checks copy|Other Project/)).toBeNull();
   expect(agentCalls).toEqual([]);
   expect(writes).toEqual([]);
-});
-
-test('the default preview leaves a matched channel answer avatar inert', async () => {
-  const answer = message(1, 'Published answer', {
-    actor: { id: 'writer', displayName: 'Writer', kind: 'agent' },
-  });
-  messages.push(answer);
-  const list = await mount();
-  push('agents', {
-    requests: [
-      {
-        requestId: randomCorrelationId(),
-        agentId: 'writer',
-        actor: lin,
-        state: 'published',
-        createdAt: at,
-        updatedAt: at,
-        publishedMessageId: answer.messageId,
-      },
-      {
-        requestId: randomCorrelationId(),
-        agentId: 'writer',
-        actor: lin,
-        state: 'started',
-        createdAt: at,
-        updatedAt: at,
-      },
-    ],
-  });
-  await within(list).findByText('Working on it…');
-  expect(
-    within(list).queryByRole('button', { name: /View profile/ }),
-  ).toBeNull();
 });

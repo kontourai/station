@@ -80,25 +80,13 @@ describe('FeaturePreviewRegistry', () => {
     const registry = new FeaturePreviewRegistry(home(), logger);
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'notification-inbox', enabled: false }),
-      expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
-      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
     ]);
     const probe = bindProbe(registry);
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'notification-inbox', enabled: false }),
-      expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
-      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'probe', enabled: false }),
     ]);
     expect(selectProbe(probe)).toBe('skipped');
@@ -160,12 +148,12 @@ describe('FeaturePreviewRegistry', () => {
     );
     // Changing another preview rewrites the store without discarding the
     // retired choice: removal hides the switch, it does not delete data.
-    await registry.setEnabled('task-review', true);
+    await registry.setEnabled('chat-workspace', true);
     expect(
       JSON.parse(readFileSync(featurePreviewStatePath(directory), 'utf8')),
     ).toEqual({
       'chat-apps': { enabled: true },
-      'task-review': { enabled: true },
+      'chat-workspace': { enabled: true },
     });
   });
 
@@ -179,14 +167,8 @@ describe('FeaturePreviewRegistry', () => {
     );
 
     expect(registry.list()).toEqual([
-      expect.objectContaining({ id: 'task-review', enabled: false }),
-      expect.objectContaining({ id: 'several-model-start', enabled: false }),
-      expect.objectContaining({ id: 'task-capabilities', enabled: false }),
       expect.objectContaining({ id: 'notification-inbox', enabled: false }),
-      expect.objectContaining({ id: 'task-inbox-actions', enabled: false }),
-      expect.objectContaining({ id: 'task-collaboration', enabled: false }),
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
-      expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
     ]);
     await expect(registry.setEnabled('orphaned', false)).rejects.toBeInstanceOf(
       FeaturePreviewNotOfferedError,

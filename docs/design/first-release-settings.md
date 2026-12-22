@@ -152,7 +152,7 @@ On a phone: As the previous screen.
 | Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |
 | Attention snooze | Turn on by default | On by default, with no toggle. |
-| Task review | Hide for the first release | Owned by Projects. Stays off and is not listed for users: it depends on a second preview, and its code-review panel has no tests. |
+| Task review | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222), with Shared Task agents. Personal Stations always offer Review on Tasks. |
 | Save to Project | Turn on by default | Owned by Projects. This design's view is graduate. |
 | Project Overview | Turn on by default | Owned by Projects. Both designs agree. |
 | Project Library | Turn on by default | Owned by Projects. Both designs agree. |
@@ -161,7 +161,7 @@ On a phone: As the previous screen.
 | Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
 | Coordinator chat | Keep | Stays visible. Sub-options: project supervision, and Coordinator in #general (owned by Projects). The working picture graduated into it on 2026-12-18. |
 | Private memory | Graduated 2026-12-21 | Owner decision. Offered on personal Stations; hosted Stations do not offer it. |
-| Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
+| Pull request agent feedback | Setting, off by default | Became the `pullRequestAgentFeedback` setting in Agent runs on 2026-12-21 by owner decision (@briananderson1222), with Pull request head review and Settle when merged. A saved preview choice of on carries over. |
 | Cloud coding agents (Remote task engines) | Graduated 2026-12-21 | Owner decision. Each connection still needs its own acknowledgement and token. |
 | GitHub Copilot engine | Graduated 2026-12-21 | Owner decision. Offered on personal Stations; hosted runtimes refuse it. |
 | OpenCode native engine | Graduated 2026-12-21 | Owner decision. New OpenCode chats run on the `opencode` engine. |
@@ -169,8 +169,8 @@ On a phone: As the previous screen.
 | Local speech | Keep | Stays visible. |
 | Walkthroughs | Keep | Stays visible. |
 | Appearance studio | Keep | Stays visible. |
-| Task capabilities | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Task collaboration | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Task capabilities | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Task Details always shows the capability and evidence path. |
+| Task collaboration | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Sharing a private Task always reviews its audience first. |
 | Chat apps | Removed in #6294 | GitHub Task updates and Jira and Linear control history for their own Tasks. Station ignores saved `chat-apps` choices. |
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Content trust settings | Graduated on 2026-12-21 | Customize → Tools shows each server's trust classification and permissions. |
@@ -185,14 +185,14 @@ On a phone: As the previous screen.
 | Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
 | Third-party history | Setting, off by default | Graduated 2026-12-18 by owner decision (@briananderson1222). Host options has one switch plus a consent for each engine. A saved preview choice of on carries over. |
 | Plugin recovery inventory | Graduated 2026-12-21 | Owner decision. Operator-only. |
-| Repository sign-in details | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Repository sign-in details | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Project Sources always shows the sign-in check. |
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Session goals | Graduated 2026-12-21 | Owner decision. Part of Chat settings. |
 | Context compaction | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Stage chat Agent changes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Stage chat Agent changes | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Switch agent stages the change for the next message. |
 | Session reads from the station CLI | Graduated 2026-12-21 | Owner decision. A person reads their own Sessions. |
-| Stale checkout warning | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Task tracker follow-ups | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Stale checkout warning | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Workspace settings and `get_project` always report a stale checkout. |
+| Task tracker follow-ups | Setting, off by default | Became the `taskTrackerFollowUps` setting in Agent runs on 2026-12-21 by owner decision (@briananderson1222). A saved preview choice of on carries over. |
 | GitHub automation observations | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | GitHub automation Tasks | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Isolated GitHub repairs | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

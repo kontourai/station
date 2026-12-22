@@ -130,14 +130,8 @@ async function setup() {
   const runtime = composePullRequestFeedbackRuntime({
     homeDir,
     hosted: false,
-    featurePreviews: {
-      bind: () => ({
-        select: (branches: {
-          enabled: () => unknown;
-          disabled: () => unknown;
-        }) => (preview.on ? branches.enabled() : branches.disabled()),
-      }),
-    } as never,
+    agentFeedbackEnabled: () => preview.on,
+    featurePreviews: { keepGraduated: () => {} },
     eventStore: world.store,
     inbox: world.inbox,
     orchestration: world.service,
@@ -239,26 +233,23 @@ describe('the composed Task-branch auto-claim', () => {
     );
   });
 
-  it('shows no derived links while the preview is off', async () => {
+  it('shows no derived links while agent feedback is off', async () => {
     const t = await setup();
     await t.tickUntil(Date.now(), () => expect(t.reads.feedback).toBe(1));
     t.preview.on = false;
     expect(t.runtime.derivedLinks(CONVERSATION)).toEqual([]);
   });
 
-  it("a preview read that throws never fails the chat's pull request list", async () => {
+  it("a setting read that throws never fails the chat's pull request list", async () => {
     const world = station();
     const warn = vi.fn();
     const runtime = composePullRequestFeedbackRuntime({
       homeDir: tempDir('pr-feedback-branches-soft-'),
       hosted: false,
-      featurePreviews: {
-        bind: () => ({
-          select: () => {
-            throw new Error('preview registry unavailable');
-          },
-        }),
-      } as never,
+      agentFeedbackEnabled: () => {
+        throw new Error('app config unreadable');
+      },
+      featurePreviews: { keepGraduated: () => {} },
       eventStore: world.store,
       inbox: world.inbox,
       orchestration: world.service,
@@ -282,11 +273,8 @@ describe('the composed Task-branch auto-claim', () => {
       logger: { warn },
     })!;
     closers.push(() => runtime.close());
+    // An unreadable setting reads as off: nothing derived, nothing thrown.
     expect(runtime.derivedLinks(CONVERSATION)).toEqual([]);
-    expect(warn).toHaveBeenCalledWith(
-      'Task-branch pull requests not read',
-      expect.objectContaining({ error: 'preview registry unavailable' }),
-    );
     const explicit = { ...PR, source: 'explicit' as const };
     const declared = { ...PR, ref: '43', source: 'task-declared' as const };
     const app = new Hono().route(

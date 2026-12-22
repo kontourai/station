@@ -190,6 +190,8 @@ export const RETIRED_PREVIEW_SETTINGS = [
   ['plugin-tool-gateway', 'pluginToolGateway'],
   ['storage-report', 'storageSizeSamples'],
   ['station-default-tools', 'stationDefaultTools'],
+  ['pull-request-agent-feedback', 'pullRequestAgentFeedback'],
+  ['task-tracker-follow-ups', 'taskTrackerFollowUps'],
 ] as const satisfies readonly (readonly [string, RetiredPreviewSettingKey])[];
 
 /** Boolean app settings that replaced a retired Feature Preview. */
