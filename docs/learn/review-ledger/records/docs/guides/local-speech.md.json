@@ -100,7 +100,9 @@
 
     "src-ui/src/__tests__/DictationSetup.test.tsx",
 
-    "src-ui/src/__tests__/VoiceFeaturesSection.test.tsx"
+    "src-ui/src/__tests__/VoiceFeaturesSection.test.tsx",
+
+    "src-ui/src/components/voice/speechRecipient.ts"
   ],
 
   "checks": [
