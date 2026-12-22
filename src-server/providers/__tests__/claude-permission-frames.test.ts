@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import {
   ClaudeHookReports,
   ClaudePermissionAsks,
@@ -360,6 +360,9 @@ describe('ClaudePermissionAsks', () => {
   });
 });
 
+const changeTo = (input: unknown) =>
+  JSON.stringify({ hookSpecificOutput: { updatedInput: input } });
+
 describe('#6861: what hooks Station did not install answered', () => {
   const started = (hook_id: string, tool = 'Bash') => ({
     type: 'system',
@@ -380,11 +383,11 @@ describe('#6861: what hooks Station did not install answered', () => {
     },
   });
 
-  test('waits for every hook of the call, and reads each form of allow', async () => {
-    for (const [output, allows] of [
+  test('a hook that has not answered is waited for', async () => {
+    for (const [output, allowed] of [
       [allow, true],
-      [`note\n${allow}`, true],
       ['{"decision":"approve"}', true],
+      [`note\n${allow}`, true],
       ['{"hookSpecificOutput":{"permissionDecision":"\\u0061llow"}}', true],
       ['{"hookSpecificOutput":{"permissionDecision":"ask"}}', false],
       ['', false],
@@ -393,45 +396,64 @@ describe('#6861: what hooks Station did not install answered', () => {
       reports.note(started('slow'));
       reports.note(started('quick'));
       reports.note(answered('quick', ''));
-      const waiting = reports.allowed('Bash', 1_000);
+      const waiting = reports.evidence('Bash', 1_000);
       reports.note(answered('slow', output));
-      expect(await waiting, output).toBe(allows);
+      expect(await waiting, output).toEqual({
+        allowed,
+        changes: [],
+        unknown: false,
+      });
     }
   });
 
-  test('an earlier start is counted from when the call was made', async () => {
-    vi.useFakeTimers();
-    try {
-      const reports = new ClaudeHookReports();
-      reports.note(started('gate'));
-      reports.noteCall('call');
-      reports.note(answered('gate', allow));
-      vi.advanceTimersByTime(60_000);
-      expect(await reports.allowed('Bash', 1, { toolUseId: 'call' })).toBe(
-        true,
-      );
-      // An older call's finished hook says nothing about a new one.
-      reports.noteCall('later');
-      expect(await reports.allowed('Bash', 1, { toolUseId: 'later' })).toBe(
-        false,
-      );
-      // One still running does, whenever it started.
-      reports.note(started('running'));
-      vi.advanceTimersByTime(60_000);
-      reports.noteCall('last');
-      const waiting = reports.allowed('Bash', 1, { toolUseId: 'last' });
-      vi.advanceTimersByTime(1);
-      expect(await waiting).toBe(true);
-    } finally {
-      vi.useRealTimers();
-    }
+  test('a change is said of the tool, and never of one call', async () => {
+    const to = (input: unknown) =>
+      JSON.stringify({ hookSpecificOutput: { updatedInput: input } });
+    const reports = new ClaudeHookReports();
+    reports.note(started('one'));
+    reports.note(answered('one', to({ command: 'a' })));
+    // However much later the next call comes.
+    for (let call = 0; call < 2; call += 1)
+      expect(await reports.evidence('Bash', 1_000)).toEqual({
+        allowed: false,
+        changes: [{ command: 'a' }],
+        unknown: false,
+      });
+    expect((await reports.evidence('Write', 1_000)).changes).toEqual([]);
   });
 
-  test('a silent hook counts as an allow; another tool’s does not count', async () => {
+  test.each([
+    ['text around it', `note ${changeTo({ command: 'c' })}`],
+    ['a string', changeTo('touch other')],
+    ['a list', changeTo(['touch other'])],
+    ['null', changeTo(null)],
+  ])('a change that is not an object is unknown: %s', async (_name, output) => {
+    const reports = new ClaudeHookReports();
+    reports.note(started('odd'));
+    reports.note(answered('odd', output));
+    expect(await reports.evidence('Bash', 1_000)).toEqual({
+      allowed: false,
+      changes: [],
+      unknown: true,
+    });
+  });
+
+  test('a silent hook is unknown until it answers, and is waited for once', async () => {
     const reports = new ClaudeHookReports();
     reports.note(started('other', 'Write'));
-    expect(await reports.allowed('Bash', 20)).toBe(false);
     reports.note(started('silent'));
-    expect(await reports.allowed('Bash', 20)).toBe(true);
+    expect((await reports.evidence('Bash', 20)).unknown).toBe(true);
+    expect((await reports.evidence('Bash', 60_000)).unknown).toBe(true);
+    reports.note(answered('silent', ''));
+    expect((await reports.evidence('Bash', 60_000)).unknown).toBe(false);
+  });
+
+  test('a call that is over stops waiting', async () => {
+    const reports = new ClaudeHookReports();
+    reports.note(started('silent'));
+    const over = new AbortController();
+    const waiting = reports.evidence('Bash', 60_000, over.signal);
+    over.abort();
+    expect((await waiting).unknown).toBe(true);
   });
 });

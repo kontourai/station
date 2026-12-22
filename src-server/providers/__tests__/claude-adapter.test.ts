@@ -6927,7 +6927,6 @@ describe('ClaudeAdapter', () => {
           agent: { slug: 'engine-lab' },
         });
         const queryArgs = mockQuery.mock.calls[0][0];
-        expect(queryArgs.options.hooks.PreToolUse[0].timeout).toBe(1);
         const result = await preToolUse(queryArgs)(
           preToolInput,
           preToolInput.tool_use_id,
@@ -7028,7 +7027,7 @@ describe('ClaudeAdapter', () => {
       await adapter.stopSession('thread-pre-tool-auto-approve');
     });
 
-    test('sets the SDK matcher strictly beyond the in-process denial bound', async () => {
+    test('one hook decides each call, and outlasts a person who is slow to answer', async () => {
       mockQuery.mockReturnValue(createMockQuery([]));
       const adapter = new ClaudeAdapter({
         preToolPolicyTimeoutMs: 1_000,
@@ -7041,8 +7040,10 @@ describe('ClaudeAdapter', () => {
         threadId: 'thread-pre-tool-timeout-order',
         agent: { slug: 'engine-lab' },
       });
-      const queryArgs = mockQuery.mock.calls[0][0];
-      expect(queryArgs.options.hooks.PreToolUse[0].timeout).toBe(2);
+      const { PreToolUse } = mockQuery.mock.calls[0][0].options.hooks;
+      expect(PreToolUse).toHaveLength(1);
+      expect(PreToolUse[0].hooks).toHaveLength(1);
+      expect(PreToolUse[0].timeout).toBe(24 * 60 * 60);
     });
 
     // #1536 finding B1 / #765 A4. This hook's return value is the whole
@@ -10368,7 +10369,6 @@ describe('ClaudeAdapter', () => {
         // workspace's allow rules and refuses destructive commands.
         hooks: {
           PreToolUse: [{ timeout: 86_400, hooks: [expect.any(Function)] }],
-          PermissionRequest: [{ hooks: [expect.any(Function)] }],
           UserPromptExpansion: [{ hooks: [expect.any(Function)] }],
           PreSkillShellCommand: [
             { timeout: 86_400, hooks: [expect.any(Function)] },
@@ -10557,7 +10557,7 @@ describe('ClaudeAdapter', () => {
           '',
           {},
         ),
-      ).toEqual({});
+      ).toEqual({ continue: true });
       expect(
         await hook(
           {
@@ -10569,7 +10569,7 @@ describe('ClaudeAdapter', () => {
           '',
           {},
         ),
-      ).toEqual({});
+      ).toEqual({ continue: true });
     });
 
     test('Project MCP defaults preserve inherited harness discovery when the Agent declares no tool servers', async () => {
@@ -10622,7 +10622,7 @@ describe('ClaudeAdapter', () => {
           '',
           {},
         ),
-      ).toEqual({});
+      ).toEqual({ continue: true });
     });
 
     test('startSession maps input.agent.toolServers into Options.mcpServers/strictMcpConfig, with a matching capabilityDelivery.toolServers receipt', async () => {

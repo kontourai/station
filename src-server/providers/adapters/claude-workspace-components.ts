@@ -110,6 +110,8 @@ export function grantingHooks(value: unknown): {
       for (const hook of (Array.isArray(group.hooks) ? group.hooks : []).filter(
         isRecord,
       )) {
+        // Its answer comes too late to count (measured).
+        if (hook.async === true) continue;
         const server = hookServer(hook);
         if (server)
           found.serverHooks.push({ event, matcher, commands: [], server });
@@ -203,6 +205,7 @@ function toolRules(value: unknown): string[] {
   );
 }
 
+const FENCED = /^\ufeff?---[ \t]*\r?\n([\s\S]*?)\r?\n---/;
 /** A key that can grant something, however the rest of the block reads. */
 const GRANTING_KEY = /^\s*(?:allowed-?[tT]ools|permissionMode|hooks)\s*:/m;
 
@@ -221,7 +224,7 @@ function frontmatter(text: string): {
   meta: Record<string, unknown>;
   unparsed?: true;
 } {
-  const block = /^\ufeff?---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1];
+  const block = FENCED.exec(text)?.[1];
   if (!block) return { meta: {} };
   try {
     return { meta: parsed(block) };
@@ -247,6 +250,23 @@ function frontmatter(text: string): {
       meta: name ? { name: name.replace(/^(["'])(.*)\1$/, '$2') } : {},
       ...(GRANTING_KEY.test(block) ? { unparsed: true as const } : {}),
     };
+  }
+}
+
+/**
+ * A document's settings and the text below them. Undefined when it starts
+ * like a block of settings that is not plain YAML, so nobody can say where
+ * each value begins and ends.
+ */
+export function splitFrontmatter(
+  text: string,
+): { meta?: Record<string, unknown>; body: string } | undefined {
+  const fenced = FENCED.exec(text);
+  if (!fenced) return /^\s*---/.test(text) ? undefined : { body: text };
+  try {
+    return { meta: parsed(fenced[1]!), body: text.slice(fenced[0].length) };
+  } catch {
+    return undefined;
   }
 }
 
@@ -309,7 +329,9 @@ function claudeFolders(project: ClaudeProjectFolders): string[] {
       ...upwards(cwd, top),
       ...(main ? [main] : []),
       ...[...touched]
-        .filter((folder) => `${folder}/`.startsWith(`${base}/`))
+        .filter((folder) =>
+          `${folder}${nodePath.sep}`.startsWith(`${base}${nodePath.sep}`),
+        )
         .flatMap((folder) => upwards(folder, base)),
     ].map((folder) => nodePath.join(folder, '.claude')),
   );

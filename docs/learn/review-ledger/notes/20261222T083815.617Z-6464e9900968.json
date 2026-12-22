@@ -1,0 +1,7 @@
+{
+  "revision": "1a63d813bec23e0a6f1bf100331eb4725c37fc50",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Corrected the two statements on when Station's Claude hook answers allow, after searching the page for hook decisions; an earlier note in this change missed the second one. Line numbers in the links were not rechecked, and the rest was not re-read.","inputs":["docs/design/harness-conduit-alignment.md"]}
+  ]
+}
