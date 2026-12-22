@@ -47,6 +47,7 @@ import { useShowSurface, useShowSurfacePage } from '../contexts/useShowSurface';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
@@ -257,10 +258,10 @@ export default function CommandPalette({
   const surfaceVisibilityFlags = useSurfaceVisibilityFlags();
   // Older hosts refuse the sharing setting while their former
   // `project-sharing-setting` preview is off.
-  const projectSharingSettingServed =
-    useFeaturePreviewsQuery().data?.every(
-      ({ id, enabled }) => id !== 'project-sharing-setting' || enabled,
-    ) === true;
+  const projectSharingSettingServed = graduatedOn(
+    useFeaturePreviewsQuery().data,
+    'project-sharing-setting',
+  );
   const initialProject = request?.projectId;
   const messagesOnly = request?.messagesOnly ?? false;
 

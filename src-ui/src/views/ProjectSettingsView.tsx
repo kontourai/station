@@ -65,6 +65,7 @@ import {
 } from './station/station-sections';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 
 const SECTIONS = [
   ['general', 'General'],
@@ -249,10 +250,10 @@ function ProjectSettingsEditor({
   const { flags, previewsLoading } = useSurfaceVisibility();
   // Older hosts refuse Pause while their former `project-pause-archive`
   // preview is off. Drop this check when those hosts age out.
-  const pauseEnabled =
-    useFeaturePreviewsQuery().data?.every(
-      ({ id, enabled }) => id !== 'project-pause-archive' || enabled,
-    ) === true;
+  const pauseEnabled = graduatedOn(
+    useFeaturePreviewsQuery().data,
+    'project-pause-archive',
+  );
   const coordinationOn = flags.has(PROJECT_COORDINATION_PREVIEW_ID);
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),

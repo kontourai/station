@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useQueries } from '@tanstack/react-query';
 import { type ReactNode, useContext, useState } from 'react';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
@@ -287,7 +288,7 @@ export function TurnFiles({
     scope &&
     !previews.isError &&
     !previews.isFetching &&
-    previews.data?.every((p) => p.id !== 'parallel-worktree' || p.enabled)
+    graduatedOn(previews.data, 'parallel-worktree')
       ? { station, scope, apiBase }
       : undefined;
   const [selected, select] = useState<string>();

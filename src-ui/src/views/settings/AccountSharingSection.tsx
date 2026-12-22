@@ -21,6 +21,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -60,9 +61,7 @@ const sharingRow = settingsRow('project-sharing');
 export function AccountSharingSection() {
   const authority = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery();
-  const offered = previews.data?.every(
-    (preview) => preview.id !== ACCOUNT_SHARING_PREVIEW_ID || preview.enabled,
-  );
+  const offered = graduatedOn(previews.data, ACCOUNT_SHARING_PREVIEW_ID);
   return authority && offered ? (
     <div {...sharingRow} tabIndex={-1}>
       <SharingControls

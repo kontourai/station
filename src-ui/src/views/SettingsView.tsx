@@ -94,6 +94,7 @@ import {
 import { useRegionModelOptional } from '../contexts/RegionModelContext';
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
+import { graduatedOn } from '../hooks/useGraduatedFeature';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useLocale } from '../i18n/LocaleContext';
@@ -314,10 +315,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   // Older hosts refuse the System sharing row while their former
   // `project-sharing-setting` preview is off. Drop this check when those
   // hosts age out.
-  const projectSharingSetting =
-    previews.data?.every(
-      ({ id, enabled }) => id !== 'project-sharing-setting' || enabled,
-    ) === true;
+  const projectSharingSetting = graduatedOn(
+    previews.data,
+    'project-sharing-setting',
+  );
   const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.

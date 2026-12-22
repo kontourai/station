@@ -28,6 +28,7 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import type { PreparedOutgoingText } from '../../hooks/useChatInput';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
@@ -271,9 +272,7 @@ export function ConversationStationHandoff({
   const previews = useFeaturePreviewsQuery();
   // Older hosts refuse these reads while their former `parallel-worktree`
   // preview is off. Drop this check when those hosts age out.
-  const patchPreview = previews.data?.every(
-    (preview) => preview.id !== 'parallel-worktree' || preview.enabled,
-  );
+  const patchPreview = graduatedOn(previews.data, 'parallel-worktree');
   const patchSupport = useQuery({
     queryKey: ['conversation-checkpoint-capability', apiBase],
     enabled: patchPreview === true,

@@ -104,65 +104,6 @@ export function featurePreviewStateStore(
 }
 
 /**
- * Built-in UI previews retired into ordinary behavior on 2026-12-21. A client
- * released before then shows each feature only while the catalog lists it as
- * on, so the catalog keeps a read-only entry that always reads on. Remove an
- * entry once no supported client reads it.
- */
-const GRADUATED_UI_PREVIEWS: readonly Omit<
-  GraduatedFeaturePreviewDefinition,
-  'enabled'
->[] = [
-  {
-    id: 'navigation-history',
-    label: 'Back and Forward',
-    description:
-      'Now part of Station on desktop. This switch can no longer be changed.',
-  },
-  {
-    id: 'send-and-start-another',
-    label: 'Send and start another',
-    description:
-      'Now part of the chat dock. This switch can no longer be changed.',
-  },
-  {
-    id: 'prompt-links',
-    label: 'Prompt links',
-    description: 'Now part of Station. This switch can no longer be changed.',
-  },
-  {
-    id: 'native-attention-badge',
-    label: 'iPhone attention badge',
-    description:
-      'Now part of the iPhone app. This switch can no longer be changed.',
-  },
-  {
-    id: 'linux-tray-actions',
-    label: 'Linux tray actions',
-    description:
-      'Now part of the Linux desktop app. This switch can no longer be changed.',
-  },
-  {
-    id: 'native-project-browser',
-    label: 'Native Project browser',
-    description:
-      'Now part of the Browser pane. This switch can no longer be changed.',
-  },
-  {
-    id: 'inline-browser-activity',
-    label: 'Inline browser activity',
-    description:
-      'Now part of conversations. This switch can no longer be changed.',
-  },
-  {
-    id: 'station-voice',
-    label: 'Station Voice',
-    description:
-      'Now part of chats and Settings › Chat and voice. This switch can no longer be changed.',
-  },
-];
-
-/**
  * Owns persisted operator choices and the ephemeral set of live consumers.
  * The latter intentionally is not persisted: persistence may remember a
  * choice, but it can never make a removed consumer appear in the UI.
@@ -196,8 +137,6 @@ export class FeaturePreviewRegistry {
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
     });
-    for (const entry of GRADUATED_UI_PREVIEWS)
-      this.keepGraduated({ ...entry, enabled: () => true });
     this.state = featurePreviewStateStore(homeDir);
   }
 

@@ -69,43 +69,27 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
-  // Graduated 2026-12-21, when every preview but Chat workspace retired: an
-  // older client shows each control only while its preview reads as on.
-  {
-    id: 'citations',
-    label: 'Citations',
-    description:
-      'Now part of Station, so it stays on. Cite any message, tool output or visual reply and comment on a quote.',
-    enabled: true,
-    transitional: true,
-  },
-  {
-    id: 'integration-content-trust',
-    label: 'Content trust settings',
-    description:
-      'Now part of Station, so it stays on. Each server in Customize → Tools shows its trust settings.',
-    enabled: true,
-    transitional: true,
-  },
-  {
-    id: 'pull-request-references',
-    label: 'Pull request references',
-    description:
-      'Now part of Station, so it stays on. Type # in a chat reply to reference a pull request.',
-    enabled: true,
-    transitional: true,
-  },
 ] as const;
 
 /**
- * Previews retired on 2026-12-21, when every preview but Chat workspace was
- * retired. Clients released since December 4 drop `transitional` entries,
- * and clients from then until the retirement still show each of these
- * controls only while its preview reads as on, so each entry is
- * `graduated`: the SDK keeps it and Settings shows no switch for it.
- * Remove each entry once no supported client still reads it.
+ * Previews retired on 2026-12-21 (owner decision: retire every preview but
+ * Chat workspace) that a client still reads. Clients released before then
+ * show each feature only while its preview reads as on, and clients released
+ * since December 4 drop `transitional` entries before a feature sees them,
+ * so each entry is `graduated`: the SDK keeps it, Settings offers no switch
+ * and counts none, and the registry refuses to change it, since none has a
+ * bind. `personalHost` entries are listed only where a personal Station
+ * serves the feature. Entries whose routes only some compositions serve, or
+ * whose value follows a setting, are kept by runtime composition with the
+ * registry's `keepGraduated` instead. Remove each entry once no supported
+ * client still reads it.
  */
-const RETIRED_PREVIEWS = [
+const GRADUATED_PREVIEWS: readonly {
+  id: string;
+  label: string;
+  description: string;
+  personalHost?: true;
+}[] = [
   {
     id: 'continue-in-project',
     label: 'Save to Project',
@@ -152,15 +136,7 @@ const RETIRED_PREVIEWS = [
     description:
       'Now part of the installed Ops Cockpit layout. This switch can no longer be changed.',
   },
-].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
-/**
- * Previews retired on 2026-12-21 (owner decision: retire every preview but
- * Chat workspace). Clients released before then show each feature only while
- * its entry reads as on. Settings excludes `graduated` entries from switches
- * and counts, and the registry refuses to change them: none has a bind.
- */
-const GRADUATED_PREVIEWS = [
   {
     id: 'draft-references',
     label: 'Draft references',
@@ -215,50 +191,50 @@ const GRADUATED_PREVIEWS = [
     description:
       'Now part of Station, so it stays on. Style controls, saved themes and theme files in Appearance.',
   },
-].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
-/** Graduated with {@link GRADUATED_PREVIEWS}; only a personal host serves them. */
-const PERSONAL_HOST_GRADUATED_PREVIEWS = [
   {
+    personalHost: true,
     id: 'browser-experience',
     label: 'Browser experience',
     description:
       'Now part of Station, so it stays on. Browser zoom, appearance, shortcuts and visible agent actions.',
   },
   {
+    personalHost: true,
     id: 'browser-artifacts',
     label: 'Browser artifacts',
     description:
       'Now part of Station, so it stays on. Browser annotation, recording and network diagnostics.',
   },
   {
+    personalHost: true,
     id: 'device-developer-loop',
     label: 'Device developer loop',
     description:
       'Now part of Station, so it stays on. App logs, Device clips and agent-open auto-float.',
   },
   {
+    personalHost: true,
     id: 'device-lab',
     label: 'Device lab',
     description:
       'Now part of Station, so it stays on. Reserve disposable devices from the Device pane.',
   },
   {
+    personalHost: true,
     id: 'context-cache-inspector',
     label: 'Context and cache inspector',
     description:
       'Now part of Station, so it stays on. See Station Agent context and cache measurements in Usage.',
   },
   {
+    personalHost: true,
     id: 'context-compaction',
     label: 'Context compaction',
     description:
       'Now part of Station, so it stays on. Compact a Station Agent chat from Usage or with /compact.',
   },
-].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
-/** Graduated on 2026-12-21 (eng-2 lane); merged into one catalog below. */
-const RETIRED_PREVIEWS_ENG2 = [
   {
     id: 'permissions-preview',
     label: 'Preview approval modes',
@@ -303,88 +279,127 @@ const RETIRED_PREVIEWS_ENG2 = [
     description:
       'Now part of the Station menu. This switch can no longer be changed.',
   },
-].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
-/**
- * Previews that graduated on 2026-12-21 and that clients released since
- * December 4 still read, so `transitional` would hide them. Each reads as on
- * and `graduated`, which Settings leaves out of its switches. Previews whose
- * routes some Stations do not serve register theirs with the registry's
- * `keepGraduated` where they are served instead.
- */
-const GRADUATED_PREVIEWS_PROJ2 = [
   {
     id: 'pull-request-workspace',
     label: 'Pull request workspace',
     description:
       'Now part of Station, so it stays on. Pull requests open beside their list. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: 'repository-auth-details',
     label: 'Repository sign-in details',
     description:
       'Now part of Project Sources. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
     label: 'Stale checkout warning',
     description:
       'Now part of Workspace settings. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: 'several-model-start',
     label: 'Start on several models',
     description:
       'Now part of Station, so it stays on. Choose Add model in Run settings. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: 'start-workspace-choice',
     label: 'Chat workspace choice',
     description:
       'Now part of Station, so it stays on. Choose the workspace when you start a Project chat. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: STAGED_CONVERSATION_HANDOFF_PREVIEW.id,
     label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
     description:
       'Now part of Station, so it stays on. Switch agent stages the change for your next message. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: 'task-capabilities',
     label: 'Task capabilities',
     description:
       'Now part of Task Details. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: 'task-collaboration',
     label: 'Task collaboration',
     description:
       'Now part of Task rooms. Sharing a Task reviews its audience first. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
   {
     id: 'task-inbox-actions',
     label: 'Task Inbox actions',
     description: 'Now part of Chats. This switch can no longer be changed.',
-    enabled: true,
-    graduated: true,
   },
-] as const;
+  {
+    id: 'citations',
+    label: 'Citations',
+    description:
+      'Now part of Station, so it stays on. Cite any message, tool output or visual reply and comment on a quote.',
+  },
+  {
+    id: 'integration-content-trust',
+    label: 'Content trust settings',
+    description:
+      'Now part of Station, so it stays on. Each server in Customize → Tools shows its trust settings.',
+  },
+  {
+    id: 'pull-request-references',
+    label: 'Pull request references',
+    description:
+      'Now part of Station, so it stays on. Type # in a chat reply to reference a pull request.',
+  },
+
+  {
+    id: 'navigation-history',
+    label: 'Back and Forward',
+    description:
+      'Now part of Station on desktop. This switch can no longer be changed.',
+  },
+  {
+    id: 'send-and-start-another',
+    label: 'Send and start another',
+    description:
+      'Now part of the chat dock. This switch can no longer be changed.',
+  },
+  {
+    id: 'prompt-links',
+    label: 'Prompt links',
+    description: 'Now part of Station. This switch can no longer be changed.',
+  },
+  {
+    id: 'native-attention-badge',
+    label: 'iPhone attention badge',
+    description:
+      'Now part of the iPhone app. This switch can no longer be changed.',
+  },
+  {
+    id: 'linux-tray-actions',
+    label: 'Linux tray actions',
+    description:
+      'Now part of the Linux desktop app. This switch can no longer be changed.',
+  },
+  {
+    id: 'native-project-browser',
+    label: 'Native Project browser',
+    description:
+      'Now part of the Browser pane. This switch can no longer be changed.',
+  },
+  {
+    id: 'inline-browser-activity',
+    label: 'Inline browser activity',
+    description:
+      'Now part of conversations. This switch can no longer be changed.',
+  },
+  {
+    id: 'station-voice',
+    label: 'Station Voice',
+    description:
+      'Now part of chats and Settings › Chat and voice. This switch can no longer be changed.',
+  },
+];
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
@@ -463,11 +478,13 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
-    ...RETIRED_PREVIEWS,
-    ...GRADUATED_PREVIEWS,
-    ...(personalHost ? PERSONAL_HOST_GRADUATED_PREVIEWS : []),
-    ...RETIRED_PREVIEWS_ENG2,
-    ...GRADUATED_PREVIEWS_PROJ2,
+    ...GRADUATED_PREVIEWS.filter(
+      (entry) => personalHost || !entry.personalHost,
+    ).map(({ personalHost: _served, ...entry }) => ({
+      ...entry,
+      enabled: true,
+      graduated: true as const,
+    })),
     ...(hostSettings
       ? [
           {

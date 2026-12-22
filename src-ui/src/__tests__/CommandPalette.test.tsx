@@ -6,7 +6,10 @@ import {
   ConnectionStore,
   ConnectionsProvider,
 } from '@kontourai/station-connect';
-import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR } from '@kontourai/station-contracts/workspace-coding-panels';
+import {
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+} from '@kontourai/station-contracts/workspace-coding-panels';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -1433,6 +1436,110 @@ describe('CommandPalette', () => {
       screen.getByText('Command history reset on this device.'),
     ).toBeTruthy();
     expect(commandFrecencyStorage.read()).toEqual([]);
+  });
+
+  test('Global find shows why a pane is unavailable and announces it when chosen', async () => {
+    paneCatalogMock = {
+      descriptors: [
+        {
+          id: 'builtin:preview',
+          name: 'Preview',
+          description: 'Preview files',
+          renderer: { kind: 'builtin-component', name: 'preview' },
+          modes: [{ id: 'default' }],
+        },
+      ],
+      instances: [{ descriptorId: 'builtin:preview', instanceId: 'preview-1' }],
+      availability: [
+        {
+          descriptorId: 'builtin:preview',
+          instanceId: 'preview-1',
+          input: {
+            rollout: 'available',
+            distribution: 'enabled',
+            requirements: { configuration: true },
+            configuration: 'missing',
+          },
+          availability: {
+            state: 'not-configured',
+            reason: { code: 'configuration-missing', source: 'configuration' },
+            action: { type: 'setup', code: 'complete-configuration' },
+          },
+        },
+      ],
+    };
+    await renderCommandPalette();
+    await open();
+    await typeQuery('Preview');
+    const option = screen.getByRole('option', {
+      name: /^Preview.*Temporarily unavailable/,
+    });
+    expect(option.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(option);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain(
+      'The pane renderer is currently unavailable.',
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
+    expect(commandFrecencyStorage.read()).toEqual([]);
+  });
+
+  test('Global find keeps a layout-bound pane listed with its reason and names it when chosen', async () => {
+    paneCatalogMock = {
+      projectId: 'project-uuid',
+      descriptors: [WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR],
+      instances: [
+        {
+          descriptorId: 'pane:builtin:coding:terminal',
+          instanceId: 'workspace-terminal',
+        },
+      ],
+      availability: [
+        {
+          descriptorId: 'pane:builtin:coding:terminal',
+          instanceId: 'workspace-terminal',
+          input: {
+            rollout: 'available',
+            distribution: 'enabled',
+            context: { project: 'present', workspace: 'present' },
+          },
+          availability: {
+            state: 'available',
+            reason: { code: 'ready', source: 'resolver' },
+          },
+        },
+      ],
+    };
+    await renderCommandPalette();
+    await open();
+    await typeQuery('Terminal');
+    const option = screen.getByRole('option', { name: /^Terminal/ });
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    expect(option.textContent).toContain('Layout needed');
+    fireEvent.click(option);
+    expect(screen.getByRole('status').textContent).toContain(
+      'Open this Project layout before using this pane.',
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  test('Global find keeps a desktop-only setting listed and explains its desktop boundary', async () => {
+    // This file's mocked platform profile is a browser shell, so the desktop
+    // reason is the one announced.
+    await renderCommandPalette();
+    await open();
+    await typeQuery('Desktop app updates');
+    const option = await screen.findByRole('option', {
+      name: (name) =>
+        name.includes('Desktop app updates') && !name.startsWith('Ask Station'),
+    });
+    expect(option.getAttribute('aria-disabled')).toBe('true');
+    expect(option.textContent).toContain('Available in the desktop app.');
+    fireEvent.click(option);
+    expect(screen.getByRole('status').textContent).toContain(
+      'Available in the desktop app.',
+    );
+    expect(navigateMock).not.toHaveBeenCalled();
   });
 
   test('opens a layout-bound pane through its exact selected Project layout', async () => {

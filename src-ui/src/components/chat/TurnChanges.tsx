@@ -4,6 +4,7 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../../contexts/ApiBaseContext';
+import { graduatedOn } from '../../hooks/useGraduatedFeature';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary } from '../LazyBoundary';
@@ -44,11 +45,7 @@ export function TurnChanges({
   );
   // Older hosts refuse these reads while their former `parallel-worktree`
   // preview is off. Drop this check when those hosts age out.
-  const enabled =
-    allowed &&
-    previews.data?.every(
-      (preview) => preview.id !== 'parallel-worktree' || preview.enabled,
-    ) === true;
+  const enabled = allowed && graduatedOn(previews.data, 'parallel-worktree');
   const [expanded, setExpanded] = useState(false);
   const patch =
     enabled && scope

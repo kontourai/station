@@ -285,6 +285,23 @@ describe('CommandPaletteEntry (#4694)', () => {
     await waitFor(() => expect(document.activeElement).toBe(pill));
   });
 
+  test('Global find takes focus back when startup releases it', async () => {
+    startup.active = true;
+    await renderShell();
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Search or run a command/ }),
+    );
+    const search = within(
+      await screen.findByRole('dialog', { name: 'Search this Station' }),
+    ).getByRole('combobox', { name: 'Search' });
+    // JSDOM cannot give the native launch dialog exclusive browser focus.
+    search.blur();
+    expect(document.activeElement).not.toBe(search);
+    startup.active = false;
+    act(() => startup.onHandoff?.());
+    expect(document.activeElement).toBe(search);
+  });
+
   test('clearing the shortcut leaves the desktop action without a keycap', async () => {
     paletteShortcut = 'Not set';
     await renderShell();
