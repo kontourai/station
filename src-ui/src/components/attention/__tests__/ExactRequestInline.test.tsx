@@ -237,7 +237,7 @@ test('an allow that cannot load the full request says where to answer it, and De
           status: 503,
           headers: { 'Content-Type': 'application/json' },
         })
-      : ok({ ...open, approvalContentDigest: `sha256:${'a'.repeat(64)}` });
+      : ok({ ...open, approvalContentDigest: `sha256-${'a'.repeat(64)}` });
   });
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
