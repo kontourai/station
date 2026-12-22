@@ -12,17 +12,14 @@ import {
   memo,
   type ReactNode,
   type RefObject,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react';
-import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { buildInfo } from '../../build-info';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import {
   useNavigation,
   useNavigationActions,
@@ -40,7 +37,7 @@ import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
+import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { Button } from '../Button';
@@ -89,22 +86,15 @@ const loadSections = () => import('./SidebarSections');
 
 // Capture before React removes breakpoint-keyed rows during the commit.
 class NavigationFocusSnapshot extends Component<{
-  isMobile: boolean;
-  mobileOpen: boolean;
+  closed: boolean;
   lastFocus: RefObject<Element | null>;
-  focusedRef: RefObject<Element | null>;
   children: ReactNode;
 }> {
-  getSnapshotBeforeUpdate(previous: Readonly<typeof this.props>) {
-    const active = document.activeElement;
-    this.props.focusedRef.current =
-      !previous.isMobile &&
-      this.props.isMobile &&
-      !this.props.mobileOpen &&
-      active &&
-      active === this.props.lastFocus.current
-        ? active
-        : null;
+  getSnapshotBeforeUpdate() {
+    const { closed, lastFocus } = this.props;
+    // Do not reclaim focus that moved elsewhere before the drawer closed.
+    if (closed && lastFocus.current !== document.activeElement)
+      lastFocus.current = null;
     return null;
   }
 
@@ -151,7 +141,7 @@ function ProjectSidebarImpl() {
   const showSurface = useShowSurface();
   const goHome = () => {
     showSurface('home');
-    if (isMobile) setMobileOpen(false);
+    if (isMobile) closeMobile();
   };
   const mainOccupant = useRegionModelOptional()?.regions.main.occupant;
   // Active when `/` is showing Home, not merely when the route is `/`: with
@@ -237,7 +227,6 @@ function ProjectSidebarImpl() {
     );
   const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
   const hasPins = pinned.length > 0;
-  const { sidebarSections } = useDeviceSettings();
   const emptyOrbitProjects =
     projectsConfirmedEmpty &&
     (pathname === '/standing-agents' ||
@@ -248,14 +237,15 @@ function ProjectSidebarImpl() {
   if (hasPins) hadPins.current = true;
   const waitingOnYouBySlug = useWaitingOnYouCounts();
   const {
-    effectiveCollapsed: sidebarCollapsed,
+    effectiveCollapsed,
+    chatWorkspace,
+    sidebarSections,
     isMobile,
-    mobileOpen,
-    mobileTriggerRef,
-    setMobileOpen,
+    mobileOpener,
+    closeMobile,
   } = useProjectSidebarState();
-  const { enabled: chatWorkspace, foldSidebar } = useChatWorkspacePreview();
-  const effectiveCollapsed = sidebarCollapsed || foldSidebar;
+  const mobileOpen = mobileOpener !== null;
+  const closed = isMobile && !mobileOpen;
   const sidebarWidth = usePanelWidthSetting(SIDEBAR_DEFAULT_WIDTH);
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
@@ -265,7 +255,7 @@ function ProjectSidebarImpl() {
     // The phone drawer leaves before the form returns focus.
     if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
     navigate('/projects/new');
-    if (isMobile) setMobileOpen(false);
+    if (isMobile) closeMobile();
   };
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
@@ -273,19 +263,17 @@ function ProjectSidebarImpl() {
     isMobile,
     navigate,
     activePath: pathname,
-    onAfterNavigate: () => setMobileOpen(false),
+    onAfterNavigate: closeMobile,
     // The quiet New chat closes the drawer for the chat dock, which takes
     // focus itself, so the drawer does not hand it back to its trigger.
     onCloseForChat: () => {
       keepFocusForChat.current = true;
-      setMobileOpen(false);
+      closeMobile();
     },
   } as const;
   const keepFocusForChat = useRef(false);
   const navigationRef = useRef<HTMLElement>(null);
-  const wasMobileOpen = useRef(false);
-  const returnFocusRef = useRef<HTMLElement[]>([]);
-  const breakpointFocusRef = useRef<Element | null>(null);
+  const returnFocusRef = useRef<HTMLElement[] | null>(null);
   const lastNavigationFocus = useRef<Element | null>(null);
   const [navigationHidden, setNavigationHidden] = useState(false);
 
@@ -301,94 +289,60 @@ function ProjectSidebarImpl() {
   }, [isMobile, mobileOpen]);
 
   useLayoutEffect(() => {
-    const closed = isMobile && !mobileOpen;
-    const removedFocus = breakpointFocusRef.current;
-    breakpointFocusRef.current = null;
-    if (
-      closed &&
-      (navigationRef.current?.contains(document.activeElement) ||
-        (removedFocus && !removedFocus.isConnected))
-    ) {
-      const triggers = Array.from(
-        document.querySelectorAll<HTMLElement>(
-          'button[aria-controls="mobile-navigation"]',
-        ),
-      );
-      const main = document.querySelector<HTMLElement>('main');
-      if (keepFocusForChat.current) {
-        // Out of the closing drawer, and nowhere else: the dock focuses.
-        (document.activeElement as HTMLElement | null)?.blur();
-        setNavigationHidden(closed);
-        return;
-      }
-      const chain = wasMobileOpen.current
-        ? returnFocusRef.current
-        : [
-            ...triggers,
-            ...triggers.flatMap((trigger) =>
-              captureReturnFocus(trigger).slice(1),
-            ),
-            ...(main ? [main] : []),
-          ];
-      applyReturnFocus(chain, navigationRef.current);
-    }
     setNavigationHidden(closed);
-  }, [isMobile, mobileOpen]);
-
-  // The mobile drawer's return focus goes through the shared module
-  // (archive#1245). Its own copy was `if (trigger?.isConnected) trigger.focus`
-  // the exact archive#1126 shape: `isConnected` answers "is it in the document", not
-  // "can it take focus", and there was no fallback when the trigger did not
-  // survive. The drawer navigates, so the header button that opened it can be
-  // replaced by the destination's own header, and a hamburger inside a
-  // collapsed section is connected but unfocusable.
-  useEffect(() => {
-    if (!isMobile) {
-      wasMobileOpen.current = false;
-      return;
-    }
-    if (mobileOpen) {
-      wasMobileOpen.current = true;
-      // Captured while the trigger and its ancestors are all still attached:
-      // React detaches a removed row on its own, which nulls `parentElement`
-      // and leaves nothing to walk at restore time.
-      returnFocusRef.current = captureReturnFocus(mobileTriggerRef.current);
-      const frame = requestAnimationFrame(() => {
-        navigationRef.current
-          ?.querySelector<HTMLElement>('.sidebar__mobile-close')
-          ?.focus();
-      });
+    const opener = returnFocusRef.current;
+    returnFocusRef.current = isMobile ? mobileOpener : null;
+    if (!isMobile) return;
+    const nav = navigationRef.current;
+    if (mobileOpener) {
+      const frame = requestAnimationFrame(() =>
+        nav?.querySelector<HTMLElement>('.sidebar__mobile-close')?.focus(),
+      );
       return () => cancelAnimationFrame(frame);
     }
-    if (!wasMobileOpen.current) return;
-    wasMobileOpen.current = false;
-    const chain = returnFocusRef.current;
-    returnFocusRef.current = [];
     if (keepFocusForChat.current) {
       keepFocusForChat.current = false;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && nav?.contains(active)) active.blur();
       return;
     }
-    const frame = restoreReturnFocus(chain, navigationRef.current);
-    return () => cancelAnimationFrame(frame);
-  }, [isMobile, mobileOpen, mobileTriggerRef]);
+    if (opener) {
+      // Move focus out before hiding the drawer. Recheck on the next frame
+      // in case navigation replaced the opener or claimed focus itself.
+      if (nav?.contains(document.activeElement)) applyReturnFocus(opener, nav);
+      const frame = restoreReturnFocus(opener, nav);
+      return () => cancelAnimationFrame(frame);
+    }
+    // Desktop became a closed phone drawer. Try every visible toggle before
+    // their ancestors, then let the shared helper fall back to main.
+    if (!lastNavigationFocus.current) return;
+    const triggers = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        'button[aria-controls="mobile-navigation"]',
+      ),
+    );
+    applyReturnFocus(
+      [
+        ...triggers,
+        ...triggers.flatMap((trigger) => captureReturnFocus(trigger).slice(1)),
+      ],
+      nav,
+    );
+  }, [closed, isMobile, mobileOpener]);
 
   const handleNavigationKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
     if (!isMobile || !mobileOpen) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      setMobileOpen(false);
+      closeMobile();
       return;
     }
     if (event.key !== 'Tab') return;
 
     wrapTabFocus(
       event,
-      Array.from(
-        navigationRef.current?.querySelectorAll<HTMLElement>(
-          FOCUSABLE_SELECTOR,
-        ) ?? [],
-      ).filter((element) => element.getClientRects().length > 0),
+      tabStops(navigationRef.current, { requireLayout: true }),
     );
   };
 
@@ -511,7 +465,7 @@ function ProjectSidebarImpl() {
             }
             collapsed={effectiveCollapsed}
             showProjectChats={showProjectChats}
-            onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
+            onNavigate={isMobile ? closeMobile : undefined}
             accent={accentBySlug.get(project.slug)}
             attentionCount={attentionByProject.get(project.slug) ?? 0}
             waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
@@ -581,15 +535,10 @@ function ProjectSidebarImpl() {
         <div
           className="sidebar-backdrop"
           aria-hidden="true"
-          onClick={() => setMobileOpen(false)}
+          onClick={closeMobile}
         />
       )}
-      <NavigationFocusSnapshot
-        isMobile={isMobile}
-        mobileOpen={mobileOpen}
-        lastFocus={lastNavigationFocus}
-        focusedRef={breakpointFocusRef}
-      >
+      <NavigationFocusSnapshot closed={closed} lastFocus={lastNavigationFocus}>
         {/* A chunk that fails to load inside the sidebar is one compact row
           (the icon rail's mark when collapsed), never a bordered card. */}
         <LazyBoundaryPlacementProvider
@@ -627,7 +576,7 @@ function ProjectSidebarImpl() {
               homeLabel={homeLabel}
               channelBadge={releaseChannelBadge}
               isMobile={isMobile}
-              onCloseMobile={() => setMobileOpen(false)}
+              onCloseMobile={closeMobile}
               onGoHome={goHome}
             />
 
@@ -687,7 +636,7 @@ function ProjectSidebarImpl() {
                 isMobile={isMobile}
                 navigate={navigate}
                 activePath={pathname}
-                onAfterNavigate={() => setMobileOpen(false)}
+                onAfterNavigate={closeMobile}
               />
               {arrangeSections ? (
                 <LazyBoundary
