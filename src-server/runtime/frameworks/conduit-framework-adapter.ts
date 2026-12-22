@@ -25,7 +25,19 @@ const unavailableInstall = Object.freeze({
   context: 'unavailable',
 } as const);
 
-/** Station's existing IAgentHooks projection, narrower than each host's full API. */
+const observeOnly = Object.freeze({
+  decision: 'unavailable',
+  contextInjection: 'unavailable',
+} as const);
+
+/**
+ * Station's existing IAgentHooks projection, narrower than each host's full
+ * API. Influence is explicit per phase: only `beforeToolCall` decides (it
+ * allows or denies the call); `afterToolCall` and `afterInvocation` observe,
+ * and no phase injects context. The deprecated aggregate `blocking` would
+ * expand to a `native` decision on every phase, which IAgentHooks does not
+ * deliver.
+ */
 const stationFrameworkCapabilities: HostCapabilities = Object.freeze({
   lifecycle: Object.freeze({
     'session-start': 'unavailable',
@@ -34,8 +46,18 @@ const stationFrameworkCapabilities: HostCapabilities = Object.freeze({
     'after-tool': 'native',
     stop: 'approximated',
   }),
+  influence: Object.freeze({
+    'session-start': observeOnly,
+    'before-model': observeOnly,
+    'before-tool': Object.freeze({
+      decision: 'native',
+      contextInjection: 'unavailable',
+    } as const),
+    'after-tool': observeOnly,
+    stop: observeOnly,
+  }),
   contextInjection: 'unavailable',
-  blocking: 'native',
+  blocking: 'unavailable',
   install: unavailableInstall,
 });
 
