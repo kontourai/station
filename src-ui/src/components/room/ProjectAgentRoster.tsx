@@ -39,7 +39,12 @@ export default function ProjectAgentRoster({
   if (requested && pending)
     return <SkeletonBlock label="Loading Project agents" />;
   if (requested && !failed && !rows?.length)
-    return <Empty variant="compact" label="No Project agents to show." />;
+    return (
+      <Empty
+        variant="compact"
+        label="There are no visible agents in this Project."
+      />
+    );
   if (supported === false || (failed ? !enabled : !rows?.length)) return null;
   return (
     <PageSection title="Project agents">

@@ -207,6 +207,10 @@ test.each([390, 1440])(
           offer,
           dialog.getByRole('combobox', { name: 'Hand over to' }),
           dialog.getByRole('button', { name: 'Suspend…' }),
+          dialog.getByRole('button', { name: 'Assign work' }),
+          dialog.getByRole('button', { name: 'Invite to this Task' }),
+          dialog.getByRole('button', { name: 'More agent actions' }),
+          dialog.getByRole('button', { name: 'Refresh profile' }),
         ])
           expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
             44,
