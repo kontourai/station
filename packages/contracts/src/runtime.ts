@@ -370,8 +370,9 @@ const isFiniteNonnegative = (value: unknown): value is number =>
 function readContextAwaiting(value: unknown) {
   if (
     !isRecord(value) ||
-    Object.keys(value).length !== 1 ||
-    !Object.hasOwn(value, 'provider') ||
+    // Exactly one own key, and it is `provider` (no `Object.hasOwn`: the
+    // contracts package also compiles for pre-ES2022 libs).
+    Object.keys(value).join() !== 'provider' ||
     typeof value.provider !== 'string' ||
     value.provider.length === 0 ||
     value.provider.length > 128

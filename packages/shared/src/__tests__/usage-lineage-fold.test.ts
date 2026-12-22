@@ -247,7 +247,11 @@ describe('foldLineageUsageEvents (#5389)', () => {
     provider: string,
     threadId: string,
     turnId: string,
-    context: { contextTokens?: number; contextPercent?: number },
+    context: {
+      contextTokens?: number;
+      contextWindowTokens?: number;
+      contextPercent?: number;
+    },
   ) => [
     ev({
       method: 'token-usage.updated',
