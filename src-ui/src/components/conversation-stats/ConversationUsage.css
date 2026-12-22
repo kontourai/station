@@ -122,6 +122,53 @@
   gap: var(--k-space-1);
 }
 
+.conversation-usage__comparison {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+}
+
+.conversation-usage__comparison > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--k-space-2);
+}
+
+.conversation-usage__comparison dd {
+  display: contents;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage__comparison meter {
+  grid-column: 1 / -1;
+  inline-size: 100%;
+  block-size: var(--k-space-3);
+  accent-color: var(--st-accent);
+}
+
+.conversation-usage__comparison meter::-webkit-meter-bar {
+  border: 0;
+  background: var(--k-line-strong);
+}
+
+.conversation-usage__comparison meter::-webkit-meter-optimum-value {
+  background: var(--st-accent);
+  border-radius: var(--k-radius-sm);
+}
+
+.conversation-usage__comparison meter::-moz-meter-bar {
+  background: var(--st-accent);
+}
+
+.conversation-usage .chat-details-usage__totals {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.conversation-usage .chat-details-usage__totals > div {
+  flex-basis: max-content;
+}
+
 .conversation-usage .usage-chart__mark[data-values] {
   grid-template-columns: minmax(0, 1fr) auto;
   row-gap: var(--k-space-1);

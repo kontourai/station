@@ -1,8 +1,8 @@
+import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
 import { type RefObject, useContext, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
-import { useIsMobile } from '../../hooks/useIsMobile';
 import { Button } from '../Button';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { SubagentTranscriptCard } from '../chat/SubagentTranscriptCard';
@@ -19,7 +19,6 @@ import {
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
 import {
   type ChatInspectorData,
   ChatInspectorDetails,
@@ -34,32 +33,25 @@ import { TerminalPanel } from './TerminalPanel';
 import { useTerminalSessionStore } from './terminalSessionStore';
 import './ChatCodingInspectorPanel.css';
 
-const detailTabs = [
-  { key: 'details', label: 'Overview' },
-  { key: 'setup', label: 'Setup' },
-  { key: 'usage', label: 'Usage' },
-  { key: 'delegated', label: 'Delegated' },
-] as const;
-
+const detailsTab = { key: 'details', label: 'Details' } as const;
+const usageTab = { key: 'usage', label: 'Usage' } as const;
 const workTab = { key: 'work', label: 'Work' } as const;
+const filesTab = { key: 'files', label: 'Files' } as const;
+const changesTab = { key: 'changes', label: 'Changes' } as const;
+const terminalTab = { key: 'terminal', label: 'Terminal' } as const;
+const classicTabs = [detailsTab, usageTab, changesTab, filesTab, terminalTab];
 const workspaceTabs = [
-  { key: 'details', label: 'Details' },
-  { key: 'files', label: 'Files' },
-  { key: 'changes', label: 'Changes' },
-  { key: 'terminal', label: 'Terminal' },
-] as const;
-
-const classicTabs = [
-  workspaceTabs[0],
-  detailTabs[2],
-  workspaceTabs[2],
-  workspaceTabs[1],
-  workspaceTabs[3],
+  { key: 'setup', label: 'Setup' },
+  usageTab,
+  { key: 'delegated', label: 'Delegated' },
+  filesTab,
+  changesTab,
+  terminalTab,
 ] as const;
 
 export type ChatInspectorTab =
   | typeof workTab.key
-  | (typeof detailTabs)[number]['key']
+  | typeof detailsTab.key
   | (typeof workspaceTabs)[number]['key'];
 
 export function ChatInspectorFiles({
@@ -121,15 +113,10 @@ export function ChatInspectorPanel({
   onClose: () => void;
 }) {
   const [filePath, setFilePath] = useState<string | null>(null);
-  const tab =
-    selectedTab === 'work' && !(chatWorkspace && canOpenWork)
-      ? 'details'
-      : selectedTab;
   const mountWork = useContext(WorkMountContext);
-  const pageOnPhone = useIsMobile() && (tab === 'usage' || tab === 'work');
   const availableTabs = canOpenWork
-    ? [workspaceTabs[0], workTab, ...workspaceTabs.slice(1)]
-    : workspaceTabs;
+    ? [detailsTab, workTab, ...workspaceTabs]
+    : [detailsTab, ...workspaceTabs];
   const git = details.gitStatus;
   const tabs = chatWorkspace
     ? availableTabs.map((item) =>
@@ -138,11 +125,8 @@ export function ChatInspectorPanel({
           : item,
       )
     : classicTabs;
-  const mainTab =
-    chatWorkspace && detailTabs.some(({ key }) => key === tab)
-      ? 'details'
-      : tab;
-  const detailTabId = `${id}-details`;
+  const selected = tabs.find((item) => item.key === selectedTab) ?? detailsTab;
+  const tab = selected.key;
   const history = useChatInspectorLineage(
     data.conversationId,
     data.apiBase,
@@ -274,80 +258,37 @@ export function ChatInspectorPanel({
         onFileSelect={(intent) => setFilePath(intent.path)}
       />
     );
+  function selectTab(key: string) {
+    const selected = tabs.find((entry) => entry.key === key);
+    if (selected) onSelect(selected.key);
+  }
   const content = (
     <>
-      {pageOnPhone ? (
-        <div className="responsive-dialog-header">
-          <Button variant="ghost" onClick={onClose}>
-            ‹ Chat
-          </Button>
-        </div>
-      ) : (
-        <ResponsiveDialogHeader
-          title="This chat"
-          closeLabel="Close inspector"
-          onClose={onClose}
-        />
-      )}
-      <Tabs
-        id={id}
-        items={tabs}
-        activeKey={mainTab}
-        onSelect={(key) => {
-          const selected = tabs.find((entry) => entry.key === key);
-          if (selected) onSelect(selected.key);
-        }}
-        activation="manual"
-        aria-label="Chat inspector"
-        className="chat-inspector__tabs"
+      <ResponsiveDialogHeader
+        title="This chat"
+        closeLabel="Close inspector"
+        onClose={onClose}
       />
-      {tabs.map(({ key }) => (
-        <div
-          key={key}
-          id={tabPanelElementId(id, key)}
-          role="tabpanel"
-          aria-labelledby={tabElementId(id, key)}
-          className={`chat-inspector__panel${key === 'usage' ? ' chat-inspector__panel--usage' : ''}`}
-          hidden={mainTab !== key}
-        >
-          {mainTab !== key ? null : chatWorkspace && key === 'details' ? (
-            <>
-              <Tabs
-                id={detailTabId}
-                items={detailTabs}
-                activeKey={tab}
-                onSelect={(selected) => {
-                  const detail = detailTabs.find(
-                    (item) => item.key === selected,
-                  );
-                  if (detail) onSelect(detail.key);
-                }}
-                activation="manual"
-                aria-label="Chat details"
-                className="chat-inspector__tabs"
-              />
-              {detailTabs.map(({ key: detail }) => (
-                <div
-                  key={detail}
-                  id={tabPanelElementId(detailTabId, detail)}
-                  role="tabpanel"
-                  aria-labelledby={tabElementId(detailTabId, detail)}
-                  className={
-                    detail === 'usage'
-                      ? 'chat-inspector__panel--usage'
-                      : undefined
-                  }
-                  hidden={tab !== detail}
-                >
-                  {tab === detail && renderPanel(detail)}
-                </div>
-              ))}
-            </>
-          ) : (
-            renderPanel(key)
-          )}
-        </div>
-      ))}
+      <Select
+        className="chat-inspector__picker"
+        aria-label="Chat inspector"
+        value={tab}
+        onChange={(event) => selectTab(event.target.value)}
+      >
+        {tabs.map((item) => (
+          <option key={item.key} value={item.key}>
+            {item.label}
+            {'count' in item ? ` (${item.count})` : ''}
+          </option>
+        ))}
+      </Select>
+      <section
+        key={tab}
+        className={`chat-inspector__panel${tab === 'usage' ? ' chat-inspector__panel--usage' : ''}`}
+        aria-label={selected.label}
+      >
+        {renderPanel(tab)}
+      </section>
     </>
   );
   return inline ? (
@@ -362,9 +303,8 @@ export function ChatInspectorPanel({
       onClose={onClose}
       anchorRef={anchorRef}
       returnFocusTarget={returnFocusTarget}
-      overlayClassName="session-context-sheet-overlay"
-      panelClassName={`session-context-sheet-panel chat-inspector chat-inspector--overlay${pageOnPhone ? ' chat-inspector--usage-page' : ''}`}
-      sheetGesture={!pageOnPhone}
+      overlayClassName="session-context-sheet-overlay responsive-sheet"
+      panelClassName="session-context-sheet-panel chat-inspector chat-inspector--overlay"
     >
       {content}
     </ResponsiveDialogSurface>
