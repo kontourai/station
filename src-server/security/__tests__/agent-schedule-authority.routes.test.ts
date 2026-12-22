@@ -122,7 +122,10 @@ import { createProjectPrincipalPermission } from '../../services/projects/projec
 import { ProjectService } from '../../services/projects/project-service.js';
 import type { ScheduledConversationRunInput } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { conversationAutomationsFrom } from '../../services/scheduling/scheduled-conversation-runs.js';
-import { createSchedulerLedger } from '../../services/scheduling/scheduler-ledger.js';
+import {
+  createSchedulerLedger,
+  type MonitorUsage,
+} from '../../services/scheduling/scheduler-ledger.js';
 import { SchedulerService } from '../../services/scheduling/scheduler-service.js';
 import { stationControlScopeRefusal } from '../../tools/station-control-policy.js';
 import { STATION_CONTROL_CALLER_TOKEN_HEADER } from '../../tools/station-control-shared.js';
@@ -4279,6 +4282,10 @@ describe('recovering a monitor binds the observed job and its owner', () => {
     const ledger = createSchedulerLedger({
       directory: makeTempDir('monitor-recovery-'),
     });
+    /** What the finished Task reported; a test clears it to withhold usage. */
+    const evidence: { usage?: MonitorUsage } = {
+      usage: { turns: 1, tokens: 20, runtimeMs: 30 },
+    };
     const scheduler = new SchedulerService({
       logger: quietLogger(),
       builtin: {
@@ -4288,15 +4295,15 @@ describe('recovering a monitor binds the observed job and its owner', () => {
           triggers.map(({ triggerId }) => ({
             triggerId,
             terminal: 'completed' as const,
-            usage: { turns: 1, tokens: 20, runtimeMs: 30 },
+            ...evidence,
           })),
       },
     });
     const served = await boot({ hosted: false, scheduler, ...access });
     let revision = 0;
-    const jobId = async () => {
-      const [job] = await scheduler.listJobs();
-      return job!.unattendedPrincipal!.jobId;
+    const jobId = async (name = 'watch') => {
+      const jobs = await scheduler.listJobs();
+      return jobs.find((job) => job.name === name)!.unattendedPrincipal!.jobId;
     };
     const accounting = async () => {
       const read = ledger.readMonitorAccounting({
@@ -4306,9 +4313,9 @@ describe('recovering a monitor binds the observed job and its owner', () => {
       if (read.kind !== 'available') throw new Error(read.kind);
       return read.value;
     };
-    const add = async () => {
+    const add = async (name = 'watch') => {
       await scheduler.addJob({
-        name: 'watch',
+        name,
         schedule: { kind: 'every', everyMs: 3_600_000 },
         prompt: 'Observe',
         createdBy: { userId: owner },
@@ -4320,12 +4327,15 @@ describe('recovering a monitor binds the observed job and its owner', () => {
           agentId: 'station',
         },
       });
-      return jobId();
+      return jobId(name);
     };
     /** One Task the monitor started, settled with or without its usage. */
-    const settleTask = async (terminal: 'completed' | 'indeterminate') => {
+    const settleTask = async (
+      terminal: 'completed' | 'indeterminate',
+      name = 'watch',
+    ) => {
       const reserved = ledger.reserveMonitorTrigger({
-        monitorId: await jobId(),
+        monitorId: await jobId(name),
         ownerId: 'personal',
         fingerprint: `revision-${++revision}`,
       });
@@ -4342,7 +4352,7 @@ describe('recovering a monitor binds the observed job and its owner', () => {
           ? { usage: { turns: 1, tokens: 20, runtimeMs: 30 } }
           : {}),
       });
-      ledger.update('watch', { monitorState: { lastOutcome: 'terminal' } });
+      ledger.update(name, { monitorState: { lastOutcome: 'terminal' } });
       return triggerId;
     };
     const replace = async () => {
@@ -4354,6 +4364,7 @@ describe('recovering a monitor binds the observed job and its owner', () => {
     const at = { baseUrl: served.baseUrl, port: served.port };
     return {
       scheduler,
+      evidence,
       at,
       add,
       settleTask,
@@ -4397,6 +4408,19 @@ describe('recovering a monitor binds the observed job and its owner', () => {
           consumedTokens: 0,
           consumedRuntimeMs: 0,
         });
+        // What the page reads next: confirmed zeros, and nothing of the old Task.
+        const listed = await personRequest(
+          'GET',
+          '/scheduler/jobs',
+          undefined,
+          world.at.baseUrl,
+        );
+        expect(listed.body.data[0].monitorState).toEqual({
+          completedTurns: 0,
+          consumedTokens: 0,
+          consumedRuntimeMs: 0,
+          usageKnown: true,
+        });
         await world.settleTask('completed');
       }
     } finally {
@@ -4420,22 +4444,49 @@ describe('recovering a monitor binds the observed job and its owner', () => {
     }
   });
 
-  test('resolve needs its own trigger, and restart waits until usage is known', async () => {
+  test('resolve needs its own trigger and reported usage, and restart waits until usage is known', async () => {
     const world = await monitorWorld();
     try {
+      await world.add('other');
+      const otherTriggerId = await world.settleTask('completed', 'other');
       const jobId = await world.add();
       const triggerId = await world.settleTask('indeterminate');
       const resolve = { triggerId, action: 'resolve' };
+      const usage = world.evidence.usage;
+      const unresolved = await world.accounting();
+      expect(unresolved).toMatchObject({ usageKnown: false, triggerId });
 
-      expect((await world.post(`${RESTART}?jobId=${jobId}`)).status).toBe(500);
-      for (const body of [undefined, null, { action: 'resolve' }])
+      const busy = await world.post(`${RESTART}?jobId=${jobId}`);
+      expect([busy.status, busy.body.error]).toEqual([
+        409,
+        expect.stringContaining('still authoritative'),
+      ]);
+      for (const body of [
+        undefined,
+        null,
+        { action: 'resolve' },
+        { ...resolve, triggerId: ' ' },
+      ])
         expect((await world.post(RESOLVE, body)).status).toBe(400);
-      expect(
-        (await world.post(RESOLVE, { ...resolve, triggerId: 'another' }))
-          .status,
-      ).toBe(500);
-      expect((await world.accounting()).usageKnown).toBe(false);
+      // Another job's trigger answers exactly like one that does not exist.
+      for (const foreign of [otherTriggerId, 'absent'])
+        expect(
+          await world.post(RESOLVE, { ...resolve, triggerId: foreign }),
+        ).toEqual({
+          status: 404,
+          body: { success: false, error: 'Monitor trigger not found' },
+        });
+      world.evidence.usage = undefined;
+      expect(await world.post(RESOLVE, resolve)).toEqual({
+        status: 409,
+        body: {
+          success: false,
+          error: 'Monitor Task has no authoritative terminal usage yet',
+        },
+      });
+      expect(await world.accounting()).toEqual(unresolved);
 
+      world.evidence.usage = usage;
       const resolved = await world.post(RESOLVE, resolve);
       expect(resolved.status).toBe(200);
       expect(await world.accounting()).toMatchObject({

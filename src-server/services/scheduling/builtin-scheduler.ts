@@ -138,8 +138,8 @@ function createRequestFingerprint(request: Record<string, unknown>): string {
 }
 
 export class SchedulerJobNotFoundError extends Error {
-  constructor(name: string) {
-    super(`Job '${name}' not found`);
+  constructor(name: string, message = `Job '${name}' not found`) {
+    super(message);
     this.name = 'SchedulerJobNotFoundError';
   }
 }
@@ -2602,7 +2602,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (updated.kind === 'unavailable') throw storageError(updated);
     if (updated.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
-    if (updated.kind === 'busy') throw new Error(monitorBusyMessage(target));
+    if (updated.kind === 'busy')
+      throw new SchedulerJobConflictError(target, monitorBusyMessage(target));
     this.broadcast({
       event: 'monitor.restarted',
       job: target,
@@ -2636,7 +2637,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
       this.ledger.monitorTrigger(input.triggerId),
     );
     if (!trigger || trigger.monitorId !== view.unattendedPrincipal.jobId)
-      throw new Error('Monitor resolution trigger is not owned by this job');
+      throw new SchedulerJobNotFoundError(target, 'Monitor trigger not found');
     if (!this.options.readMonitorTerminals)
       throw new Error('Monitor Task evidence is unavailable');
     const terminal = (await this.options.readMonitorTerminals([trigger])).find(
@@ -2650,7 +2651,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
       terminal.usage.tokens === undefined ||
       terminal.usage.runtimeMs === undefined
     )
-      throw new Error('Monitor Task has no authoritative terminal usage yet');
+      throw new SchedulerJobConflictError(
+        target,
+        'Monitor Task has no authoritative terminal usage yet',
+      );
     const resolved = this.ledger.resolveIndeterminateMonitor({
       monitorId: view.unattendedPrincipal.jobId,
       ownerId: 'personal',
@@ -2672,7 +2676,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     });
     if (resolved.kind === 'unavailable') throw storageError(resolved);
     if (resolved.kind !== 'applied')
-      throw new Error(
+      throw new SchedulerJobConflictError(
+        target,
         'Monitor resolution does not match its exact Task receipt',
       );
     this.options.onMonitorTerminal?.(input.triggerId);

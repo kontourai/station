@@ -8925,13 +8925,15 @@ and state so it can start new Tasks. It returns
 a restart meant for a replaced job returns 404 and the replacement keeps its
 accounting. Without `jobId`, the job that has the name when the request is
 admitted is restarted. A monitor with a running Task or unknown usage is not
-reset, and the request fails.
+reset, and the request returns 409.
 
 `POST /scheduler/jobs/:target/monitor/resolve` takes
 `{triggerId, action: "resolve"}` and settles unknown usage from that trigger's
-Task. Any other body is refused with 400. The request fails, and the monitor
-stays paused, when the trigger belongs to another job or its Task has not
-reported turns, tokens and run time.
+Task. A missing or blank `triggerId`, or any other `action`, returns 400;
+additional keys are ignored. A trigger that does not exist or belongs to another
+job returns 404. When the Task has not finished or has not reported turns,
+tokens and run time, the request returns 409. The monitor stays paused, and you
+can send the same request again once the Task has reported them.
 
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported

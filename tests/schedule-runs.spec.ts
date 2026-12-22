@@ -431,6 +431,7 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     const fingerprint = 'a'.repeat(64);
+    const taskId = `task-${'b'.repeat(48)}`;
     const monitor: MonitorFixture = {
       unattendedPrincipal: { kind: 'scheduled-job', jobId: 'observed-job' },
       monitor: {
@@ -449,7 +450,7 @@ test.describe('Schedule run history', () => {
       monitorState: {
         lastOutcome: 'terminal',
         lastTriggeredFingerprint: fingerprint,
-        triggeredTaskId: `task-${'b'.repeat(48)}`,
+        triggeredTaskId: taskId,
         triggerId: 'receipt-1',
         completedTurns: 1,
         consumedTokens: 0,
@@ -500,7 +501,13 @@ test.describe('Schedule run history', () => {
         if (request.method() !== 'POST')
           return rejectUnexpectedFixtureRequest(route);
         restarts.push(new URL(request.url()).search);
-        monitor.monitorState = {};
+        // The scheduler lists a reset monitor with confirmed zero usage.
+        monitor.monitorState = {
+          completedTurns: 0,
+          consumedTokens: 0,
+          consumedRuntimeMs: 0,
+          usageKnown: true,
+        };
         return route.fulfill({
           json: { success: true, data: { output: 'Monitor restarted' } },
         });
@@ -551,10 +558,14 @@ test.describe('Schedule run history', () => {
     await expect(panel).toContainText('0 of 1,000,000');
     await expect(panel).toContainText('375 ms');
     expect(attempts).toBe(2);
+    const task = panel.getByRole('link', { name: taskId, exact: true });
+    await expect(task).toBeVisible();
     await captureMonitor('resolved');
     await restart.click();
-    // The page reads the job again: its totals are gone, and so is the action.
-    await expect(panel).toContainText('Not reported');
+    // The page reads the job again: zero usage, no earlier Task and no action.
+    await expect(panel).toContainText('0 of 4');
+    await expect(panel).toContainText('0 ms of 15 min');
+    await expect(task).toHaveCount(0);
     await expect(restart).toHaveCount(0);
     expect(restarts).toEqual(['?jobId=observed-job']);
   });

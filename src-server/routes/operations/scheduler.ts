@@ -1019,7 +1019,11 @@ export function createSchedulerRoutes(
         | { triggerId?: unknown; action?: unknown }
         | null
         | undefined;
-      if (typeof body?.triggerId !== 'string' || body.action !== 'resolve')
+      if (
+        typeof body?.triggerId !== 'string' ||
+        !body.triggerId.trim() ||
+        body.action !== 'resolve'
+      )
         return c.json(
           { success: false, error: 'Invalid monitor resolution evidence' },
           400,
