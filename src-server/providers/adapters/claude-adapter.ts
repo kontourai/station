@@ -260,7 +260,8 @@ import {
   type ClaudeEngineProcess,
   claudeExitDetailWithStderr,
   createClaudeEngineProcess,
-  TERMINATE_GRACE_MS,
+  SHUTDOWN_GRACE_MS,
+  SHUTDOWN_LATE_GRACE_MS,
 } from './claude-code-spawn.js';
 import { claudeInstructionFilesSettings } from './claude-instruction-files.js';
 import {
@@ -4476,14 +4477,14 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   }
 
   beginShutdown(): void {
-    this.shutdownGraceEndsAt ??= Date.now() + TERMINATE_GRACE_MS;
+    this.shutdownGraceEndsAt ??= Date.now() + SHUTDOWN_GRACE_MS;
   }
 
-  /** What is left of the shutdown's shared grace; the usual one otherwise. */
+  /** What is left of the shutdown's grace, never too little to exit in. */
   private stopGraceMs(): number | undefined {
     return this.shutdownGraceEndsAt === undefined
       ? undefined
-      : Math.max(0, this.shutdownGraceEndsAt - Date.now());
+      : Math.max(SHUTDOWN_LATE_GRACE_MS, this.shutdownGraceEndsAt - Date.now());
   }
 
   async stopAll(): Promise<void> {

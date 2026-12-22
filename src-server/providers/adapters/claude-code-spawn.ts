@@ -35,7 +35,15 @@ const STDERR_DRAIN_GRACE_MS = 200;
  * may be saving a refreshed login, which a kill would lose. With the kill
  * confirmation below this stays under the 5 s `station stop` allows Station.
  */
-export const TERMINATE_GRACE_MS = 3_000;
+const TERMINATE_GRACE_MS = 3_000;
+/**
+ * At shutdown Station stops engines in two steps (idle room Sessions, then the
+ * rest). The first step has this long in all; an engine first asked to exit in
+ * the second still gets {@link SHUTDOWN_LATE_GRACE_MS}. Together they leave
+ * the last second and a half of those 5 s to the rest of the shutdown.
+ */
+export const SHUTDOWN_GRACE_MS = 2_500;
+export const SHUTDOWN_LATE_GRACE_MS = 1_000;
 /** Delivered to `exit` listeners once stderr has drained. */
 const EXIT_AFTER_STDERR_DRAINED = 'station-exit-after-stderr-drained';
 

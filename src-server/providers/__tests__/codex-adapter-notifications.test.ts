@@ -279,6 +279,31 @@ describe('codex-adapter-notifications', () => {
       expect(reply).toBe('Kept.\n\nMore.');
       expect(discards).toEqual([]);
     });
+  test('#6856 a turn keeps nothing once it ended, also when only an error ended it', () => {
+    const record = buildRecord({ activeTurnId: 'turn-1' });
+    const notify = (method: string, params: unknown) =>
+      handleCodexNotification({
+        record,
+        notification: { method, params },
+        nowIso: () => '2026-01-02T00:00:00.000Z',
+        publish: () => undefined,
+      });
+    const kept = () => [
+      record.turnOutput.size,
+      record.turnOutputItemId?.size,
+      record.turnFinalMessageStart?.size,
+    ];
+    const write = (turnId: string) => {
+      for (const itemId of ['note', 'answer'])
+        notify('item/agentMessage/delta', { turnId, itemId, delta: 'text' });
+    };
+    write('turn-1');
+    expect(kept()).toEqual([1, 1, 1]);
+    notify('error', { turnId: 'turn-1', error: { message: 'failed' } });
+    expect(kept()).toEqual([0, 0, 0]);
+    write('turn-2');
+    notify('turn/completed', { turn: { id: 'turn-2', status: 'completed' } });
+    expect(kept()).toEqual([0, 0, 0]);
   });
 
   test('#6856 marks where the last of several agent messages starts, and nothing for a single one', () => {

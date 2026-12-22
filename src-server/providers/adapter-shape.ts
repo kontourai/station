@@ -811,8 +811,8 @@ export interface ProviderAdapterShape {
   stopAll(): Promise<void>;
   /**
    * #6858: Station is shutting down and will stop sessions in more than one
-   * step, all within the few seconds its launcher allows. Every engine stop
-   * from here on shares one grace, counted from this call.
+   * step, all within the few seconds its launcher allows. Engine stops from
+   * here on share a grace counted from this call, with a short minimum.
    */
   beginShutdown?(): void;
   /** Implementations must settle pending reads when the signal is aborted. */

@@ -11084,6 +11084,25 @@ describe('ClaudeAdapter', () => {
     });
   });
 
+  test('#6858 at shutdown a later stop still gets a second to exit', async () => {
+    const adapter = new ClaudeAdapter();
+    const grace = () =>
+      (
+        adapter as unknown as { stopGraceMs(): number | undefined }
+      ).stopGraceMs();
+    expect(grace()).toBeUndefined();
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      adapter.beginShutdown();
+      expect(grace()).toBe(2_500);
+      now.mockReturnValue(1_002_500);
+      adapter.beginShutdown();
+      expect(grace()).toBe(1_000);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   describe('#6857: an inherited Claude login token', () => {
     afterEach(() => {
       vi.unstubAllEnvs();
