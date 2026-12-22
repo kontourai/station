@@ -1,0 +1,75 @@
+{
+  "revision": "57651161f75c2b3838a7d527ab601316f22a7073",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the module map against this change: useChatInput gained only a comment rename and the cold-hydration test now expects Details at Usage on the /usage route with Chat workspace; no listed module moved, so no entry changes.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Edited: the composer + menu's This conversation group says that with Chat workspace on the composer leaves Continue with another agent and Reset agent context to the chat menu's Switch agent and Start fresh context, and the phone sheet keeps them with the preview off. Checked the rest against the fold: the composer's Agent and model control still opens the handoff in both states, the handoff dialog's account row reads only with Chat workspace, and the side-chat text matches ChatDock.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ConversationHandoffDialog.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx","src-ui/src/hooks/useChatInput.ts","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Checked against the registry change: chat-details is removed and chat-workspace's description now names Details, Switch agent and the local commands; this page cites the registry only for its preview catalogue convention, which is unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked against the fold and the /chats inspector change: the Chat workspace preview still adds chats to the workspace sidebar and shows the inbox beside or in place of the conversation; the page makes no claim about the inspector's tabs.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked against the fold: the Chat workspace preview's side regions, Book behaviour and file-link routing are unchanged by ChatDock's single flag and the inspector change.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked against the registry and settings changes: chat-details is gone and its features are part of chat-workspace; the page cites neither preview's behaviour, so nothing changes.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked against the change: the page's inspector claims concern the Coding inspector (CodingInspectorPanel), not the /chats inspector whose workspace-only views were removed; ChatDock's flag fold changes no plugin seam.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked against the settings row change: the Context and cache inspector preview text it cites is unchanged; chat-workspace's row now also covers what chat-details offered.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked against useChatInput: only a comment names Chat workspace instead of Chat details; no browser workspace behaviour changed.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked against the registry and settings changes: the guide keeps no per-id list and its lifecycle rules hold; the fold removes one offered preview with no migration (an unknown saved id is ignored, as the registry test pins).","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked against the fold: Chat workspace's Settings search, palette groups and ⌘O chat palette are unchanged; ⌘K's This chat rows now come from the workspace header, which the page does not enumerate.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked against ChatDock and the cold-hydration test: no plugin surface or pane contract changed; the /chats inspector change is internal to the chat surface.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Edited: with Chat workspace on, Chats offer Jump to a turn in More and Details holds Work, inline on wide screens and as a full-height sheet on phones (main's More → Work row was retired when Details became the inventory's home). Checked the classic header text, which is unchanged with the preview off.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked against useChatInput: only a comment changed; Ask about a screen behaviour is unchanged.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked against the registry change: chat-details never appeared in this review's rows; chat-workspace's row stands, and its promotion criteria in the lifecycle record now include Details comparisons.","inputs":["docs/plans/feature-preview-review.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked against the registry change: the UX-02 Chat scope row still covers Details and handoffs; folding chat-details into chat-workspace changes no campaign row.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked against ChatDock: no route, payload or client call changed; the /chats inspector change removed only client views and the lineage read they made.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked against ChatDock: no configuration key changed; chat-workspace remains a device Feature Preview and chat-details is no longer offered.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked against useChatInput and SessionGoalControl: both changed only the preview id they read (chat-workspace) or a comment; no SDK export or contract changed.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/SessionGoalControl.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked against ConversationHandoffDialog: it reads chat-workspace instead of chat-details for its account row and copy; the session and handoff API contracts it documents are unchanged.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked against useChatInput: only a comment changed; skill invocation behaviour is unchanged.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked against the dock test change: 'chat details' here means the Details surface over a scene, which is unchanged; the tests only open Details through the workspace header's menu.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked against ChatDock: the concepts the page defines (chats, Details, previews) are unchanged by the single flag; no claim names chat-details.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited earlier in this change: Details lists Setup, Usage and Work with folded sections remembered, and the inspector holds Files, Changes and Terminal; the side-chat text names the composer + menu with Chat workspace off. Rechecked: Run settings → Agent still opens Switch agent in both states.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked against ChatDock: personal boards' chat entry points are unchanged by the fold and the inspector change.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Edited: chat-details' row is removed; chat-workspace's row lists Details from an answer and ⌘K, the chat menu's Switch agent and Start fresh context, Restore files, /fresh, /usage and /tools, the access:manage requirement, and that the composer's + menu leaves its handoff rows to the chat menu while the Agent control keeps the handoff. Checked against the registry, SessionGoalControl and the registry test.","inputs":["docs/user/settings.md","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Edited: Restore files to here is under the Chat workspace preview; checked against MessageBubble and CheckpointRestoreButton.","inputs":["docs/user/workspace-checkpoints.md"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"SessionGoalControl now reads chat-workspace instead of chat-details for its redesigned copy; the classic layout these captures show is unchanged, so the capture still matches.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/components/chat/SessionGoalControl.tsx"]}
+  ]
+}
