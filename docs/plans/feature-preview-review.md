@@ -2,13 +2,13 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria; the December 21 retirement below removed all but five. A build can offer fewer previews. Device experiments and
+promotion criteria; the December 21 retirement below removed all but one. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**. Six lanes removed 124 switches, their lifecycle records and
+workspace**. Seven lanes removed 128 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -18,9 +18,7 @@ serves it. Where graduating would quietly turn back on background work or
 data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
-Four previews stay offered until the last lane lands: `notification-inbox`,
-`settings-overview`, `paired-station-chats` and `side-chats`. `chat-workspace`
-stays a preview by the owner's decision.
+`chat-workspace` is the only preview still offered, by the owner's decision.
 
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `projectSchedules`, `githubAutomationObservations`, `githubAutomationTasks`,
@@ -162,6 +160,10 @@ preview" outcomes are superseded.
 | `visual-assistance` | Visual assistance | Chat | Graduated. |
 | `walkthroughs` | Walkthroughs | Chat | Graduated. |
 | `work-follow-up` | Work map | Projects | Graduated. |
+| `notification-inbox` | Notification inbox | Chat | Graduated. |
+| `paired-station-chats` | Paired Station chats | Chat | Graduated. |
+| `settings-overview` | Settings overview | Chat | Graduated. |
+| `side-chats` | Side chats | Chat | Graduated. |
 
 
 ## January 8 decisions after #6601
