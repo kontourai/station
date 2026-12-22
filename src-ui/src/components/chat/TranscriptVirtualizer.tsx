@@ -10,9 +10,11 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { markTranscriptPhase, traceKey } from './transcriptLayoutTrace';
 import type { TranscriptRowIndex } from './transcriptRowIndex';
 
@@ -71,6 +73,22 @@ function estimatedStart(rows: readonly VirtualTranscriptRow[], index: number) {
   for (let position = 0; position < index; position += 1)
     start += estimatedRowHeight(rows[position]);
   return start;
+}
+
+/**
+ * Put every mounted row where the virtualizer now has it. A measurement above
+ * the reader moves `scrollTop` at once, so the rows must move before that
+ * frame paints; waiting for React's batched render showed the reader the
+ * wrong rows for a frame. Only transforms are written: they resize nothing,
+ * so this is safe inside ResizeObserver delivery. React still owns which rows
+ * are mounted and the spacer's height.
+ */
+function placeRows(instance: Virtualizer<HTMLElement, HTMLElement>) {
+  const margin = instance.options.scrollMargin;
+  for (const item of instance.getVirtualItems()) {
+    const row = instance.elementsCache.get(item.key);
+    if (row) row.style.transform = `translateY(${item.start - margin}px)`;
+  }
 }
 
 /**
@@ -195,6 +213,9 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       );
     return element.scrollTop;
   };
+  // Where this list last put the scroll position. Anywhere else is the
+  // reader's doing, even before the browser has reported their scroll.
+  const ownScrollTopRef = useRef<number | undefined>(undefined);
   const scrollTo = useCallback(
     (
       offset: number,
@@ -202,10 +223,17 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       instance: Virtualizer<HTMLElement, HTMLElement>,
     ) => {
       elementScroll(offset, options, instance);
-      if (instance.scrollElement)
-        onProgrammaticScroll?.(instance.scrollElement);
+      if (!instance.scrollElement) return;
+      ownScrollTopRef.current = instance.scrollElement.scrollTop;
+      onProgrammaticScroll?.(instance.scrollElement);
     },
     [onProgrammaticScroll],
+  );
+  const [, commitRange] = useReducer((count: number) => count + 1, 0);
+  // The row being held where the reader left it, while a prepend or restore
+  // settles. Cleared when the reader moves (the next anchor version).
+  const heldRowRef = useRef<{ key: string; offset: number } | undefined>(
+    undefined,
   );
   const virtualizerOptions = {
     scrollToFn: scrollTo,
@@ -218,16 +246,34 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     estimateSize: (index: number) => estimatedRowHeight(rows[index]),
     getItemKey,
     overscan: 8,
-    // Keep measurements current while the reader scrolls. Let React batch
-    // the resulting range change outside resize delivery.
+    // TanStack would commit synchronously for both a scroll and a measurement.
+    // Inside resize delivery that mounts rows WebKit then reports as a resize
+    // loop, so a measurement only moves the rows already mounted and React
+    // batches the rest. A scroll still commits at once: the rows the reader
+    // left must be gone before the next frame, or an anchor correction finds
+    // its row still mounted and pulls the reader back to it.
     useFlushSync: false,
+    onChange: (
+      instance: Virtualizer<HTMLElement, HTMLElement>,
+      sync: boolean,
+    ) => {
+      // Without `sync` the scroll position has not moved, so neither may the
+      // rows until React commits them.
+      if (!sync) return;
+      if (window.event?.type === 'scroll') flushSync(commitRange);
+      else placeRows(instance);
+    },
     initialRect: {
       width: scrollElement.current?.clientWidth || 1,
       height: scrollElement.current?.clientHeight || 600,
     },
     initialOffset,
   };
-  const virtualizer = useVirtualizer(virtualizerOptions);
+  const virtualizer = useVirtualizer<HTMLElement, HTMLElement>(
+    virtualizerOptions,
+  );
+  // Rows this render mounted or moved, before anything below measures them.
+  useLayoutEffect(() => placeRows(virtualizer));
   // Measurements can settle several frames after a prepend (markdown,
   // expanded tool details, fonts). Keep compensating every changed row
   // strictly before the retained keyed anchor; a fixed number of rAF
@@ -383,6 +429,8 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       index,
       offset: restoreAnchorOffset,
     };
+    const held = { key: restoreAnchorKey, offset: restoreAnchorOffset };
+    heldRowRef.current = held;
     let correctionFrame: number | undefined;
     let resizeObserver: ResizeObserver | undefined;
     let mutationObserver: MutationObserver | undefined;
@@ -429,6 +477,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     else virtualizerRef.current.scrollToIndex(index, { align: 'start' });
     schedule();
     return () => {
+      if (heldRowRef.current === held) heldRowRef.current = undefined;
       if (correctionFrame !== undefined) cancelAnimationFrame(correctionFrame);
       resizeObserver?.disconnect();
       mutationObserver?.disconnect();
@@ -474,6 +523,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     let measurementFrame: number | undefined;
     let correctionFrame: number | undefined;
     let stableFrameCount = 0;
+    let held: { key: string; offset: number } | undefined;
     let resizeObserver: ResizeObserver | undefined;
     let mutationObserver: MutationObserver | undefined;
     const previous = previousRowsRef.current;
@@ -519,6 +569,8 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
           virtualizerRef.current.scrollToIndex(nextIndex, { align: 'start' });
         }
         if (element && anchor) {
+          held = { key: anchor.id, offset: anchor.offset };
+          heldRowRef.current = held;
           const reconcileMeasuredAnchor = (): boolean => {
             const anchorNode = [
               ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
@@ -576,6 +628,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     }
     previousRowsRef.current = rows;
     return () => {
+      if (held && heldRowRef.current === held) heldRowRef.current = undefined;
       if (measurementFrame !== undefined)
         cancelAnimationFrame(measurementFrame);
       if (correctionFrame !== undefined) cancelAnimationFrame(correctionFrame);
@@ -604,6 +657,36 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
       index: rows.length - 1,
     });
   }, [followTail, rows.length, scrollReady, followTick]);
+
+  // A commit can move rows to sizes TanStack measured without moving the
+  // scroll position. Put the held row back in the same commit: the frame
+  // callbacks above would leave it out of place for a frame. This runs after
+  // every render, so it only ever corrects a position the list itself set:
+  // a reader who has moved, reported or not, is left where they are.
+  useLayoutEffect(() => {
+    const held = heldRowRef.current;
+    const element = scrollElement.current;
+    if (
+      !held ||
+      !element ||
+      ownScrollTopRef.current === undefined ||
+      Math.abs(element.scrollTop - ownScrollTopRef.current) > 1
+    )
+      return;
+    const row = [
+      ...element.querySelectorAll<HTMLElement>('[data-transcript-row]'),
+    ].find((node) => node.dataset.transcriptRow === held.key);
+    if (!row) return;
+    const delta =
+      row.getBoundingClientRect().top -
+      element.getBoundingClientRect().top -
+      held.offset;
+    if (Math.abs(delta) <= 0.5) return;
+    const offset = element.scrollTop + delta;
+    virtualizerRef.current.scrollToOffset(offset);
+    element.scrollTop = offset;
+    onProgrammaticScroll?.(element);
+  });
 
   // A scroll can be measured before React commits the new virtual rows.
   // Refresh the turn map once their actual positions are available.
@@ -638,7 +721,6 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
               top: 0,
               left: 0,
               width: '100%',
-              transform: `translateY(${item.start - scrollMargin}px)`,
             }}
           >
             {renderRow(row)}
