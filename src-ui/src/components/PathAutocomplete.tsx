@@ -524,7 +524,7 @@ export function PathAutocomplete({
       if (dialog && (!shouldSuggest || userDismissed)) return;
       e.preventDefault();
       dismiss();
-      if (!dialog) e.currentTarget.blur();
+      if (!dialog) inputRef.current?.blur();
       return;
     }
     if (!show || suggestions.length === 0) {
