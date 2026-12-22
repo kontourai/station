@@ -1841,7 +1841,8 @@ the message (**Mention a file or chat**, which types `@`, and **Commands**), wor
 the chat into the project's coding layout; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. **Changed files** and **Task context** are in the
-chat header's **⋯** menu.
+chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
+over the chat on a phone, where **Back** returns to the conversation.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
 that chat, or its × to remove it. You can also drag a conversation's row from

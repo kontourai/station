@@ -136,6 +136,22 @@ let departedKey: string | undefined;
  */
 let strandedLayer: { id: string; url: string } | null = null;
 
+/**
+ * Readers a live layer covers: unmounted, but their entries beneath it still
+ * lead back to them. One leaves the set when its reader re-attaches, or for
+ * good through `releaseCoveredReaders`.
+ */
+const coveredReaders = new Set<string>();
+
+/**
+ * The covered reader's chat was closed or replaced, so nothing will re-attach
+ * to its entry: Back passes it like any closed layer's.
+ */
+export function releaseCoveredReaders() {
+  for (const id of coveredReaders) markOrphaned(id);
+  coveredReaders.clear();
+}
+
 function markOrphaned(id: string) {
   orphanedMarkers.add(id);
   while (orphanedMarkers.size > MAX_ORPHANED_MARKERS) {
@@ -583,6 +599,7 @@ export function registerDialogHistory(
   } = {},
 ) {
   ensureListener();
+  coveredReaders.delete(id);
   const existing = entries.find((entry) => entry.id === id);
   const entry = existing ?? {
     id,
@@ -613,11 +630,18 @@ export function registerDialogHistory(
       if (entry.cleanupToken !== cleanupToken) return;
       const index = entries.indexOf(entry);
       if (index < 0) return;
+      // A layer that re-attaches to its own entry (the phone reader) unmounts
+      // when a pane opens over it. It is covered, not closed: Back from that
+      // pane, or the walk past a sheet closing under it, must stop here.
+      const covered =
+        entry.adoptLiveEntry &&
+        entries.slice(index + 1).some((above) => !above.cleanupToken);
       entries.splice(index, 1);
       if (!entry.published) return;
 
       if (markerFromState(window.history.state) !== id) {
-        markOrphaned(id);
+        if (covered) coveredReaders.add(id);
+        else markOrphaned(id);
         return;
       }
 
