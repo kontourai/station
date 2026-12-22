@@ -4,7 +4,7 @@ import {
 } from '@kontourai/station-contracts/authority-observation';
 import { expect, type Page, test } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
 const CANARY_SECRET = 'credential-canary-never-render';
@@ -340,13 +340,11 @@ async function seedCredentialRecoveryRoutes(
       );
       return;
     }
-    if (path === '/api/agents' || path === '/api/projects') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
+    // The shell's own reads keep their real shapes; an empty array for
+    // attention crashes every page before this section renders.
+    if (await fulfillStationShellRead(route)) return;
     await route.fulfill(json({ success: true, data: [] }));
   });
-  await mockShellRecoveryStatus(page);
   return { recovery };
 }
 
