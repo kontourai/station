@@ -1058,10 +1058,15 @@ counterparts reach the same server route.
 
 ## New user-facing capabilities
 
-Ship new capabilities that are not yet hardened behind a Station-wide Feature
-Preview, off by default. Follow [Ship a feature preview](feature-previews.md)
-for scope, runtime binding, entry-point gating, refusal behavior, tests, user
-documentation, and promotion. Device developer previews serve local developer
+Put a new capability behind a Station-wide Feature Preview, off by default,
+only when it is not yet hardened and its off state protects the operator: it
+spends credits, sends data off the Station, runs in the background, or writes
+something hard to undo. Otherwise finish it before it lands, ship it without a
+switch, or make a lasting choice a setting. At most 15 previews may be offered;
+above that, a change that adds one retires another
+([preview budget](feature-previews.md#preview-budget)). Follow
+[Ship a feature preview](feature-previews.md) for scope, runtime binding,
+entry-point gating, refusal behavior, tests, user documentation, and promotion. Device developer previews serve local developer
 UI experiments and do not gate shared server behavior.
 
 ## Plugin Development
@@ -1185,6 +1190,8 @@ gh api repos/kontourai/station/rules/branches/main
   conflict, check the current main again before resolving it. For a failed
   test, reproduce the named case with the relevant changes together.
   Do not re-arm an unchanged failing candidate on speculation.
+- **Move CI off Blacksmith if its runners fail.** Set one repository variable;
+  see [the switch back to GitHub](private-runner-partition.md#blacksmith-and-the-switch-back-to-github).
 - **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to

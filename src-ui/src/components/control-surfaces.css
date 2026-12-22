@@ -48,8 +48,8 @@
  * `More actions` — the only mobile route to Connections, so a disconnected
  * phone user could not reach the surface that would reconnect them.
  *
- * On narrow screens the Station name absorbs cluster shrink. The cluster
- * stays unclipped so its controls and their focus rings remain reachable.
+ * On phones the wordmark and breadcrumb yield space to the fixed controls.
+ * Shrinking their wrapper pushes the last button beyond the viewport.
  */
 .app-toolbar__actions {
   display: flex;
@@ -735,10 +735,6 @@
   opacity: 0.6;
   cursor: default;
 }
-.message-delivery__action--danger {
-  border-color: var(--k-negative);
-  color: var(--st-danger-ink);
-}
 .message-delivery__notice {
   color: var(--text-primary);
 }
@@ -1357,26 +1353,13 @@
   fill: currentColor;
 }
 
-/* The caption's parts: the engine name (and an override marker) shrink to an
-   ellipsis on the first line; the move hint always takes the next line, where
-   it wraps rather than being cut. */
+/* The engine name shrinks to an ellipsis. */
 .chat-input__chip-caption-engine {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: pre;
-}
-
-.chat-input__chip-caption:has(.chat-input__engine-moved) {
-  flex-wrap: wrap;
-}
-
-.chat-input__engine-moved {
-  order: 1;
-  flex-basis: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 /* The next-send destination stays visible while composer settings is closed.
@@ -1412,59 +1395,40 @@
   font-weight: 600;
 }
 
-.chat-controls-row
-  :is(.chat-input__drafts-button, .chat-input__clear, .chat-input__queue-btn) {
+.chat-controls-row :is(.chat-input__drafts-button, .chat-input__clear) {
   font-size: var(--k-text-sm);
   font-weight: 500;
 }
 
-.chat-input__queue-btn {
-  padding: 0 var(--space-3);
-}
-
-.chat-input__meta
-  :is(.chat-input__agent-btn, .chat-input__model-btn)[aria-disabled="true"] {
-  color: var(--text-secondary);
-  cursor: default;
-  opacity: 1;
-}
-
-.chat-input__meta .chat-input__model-reset {
-  flex: 0 0 auto;
-  min-height: 24px;
-  padding: 0 var(--space-3);
-  border: 1px solid transparent;
-  border-radius: var(--radius-pill);
-  /* --bg-tertiary, not --bg-secondary: the latter is byte-identical to the
-     chat-dock background in both themes (#111824 dark / #ffffff light), so
-     Reset rendered as bare text between two filled pills — the exact defect
-     this change exists to fix, left in one of the three controls. */
-  background: var(--bg-tertiary);
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: var(--k-text-sm);
-  white-space: nowrap;
-}
-
-/* Temporarily blocked (a turn running, or queued or offline messages
-   unresolved): kept in place so the row does not shift, and read as
-   unavailable. */
-.chat-input__meta .chat-input__model-reset[aria-disabled="true"] {
-  cursor: default;
-  opacity: 0.6;
-}
-
-/* Fill derived from the same yellow as the text, not the brand mint. Review
-   found `--accent-light` (a brand-tinted color-mix) under `--accent-yellow`
-   measured 1.60:1 in light theme — olive on mint, and unreadable. This is the
-   principle the --pending rule below already states; it was not applied here. */
-.chat-input__meta .chat-input__model-btn--override {
-  color: var(--accent-yellow-text);
-  font-weight: 600;
-  background: color-mix(in srgb, var(--accent-yellow) 12%, transparent);
-}
-
 @media (max-width: 480px) {
+  /* A pane keeps its Project link and page title in the same toolbar row.
+     Stack only the loaded pair. The fallback needs room beside its name
+     for the full Reload target. */
+  .app-toolbar
+    .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane:has(
+      > .app-toolbar__breadcrumb-link
+    ) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    line-height: 1.25;
+  }
+
+  .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-link {
+    line-height: 24px;
+  }
+
+  .app-toolbar__breadcrumb--pane > .app-toolbar__breadcrumb-sep {
+    display: none;
+  }
+
+  .app-toolbar
+    .app-toolbar__breadcrumb--pane
+    > .app-toolbar__breadcrumb-current {
+    max-width: none;
+    font-weight: 600;
+  }
+
   /* station#1630: two declarations lived here that never applied — an
      `.app-toolbar__icon-btn` padding/font-size pair and an
      `.app-toolbar__workspace-btn { display: none }` — because the base rules
@@ -2328,12 +2292,6 @@
      later in the same file. */
   .app-toolbar__actions {
     gap: var(--space-2);
-    flex-shrink: 1;
-    min-width: 0;
-  }
-
-  .app-toolbar__actions > :not(.app-toolbar__conn) {
-    flex-shrink: 0;
   }
 
   .message__rating-btn {
@@ -2348,11 +2306,6 @@
 
   .message__copy-btn {
     padding: 10px;
-  }
-
-  .message__fork-btn {
-    min-width: 44px;
-    min-height: 44px;
   }
 
   /* ── Dock chrome: simplify + un-nest for touch ── */
@@ -2446,10 +2399,6 @@
   }
   .chat-input .chat-input__send-btn,
   .chat-input__cancel-btn {
-    min-height: 44px;
-  }
-  .chat-input__meta .chat-input__model-reset,
-  .composer-run-panel .chat-input__model-reset {
     min-height: 44px;
   }
 
@@ -2606,12 +2555,6 @@
       .chat-check-backs
     )
   ) {
-    display: none;
-  }
-
-  /* #3050: a narrow composer gives up the Agent's route before its name. The
-     chip's accessible name and tooltip keep the route. */
-  .chat-input__agent-route {
     display: none;
   }
 

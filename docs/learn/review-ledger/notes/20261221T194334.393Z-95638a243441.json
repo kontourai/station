@@ -1,0 +1,9 @@
+{
+  "revision": "48c3ab9bd780a9eadfacac90bd9e8e48f95e7e59",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the offline chat fixture and usePromptSuggestion against the composer and runtime event contracts. The fixture checks that config fetching stays disabled and returns no cached setting. This leaves suggestions off and preserves the existing outbox, transcript and steering assertions. No change to prompt normalization, event payloads or composer actions.","inputs":["src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the offline chat fixture and usePromptSuggestion against the composer and runtime event contracts. The fixture checks that config fetching stays disabled and returns no cached setting. This leaves suggestions off and preserves the existing outbox, transcript and steering assertions. No change to prompt normalization, event payloads or composer actions.","inputs":["src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx"]}
+  ]
+}

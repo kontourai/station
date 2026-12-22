@@ -325,6 +325,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against `claudeArtifactsSpawnEnv` (`=== true`) in
         // claude-adapter.ts — absent is off.
         'claudeArtifactsEnabled',
+        'promptSuggestions',
         // Confirmed against `ChatHostImagesSetting.enabled` — absent, with no
         // saved choice for the retired preview, is on (startup migrates a
         // saved off choice into the key).

@@ -1,7 +1,7 @@
 name: "PR: Windows"
 
 # Base-controlled routing keeps candidate YAML off the execution boundary.
-# Candidate code runs only on an ephemeral GitHub-hosted Windows runner with
+# Candidate code runs only on an ephemeral hosted Windows runner with
 # read-only permissions, so fork PRs receive the same proof instead of a
 # skipped required check that GitHub would incorrectly count as success.
 #
@@ -38,7 +38,7 @@ jobs:
     # gallery-pr-check.yml (scripts/__tests__/ci-workflow-contract.test.ts
     # pins all three); the header says why it fits this workflow's trust rule.
     if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
-    runs-on: windows-latest
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

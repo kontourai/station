@@ -16,7 +16,7 @@ name: "PR: Gallery"
 #
 # Trust model: the same one as build-ios.yml and windows-pr-verification.yml.
 # The workflow is read from the protected base through pull_request_target,
-# the candidate's code runs only on an ephemeral GitHub-hosted runner, the
+# the candidate's code runs only on an ephemeral hosted runner, the
 # token is `contents: read`, checkout persists no credentials, and no secret
 # is referenced (scripts/actionlint-gate.mjs enforces all of that for every
 # base-controlled PR workflow). Forks get the same proof. The relevance
@@ -121,13 +121,13 @@ jobs:
   classify:
     name: Classify gallery inputs
     if: github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks'))))
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     outputs:
       relevant: ${{ steps.relevance.outputs.relevant }}
       slot: ${{ steps.slot.outputs.slot }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -170,10 +170,10 @@ jobs:
 
   allowlist-ceiling:
     name: Gallery findings allowlist only shrinks
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -243,7 +243,7 @@ jobs:
     # `!cancelled()`, not `always()`: a failed classifier still captures, but a
     # cancelled (superseded) run does not start one.
     if: "!cancelled() && github.event_name == 'pull_request_target' && (github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))) && (needs.classify.result != 'success' || needs.classify.outputs.relevant != 'false')"
-    runs-on: ubuntu-22.04
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-22.04' || 'blacksmith-4vcpu-ubuntu-2404' }}
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       options: --ipc=host --init
@@ -265,7 +265,7 @@ jobs:
           fi
 
       # Full history, so the composition below can find the merge base.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
           fetch-depth: 0

@@ -50,6 +50,12 @@ export interface NotificationSurfacePreference {
   hideContent: boolean;
 }
 
+export const DEFAULT_NOTIFICATION_SURFACE: Readonly<NotificationSurfacePreference> =
+  {
+    minUrgency: 'info',
+    hideContent: false,
+  };
+
 export interface NotificationPreferencesV1 {
   schemaVersion: 1;
   agentNotifications: AgentNotificationLevel;
@@ -84,8 +90,15 @@ export interface NotificationPreferencesPatch {
   agentNotifications?: AgentNotificationLevel;
   perProject?: Record<string, AgentNotificationLevel | null>;
   perAgent?: Record<string, AgentNotificationLevel | null>;
-  perSurface?: Record<string, NotificationSurfacePreference | null>;
-  quietHours?: NotificationQuietHours | null;
+  /** Omitted device fields retain their current values or the delivery defaults. */
+  perSurface?: Record<string, Partial<NotificationSurfacePreference> | null>;
+  /** A complete window replaces the old one. A single field edits an existing window. */
+  quietHours?:
+    | NotificationQuietHours
+    | Pick<NotificationQuietHours, 'start'>
+    | Pick<NotificationQuietHours, 'end'>
+    | Pick<NotificationQuietHours, 'allowAttention'>
+    | null;
   escalateAfterMs?: number;
 }
 

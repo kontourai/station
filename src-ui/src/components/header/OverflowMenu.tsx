@@ -120,7 +120,7 @@ interface OverflowMenuProps {
   onOpenProfile: () => void;
 }
 
-export function OverflowMenu({
+export default function OverflowMenu({
   isOpen,
   connStatus,
   userInitials,

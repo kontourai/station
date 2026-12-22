@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   ios-testflight-readiness:
-    runs-on: macos-15
+    runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}
     environment: native-release
     timeout-minutes: 20
     env:

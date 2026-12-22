@@ -135,6 +135,13 @@
   outline-color: var(--k-focus) !important;
 }
 
+/* The browser's own placeholder grey ignores the theme and falls below 4.5:1
+   on most field surfaces. A component rule can still choose its own colour. */
+::placeholder {
+  color: var(--k-text-muted);
+  opacity: 1;
+}
+
 /* Shared theme-aware borders for PageCallout and semantic status tones. */
 :root {
   --tone-border-info: color-mix(
@@ -1562,13 +1569,6 @@ button:hover:where(:not(:disabled)) {
   color: var(--text-muted, #555);
   margin-bottom: 1.25rem;
   opacity: 0.4;
-}
-
-.workspace-default__desc {
-  font-size: var(--st-prose);
-  color: var(--text-muted, #777);
-  margin: 0 0 1.5rem;
-  line-height: 1.55;
 }
 
 .workspace-default__btn {
@@ -6523,11 +6523,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   color: var(--accent-primary);
   cursor: pointer;
 }
-.user-detail-empty {
-  padding: 1rem 1.25rem;
-  font-size: var(--st-prose);
-  color: var(--text-secondary);
-}
 
 /* ── ACP Status Badge ── */
 @keyframes acp-pulse {
@@ -8178,10 +8173,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   white-space: nowrap;
 }
 
-.chat-dock__mobile-activity.is-active {
-  color: var(--accent-primary);
-}
-
 /* Assistant answer widths are independent of the user's bubble width. */
 .chat-messages[data-answer-width="comfortable"] .message.assistant {
   max-width: min(80%, 72ch);
@@ -8829,22 +8820,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 .composer-mode-sheet__save-default .cb__label {
   font-size: var(--k-text-sm);
-}
-
-/* #3290: the read-only approval explanation of an engine-decided engine. */
-.composer-mode-sheet__disclosure {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  max-width: 22rem;
-}
-
-.composer-mode-sheet__disclosure p {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: var(--k-text-sm);
-  line-height: 1.4;
 }
 
 .composer-mode-sheet__confirm-actions {
