@@ -107,6 +107,28 @@ function start(app: Hono, operationId: string, installer = command) {
     body: JSON.stringify({ command: installer, operationId }),
   });
 }
+
+function observeInstaller(router: Hono) {
+  const open = vi.spyOn(sessions, 'openInternal');
+  return async (terminalId: string) => {
+    expect(open).toHaveBeenCalledTimes(1);
+    // A cold PowerShell can outlast expect.poll's default deadline. Wait for
+    // the real process exit, then check the terminal a reconnect would read.
+    const launched = await open.mock.results[0].value;
+    expect(launched.terminalId).toBe(terminalId);
+    await expect(launched.exited).resolves.toMatchObject({ exitCode: 0 });
+    const response = await router.request(
+      '/registry/fixture-engine/install-terminal',
+    );
+    expect(response.status).toBe(200);
+    expect((await json(response)).data.terminal).toMatchObject({
+      terminalId,
+      status: 'exited',
+      exitCode: 0,
+    });
+  };
+}
+
 beforeEach(async () => {
   home = temp('engine-setup-actions-');
   configLoader = new ConfigLoader({ projectHomeDir: home });
@@ -146,7 +168,7 @@ afterEach(async () => {
 describe('person-owned engine setup actions', () => {
   test('a reviewed installer runs in a durable terminal and response-loss retries never launch it twice', async () => {
     const router = app();
-    const open = vi.spyOn(sessions, 'openInternal');
+    const expectExit = observeInstaller(router);
     const operationId = randomUUID();
     const [a, b] = await Promise.all([
       start(router, operationId),
@@ -156,23 +178,7 @@ describe('person-owned engine setup actions', () => {
     expect(b.status).toBe(200);
     const first = (await json(a)).data.terminal;
     expect((await json(b)).data.terminal.terminalId).toBe(first.terminalId);
-    expect(open).toHaveBeenCalledTimes(1);
-    await expect
-      .poll(
-        async () =>
-          (
-            await json(
-              await router.request('/registry/fixture-engine/install-terminal'),
-            )
-          ).data.terminal.status,
-      )
-      .toBe('exited');
-    const done = (
-      await json(
-        await router.request('/registry/fixture-engine/install-terminal'),
-      )
-    ).data.terminal;
-    expect(done.exitCode).toBe(0);
+    await expectExit(first.terminalId);
     const output = await sessions.readInternal(
       { projectId: first.projectId, bindingKey: first.bindingKey },
       first.terminalId,
@@ -476,17 +482,9 @@ describe('person-owned engine setup actions', () => {
 
   test('a delayed Stop for an ended installer cannot stop its successor', async () => {
     const router = app();
+    const expectExit = observeInstaller(router);
     const first = (await json(await start(router, randomUUID()))).data.terminal;
-    await expect
-      .poll(
-        async () =>
-          (
-            await json(
-              await router.request('/registry/fixture-engine/install-terminal'),
-            )
-          ).data.terminal.status,
-      )
-      .toBe('exited');
+    await expectExit(first.terminalId);
     installCommand =
       process.platform === 'win32' ? 'Start-Sleep -Seconds 60' : 'sleep 60';
     const second = (

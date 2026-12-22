@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationForkProvenance as ForkProvenance } from '@kontourai/station-contracts/orchestration';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
@@ -424,7 +425,7 @@ export function SessionConversationItem({
           }}
           title={
             copyState === 'failed'
-              ? 'This browser refused clipboard access — the thread ID was not copied.'
+              ? `${currentDeviceNoun().sentenceStart} refused clipboard access — the thread ID was not copied.`
               : 'Copy thread ID'
           }
           aria-label="Copy thread ID"
@@ -441,7 +442,7 @@ export function SessionConversationItem({
           {copyState === 'copied'
             ? 'Thread ID copied.'
             : copyState === 'failed'
-              ? 'This browser refused clipboard access. The thread ID was not copied.'
+              ? `${currentDeviceNoun().sentenceStart} refused clipboard access. The thread ID was not copied.`
               : ''}
         </span>
         {conv.mutable !== false && (

@@ -1,0 +1,21 @@
+{
+  "revision": "e21be8576fc24cc680c58121961372a773f6b3b0",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Phone Project settings links now explicitly name the visible label and value with a space between them. The shared desktop rail and other phone pickers use their existing paths.","inputs":["docs/design/developer-surface.md","src-ui/src/components/SectionNavigation.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The gallery checks the visible refusal, the Memory preview state and the partial-save outcome using the current feedback defaults response. These are browser fixture captures.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Phone Project settings links now explicitly name the visible label and value with a space between them. The shared desktop rail and other phone pickers use their existing paths.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/SectionNavigation.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The Project Views actions and removal confirm opt into the shared bottom sheet before the base picks up the new Dialog default. Desktop retains its centered dialogs.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/project-settings/ViewsSection.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"The gallery checks the visible refusal, the Memory preview state and the partial-save outcome using the current feedback defaults response. These are browser fixture captures.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The gallery checks the visible refusal, the Memory preview state and the partial-save outcome using the current feedback defaults response. These are browser fixture captures.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The gallery checks the visible refusal, the Memory preview state and the partial-save outcome using the current feedback defaults response. These are browser fixture captures.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Phone Project settings links now explicitly name the visible label and value with a space between them. The shared desktop rail and other phone pickers use their existing paths.","inputs":["docs/user/settings.md","src-ui/src/components/SectionNavigation.tsx"]}
+  ]
+}

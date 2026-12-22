@@ -1,0 +1,11 @@
+{
+  "revision": "737df9cd4429c44673f48b7ee6b692a60e2a1042",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Browser viewer and the event projection. The chip and summary both use the observed running calls from the existing conversation partition. No added query, transport, subscription or cross-Station data source.","inputs":["docs/architecture/module-map.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the inline viewer, activity status, preview-off and pending permission paths. The running tool and its current indicator share the same authority-bound observation. Approval stays a separate explicit action.","inputs":["docs/guides/browser-workspace.md","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified ProjectLayoutRenderer redirects legacy built-in Coding to Chat. A declared stack with primary Chat keeps the workbench and optional Files drill-in. Reviewed side-panel replace history, Back to Files and the phone tool picker against CodingWorkbench and the wide file journey.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

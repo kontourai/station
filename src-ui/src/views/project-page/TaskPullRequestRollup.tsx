@@ -8,8 +8,7 @@ import type { TaskPullRequestFactsEntry } from '@kontourai/station-contracts/tas
 import { AnchoredMenuActions } from '../../components/AnchoredMenuActions';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
-import { toastStore } from '../../contexts/ToastContext';
-import { useOpenPullRequestInRegion } from '../../contexts/useOpenInRegion';
+import { useTaskPullRequestOpen } from './useTaskPullRequestOpen';
 
 function linkedTaskRequests(entry: TaskPullRequestFactsEntry) {
   const observations = new Map<
@@ -169,24 +168,14 @@ export function TaskPullRequestRollup({
   entry?: TaskPullRequestFactsEntry;
   projectId?: string;
 }) {
-  const openPullRequest = useOpenPullRequestInRegion();
+  const openPullRequest = useTaskPullRequestOpen(projectId);
   if (!entry || entry.linkedPullRequests === undefined) return null;
   const requests = linkedTaskRequests(entry);
   if (!requests.length) return null;
   const counts = tally(requests);
   const text = rollupLabel(counts, requests.length);
-  const open = ({ identity }: (typeof requests)[number]) => {
-    const result = openPullRequest?.(
-      {
-        host: identity.host,
-        owner: identity.repository.owner,
-        repository: identity.repository.name,
-        ref: identity.ref,
-      },
-      projectId ?? null,
-    );
-    if (!result?.ok) toastStore.show('This pull request can’t be opened here.');
-  };
+  const open = ({ identity }: (typeof requests)[number]) =>
+    openPullRequest(identity);
   const label = <StatusChip tone={tone(counts)}>{text}</StatusChip>;
   return requests.length === 1 ? (
     <Button variant="ghost" size="sm" onClick={() => open(requests[0]!)}>

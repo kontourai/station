@@ -1,12 +1,13 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import { type ReactNode, useState } from 'react';
-import {
-  HomeStartComposer,
-  type ProjectStartDefaults,
-} from '../../components/home/HomeStartComposer';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { InlineLink } from '../../components/InlineLink';
 import { NavRow } from '../../components/NavRow';
 import { PageSection } from '../../components/PageSection';
+import {
+  describeProjectChatDefault,
+  type ProjectStartDefaults,
+} from '../../hooks/useResolvedProjectChatDefault';
 import '../../components/Segmented.css';
 import { requestTaskShaping } from '../../lib/task-shaping';
 import { useProjectSearch } from './project-room-navigation';
@@ -27,13 +28,20 @@ export function ProjectOverviewComposer({
   const taskRequested = search.get('compose') === 'task';
   const [pickedMode, setPickedMode] = useState<'chat' | 'task'>();
   const taskMode = pickedMode ? pickedMode === 'task' : taskRequested;
-  const [focus, setFocus] = useState(0);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const focusOnEntry = ready || taskRequested;
+  useEffect(() => {
+    if (!focusOnEntry) return;
+    // The empty Project can resolve after the user has moved into the sidebar.
+    if (document.activeElement === document.body)
+      input.current?.focus({ preventScroll: true });
+  }, [focusOnEntry]);
   const projectPath = `/projects/${encodeURIComponent(project.slug)}`;
   const settings = `${projectPath}/settings`;
 
   function choose(next: 'chat' | 'task') {
     setPickedMode(next);
-    setFocus((value) => value + 1);
+    input.current?.focus({ preventScroll: true });
   }
 
   return (
@@ -41,7 +49,7 @@ export function ProjectOverviewComposer({
       projectSlug={project.slug}
       compact
       projectPrompt={`What should we do in ${project.name}?`}
-      projectFocus={focus || ready || taskRequested ? focus : undefined}
+      projectInputRef={input}
       onShapeTask={
         taskMode
           ? (initialPrompt) =>
@@ -51,7 +59,7 @@ export function ProjectOverviewComposer({
               })
           : undefined
       }
-      renderProjectLayout={(composer, defaults) =>
+      renderProjectLayout={(composer, selection) =>
         renderLayout(
           <>
             <div>
@@ -108,7 +116,7 @@ export function ProjectOverviewComposer({
               </PageSection>
             )}
           </>,
-          defaults,
+          selection && describeProjectChatDefault(selection),
         )
       }
     />

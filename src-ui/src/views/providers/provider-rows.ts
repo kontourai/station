@@ -7,6 +7,7 @@
  * address each. Nothing here sums accounts, and nothing invents an account
  * under a key.
  */
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 
 import type {
   EngineAccountEngine,
@@ -135,7 +136,7 @@ export function keyFacts(provider: ProviderConnection): string {
   const local = onThisComputer(provider);
   if (provider.type === 'ollama') {
     const host = addressHost(provider.config);
-    return `${local || !host ? 'This computer' : host} · no key needed`;
+    return `${local || !host ? currentDeviceNoun().stationComputerStart : host} · no key needed`;
   }
   if (provider.type === 'bedrock') {
     return provider.config.authMode === 'api-key' && holdsKey(provider)

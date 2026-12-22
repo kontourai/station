@@ -1,0 +1,11 @@
+{
+  "revision": "de320b4bd255affe13ad87526dba19cc007978f5",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the live surface, inline card and shown-source election against the Browser activity guide. Full screen remains visible when transcript updates move the card. Leaving full screen returns to the card. A visible pane still takes precedence and a changed Station or lost session cannot inherit the stream. No change to lease or login behavior.","inputs":["docs/guides/browser-workspace.md","src-ui/src/components/browser-activity/InlineBrowserActivity.tsx","src-ui/src/float-over-chat/shownSources.ts","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed BrowserSessionService ownership and the inline consumer. The same bound session supplies the canvas during full screen. Only observation of its original card pauses. Authority, session storage, the single-viewer rule and pane priority are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/browser-activity/InlineBrowserActivity.tsx","src-ui/src/float-over-chat/shownSources.ts","tests/inline-browser-activity.spec.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the PR workspace and legacy actions against their guide and browser fixtures. The fixtures now mount NavigationProvider and select the active conversation from the URL. This removes stale navigation doubles without changing Git or provider contracts.","inputs":["docs/user/pull-request-guides.md","tests/conversation-pull-request-links.spec.ts"]}
+  ]
+}

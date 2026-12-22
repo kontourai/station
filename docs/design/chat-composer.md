@@ -259,10 +259,11 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
 The three historical frames record #3490's redesign at the revisions in the
-media manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
-composer. The Project page no longer mounts a start composer, so its After
-frame has no current counterpart.
+media manifest. They predate the current Project identity marks, run locations,
+Agent grouping and Agent & model overrides. Today, Project Overview offers
+**Chat** and **Task** above the shared composer. Choosing either moves focus
+to the prompt. If the empty Project finishes loading while you’re navigating
+the sidebar, focus stays in the sidebar.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -1476,7 +1477,11 @@ the summary counts reasoning steps separately from tools. Opening the group
 keeps reasoning disclosures among the calls in their original order. Every
 live chat shows reasoning: each reasoning row is headlined and expands inline,
 so the former **Show reasoning** setting is retired, as is **Show tool
-details** (every tool row expands). Read-only readers (a record, the first-run
+details** (every tool row expands). Claude sends its reasoning only when asked:
+Station starts Claude Code 2.1.94 and later with `--thinking-display
+summarized`, so its thinking arrives as a summary in place of the empty
+thinking blocks Claude Code otherwise streams; an older or unreadable Claude
+Code version is started without the flag and shows no Claude reasoning. Read-only readers (a record, the first-run
 sample, child work) still leave reasoning out. Standalone reasoning keeps its
 existing disclosure; commentary, artifacts, errors and
 approval controls retain their visible boundaries. While the summary's code is
@@ -2295,16 +2300,20 @@ occurrence; otherwise nothing is guessed. An answer is read back through the
 quote-source route before it is cited, which rechecks access and records
 the answer's revision at that moment.
 
-In the draft a citation is an anchor token, `@[q:label|id]`, shown as
-`“label` in the textarea and as a chip in the composer's reference row; the
-citation itself is saved with the draft's quotes, so drafts, Saved drafts,
+In the draft a citation is an anchor token, `@[q:N|id]`, shown as a short
+numbered marker (`“1`, `“2`…) in the textarea and as a chip carrying the
+marker and one line of the quoted words in the composer's reference row, so
+the words appear once. Markers follow reading order and are renumbered when a
+citation is cited or a chip removes one, matching the `quote N` links the
+reply is sent with; drafts saved with older word labels keep them until then.
+The citation itself is saved with the draft's quotes, so drafts, Saved drafts,
 handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 [citation editor](../../src-ui/src/components/chat/CitationEditor.tsx): the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
-space its insert added. With a mouse, citing focuses the composer after the
-chip and, with the preview on, opens the editor; on touch the keyboard
-stays down. Drafts saved with
+space its insert added. Citing focuses the composer with the caret after the
+marker, so the person types on; on a phone that raises the keyboard. With a
+mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 
 Sending replaces each anchor with `[quote N](#station-cite=N)` (repeats share

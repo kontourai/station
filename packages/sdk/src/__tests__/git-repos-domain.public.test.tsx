@@ -18,11 +18,14 @@ import {
   type GitCommitResult,
   type GitPushResult,
   type ReposResult,
+  StationHttpError,
   setClientCredentialResolver,
+  useCodingDiffQuery,
   useGitBranchesQuery,
   useGitCheckoutMutation,
   useGitCommitMutation,
   useGitPushMutation,
+  useGitStatusQuery,
   useReposQuery,
 } from '@kontourai/station-sdk';
 import {
@@ -278,6 +281,26 @@ describe('useReposQuery', () => {
   });
 });
 
+test('the public status hook reads only the selected Project checkout', async () => {
+  const status = { isRepo: true, branch: 'topic', changes: [' M draft.md'] };
+  const fetchMock = stubFetch(() => json(200, { success: true, data: status }));
+  const queryClient = client();
+  const { result, rerender } = renderHook(
+    (projectSlug: string) =>
+      useGitStatusQuery({ projectSlug, workingDir: API_REPO.root }),
+    { initialProps: '', wrapper: wrapperFor(queryClient) },
+  );
+  expect(result.current.fetchStatus).toBe('idle');
+  rerender('acme');
+  await waitFor(() => expect(result.current.data).toEqual(status));
+  expect(urls(fetchMock)).toEqual([
+    `${ORIGIN}/api/coding/git/status?projectSlug=acme&path=%2Fwork%2Facme%2Fapi`,
+  ]);
+  expect(
+    queryClient.getQueryData(['git-status', API_REPO.root, 'acme']),
+  ).toEqual(status);
+});
+
 describe('useGitBranchesQuery', () => {
   test('lists branches for a folder in a Project', async () => {
     const fetchMock = stubFetch(() =>
@@ -343,7 +366,7 @@ describe('git writes', () => {
     );
     const queryClient = client();
     const other = '/work/acme/web';
-    for (const read of ['git-status', 'git-log']) {
+    for (const read of ['git-status', 'git-log', 'coding-diff']) {
       queryClient.setQueryData([read, API_REPO.root], { seeded: true });
       queryClient.setQueryData([read, other], { seeded: true });
     }
@@ -389,7 +412,7 @@ describe('git writes', () => {
     });
     // The mounted branch list re-reads; the folder's other reads are stale.
     await waitFor(() => expect(branchReads()).toBe(2));
-    for (const read of ['git-status', 'git-log']) {
+    for (const read of ['git-status', 'git-log', 'coding-diff']) {
       expect(
         queryClient.getQueryState([read, API_REPO.root])?.isInvalidated,
       ).toBe(true);
@@ -429,6 +452,44 @@ describe('git writes', () => {
     expectOnlyFolderRefreshed(queryClient);
   });
 
+  test.each(['open', 'closed'])(
+    'commit refreshes the %s worktree diff without another manual refresh',
+    async (pane) => {
+      const location = { projectSlug: 'acme', workingDir: API_REPO.root };
+      const queryClient = client();
+      queryClient.setQueryDefaults(['coding-diff'], { refetchOnMount: false });
+      const wrapper = wrapperFor(queryClient);
+      let dirty = true;
+      const fetchMock = stubFetch((url) => {
+        if (url.endsWith('/git/commit')) {
+          dirty = false;
+          return json(200, { success: true, data: { sha: 'abc1234' } });
+        }
+        if (!url.includes('/git/diff?')) throw new Error('Unexpected read');
+        return json(200, {
+          success: true,
+          data: { diff: dirty ? '+draft' : '' },
+        });
+      });
+      const openDiff = () =>
+        renderHook(() => useCodingDiffQuery(location, ORIGIN), { wrapper });
+      let diff = openDiff();
+      await waitFor(() => expect(diff.result.current.data).toBe('+draft'));
+      if (pane === 'closed') diff.unmount();
+      const commit = renderHook(() => useGitCommitMutation(location), {
+        wrapper,
+      });
+      await act(async () => {
+        await commit.result.current.mutateAsync({ message: 'save draft' });
+      });
+      if (pane === 'closed') diff = openDiff();
+      await waitFor(() => expect(diff.result.current.data).toBe(''));
+      expect(
+        urls(fetchMock).filter((url) => url.includes('/git/diff?')),
+      ).toHaveLength(2);
+    },
+  );
+
   test("a refused commit rejects with the server's sentence, naming the files", async () => {
     const error =
       'Not committed: .env (environment file) looks like secrets. Add them to .gitignore or remove them, then commit again';
@@ -449,6 +510,11 @@ describe('git writes', () => {
     act(() => result.current.mutate({ message: 'change' }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe(error);
+    expect(result.current.error).toBeInstanceOf(StationHttpError);
+    expect(result.current.error).toMatchObject({
+      status: 409,
+      code: 'secrets',
+    });
   });
 
   test('a validation refusal reaches the caller with its reason, not "Validation failed" alone', async () => {

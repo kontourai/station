@@ -7,6 +7,7 @@ import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 import { checkPhoneTextSize } from './helpers/phone-settings';
 import { FIRST_RENDER_TIMEOUT_MS } from './helpers/region-placement';
+import { stageStoredInstruction } from './helpers/stored-station-instruction';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
@@ -578,47 +579,7 @@ test.describe('Settings', () => {
   test('reset shows a confirm modal that states what it does and does not touch', async ({
     page,
   }) => {
-    const withStoredInstruction = (envelope: {
-      data: Record<string, unknown>;
-      provenance: Record<string, unknown>;
-    }) => ({
-      ...envelope,
-      data: { ...envelope.data, systemPrompt: 'A saved Station instruction' },
-      provenance: {
-        ...envelope.provenance,
-        systemPrompt: { source: 'file', scope: 'defaults' },
-      },
-    });
-    await page.route(/\/config\/app$/, async (route) => {
-      if (route.request().method() !== 'GET') return route.fallback();
-      const response = await route.fetch();
-      expect(response.ok()).toBe(true);
-      await route.fulfill({
-        response,
-        json: withStoredInstruction(await response.json()),
-      });
-    });
-    await page.route(
-      (url) => url.pathname === '/api/boot',
-      async (route) => {
-        if (route.request().method() !== 'GET') return route.fallback();
-        const response = await route.fetch();
-        expect(response.ok()).toBe(true);
-        const envelope = await response.json();
-        const config = envelope.sections.config;
-        if (!config?.data?.success) return route.fulfill({ response });
-        await route.fulfill({
-          response,
-          json: {
-            ...envelope,
-            sections: {
-              ...envelope.sections,
-              config: { ...config, data: withStoredInstruction(config.data) },
-            },
-          },
-        });
-      },
-    );
+    await stageStoredInstruction(page);
     try {
       await page.goto('/settings?view=advanced');
       await page
@@ -1475,7 +1436,7 @@ test.describe('Desktop Settings shortcuts', () => {
     await expect(focused).not.toHaveCSS('outline-color', 'rgba(0, 0, 0, 0)');
     await expect(focused).toHaveCSS('outline-offset', '1px');
     const filter = page.getByRole('searchbox', { name: 'Filter settings' });
-    await filter.fill('show reasoning');
+    await filter.fill('show estimated costs');
     const ring = await filter.evaluate((field) => {
       const style = getComputedStyle(field);
       const inset =
@@ -1492,7 +1453,7 @@ test.describe('Desktop Settings shortcuts', () => {
     expect(ring.inset).toBeGreaterThan(0);
     expect(ring.space).toBeGreaterThanOrEqual(ring.inset);
     await expect(
-      page.getByRole('switch', { name: 'Show reasoning' }),
+      page.getByRole('switch', { name: 'Show estimated costs' }),
     ).toBeInViewport();
     await expect(page.getByText('Text size revealed in Settings.')).toHaveCount(
       0,

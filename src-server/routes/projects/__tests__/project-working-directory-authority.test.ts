@@ -254,6 +254,7 @@ async function fixture(
 
 const REFUSAL = {
   success: false,
+  persisted: false,
   code: 'working-directory-not-granted',
   error:
     "Only this Station's operator, or a device the operator allowed to run commands, can choose a Project's folder. Nothing was saved.",

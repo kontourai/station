@@ -105,6 +105,7 @@ import { captureExecutionWorkspaceBinding } from '../orchestration/execution-wor
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import type { SessionOwnerStamp } from '../orchestration/session-owner-attribution.js';
 import { createIsolatedTaskSearch } from '../search/isolated-task-search.js';
+import { taskBelongsToProject } from './project-local-id.js';
 import { ProjectResourceResolver } from './project-resource-resolver.js';
 import type { ProjectService } from './project-service.js';
 import {
@@ -214,6 +215,23 @@ export interface TaskReferenceCommitAuthorization {
       'id' | 'projectId' | 'createdAt' | 'workspaceBinding'
     >,
   ): boolean;
+}
+
+export class TaskStatusNotFoundError extends Error {}
+
+export class TaskStatusLockedError extends Error {
+  constructor() {
+    super('Task dispatch is being established; status is locked');
+  }
+}
+
+export class TaskStatusTransitionRefusedError extends Error {
+  constructor(
+    readonly from: TaskStatus,
+    readonly to: TaskStatus,
+  ) {
+    super(`Cannot transition task from ${from} to ${to}`);
+  }
 }
 
 export class TaskReferenceAuthorizationError extends Error {
@@ -2371,6 +2389,14 @@ export class TaskGraphService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
+  countProjectTasks(projectRefs: readonly string[]): number {
+    let count = 0;
+    for (const task of this.readStore().tasks) {
+      if (taskBelongsToProject(task, projectRefs)) count++;
+    }
+    return count;
+  }
+
   /** One validated read. The caller must authorize each Task and chat before projection. */
   workMapCandidates() {
     const data = this.readStore();
@@ -2475,17 +2501,21 @@ export class TaskGraphService {
   }
 
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
-    const task = this.readTask(taskId);
-    if (!task) return null;
+    const stored = this.readStore().tasks.find((item) => item.id === taskId);
+    if (!stored) return null;
+    const { dispatchReservation, ...task } = stored;
+    const status = dispatchReservation ? { statusLocked: true as const } : {};
     const workspaceBinding = await this.resolveWorkspaceForOpen(task);
     const projection = taskWorktreeProjection(this.taskWorktreeState(task));
     const worktree = projection.taskWorktree;
-    if (!worktree) return { ...task, workspaceBinding, ...projection };
+    if (!worktree)
+      return { ...task, ...status, workspaceBinding, ...projection };
     // #4507: the Task's own worktree is where its work is. The Project
     // checkout stays `workingDirectory`; the Task view's existing "Task
     // worktree" and branch rows show the Task's checkout.
     return {
       ...task,
+      ...status,
       workspaceBinding: {
         ...workspaceBinding,
         worktreePath: worktree.path,
@@ -3238,14 +3268,12 @@ export class TaskGraphService {
   ): Promise<TaskRecord> {
     const updated = await this.mutateStore((data) => {
       const task = data.tasks.find((item) => item.id === taskId);
-      if (!task) throw new Error(`Task not found: ${taskId}`);
+      if (!task) throw new TaskStatusNotFoundError('Task not found.');
       if (task.dispatchReservation) {
-        throw new Error('Task dispatch is being established; status is locked');
+        throw new TaskStatusLockedError();
       }
       if (!canTransitionTaskStatus(task.status, status)) {
-        throw new Error(
-          `Cannot transition task from ${task.status} to ${status}`,
-        );
+        throw new TaskStatusTransitionRefusedError(task.status, status);
       }
       const now = new Date().toISOString();
       // #4554: the end time is written with the move into an ended status
@@ -4314,7 +4342,13 @@ export class TaskGraphService {
       result_bucket: resultBucket(links.length),
     });
     const workspaceBinding = await this.resolveWorkspaceForOpen(task);
-    const projectedTask = { ...task, workspaceBinding };
+    const { dispatchReservation, ...record } = task;
+    const projectedTask: TaskRecord = {
+      ...record,
+      workspaceBinding,
+      ...(dispatchReservation ? { statusLocked: true } : {}),
+      ...taskWorktreeProjection(this.taskWorktreeState(task)),
+    };
     taskWorkspaceOpenTotal.add(1, {
       availability_bucket: workspaceBinding.availability,
       source_surface: metricSourceSurface(task.workspaceBinding?.sourceSurface),

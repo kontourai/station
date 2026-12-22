@@ -22,9 +22,9 @@ import type {
   TurnActivitySeed,
 } from './event-store.js';
 import {
-  activeTurnIdForEvents,
   advanceOpenTurnId,
   nextTurnIdentityAnchor,
+  observedActiveTurnId,
   type TurnIdentityAnchor,
   turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
@@ -64,11 +64,14 @@ const ACTIVITY_FRAME_METHODS: ReadonlySet<string> = new Set([
 ]);
 
 function immediateActivityFrame(event: {
+  turnObservationLost?: unknown;
   method?: string;
   namespace?: string;
   type?: string;
 }): boolean {
   return (
+    (event.method === 'session.state-changed' &&
+      event.turnObservationLost !== undefined) ||
     (event.method !== undefined && ACTIVITY_FRAME_METHODS.has(event.method)) ||
     (event.method === 'extension.notification' &&
       event.namespace === 'claude-code' &&
@@ -237,7 +240,11 @@ export class ConversationTurnActivityProjection {
   }
 
   private observeFollowUp(event: CanonicalRuntimeEvent): void {
-    if (event.method === 'session.exited' || event.method === 'turn.started') {
+    if (
+      event.method === 'session.exited' ||
+      event.method === 'turn.started' ||
+      (event.method === 'session.state-changed' && event.turnObservationLost)
+    ) {
       this.clearFollowUp(event.threadId);
       return;
     }
@@ -324,7 +331,7 @@ export class ConversationTurnActivityProjection {
       : store.latestToolTerminalsForThreads(unseeded);
     for (const threadId of unseeded) {
       const events = eventsByThread.get(threadId) ?? [];
-      const openTurnId = activeTurnIdForEvents(
+      const openTurnId = observedActiveTurnId(
         events.map((event) => event.payload),
       );
       let head: TurnActivitySeed['head'];
@@ -682,7 +689,7 @@ export class ConversationTurnActivityProjection {
     const events = this.deps.eventStore.listSessionProjectionEvents(threadId, {
       hydrateAttachments: false,
     });
-    const openTurnId = activeTurnIdForEvents(
+    const openTurnId = observedActiveTurnId(
       events.map((event) => event.payload),
     );
     const anchor = turnIdentityAnchorForEvents(
@@ -792,9 +799,12 @@ export class ConversationTurnActivityProjection {
       typeof state.identity === 'object' &&
       anchor === state.identity;
     state.identity = anchor;
-    const next = retainedStart
-      ? previous
-      : advanceOpenTurnId(previous, event, state.openTurn?.invocationId);
+    const next =
+      event.method === 'session.state-changed' && event.turnObservationLost
+        ? undefined
+        : retainedStart
+          ? previous
+          : advanceOpenTurnId(previous, event, state.openTurn?.invocationId);
     if (
       next !== previous ||
       (event.method === 'turn.started' &&

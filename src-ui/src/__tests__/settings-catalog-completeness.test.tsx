@@ -13,6 +13,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import type { StorageReport } from '@kontourai/station-contracts/system-status';
+import type { TelemetryDeliveryStatus } from '@kontourai/station-contracts/telemetry-delivery';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   authenticatedFetch,
@@ -48,6 +49,54 @@ import {
 } from '../views/settings/settings-catalog';
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
+
+const deliveryObservation = {
+  scope: 'current-process',
+  observedAt: '2026-12-10T12:00:00.000Z',
+  phase: 'unconfigured',
+  endpointConfigured: false,
+  probe: { phase: 'never', checkedAt: null, scope: null, failure: null },
+} as const;
+const exporter = {
+  lastResult: 'never',
+  attempts: 0,
+  accepted: 0,
+  failed: 0,
+  lastAttemptAt: null,
+  lastAcceptedAt: null,
+  lastFailureAt: null,
+} as const;
+const catalogTelemetryDelivery: TelemetryDeliveryStatus = {
+  protocol: 'station-telemetry-delivery/v1',
+  product: {
+    ...deliveryObservation,
+    keyConfigured: false,
+    enabled: false,
+    disclosureAcknowledged: false,
+    sending: false,
+    queued: 0,
+    counts: {
+      buffered: 0,
+      acknowledged: 0,
+      overflowDropped: 0,
+      withdrawn: 0,
+      shutdownDropped: 0,
+      rejected: 0,
+      attempts: 0,
+      failedAttempts: 0,
+    },
+    lastAttemptAt: null,
+    lastAcknowledged: null,
+    lastFailure: null,
+  },
+  otel: {
+    ...deliveryObservation,
+    identity: 'unconfigured',
+    downstreamDelivery: 'unverified',
+    metrics: exporter,
+    traces: exporter,
+  },
+};
 
 vi.mock(
   '@kontourai/station-sdk/external-session-history-settings-query',
@@ -345,6 +394,7 @@ vi.mock('@kontourai/station-sdk', async () => {
     useProjectsQuery: () => ({ data: projectList }),
     useProjectQuery: (slug: string) => ({
       data: slug ? projectRecord : undefined,
+      dataUpdatedAt: projectReadAt,
     }),
     useUpdateProjectMutation: () => ({ mutateAsync: updateProjectAsync }),
     // Settings mounts `UsageTelemetryDisclosure`, and #1608 made its decision
@@ -360,13 +410,23 @@ vi.mock('@kontourai/station-sdk', async () => {
     useConfigQuery: () => ({ data: { telemetryEnabled: true } }),
     useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
     useTelemetryDeliveryStatusQuery: () => {
-      throw new Error('Catalog fixture has no captured telemetry authority');
+      if (!projectSharingPreviewEnabled)
+        throw new Error('Catalog fixture has no captured telemetry authority');
+      return {
+        data: catalogTelemetryDelivery,
+        isFetching: false,
+        isError: false,
+      };
     },
-    useCheckTelemetryConnectionMutation: () => {
-      throw new Error(
-        'Catalog fixture must not initiate a telemetry connection check',
-      );
-    },
+    useCheckTelemetryConnectionMutation: () => ({
+      isError: false,
+      isPending: false,
+      mutate: () => {
+        throw new Error(
+          'Catalog fixture must not initiate a telemetry connection check',
+        );
+      },
+    }),
     useInvalidateQuery: () => invalidateQuery,
     useSystemStatusForApiBaseQuery: () => {
       systemStatusRead();
@@ -459,6 +519,16 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
+        ...(projectSharingPreviewEnabled
+          ? [
+              {
+                id: 'project-sharing-setting',
+                label: 'Project sharing setting',
+                description: 'Show project sharing setup.',
+                enabled: true,
+              },
+            ]
+          : []),
         ...(storagePreviewEnabled
           ? [
               {
@@ -511,14 +581,40 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
+vi.mock('@kontourai/station-sdk/local-accounts', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk/local-accounts')>()),
+  getLocalAccounts: async () => ({ kind: 'none' }),
+  getAccountSharingSetting: async () => ({
+    source: 'setting',
+    lockedBy: [],
+    active: {
+      projectSharing: false,
+      localAccounts: false,
+      externalProvider: false,
+    },
+    stored: { enabled: false },
+    origins: [],
+    restart: 'unavailable',
+  }),
+}));
+let projectSharingPreviewEnabled = false;
 let deviceSetupScope: {
   apiBase: string;
   authorityKey: string;
   isCurrent?: () => boolean;
 } | null = null;
+
+function enableProjectSharingSetting() {
+  projectSharingPreviewEnabled = true;
+  deviceSetupScope = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+    isCurrent: () => true,
+  };
+}
+
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
-  // This catalog fixture has no request-scoped account administration authority.
   useHostRequestAuthorityScope: () => deviceSetupScope,
 }));
 const updateConfig = vi.fn();
@@ -532,9 +628,8 @@ let configProvenance: Record<string, { source: string }> = {};
 let projectProvenance: Record<string, { source: string; scope?: string }> = {};
 let projectList: { slug: string; name?: string }[] = [];
 let projectRecord: Record<string, unknown> | undefined;
+let projectReadAt = 1;
 const updateProjectAsync = vi.fn(async () => ({}));
-// Returns a promise, because the save path AWAITS the project refetch before
-// clearing the override draft. A test can hand back one that never settles.
 const invalidateQuery = vi.fn((_key: unknown) => Promise.resolve());
 // The reconciliation effect reads the fetch generation, not just the values, so
 // tests drive both: `config` is what the server last returned and
@@ -835,6 +930,8 @@ describe('settings catalog completeness', () => {
     storagePreviewEnabled = false;
     overviewPreviewEnabled = false;
     permissionsPreviewEnabled = false;
+    projectSharingPreviewEnabled = false;
+    deviceSetupScope = null;
     settingsObservation = {
       schemaVersion: 'station.authority-observation/v1',
       environmentId: 'local-station',
@@ -864,6 +961,7 @@ describe('settings catalog completeness', () => {
     projectProvenance = {};
     projectList = [{ slug: 'atlas', name: 'Atlas' }];
     projectRecord = undefined;
+    projectReadAt = 1;
     updateProjectAsync.mockClear();
     invalidateQuery.mockReset();
     invalidateQuery.mockImplementation(() => Promise.resolve());
@@ -1336,6 +1434,11 @@ describe('settings catalog completeness', () => {
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
+    if (projectSharingPreviewEnabled) {
+      await screen.findByRole('switch', {
+        name: 'Project sharing with local accounts',
+      });
+    }
     const view = new URLSearchParams(window.location.search).get('view');
     if (view === 'overview' || view === 'telemetry') {
       await screen.findByRole('group', { name: 'Usage sharing' });
@@ -1579,11 +1682,13 @@ describe('settings catalog completeness', () => {
   });
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
+    enableProjectSharingSetting();
     const rendered = await renderedCatalogIds();
     const expected = visibleCatalogIds({
       isMobile: false,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
   });
@@ -1908,11 +2013,13 @@ describe('settings catalog completeness', () => {
 
   test('the rendered mobile Settings view and catalog enumerate the same exact ids', async () => {
     isMobile = true;
+    enableProjectSharingSetting();
     const rendered = await renderedCatalogIds();
     const expected = visibleCatalogIds({
       isMobile: true,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
     expect(rendered).toContain('haptic-feedback');
@@ -2662,6 +2769,21 @@ describe('settings catalog completeness', () => {
     await waitFor(() => expect(window.location.search).toBe('?view=system'));
     expect(container.querySelector('#desktop-app-updates')).toBeNull();
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
+  });
+
+  test('a sharing highlight with its Feature Preview off strips itself as unavailable', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=system&highlight=project-sharing',
+    );
+    const { container } = await renderSettings();
+    await waitFor(() => expect(window.location.search).toBe('?view=system'));
+    expect(container.querySelector('#project-sharing')).toBeNull();
+    expect(
+      screen.getByText('That Settings target is no longer available.'),
+    ).toBeTruthy();
   });
 
   test('repeats the same mounted leaf request and focuses its editable control', async () => {
@@ -4908,42 +5030,78 @@ describe('settings catalog completeness', () => {
       expect(updateProjectAsync).not.toHaveBeenCalled();
     });
 
-    test('a project refetch that never settles still lets Save finish', async () => {
+    test('the saved Project value survives a stalled refresh until a newer read arrives', async () => {
       configSnapshot = {
         config: { ...INITIAL_CONFIG, defaultWorkspaceIsolation: 'shared' },
         dataUpdatedAt: 1,
       };
-      projectRecord = { slug: 'atlas' };
-      // The write LANDS; only the re-read never comes back. Waiting on it
-      // happens after the save deadline's race is already decided, so
-      // without its own deadline `Save` would spin with nothing left to
-      // wait for.
-      invalidateQuery.mockImplementation((key) =>
-        Array.isArray(key) && key[0] === 'projects'
-          ? new Promise<void>(() => {})
-          : Promise.resolve(),
-      );
-      await renderSettings();
+      projectRecord = { slug: 'atlas', id: 'atlas-id' };
+      updateProjectAsync.mockResolvedValueOnce({
+        ...projectRecord,
+        defaultWorkspaceIsolation: 'worktree',
+      });
+      const { applyServerSnapshot } = await renderSettings();
 
       selectAtlas();
-      fireEvent.change(screen.getByLabelText(WORKSPACE_ROW), {
-        target: { value: 'worktree' },
-      });
+      const workspace = screen.getByLabelText(
+        WORKSPACE_ROW,
+      ) as HTMLSelectElement;
+      expect(workspace.value).toBe('shared');
+      fireEvent.change(workspace, { target: { value: 'worktree' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(updateProjectAsync).toHaveBeenCalledTimes(1));
-      // The button comes back and the draft clears against a record this page
-      // never re-read. This exercises the SLOW case only: the invalidation
-      // never settles, so the deadline is what releases Save. A refetch that
-      // FAILS settles on its own (errors included) and never reaches the
-      // deadline, yet leaves the same picture — the pre-save value with no
-      // pill and no error until something else refetches the project. That
-      // gap is the accepted cost of not stranding Save forever.
-      await waitFor(
-        () => expect(screen.queryByText('Unsaved changes')).toBeNull(),
-        { timeout: 8000 },
+      await waitFor(() =>
+        expect(screen.queryByText('Unsaved changes')).toBeNull(),
       );
-    }, 20000);
+      expect(workspace.value).toBe('worktree');
+      fireEvent.change(workspace, { target: { value: 'shared' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(workspace.value).toBe('worktree');
+
+      // A later read can confirm the original value with structural sharing.
+      projectReadAt++;
+      applyServerSnapshot();
+      expect(workspace.value).toBe('shared');
+    });
+
+    test('an edit made during a Project save can still be discarded to the confirmed value', async () => {
+      configSnapshot = {
+        config: { ...INITIAL_CONFIG, defaultWorkspaceIsolation: 'shared' },
+        dataUpdatedAt: 1,
+      };
+      projectRecord = { slug: 'atlas', id: 'atlas-id' };
+      let finishSave!: () => void;
+      const save = new Promise<void>((resolve) => {
+        finishSave = resolve;
+      });
+      updateProjectAsync.mockImplementationOnce(async () => {
+        await save;
+        return { ...projectRecord, defaultWorkspaceIsolation: 'worktree' };
+      });
+      await renderSettings();
+      selectAtlas();
+      const workspace = screen.getByLabelText(
+        WORKSPACE_ROW,
+      ) as HTMLSelectElement;
+      fireEvent.change(workspace, { target: { value: 'worktree' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateProjectAsync).toHaveBeenCalledTimes(1));
+      const scope = screen.getByLabelText('Defaults for');
+      const discard = () => screen.getByRole('button', { name: 'Discard' });
+      expect(scope.matches(':disabled')).toBe(true);
+      expect(discard().matches(':disabled')).toBe(true);
+      fireEvent.change(workspace, { target: { value: 'shared' } });
+      await act(async () => {
+        finishSave();
+        await save;
+      });
+      expect(workspace.value).toBe('shared');
+      expect(scope.matches(':disabled')).toBe(false);
+      expect(discard().matches(':disabled')).toBe(false);
+      fireEvent.click(discard());
+      expect(workspace.value).toBe('worktree');
+    });
 
     test('a clean override draft issues no project write, however dirty the Station draft is', async () => {
       configSnapshot = {

@@ -31,7 +31,7 @@ import {
  */
 export function PluginRegistryBootstrap() {
   const { navigate } = useNavigation();
-  const { apiBase } = useApiBase();
+  const { apiBase, pinnedConnection } = useApiBase();
   const { activeConnection } = useConnections();
   const { status: connectionStatus } = useConnectionStatus({
     checkHealth: checkServerHealth,
@@ -78,9 +78,18 @@ export function PluginRegistryBootstrap() {
     pluginRegistry.setApiBase(apiBase, connectionKey, {
       allowRemoteBundles,
       remoteProfile,
+      // A host-enrolled Station on this computer (#6019): its bundles come
+      // only through the desktop host's pinned listener.
+      pinnedLocal: pinnedConnection,
     });
     void pluginRegistry.reload();
-  }, [allowRemoteBundles, apiBase, connectionKey, remoteProfile]);
+  }, [
+    allowRemoteBundles,
+    apiBase,
+    connectionKey,
+    pinnedConnection,
+    remoteProfile,
+  ]);
 
   useEffect(() => {
     if (loadStatus.state === 'loading') return;

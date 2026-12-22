@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { ActionControl } from '../components/ActionControl';
 import { ErrorState } from '../components/ErrorState';
+import { moveFocus } from './a11y/move-focus';
 import { type ControllerSnapshot, TerminalController } from './controller';
 import { loadSymbolsFont, TERMINAL_FONT_FAMILY } from './font';
 import type { TerminalLinkTarget } from './links';
@@ -62,22 +63,6 @@ function defaultFontSize(): number {
     window.matchMedia?.(PHONE_QUERY).matches
     ? 14
     : 12;
-}
-
-const FOCUSABLE =
-  'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-
-function moveFocus(from: HTMLElement, direction: 'next' | 'previous'): void {
-  const all = [...document.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (el) => !from.contains(el) && el.offsetParent !== null,
-  );
-  const position = (el: HTMLElement) =>
-    from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING;
-  const target =
-    direction === 'next'
-      ? all.find((el) => position(el))
-      : [...all].reverse().find((el) => !position(el));
-  (target ?? from).focus();
 }
 
 function useReducedMotion(): boolean {

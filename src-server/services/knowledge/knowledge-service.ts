@@ -60,14 +60,13 @@ export class KnowledgeService {
   ) {}
 
   /**
-   * #5062: whether a Project's brief now carries its legacy rules (the
-   * `project-coordination` preview is on and the rules were copied). Set by
-   * runtime composition; absent means the rules inject as before.
+   * #5062: whether the legacy rules source has been copied or dismissed.
+   * Set by runtime composition; absent means rules inject as before.
    */
-  private briefCarriesRules?: (projectSlug: string) => boolean;
+  private legacyRulesResolved?: (projectSlug: string) => boolean;
 
-  setBriefCarriesRules(predicate: (projectSlug: string) => boolean): void {
-    this.briefCarriesRules = predicate;
+  setLegacyRulesResolved(predicate: (projectSlug: string) => boolean): void {
+    this.legacyRulesResolved = predicate;
   }
 
   // ── Storage resolution ──
@@ -323,18 +322,17 @@ export class KnowledgeService {
    * Returns formatted string for system prompt prepending, or null if empty.
    */
   async getInjectContext(projectSlug: string): Promise<string | null> {
-    // #5062: once a Project's rules were copied into its brief, the brief
-    // carries them on every engine, so the `rules` namespace stops injecting.
-    let rulesInBrief = false;
+    // #5062: after the Project resolves its legacy rules, the old source stops injecting.
+    let rulesResolved = false;
     try {
-      rulesInBrief = this.briefCarriesRules?.(projectSlug) === true;
+      rulesResolved = this.legacyRulesResolved?.(projectSlug) === true;
     } catch {
-      rulesInBrief = false;
+      rulesResolved = false;
     }
     const namespaces = this.listNamespaces(projectSlug).filter(
       (n) =>
         n.behavior === 'inject' &&
-        !(rulesInBrief && n.id === BUILTIN_RULES_NAMESPACE),
+        !(rulesResolved && n.id === BUILTIN_RULES_NAMESPACE),
     );
     if (namespaces.length === 0) return null;
 

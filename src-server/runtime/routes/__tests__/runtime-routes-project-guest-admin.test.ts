@@ -4994,8 +4994,18 @@ describe('project guest administration over the production composition', () => {
     });
     const list = await h.request('/api/knowledge/roots', guest());
     expect(list.status, await list.clone().text()).toBe(200);
+    expect(await list.clone().text()).not.toContain(allowed.storeRoot);
     const body = await readJson<{ data: { id: string }[] }>(list);
     expect(body.data.map((root) => root.id)).toEqual([allowed.id]);
+    expect(body.data[0]).not.toHaveProperty('storeRoot');
+    const operatorList = await h.request(
+      '/api/knowledge/roots',
+      h.operatorHeaders(),
+    );
+    expect(operatorList.status).toBe(200);
+    expect(
+      (await readJson<{ data: unknown[] }>(operatorList)).data,
+    ).toContainEqual(allowed);
     for (const path of [
       `/api/knowledge/roots/${encodeURIComponent(authorPrivate.id)}/records?type=raw`,
       `/api/knowledge/roots/${encodeURIComponent(authorPrivate.id)}/records/${privateId}`,
@@ -5068,6 +5078,42 @@ describe('project guest administration over the production composition', () => {
       }),
     );
     expect(arbitrary.status, await arbitrary.clone().text()).toBe(403);
+    for (const [method, path, body] of [
+      [
+        'POST',
+        '/api/knowledge/roots/validate',
+        { adapterId: allowed.adapterId, storeRoot: allowed.storeRoot },
+      ],
+      [
+        'POST',
+        `/api/knowledge/roots/${encodeURIComponent(unbound.id)}/attach-project`,
+        {
+          projectId: scope.localProjectId,
+          projectSlug: 'knowledge',
+          expectedRoot: unbound,
+        },
+      ],
+      [
+        'DELETE',
+        `/api/knowledge/roots/${encodeURIComponent(allowed.id)}`,
+        { expectedRoot: allowed },
+      ],
+    ] as const) {
+      const refused = await h.request(
+        path,
+        guest({
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(refused.status).toBe(403);
+    }
+    const retained = await h.request(
+      `/api/knowledge/roots/${encodeURIComponent(allowed.id)}/records/${recordId}`,
+      guest(),
+    );
+    expect(retained.status).toBe(200);
 
     const operatorManaged = await h.request(
       '/api/knowledge/roots',

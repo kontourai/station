@@ -350,14 +350,16 @@ test.describe('Mobile surface sweep', () => {
     // One enable/restore cycle keeps the real write budget available to later tests.
     await withOfferedPreviews(authenticatedRequest, page, async () => {
       await test.step('every registered route fits the phone', async () => {
-        const visits = {
-          ...DESTINATIONS,
-          '/profile': ['heading', 'My account'] as const,
-          '/registry/agents': DESTINATIONS['/agents'],
-        };
-        for (const [route, [role, name]] of Object.entries(visits)) {
+        const visits: [string, keyof typeof DESTINATIONS][] = [
+          ...(Object.keys(DESTINATIONS) as (keyof typeof DESTINATIONS)[]).map(
+            (route): [string, typeof route] => [route, route],
+          ),
+          ['/registry/agents', '/agents'],
+          ['/notifications', '/inbox'],
+        ];
+        for (const [route, destination] of visits) {
           await page.goto(route);
-          const destination = route === '/registry/agents' ? '/agents' : route;
+          const [role, name] = DESTINATIONS[destination];
           const target = page
             .getByRole('main')
             .getByRole(role, { name, exact: true });
@@ -373,7 +375,7 @@ test.describe('Mobile surface sweep', () => {
         checkSkill(page));
       await test.step('search without zooming', () => checkSearch(page));
       await test.step('persist and reset text size', () =>
-        checkPhoneTextSize(page, { notificationInbox: true }));
+        checkPhoneTextSize(page));
     });
   });
 });

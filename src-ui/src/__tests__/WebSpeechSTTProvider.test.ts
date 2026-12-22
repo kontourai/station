@@ -176,7 +176,7 @@ describe('WebSpeechSTTProvider', () => {
 
       expect(p.isSupported).toBe(false);
       expect(p.unsupportedReason).toBe(
-        'This browser has no speech recognition. Choose another input service in Voice settings.',
+        'Speech recognition is unavailable in this browser. Choose another input service in Voice settings.',
       );
     });
   });

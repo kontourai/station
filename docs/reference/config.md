@@ -11,15 +11,18 @@ For usage context, see [docs/guides/agent-configuration.md](../guides/agent-conf
 
 ## Project brief and models
 
-With the `project-coordination` Feature Preview on,
-[ProjectConfig](../../packages/contracts/src/project.ts) also carries the
-Project brief and models (#5062, #5068): `goal` (one line, at most 200
-characters), `instructions` (at most 16,000 characters), `coordinatorEffort`
-(`low`, `medium` or `high`, for the Project's own chats; a new Project starts at
-`medium`), and `taskProviderId`, `taskModel` and `taskEffort` for Tasks it
-dispatches. `PUT /api/projects/:slug` drops each on `null` or blank text.
-`instructionsMigratedAt` records the one-time copy of legacy `project-rules.md`
-into `instructions`. See
+[ProjectConfig](../../packages/contracts/src/project.ts) holds `goal` (one line,
+up to 200 characters) and `instructions` (up to 16,000 characters). Every new
+Project Session can receive these fields. The operator saves them in
+**Project settings → General → Instructions for agents**. When the operator
+saves **Copy them here** or **Dismiss**, `legacyRulesResolution` records that
+choice. Older records can also carry `instructionsMigratedAt`. A creation-time
+stamp alone does not end legacy rules delivery.
+
+Saved `coordinatorEffort`, `taskProviderId`, `taskModel` and `taskEffort`
+choices apply with the `project-coordination` preview on. Clear these values in
+**Project settings → Chat defaults**. `PUT /api/projects/:slug` clears these
+fields and the brief fields on `null` or blank text. See
 [Project settings](../user/settings.md#project-brief-memory-and-models).
 
 ## Project tool defaults
@@ -101,7 +104,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 | field | type | default | description |
 |---|---|---|---|
-| `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → System → Station name, or Rename on the Station page. |
+| `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → Advanced → System → Station name, or Rename on the Station page. |
 | `defaultMaxTurns` | positive integer | `200` | VoltAgent fallback after an authored Agent cap. It also sets the built-in Agent’s cap when explicitly configured. Without an explicit value, the built-in Agent uses VoltAgent’s own default. Strands and external engines use their own limits. |
 | `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale for the `stale-project-checkout` preview ([Project checkout freshness](api.md#project-checkout-freshness)). |
 | `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |

@@ -111,6 +111,7 @@ import { sessionAgentStartUnavailableReason } from './session-agent-start-policy
 import {
   acceptsTurnTerminalEvent,
   activeTurnIdForEvents,
+  currentTurnObservationLoss,
   isUnattributedRuntimeError,
   nextTurnIdentityAnchor,
   projectReadTurnOutcomes,
@@ -607,13 +608,13 @@ export function buildOrchestrationSessionSummary(options: {
    */
   conversationDraftFacts?: ConversationDraftFacts;
   /**
-   * #5050: the admitted Station runtime home, for the "is `cwd` a folder
-   * Station made" check. A READER so a list builder admits the home once per
-   * build and only when some row has a `cwd`; resolving it per row repeated
-   * the whole admission filesystem walk for every session. Omitted, the check
-   * resolves the home itself.
+   * #5050: "is `cwd` a folder Station made". A list builder passes one
+   * per-build classifier (`stationChatFolderClassifier`) so the runtime home
+   * and its scratch roots are resolved once per build and each distinct
+   * `cwd` once, not one filesystem walk per root for every row. Omitted, the
+   * check resolves the home itself.
    */
-  readStationHome?: () => string;
+  isStationChatFolder?: (cwd: string) => boolean;
 }): OrchestrationSessionSummary {
   const base = options.loaded ?? options.persisted;
   const persistedNativeState =
@@ -748,7 +749,8 @@ export function buildOrchestrationSessionSummary(options: {
     ...(base.model ? { model: base.model } : {}),
     ...(base.cwd ? { cwd: base.cwd } : {}),
     // #4389: a no-project chat's scratch folder is one Station made too.
-    ...(base.cwd && isStationChatFolder(base.cwd, options.readStationHome?.())
+    ...(base.cwd &&
+    (options.isStationChatFolder?.(base.cwd) ?? isStationChatFolder(base.cwd))
       ? { cwdManagedWorkspace: true as const }
       : {}),
     ...(appliedApprovalMode ? { appliedApprovalMode } : {}),
@@ -793,7 +795,7 @@ export function buildOrchestrationSessionSummary(options: {
     ...(latestTurnCutOff(events)
       ? { lastTurnCutOff: 'max-tokens' as const }
       : {}),
-    ...turnIdentityFields(events, options.eventSequences),
+    ...turnIdentityFields(events, options.eventSequences, hasActiveTurn),
     ...(options.turnProgress ? { turnProgress: options.turnProgress } : {}),
     ...(options.engineStartWait
       ? { engineStartWait: options.engineStartWait }
@@ -1238,6 +1240,9 @@ export function projectionFactKeysForEvent(
   event: CanonicalRuntimeEvent,
 ): Array<{ key: string; first?: boolean }> {
   const facts: Array<{ key: string; first?: boolean }> = [];
+  // A trailing idle or attach report must not evict the current receipt.
+  if (event.method === 'session.state-changed' && event.turnObservationLost)
+    facts.push({ key: 'turn-observation-lost' });
   if (event.method === 'turn.started' && isClientOrigin(event.clientOrigin)) {
     // The write projector adds at most one `turn-origin:other` fact relative
     // to this fixed first fact. Together with the dedicated latest-turn slot,
@@ -1342,7 +1347,8 @@ function latestTurnTerminalEvent(
  */
 function turnIdentityFields(
   events: CanonicalRuntimeEvent[],
-  sequences?: ReadonlyMap<string, number>,
+  sequences: ReadonlyMap<string, number> | undefined,
+  hasActiveTurn: boolean,
 ): Pick<
   OrchestrationSessionSummary,
   | 'lastTurnTerminalTurnId'
@@ -1353,7 +1359,7 @@ function turnIdentityFields(
   | 'activeTurnSequence'
 > {
   const terminal = latestTurnTerminalEvent(events);
-  const anchor = hasOpenTurn(events)
+  const anchor = hasActiveTurn
     ? turnIdentityAnchorForEvents(events)
     : undefined;
   const active =
@@ -2167,6 +2173,7 @@ function deriveAgentRunStatus(options: {
   events: CanonicalRuntimeEvent[];
   answerable: boolean;
 }): AgentRunStatus {
+  if (currentTurnObservationLoss(options.events)) return 'outcome_unknown';
   let status: AgentRunStatus | null = null;
   // The run and session summaries must agree on which turn a terminal settles.
   let turnIdentityAnchor: TurnIdentityAnchor | undefined;

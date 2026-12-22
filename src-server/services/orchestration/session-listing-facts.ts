@@ -26,6 +26,7 @@ import {
 import { inventoryRevision } from './session-inventory.js';
 import {
   activeTurnIdForEvents,
+  observedActiveTurnId,
   projectSessionLifecycle,
   type TurnIdentityAnchor,
   turnIdentityAnchorForEvents,
@@ -754,7 +755,7 @@ export class WorkerProjectionReader extends SessionListingReader {
     const events = this.listSessionProjectionEventsForThreads(ids);
     for (const id of ids) {
       const payloads = (events.get(id) ?? []).map((event) => event.payload);
-      const open = activeTurnIdForEvents(payloads);
+      const open = observedActiveTurnId(payloads);
       const anchor = turnIdentityAnchorForEvents(payloads);
       const lastTool = lastTools.get(id);
       const head = events.get(id)?.at(-1);

@@ -78,6 +78,8 @@ import {
 } from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
 import { createBrowserAgentRoutes } from '../../routes/browser-agent.js';
+import { createComputerAccessRoutes } from '../../routes/computer-access.js';
+import { createComputerAgentRoutes } from '../../routes/computer-agent.js';
 import { createDeviceAgentRoutes } from '../../routes/device-agent.js';
 import { createDeviceArtifactRoutes } from '../../routes/device-artifacts.js';
 import { createDeviceHostRoutes } from '../../routes/device-hosts.js';
@@ -101,6 +103,7 @@ import { createSourceGrantExportRoutes } from '../../routes/operations/source-gr
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createTaskReviewCaptureRoutes } from '../../routes/orchestration/task-review-captures.js';
 import { createWorkFollowUpRoutes } from '../../routes/orchestration/work-follow-up.js';
+import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
 import { createProjectMembershipRoutes } from '../../routes/projects/project-membership-routes.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
@@ -190,6 +193,12 @@ import {
 } from '../../services/browser/browser-service.js';
 import { BrowserSessionError } from '../../services/browser/browser-session-registry.js';
 import { suggestLocalTargets } from '../../services/browser/local-port-scanner.js';
+import { ComputerAccessService } from '../../services/computer/computer-access-service.js';
+import {
+  defaultComputerHostProbeDeps,
+  probeComputerHost,
+} from '../../services/computer/computer-host.js';
+import { createCuaDriverLauncher } from '../../services/computer/cua-driver-runtime.js';
 import type { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
 import type { RelayInvitationOwner } from '../../services/connections/relay-invitation-owner.js';
 import {
@@ -6345,6 +6354,60 @@ export function configureRuntimeRoutes(
         }),
       );
     }
+    // Computer access: one operator-approved native window per Agent
+    // session, through a user-installed Cua Driver. Default off; personal
+    // hosts only, operator only, and never offered to a tenant runtime.
+    if (liveSurfaceRegistry && deviceShareAccess) {
+      const computerSurfaces = liveSurfaceRegistry;
+      const operatorAccess = deviceShareAccess;
+      const computerHome = join(
+        context.configLoader.getProjectHomeDir(),
+        'computer-access',
+      );
+      const computerProbe = defaultComputerHostProbeDeps({ hosted: false });
+      const computerAccess = new ComputerAccessService({
+        stationHome: context.configLoader.getProjectHomeDir(),
+        launcher: createCuaDriverLauncher({
+          manifestDir: join(computerHome, 'manifests'),
+        }),
+        probeHost: (runDriver) => probeComputerHost(computerProbe, runDriver),
+        surfaces: computerSurfaces,
+        isOperatorRequest: async (request) =>
+          !isNonPersonCaller(request) &&
+          (await operatorAccess.authorizeOperator(request)) === true,
+        onError: (message, error) =>
+          context.logger.warn(message, {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      });
+      context.app.route(
+        '/api/computer-access',
+        createComputerAccessRoutes({
+          service: computerAccess,
+          authorizeOperator: async (request) =>
+            (await operatorAccess.authorizeOperator(request)) === true,
+          isRequestPrincipalCurrent,
+        }),
+      );
+      context.app.route(
+        '/api/computer-agent',
+        createComputerAgentRoutes({
+          service: computerAccess,
+          isInternalRequest: isStationInternalRequest,
+          resolveCaller: (request) =>
+            resolveStationControlCallerForRequest(
+              request,
+              resolveStationControlCallerRecord,
+            ),
+          isOperatorPrincipal: (id) => id === LOCAL_OPERATOR_PRINCIPAL_ID,
+          networkRestrictedSession: (sessionId) =>
+            sessionNetworkRestricted(
+              context.orchestrationEventStore,
+              sessionId,
+            ),
+        }),
+      );
+    }
     // Device access reads the request principal (operator and Project
     // membership); prime it for every device route before any of them runs.
     context.app.use('/api/mobile-devices/*', async (c, next) => {
@@ -12251,12 +12314,6 @@ export function configureRuntimeRoutes(
   const projectLibrary = composeProjectLibraryDeps({
     hosted: isHostedTenantExecutionRequired(),
     homeDir: context.configLoader.getProjectHomeDir(),
-    preview: context.featurePreviews.bind({
-      id: 'project-library',
-      label: 'Project Library',
-      description:
-        'List the files people add to a Project and the files its Tasks keep, and let every chat in the Project read them.',
-    }),
     outputs: taskOutputs,
     readTask: (taskId) => context.taskGraphService.readTask(taskId),
     isInternalRequest: isStationInternalRequest,
@@ -13473,6 +13530,7 @@ export function configureRuntimeRoutes(
       context.configLoader.getProjectHomeDir(),
       {
         repositoryAcquisitions: context.repositoryAcquisitions,
+        libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
           read: async (project) =>
@@ -13556,20 +13614,20 @@ export function configureRuntimeRoutes(
         projectLifecyclePreview: projectLifecycle.pauseArchivePreview,
         roomCoordinatorPreview,
         projectSchedules: {
-          count: async (projectId) =>
-            (await projectScheduler?.listJobs())?.filter(
+          list: async (projectId) =>
+            ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
               (job) => job.projectId === projectId,
-            ).length ?? 0,
-          removeAll: async (projectId) => {
-            const jobs = ((await projectScheduler?.listJobs()) ?? []).filter(
-              (job) => job.projectId === projectId,
-            );
-            for (const job of jobs) await projectScheduler!.removeJob(job.name);
-            return jobs.length;
-          },
+            ),
+          remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
-        countProjectTasks: (projectId) =>
-          context.taskGraphService.listTasks(projectId).length,
+        countProjectTasks: ({ id, slug }) => {
+          // A different Project's exact ID takes precedence over this slug.
+          const refs =
+            localProjectIdFor(context.storageAdapter, slug) === id
+              ? [id, slug]
+              : [id];
+          return context.taskGraphService.countProjectTasks(refs);
+        },
         countProjectSessions: (slug) =>
           (context.orchestrationEventStore?.readSessions() ?? []).filter(
             (session) =>

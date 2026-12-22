@@ -1,0 +1,7 @@
+{
+  "revision": "b2d332239a159ae627c9bbec3317edd1b62df994",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The dated Coding capability map still describes the source inspection at e880e9c92. The retired Project layout chips entry now links to its verified line at that revision.","inputs":["docs/design/shell-plugins-distributions.md"]}
+  ]
+}

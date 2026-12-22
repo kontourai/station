@@ -307,11 +307,11 @@ transport as its initial Session read. A real caller against a synthetic
 protected HTTP service exercises credential transmission, cross-origin
 isolation, frame parsing and cancellation.
 [#2845](https://github.com/kontourai/station/issues/2845) recorded the original HTTP 401.
-Home reset now acquires the home maintenance lease, rechecks lifecycle inactivity
-and archives the home while holding that lease. It still does not separately
-consult the home-scoped instance registry
-([#2849](https://github.com/kontourai/station/issues/2849)). Maintenance excludes
-cooperating leased runtimes; it does not stop writers that bypass that protocol.
+Before archiving a home, [home reset](../reference/cli.md#home-reset) now
+checks both launcher records and the home-scoped instance registry
+([#2849](https://github.com/kontourai/station/issues/2849)). It rechecks
+inactivity under the maintenance lease and holds the lease through the
+rename. Writers outside that protocol can still change the files.
 No live home reset was attempted in the original review. The remaining gaps
 belong in the existing owners, with actual-caller coverage, rather than another
 parallel transport or lifecycle abstraction.

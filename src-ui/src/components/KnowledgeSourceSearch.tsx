@@ -1,8 +1,11 @@
 import {
-  type KnowledgeStoreRoot,
+  type KnowledgeStoreRootView,
   MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import {
+  useFeaturePreviewsQuery,
+  useKnowledgeRootsQuery,
+} from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   type KnowledgeSearchResult,
@@ -30,7 +33,7 @@ import { PersonalRecordEditor } from './PersonalRecordEditor';
 import { ErrorState, FilteredEmpty, SkeletonBlock } from './state';
 import './KnowledgeSourceSearch.css';
 
-export function canSearchText(root: KnowledgeStoreRoot) {
+export function canSearchText(root: KnowledgeStoreRootView) {
   return (
     !root.readPolicy &&
     [
@@ -41,7 +44,7 @@ export function canSearchText(root: KnowledgeStoreRoot) {
   );
 }
 
-export function canAddPersonalNote(root: KnowledgeStoreRoot) {
+export function canAddPersonalNote(root: KnowledgeStoreRootView) {
   return (
     !root.readPolicy &&
     root.scope.kind === 'personal' &&
@@ -64,7 +67,11 @@ export function useScopedRecallAuthority() {
     : null;
 }
 
-export function KnowledgeSourceSearch({ root }: { root: KnowledgeStoreRoot }) {
+export function KnowledgeSourceSearch({
+  root,
+}: {
+  root: KnowledgeStoreRootView;
+}) {
   const authority = useScopedRecallAuthority();
   if (!authority || !root.registrationId || !canSearchText(root)) return null;
   return (
@@ -92,7 +99,7 @@ type SearchMode = 'local' | 'indexed' | 'hybrid';
 
 type Target = {
   rootId: string;
-  scope: KnowledgeStoreRoot['scope']['kind'];
+  scope: KnowledgeStoreRootView['scope']['kind'];
   registrationId: string;
   label: string;
   canAddNote: boolean;
@@ -330,6 +337,18 @@ function ScopedSearch({
   }, [allowIndex, defaultMode, mode, resetSearch]);
   const text = query.trim();
   const result = search.data;
+  // A disconnect in a different client doesn't invalidate this client's cache.
+  // Recheck only the shared, authority-scoped registry while results are open.
+  // The picker and individual source rows own removal and replacement. Never
+  // replay a search, which could send the query to a model a second time.
+  useKnowledgeRootsQuery({
+    requestScope: authority,
+    requireRequestScope: true,
+    enabled: !editing && Boolean(result?.results.length),
+    refetchInterval: 5_000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
   const report = result?.index;
   const warnings = [
     report?.semanticUnavailable && 'Model unavailable. Showing text matches.',
