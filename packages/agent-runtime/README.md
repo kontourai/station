@@ -24,7 +24,7 @@ approval waits and provider transports. Disconnect transfers stream and native
 turn cleanup to the owner; explicit Stop records cancellation. Recovery waits
 for the original agent definition and Session, reauthorizes current access,
 then re-enters the framework with its retained history. Changed or unavailable
-configuration holds recovery. Only text turns are admitted by this preview.
+configuration holds recovery. Only text turns are admitted by this setting.
 Writer 5 adds cancellation requests, terminal timestamps and retained transport
 frames. Writer 6 pins canonical Conversation affinity separately from the
 execution Session coordinate. It validates exact schemas from writers 1–5, preserves existing record
