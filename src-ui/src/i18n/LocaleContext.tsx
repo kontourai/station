@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -229,7 +230,8 @@ export function LocaleProvider({
     );
   }, [language, resolved.locale, loaded]);
   const messages = useMemo(() => uiMessagesFor(value), [value]);
-  useEffect(() => {
+  // The language tag changes in the same commit as the text it describes.
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const previous = root.lang;
     root.lang = value.locale;

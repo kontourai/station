@@ -3,12 +3,6 @@ import { createRequire } from 'node:module';
 import ts from 'typescript-api';
 import { enUSCatalog } from '../src-ui/src/i18n/catalog.en-US';
 import type { Translation } from '../src-ui/src/i18n/language';
-import {
-  SETTINGS_CATALOG,
-  SETTINGS_MESSAGES,
-  SETTINGS_SECTIONS,
-} from '../src-ui/src/views/settings/settings-catalog';
-import { SETTINGS_PAGES } from '../src-ui/src/views/settings/settings-pages';
 import { compileUiMessages, isUiMessageSource } from './ui-messages';
 
 const keys = new Map<string, string>();
@@ -38,8 +32,22 @@ const uiTextSource = ts.createSourceFile(
 })(uiTextSource);
 if (!uiText.length) throw new Error('No fixed interface labels found');
 
-const ids = (entries: readonly { readonly id: string }[]) =>
-  entries.map(({ id }) => id);
+// Load JSON as data. The tsx ESM loader turns keys such as 'arguments' into
+// invalid strict-mode bindings when synthesizing named exports.
+const load = createRequire(import.meta.url);
+type Entry = { readonly id: string };
+// These UI modules need the UI's compiler settings, so load them at run time.
+const { SETTINGS_CATALOG, SETTINGS_MESSAGES, SETTINGS_SECTIONS } = load(
+  '../src-ui/src/views/settings/settings-catalog.ts',
+) as {
+  SETTINGS_CATALOG: readonly Entry[];
+  SETTINGS_MESSAGES: Record<string, string>;
+  SETTINGS_SECTIONS: readonly Entry[];
+};
+const { SETTINGS_PAGES } = load(
+  '../src-ui/src/views/settings/settings-pages.ts',
+) as { SETTINGS_PAGES: readonly Entry[] };
+const ids = (entries: readonly Entry[]) => entries.map(({ id }) => id);
 const settingsFile = 'src-ui/src/views/settings/settings-catalog.ts';
 const registries = [
   ['messages', 'src-ui/src/i18n/catalog.en-US.ts', Object.keys(enUSCatalog)],
@@ -49,9 +57,6 @@ const registries = [
   ['targets', settingsFile, ids(SETTINGS_CATALOG)],
 ] as const;
 
-// Load JSON as data. The tsx ESM loader turns keys such as 'arguments' into
-// invalid strict-mode bindings when synthesizing named exports.
-const load = createRequire(import.meta.url);
 for (const language of ['es', 'ja', 'ar']) {
   const { default: catalog } = load(
     `../src-ui/src/i18n/catalog.${language}.ts`,
