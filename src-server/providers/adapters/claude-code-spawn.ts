@@ -21,6 +21,7 @@ import {
 import { terminateProcessTree } from '../../services/infra/process-utils.js';
 import { WORKLOAD_SESSION_ENV } from '../../services/infra/workload-budget.js';
 import {
+  ClaudeHookReports,
   ClaudePermissionAsks,
   ClaudePermissionFrameTap,
   noteClaudeHostFrame,
@@ -72,6 +73,8 @@ export type ClaudeSpawnWrap = (launch: ClaudeSpawnLaunch) => ClaudeSpawnLaunch;
 export type ClaudeEngineProcess = {
   /** The permission asks read from the engine's stdout (#2932). */
   asks: ClaudePermissionAsks;
+  /** What hooks Station did not install answered (#6861). */
+  hookReports: ClaudeHookReports;
   /** The SDK's `spawnClaudeCodeProcess` option. */
   spawn: (options: SpawnOptions) => SpawnedProcess;
   /** The redacted end of the engine's stderr, empty when it wrote none. */
@@ -187,6 +190,7 @@ export function createClaudeEngineProcess(
   sessionId?: string,
 ): ClaudeEngineProcess {
   const asks = new ClaudePermissionAsks();
+  const hookReports = new ClaudeHookReports();
   let stderrTail = '';
   let retired = false;
   let spawned: { command: string; args: readonly string[] } | undefined;
@@ -239,7 +243,7 @@ export function createClaudeEngineProcess(
       return writeToStdin(...args);
     }) as typeof stdin.write;
 
-    const tap = new ClaudePermissionFrameTap(asks);
+    const tap = new ClaudePermissionFrameTap(asks, undefined, hookReports);
     stdout.pipe(tap);
     // `pipe` forwards no errors; the SDK's reader must still see one.
     stdout.on('error', (error) => tap.destroy(error));
@@ -307,6 +311,7 @@ export function createClaudeEngineProcess(
 
   return {
     asks,
+    hookReports,
     spawn,
     stderrTail: () => tailOf(redactSecrets(stderrTail)).trim(),
     spawned: () => spawned,

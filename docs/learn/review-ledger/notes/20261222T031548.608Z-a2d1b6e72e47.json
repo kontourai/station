@@ -1,0 +1,9 @@
+{
+  "revision": "70b465178574fd7b053ed9ff80985f41c5925c00",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"One paragraph on the claudeWorkspaceRules request, checked against the orchestration guard and the adapter's payload. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"One paragraph on the claudeWorkspaceRules request, checked against the orchestration guard and the adapter's payload. Method: searched every page citing this source for workspace settings, allow rules, PreToolUse, the staged policy, audit log, full access and who may answer a request, and read the passages that matched; the rest of each page was not re-read.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

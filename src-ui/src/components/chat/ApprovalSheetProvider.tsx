@@ -1,4 +1,7 @@
-import { SESSION_ALL_GRANT_LABEL } from '@kontourai/station-shared/tool-request-preview';
+import {
+  CLAUDE_WORKSPACE_RULES_TOOL,
+  SESSION_ALL_GRANT_LABEL,
+} from '@kontourai/station-shared/tool-request-preview';
 import {
   type ReactNode,
   useCallback,
@@ -333,7 +336,11 @@ export function ApprovalSheetProvider({
     }
   };
   const bulkEligible = requests.filter(
-    (request) => isReviewApproval(request) && !isAnswering(request),
+    (request) =>
+      isReviewApproval(request) &&
+      !isAnswering(request) &&
+      // Allowing a project's settings file outlives this chat: never in bulk.
+      request.toolName !== CLAUDE_WORKSPACE_RULES_TOOL,
   );
   const selected = reviewInPlace
     ? bulkEligible.filter((request) =>

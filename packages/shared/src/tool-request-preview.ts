@@ -360,6 +360,14 @@ export type ClaudeAskReason = {
   decisionReasonCode?: string;
 };
 
+/**
+ * #6861: the question whether a project's Claude settings file may allow
+ * tools without asking. It stands where a tool's name goes, and the mark is
+ * set only by the Claude adapter. Only the Station's owner can say yes.
+ */
+export const CLAUDE_WORKSPACE_RULES_TOOL = 'Claude settings file';
+export const CLAUDE_WORKSPACE_RULES_MARK = 'claudeWorkspaceRules';
+
 /** Tools that leave plan mode (see `toolRequestIsPlanExit`). */
 const PLAN_EXIT_TOOLS: ReadonlySet<string> = new Set(['exitplanmode']);
 /**

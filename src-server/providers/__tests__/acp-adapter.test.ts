@@ -52,6 +52,7 @@ import {
 } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { requiredMissingPrerequisites } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import { isAutoApprovedExternalTool } from '../../runtime/tools/tool-executor.js';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import type { ACPClientCallbacks } from '../../services/acp/acp-bridge-types.js';
 import {
   installSessionTmpDirPolicy,
@@ -171,6 +172,7 @@ function createAdapter(
     loadSessionError?: unknown;
     onProcess?: (process: FakeAcpProcess, index: number) => void;
     resolvePreToolPolicy?: AcpAdapterOptions['resolvePreToolPolicy'];
+    guardCommand?: AcpAdapterOptions['guardCommand'];
     untrustedContentLedger?: UntrustedContentLedger;
     sendTurnStartWaitMs?: number;
     modelAdvertisementWaitMs?: number;
@@ -192,6 +194,7 @@ function createAdapter(
     resolveToolServer: options.resolveToolServer,
     mintStationControlMcpAuth: options.mintStationControlMcpAuth,
     revokeStationControlMcpAuth: options.revokeStationControlMcpAuth,
+    ...(options.guardCommand ? { guardCommand: options.guardCommand } : {}),
     resolvePreToolPolicy: options.resolvePreToolPolicy,
     untrustedContentLedger: options.untrustedContentLedger,
     sendTurnStartWaitMs: options.sendTurnStartWaitMs,
@@ -1888,6 +1891,80 @@ describe('AcpAdapter', () => {
       await expect(second).resolves.toEqual({
         outcome: { outcome: 'selected', optionId: 'reject-once' },
       });
+    });
+
+    test('#256: a home wipe the agent asks about is declined under full access', async () => {
+      const { adapter, processes } = createAdapter({
+        resolvePreToolPolicy: async () => sharedPolicy(['*']),
+      });
+      await adapter.startSession({
+        provider: 'acp',
+        threadId: 'acp-wipe',
+        cwd: '/tmp/project',
+        metadata: { connectionId: 'kiro' },
+        // Full access outside a sandbox is the operator's (`host`) start.
+        confinement: 'host',
+        modelOptions: { approvalMode: 'never' },
+        agent: { slug: 'engine-lab' },
+      });
+      const ask = (command: string) =>
+        processes[0]!.client.requestPermission({
+          sessionId: 'acp-session',
+          toolCall: {
+            toolCallId: command,
+            title: 'bash',
+            kind: 'execute',
+            name: 'bash',
+            rawInput: { command },
+          },
+          options: [
+            { optionId: 'allow-once', name: 'Allow', kind: 'allow_once' },
+            { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+          ],
+        } as never);
+      await expect(ask('sudo rm -rf ~')).resolves.toMatchObject({
+        outcome: { optionId: 'reject-once' },
+      });
+      await expect(ask('rm -rf ./build')).resolves.toMatchObject({
+        outcome: { optionId: 'allow-once' },
+      });
+      await adapter.stopAll();
+    });
+
+    test('#256: with no Agent and no tool name, a home wipe is still declined', async () => {
+      const { adapter, processes } = createAdapter({
+        guardCommand: destructiveRequestGuard(() => '/nonexistent/station'),
+      });
+      await adapter.startSession({
+        provider: 'acp',
+        threadId: 'acp-wipe-no-agent',
+        cwd: homedir(),
+        metadata: { connectionId: 'kiro' },
+        confinement: 'host',
+        modelOptions: { approvalMode: 'never' },
+      });
+      const ask = (command: string) =>
+        processes[0]!.client.requestPermission({
+          sessionId: 'acp-session',
+          toolCall: {
+            toolCallId: command,
+            title: 'Run a command',
+            kind: 'execute',
+            rawInput: { command },
+          },
+          options: [
+            { optionId: 'allow-once', name: 'Allow', kind: 'allow_once' },
+            { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' },
+          ],
+        } as never);
+      for (const wipe of ['rm -rf ~', 'rm -rf .'])
+        await expect(ask(wipe)).resolves.toMatchObject({
+          outcome: { optionId: 'reject-once' },
+        });
+      await expect(ask('rm -rf ./build')).resolves.toMatchObject({
+        outcome: { optionId: 'allow-once' },
+      });
+      await adapter.stopAll();
     });
 
     test('maps shared staged-policy allow/deny/defer without opening a second approval path', async () => {

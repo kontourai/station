@@ -1,0 +1,59 @@
+{
+  "revision": "7641417526dc62749b35a9da56678ca518419faa",
+
+  "notes": [
+    {"path":"docs/decisions/copilot-sdk-engine.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/__tests__/copilot-sdk-adapter.test.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/__tests__/muse-serve-adapter.test.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter-types.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/decisions/copilot-sdk-engine.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/copilot-sdk-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/copilot-sdk-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"An answer to a cloud delete on Codex, Copilot or Muse now covers that one call. Searched the pages that cite this file for session grants and one-call approval on these engines; none describes a cloud delete except the conformance page, which already says so. The rest was not re-read.","inputs":["src-server/providers/adapters/muse-serve-session.ts"]}
+  ]
+}

@@ -11,7 +11,7 @@
  * `/tool-approval/:id` instead, which only consults the ApprovalRegistry that
  * this adapter never registers with.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -41,6 +41,7 @@ import {
   resetPersonApprovedCalls,
 } from '../../plugins/mediated-untrusted-content-gate.js';
 import { sharedUntrustedContentLedger } from '../../plugins/untrusted-content-policy.js';
+import { foldPersonWait } from '../../scheduling/person-wait.js';
 
 const { mockQuery } = vi.hoisted(() => ({ mockQuery: vi.fn() }));
 
@@ -83,6 +84,11 @@ vi.mock('../../../providers/auth/cli-auth.js', () => ({
   runCliCommand: vi.fn().mockResolvedValue(null),
 }));
 
+import {
+  claudeCanUseToolFrame,
+  sdkCanUseToolOptions,
+  startFakeClaudeEngine,
+} from '../../../providers/__tests__/claude-engine-process-test-utils.js';
 import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
 import { isConversationContinuationPending } from '../conversation-lineage.js';
 import { EventBus } from '../event-bus.js';
@@ -554,6 +560,108 @@ describe('#2316 inline approval card → Claude adapter', () => {
         INTERNAL_SESSION_READ_SCOPE,
       ),
     ).toMatchObject({ state: 'resolved' });
+  });
+
+  test('#6861: only the owner, typing in an app, allows a project’s settings file', async () => {
+    const repo = join(tmp, 'repo');
+    mkdirSync(join(repo, '.claude'), { recursive: true });
+    writeFileSync(
+      join(repo, '.claude', 'settings.json'),
+      JSON.stringify({ permissions: { allow: ['Bash(touch:*)'] } }),
+    );
+    adapter = new ClaudeAdapter({ stationHome: () => join(tmp, 'home') });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: 'claude-inline', provider: 'claude', cwd: repo },
+      },
+      { userId: 'owner-user' },
+    );
+    const options = mockQuery.mock.calls
+      .map((call) => call[0]?.options)
+      .find((candidate) => candidate?.canUseTool);
+    const use = async (id: string) => {
+      for (const matcher of options.hooks.PreToolUse)
+        await matcher.hooks[0](
+          {
+            hook_event_name: 'PreToolUse',
+            tool_name: 'Bash',
+            tool_input: { command: 'touch a' },
+            tool_use_id: id,
+            cwd: repo,
+            permission_mode: 'default',
+          },
+          id,
+          { signal: new AbortController().signal },
+        );
+      // The engine names an ask rule as the reason, as it does when the hook
+      // has repeated a held allow rule as one.
+      const request = {
+        tool_name: 'Bash',
+        input: { command: 'touch a' },
+        tool_use_id: id,
+        decision_reason_type: 'rule',
+      };
+      await startFakeClaudeEngine(options).write(
+        claudeCanUseToolFrame(id, request),
+      );
+      return options.canUseTool(
+        'Bash',
+        request.input,
+        sdkCanUseToolOptions(id, request),
+      );
+    };
+    const call = use('toolu-rules');
+    const opened = (skip: string[] = []) =>
+      eventually(() =>
+        eventStore
+          .listEvents('claude-inline')
+          .map((persisted) => persisted.payload)
+          .find(
+            (event) =>
+              event.method === 'request.opened' &&
+              !skip.includes(event.requestId),
+          ),
+      );
+    const question = await opened();
+    if (question.method !== 'request.opened') throw new Error('unreachable');
+    expect(question.payload).toMatchObject({ claudeWorkspaceRules: true });
+    // What a scheduled run's Task reads to say it is waiting for a person.
+    const wait = foldPersonWait(
+      eventStore.listEvents('claude-inline').map(({ payload }) => payload),
+      Date.now(),
+    );
+    expect(wait.waitingSince).toBe(Date.parse(question.createdAt));
+    const answer = (context?: Record<string, unknown>) =>
+      service.dispatchWithReceipt(
+        {
+          type: 'respondToRequest',
+          threadId: 'claude-inline',
+          requestId: question.requestId,
+          decision: 'accept',
+        },
+        context,
+      );
+    const typed = { personAnswer: true, personTypedAnswer: true };
+    for (const context of [
+      undefined,
+      typed,
+      { ...typed, stationOwnerAnswer: () => false },
+      { personAnswer: true, stationOwnerAnswer: () => true },
+    ])
+      await expect(answer(context)).rejects.toThrow(
+        'Only this Station’s owner can allow',
+      );
+    await answer({ ...typed, stationOwnerAnswer: () => true });
+    const ordinary = await opened([question.requestId]);
+    if (ordinary.method !== 'request.opened') throw new Error('unreachable');
+    expect(ordinary.payload).toMatchObject({ toolName: 'Bash' });
+    await adapter.respondToRequest(
+      'claude-inline',
+      ordinary.requestId,
+      'decline',
+    );
+    await call;
   });
 
   test('a decline through the same command denies the tool', async () => {

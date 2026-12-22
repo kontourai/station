@@ -3,6 +3,7 @@
  * against the real 2.3.0 wire replayed from the captures
  * (`opencode-serve-replay.ts`).
  */
+
 import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
@@ -11,6 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { ACPConnectionConfig } from '@kontourai/station-contracts/acp';
 import {
@@ -30,6 +32,7 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import type { PreToolPolicyDecision } from '../../runtime/agents/pre-tool-policy.js';
 import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import { installManagedEngineLimits } from '../../security/managed-engine-limits.js';
 import {
   evaluateOpenCodeRules,
@@ -4235,6 +4238,7 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
         },
         options: {
           interaction: 'external',
+          cwd: '/replay/proj',
           identity: {
             delegationToolName: 'shell',
             configProtectionToolName: 'shell',
@@ -4477,6 +4481,102 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
       }
       return record;
     };
+
+  // #256, with no Agent. Strings only: the replayed server runs nothing.
+  const commandRewritten =
+    (matches: (command: string) => boolean, command: string) =>
+    (record: OpenCodeReplayRecord): OpenCodeReplayRecord => {
+      const input = record.event?.data?.input as
+        | { command?: string }
+        | undefined;
+      return record.kind === 'sse' &&
+        record.event?.type === 'session.tool.called' &&
+        typeof input?.command === 'string' &&
+        matches(input.command)
+        ? {
+            ...record,
+            event: {
+              ...record.event,
+              data: { ...record.event.data, input: { ...input, command } },
+            },
+          }
+        : record;
+    };
+  const guardCommand = destructiveRequestGuard(() => '/nonexistent/station');
+
+  test.each([
+    ['rm -rf ~', undefined],
+    ['rm -rf .', homedir()],
+  ])('%s in %s is rejected, and nobody is asked', async (wipe, folder) => {
+    const h = await setup(
+      {
+        scenario: 'permission-allow',
+        rewrite: commandRewritten(() => true, wipe),
+      },
+      { acp: { guardCommand } },
+      folder,
+    );
+    await h.start();
+    await h.turn('DO_BASH please');
+    await h.waitFor(() => replies(h).length === 1);
+    expect(replies(h)).toEqual([
+      {
+        decision: 'reject',
+        message: expect.stringContaining('Station refused'),
+      },
+    ]);
+    expect(opened(h.events)).toEqual([]);
+  });
+
+  test.each(['no Agent', 'an Agent'])(
+    'with %s, a session grant for shell does not answer a cloud delete, nor is one offered',
+    async (who) => {
+      const policy = stagedPolicy((tool) =>
+        JSON.stringify(tool).includes('terraform')
+          ? { behavior: 'ask', required: true, singleCall: true }
+          : { behavior: 'defer' },
+      );
+      const agent = who === 'an Agent';
+      const h = await setup(
+        {
+          scenario: 'governed',
+          rewrite: commandRewritten(
+            (command) => command.startsWith('ls'),
+            'terraform destroy',
+          ),
+        },
+        {
+          acp: agent
+            ? { resolvePreToolPolicy: policy.resolvePreToolPolicy }
+            : { guardCommand },
+        },
+      );
+      await h.start({ approvalMode: 'auto' }, agent ? { agent: AGENT } : {});
+      const edit = await h.turn('DO_EDIT one');
+      await h.waitFor(completedFor(edit.turnId));
+      const first = await h.turn('DO_BASH two');
+      const shell = await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.turnId === first.turnId,
+      );
+      await h.adapter.respondToRequest(
+        'thread-1',
+        shell.requestId as string,
+        'acceptForSession',
+      );
+      await h.waitFor(completedFor(first.turnId));
+      const again = await h.turn('DO_BASH three');
+      await h.waitFor(completedFor(again.turnId));
+      const wipe = await h.turn('DO_LS four');
+      const asked = await h.waitFor(
+        (event) =>
+          event.method === 'request.opened' && event.turnId === wipe.turnId,
+      );
+      expect(asked.payload).toMatchObject({ singleCallApproval: true });
+      expect(asked.payload).not.toHaveProperty('sessionGrantAll');
+      expect(replies(h)).toHaveLength(3);
+    },
+  );
 
   test("an Agent's Station tool policy that throws while evaluating denies the ask, with the reason", async () => {
     const policy = stagedPolicy(() => {

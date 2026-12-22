@@ -1,0 +1,7 @@
+{
+  "revision": "d6ff411e63dda578e7ac849dc7d9a1f87cc2d640",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Checked the note on scheduled Ask runs waiting for the owner against the person-wait fold and the request the adapter opens; a scheduled run was not started live. Only the changed text was re-read.","inputs":["docs/user/automations.md"]}
+  ]
+}

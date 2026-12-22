@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/runtime-event-content';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import { CLAUDE_WORKSPACE_RULES_MARK } from '@kontourai/station-shared/tool-request-preview';
 import {
   jsonCodeUnitBytes,
   jsonStringBodyBytes,
@@ -109,6 +110,9 @@ export const REQUEST_DECISION_FIELDS: ReadonlySet<string> = new Set([
   'networkApprovalContext',
   'proposedExecpolicyAmendment',
   'proposedNetworkPolicyAmendments',
+  // Who may answer, and for how long.
+  'singleCallApproval',
+  CLAUDE_WORKSPACE_RULES_MARK,
 ]);
 
 function requestOpenedRoots(event: JsonRecord): string[][] {

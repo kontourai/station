@@ -450,7 +450,10 @@ import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
 import type { AdoptionLedger, AdoptionReservation } from './adoption-ledger.js';
-import { publishApprovalDecisions } from './approval-choices.js';
+import {
+  isClaudeWorkspaceRulesRequest,
+  publishApprovalDecisions,
+} from './approval-choices.js';
 import {
   ApprovalPosture,
   type ApprovalPostureDecision,
@@ -11575,6 +11578,14 @@ export class OrchestrationService {
       personTypedAnswer?: true;
       serverLogReadDecisionAuthorized?: () => boolean;
       /**
+       * #6861: whether the request is the Station owner's, by the owner
+       * check log reads use (`mayAnswerServerLogRequest`): the operator or
+       * one of the owner's own devices, never an agent, another person's
+       * device or one paired without a host shell. Read when the answer is
+       * given.
+       */
+      stationOwnerAnswer?: () => boolean;
+      /**
        * Set by the orchestration command route on an `interruptTurn` that
        * passes Station's person check (`personCredentialRequest`). Recorded
        * as `byPerson` on the turn's `session.stop-settled`.
@@ -14440,6 +14451,22 @@ export class OrchestrationService {
           // its `tool.started`), so the digest then covers their references.
           // The one definition (approvalContentBinding) is also what the
           // binding route serves to clients.
+          // #6861: a yes lets a repository's file allow tools in every later
+          // chat of that project, so it is the Station owner's alone, typed
+          // into one of Station's apps: an agent with a shell can drive the
+          // CLI as the operator. Anyone who may answer can still decline.
+          if (
+            contentRequest &&
+            isClaudeWorkspaceRulesRequest(contentRequest) &&
+            (command.decision === 'accept' ||
+              command.decision === 'acceptForSession') &&
+            (context?.personTypedAnswer !== true ||
+              context.stationOwnerAnswer?.() !== true)
+          )
+            throw new RequestEventGuardError(
+              'request_verification_unavailable',
+              'Only this Station’s owner can allow a project’s Claude settings file, from a Station app. Choose Keep asking to answer each call instead.',
+            );
           const contentStore = this.options.eventStore;
           const binding =
             contentRequest && contentStore

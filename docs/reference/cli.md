@@ -2393,7 +2393,8 @@ without these routes report that the commands are unsupported. Update the
 host or choose a compatible Station.
 
 The preview controls reads only. Station still records unattended grant
-changes when it is off. If Station cannot persist the audit intent, it
+changes, refused destructive commands and allowed Claude settings files
+when it is off. If Station cannot persist the audit intent, it
 refuses the grant with HTTP 503. An audit failure never blocks revocation.
 
 ```

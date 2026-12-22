@@ -1,0 +1,9 @@
+{
+  "revision": "d6ff411e63dda578e7ac849dc7d9a1f87cc2d640",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The session API now says only the Station owner can accept the Claude settings-file request. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The session API now says only the Station owner can accept the Claude settings-file request. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

@@ -1902,11 +1902,12 @@ export function mapClaudeSessionState(
  * mapping's `interrupt: true`, which could abort the parent's turn. The
  * message lets a subagent that is somehow still live ask again.
  */
+export const WITHDRAWN_PERMISSION_MESSAGE =
+  'The permission request was withdrawn before it was answered. Request it again if the call is still needed.';
 export function withdrawnSubagentPermissionResult(): PermissionResult {
   return {
     behavior: 'deny',
-    message:
-      'The permission request was withdrawn before it was answered. Request it again if the call is still needed.',
+    message: WITHDRAWN_PERMISSION_MESSAGE,
   };
 }
 

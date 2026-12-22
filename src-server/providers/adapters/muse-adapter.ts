@@ -49,6 +49,7 @@ import {
 } from '@kontourai/station-contracts/session-goal';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import {
   ManagedApprovalCeilingStartRefusedError,
   managedCeilingRefuses,
@@ -217,6 +218,8 @@ import { UNRESOLVED_TURN_TOOL_OUTPUT } from './unresolved-tool-output.js';
 type MuseAdapterLogger = Pick<Logger, 'warn' | 'info'>;
 
 export interface MuseAdapterOptions {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
   getConnectionLaunch?: () => Promise<{ binaryPath?: unknown }>;
   /**
    * Spawns one `muse exec --json` child. Injected by tests so no test in this
@@ -2387,6 +2390,10 @@ export class MuseAdapter implements ProviderAdapterShape {
         ));
     return new MuseServeSession({
       threadId,
+      cwd,
+      ...(this.options.guardCommand
+        ? { guardCommand: this.options.guardCommand }
+        : {}),
       now: this.now,
       publish: (event) => this.publish(event),
       ...(this.options.logger ? { logger: this.options.logger } : {}),

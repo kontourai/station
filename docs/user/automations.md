@@ -159,6 +159,15 @@ tag in the header opens the automation. The run uses the chat's normal
 approval mode: if the agent needs your approval, the chat shows it under
 needs-you, and the run waits for you.
 
+<a id="project-claude-settings-in-runs"></a>
+
+A Claude run in **Ask** mode can wait on a project's Claude settings file.
+If `.claude/settings.json` or `.claude/settings.local.json` has allow rules,
+they do nothing until this Station's owner allows that file. The first run that
+needs one shows **Needs you** and waits. The owner opens the chat and chooses
+**Allow this file**, once for each version of the file. To avoid a waiting run,
+open a chat in the project first and allow the file there.
+
 The engines offered depend on your Station. A Station that does not advertise
 chat automations uses its own engine and saves the output to a file.
 
@@ -175,6 +184,10 @@ brief like any Task. The Task belongs to whoever created the schedule and
 acts for them, with their role in the Project. When the run ends, Station
 writes a one-line run summary as the Task's summary; the answer itself is in
 the Task's chat.
+
+A run that needs approval waits, and its Task shows it needs you. That includes
+the [project's Claude settings file](#project-claude-settings-in-runs), which
+only the Station's owner can allow.
 
 Creating a schedule, including approving an agent's proposal, requires permission
 to start work in the Project. People who can view the Project can see its

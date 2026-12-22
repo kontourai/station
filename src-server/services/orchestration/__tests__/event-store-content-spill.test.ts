@@ -562,6 +562,7 @@ describe('EventStore event content spill', () => {
       [
         'agentId',
         'claudeAsk',
+        'claudeWorkspaceRules',
         'inputRequest',
         'itemId',
         'kind',
@@ -573,6 +574,7 @@ describe('EventStore event content spill', () => {
         'proposedNetworkPolicyAmendments',
         'questionnaire',
         'requestedSchema',
+        'singleCallApproval',
         'suggestions',
         'tool',
         'toolCallId',

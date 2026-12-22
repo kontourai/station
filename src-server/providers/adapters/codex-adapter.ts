@@ -52,6 +52,7 @@ import {
   ConfinementRefusedError,
   observedConfinementRecord,
 } from '../../security/confinement/confinement-provider.js';
+import type { DestructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import { managedEnginePrerequisites } from '../../security/managed-engine-limits.js';
 import {
   engineProgramPrerequisite,
@@ -232,6 +233,8 @@ type CodexExecutionKnobs = NonNullable<
 >;
 
 interface CodexAdapterOptions {
+  /** #256: refuses a home or root wipe before any mode or grant answers. */
+  guardCommand?: DestructiveRequestGuard;
   /**
    * #2376 slice 3: the `codex-tool-families` Feature Preview. On, a Codex
    * whose version qualified gets Station Control as tool families on the
@@ -1199,6 +1202,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           'Codex app-server emitted stderr; details are withheld',
           { provider: 'codex' },
         ),
+      this.options.guardCommand,
     );
     this.goals = new CodexGoals(this.transport);
   }
@@ -4440,7 +4444,11 @@ export class CodexAdapter implements ProviderAdapterShape {
     const outcome = resolveApprovalOutcome(
       pending.method,
       pending.payload,
-      allScoped ? 'accept' : decision,
+      // Codex keeps a session decision of its own, so a call answered for
+      // itself alone is sent as one.
+      allScoped || (pending.singleCall && decision === 'acceptForSession')
+        ? 'accept'
+        : decision,
     );
     if (allScoped && pending.allOffered) record.allGranted = true;
     // Tool-level session grant (mirrors claude-adapter `approvedTools`): on
@@ -4452,6 +4460,7 @@ export class CodexAdapter implements ProviderAdapterShape {
     if (
       decision === 'acceptForSession' &&
       !allScoped &&
+      !pending.singleCall &&
       pending.toolName &&
       resolveSessionGrantAutoApproval(pending.method, pending.payload) !== null
     ) {

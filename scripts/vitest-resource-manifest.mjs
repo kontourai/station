@@ -199,6 +199,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Runs the bundled Claude engine for one stub-answered turn per case,
   // against a loopback stand-in for the Messages API; no wall-clock assertion.
   'src-server/providers/__tests__/claude-adapter-instruction-files.process.test.ts',
+  'src-server/providers/__tests__/claude-workspace-rules.process.test.ts',
   // #4820: boots the real server entrypoint once against an isolated home whose
   // orchestration store the test holds locked, and waits for its ordinary
   // startup-failure exit. The 120 s bound only stops a hung boot; it is not a

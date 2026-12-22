@@ -1,0 +1,7 @@
+{
+  "revision": "c74db3047083b6a3f45e40d7aaf8df4a4f6e8932",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the held allow rules and destructive commands sections against the hook, the approval store, the staged policy, the rules file and the SDK 0.3.346 measurements. Only the changed text and its neighbours were re-read, not the whole page.","inputs":["docs/conformance/tool-policy-delivery.md"]}
+  ]
+}

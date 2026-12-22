@@ -11,10 +11,12 @@
  * Every case drives the real `CodexAdapter` through its child's stdout and
  * reads the reply off its stdin.
  */
+
 import { EventEmitter } from 'node:events';
 import { PassThrough, Writable } from 'node:stream';
 import { toolRequestPreviewFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { describe, expect, test } from 'vitest';
+import { destructiveRequestGuard } from '../../security/destructive-request-guard.js';
 import { projectDelegatedTaskEvent } from '../../tools/station-control-delegation.js';
 import { CodexAdapter } from '../adapters/codex-adapter.js';
 
@@ -99,9 +101,14 @@ async function waitFor<T>(
   throw new Error(`Never observed: ${label}`);
 }
 
-async function startedAdapter() {
+async function startedAdapter(
+  options: Partial<ConstructorParameters<typeof CodexAdapter>[0]> = {},
+) {
   const process = new FakeCodexProcess();
-  const adapter = new CodexAdapter({ processFactory: () => process as never });
+  const adapter = new CodexAdapter({
+    ...options,
+    processFactory: () => process as never,
+  });
   const events: any[] = [];
   const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
   void (async () => {
@@ -1123,4 +1130,41 @@ test('an engine-closed nonblocking question carries its progress-neutral resolut
   } finally {
     await adapter.stopSession(THREAD);
   }
+});
+
+// #256. Strings only: the fake app-server runs nothing.
+describe('destructive commands Codex asks about', () => {
+  test('a session grant answers neither a wipe nor a cloud delete', async () => {
+    const { adapter, process, events } = await startedAdapter({
+      guardCommand: destructiveRequestGuard(() => '/nonexistent/station'),
+    });
+    await grantForSession(adapter, process, events, command(41, 'i1', 'ls'));
+    await emit(process, command(42, 'i2', 'bash -lc "rm -rf ~"'));
+    expect(repliesTo(process, 42)).toEqual([
+      { jsonrpc: '2.0', id: 42, result: { decision: 'decline' } },
+    ]);
+    expect(openedEvents(events)).toHaveLength(1);
+    await emit(process, command(43, 'i3', 'rm -rf ./build'));
+    expect(repliesTo(process, 43)).toHaveLength(1);
+    await emit(process, command(44, 'i4', 'terraform destroy'));
+    await expectPrompted(process, events, 44);
+    await adapter.stopAll();
+  });
+
+  test('an answer to a cloud delete covers that call alone', async () => {
+    const { adapter, process, events } = await startedAdapter({
+      guardCommand: destructiveRequestGuard(() => '/nonexistent/station'),
+    });
+    await emit(process, command(51, 'i1', 'terraform destroy'));
+    const asked = await expectPrompted(process, events, 51, 0);
+    expect(asked.payload).toMatchObject({ singleCallApproval: true });
+    expect(asked.payload).not.toHaveProperty('sessionGrantAll');
+    await adapter.respondToRequest(THREAD, asked.requestId, 'acceptForSession');
+    expect(repliesTo(process, 51)).toEqual([
+      { jsonrpc: '2.0', id: 51, result: { decision: 'accept' } },
+    ]);
+    await emit(process, command(52, 'i2', 'ls'));
+    await expectPrompted(process, events, 52);
+    await adapter.stopAll();
+  });
 });

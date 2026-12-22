@@ -1,0 +1,15 @@
+{
+  "revision": "d6ff411e63dda578e7ac849dc7d9a1f87cc2d640",
+
+  "notes": [
+    {"path":"README.md","note":"One sentence of the CLI reference was reworded: the audit log keeps allowed Claude settings files. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"One sentence of the CLI reference was reworded: the audit log keeps allowed Claude settings files. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"One sentence of the CLI reference was reworded: the audit log keeps allowed Claude settings files. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One sentence of the CLI reference was reworded: the audit log keeps allowed Claude settings files. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"One sentence of the CLI reference was reworded: the audit log keeps allowed Claude settings files. Read the sentences on this page that rely on it; none is affected. The rest was not re-read.","inputs":["docs/reference/cli.md"]}
+  ]
+}
