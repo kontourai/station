@@ -134,7 +134,7 @@ On a phone: As the previous screen.
 
 | Feature | Call | Reason |
 | --- | --- | --- |
-| Plugin recovery inventory | Hide for the first release | Behind Developer previews. It is an operator tool. |
+| Plugin recovery inventory | Graduated 2026-12-21 | Owner decision. The operator lists retained backups with `station plugin recovery-backups`. |
 | Plugin visibility (per person) | Keep | Kept in Privacy and data, renamed "App visibility per person". A real sharing control. |
 | Settings › Appearance stub | Remove | It duplicates the /appearance page. |
 | /appearance page | Keep | Moved into Settings. One home. |
@@ -160,9 +160,9 @@ On a phone: As the previous screen.
 | Project brief, memory and models | Turn on by default | Only the Brief graduates, as "Instructions for agents" under Project settings › General. Memory stays hidden, and "Models and effort" is removed as a section. |
 | Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
 | Coordinator chat | Keep | Stays visible. Sub-options: project supervision, and Coordinator in #general (owned by Projects). The working picture graduated into it on 2026-12-18. |
-| Private memory | Keep | Stays visible, with its cost stated. |
+| Private memory | Graduated 2026-12-21 | Owner decision. Offered on personal Stations; hosted Stations do not offer it. |
 | Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
-| Cloud coding agents (Remote task engines) | Keep | Stays visible, with its cost stated. |
+| Cloud coding agents (Remote task engines) | Graduated 2026-12-21 | Owner decision. Each connection still needs its own acknowledgement and token. |
 | GitHub Copilot engine | Keep | Stays visible. |
 | OpenCode native engine | Keep | Stays visible. |
 | Browser extras | Keep | Stays visible. One switch sets three ids (merged with Browser experience and Browser artifacts). |
@@ -174,7 +174,7 @@ On a phone: As the previous screen.
 | Chat apps | Removed in #6294 | GitHub Task updates and Jira and Linear control history for their own Tasks. Station ignores saved `chat-apps` choices. |
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Content trust settings | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Reviewed tariff sources | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Reviewed tariff sources | Graduated 2026-12-21 | Owner decision. Operator-only on personal Stations. |
 | Fleet consumer probes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Member passkeys | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Station orchestration instructions | Graduated in #5703 | The Tools tab on each Agent has the switch. The first turn shows the instructions Station prepared. The retired `station-orchestration-instructions` ID is reserved. |
@@ -184,13 +184,13 @@ On a phone: As the previous screen.
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
 | Third-party history | Setting, off by default | Graduated 2026-12-18 by owner decision (@briananderson1222). Host options has one switch plus a consent for each engine. A saved preview choice of on carries over. |
-| Plugin recovery inventory | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Plugin recovery inventory | Graduated 2026-12-21 | Owner decision. Operator-only. |
 | Repository sign-in details | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Session goals | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Session goals | Graduated 2026-12-21 | Owner decision. Part of Chat settings. |
 | Context compaction | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Stage chat Agent changes | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Session reads from the station CLI | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Session reads from the station CLI | Graduated 2026-12-21 | Owner decision. A person reads their own Sessions. |
 | Stale checkout warning | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Task tracker follow-ups | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | GitHub automation observations | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
