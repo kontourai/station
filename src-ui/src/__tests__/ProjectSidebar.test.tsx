@@ -860,7 +860,7 @@ describe('ProjectSidebar panel order (#2059)', () => {
       ).textContent?.trim(),
     );
 
-  test('lists Home and Activity before the projects', () => {
+  test('lists Home and the places before the projects', () => {
     resetState();
     projects.push(
       { id: 'p1', slug: 'station', name: 'Station' },
@@ -871,7 +871,12 @@ describe('ProjectSidebar panel order (#2059)', () => {
     // The header is above the body and is its own control, so it anchors the
     // order rather than joining the row list.
     expect(screen.getByRole('button', { name: 'Station home' })).toBeTruthy();
-    expect(panelRowLabels()).toEqual(['Home', 'Station', 'Ferry']);
+    expect(panelRowLabels()).toEqual([
+      'Home',
+      'Automations',
+      'Station',
+      'Ferry',
+    ]);
   });
 
   test('keeps individual customization destinations out of the panel', () => {

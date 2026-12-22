@@ -2,8 +2,8 @@
  * @vitest-environment jsdom
  */
 
-import { render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 // archive#3313: the nav derives surface visibility from live flags (enabled
 // feature previews + the developer-tools device setting). The derivation has
@@ -16,6 +16,10 @@ const regionState = vi.hoisted(() => ({
   activityVisible: false,
   mainOccupant: null as string | null,
 }));
+const { preloadRoute } = vi.hoisted(() => ({
+  preloadRoute: vi.fn(async (_path: string) => {}),
+}));
+vi.mock('../app-shell/route-preload', () => ({ preloadRoute }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flagsState.flags,
 }));
@@ -58,5 +62,57 @@ describe('sidebar places after Activity retirement', () => {
     expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
     for (const name of ['Agents', 'Connections', 'Settings', 'Developer'])
       expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+});
+
+describe('sidebar place order', () => {
+  afterEach(() => {
+    flagsState.flags = new Set();
+  });
+  const rows = (collapsed = false) => {
+    const { unmount } = render(
+      <ProjectSidebarNav
+        collapsed={collapsed}
+        isMobile={false}
+        navigate={vi.fn()}
+        activePath="/"
+      />,
+    );
+    const names = screen
+      .getAllByRole('button')
+      .map((row) => row.getAttribute('aria-label'));
+    unmount();
+    return names;
+  };
+
+  test('Chats is above Automations, expanded and in the rail', () => {
+    flagsState.flags = new Set(['chat-workspace']);
+    expect(rows()).toEqual(['Chats', 'Automations']);
+    expect(rows(true)).toEqual(['Chats', 'Automations']);
+  });
+
+  test('without Chat workspace, Automations is the only row', () => {
+    expect(rows()).toEqual(['Automations']);
+  });
+
+  test('a pointer or focus on a row starts that page', async () => {
+    render(
+      <ProjectSidebarNav
+        collapsed={false}
+        isMobile={false}
+        navigate={vi.fn()}
+        activePath="/"
+      />,
+    );
+    const row = screen.getByRole('button', { name: 'Automations' });
+    fireEvent.pointerEnter(row);
+    await vi.waitFor(() =>
+      expect(preloadRoute).toHaveBeenCalledWith('/automations'),
+    );
+    preloadRoute.mockClear();
+    fireEvent.focus(row);
+    await vi.waitFor(() =>
+      expect(preloadRoute).toHaveBeenCalledWith('/automations'),
+    );
   });
 });

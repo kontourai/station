@@ -605,6 +605,7 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     label: () => 'Automations',
     keywords: ['automations', 'schedule', 'cron', 'jobs', 'check-backs', 'boo'],
     icon: 'schedule',
+    sidebar: { order: 20 },
     managementGroup: 'schedule',
     palette: { order: 70, goTo: { order: 20 } },
     managementViewTypes: ['schedule', 'automation'],

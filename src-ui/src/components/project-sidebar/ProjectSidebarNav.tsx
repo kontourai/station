@@ -21,6 +21,13 @@ interface ProjectSidebarNavProps {
   onAfterNavigate?: () => void;
 }
 
+/** A pointer or focus arriving on a row starts its page before the press. */
+const warmRoute = (route: string) =>
+  void import('../../app-shell/route-preload').then(
+    (module) => module.preloadRoute(route),
+    () => {},
+  );
+
 export function ProjectSidebarNav({
   collapsed,
   isMobile,
@@ -72,6 +79,8 @@ export function ProjectSidebarNav({
         label={label}
         current={isCurrent}
         aria-busy={isPending || undefined}
+        onPointerEnter={() => warmRoute(destination.route)}
+        onFocus={() => warmRoute(destination.route)}
         onClick={() => {
           // Pressing the current page again is a no-op placement: the model
           // re-selects the surface already in `main` and `/` is already the

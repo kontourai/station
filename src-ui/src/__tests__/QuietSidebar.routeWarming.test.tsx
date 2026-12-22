@@ -1,29 +1,29 @@
 /**
  * @vitest-environment jsdom
  *
- * The sidebar starts its destinations' pages before they are pressed: each
- * row on a pointer or focus arriving, and every destination in an idle period
- * once Home has painted its composer (never before, which would spend the
+ * The sidebar starts its destinations' pages before they are pressed: every
+ * destination in an idle period once Home has painted its composer (never before, which would spend the
  * cold Home first-paint budget), or right away off Home.
  */
 
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { preloadRoute, warmDestinations } = vi.hoisted(() => ({
-  preloadRoute: vi.fn(async (_path: string) => {}),
+const { warmDestinations } = vi.hoisted(() => ({
   warmDestinations: vi.fn(),
 }));
-vi.mock('../app-shell/route-preload', () => ({
-  preloadRoute,
-  warmDestinations,
+vi.mock('../app-shell/route-preload', () => ({ warmDestinations }));
+// The footer's own controls are not under test.
+vi.mock('../components/updates/UpdatesControl', () => ({
+  UpdatesControl: () => null,
 }));
+vi.mock('../components/project-sidebar/SidebarAccountControl', () => ({
+  SidebarAccountControl: () => null,
+}));
+vi.mock('../views/customize/useSidebarPins', () => ({
+  useSidebarPins: () => ({ pinned: [] }),
+}));
+vi.mock('../app-shell/AfterFirstView', () => ({ AfterFirstView: () => null }));
 
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
@@ -36,10 +36,10 @@ async function runIdle() {
   });
 }
 
-function renderPlaces(activePath: string) {
+function renderFooter(activePath: string) {
   return render(
     <QuietSidebarPart
-      part="places"
+      part="footer"
       collapsed={false}
       isMobile={false}
       navigate={() => {}}
@@ -57,7 +57,6 @@ describe('the quiet sidebar warms its destinations', () => {
       idle.push(callback),
     );
     vi.stubGlobal('cancelIdleCallback', () => {});
-    preloadRoute.mockClear();
     warmDestinations.mockClear();
   });
   afterEach(() => {
@@ -66,14 +65,14 @@ describe('the quiet sidebar warms its destinations', () => {
   });
 
   test('off Home, in the next idle period', async () => {
-    renderPlaces('/settings');
+    renderFooter('/settings');
     expect(warmDestinations).not.toHaveBeenCalled();
     await runIdle();
     await vi.waitFor(() => expect(warmDestinations).toHaveBeenCalledTimes(1));
   });
 
   test('on Home, not until the composer has painted', async () => {
-    renderPlaces('/');
+    renderFooter('/');
     await runIdle();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(warmDestinations).not.toHaveBeenCalled();
@@ -82,19 +81,5 @@ describe('the quiet sidebar warms its destinations', () => {
     expect(warmDestinations).not.toHaveBeenCalled();
     await runIdle();
     await vi.waitFor(() => expect(warmDestinations).toHaveBeenCalledTimes(1));
-  });
-
-  test('a pointer or focus on a row starts that page', async () => {
-    renderPlaces('/');
-    const row = screen.getByRole('button', { name: 'Automations' });
-    fireEvent.pointerEnter(row);
-    await vi.waitFor(() =>
-      expect(preloadRoute).toHaveBeenCalledWith('/automations'),
-    );
-    preloadRoute.mockClear();
-    fireEvent.focus(row);
-    await vi.waitFor(() =>
-      expect(preloadRoute).toHaveBeenCalledWith('/automations'),
-    );
   });
 });

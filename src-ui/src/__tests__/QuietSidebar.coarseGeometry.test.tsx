@@ -115,6 +115,7 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
 
 import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import PinnedRows from '../components/project-sidebar/PinnedRows';
+import { ProjectSidebarNav } from '../components/project-sidebar/ProjectSidebarNav';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 
@@ -163,7 +164,7 @@ async function drawerMarkup(): Promise<string> {
   const { container, unmount } = render(
     <QueryClientProvider client={queryClient}>
       <div className="sidebar__body">
-        <QuietSidebarPart part="places" {...props} />
+        <ProjectSidebarNav {...props} />
         <AccountPreferencesContext.Provider value={PINS_ACCOUNT}>
           <PinnedRows {...props} />
         </AccountPreferencesContext.Provider>

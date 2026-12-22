@@ -78,8 +78,8 @@ const SIDEBAR_DEFAULT_WIDTH = 216;
 const SIDEBAR_MIN_WIDTH = 180;
 const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 
-// The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
-// in their own chunk, after the frame, the Home row and the Projects list.
+// The quiet sidebar's rows (New chat, Apps and the footer) load in their own
+// chunk, after the frame, the place rows and the Projects list.
 const loadQuietSidebar = () => import('./QuietSidebar');
 
 // The Customize items a person pinned load only once they have one.
@@ -654,21 +654,8 @@ function ProjectSidebarImpl() {
                 </span>
                 <span className="sidebar__project-name">Home</span>
               </button>
-              <LazyBoundary
-                load={loadQuietSidebar}
-                pending={
-                  <span className="sidebar__row-placeholder" aria-hidden="true">
-                    <span className="sidebar__nav-icon" />
-                  </span>
-                }
-                surface={{ id: 'sidebar-places', label: 'places' }}
-                componentProps={{ part: 'places' as const, ...quietProps }}
-              />
-              {/* #2059 (D3): Activity sits directly under Home as the panel's
-              other place. The destination rows used to be a band at the
-              BOTTOM of the panel, below the projects, because that band was
-              mostly configuration; with the configuration gone the one row
-              left belongs beside the place it is a peer of. */}
+              {/* The other places sit directly under Home, in the
+              destination registry's sidebar order: Chats, then Automations. */}
               <ProjectSidebarNav
                 currentPin={
                   (effectiveCollapsed || !sidebarSections?.orbit) &&
