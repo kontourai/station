@@ -3227,10 +3227,9 @@ and reports the outcome. It refuses to touch an install whose update is
 unfinished until the service has been started to finish it, or one that needs
 an operator until the restore has succeeded.
 
-A device connected to such a server can start the same update: open the
-sidebar's **Updates** panel → the server's card → **Check for server
-updates**, or the same control in Settings → System → Connected Station
-server. This fetches the signed
+A device connected to such a server can start the same update. Open
+**Updates** in the sidebar or go to **Settings → Advanced → System**.
+In the server's card, choose **Check for server updates**. This fetches the signed
 public manifest the install records (`manifestUrl` in
 `.station-release-state.json`) and verifies it against the pinned signing
 keys for the install's ring before it offers a newer version. A manifest older

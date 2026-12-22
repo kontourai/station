@@ -135,6 +135,7 @@ test('a member sees Overview and Tasks only', () => {
     'Tasks',
   ]);
   expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Search/ })).toBeNull();
 });
 
 test('phone strip omits the repeated project name and Add view but shows Settings', () => {
@@ -142,6 +143,7 @@ test('phone strip omits the repeated project name and Add view but shows Setting
   expect(screen.queryByText('Docs Site')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
   expect(screen.getByRole('tab', { name: 'Settings' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Search project' })).toBeTruthy();
 });
 
 test('the Views card opens the same Add view dialog at desktop and phone widths', () => {

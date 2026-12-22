@@ -11,6 +11,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
@@ -132,7 +133,11 @@ vi.mock('@kontourai/station-sdk/private-insights-query', () => ({
 }));
 
 vi.mock('./AnalyticsSourceSetup', () => ({ AnalyticsSourceSetup: () => null }));
+vi.mock('@kontourai/station-sdk', () => ({
+  useInsightsQuery: () => ({ data: undefined }),
+}));
 
+import { InsightsDashboard } from './InsightsDashboard';
 import { PersonalInsights } from './PersonalInsights';
 
 afterEach(() => {
@@ -148,6 +153,29 @@ afterEach(() => {
     authorityKey: 'alice',
     isCurrent: (): boolean => true,
   };
+});
+
+test('leaving Personal views asks only that editor and keeps the draft on Cancel', async () => {
+  const first = within(render(<InsightsDashboard />).container);
+  const other = within(render(<InsightsDashboard />).container);
+  for (const [editor, name] of [
+    [first, 'Review'],
+    [other, 'Separate'],
+  ] as const) {
+    fireEvent.click(editor.getByRole('tab', { name: 'Personal views' }));
+    fireEvent.change(editor.getByLabelText('View name'), {
+      target: { value: name },
+    });
+  }
+  const usage = first.getByRole('tab', { name: 'Usage' });
+  fireEvent.click(usage);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(first.getByLabelText('View name')).toHaveProperty('value', 'Review');
+  fireEvent.click(usage);
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(usage.getAttribute('aria-selected')).toBe('true'));
+  expect(first.queryByLabelText('View name')).toBeNull();
+  expect(other.getByLabelText('View name')).toHaveProperty('value', 'Separate');
 });
 
 test('a saved estimate measure marks its amounts and hides them when this device turns estimates off', async () => {

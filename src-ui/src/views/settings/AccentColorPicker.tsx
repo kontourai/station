@@ -61,15 +61,13 @@ export function AccentColorPicker({
             aria-pressed={color === preset}
           />
         ))}
-        <label className="settings__accent-custom-hit">
-          <input
-            type="color"
-            className="settings__accent-custom"
-            value={color || '#6366f1'}
-            onChange={(event) => apply(event.target.value)}
-            aria-label="Custom accent color"
-          />
-        </label>
+        <input
+          type="color"
+          className="settings__accent-custom"
+          value={color || '#6366f1'}
+          onChange={(event) => apply(event.target.value)}
+          aria-label="Custom accent color"
+        />
         {/* Clearing the device value and the account value are the same
             write here: the store routes `accentColor` to the account when
             signed in. */}

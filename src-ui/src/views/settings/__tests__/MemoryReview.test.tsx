@@ -140,7 +140,11 @@ function host(
   >,
   capabilities: Record<string, boolean> = { privateMemoryReview: true },
 ) {
-  const calls: { url: string; method: string; body?: unknown }[] = [];
+  const calls: {
+    url: string;
+    method: string;
+    body?: Record<string, unknown>;
+  }[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -209,10 +213,56 @@ test('shows the conflict with both pieces of evidence and records a decision wit
   ).toBeTruthy();
   const posted = calls.find((call) => call.url.endsWith('/decision'));
   expect(posted?.method).toBe('POST');
-  expect(Object.keys(posted?.body as object).sort()).toEqual([
+  expect(Object.keys(posted?.body ?? {}).sort()).toEqual([
     'outcome',
     'requestKey',
   ]);
+});
+
+test('retrying Remember after a lost reply reuses the key until the choice changes', async () => {
+  const item = { ...QUEUE.items[0]!, current: undefined };
+  let attempts = 0;
+  const calls = host({
+    queue: () => reply({ success: true, data: { ...QUEUE, items: [item] } }),
+    decision: () => {
+      if (++attempts < 3) throw new TypeError('Reply lost');
+      return reply(
+        {
+          success: true,
+          data: {
+            itemId: item.itemId,
+            outcome: 'reject',
+            reviewerKind: 'human',
+            promoted: true,
+            reviewSeconds: null,
+          },
+        },
+        201,
+      );
+    },
+  });
+  mount();
+  fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    fireEvent.click(screen.getByRole('button', { name: 'Remember' }));
+    await screen.findByText('Couldn’t confirm that decision');
+    expect(attempts).toBe(attempt);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Don’t save' }));
+  await screen.findByText('Saved.');
+  const writes = calls.filter(({ url }) => url.endsWith('/decision'));
+  expect(writes).toHaveLength(3);
+  expect(writes[0]?.body).toEqual({
+    outcome: 'accept',
+    requestKey: expect.any(String),
+  });
+  expect(writes[1]?.body).toEqual(writes[0]?.body);
+  expect(writes[2]?.body).toEqual({
+    outcome: 'reject',
+    requestKey: expect.any(String),
+  });
+  expect(writes[2]?.body?.requestKey).not.toBe(writes[0]?.body?.requestKey);
 });
 
 test('an empty queue says so, and a failed load offers a retry', async () => {
@@ -258,10 +308,12 @@ test('a disabled preview renders nothing and asks for nothing', async () => {
 });
 
 test('a correction is sent as the value the person typed, from the overflow menu', async () => {
+  let attempts = 0;
   const calls = host({
     queue: () => reply({ success: true, data: QUEUE }),
-    decision: () =>
-      reply(
+    decision: () => {
+      if (++attempts === 1) throw new TypeError('Reply lost');
+      return reply(
         {
           success: true,
           data: {
@@ -273,7 +325,8 @@ test('a correction is sent as the value the person typed, from the overflow menu
           },
         },
         201,
-      ),
+      );
+    },
   });
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
@@ -282,12 +335,19 @@ test('a correction is sent as the value the person typed, from the overflow menu
   );
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Correct it' }));
   fireEvent.change(await screen.findByLabelText('What is right?'), {
+    target: { value: 'SQLite' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
+  await screen.findByText('Couldn’t confirm that decision');
+  fireEvent.change(await screen.findByLabelText('What is right?'), {
     target: { value: 'MariaDB' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
   expect(await screen.findByText('Saved.')).toBeTruthy();
-  const posted = calls.find((call) => call.url.endsWith('/decision'));
-  expect(posted?.body).toMatchObject({
+  const writes = calls.filter((call) => call.url.endsWith('/decision'));
+  expect(writes[0]?.body?.correctedValue).toBe('SQLite');
+  expect(writes[1]?.body?.requestKey).not.toBe(writes[0]?.body?.requestKey);
+  expect(writes[1]?.body).toMatchObject({
     outcome: 'correct',
     correctedValue: 'MariaDB',
   });
