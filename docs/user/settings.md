@@ -1474,7 +1474,7 @@ runs only while the app is open** and explains why background mode is
 unavailable. **Updates** shows the same status for the active local Station
 managed by the app. First-run setup still starts Station only while the app
 is open. Background mode requires a separate review of
-[how the app trusts a local Station](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given).
+[how the app trusts a local Station](https://github.com/kontourai/station/blob/main/docs/decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given).
 
 Once a later build offers it, **Local Station** in Settings and **Updates**
 will let you choose **Keep Station running when you close the app**
