@@ -281,3 +281,25 @@ for (const algorithm of ['sha256', 'SHA256', 'Sha256']) {
     }
   });
 }
+
+// The override moves linkedom past the htmlparser2 10 it declares, because
+// that line pins domutils 3, which has no fix for GHSA-42h4-gpjh-8xhf.
+test('linkedom parses and queries pages with a patched domutils', async () => {
+  const fromLinkedom = createRequire(require.resolve('linkedom'));
+  for (const caller of ['htmlparser2', 'css-select']) {
+    const fromCaller = createRequire(fromLinkedom.resolve(caller));
+    const { version } = fromCaller('domutils/package.json');
+    expect(gte(version, '4.1.0'), `${caller} resolves ${version}`).toBe(true);
+  }
+  const { parseHTML } = await import('linkedom');
+  const { document } = parseHTML(
+    '<!doctype html><html><head><title>A &amp; B</title></head><body><main id="a"><p class="q">one<br>two</p><script>if(a<b){}</script></main></body></html>',
+  );
+  expect(document.title).toBe('A & B');
+  expect(document.querySelector('#a > .q')?.textContent).toBe('onetwo');
+  expect(document.querySelector('script')?.textContent).toBe('if(a<b){}');
+  const { document: deep } = parseHTML(
+    `<html><body>${'<b>'.repeat(2000)}x${'</b>'.repeat(2000)}</body></html>`,
+  );
+  expect(deep.querySelectorAll('b')).toHaveLength(2000);
+});
