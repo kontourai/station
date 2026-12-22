@@ -325,6 +325,14 @@ test('a refused presence sits below the Task controls without moving them', asyn
     await controls[0].waitFor();
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
+      // React swaps the header's layout just after the resize.
+      await page
+        .locator(
+          width > 768
+            ? '.task-room-header-controls:not([data-phone])'
+            : '.task-room-header-controls[data-phone]',
+        )
+        .waitFor();
       const boxes = () =>
         Promise.all(controls.map((control) => control.boundingBox()));
       const before = await boxes();
