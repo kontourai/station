@@ -19,9 +19,15 @@
   justify-content: space-between;
 }
 
-.browser-settings__item > span {
+.browser-settings__item > span:first-child {
   display: grid;
   gap: var(--k-space-1);
+}
+
+/* The labelled switch owns the whole field. Leave room for a touch on
+   the outer edge of the 36px track as well as over the state word. */
+.browser-settings__item > .station-toggle-field {
+  padding-inline-start: var(--k-space-1);
 }
 
 .browser-settings__hint {

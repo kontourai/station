@@ -17,13 +17,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { frameAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { SESSION_LOCAL_PROJECT_ID_METADATA_KEY } from '../../../services/orchestration/session-project-identity.js';
+import { SessionTurnWaiter } from '../../../services/orchestration/session-turn-wait.js';
 import {
   createSqliteSessionControlRequestKeys,
   SESSION_CONTROL_REQUEST_KEY_SCHEMA,
@@ -999,6 +1000,41 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     });
   });
 
+  // A fetch can still be awaiting authentication when the next request or
+  // event arrives. Observe the real Station waiter without replacing its work.
+  async function setupPendingWaits() {
+    const { base } = await setup();
+    const waits = vi.spyOn(SessionTurnWaiter.prototype, 'wait');
+    onTestFinished(() => waits.mockRestore());
+    const waitForActive = (count: number) =>
+      vi.waitFor(() =>
+        expect(waits.mock.contexts[0]).toHaveProperty('active', count),
+      );
+    async function holdFour(
+      request: (signal: AbortSignal) => Promise<unknown>,
+    ) {
+      const controllers = Array.from(
+        { length: 4 },
+        () => new AbortController(),
+      );
+      open.push(...controllers);
+      const held = Promise.allSettled(
+        controllers.map((controller) => request(controller.signal)),
+      );
+      await waitForActive(4);
+      return async () => {
+        for (const controller of controllers) controller.abort();
+        for (const result of await held)
+          expect(result).toMatchObject({
+            status: 'rejected',
+            reason: { name: 'AbortError' },
+          });
+        await waitForActive(0);
+      };
+    }
+    return { base, waitForActive, holdFour };
+  }
+
   describe('wait', () => {
     test('a timeout leaves the Session running: no command, no interrupt, same state afterwards', async () => {
       const { base } = await setup();
@@ -1114,7 +1150,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     });
 
     test('it wakes when the turn settles, and reports the outcome', async () => {
-      const { base } = await setup();
+      const { base, waitForActive } = await setupPendingWaits();
       support.busy.add('op-thread-a');
       appendFold('op-thread-a', 'turn.started', 'live-turn');
       const pending = wait(
@@ -1127,7 +1163,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
           afterEventCursor: '0',
         },
       );
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await waitForActive(1);
       support.busy.clear();
       appendFold('op-thread-a', 'turn.completed', 'live-turn');
       const answer = await pending;
@@ -1167,28 +1203,21 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     });
 
     test('4 waits per session: the fifth is refused; cancelled requests free their slots', async () => {
-      const { base } = await setup();
+      const { base, holdFour } = await setupPendingWaits();
       support.busy.add('op-thread-a');
       appendFold('op-thread-a', 'turn.started', 'live-turn');
-      const caller = as('bearer-exposed', 'op-caller-a');
-      const controllers = Array.from(
-        { length: 4 },
-        () => new AbortController(),
-      );
-      open.push(...controllers);
-      // One mint for all four: a new mint for a session replaces the last.
-      const heldHeaders = caller();
-      const held = controllers.map((controller) =>
+      // A new mint revokes the previous token for this Session.
+      const headers = as('bearer-exposed', 'op-caller-a')();
+      const cancel = await holdFour((signal) =>
         wait(
           base,
           'op-thread-a',
-          heldHeaders,
+          headers,
           { until: 'idle', timeoutMs: '40000' },
-          controller.signal,
-        ).catch((error) => error),
+          signal,
+        ),
       );
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      const fifth = await wait(base, 'op-thread-a', caller(), {
+      const fifth = await wait(base, 'op-thread-a', headers, {
         until: 'idle',
         timeoutMs: '40',
       });
@@ -1201,10 +1230,8 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         { until: 'idle', timeoutMs: '40' },
       );
       expect(other.status).toBe(200);
-      for (const controller of controllers) controller.abort();
-      await Promise.all(held);
-      await new Promise((resolve) => setTimeout(resolve, 150));
-      const again = await wait(base, 'op-thread-a', caller(), {
+      await cancel();
+      const again = await wait(base, 'op-thread-a', headers, {
         until: 'idle',
         timeoutMs: '40',
       });
@@ -1319,7 +1346,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     });
 
     test('a turn a restart cut off ends the wait as interrupted, never as settled', async () => {
-      const { base } = await setup();
+      const { base, waitForActive } = await setupPendingWaits();
       support.busy.add('op-thread-a');
       appendFold('op-thread-a', 'turn.started', 'live-turn');
       const pending = personWait(base, 'op-thread-a', operatorUi, {
@@ -1327,7 +1354,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         timeoutMs: '20000',
         afterEventCursor: '1',
       });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await waitForActive(1);
       support.busy.clear();
       const log = support.fold.get('op-thread-a')!;
       const recovery = {
@@ -1361,21 +1388,15 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
     });
 
     test('a person has their own wait budget, apart from any Session’s', async () => {
-      const { base } = await setup();
+      const { base, holdFour } = await setupPendingWaits();
       support.busy.add('op-thread-a');
       appendFold('op-thread-a', 'turn.started', 'live-turn');
-      const controllers = Array.from({ length: 4 }, () => {
-        const controller = new AbortController();
-        open.push(controller);
-        return controller;
-      });
-      const held = controllers.map((controller) =>
+      const cancel = await holdFour((signal) =>
         fetch(
           `${base}${PERSON_PATH}/op-thread-a/wait?until=turn-settled&timeoutMs=20000`,
-          { headers: operatorUi, signal: controller.signal },
-        ).catch(() => undefined),
+          { headers: operatorUi, signal },
+        ),
       );
-      await new Promise((resolve) => setTimeout(resolve, 100));
       const fifth = await personWait(base, 'op-thread-a', operatorUi, {
         until: 'turn-settled',
         timeoutMs: '50',
@@ -1389,8 +1410,7 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
         { until: 'turn-settled', timeoutMs: '50' },
       );
       expect(agent.status).toBe(200);
-      for (const controller of controllers) controller.abort();
-      await Promise.all(held);
+      await cancel();
     });
   });
 });
