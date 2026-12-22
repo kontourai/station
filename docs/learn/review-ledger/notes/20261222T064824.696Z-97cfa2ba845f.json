@@ -1,0 +1,7 @@
+{
+  "revision": "d147103305e4a328c323b99b4b66f32fef0021fb",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"The cited guide's only change in this branch is its step-limit scope (maxSteps now names the AI SDK runtime beside VoltAgent) and, in agent-configuration.md, the durable-journal adapter list. This page links other sections of that guide or makes no step-limit or engine claim; checked for maxSteps, step limits, VoltAgent, Strands and durable-journal claims. No change needed.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}
