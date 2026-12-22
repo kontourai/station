@@ -1,0 +1,41 @@
+{
+  "revision": "a09354c1a55a376e4bedeef75def6f40df9b52aa",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Rewrote the list of unasked calls with a reason for each entry, and the permission-hook and changed-call text, against measurements on Claude Code 2.1.346 and 2.1.354. The rest was not re-read.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Corrected Claude's before-tool hooks: Station now answers allow after a person's own yes. Line numbers in the links were not rechecked, and the rest was not re-read.","inputs":["docs/design/harness-conduit-alignment.md","docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The wording on calls that run unasked and on hook answers changed. Read the sentences on the citing pages that rely on it; none is affected. The rest was not re-read.","inputs":["docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The Claude adapter now waits for a project's pre-tool hooks, judges the call they leave, and settles some calls with the person inside the hook. Searched the citing pages for hook answers, unasked calls, allow rules and hook decisions, and read what matched; the rest was not re-read.","inputs":["src-server/providers/adapters/claude-adapter.ts"]}
+  ]
+}
