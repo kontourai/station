@@ -112,7 +112,6 @@ visible. Run `station doctor` for a local diagnosis.
 
 ### Invite a team
 
-Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
 Open **Conversation → Invite team** in a Task you can read and write. Select
 the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
 Choose up to 12 Agents. **Save team** keeps their IDs and setup fingerprints

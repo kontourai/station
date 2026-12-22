@@ -79,8 +79,7 @@ your label visible without sharing typing.
 A disconnected visit can remain visible for up to 30 seconds. Reopening
 starts hidden. Turning the preview off clears visits and leaves the Task shared.
 
-This preview is separate from the Task workspace's **Task collaboration**
-display setting. Neither choice changes Project roles or Device grants.
+This preview does not change Project roles or Device grants.
 
 ## Enable local accounts without email
 
@@ -760,7 +759,7 @@ the title, status, brief and past and future messages from people to everyone
 who can view the Project. People who join later can read them too. Private
 Sessions, tool events and attachment details stay hidden.
 
-With the **Task collaboration** preview on, choose **Review audience** first.
+Choose **Review audience** first.
 Check the Task title and Project. If Station can’t match the Project name,
 it shows the Project slug. Compare **Shared** and **Stays private**, then check
 the current members, roles and pending invitation count. Pending invitations

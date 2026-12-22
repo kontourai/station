@@ -5,7 +5,7 @@
 In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
 the operator sends a message and edits the brief in a private Task.
 **Share** opens setup. **Enable sharing** must leave the Project’s invitation
-and publication lists empty. With Task collaboration enabled, the operator
+and publication lists empty. The operator
 reviews the Project name, Task title and current members in both themes.
 At 390 and 1440 pixels, **Share Task** stays visible on the right.
 The test closes one review and checks that the Task remains private.

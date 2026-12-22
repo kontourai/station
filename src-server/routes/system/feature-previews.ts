@@ -139,6 +139,14 @@ const GRADUATED_PREVIEWS = [
     enabled: true,
     graduated: true,
   },
+  {
+    id: 'task-collaboration',
+    label: 'Task collaboration',
+    description:
+      'Now part of Task rooms. Sharing a Task reviews its audience first. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

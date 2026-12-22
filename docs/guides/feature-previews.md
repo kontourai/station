@@ -81,12 +81,9 @@ Omit `defaultEnabled` (the registry defaults to off), or set it to `false`.
 Do not make binding conditional on the enabled choice: the operator must be
 able to discover an offered preview before enabling it.
 
-Built-in UI-only previews such as `task-collaboration` are registered as UI
-consumers in the registry and read through `useSurfaceVisibilityFlags`. That
-preview shows members in the Task workspace and adds an audience review before
-sharing a private Task. The host rechecks a submitted review before publishing.
-Room admission and server routes retain their independent authority checks.
-Toggling the preview leaves membership and existing Task shares unchanged.
+Built-in UI-only previews are registered as UI
+consumers in the registry and read through `useSurfaceVisibilityFlags`. Server
+routes keep their own authority checks whatever the choice.
 
 ```ts
 const preview = featurePreviews.bind({

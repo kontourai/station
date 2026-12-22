@@ -1804,8 +1804,8 @@ Account-bound Devices cannot settle `/room/batches` or reach attachments,
 memory, personal review or personal agent requests. Discovery omits document writing.
 [Shared Task agent requests](#shared-task-agent-requests) use a separate
 preview, publication check and execute permission. General member history
-and live history updates exclude these answers. The default-off
-`task-collaboration` preview changes member presentation and adds a
+and live history updates exclude these answers. Member names show in Task
+rooms, and a private Task's share goes through a
 [publication review](#review-a-task-audience-before-publishing).
 Room permissions stay the same. Hosted and human acceptance remain open.
 

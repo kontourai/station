@@ -345,19 +345,6 @@ test.describe
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      const credential = readE2EOperatorCredential(live.home);
-      const toggled = await fetch(
-        `${live.api}/api/feature-previews/task-collaboration`,
-        {
-          method: 'PUT',
-          headers: {
-            ...e2eOperatorAuthorizationHeaders(credential),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ enabled: true }),
-        },
-      );
-      expect(toggled.ok).toBe(true);
       const repository = join(fixtureRoot, 'collaboration-render');
       await createRepository(repository, 'collaboration-render');
       await createProject(page, 'collaboration-render', repository);

@@ -813,8 +813,8 @@ allowlist does not admit document batch settlement, attachments, review, memory
 or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
-the 15-second idle check retained. The `task-collaboration` preview reveals
-member message names and member avatars in the header; it does not grant access.
+the 15-second idle check retained. Task rooms show member message names and
+member avatars in the header; showing them does not grant access.
 Local real-account route tests and fixture-based renders do not establish the
 two-person, two-device acceptance journey.
 

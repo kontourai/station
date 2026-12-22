@@ -171,8 +171,8 @@ attributable proposals and acceptance, not an anonymous execution grant.
 
 Before publishing to a Project, show the operator who can view the Task,
 how pending invitations and future membership affect access, and which
-messages and brief become visible. The Task collaboration preview checks
-the reviewed title and audience again at publication. The share follows
+messages and brief become visible. Station checks the reviewed title and
+audience again at publication. The share follows
 Project access after that point. See the [operator guide](../guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
 
 ## Existing owners

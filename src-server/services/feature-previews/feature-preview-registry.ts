@@ -182,12 +182,6 @@ export class FeaturePreviewRegistry {
         'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
     });
     this.rememberConsumer({
-      id: 'task-collaboration',
-      label: 'Task collaboration',
-      description:
-        'Review a Task’s audience, see room members, inspect Agents and invite a team without starting work.',
-    });
-    this.rememberConsumer({
       id: 'conversation-mcp',
       label: 'Station in other apps',
       description:

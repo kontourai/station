@@ -243,8 +243,7 @@ without changing an Agent's selection or approval rules. See the
 
 ### Shared Projects
 
-With **Task collaboration** on, [room avatars](../user/settings.md#agent-profiles-in-rooms)
-open the current profile for the Agent ID on a published channel request or
+[Room avatars](../user/settings.md#agent-profiles-in-rooms) open the current profile for the Agent ID on a published channel request or
 the dispatched request for a Task answer's Session. A personal Project chat
 uses the Agent ID recorded for the individual answer. Changing the default engine
 preserves that ID. The profile shows the description, default engine, approval

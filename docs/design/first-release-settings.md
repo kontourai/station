@@ -170,7 +170,7 @@ On a phone: As the previous screen.
 | Walkthroughs | Keep | Stays visible. |
 | Appearance studio | Keep | Stays visible. |
 | Task capabilities | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Task Details always shows the capability and evidence path. |
-| Task collaboration | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Task collaboration | Graduated | Graduated 2026-12-21 by owner decision (@briananderson1222). Sharing a private Task always reviews its audience first. |
 | Chat apps | Removed in #6294 | GitHub Task updates and Jira and Linear control history for their own Tasks. Station ignores saved `chat-apps` choices. |
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Content trust settings | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

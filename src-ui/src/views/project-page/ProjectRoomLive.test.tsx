@@ -361,7 +361,6 @@ test('"is typing" follows the stream and clears when it does', async () => {
 
 test('only the requester can review an answer, save a linked card and choose Start separately', async () => {
   previews.add('project-room-coordinator');
-  previews.add('task-collaboration');
   const answer = message(1, 'Review this change.', {
     actor: { kind: 'agent', id: 'writer', displayName: 'Writer' },
   });
@@ -539,7 +538,6 @@ test('the person who asked can Stop a working request, and Retry asks again with
 });
 
 test('a published channel answer opens only its own Agent profile, and checks visibility again on reopen', async () => {
-  previews.add('task-collaboration');
   const answer = message(1, 'Published answer', {
     actor: { id: 'writer', displayName: 'Original name', kind: 'agent' },
   });

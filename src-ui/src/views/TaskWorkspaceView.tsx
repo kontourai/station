@@ -366,7 +366,6 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
               : null
           }
           reviewEnabled={reviewEnabled}
-          collaborationEnabled={previews.has('task-collaboration')}
           tab={tab}
           linkedChatAddress={requestedView === 'work-chats'}
           setTab={setTab}
@@ -593,7 +592,6 @@ function TaskWorkspaceContent({
   projectSlug,
   projectId,
   reviewEnabled,
-  collaborationEnabled,
   question,
   tab,
   linkedChatAddress,
@@ -605,7 +603,6 @@ function TaskWorkspaceContent({
   projectSlug: string;
   projectId: string;
   reviewEnabled: boolean;
-  collaborationEnabled: boolean;
   question: string | null;
   tab: string;
   linkedChatAddress: boolean;
@@ -778,7 +775,6 @@ function TaskWorkspaceContent({
     <div className="page page--full task-workspace">
       <TaskRoomHeader
         task={graph.task}
-        collaborationEnabled={collaborationEnabled}
         projectSlug={projectSlug}
         projectId={projectId}
         derivation={derivation}
