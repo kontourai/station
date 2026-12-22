@@ -1,0 +1,15 @@
+{
+  "revision": "68285161bbcac3fd93a0391a5a9c1ec7ce498dcd",
+
+  "notes": [
+    {"path":"docs/design/knowledge-foundation.md","note":"Compared the Files status with the document and index design. Singular and plural labels now use each count independently. No change to file authority, chunk generation or recovery.","inputs":["docs/design/knowledge-foundation.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Traced the reader through IndexedDB, the change subscription and expiry. A read failure drops prior copies. Retry repeats that local read with no reconnect or clear. Reviewed the browser fixture restoring storage without a synthetic refresh and the reader spacing for separate actions. No outbox or server delivery changes.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/__tests__/offline-reading.browser.test.ts","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/components/OfflineReadingBoundary.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the Project Knowledge status and its mounted single-document, multiple-chunk example against the indexing guide. Counts use independent noun forms. Stored values, indexing behavior and CLI output are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/project-page/__tests__/ProjectKnowledgeSection.test.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared recovery prompts with Files, library and record queries, the rules editor, category settings, document viewer, upload failures, removal confirmation and directory scan. Updated obsolete messages and matched retry and discard advice to each actual control. The index summary changes wording only.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectKnowledgeSection.tsx","src-ui/src/views/project-page/ProjectKnowledgeRulesEditor.tsx","src-ui/src/views/project-page/ProjectKnowledgeStores.tsx","src-ui/src/views/project-page/ProjectKnowledgeViewerModal.tsx","src-ui/src/views/project-page/ProjectKnowledgeNamespaceConfig.tsx","src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed Settings and the browser reader to configureOfflineReading and clearOfflineReading. Both remove copies and disable future saving. The switch now shows its state separately from Clear. Retry queries local storage and leaves the opt-in and network state alone. Reviewed the 24-hour retention, build and authority limits without inferring native support.","inputs":["docs/user/getting-started.md","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/views/settings/OfflineReadingSection.tsx"]}
+  ]
+}
