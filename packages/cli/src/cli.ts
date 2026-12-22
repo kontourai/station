@@ -766,12 +766,13 @@ function buildProgram(
   }
 
   register('upgrade', async (rawArgs) => {
-    const { upgrade, validateLifecyclePorts } = await import(
-      './commands/lifecycle.js'
-    );
+    const lifecycle = await import('./commands/lifecycle.js');
     const lifecycleArgs = parseLifecycleArgs(rawArgs);
-    validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
-    await upgrade({
+    lifecycle.validateLifecyclePorts(
+      lifecycleArgs.serverPort,
+      lifecycleArgs.uiPort,
+    );
+    await lifecycle.upgrade({
       ignoreUnknownServiceState: rawArgs.includes('--ignore-service-state'),
       baseDir: lifecycleArgs.baseDir,
       serverPort: lifecycleArgs.serverPort,
@@ -779,19 +780,17 @@ function buildProgram(
     });
   });
   register('link', async () => {
-    const { link } = await import('./commands/lifecycle.js');
-    link();
+    const lifecycle = await import('./commands/lifecycle.js');
+    lifecycle.link();
   });
   register('shortcut', async () => {
-    const { shortcut } = await import('./commands/lifecycle.js');
-    shortcut();
+    const lifecycle = await import('./commands/lifecycle.js');
+    lifecycle.shortcut();
   });
   register('import', async (rawArgs) => {
-    const { importConfig, readConfigImportStatus } = await import(
-      './commands/import.js'
-    );
+    const importMod = await import('./commands/import.js');
     if (rawArgs.length === 1 && rawArgs[0] === '--status') {
-      console.log(JSON.stringify(readConfigImportStatus(), null, 2));
+      console.log(JSON.stringify(importMod.readConfigImportStatus(), null, 2));
       return;
     }
     const [file, resume, ...extra] = rawArgs;
@@ -805,9 +804,11 @@ function buildProgram(
       throw new Error('Usage: station import <file> [--resume=<operation-id>]');
     }
     if (resume !== undefined) {
-      await importConfig(file, { resumeId: resume.slice(resumePrefix.length) });
+      await importMod.importConfig(file, {
+        resumeId: resume.slice(resumePrefix.length),
+      });
     } else {
-      await importConfig(file);
+      await importMod.importConfig(file);
     }
   });
   register('stations', async (rawArgs) => {
@@ -825,14 +826,12 @@ function buildProgram(
     await runOpenCommand(rawArgs);
   });
   register('triage', async (rawArgs) => {
-    const { runTriageCommand, runTriageDraftReport } = await import(
-      './commands/triage.js'
-    );
+    const triageMod = await import('./commands/triage.js');
     if (rawArgs[0] === 'draft-report') {
-      await runTriageDraftReport(rawArgs.slice(1));
+      await triageMod.runTriageDraftReport(rawArgs.slice(1));
       return;
     }
-    await runTriageCommand(rawArgs, {
+    await triageMod.runTriageCommand(rawArgs, {
       ...dependencies.triage,
       collectSourceDoctorReport: dependencies.collectTriageDoctorReport,
       // `interactive` reflects stdin only; an interactive agent also needs
@@ -873,17 +872,17 @@ function buildProgram(
       await runPlaybookMigrationReport(rawArgs, dependencies);
       return;
     }
-    const [{ readStationConfinementPreflight }, { doctor, doctorJson }] =
-      await Promise.all([
-        import('./commands/doctor-confinement-reader.js'),
-        import('./commands/lifecycle-doctor.js'),
-      ]);
+    const [confinementMod, doctorMod] = await Promise.all([
+      import('./commands/doctor-confinement-reader.js'),
+      import('./commands/lifecycle-doctor.js'),
+    ]);
     // #4774: the selected Station's confinement preflight, read with the
     // target and credential flags this invocation carries.
-    const inspectConfinement = () => readStationConfinementPreflight(rawArgs);
+    const inspectConfinement = () =>
+      confinementMod.readStationConfinementPreflight(rawArgs);
     if (rawArgs.includes('--json'))
-      await doctorJson({}, { inspectConfinement });
-    else await doctor({ inspectConfinement });
+      await doctorMod.doctorJson({}, { inspectConfinement });
+    else await doctorMod.doctor({ inspectConfinement });
   });
 
   register('plugin', async (args) => {
@@ -1079,17 +1078,15 @@ function buildProgram(
   register('start', async (args) => {
     // Before `--clean` can wipe the home.
     refuseStrandsRuntimeEnvironment(process.env);
-    const { clean, start, validateLifecyclePorts } = await import(
-      './commands/lifecycle.js'
-    );
+    const lifecycle = await import('./commands/lifecycle.js');
     const lifecycleArgs = parseLifecycleArgs(args);
-    validateLifecyclePorts(
+    lifecycle.validateLifecyclePorts(
       lifecycleArgs.serverPort,
       lifecycleArgs.uiPort,
       lifecycleArgs.consentPort,
     );
     if (args.includes('--clean')) {
-      await clean({
+      await lifecycle.clean({
         actionLabel: 'start --clean',
         allowDefaultHomeClean: lifecycleArgs.allowDefaultHomeClean,
         force: lifecycleArgs.force,
@@ -1100,7 +1097,7 @@ function buildProgram(
         uiPort: lifecycleArgs.uiPort,
       });
     }
-    await start({
+    await lifecycle.start({
       safeMode: args.includes('--safe-mode'),
       serverPort: lifecycleArgs.serverPort,
       uiPort: lifecycleArgs.uiPort,
@@ -1268,14 +1265,7 @@ function buildProgram(
   });
 
   register('home', async (args) => {
-    const {
-      homeBackup,
-      homeRecoveryPlan,
-      homeReset,
-      homeRestore,
-      homeVerify,
-      validateLifecyclePorts,
-    } = await import('./commands/lifecycle.js');
+    const lifecycle = await import('./commands/lifecycle.js');
     const [homeAction, ...homeArgs] = args;
     if (homeAction === 'recovery-plan') {
       // This branch must precede lifecycle argument parsing: --temp-home
@@ -1292,7 +1282,7 @@ function buildProgram(
           'Usage: station home recovery-plan --base=<existing-home> [--json] (or --home=<existing-home>); no mutation options are accepted.',
         );
       }
-      const result = homeRecoveryPlan(
+      const result = lifecycle.homeRecoveryPlan(
         selectors[0].slice(selectors[0].indexOf('=') + 1),
       );
       if (homeArgs.includes('--json')) console.log(JSON.stringify(result));
@@ -1324,7 +1314,10 @@ function buildProgram(
       );
     }
     const lifecycleArgs = parseLifecycleArgs(homeArgs);
-    validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
+    lifecycle.validateLifecyclePorts(
+      lifecycleArgs.serverPort,
+      lifecycleArgs.uiPort,
+    );
     const homeOptions = {
       homeSource: lifecycleArgs.homeSource,
       instanceName: lifecycleArgs.instanceName,
@@ -1334,9 +1327,9 @@ function buildProgram(
       json: homeArgs.includes('--json'),
     };
     if (homeAction === 'verify') {
-      let result: ReturnType<typeof homeVerify>;
+      let result: ReturnType<typeof lifecycle.homeVerify>;
       try {
-        result = homeVerify(homeOptions);
+        result = lifecycle.homeVerify(homeOptions);
       } catch (error) {
         // A home that does not exist is the documented exit-3 case —
         // "nothing was verified" — not exit 1, which the table reserves for
@@ -1377,7 +1370,7 @@ function buildProgram(
       const output = homeArgs
         .find((arg) => arg.startsWith('--output='))
         ?.slice('--output='.length);
-      const result = homeBackup({
+      const result = lifecycle.homeBackup({
         ...homeOptions,
         outputDir: output,
       });
@@ -1402,7 +1395,7 @@ function buildProgram(
         throw new Error(
           'Usage: station home restore --from=<backup-dir> --confirm [--base=<dir>] [--json]',
         );
-      const result = homeRestore({
+      const result = lifecycle.homeRestore({
         ...homeOptions,
         backupDir,
         confirm: lifecycleArgs.confirm,
@@ -1429,7 +1422,7 @@ function buildProgram(
       }
       return;
     }
-    const result = homeReset({
+    const result = lifecycle.homeReset({
       ...homeOptions,
       confirm: lifecycleArgs.confirm,
       ifIncompatible: homeArgs.includes('--if-incompatible'),

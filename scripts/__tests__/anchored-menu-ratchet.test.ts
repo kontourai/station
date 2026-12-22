@@ -1,5 +1,7 @@
-import ts from 'typescript-api';
-import { expect, test, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { expect, test } from 'vitest';
 import { countAnchoredMenuDebt } from '../anchored-menu-ratchet.mjs';
 
 test('counts a local portal even when the import is renamed', () => {
@@ -49,18 +51,39 @@ test('allows shared primitives, prose, and comparisons unrelated to key events',
 });
 
 test('skips TypeScript AST parsing when neither createPortal nor Escape appears, while still catching escaped Escape literals', () => {
-  const parseSpy = vi.spyOn(ts, 'createSourceFile');
-  try {
-    expect(
-      countAnchoredMenuDebt(
-        'Clean.tsx',
-        'export const Clean = () => <div>Hello</div>;\n',
-      ),
-    ).toEqual({ portals: 0, escape: 0 });
-    expect(parseSpy).not.toHaveBeenCalled();
-  } finally {
-    parseSpy.mockRestore();
-  }
+  const probe = `
+    import { registerHooks } from 'node:module';
+    registerHooks({
+      load(url, context, next) {
+        const result = next(url, context);
+        if (url.endsWith('/scripts/anchored-menu-ratchet.mjs')) {
+          return {
+            ...result,
+            source: String(result.source).replace(
+              "import ts from 'typescript-api';",
+              "import rawTs from 'typescript-api'; const ts = { ...rawTs, createSourceFile(...a) { throw new Error('AST_PARSE_INVOKED'); } };",
+            ),
+          };
+        }
+        return result;
+      },
+    });
+    const { countAnchoredMenuDebt } = await import(process.argv[1]);
+    const clean = countAnchoredMenuDebt('Clean.tsx', 'export const Clean = () => <div>Hello</div>;\\n');
+    console.log(JSON.stringify(clean));
+  `;
+  const result = spawnSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      probe,
+      pathToFileURL(resolve('scripts/anchored-menu-ratchet.mjs')).href,
+    ],
+    { encoding: 'utf8', timeout: 30_000, windowsHide: true },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout)).toEqual({ portals: 0, escape: 0 });
 
   expect(
     countAnchoredMenuDebt(

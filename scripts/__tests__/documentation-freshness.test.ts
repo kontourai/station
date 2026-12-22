@@ -34,6 +34,7 @@ import {
   readReviewState,
   readReviewStateAt,
   recordFile,
+  serializeNoteArchive,
   serializeRecordFile,
 } from '../lib/review-ledger-store.mjs';
 import {
@@ -104,7 +105,7 @@ describe('scoped documentation freshness (#2923)', () => {
     expect(
       run(f.root, 'migrate-review-ledger.mjs', ['--path-only']).status,
     ).toBe(0);
-    commit(f.root, 'migrate review ledger');
+    const baseRevision = commit(f.root, 'migrate review ledger');
     expect(
       record_(f.root, [
         'docs/a.md',
@@ -116,10 +117,12 @@ describe('scoped documentation freshness (#2923)', () => {
     const [noteName] = notesFiles(f.root);
     const notePath = join(f.root, REVIEW_LEDGER_DIR, 'notes', noteName);
     const noteText = readFileSync(notePath, 'utf8');
-    const archiveRel = noteArchiveFile('2026-01');
+    const archiveRel = noteArchiveFile(baseRevision);
     f.write(
       archiveRel,
-      `${JSON.stringify({ file: `${REVIEW_LEDGER_DIR}/notes/${noteName}`, ...JSON.parse(noteText) })}\n`,
+      serializeNoteArchive(
+        new Map([[`${REVIEW_LEDGER_DIR}/notes/${noteName}`, noteText]]),
+      ),
     );
     rmSync(notePath);
     commit(f.root, 'archive note');
@@ -134,38 +137,21 @@ describe('scoped documentation freshness (#2923)', () => {
     expect(cachedAt).toEqual(current);
     expect(blobCache.byOid.size).toBeGreaterThan(0);
 
-    // 1-byte working-tree archive edit is still caught as archive-changed.
+    // A 1-byte archive edit is refused by the archived note's content hash,
+    // in the working tree and once committed.
     const archivePath = join(f.root, archiveRel);
-    const originalArchive = readFileSync(archivePath, 'utf8');
     writeFileSync(
       archivePath,
-      originalArchive.replace('Archive baseline.', 'Archive baselinE.'),
+      readFileSync(archivePath, 'utf8').replace(
+        'Archive baseline.',
+        'Archive baselinE.',
+      ),
     );
-    const diskEdit = await checkDocumentationFreshness({
-      root: f.root,
-      env: scoped,
-    });
-    expect(diskEdit.blocking).toContainEqual(
-      expect.objectContaining({
-        kind: 'note',
-        path: archiveRel,
-        rule: 'archive-changed',
-      }),
-    );
-
-    // 1-byte committed archive edit on HEAD is also caught even if disk matches.
+    const check = () =>
+      checkDocumentationFreshness({ root: f.root, env: scoped });
+    await expect(check()).rejects.toThrow(/no longer matches its content hash/);
     commit(f.root, 'tamper archive on head');
-    const headEdit = await checkDocumentationFreshness({
-      root: f.root,
-      env: scoped,
-    });
-    expect(headEdit.blocking).toContainEqual(
-      expect.objectContaining({
-        kind: 'note',
-        path: archiveRel,
-        rule: 'archive-changed',
-      }),
-    );
+    await expect(check()).rejects.toThrow(/no longer matches its content hash/);
     git(f.root, ['reset', '--hard', revision]);
 
     // v3 review compilation verifies sources via checkSource without reading

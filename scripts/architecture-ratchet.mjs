@@ -131,7 +131,7 @@ const UI_SINK_CANDIDATE = /innerHTML|dangerouslySetInnerHTML|\\[ux]/i;
 const UI_JSX_CODE = /\.(?:tsx|jsx|[cm]?js)$/;
 const UI_ASSET_URL_CANDIDATE = /\/\/[a-z0-9]|\\[ux]/i;
 const UI_JSX_ASSET_ATTR =
-  /\b(?:src|srcSet|srcset|poster|data|xlinkHref|href)\s*=/i;
+  /\b(?:src|srcSet|srcset|poster|data|xlinkHref|href)\s*(?:=|\/[*/])/i;
 const UI_ASSET_FILE = /\.(?:css|scss|html|svg)$/i;
 
 function needsCodeScan(path, text) {

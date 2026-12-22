@@ -88,7 +88,8 @@ export function isScannedProductFile(repoPath, isIgnored) {
 }
 
 const SPECIFIER_KEYWORD = /\b(?:import|export|require)\b/;
-const DYNAMIC_OR_REQUIRE = /\b(?:import|require)\s*\(/;
+// A comment or `?.` may sit between the keyword and its parenthesis.
+const DYNAMIC_OR_REQUIRE = /\b(?:import|require)\s*(?:\(|\?\.|\/[*/])/;
 
 /** Every module specifier a file references, with its offset. */
 export function extractModuleSpecifiers(content, fileName = 'module.ts') {
@@ -220,8 +221,7 @@ function isFile(absolute) {
 
 const CANDIDATE_SPECIFIER =
   /(["'`])((?:\.\.?\/|\.\.?(?=["'`?#])|@\/|@shared\/)[^"'`\r\n]*)\1/g;
-const ESCAPED_SPECIFIER_START =
-  /["'`](?:\.\.?\/|@\/|@shared\/)?\\(?:[xu0-7]|\r?\n)/;
+const ESCAPED_SPECIFIER_START = /["'`](?:[.@][^"'`\r\n]*)?\\(?:[xu0-7]|\r?\n)/;
 
 function targetMayBeIgnored(target, isIgnored, targetIgnoredCache) {
   let hit = targetIgnoredCache?.get(target);

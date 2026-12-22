@@ -178,6 +178,10 @@ describe('architecture ratchet', () => {
       'src-ui/src/banner.tsx',
       'export const Banner = () => <img src="https://cdn.example/banner.png" />;\n',
     );
+    f.write(
+      'src-ui/src/commented.tsx',
+      'export const Logo = () => <img src/* why */="https://cdn.example/logo.png" />;\n',
+    );
     const result = f.runWithEnv([], { GIT_TRACE: trace });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
@@ -186,6 +190,9 @@ describe('architecture ratchet', () => {
     expect(result.stderr).toContain('htmlSinks: src-ui/src/escaped.ts');
     expect(result.stderr).toContain(
       'externalAssetUrls: src-ui/src/banner.tsx https://cdn.example/banner.png',
+    );
+    expect(result.stderr).toContain(
+      'externalAssetUrls: src-ui/src/commented.tsx https://cdn.example/logo.png',
     );
     expect(readFileSync(trace, 'utf8')).not.toContain('git grep');
   });
