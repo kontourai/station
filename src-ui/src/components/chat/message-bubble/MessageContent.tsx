@@ -740,13 +740,14 @@ export function DecisionActionRow({
   inFlight,
   chosen,
   onChoose,
-  allowOnceDisabled = false,
+  allowBlockedReason,
 }: {
   body: InputRequestDecisionBody;
   busy: boolean;
   inFlight: boolean;
   chosen?: ApprovalAction;
-  allowOnceDisabled?: boolean;
+  /** Why no allow, once or for the session, can be sent yet. */
+  allowBlockedReason?: string;
   onChoose: (action: ApprovalAction) => void;
 }) {
   useDecisionSurface('tool-approval-decision');
@@ -772,7 +773,7 @@ export function DecisionActionRow({
         once ? (
           <Button
             variant="primary"
-            disabled={busy || allowOnceDisabled}
+            disabled={busy || !!allowBlockedReason}
             // A session grant is an allow too; its overflow item cannot show
             // progress, so the primary allow carries it.
             pending={inFlight && chosen !== 'deny'}
@@ -786,7 +787,8 @@ export function DecisionActionRow({
       overflow={sessionGrants.map((option) => ({
         key: option.id,
         label: option.label,
-        disabled: busy,
+        disabled: busy || !!allowBlockedReason,
+        disabledReason: allowBlockedReason,
         onSelect: () => onChoose(approvalActionForOption(option)),
       }))}
     />

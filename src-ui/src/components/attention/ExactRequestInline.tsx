@@ -29,6 +29,7 @@ import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxOpenChat } from './InboxOpenChat';
 import {
   AutomationRequestMarker,
+  approvalContentNote,
   type ExactDecisionChoice,
   type ExactRequestDecision,
   exactDecisionReceipt,
@@ -367,7 +368,7 @@ function ExactDecisionControls({
   /** Whether this connection may send a choice (a session grant needs trust). */
   choiceAllowed: (choice: ExactDecisionChoice) => boolean;
 }) {
-  const commandRef = useRef<HTMLPreElement>(null);
+  const commandRef = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   const [details, setDetails] = useState(false);
@@ -391,6 +392,9 @@ function ExactDecisionControls({
       choice.decision !== 'cancel' &&
       (choice.decision === 'decline' || choiceAllowed(choice)),
   );
+  const contentNote = decision.canApprove
+    ? undefined
+    : approvalContentNote(decision.contentUnavailable);
   const body: InputRequestDecisionBody = {
     kind: 'decision',
     options: choices.flatMap((choice): InputRequestDecisionBody['options'] => {
@@ -432,17 +436,27 @@ function ExactDecisionControls({
   return (
     <>
       {command ? (
-        <pre
-          className={`exact-request__command${expanded ? '' : ' exact-request__command--clamped'}`}
-          id={commandId}
-          ref={commandRef}
-        >
-          {command}
+        <pre className="exact-request__command" id={commandId}>
+          {/* The clamp is inside the box's padding: on the box itself, the
+              padding would show the top of the next line. */}
+          <span
+            className={
+              expanded ? undefined : 'exact-request__command-text--clamped'
+            }
+            ref={commandRef}
+          >
+            {command}
+          </span>
         </pre>
       ) : detail.body ? (
         <p className="exact-request__body">{detail.body}</p>
       ) : null}
       {state}
+      {contentNote && canShowDecision && !state && (
+        <p className="exact-request__note" role="status">
+          {contentNote}
+        </p>
+      )}
       <GuardianApprovalReason reason={detail.guardianReason} />
       {details && (
         <div className="exact-request__details" id={detailsId}>
@@ -490,7 +504,12 @@ function ExactDecisionControls({
                   ? 'deny'
                   : 'once'
               }
-              allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
+              allowBlockedReason={
+                contentNote ??
+                (clamped && !expanded
+                  ? 'Show all of the request first.'
+                  : undefined)
+              }
               onChoose={(action) => {
                 const choice = choiceFor(action);
                 if (!choice) return;

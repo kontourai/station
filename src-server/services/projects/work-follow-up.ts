@@ -327,7 +327,7 @@ export class WorkFollowUp {
               ? count +
                 ' ' +
                 (count === 1 ? 'item needs' : 'items need') +
-                ' attention. Open Work map in Notifications.'
+                ' attention. Open Work map in the Inbox.'
               : 'No items need attention.',
             dedupeTag: `work-follow-up:${tag}`,
           },
