@@ -22,8 +22,8 @@ candidate build does not imply that its SDK or CLI has been published to npm.
    or enter its path in **Apps › Library → Install plugin**.
 2. Review the declared `navigation.dock` permission and install. Installation
    registers the contribution; it does not attach it to every Project.
-3. Open the target Project, choose **Add pane**, select **Minimal Workspace**,
-   and open the offered occurrence.
+3. Open the target Project, choose **Files** → **Add a pane**, then select
+   **Minimal Workspace**.
 4. Read the Agent definitions. A listed definition does not imply that its
    engine is connected or ready.
 5. Choose **Open Chat Dock**. This is local navigation: it opens the existing

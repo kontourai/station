@@ -1,5 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type QueryConfig, resolveApiBase, useApiQuery } from '../query-core';
+import {
+  type QueryConfig,
+  resolveApiBase,
+  useApiQuery,
+  useApiQueryRefetchingInvalidatedOnMount,
+} from '../query-core';
+import { readCodingWriteResponse } from './coding-write-response';
 
 /**
  * Where a coding request acts (#2412): the Project it belongs to and the
@@ -45,15 +51,13 @@ async function postCodingFiles<T>(
       body: JSON.stringify(body),
     },
   );
-  const result = (await response.json()) as {
-    success: boolean;
-    data?: T;
-    error?: string;
-  };
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, `Failed to ${op} file`));
-  }
-  return result.data as T;
+  const data = await readCodingWriteResponse<T>(
+    response,
+    `Failed to ${op} file`,
+  );
+  if (op !== 'delete' && data === undefined)
+    throw new Error('File response is missing data');
+  return data as T;
 }
 
 /** Create an empty file or a directory at `target` (relative to `workingDir`). */
@@ -328,7 +332,7 @@ export function useCodingDiffQuery(
   apiBase?: string,
   config?: QueryConfig<string>,
 ) {
-  return useApiQuery(
+  return useApiQueryRefetchingInvalidatedOnMount(
     ['coding-diff', location?.workingDir ?? ''],
     () => fetchCodingDiff(location!, apiBase),
     {

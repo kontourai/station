@@ -1427,6 +1427,60 @@ describe('StationAgentAdapter', () => {
     });
   });
 
+  test('a late durable cancellation leaves a replacement turn running', async () => {
+    const publish = vi.fn(() => true);
+    const stream = new TransformStream<Uint8Array>();
+    const adapter = new StationAgentAdapter({
+      apiBase: 'http://127.0.0.1:0',
+      hasAgent: () => true,
+      ...approvalDeps(),
+      fetch: async () => new Response(stream.readable),
+      durable: {
+        enabled: () => true,
+        owns: () => false,
+        snapshot: (_thread, turn) =>
+          turn === 'old' ? { state: 'cancelled', settledAt: 1000 } : undefined,
+        frame: () => undefined,
+        approval: () => undefined,
+        approvals: () => [],
+        publish,
+        cancel: async () => {},
+        pause: async () => {},
+        retained: () => false,
+      },
+    });
+    try {
+      await adapter.startSession({
+        threadId: 'replacement',
+        provider: 'station-agent',
+        metadata: { agentId: 'reviewer' },
+      });
+      const current = await adapter.sendTurn({
+        threadId: 'replacement',
+        input: 'Continue',
+        invocationId: 'new-origin',
+      });
+      adapter.reconcileDurableTerminal('replacement', 'old', 'old-origin');
+      expect(publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'turn.aborted',
+          turnId: 'old',
+          invocationId: 'old-origin',
+        }),
+      );
+      expect((await adapter.listSessions())[0]?.status).toBe('running');
+      expect(
+        await adapter.interruptTurn('replacement', current.turnId),
+      ).toMatchObject({
+        outcome: 'cancelled',
+        turnId: current.turnId,
+      });
+    } finally {
+      await stream.writable.close();
+      await adapter.stopAll();
+    }
+  });
+
   test('interrupts only the active turn while keeping the session resumable', async () => {
     let requestSignal: AbortSignal | undefined;
     const fetchMock = vi

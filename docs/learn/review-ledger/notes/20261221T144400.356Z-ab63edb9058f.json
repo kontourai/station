@@ -1,0 +1,13 @@
+{
+  "revision": "73b8988cd74164d40296a45beaf6de0472e37b13",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the designated transport contract and failure publisher against the shared conversation rules, module map and Station connection guidance. Send now still captures the owning Station, turn and request scope and now directly calls the same failure translator. Moved the single interrupt contract from queueDrain to its extracted action. The G1–G5 gate reports zero inherited or new violations.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the designated transport contract and failure publisher against the shared conversation rules, module map and Station connection guidance. Send now still captures the owning Station, turn and request scope and now directly calls the same failure translator. Moved the single interrupt contract from queueDrain to its extracted action. The G1–G5 gate reports zero inherited or new violations.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the designated transport contract and failure publisher against the shared conversation rules, module map and Station connection guidance. Send now still captures the owning Station, turn and request scope and now directly calls the same failure translator. Moved the single interrupt contract from queueDrain to its extracted action. The G1–G5 gate reports zero inherited or new violations.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the designated transport contract and failure publisher against the shared conversation rules, module map and Station connection guidance. Send now still captures the owning Station, turn and request scope and now directly calls the same failure translator. Moved the single interrupt contract from queueDrain to its extracted action. The G1–G5 gate reports zero inherited or new violations.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}

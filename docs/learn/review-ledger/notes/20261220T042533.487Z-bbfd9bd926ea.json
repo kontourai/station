@@ -1,0 +1,11 @@
+{
+  "revision": "5095094e21a00c41bf9c04f88b8587cae7aa13fb",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the dock tab strip against RegionChromeBar, RegionPaneHost and the shortcut dispatcher's defaultPrevented guard. Alt+Left and Alt+Right consume the key at the ends without moving a pane. Mounted tests cover both edges, valid movement, selection and persisted order after remount. OS shortcut interception remains outside that proof.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/RegionChromeBar.tsx","src-ui/src/workspace-panes/__tests__/RegionChromeBar.test.tsx"]},
+
+    {"path":"docs/user/work-board.md","note":"Traced pin creation, dragging, resizing and panning through SpatialBoardControls, SpatialBoardPins and SpatialBoardCanvas to the SDK, routes and revision-checked store. Mounted cases cover typing a new ID before completion and observing a newer Board before release. Focused SDK and server tests cover conflicts and refresh. No physical device or multi-user session was required for those checks.","inputs":["docs/user/work-board.md","src-ui/src/workspace-panes/SpatialBoardCanvas.tsx","src-ui/src/workspace-panes/SpatialBoardControls.tsx","src-ui/src/workspace-panes/SpatialBoardPins.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Arrange Work You Already Own against the linked Work Board guide and Project pane entry. The guide now explains the start revision for a drag and keeping the next reference ID. The entry, exact reference model and link remain accurate.","inputs":["docs/user/getting-started.md","docs/user/work-board.md"]}
+  ]
+}

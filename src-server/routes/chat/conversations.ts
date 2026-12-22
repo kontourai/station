@@ -3828,6 +3828,17 @@ export function createGlobalConversationRoutes(
         },
       });
     } catch (error: unknown) {
+      // The inventory reader checks the request signal directly and also
+      // yields through Node timers, which wrap its reason in an AbortError.
+      const { signal } = c.req.raw;
+      if (
+        signal.aborted &&
+        (error === signal.reason ||
+          (error instanceof Error &&
+            error.name === 'AbortError' &&
+            error.cause === signal.reason))
+      )
+        return new Response(null, { status: 499 });
       return conversationRouteFailure(
         c,
         logger,

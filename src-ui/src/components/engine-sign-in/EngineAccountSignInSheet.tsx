@@ -60,6 +60,7 @@ function SheetBody({
   scope,
   messageKept,
   signedInElsewhere,
+  onNamedAccount,
   recheck,
   stale,
   onClose,
@@ -75,6 +76,7 @@ function SheetBody({
   /** The page is now connected to another Station: this sheet starts nothing more. */
   stale: boolean;
   signedInElsewhere: boolean;
+  onNamedAccount?: () => void;
   recheck?: () => void;
   onClose: () => void;
   onSignedIn: (account: {
@@ -142,9 +144,20 @@ function SheetBody({
   const done = useRef(false);
   const opened = useRef('');
 
-  const account = freshRead
-    ? accounts.data?.accounts.find((entry) => entry.ref === null)
-    : undefined;
+  // Add must not start a default login for a connection that runs on a
+  // named account. Decide from this sheet's own read before offering a command.
+  const useNamedAccount = Boolean(
+    freshRead && accounts.data?.activeProfileRef && onNamedAccount,
+  );
+  useEffect(() => {
+    if (!useNamedAccount || stale || done.current) return;
+    done.current = true;
+    onNamedAccount?.();
+  }, [useNamedAccount, stale, onNamedAccount]);
+  const account =
+    freshRead && !useNamedAccount
+      ? accounts.data?.accounts.find((entry) => entry.ref === null)
+      : undefined;
 
   // Whether this caller may sign in at all: the accounts read says so with the
   // same check the login routes use. A server that does not say falls back to
@@ -686,6 +699,8 @@ export function EngineAccountSignInSheet(props: {
    * to be signed in, since that account's status is not read here.
    */
   signedInElsewhere?: boolean;
+  /** Open account selection instead of signing into an unused default account. */
+  onNamedAccount?: () => void;
   /** Read the connection inventory again; called with each re-check. */
   recheck?: () => void;
   onClose: () => void;

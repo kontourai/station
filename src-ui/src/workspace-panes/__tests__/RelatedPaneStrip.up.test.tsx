@@ -432,62 +432,77 @@ describe('Up to an exact Project plugin pane', () => {
     },
   );
 
-  test('same-path phone Up asks once and Cancel leaves the actual child layer intact', async () => {
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: 390,
-    });
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === MOBILE_MEDIA_QUERY || query === '(pointer: coarse)',
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    }));
-    window.history.replaceState({}, '', path);
-    navigationStore.navigate(path);
-    seedRelation(projectOpener);
-    writeFilePreviewPaneState(localStorage, ID, {
-      version: '1.0',
-      projectSlug: 'alpha',
-      path: 'a.ts',
-      wrap: true,
-    });
-    mount();
-    await waitFor(() => expect(model).not.toBeNull());
-    act(() => {
-      model?.openSurfaceInRegion(ID);
-    });
-    await waitFor(() => expect(model?.phoneLayer?.surfaceId).toBe(ID));
-    let accept = false;
-    let asked = 0;
-    const unregister = navigationStore.registerNavigationGuard(
-      Symbol('phone exact Up'),
-      (proceed, cancel) => {
-        asked += 1;
-        if (accept) proceed();
-        else cancel?.();
-      },
-      ID,
-    );
-    const before = await settledStorageSnapshot();
-    const up = screen.getByRole('button', { name: 'Up to Reports' });
-    act(() => {
-      up.focus();
-      up.click();
-    });
-    expect(asked).toBe(1);
-    expect(model?.phoneLayer?.surfaceId).toBe(ID);
-    expect(await settledStorageSnapshot()).toEqual(before);
-    expect(document.activeElement).toBe(up);
-    accept = true;
-    const pushes = vi.spyOn(window.history, 'pushState');
-    act(() => up.click());
-    await waitFor(() => expect(model?.phoneLayer).toBeNull());
-    expect(window.location.pathname).toBe(path);
-    expect(asked).toBe(2);
-    expect(pushes).not.toHaveBeenCalled();
-    pushes.mockRestore();
-    unregister();
-  });
+  const filesPath =
+    '/projects/alpha/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Afile-browser/workspace-coding-file-browser';
+  test.each([
+    { opener: projectOpener, route: path },
+    {
+      opener: {
+        occurrenceId: 'workspace-coding-file-browser',
+        label: 'Files · Alpha',
+        source: { kind: 'route', pathname: filesPath, search: '' },
+      } satisfies PaneOpener,
+      route: filesPath,
+    },
+  ])(
+    'same-path phone Up to $opener.label asks once and Cancel leaves the actual child layer intact',
+    async ({ opener, route }) => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: 390,
+      });
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === MOBILE_MEDIA_QUERY || query === '(pointer: coarse)',
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }));
+      window.history.replaceState({}, '', route);
+      navigationStore.navigate(route);
+      seedRelation(opener);
+      writeFilePreviewPaneState(localStorage, ID, {
+        version: '1.0',
+        projectSlug: 'alpha',
+        path: 'a.ts',
+        wrap: true,
+      });
+      mount();
+      await waitFor(() => expect(model).not.toBeNull());
+      act(() => {
+        model?.openSurfaceInRegion(ID);
+      });
+      await waitFor(() => expect(model?.phoneLayer?.surfaceId).toBe(ID));
+      let accept = false;
+      let asked = 0;
+      const unregister = navigationStore.registerNavigationGuard(
+        Symbol('phone exact Up'),
+        (proceed, cancel) => {
+          asked += 1;
+          if (accept) proceed();
+          else cancel?.();
+        },
+        ID,
+      );
+      const before = await settledStorageSnapshot();
+      const up = screen.getByRole('button', { name: `Up to ${opener.label}` });
+      act(() => {
+        up.focus();
+        up.click();
+      });
+      expect(asked).toBe(1);
+      expect(model?.phoneLayer?.surfaceId).toBe(ID);
+      expect(await settledStorageSnapshot()).toEqual(before);
+      expect(document.activeElement).toBe(up);
+      accept = true;
+      const pushes = vi.spyOn(window.history, 'pushState');
+      act(() => up.click());
+      await waitFor(() => expect(model?.phoneLayer).toBeNull());
+      expect(window.location.pathname).toBe(route);
+      expect(asked).toBe(2);
+      expect(pushes).not.toHaveBeenCalled();
+      pushes.mockRestore();
+      unregister();
+    },
+  );
 
   test.each([
     { descriptorId: '', instanceId: 'instance:plugin:alpha-id:reports' },

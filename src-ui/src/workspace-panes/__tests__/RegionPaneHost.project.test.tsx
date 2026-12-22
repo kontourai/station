@@ -519,6 +519,12 @@ test('without a project a placed coding pane keeps its tab and shows the placeho
 
   const placeholder = await screen.findByText('Choose a project for this dock');
   expect(placeholder.closest('.chat-dock')).toBe(shell('right'));
+  expect(
+    within(shell('right')).getByText('Open a Project to use Terminal.'),
+  ).toBeTruthy();
+  expect(
+    within(shell('right')).queryByRole('button', { name: 'Remove this pane' }),
+  ).toBeNull();
   expect(screen.queryByTestId('coding-pane')).toBeNull();
   expect(currentModel().regions.right).toMatchObject({
     panes: ['coding:terminal'],
@@ -913,9 +919,7 @@ test('a file preview from another project keeps its tab and says it is unavailab
   expect(within(shell('right')).queryByRole('tablist')).toBeNull();
   expect(within(shell('right')).queryByText(/close the tab/i)).toBeNull();
   expect(
-    within(shell('right')).getByText(
-      /Reopen it from the chat that linked it\./,
-    ),
+    within(shell('right')).getByText(/Reopen it from its Project or chat\./),
   ).toBeTruthy();
 });
 
@@ -995,7 +999,7 @@ test('a lone pane that cannot be shown in this dock can be removed from its regi
   expect(within(shell('right')).queryByRole('tablist')).toBeNull();
   expect(
     within(shell('right')).getByText(
-      /belongs to another Project or is no longer known/,
+      /belongs to another Project or is no longer saved/,
     ),
   ).toBeTruthy();
   fireEvent.click(

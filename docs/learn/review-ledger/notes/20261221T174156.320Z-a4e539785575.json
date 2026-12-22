@@ -1,0 +1,13 @@
+{
+  "revision": "99dd69c42ab1b3a182dcd2f878d7d4e6407a99bd",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the mounted Session wait routes against the four-wait caller limit, separate person budget, recovery interruption and preview-off refusal. The fixture now observes actual admission and cancellation before the next step. The route contract, Monument delivery and SQLite request keys are unchanged. All 58 route and waiter cases passed before and after restoring the test limit mutation. No live engine was used.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Reviewed the mounted Session wait routes against the four-wait caller limit, separate person budget, recovery interruption and preview-off refusal. The fixture now observes actual admission and cancellation before the next step. The route contract, Monument delivery and SQLite request keys are unchanged. All 58 route and waiter cases passed before and after restoring the test limit mutation. No live engine was used.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed the mounted Session wait routes against the four-wait caller limit, separate person budget, recovery interruption and preview-off refusal. The fixture now observes actual admission and cancellation before the next step. The route contract, Monument delivery and SQLite request keys are unchanged. All 58 route and waiter cases passed before and after restoring the test limit mutation. No live engine was used.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the mounted Session wait routes against the four-wait caller limit, separate person budget, recovery interruption and preview-off refusal. The fixture now observes actual admission and cancellation before the next step. The route contract, Monument delivery and SQLite request keys are unchanged. All 58 route and waiter cases passed before and after restoring the test limit mutation. No live engine was used.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]}
+  ]
+}

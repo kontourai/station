@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { JSON_SCHEMA, load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
 import { VERIFIED_PNPM_SETUP_ACTION } from '../actionlint-gate.mjs';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 import {
   DEPLOY_LEDGER_PATHS,
   LEDGER_WALK_LIMIT,
@@ -50,7 +51,9 @@ type Workflow = {
 };
 
 function source(name: string): string {
-  return readFileSync(resolve(root, '.github/workflows', name), 'utf8');
+  return resolveReviewedRunners(
+    readFileSync(resolve(root, '.github/workflows', name), 'utf8'),
+  );
 }
 
 function workflow(name: string): Workflow {

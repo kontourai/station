@@ -1,0 +1,17 @@
+{
+  "revision": "0fe55fdc372220563e8cb3a8d246c84f26875af2",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked TaskWorkspaceView, TaskCapabilityPath and TaskRoomVerification. The Details tab mounts capabilities and activates checkout review and Verification evidence. Overview still shows the Task description. The preview gates and personal-host eligibility are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the guide and both PullRequestReviewPanel layouts. The final stop no longer promises a Review tab or permission to write. The existing guide distinguishes Review from Conversation and Files. Stop navigation, stale excerpts, generation and write checks are unchanged.","inputs":["docs/user/pull-request-guides.md","src-ui/src/components/coding-layout/PullRequestGuide.tsx"]},
+
+    {"path":"packages/sdk/src/terminal-view/vendor/nerd-symbols/README.upstream.md","note":"Compared the TerminalView change with the font loader and vendored symbols reference. Only Escape then Tab navigation moved. Font choice, loading, archive version, license and bytes are unchanged.","inputs":["packages/sdk/src/terminal-view/vendor/nerd-symbols/README.upstream.md","packages/sdk/src/terminal-view/TerminalView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Settings change locates three existing Task controls in Details. Checked the cited preview catalog, agent-efficiency and shared-channel guidance. No preview defaults, inspection authority, tool budgets or Coordinator setup changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Settings change locates three existing Task controls in Details. Checked the cited preview catalog, agent-efficiency and shared-channel guidance. No preview defaults, inspection authority, tool budgets or Coordinator setup changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Settings change locates three existing Task controls in Details. Checked the cited preview catalog, agent-efficiency and shared-channel guidance. No preview defaults, inspection authority, tool budgets or Coordinator setup changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

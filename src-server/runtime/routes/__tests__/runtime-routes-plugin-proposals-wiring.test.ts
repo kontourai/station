@@ -45,6 +45,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', async () => {
   const { AttentionProjectionService } = await import(
@@ -214,7 +215,7 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
         },
       ),
       environmentSecurityService: security,
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     const result = configureRuntimeRoutesProduction(
       context as unknown as Parameters<

@@ -1,0 +1,13 @@
+{
+  "revision": "46b8a2fd6db6faa0b21d3e721f50a44f440d5995",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Help controller claims against HeaderActions and the header view model test. Idle load, retry and focus are unchanged. The breadcrumb now carries the section's view, and the lazy breadcrumb derives its links from it.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/useHeaderViewModel.test.tsx","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the region toolbar and lazy chooser claims against RegionToolbarControls and RegionChooserPanel. The chooser still loads on demand and the toggles still only show and hide. Only the chooser's export form and its import changed.","inputs":["docs/design/placement.md","src-ui/src/components/header/RegionToolbarControls.tsx","src-ui/src/workspace-panes/RegionChooserPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station chip's state words against HeaderActions and the shared action label. Every listed word still appears for its state. Three duplicate labels that could not be reached were removed.","inputs":["docs/guides/connections.md","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Checked the dated header focus observations. The manager trigger is unchanged; HeaderActions dropped only unreachable connection labels. The recorded November run remains historical.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

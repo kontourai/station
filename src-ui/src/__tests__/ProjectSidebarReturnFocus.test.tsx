@@ -289,6 +289,32 @@ describe('ProjectSidebar mobile drawer return focus (station#1245)', () => {
     expect(header.getAttribute('tabindex')).toBe('-1');
   });
 
+  test('captures the opener before a toolbar replacement in the opening update', () => {
+    const header = document.createElement('header');
+    const trigger = document.createElement('button');
+    header.append(trigger);
+    document.body.append(header);
+    try {
+      const view = renderProjectSidebar();
+      act(() => {
+        window.dispatchEvent(
+          new CustomEvent('toggle-sidebar', { detail: { trigger } }),
+        );
+        trigger.remove();
+      });
+      act(() => frame.callback?.(0));
+      expect(document.activeElement).toBe(
+        view.getByRole('button', { name: 'Close navigation' }),
+      );
+
+      toggleDrawer(trigger);
+      act(() => frame.callback?.(0));
+      expect(document.activeElement).toBe(header);
+    } finally {
+      header.remove();
+    }
+  });
+
   /** Gap 1: whatever the destination focused for itself keeps focus. */
   test('leaves focus alone when the destination already claimed it', () => {
     const header = document.createElement('header');

@@ -14,6 +14,7 @@ import {
   evaluateBacklogPriorityPolicy,
   upsertBacklogIssue,
 } from '../backlog-priority-policy.mjs';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 
 const makeTempDir = trackTempDirs();
 const [p1, p2, p3] = BACKLOG_POLICY.priorities;
@@ -30,9 +31,8 @@ function issue(number: number, labels: string[]) {
 
 describe('backlog priority policy', () => {
   test('is audited daily and on demand, not on every issue event', () => {
-    const workflow = readFileSync(
-      '.github/workflows/backlog-priority-policy.yml',
-      'utf8',
+    const workflow = resolveReviewedRunners(
+      readFileSync('.github/workflows/backlog-priority-policy.yml', 'utf8'),
     );
     // `issues: read` under permissions stays; an `issues:` trigger with types does not.
     expect(workflow).not.toMatch(/^ {2}issues:\n {4}types:/m);

@@ -125,9 +125,10 @@ export function InspectorLineage({
           action={<Button onClick={() => void history.refetch()}>Retry</Button>}
         />
       )}
-      {history.data?.hasMore && (
-        <p>Model switches and subagents shown for recent turns.</p>
-      )}
+      {history.data?.hasMore &&
+        (modelSwitches.length > 0 || work.length > 0) && (
+          <p>Model switches and subagents shown for recent turns.</p>
+        )}
       {!history.isLoading &&
         !history.isError &&
         !lineage?.parent &&

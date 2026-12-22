@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
@@ -65,6 +65,21 @@ function fixture(
   lifecycleIds = ids,
 ) {
   const directory = makeTempDir('station-preview-docs-');
+  writeFixture(directory, source, ids, registrySource, lifecycleIds);
+  return directory;
+}
+
+function writeFixture(
+  directory: string,
+  source: string,
+  ids: string[],
+  registrySource = registryFixture,
+  lifecycleIds = ids,
+) {
+  rmSync(join(directory, 'config/feature-previews'), {
+    recursive: true,
+    force: true,
+  });
   const write = (path: string, content: string) => {
     mkdirSync(dirname(join(directory, path)), { recursive: true });
     writeFileSync(join(directory, path), content);
@@ -88,7 +103,6 @@ function fixture(
     ].join('\n'),
   );
   for (const id of lifecycleIds) writeLifecycle(directory, id);
-  return directory;
 }
 
 const importRegistry = `import { FeaturePreviewRegistry as Registry } from './services/feature-previews/feature-preview-registry.js';`;
@@ -433,5 +447,116 @@ describe('feature preview documentation CLI', () => {
     const invalid = run(root, ['--inventory=Not_An_Id']);
     expect(invalid.status).toBe(1);
     expect(invalid.output).toContain('is not a kebab-case preview id');
+  });
+});
+
+describe('feature preview budget', () => {
+  const previewIds = (count: number, prefix = 'budget') =>
+    Array.from({ length: count }, (_, i) => `${prefix}-preview-${i + 1}`);
+  const bindings = (ids: string[]) =>
+    [
+      importRegistry,
+      "const featurePreviews = new Registry('/unused', {} as never);",
+      ...ids.map(
+        (id) =>
+          `featurePreviews.bind({ id: '${id}', label: 'Example', description: 'Example' });`,
+      ),
+    ].join('\n');
+
+  function git(directory: string, args: string[]) {
+    const result = spawnSyncBounded(
+      'git',
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ],
+      { cwd: directory, encoding: 'utf8', windowsHide: true },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    return result.stdout.trim();
+  }
+
+  /** Commits `ids` as origin/main, the merge base of the working tree. */
+  function mainWith(ids: string[]) {
+    const directory = fixture(bindings(ids), ids);
+    git(directory, ['init', '-q', '-b', 'work']);
+    git(directory, ['add', '-A']);
+    git(directory, ['commit', '-q', '-m', 'main']);
+    git(directory, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    return directory;
+  }
+
+  const offer = (directory: string, ids: string[]) =>
+    writeFixture(directory, bindings(ids), ids);
+
+  it('above the cap, an added preview fails until the same change retires one', () => {
+    const base = previewIds(16);
+    const directory = mainWith(base);
+    const unchanged = run(directory);
+    expect(unchanged.status, unchanged.output).toBe(0);
+    expect(unchanged.output).toContain('Preview budget: 16 offered');
+
+    offer(directory, [...base, 'new-preview']);
+    const added = run(directory);
+    expect(added.status).toBe(1);
+    expect(added.output).toContain('17 previews are offered, 1 more than at');
+    expect(added.output).toContain('must retire one in the same change');
+
+    offer(directory, [...base.slice(1), 'new-preview']);
+    const swapped = run(directory);
+    expect(swapped.status, swapped.output).toBe(0);
+
+    offer(directory, base.slice(2));
+    const retired = run(directory);
+    expect(retired.status, retired.output).toBe(0);
+  });
+
+  it('allows additions up to the cap and refuses one past it', () => {
+    const directory = mainWith(previewIds(14));
+    offer(directory, previewIds(15));
+    const atCap = run(directory);
+    expect(atCap.status, atCap.output).toBe(0);
+    expect(atCap.output).toContain('Preview budget: 15 of 15 offered.');
+
+    git(directory, ['add', '-A']);
+    git(directory, ['commit', '-q', '-m', 'at the cap']);
+    git(directory, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    offer(directory, previewIds(16));
+    const pastCap = run(directory);
+    expect(pastCap.status).toBe(1);
+    expect(pastCap.output).toContain('over the cap of 15');
+  });
+
+  it('compares against the merge base, so a retirement on main after the branch was cut reads as no addition', () => {
+    const base = previewIds(16);
+    const directory = mainWith(base);
+    // main retires a preview after this branch was cut.
+    git(directory, ['checkout', '-q', '-b', 'main-tip']);
+    offer(directory, base.slice(1));
+    git(directory, ['add', '-A']);
+    git(directory, ['commit', '-q', '-m', 'retire one']);
+    git(directory, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+    git(directory, ['checkout', '-q', 'work']);
+    const branch = run(directory);
+    expect(branch.status, branch.output).toBe(0);
+
+    offer(directory, [...base, 'new-preview']);
+    const added = run(directory);
+    expect(added.status).toBe(1);
+    expect(added.output).toContain('1 more than at');
+  });
+
+  it('fails closed above the cap when there is no merge base to compare against', () => {
+    const ids = previewIds(16);
+    const result = run(fixture(bindings(ids), ids));
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(
+      'the merge base with origin/main cannot be found',
+    );
   });
 });

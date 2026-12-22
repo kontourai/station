@@ -1,0 +1,7 @@
+{
+  "revision": "e5aca72f01c43b5f6321633284a8fe4c8efbd016",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"ChatMessageList, StreamingMessage and MessageContent changed only the reasoning renderer signature (live instead of hasAnswerText) and reasoning placement; ui-block dispatch through UIBlockRenderer and the UIBlockActionsContext provider at ChatMessageList are unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/StreamingMessage.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "258e7d920a4143b20da6c94ea7f76628acab5480",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced recovery and removal through AccountEntryView, MemberPasskeys, the account operation and local-account-passkeys. Recovery leaves existing passkeys. The list and confirmation repeat the selected credential's name and available local creation time. Cancel before confirmation sends no request. The account server still refuses removal of a passkey-only account's last sign-in method. A timestamp does not prove which physical device holds a key.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/MemberPasskeys.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the authentication adapter entry against member passkey list and removal. This changes presentation of the existing createdAt value only. Provider operations, account scope and session contracts remain the same.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Reviewed the linked deployment authentication route. Member passkey confirmation stays in the guest account view. Integration responsibilities and existing host and provider boundaries remain accurate.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The sharing setup link remains accurate. These instructions concern a returning member after account recovery. First sign-in and Station pairing remain unchanged.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"README.md","note":"Reviewed the optional sharing setup link and invitation role. Member passkey removal after a local recovery changes neither the linked heading nor the role or shared content.","inputs":["README.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

@@ -85,6 +85,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'checkoutStaleAfterDays',
   // #4266: the model that names a chat after its first reply.
   'titleModel',
+  'promptSuggestions',
   // #3994: terminal history retention, beside the terminal shell.
   'terminalHistoryEnabled',
   'terminalHistoryDirectory',
@@ -130,6 +131,22 @@ test('#2182: a key renders under the section its deep link names', () => {
   // A row rendered in one card while `?view=` names another sends a reader
   // who follows the link to a card the control is not on, with no error.
   expect(disagreements).toEqual([]);
+});
+
+test('Chat offers next prompts as an off-by-default Station setting', () => {
+  const onChange = vi.fn();
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="chat"
+      config={{}}
+      onChange={onChange}
+    />,
+  );
+  const toggle = screen.getByRole('switch', { name: 'Suggest next prompt' });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(toggle);
+  expect(onChange).toHaveBeenCalledWith({ promptSuggestions: true });
 });
 
 test('the configured runtime explains an inactive step limit without dropping its saved value', () => {

@@ -29,7 +29,7 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../tests/helpers/css-cascade-fixture';
-import { StationSwitcherMenu } from '../components/header/StationSwitcherMenu';
+import StationSwitcherMenu from '../components/header/StationSwitcherMenu';
 
 const previews = vi.hoisted(() => new Set<string>());
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({

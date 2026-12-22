@@ -420,19 +420,34 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBe('https://github.com/org/project/pull/57');
 });
 
-test('the inspector switches between chat-owned tabs, including Setup and Delegated', async () => {
+function selectSection(value: string) {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Chat inspector' }), {
+    target: { value },
+  });
+}
+
+test('one inspector picker switches between chat sections, including Setup and Delegated', async () => {
   mount('conv', 'claude');
-  const primary = within(
-    screen.getByRole('tablist', { name: 'Chat inspector' }),
+  const picker = within(
+    screen.getByRole('combobox', { name: 'Chat inspector' }),
   );
+  expect(picker.getAllByRole('option').map((item) => item.textContent)).toEqual(
+    [
+      'Details',
+      'Setup',
+      'Usage',
+      'Delegated',
+      'Files',
+      'Changes (2)',
+      'Terminal',
+    ],
+  );
+  expect(screen.queryByRole('tablist')).toBeNull();
   expect(
-    primary.getAllByRole('tab').map((tab) => tab.textContent?.trim()),
-  ).toEqual(['Details', 'Files', 'Changes 2', 'Terminal']);
-  expect(
-    primary.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected'),
-  ).toBe('true');
-  fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
-  const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
+    picker.getByRole('option', { name: 'Details', selected: true }),
+  ).toBeTruthy();
+  selectSection('setup');
+  const setup = within(screen.getByRole('region', { name: 'Setup' }));
   expect(setup.getByText('Personal Max')).toBeTruthy();
   expect(setup.getByText('Linear')).toBeTruthy();
   expect(setup.getByText('Station · release')).toBeTruthy();
@@ -440,17 +455,17 @@ test('the inspector switches between chat-owned tabs, including Setup and Delega
   expect(setup.queryByRole('region', { name: 'Session goal' })).toBeNull();
   fireEvent.click(setup.getByRole('button', { name: 'Change model' }));
   expect(onOpenModel).toHaveBeenCalledOnce();
-  for (const tab of [/^Changes/, 'Files', 'Terminal']) {
-    fireEvent.click(screen.getByRole('tab', { name: tab }));
-    const panel = within(screen.getByRole('tabpanel', { name: tab }));
+  for (const tab of ['Changes', 'Files', 'Terminal']) {
+    selectSection(tab.toLowerCase());
+    const panel = within(screen.getByRole('region', { name: tab }));
     expect(panel.getByText('This chat has no project folder')).toBeTruthy();
   }
-  fireEvent.click(primary.getByRole('tab', { name: 'Details' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
+  selectSection('details');
+  selectSection('delegated');
   expect(
-    await within(
-      screen.getByRole('tabpanel', { name: 'Delegated' }),
-    ).findByText('Reviewer'),
+    await within(screen.getByRole('region', { name: 'Delegated' })).findByText(
+      'Reviewer',
+    ),
   ).toBeTruthy();
 });
 
@@ -466,20 +481,20 @@ test('section visibility and order survive closing and reopening the inspector',
     screen
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label')),
-  ).toEqual(['Now running', 'Checks', 'Usage']);
+  ).toEqual(['Details', 'Now running', 'Checks', 'Usage']);
 });
 
-test('the empty Delegated tab explains which work will appear', async () => {
+test('the empty Delegated section explains which work will appear', async () => {
   mount('empty');
-  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
-  const panel = within(screen.getByRole('tabpanel', { name: 'Delegated' }));
+  selectSection('delegated');
+  const panel = within(screen.getByRole('region', { name: 'Delegated' }));
   expect(await panel.findByText('Nothing here yet')).toBeTruthy();
   expect(
     panel.getByText('Work this chat delegates to other agents appears here.'),
   ).toBeTruthy();
 });
 
-test('a transcript link opens the selected turn patch in the Changes tab', async () => {
+test('a transcript link opens the selected turn patch in Changes', async () => {
   mount();
   for (const [answer, patch] of [
     ['First answer', '+First patch'],
@@ -491,7 +506,7 @@ test('a transcript link opens the selected turn patch in the Changes tab', async
         { name: 'Open turn patch' },
       ),
     );
-    const changes = within(screen.getByRole('tabpanel', { name: /^Changes/ }));
+    const changes = within(screen.getByRole('region', { name: /^Changes/ }));
     expect(await changes.findByText(patch)).toBeTruthy();
   }
 });
@@ -514,8 +529,8 @@ test('Details omits the weekly row for five-hour and Opus-only limits', () => {
 
 test('Setup shows the engine-reported Codex goal and token budget', () => {
   mount();
-  fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
-  const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
+  selectSection('setup');
+  const setup = within(screen.getByRole('region', { name: 'Setup' }));
   expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
   expect(setup.getByText('Budget reached')).toBeTruthy();
   expect(setup.getByText('Ship the release')).toBeTruthy();
@@ -544,8 +559,10 @@ test.each([
   expect(running.getByRole('button', { name: '1 changed file' })).toBeTruthy();
 });
 
-test('the Changes tab has no count when the checkout is clean', () => {
+test('the Changes option has no count when the checkout is clean', () => {
   mount('conv', 'codex', true, []);
-  const tabs = within(screen.getByRole('tablist', { name: 'Chat inspector' }));
-  expect(tabs.getByRole('tab', { name: /^Changes$/ })).toBeTruthy();
+  const picker = within(
+    screen.getByRole('combobox', { name: 'Chat inspector' }),
+  );
+  expect(picker.getByRole('option', { name: 'Changes' })).toBeTruthy();
 });

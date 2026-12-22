@@ -12,7 +12,7 @@ import {
 } from '../platform/native/developerHost';
 
 /** Post-boot desktop local-owner state: informative and actionable, never a gate. */
-export function BundledServiceBanner({
+export default function BundledServiceBanner({
   status,
   onRestart,
   onOpenConnections,

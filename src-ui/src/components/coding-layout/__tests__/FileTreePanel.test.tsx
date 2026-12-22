@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   act,
   fireEvent,
@@ -19,6 +20,8 @@ import {
 } from '../../../__tests__/clipboard-stubs';
 
 const createMutate = vi.fn();
+const createReset = vi.fn();
+let createError: Error | null = null;
 const renameMutate = vi.fn();
 const deleteMutate = vi.fn();
 const previewProjectWorkspaceFileMock = vi.fn();
@@ -32,7 +35,11 @@ const filesState: { data: unknown; isLoading: boolean; error: unknown } = {
 
 vi.mock('@kontourai/station-sdk', () => ({
   useCodingFilesQuery: () => ({ ...filesState, refetch: refetchFiles }),
-  useCreateCodingFileMutation: () => ({ mutate: createMutate, error: null }),
+  useCreateCodingFileMutation: () => ({
+    mutate: createMutate,
+    error: createError,
+    reset: createReset,
+  }),
   useRenameCodingFileMutation: () => ({ mutate: renameMutate, error: null }),
   useDeleteCodingFileMutation: () => ({ mutate: deleteMutate, error: null }),
 }));
@@ -90,6 +97,8 @@ beforeEach(() => {
   refetchFiles.mockReset();
   attachState.files = [];
   createMutate.mockClear();
+  createError = null;
+  createReset.mockClear();
   renameMutate.mockClear();
   deleteMutate.mockClear();
   previewProjectWorkspaceFileMock.mockReset();
@@ -225,6 +234,27 @@ describe('FileTreePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(createMutate).toHaveBeenCalledWith({
       target: 'src/new.ts',
+      type: 'file',
+    });
+  });
+
+  test('a duplicate name explains how to recover without displaying diagnostics', async () => {
+    createError = new StationHttpError(409, 'private path', {
+      code: 'file-exists',
+    });
+    renderPanel();
+    expect(screen.getByRole('status').textContent).toBe(
+      'That name is already in use. Choose another name.',
+    );
+    fireEvent.contextMenu(screen.getByText('src'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'New File' }));
+    fireEvent.change(await screen.findByRole('textbox'), {
+      target: { value: 'available.ts' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    expect(createReset).toHaveBeenCalledOnce();
+    expect(createMutate).toHaveBeenCalledWith({
+      target: 'src/available.ts',
       type: 'file',
     });
   });

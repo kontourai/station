@@ -283,6 +283,15 @@ function readCodexStatus(stdout: string): EnrolmentVerification {
   if (!text) {
     return { state: 'unknown', detail: 'The engine did not report a status.' };
   }
+  // Codex can warn about PATH aliases before giving an explicit signed-out
+  // answer on stderr. A warning by itself never establishes login state.
+  if (
+    /^WARNING: proceeding, even though we could not create PATH aliases: [^\r\n]+\r?\nNot logged in$/.test(
+      text,
+    )
+  ) {
+    return { state: 'unauthenticated' };
+  }
   const first = text.split('\n')[0].trim();
   // Independent review (Codex) found the original pair of loose matchers
   // reported "You are not currently logged in" as AUTHENTICATED: the negative
@@ -353,7 +362,7 @@ function readStatus(
 /**
  * Ask the engine whether this profile is signed in.
  *
- * A non-zero exit is `unknown`, never `unauthenticated`: a missing binary and
+ * A non-zero exit alone is `unknown`: a missing binary and
  * a signed-out account are different facts, and reporting the first as the
  * second would tell a user to sign in again when the real problem is that the
  * CLI is not installed.

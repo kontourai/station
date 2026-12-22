@@ -127,11 +127,24 @@ When it passes, the lane checks both browsers receive the same server-owned room
 implicit join and durable publication; symmetric named presence; autosave;
 watch/follow fixture commands and local-input stop; exact revision-bound cursor/selection projection; message and
 document convergence over the shared SSE connection; revoked-device access recovery with protected editing and sending controls removed; autosaves leaving immutable revision links unrequested; and same-home SQLite
-restoration after a full server restart. Reconnect checks the selected Plan tab
-and converged preview before explicitly reopening the editor. It does not claim
+restoration after a full server restart. While both browsers are offline, the
+fixture restarts Station to close existing streams, then uses the dispatcher
+to publish a new Brief revision. Reconnect checks the selected
+Plan tab, the updated preview when shown, and the exact text and revision in
+both editors. Both viewers must join and announce exactly once in the same
+new generation and see only themselves, each other and the Agent. After
+revocation and another restart, only the owner and Agent remain. A live
+snapshot can cancel a document read. The check does not require both
+transports to deliver the same revision. It does not claim
 draft or edit-mode continuity across authority re-verification. After restart,
 the fixture waits for the viewer's published presence before issuing heartbeat;
 recovered live snapshots must contain no old cursors or follow panes.
+
+After the owner recovers the saved Brief and room history, the revoked
+browser opens the original Task link again. It must show the connection
+screen without the Task title, Brief, message, editor or composer. The
+original Device credential must return 401 for the same room read that
+returned 200 before revocation.
 
 The retained fixture exercises its conversation and document through normal
 user actions. Retained watch/follow

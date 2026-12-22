@@ -88,11 +88,21 @@ authority.
 4. Choose **Sign out**, then confirm on the consent-origin page to end the
    session. Closing the browser window alone does not sign out.
 
+If you remove **This device** in the browser connected directly to Station,
+confirmation closes the workspace and opens **Connect to your Station**.
+Use a new sign-in link or code to reconnect. Removing another device keeps
+your browser connected. When a saved Station refuses access in that other
+browser, choose **Review Station** → **Manage Stations** and request access
+again from the Station’s row.
+
 To approve an ordinary pending Device pairing, open its review in **Needs
 attention** or the pairing panel. If asked, sign in as operator and return to
 the request. Choose **Continue** and open the passkey review. On the consent
-page, type the six digits shown on the requesting device, choose **Approve**
-and confirm with your passkey. A different number turns down that request.
+page, type the six digits shown on the requesting device. Pressing Enter
+with all six digits moves focus to **Approve**. Choose **Approve** and
+confirm with your passkey. A different number turns down that request.
+**Cancel** on the passkey page ends this review and leaves the pairing
+request waiting in Station. Choose **Deny** in Station to turn it down.
 An expired or already decided request, an ended session or a revoked passkey
 stops approval. Account binding also takes the number on the consent page.
 Delegation uses its host approval path.
@@ -145,8 +155,11 @@ For a change made through the operator passkey session, follow these steps.
 1. Sign in as operator. Choose **Change access** and select permissions.
    Choose **Save** in Devices or **Apply** in the connection panel.
    Revoking a device or removing its revoked record uses the same flow.
-2. The panel opens a separate consent-origin review. If the browser blocks the
-   new window, choose **Review access change** in the panel. Review the Device
+2. In Devices, choose **Confirm with passkey** to open the review. **Close**
+   dismisses the dialog and checks the result once more. The review can still
+   be approved until it expires. To cancel it, choose **Cancel** on the
+   passkey page. The connection panel opens the review automatically. If the
+   browser blocks the new window, choose **Review access change**. Review the Device
    name and ID and the before/after access. Granting full access shows a warning.
 3. Choose **Confirm with passkey** and complete biometric or PIN verification.
    One assertion applies one action. It cannot approve another transaction.

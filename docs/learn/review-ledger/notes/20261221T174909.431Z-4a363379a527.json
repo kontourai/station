@@ -1,0 +1,7 @@
+{
+  "revision": "649406ae5ff868be1a2a979fdb706d501c0e06ad",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"New user-facing capabilities now states when a preview is warranted and the 15-preview budget, linking the feature-preview guide's budget section. Other sections unchanged.","inputs":["docs/guides/development.md"]}
+  ]
+}

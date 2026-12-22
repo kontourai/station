@@ -33,7 +33,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { foregroundMessageReceiptEnvelope } from '../../../tests/helpers/execution-receipt';
 import { getLegacyPathRedirect } from '../app-shell/routing';
-import { NotificationHistory } from '../components/notifications/NotificationHistory';
+import NotificationHistory from '../components/notifications/NotificationHistory';
 import {
   resetUndoableActionsForTest,
   undoLatestAction,

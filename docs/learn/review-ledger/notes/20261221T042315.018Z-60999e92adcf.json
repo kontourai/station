@@ -1,0 +1,31 @@
+{
+  "revision": "155d1c60bdae2118df5959bc623fc0725c0288a4",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Regenerated the pinned Codex 0.174.0 experimental schema and matched its digest. Checked thread/sample with disableMcp, expectedTurnId and the sourceTurnId response guard. No change to regular turn dispatch, launch credentials, replay or tool policy.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the controlled sample response fixture and stale source-turn case against the pinned Codex schema. Connection and development guidance remain accurate. The fixture makes no live provider request.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the controlled sample response fixture and stale source-turn case against the pinned Codex schema. Connection and development guidance remain accurate. The fixture makes no live provider request.","inputs":["src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

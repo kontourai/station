@@ -41,6 +41,7 @@ enum SelectionCite {
 
   static func install(on view: WKWebView) {
     webview = view
+    CiteKeyboard.install(on: view)
     guard let cls = object_getClass(view) else { return }
     guard patched.insert(ObjectIdentifier(cls)).inserted else { return }
     let selector = #selector(UIResponder.buildMenu(with:))
@@ -109,6 +110,7 @@ enum SelectionCite {
     else { return }
     let cite = UIAction(title: currentTitle, identifier: identifier) { [weak view] _ in
       guard let view, available, appOrigin(view.url) else { return }
+      CiteKeyboard.armed(view)
       view.evaluateJavaScript(appScript("window.dispatchEvent(new CustomEvent('\(event)'))"))
     }
     // First in the menu, ahead of Copy.

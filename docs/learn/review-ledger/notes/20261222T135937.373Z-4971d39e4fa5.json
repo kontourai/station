@@ -1,0 +1,7 @@
+{
+  "revision": "f95b0655a75d88cf51234889a6db58b710cef716",
+
+  "notes": [
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Rechecked after the two activation cases moved, unchanged, to sit after the data reset test in the installation integration suite. They still refuse a package changed or removed before publication with real installer bytes and the real journal. No claim changed.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/__tests__/plugin-installation.integration.test.ts"]}
+  ]
+}

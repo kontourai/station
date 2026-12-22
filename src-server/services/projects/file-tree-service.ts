@@ -1,9 +1,11 @@
 import {
+  closeSync,
   constants,
   type Dirent,
   existsSync,
   lstatSync,
   mkdirSync,
+  openSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -337,16 +339,23 @@ export class FileTreeService {
     this._ensureParentWithin(target.realRoot, target.abs, rel);
     const temporary = `${target.abs}.station-replace-${process.pid}`;
     this._assertWithin(target.realRoot, temporary, rel);
+    // Only clean up a staging file we created, and only until rename owns it.
+    const fd = openSync(temporary, 'wx');
     try {
-      writeFileSync(temporary, content, { flag: 'wx' });
+      try {
+        writeFileSync(fd, content);
+      } finally {
+        closeSync(fd);
+      }
       renameSync(temporary, target.abs);
-      this.mentionIndex.invalidate(target.abs);
-      const resolved = realpathSync(target.abs);
-      this._assertWithin(target.realRoot, resolved, rel);
-      return this._entryFor(target.realRoot, resolved);
-    } finally {
+    } catch (error) {
       rmSync(temporary, { force: true });
+      throw error;
     }
+    this.mentionIndex.invalidate(target.abs);
+    const resolved = realpathSync(target.abs);
+    this._assertWithin(target.realRoot, resolved, rel);
+    return this._entryFor(target.realRoot, resolved);
   }
 
   // ── Mutations ─────────────────────────────────────────────────────────────
@@ -418,7 +427,10 @@ export class FileTreeService {
     abs: string;
   } {
     const target = this._lexicalPathWithin(root, rel);
-    if (existsSync(target.abs)) throw new Error(`Already exists: ${rel}`);
+    if (existsSync(target.abs))
+      throw Object.assign(new Error(`Already exists: ${rel}`), {
+        code: 'EEXIST',
+      });
     let parent = dirname(target.abs);
     while (!existsSync(parent)) parent = dirname(parent);
     this._assertWithin(target.realRoot, realpathSync(parent), rel, true);

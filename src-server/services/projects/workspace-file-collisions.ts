@@ -1,3 +1,4 @@
+import { realpath } from 'node:fs/promises';
 import type { WorkspaceFileCollision } from '@kontourai/station-contracts/orchestration';
 import { mapWithConcurrency } from '../../utils/bounded-async.js';
 import { execGit } from '../../utils/git-exec.js';
@@ -16,9 +17,10 @@ interface WriterWorkspace {
 
 async function readChanges(workspace: WriterWorkspace) {
   try {
+    const cwd = await realpath(workspace.cwd);
     const result = await readProjectRepository(
-      workspace.cwd,
-      workspace.cwd,
+      cwd,
+      cwd,
       { timeoutMs: TIMEOUT_MS },
       async (repository) => {
         const git = async (args: string[]) =>

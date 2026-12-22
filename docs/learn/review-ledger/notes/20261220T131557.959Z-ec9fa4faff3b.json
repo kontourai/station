@@ -1,0 +1,23 @@
+{
+  "revision": "dd7aa13cfe7405ab9ee00e7806322f3f28dc0cc6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the automatic text draft from the chat dock through the shared reply hook. Changing the active chat now saves the previous chat’s pending edit under its existing key. The ordinary 500 ms delay, visibility flush, clear and send ownership are unchanged. This preserves the documented return-to-chat behavior. It changes no SDK, attachment, Skill, browser or visual-assistance contract.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the phone switcher with Chromium’s clock paused after focus. Editing two chats within the autosave delay, reloading and returning restores each message. Explicitly clearing the second chat leaves its stored entry absent after the switch and timer. The fixture rejects chat requests. The case stays in the product suite and makes no live provider or physical-device claim.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Verified the phone switcher with Chromium’s clock paused after focus. Editing two chats within the autosave delay, reloading and returning restores each message. Explicitly clearing the second chat leaves its stored entry absent after the switch and timer. The fixture rejects chat requests. The case stays in the product suite and makes no live provider or physical-device claim.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

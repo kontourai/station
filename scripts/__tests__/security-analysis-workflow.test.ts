@@ -7,10 +7,10 @@ import {
   DEPENDENCY_REVIEW_ACTION,
   SECURITY_CODEQL_CONFIG,
 } from '../actionlint-gate.mjs';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 
-const workflow = readFileSync(
-  '.github/workflows/security-analysis.yml',
-  'utf8',
+const workflow = resolveReviewedRunners(
+  readFileSync('.github/workflows/security-analysis.yml', 'utf8'),
 );
 
 describe('security analysis workflow', () => {

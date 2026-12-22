@@ -1,0 +1,153 @@
+{
+  "revision": "92a3ecd9f400ee6c4e3eabccddfb051a95e27a51",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The motion and transition rules here name no placeholder heights.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. Replay surfaces are not Home.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. Settings does not use this placeholder.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. Connections pages do not use this placeholder.","inputs":["docs/guides/connections.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. Knowledge pages do not use this placeholder.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The New Task and starter steps make no claim about the placeholder.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. No token, color or font rule changes.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The walkthrough steps start after Home has loaded.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The cited stylesheet facts are not about Home loading.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The placeholder guidance (hold the size of what replaces it) is what this change restores.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. No smoke lane or confidence claim depends on it.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. Task rooms do not use this placeholder.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The example does not render Home.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The channel theme tokens and is-dev-build favicon rules are unchanged.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. Read the Coding, Files and Chat placement entries: none says where a changed file opens, and pane placement rules are unchanged.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. Changed files stays a row of the header menu and phone Actions sheet. Open in Coding is unchanged. setActiveChat only adds the release of a covered reader's Back entry. The composer skeleton described here is the reply composer's, not Home's placeholder.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/useChatDockViewModel.ts","src-ui/src/contexts/navigation-store.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. The panel uses the same related preview opener, so the opener, refusal and guard rules here now cover it too. Back from a phone preview returning to its opener is the behavior dialog-history.ts restores.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Edited. Checked the file link rule against ChatMarkdownAnchor.tsx, openConversationPath.ts and ChatDock.tsx, and the phone layer's Back rule against dialog-history.ts and covered-reader.browser.test.tsx. The reader keeps its entry while covered and gives it up when its chat is closed or replaced. The Branch row still opens the Changed files panel.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatMarkdownAnchor.tsx","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/navigation-store.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. The file preview row and the statement that chat file links do not depend on Coding still hold; Changed files now meets it too.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Edited the Home row for the phone Back journeys in tests/task-first-home.spec.ts, with their Chromium emulation limit. The font swap spec changes only the control it waits for on the Project page.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/home-font-swap.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. No shortcut or its scope changes.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. A contributed layout with primary chat still receives file links. Plugin permissions, setDockState and the ChatDock citation are unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. The phone rules stand: Back in chat returns to Chats. Back from a pane over the chat now returns to the chat first. index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. The dialog-history registration rule is unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx","src-ui/src/components/chat-dock/ActiveWorkContextFrame.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the Home browser and font swap sections. The Project page font case still measures the same page and now waits for its Task choice. Fixtures stay audited: the pull request review read is declared, and approvals state their allowed decisions.","inputs":["docs/guides/testing.md","tests/home-font-swap.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. No route, request or response changes.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. No setting or stored value changes.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. Its descriptions of chats, Projects and files do not say where a changed file opens.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited: a changed file opens beside the chat, or over it on a phone, where Back returns to the conversation. Checked against ActiveWorkContextFrame.tsx, openConversationPath.ts and the browser journeys. index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock now passes the chat's link context to the Changed files panel, which opens a file where the chat's own file links open. The main-layout fallback applies only to a contributed layout. Board tabs and their placement are unchanged.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"navigation-store.ts adds one call in setActiveChat that releases a covered reader's Back entry. The store stays the single route guard owner, and useUnsavedGuard is unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Recapture not needed: index.css changes only three grid row heights of .home-route-skeleton__start, Home's loading placeholder. This capture does not document Home loading.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}

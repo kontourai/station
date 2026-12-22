@@ -6,8 +6,7 @@ import {
   SettingsGlyph,
   ShieldGlyph,
 } from '../icons/Glyph';
-import { useAccountIdentity } from './AccountIdentity';
-import { ACCOUNT_TITLES } from './utils';
+import { ACCOUNT_TITLES, useAccountIdentity } from './AccountIdentity';
 
 export function AccountRows({
   initials,

@@ -1,0 +1,7 @@
+{
+  "revision": "3884456bd11df3a023812366d995e3f233c22f4a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Visual-viewport paragraph re-read against useMobileVisualViewport.ts and the phone .app-toolbar rule in index.css: documents --visual-viewport-top and why the iOS keyboard pan needs it; existing bottom-inset and keyboard-target claims still match.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

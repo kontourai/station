@@ -25,6 +25,7 @@ describe('createRuntimeInitializationDeps', () => {
     const onVoltAgentCreated = vi.fn();
     const mcpToolProvenanceGeneration = createMCPToolProvenanceGeneration();
 
+    const promptSuggestionsEnabled = vi.fn(() => false);
     const deps = createRuntimeInitializationDeps({
       port: 4123,
       logger: { info: vi.fn(), debug: vi.fn() } as any,
@@ -70,6 +71,7 @@ describe('createRuntimeInitializationDeps', () => {
       voiceService: { kind: 'voice' } as any,
       acpBridge: { kind: 'acp' } as any,
       onACPConnectionsReady,
+      promptSuggestionsEnabled,
       orchestrationEventStore: { kind: 'events' } as any,
       getReviewedTariffConfiguration,
       usageAggregator: { kind: 'usage' } as any,
@@ -110,6 +112,7 @@ describe('createRuntimeInitializationDeps', () => {
     });
 
     expect(deps.port).toBe(4123);
+    expect(deps.promptSuggestionsEnabled).toBe(promptSuggestionsEnabled);
     // archive#1078 review HIGH: this manual copy layer silently dropped the
     // settle callback (shipping the whole fix inert) — pin identity
     // forwarding so the next added hook can't vanish the same way.

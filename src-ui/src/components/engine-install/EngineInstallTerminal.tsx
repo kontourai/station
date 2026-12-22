@@ -16,6 +16,7 @@ import { WarningGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
+import { useInstallStepMode } from './EngineNotInstalledStep';
 import { describeInstallFailure } from './engine-install-failure';
 import {
   CouldNotCheckInstall,
@@ -224,6 +225,15 @@ function ScopedInstaller({
       return 'pending';
     },
   });
+  const attempt =
+    Boolean(lookup) &&
+    terminal?.status === 'exited' &&
+    terminal.exitCode === 0 &&
+    !running &&
+    installNeeded;
+  useInstallStepMode(
+    !query.isError && (running || attempt) ? 'managed' : 'offer',
+  );
   // An engine that is already installed shows nothing while it loads.
   if (query.isPending) return installNeeded ? <SkeletonBlock /> : null;
   if (query.isError)
@@ -274,12 +284,6 @@ function ScopedInstaller({
   // look for it has ended the line says so, and only then the notice: a
   // program that is found never sees it flash by. Nothing in this derivation
   // waits on an effect, so there is no frame between the exit and the line.
-  const attempt =
-    Boolean(lookup) &&
-    terminal?.status === 'exited' &&
-    terminal.exitCode === 0 &&
-    !running &&
-    installNeeded;
   const looking =
     attempt &&
     (lookup?.looking === true ||

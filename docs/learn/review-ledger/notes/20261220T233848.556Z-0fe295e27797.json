@@ -1,0 +1,9 @@
+{
+  "revision": "739919451a09bd45af9131b67ec7b769837eec2c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked resizing the dock with the keyboard, refreshing its rows and filtering beside the reader. The toolbar now follows the available space. Search and scope still act on the same Chats list.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chats column beside the reader at 125% text size. Search wraps above the tools when space is tight. The sidebar palette, keyboard shortcuts and phone navigation are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]}
+  ]
+}

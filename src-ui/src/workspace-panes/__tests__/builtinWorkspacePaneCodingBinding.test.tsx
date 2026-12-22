@@ -28,6 +28,11 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   setLayout: vi.fn(),
+  transientFor: vi.fn(),
+  opener: vi.fn(),
+  preview: vi.fn().mockResolvedValue({ ok: true }),
+  open: vi.fn().mockReturnValue({ ok: true }),
+  hasHost: false,
   projectWorkingDirectory: '/srv/alpha' as string | undefined,
   layoutWorkingDirectory: '/srv/alpha/layout' as string | undefined,
 }));
@@ -89,7 +94,18 @@ vi.mock('../../hooks/useDerivedSessions', () => ({
   useDerivedSessions: () => [],
 }));
 vi.mock('../WorkspacePaneHostOpenContext', () => ({
-  useWorkspacePaneHostOpenAction: () => null,
+  useWorkspacePaneHostOpenAction: () =>
+    mocks.hasHost ? { open: mocks.open } : null,
+}));
+vi.mock('../../contexts/PaneRelationsContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePaneRelations: () => ({ transientFor: mocks.transientFor }),
+}));
+vi.mock('../../contexts/openRelatedFilePreview', () => ({
+  useOpenRelatedFilePreview: (opener: unknown) => {
+    mocks.opener(opener);
+    return mocks.preview;
+  },
 }));
 vi.mock('../../components/coding-layout/CodingTerminalPane', () => ({
   CodingTerminalPane: ({ workingDir }: { workingDir: string }) => (
@@ -100,10 +116,12 @@ vi.mock('../../components/coding-layout/FileTreePanel', () => ({
   FileTreePanel: ({
     workingDir,
     projectSlug,
+    selectedPath,
     onFileSelect,
   }: {
     workingDir: string;
     projectSlug: string;
+    selectedPath: string | null;
     onFileSelect: (intent: {
       version: '1.0';
       projectSlug: string;
@@ -113,6 +131,7 @@ vi.mock('../../components/coding-layout/FileTreePanel', () => ({
     <button
       type="button"
       data-testid="files"
+      data-selected-path={selectedPath}
       data-working-dir={workingDir}
       onClick={() =>
         onFileSelect({ version: '1.0', projectSlug, path: 'src/a.ts' })
@@ -139,6 +158,10 @@ import { getBuiltinWorkspacePaneRenderer } from '../builtinWorkspacePaneRegistry
 
 afterEach(() => {
   mocks.setLayout.mockReset();
+  mocks.hasHost = false;
+  mocks.transientFor.mockReset();
+  mocks.preview.mockClear();
+  mocks.open.mockClear();
   mocks.projectWorkingDirectory = '/srv/alpha';
   mocks.layoutWorkingDirectory = '/srv/alpha/layout';
 });
@@ -239,26 +262,46 @@ test('a project with no working directory still asks for one', () => {
   expect(screen.queryByTestId('terminal')).toBeNull();
 });
 
-/**
- * A layout-less Files pane has no layout route to keep its selection in:
- * a file click must not `setLayout` (it would navigate the dock away to
- * `/projects/alpha/` with an empty layout). The layout-bound pane still
- * does, with the intent. Reverting the `if (layoutSlug)` guard fails the
- * `not.toHaveBeenCalled` assertion.
- */
-test('a layout-less Files pane keeps a file click out of navigation; a layout-bound one navigates', () => {
+test.each([false, true])(
+  'Files without a host opens one related preview and keeps the route (layout bound: %s)',
+  (bound) => {
+    const instance = createWorkspaceCodingFileBrowserPaneInstance('alpha-id');
+    if (!instance) throw new Error('fixture must parse');
+    mount(
+      WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+      bound ? withLayout(instance) : instance,
+    );
+    fireEvent.click(screen.getByTestId('files'));
+    expect(mocks.opener).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        source: bound
+          ? {
+              kind: 'route',
+              pathname:
+                '/projects/alpha/layouts/coding/panes/pane%3Abuiltin%3Acoding%3Afile-browser/workspace-coding-file-browser',
+              search: '',
+            }
+          : { kind: 'files', projectId: PROJECT.id, projectSlug: PROJECT.slug },
+      }),
+    );
+    expect(mocks.preview).toHaveBeenCalledTimes(1);
+    expect(mocks.preview).toHaveBeenCalledWith({
+      projectId: 'alpha-id',
+      projectSlug: 'alpha',
+      path: 'src/a.ts',
+    });
+    expect(mocks.setLayout).not.toHaveBeenCalled();
+  },
+);
+
+test('a layout host keeps the selection and opens the preview itself', () => {
+  mocks.hasHost = true;
   const instance = createWorkspaceCodingFileBrowserPaneInstance('alpha-id');
   if (!instance) throw new Error('fixture must parse');
-  const { unmount } = mount(
-    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
-    instance,
-  );
-  fireEvent.click(screen.getByTestId('files'));
-  expect(mocks.setLayout).not.toHaveBeenCalled();
-  unmount();
-
   mount(WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR, withLayout(instance));
   fireEvent.click(screen.getByTestId('files'));
+  expect(mocks.open).toHaveBeenCalledTimes(1);
+  expect(mocks.preview).not.toHaveBeenCalled();
   // Named as the pane's own row write: the Chat position leaves it to the
   // pane, which opens its own preview (#3040 round 4).
   expect(mocks.setLayout).toHaveBeenCalledWith('alpha', 'coding', {
@@ -269,4 +312,39 @@ test('a layout-less Files pane keeps a file click out of navigation; a layout-bo
     },
     from: 'pane',
   });
+});
+
+test('Up to Files restores only the same Project tree’s related selection without reopening it', () => {
+  const instance = createWorkspaceCodingFileBrowserPaneInstance('alpha-id');
+  if (!instance) throw new Error('fixture must parse');
+  const descriptor = WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR;
+  const target = {
+    kind: 'file',
+    projectId: PROJECT.id,
+    projectSlug: PROJECT.slug,
+    thread: null,
+    path: 'src/b.ts',
+  };
+  mocks.transientFor.mockReturnValue({ target });
+  const { unmount } = mount(descriptor, instance);
+  const tree = screen.getByTestId('files');
+  expect(tree.dataset.selectedPath).toBe('src/b.ts');
+  expect(mocks.preview).not.toHaveBeenCalled();
+  fireEvent.click(tree);
+  expect(tree.dataset.selectedPath).toBe('src/a.ts');
+  unmount();
+
+  for (const other of [
+    { thread: 'other' },
+    { projectId: 'other' },
+    { projectSlug: 'other' },
+  ]) {
+    mocks.transientFor.mockReturnValue({ target: { ...target, ...other } });
+    const mounted = mount(descriptor, instance);
+    expect(screen.getByTestId('files').dataset.selectedPath).toBeUndefined();
+    mounted.unmount();
+  }
+  mocks.transientFor.mockReturnValue({ target });
+  mount(descriptor, withLayout(instance));
+  expect(screen.getByTestId('files').dataset.selectedPath).toBeUndefined();
 });

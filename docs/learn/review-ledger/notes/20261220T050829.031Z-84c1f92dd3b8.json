@@ -1,0 +1,11 @@
+{
+  "revision": "d33b5c33ce9612b766800c2fa2878acb3abc8b54",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the shared Git write path and the SDK's public mutation coverage. The canonical envelope reader preserves the HTTP status, refusal code and validation reasons. BranchToolbar uses the conflict code for recovery and the status rows to count a conflicted path once. Commit and push still require operator authority.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/projectData.ts","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the integration guide against the SDK Git mutation reference. Typed HTTP refusal details leave SDK entry points, deployment and authentication unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the SDK guidance and the Git write reference. Using the shared envelope reader preserves exports and adds status and code to the documented refusal.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

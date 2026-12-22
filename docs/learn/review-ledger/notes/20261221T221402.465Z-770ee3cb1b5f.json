@@ -1,0 +1,7 @@
+{
+  "revision": "4f7286e6aa803dbcfdc48e319378f9001ce069bd",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked Usage with children against the usage tree fold, the shared breakdown, the estimates setting and the rendered dialog. The Partial badge and reasons remain visible when folded. Measured zero, hidden estimates, missing amounts and separate currencies are distinct. The conversation changes leave the linked monitoring instrumentation review unchanged. Focused fixtures cover the UI, not live billing.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

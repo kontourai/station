@@ -1,0 +1,9 @@
+{
+  "revision": "b743320cf97a021c0aad096a4ad0cc91b8e97a8c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Compared the unpaired reader path with the Settings navigation, phone dock and live answer controls. The default Chromium command and dated multiplayer evidence remain accurate. macOS WebKit uses Option-Tab to reach buttons. Compact Settings uses the section picker and both dock layouts support keyboard resizing. Enter acts on the focused reader and Cancel controls. The test still requires prompt exclusion, one link, focus restoration, denial on reopen and real expiry. No change to fixture classification, UI contract or release evidence policy.","inputs":["tests/answer-share-live.spec.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Compared the unpaired reader path with the Settings navigation, phone dock and live answer controls. The default Chromium command and dated multiplayer evidence remain accurate. macOS WebKit uses Option-Tab to reach buttons. Compact Settings uses the section picker and both dock layouts support keyboard resizing. Enter acts on the focused reader and Cancel controls. The test still requires prompt exclusion, one link, focus restoration, denial on reopen and real expiry. No change to fixture classification, UI contract or release evidence policy.","inputs":["tests/answer-share-live.spec.ts"]}
+  ]
+}

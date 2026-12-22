@@ -613,7 +613,7 @@ export function RequestInspectionDialog({
                   : 'Loading the full request…'}
               </p>
             ) : null}
-            <details>
+            <details className="editor-disclosure">
               <summary>Request identity</summary>
               <dl className="request-inspection-identity">
                 <dt>Engine</dt>

@@ -1,0 +1,7 @@
+{
+  "revision": "3884456bd11df3a023812366d995e3f233c22f4a",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Text-selection Cite section: Android keyboard window unchanged; iOS now says WebKit keeps the keyboard down after a Cite focus (no public setting), the composer is focused with the caret after the anchor and the keyboard waits for a tap; the page re-reports Cite after 350 ms of stillness because iOS sends no touchend after a handle drag. Checked against SelectionCite.swift, CitationSelectionToolbar.tsx and the iOS 27.2 simulator run.","inputs":["docs/design/native-capabilities.md"]}
+  ]
+}

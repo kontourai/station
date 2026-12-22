@@ -1,0 +1,29 @@
+{
+  "revision": "20d962e30dbdab89745ad7c44903c992093d5e26",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the device and task lines, setup choices and check controls through Fleet, saved profiles and peer enrollment. Compared the receiver permission changes with the delegated Chat journey.","inputs":["docs/guides/machine-relationships.md","src-ui/src/components/ConnectionGraph.tsx","src-ui/src/views/station/FleetMap.tsx","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/StationPeerSetup.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the saved Station action and Fleet callers with savedTaskRoute. Both require the current sender, an eligible direct address and a successful peer read before opening task setup.","inputs":["src-ui/src/views/station/StationSaved.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked both Add Station choices. Opening a Station is separate from requesting task access. The shared setup action rechecks the sender before opening the approval dialog.","inputs":["src-ui/src/views/station/StationPeerSetup.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that graph and cards share host identity, health, checks and enrollment policy. Selecting a machine focuses its card without changing Stations.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that graph and cards share host identity, health, checks and enrollment policy. Selecting a machine focuses its card without changing Stations.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed direct and SSH actions, profile matching, offline setup and saved destinations beyond search and pagination. Checked Chromium coverage for both screen sizes.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed direct and SSH actions, profile matching, offline setup and saved destinations beyond search and pagination. Checked Chromium coverage for both screen sizes.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the device route and Station link labels, identity matching and destination chooser. Only the receiving Station can approve a request. The map gives no implicit return route.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the device route and Station link labels, identity matching and destination chooser. Only the receiving Station can approve a request. The map gives no implicit return route.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the original Work graph and shared toggle after moving the device and task wires to Fleet. The Work graph still refocuses links and navigation as before.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the original Work graph and shared toggle after moving the device and task wires to Fleet. The Work graph still refocuses links and navigation as before.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the original Work graph and shared toggle after moving the device and task wires to Fleet. The Work graph still refocuses links and navigation as before.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]}
+  ]
+}

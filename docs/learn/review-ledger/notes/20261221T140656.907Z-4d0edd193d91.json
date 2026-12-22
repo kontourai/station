@@ -1,0 +1,7 @@
+{
+  "revision": "3884456bd11df3a023812366d995e3f233c22f4a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"§3.3: native Cite settles after 350 ms unchanged even with a finger down; capture keeps table cells apart as separate words; citing focuses the composer after the marker, raising the keyboard in a phone browser and the Android app while the iOS app waits for a tap. Checked against CitationSelectionToolbar.tsx, citation-selection.ts and ConversationBody.tsx.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

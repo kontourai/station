@@ -1,0 +1,27 @@
+{
+  "revision": "75be8c36ea6528a58affa89c15f9e97ec545542e",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced duplicate create and rename from FileTreePanel through the SDK mutation reader to the coding routes and FileTreeService. The SDK reference now names the 409 file-exists refusal and older-host fallback. The E2E performance corpus uses a separate text replacement method whose exclusive staging cleanup leaves the public tree and preview bounds unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","src-server/routes/projects/coding.ts","src-server/services/projects/file-tree-service.ts","src-server/routes/projects/__tests__/coding.routes.test.ts","packages/sdk/src/__tests__/coding-file-mutations.test.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Reviewed the coding file queries and worktree inspection contract. The file write error now carries the observed status and name conflict code. Project binding, listing, preview and diff reads keep the same limits and comparison base.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked workspace development guidance against duplicate file creation and rename. The new 409 is specific to coding writes, with no change to developer setup, checkout isolation or Git hooks.","inputs":["docs/guides/development.md","src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK reference link and integration entry points. The coding file conflict belongs to the linked mutation reference. Host setup and client entry points are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the SDK documentation instruction and the updated reference for duplicate file names. SDK exports and query ownership are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Task inspection section in the scrolling Details view and its sibling room history. The diff now keeps its own height. The Plan tab Brief capture, Starter Work entry points, Task routing, conversation authority and acceptance scenarios are unaffected. The Task code review browser regression covers the two-file diff, history click and return to Overview.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the Task inspection section in the scrolling Details view and its sibling room history. The diff now keeps its own height. The Plan tab Brief capture, Starter Work entry points, Task routing, conversation authority and acceptance scenarios are unaffected. The Task code review browser regression covers the two-file diff, history click and return to Overview.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Task inspection section in the scrolling Details view and its sibling room history. The diff now keeps its own height. The Plan tab Brief capture, Starter Work entry points, Task routing, conversation authority and acceptance scenarios are unaffected. The Task code review browser regression covers the two-file diff, history click and return to Overview.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the Task inspection section in the scrolling Details view and its sibling room history. The diff now keeps its own height. The Plan tab Brief capture, Starter Work entry points, Task routing, conversation authority and acceptance scenarios are unaffected. The Task code review browser regression covers the two-file diff, history click and return to Overview.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Task inspection section in the scrolling Details view and its sibling room history. The diff now keeps its own height. The Plan tab Brief capture, Starter Work entry points, Task routing, conversation authority and acceptance scenarios are unaffected. The Task code review browser regression covers the two-file diff, history click and return to Overview.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Task inspection section in the scrolling Details view and its sibling room history. The diff now keeps its own height. The Plan tab Brief capture, Starter Work entry points, Task routing, conversation authority and acceptance scenarios are unaffected. The Task code review browser regression covers the two-file diff, history click and return to Overview.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

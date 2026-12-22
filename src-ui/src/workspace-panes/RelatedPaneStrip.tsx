@@ -217,10 +217,47 @@ function useFilesUp(
   };
 }
 
-function useRouteUp(source: Extract<PaneOpener['source'], { kind: 'route' }>) {
-  const { navigate } = useNavigationActions();
-  // The canonical, guarded navigation to the opener's validated app route.
-  return () => navigate(`${source.pathname}${source.search}`);
+// A routed opener may already be visible under the child. Close only
+// that layer, with the same admission checks as a guarded navigation.
+function useExactPaneReturn(instanceId: string, opener: PaneOpener) {
+  const model = useRegionModelOptional();
+  const relations = usePaneRelations();
+  const isMobile = useIsMobile();
+  const operation = useRef<AbortController | null>(null);
+  useEffect(() => () => operation.current?.abort(), []);
+  const live = useRef(relations);
+  live.current = relations;
+  return (route: string) => {
+    operation.current?.abort();
+    const controller = new AbortController();
+    operation.current = controller;
+    const relation = relations.relationOf(instanceId);
+    if (!relation || relation.stationId !== relations.stationId) return;
+    const current = () => {
+      const latest = live.current;
+      const held = latest.relationOf(instanceId);
+      return (
+        !controller.signal.aborted &&
+        latest.stationId === relation.stationId &&
+        held?.generation === relation.generation &&
+        held.opener.occurrenceId === opener.occurrenceId &&
+        JSON.stringify(held.opener.source) === JSON.stringify(opener.source)
+      );
+    };
+    if (route !== window.location.pathname) {
+      void navigationStore.navigateWithPrecommit(
+        route,
+        {
+          current,
+          prepare: async () => true,
+          signal: controller.signal,
+        },
+        { maximize: null, ...(isMobile ? { dock: null } : {}) },
+      );
+    } else if (model?.readPhoneLayer()?.surfaceId === instanceId) {
+      model.closePhoneLayer(undefined, current);
+    }
+  };
 }
 
 /**
@@ -229,14 +266,9 @@ function useRouteUp(source: Extract<PaneOpener['source'], { kind: 'route' }>) {
  * else its Project layout through canonical `setLayout`, else its Project.
  */
 function usePluginOccurrenceUp(instanceId: string, opener: PaneOpener) {
+  const returnToRoute = useExactPaneReturn(instanceId, opener);
   const model = useRegionModelOptional();
-  const relations = usePaneRelations();
-  const isMobile = useIsMobile();
   const { setLayout, setProject } = useNavigationActions();
-  const operation = useRef<AbortController | null>(null);
-  useEffect(() => () => operation.current?.abort(), []);
-  const live = useRef(relations);
-  live.current = relations;
   const modelRef = useRef(model);
   modelRef.current = model;
   const leaveFor = useLeaveFor(instanceId);
@@ -246,11 +278,6 @@ function usePluginOccurrenceUp(instanceId: string, opener: PaneOpener) {
   >;
   return () => {
     if (source.projectPane) {
-      operation.current?.abort();
-      const controller = new AbortController();
-      operation.current = controller;
-      const relation = relations.relationOf(instanceId);
-      if (!relation || relation.stationId !== relations.stationId) return;
       const route = workspacePaneDirectRoute(
         source.projectSlug,
         {
@@ -261,31 +288,7 @@ function usePluginOccurrenceUp(instanceId: string, opener: PaneOpener) {
         },
         source.layoutSlug,
       );
-      if (!route) return;
-      const current = () => {
-        const latest = live.current;
-        const held = latest.relationOf(instanceId);
-        return (
-          !controller.signal.aborted &&
-          latest.stationId === relation.stationId &&
-          held?.generation === relation.generation &&
-          held.opener.occurrenceId === opener.occurrenceId &&
-          JSON.stringify(held.opener.source) === JSON.stringify(source)
-        );
-      };
-      if (route !== window.location.pathname) {
-        void navigationStore.navigateWithPrecommit(
-          route,
-          {
-            current,
-            prepare: async () => true,
-            signal: controller.signal,
-          },
-          { maximize: null, ...(isMobile ? { dock: null } : {}) },
-        );
-      } else if (model?.readPhoneLayer()?.surfaceId === instanceId) {
-        model.closePhoneLayer(undefined, current);
-      }
+      if (route) returnToRoute(route);
       return;
     }
     const occurrence = opener.occurrenceId;
@@ -357,11 +360,28 @@ function PluginOccurrenceUp({
   return <UpButton label={opener.label} onUp={up} />;
 }
 
-function RouteUp({ opener }: { opener: PaneOpener }) {
-  const up = useRouteUp(
-    opener.source as Extract<PaneOpener['source'], { kind: 'route' }>,
+function RouteUp({
+  instanceId,
+  opener,
+}: {
+  instanceId: string;
+  opener: PaneOpener;
+}) {
+  const returnToRoute = useExactPaneReturn(instanceId, opener);
+  const { navigate } = useNavigationActions();
+  const { source } = opener;
+  return (
+    <UpButton
+      label={opener.label}
+      onUp={() => {
+        if (source.kind === 'activity') navigate(INBOX_PATH);
+        else if (source.kind === 'route') {
+          if (source.search) navigate(source.pathname + source.search);
+          else returnToRoute(source.pathname);
+        }
+      }}
+    />
   );
-  return <UpButton label={opener.label} onUp={up} />;
 }
 
 function OpenerUp({
@@ -374,14 +394,7 @@ function OpenerUp({
   switch (opener.source.kind) {
     case 'activity':
       if (opener.source.selectedThreadId === null)
-        return (
-          <RouteUp
-            opener={{
-              ...opener,
-              source: { kind: 'route', pathname: INBOX_PATH, search: '' },
-            }}
-          />
-        );
+        return <RouteUp instanceId={instanceId} opener={opener} />;
       return (
         <ConversationUp
           instanceId={instanceId}
@@ -401,7 +414,7 @@ function OpenerUp({
     case 'files':
       return <FilesUp instanceId={instanceId} opener={opener} />;
     case 'route':
-      return <RouteUp opener={opener} />;
+      return <RouteUp instanceId={instanceId} opener={opener} />;
     case 'plugin-occurrence':
       return <PluginOccurrenceUp instanceId={instanceId} opener={opener} />;
   }

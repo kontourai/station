@@ -1,0 +1,9 @@
+{
+  "revision": "a5ebb1086efb6a968b75b7a5a0ba5823c4974503",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the orchestration decision and the event spill design against the session reference. The updated link points to the queued send refusal classifier. The server API, routing decision and content storage guarantees are unchanged.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the orchestration decision and the event spill design against the session reference. The updated link points to the queued send refusal classifier. The server API, routing decision and content storage guarantees are unchanged.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

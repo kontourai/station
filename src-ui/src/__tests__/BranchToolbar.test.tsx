@@ -3,12 +3,14 @@
  */
 
 import type { GitStatusResult } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // ── Mutable hook state, reset per test ──────────────────────────────────────
 
 const checkoutMutate = vi.fn();
+const resetCheckout = vi.fn();
 const commitMutate = vi.fn();
 const pushMutate = vi.fn();
 // What the toolbar handed each git hook (#2363, #2412: the Project and the
@@ -35,6 +37,8 @@ interface ReposResultLike {
 }
 
 const state = {
+  commitError: null as Error | null,
+  checkoutError: null as Error | null,
   // The path the most recent useGitStatus call was made against — lets tests
   // assert which repo the toolbar is currently targeting.
   statusPath: null as string | null,
@@ -90,11 +94,16 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   },
   useGitCheckoutMutation: (...args: unknown[]) => {
     hookArgs.checkout = args;
-    return { mutate: checkoutMutate, isPending: false, error: null };
+    return {
+      mutate: checkoutMutate,
+      reset: resetCheckout,
+      isPending: false,
+      error: state.checkoutError,
+    };
   },
   useGitCommitMutation: (...args: unknown[]) => {
     hookArgs.commit = args;
-    return { mutate: commitMutate, isPending: false, error: null };
+    return { mutate: commitMutate, isPending: false, error: state.commitError };
   },
   useGitPushMutation: (...args: unknown[]) => {
     hookArgs.push = args;
@@ -147,6 +156,8 @@ const MULTI_REPO: ReposResultLike = {
 };
 
 beforeEach(() => {
+  state.commitError = null;
+  state.checkoutError = null;
   state.statusPath = null;
   state.statusByRoot = { '/repo': makeStatus('main') };
   state.repos = { data: SINGLE_REPO, isLoading: false, error: null };
@@ -187,6 +198,21 @@ describe('BranchToolbar', () => {
     expect(checkoutMutate).toHaveBeenCalledWith({ branch: 'feature/x' });
   });
 
+  test('a failed checkout points to local changes and does not mask the next commit', () => {
+    state.checkoutError = new StationHttpError(400, 'private git diagnostic');
+    render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Check the current branch and local changes before switching branches again.',
+    );
+    fireEvent.change(screen.getByLabelText('Commit message'), {
+      target: { value: 'Keep my edits' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    expect(resetCheckout).toHaveBeenCalledOnce();
+    expect(commitMutate).toHaveBeenCalledOnce();
+    expect(checkoutMutate).not.toHaveBeenCalled();
+  });
+
   test('every git hook is bound to the Project and the active repository, not the workspace (#2363)', () => {
     state.repos = { data: MULTI_REPO, isLoading: false, error: null };
     render(
@@ -217,6 +243,30 @@ describe('BranchToolbar', () => {
       { message: 'wip: changes' },
       expect.anything(),
     );
+  });
+
+  test('one conflicted path counts once and a refused commit keeps the message for retry', () => {
+    state.statusByRoot['/repo'] = {
+      ...makeStatus('main'),
+      changes: ['UU draft.md'],
+      staged: 1,
+      unstaged: 1,
+    };
+    const view = render(
+      <BranchToolbar projectSlug="acme" workingDir="/repo" />,
+    );
+    const input = screen.getByPlaceholderText('Commit message (1)');
+    fireEvent.change(input, { target: { value: 'merge' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    state.commitError = new StationHttpError(409, 'diagnostic', {
+      code: 'unresolved-conflicts',
+    });
+    view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Resolve and stage the conflicting files in Git, then commit again.',
+    );
+    expect(screen.getByDisplayValue('merge')).toBe(input);
+    expect(commitMutate).toHaveBeenCalledOnce();
   });
 
   test('IME Enter does not commit, then plain Enter commits', () => {

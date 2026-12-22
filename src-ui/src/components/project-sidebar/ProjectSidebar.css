@@ -358,46 +358,6 @@
   white-space: nowrap;
 }
 
-/* A row's counts are the shared `Count` look: the neutral pill for live work,
-   the warning tone for what needs the person. The accent is not used here. */
-.sidebar__project-live-count {
-  flex: 0 0 auto;
-  min-width: 1.125rem;
-  padding: 0 var(--k-space-1);
-  border-radius: var(--st-radius-pill);
-  background: var(--st-neutral-soft);
-  color: var(--st-neutral-ink);
-  font-size: var(--st-label);
-  font-weight: var(--st-w-strong);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.125rem;
-  text-align: center;
-}
-
-.sidebar__project-live-count.sidebar__project-attention-count {
-  background: var(--st-warning-soft);
-  color: var(--st-warning-ink);
-}
-
-.sidebar__project-waiting {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-}
-
-.sidebar__project-waiting-dot {
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--st-warning);
-}
-
-.sidebar--collapsed .sidebar__project-waiting {
-  position: absolute;
-  bottom: 4px;
-  right: 4px;
-}
-
 .sidebar__project-live-label {
   position: absolute;
   width: 1px;
@@ -416,16 +376,6 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-
-.sidebar--collapsed .sidebar__project-live-count {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  min-width: 1rem;
-  padding: 0 0.25rem;
-  font-size: var(--k-text-xs);
-  line-height: 1rem;
 }
 
 .sidebar--collapsed .sidebar__project-name {
@@ -595,12 +545,6 @@
   left: 2px;
 }
 
-.sidebar__views-message {
-  margin: var(--k-space-2) var(--k-space-3);
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-}
-
 .sidebar__popover {
   position: fixed;
   z-index: var(--layer-navigation);
@@ -709,18 +653,6 @@
   flex: 0 0 var(--sidebar-icon-slot);
   align-items: center;
   justify-content: center;
-}
-
-/* The section toggles' caret is the shared disclosure caret
-   (DisclosureToggle.css): rotated closed, upright open. */
-.sidebar__nav-chevron {
-  margin-left: auto;
-}
-.sidebar__nav-chevron.disclosure-toggle__caret.is-open {
-  transform: rotate(0deg);
-}
-.sidebar--collapsed .sidebar__nav-chevron {
-  display: none;
 }
 
 .sidebar__recent-task {

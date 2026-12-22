@@ -1694,6 +1694,76 @@ mod tauri_glue {
             })
         }
 
+        // Exercise the install boundary separately from the cache check. A
+        // generic error (e.g. wrong installer format) is not a signature refusal.
+        fn assert_changed_package_refused(update: &Update, bytes: &mut [u8]) {
+            let last = bytes.last_mut().unwrap();
+            *last ^= 1;
+            let result = update.install(&*bytes);
+            *bytes.last_mut().unwrap() ^= 1;
+            assert!(matches!(
+                result,
+                Err(tauri_plugin_updater::Error::Minisign(_))
+            ));
+            update.verify(bytes).unwrap();
+        }
+
+        #[test]
+        fn install_rechecks_bytes_after_a_successful_cache_restore() {
+            let app = app_with_key("latest.json", SIGNING_KEY.trim());
+            let update = native_restore(
+                app.handle(),
+                &signed_manifest(VERSIONED_SIGNATURE),
+                SIGNED_PACKAGE,
+            )
+            .unwrap()
+            .unwrap();
+            assert_changed_package_refused(&update, &mut SIGNED_PACKAGE.to_vec());
+        }
+
+        // Run in a dedicated process. On Windows, Tauri exits the caller after
+        // ShellExecute. The parent must check both refusals and the installed tree.
+        #[cfg(windows)]
+        #[test]
+        #[ignore = "requires the disposable Windows clean-checkout runner"]
+        fn install_signed_diagnostic_nsis() {
+            use std::{env, fs, path::PathBuf};
+            assert!(matches!(
+                env::var("STATION_UPDATER_RUNNER").unwrap().as_str(),
+                "github-hosted" | "blacksmith"
+            ));
+            let root = PathBuf::from(env::var_os("STATION_UPDATER_PROOF").unwrap());
+            let mut bytes = fs::read(root.join("setup.exe")).unwrap();
+            let signature = fs::read_to_string(root.join("setup.exe.sig")).unwrap();
+            let key = fs::read_to_string(root.join("key.pub")).unwrap();
+            let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+            context.config_mut().plugins.0.insert("updater".into(), serde_json::json!({
+                "pubkey": key.trim(),
+                "endpoints": ["https://example.invalid/latest.json"],
+                "windows": {"installMode": "quiet", "installerArgs": [format!("/D={}", root.join("app").display())]}
+            }));
+            let app = tauri::test::mock_builder()
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .build(context)
+                .unwrap();
+            let mut manifest = signed_manifest(&signature);
+            manifest["version"] = env::var("STATION_UPDATER_VERSION").unwrap().into();
+            let update = native_restore(app.handle(), &manifest, &bytes)
+                .unwrap()
+                .expect("signed diagnostic build must be newer than the test app")
+                .restart_after_install(false);
+            let mut wrong_key = update.clone();
+            wrong_key.signature = VERSIONED_SIGNATURE.trim().to_owned();
+            assert!(matches!(
+                wrong_key.install(&bytes),
+                Err(tauri_plugin_updater::Error::Minisign(_))
+            ));
+            assert_changed_package_refused(&update, &mut bytes);
+            fs::write(root.join("refusals.txt"), "wrong-key,changed-bytes").unwrap();
+            update.install(bytes).unwrap();
+            panic!("Windows installer did not take over");
+        }
+
         /// The whole restart path with the real plugin: a package cached by
         /// one run, restored by the next through `native_restore`.
         fn restored_after_restart(

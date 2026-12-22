@@ -1,0 +1,19 @@
+{
+  "revision": "bdb8dd3f231dd7b5616e38867cb0f7e717eade71",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the composer, Station-scoped Session reader, Inbox discard and automatic save paths. An edit now sorts after the newest timestamp in each bounded group even when the clock stalls or goes backwards. Saving still patches the latest stored entry without changing the identity key, quote objects, submission or the device boundary. The server’s Draft shelf and client settings have separate owners.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the composer, Station-scoped Session reader, Inbox discard and automatic save paths. An edit now sorts after the newest timestamp in each bounded group even when the clock stalls or goes backwards. Saving still patches the latest stored entry without changing the identity key, quote objects, submission or the device boundary. The server’s Draft shelf and client settings have separate owners.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the composer, Station-scoped Session reader, Inbox discard and automatic save paths. An edit now sorts after the newest timestamp in each bounded group even when the clock stalls or goes backwards. Saving still patches the latest stored entry without changing the identity key, quote objects, submission or the device boundary. The server’s Draft shelf and client settings have separate owners.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the composer, Station-scoped Session reader, Inbox discard and automatic save paths. An edit now sorts after the newest timestamp in each bounded group even when the clock stalls or goes backwards. Saving still patches the latest stored entry without changing the identity key, quote objects, submission or the device boundary. The server’s Draft shelf and client settings have separate owners.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the composer, Station-scoped Session reader, Inbox discard and automatic save paths. An edit now sorts after the newest timestamp in each bounded group even when the clock stalls or goes backwards. Saving still patches the latest stored entry without changing the identity key, quote objects, submission or the device boundary. The server’s Draft shelf and client settings have separate owners.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Saved drafts already prepend complete prompts. Verified the menu, text-only picker and image completion use the same stored order. Removing the extra clock sort preserves the actual last twenty saves across a backwards clock change. The guide’s limit and image policy still apply.","inputs":["src-ui/src/contexts/portable-drafts-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked retention from the real store through cold reads of the same temporary storage. The table covers a moving, stalled and backwards clock, an edit to the oldest message and two new entries at capacity in both chat and Station-scoped Session drafts. It also checks named prompts and eviction order. This covers ordered edits only, without proving atomic writes from simultaneous browser tabs.","inputs":["src-ui/src/__tests__/chat-drafts-store.test.ts"]}
+  ]
+}

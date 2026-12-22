@@ -40,8 +40,6 @@ export function SpatialBoardWorkspacePane({
   const resolved = useResolvedSpatialBoardQuery();
   const undo = useUndoSpatialBoardMutation();
   const rootRef = useRef<HTMLElement | null>(null);
-  const addKindRef = useRef<HTMLSelectElement | null>(null);
-  const [addOpen, setAddOpen] = useState(true);
   const [canvasVisible, setCanvasVisible] = useState(false);
   const pins = useMemo(
     () => [...(board.data?.pins ?? [])].sort((a, b) => a.order - b.order),
@@ -66,10 +64,6 @@ export function SpatialBoardWorkspacePane({
   const refresh = () => {
     void board.refetch();
     void resolved.refetch();
-  };
-  const focusAddPin = () => {
-    setAddOpen(true);
-    addKindRef.current?.focus();
   };
   if (!projectId)
     return (
@@ -154,19 +148,9 @@ export function SpatialBoardWorkspacePane({
         </div>
       ) : null}
       <BoardMutationError error={undo.error} />
-      <AddPinForm
-        board={board.data}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        initialFieldRef={addKindRef}
-      />
+      <AddPinForm board={board.data} />
       {pins.length === 0 ? (
-        <div className="spatial-board__first-pin">
-          <Empty label="Pin work to arrange it here." />
-          <Button variant="primary" onClick={focusAddPin}>
-            Add a pin
-          </Button>
-        </div>
+        <Empty variant="compact" label="Pin work to arrange it here." />
       ) : (
         <div className="spatial-board__body">
           <div className="spatial-board__canvas-toggle">

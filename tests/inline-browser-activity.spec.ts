@@ -1,4 +1,5 @@
 import { createServer, type Server } from 'node:http';
+import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
 import {
   agentId,
   engineConnectionId,
@@ -7,6 +8,8 @@ import {
   encodeLiveSurfaceRecord,
   LIVE_SURFACE_FRAMES_CONTENT_TYPE,
 } from '@kontourai/station-contracts/live-surface';
+import type { OrchestrationConversationStreamBinding } from '@kontourai/station-contracts/orchestration';
+import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
@@ -16,7 +19,7 @@ import {
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
-  openChatRegion,
+  mockConversationEvents,
   seedActiveChats,
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
@@ -145,6 +148,41 @@ const base = {
   createdAt: new Date().toISOString(),
 } as const;
 
+// This fixture has one settled turn followed by one live turn. The history
+// window, session row and stream must agree even if the initial read races
+// the first tool. Station uses the binding's open turn to place the viewer.
+function activity(events: Record<string, unknown>[]) {
+  const last = events.at(-1);
+  const open = last?.turnId === base.turnId && last.method !== 'turn.completed';
+  return {
+    conversationId: 'conv-1',
+    currentThreadId: base.threadId,
+    asOfSequence: events.length,
+    openTurn: open
+      ? {
+          turnId: base.turnId,
+          threadId: base.threadId,
+          startedAt: base.createdAt,
+        }
+      : undefined,
+  };
+}
+
+function emitEvent(page: Page, payload: { event: Record<string, unknown> }) {
+  const events = mockConversationEvents(page, 'conv-1', [base.threadId]);
+  const conversation = {
+    conversationId: 'conv-1',
+    currentSessionId: base.threadId,
+    activity: activity([...events, payload.event]),
+  } satisfies OrchestrationConversationStreamBinding;
+  return emitMockOrchestrationEvent(
+    page,
+    'orchestration:event',
+    { ...payload, conversation },
+    { sequence: conversation.activity.asOfSequence },
+  );
+}
+
 async function setup(
   page: Page,
   enabled: boolean,
@@ -155,6 +193,7 @@ async function setup(
     principalKey: string;
     threadId: string;
   }> = {},
+  theme?: 'light' | 'dark',
 ) {
   await seedActiveChats(page, [
     {
@@ -211,20 +250,24 @@ async function setup(
   await page.route('**/api/orchestration/sessions/read-model', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
+    const events = mockConversationEvents(page, 'conv-1', [base.threadId]);
+    const conversationActivity = activity(events);
+    const status = conversationActivity.openTurn ? 'running' : 'idle';
     return route.fulfill(
       json([
         {
           threadId: 'session-1',
           provider: 'codex',
           projectSlug: 'dev',
-          status: 'running',
-          lifecycleState: 'running',
-          hasActiveTurn: true,
+          status,
+          lifecycleState: status,
+          hasActiveTurn: Boolean(conversationActivity.openTurn),
+          conversationActivity,
           controlMode: 'station-owned',
           answerability: { answerable: true },
           isLoaded: true,
           isPersisted: true,
-          eventCount: 2,
+          eventCount: events.length,
           createdAt: base.createdAt,
           updatedAt: base.createdAt,
         },
@@ -287,15 +330,32 @@ async function setup(
       ]),
     );
   });
+  if (theme) {
+    await page.route('**/api/me/preferences', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill(
+        json({
+          schemaVersion: 1,
+          values: { theme },
+          revision: 'inline-browser-fixture',
+        } satisfies AccountPreferencesView),
+      );
+    });
+  }
   if (enabled) await installFrameFixture(page, test.info());
-  await page.goto('/projects/dev/layouts/code?chat=conv-1');
-  await openChatRegion(page);
+  await page.goto('/projects/dev?chat=conv-1&dock=open');
   await waitForMockOrchestrationSse(page);
   await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitMockOrchestrationEvent(
+    page,
+    ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
+    {},
+  );
+  await emitEvent(page, {
     event: { ...base, method: 'turn.started', prompt: 'Inspect the page' },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -308,7 +368,7 @@ async function setup(
 }
 
 async function continueBrowserWork(page: Page) {
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.completed',
@@ -319,7 +379,7 @@ async function continueBrowserWork(page: Page) {
       status: 'success',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'content.text-delta',
@@ -327,7 +387,7 @@ async function continueBrowserWork(page: Page) {
         'The dashboard is open. Checking the release files before reading the page.',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -337,7 +397,7 @@ async function continueBrowserWork(page: Page) {
       arguments: { command: 'ls', cwd: '/tmp/release-fixture' },
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.completed',
@@ -348,7 +408,7 @@ async function continueBrowserWork(page: Page) {
       status: 'success',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -358,7 +418,7 @@ async function continueBrowserWork(page: Page) {
       arguments: { browserSessionId: 'browser-1' },
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.completed',
@@ -369,14 +429,14 @@ async function continueBrowserWork(page: Page) {
       status: 'success',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'content.text-delta',
       delta: 'The services are healthy. Opening the current deployment.',
     },
   });
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -408,10 +468,12 @@ test('preview off keeps the ordinary transcript', async ({
   page,
 }, testInfo) => {
   await setup(page, false);
-  await expect(page.locator('.streaming-message .tool-call')).toBeVisible();
-  await expect(page.getByText('Browser activity', { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(
+    page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByRole('button', { name: /Going to https:\/\/example\.com\// }),
+  ).toBeVisible();
+  await expect(page.locator('.inline-browser-activity')).toHaveCount(0);
   const capture = testInfo.outputPath('inline-browser-preview-off.png');
   await page.screenshot({
     path: testInfo.outputPath('inline-browser-preview-off.png'),
@@ -454,8 +516,7 @@ for (const width of [390, 1440]) {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.emulateMedia({ colorScheme });
-      await setup(page, true);
+      await setup(page, true, {}, colorScheme);
       await expect(page.locator('html')).toHaveAttribute(
         'data-theme',
         colorScheme,
@@ -472,6 +533,9 @@ for (const width of [390, 1440]) {
         '',
       );
       await continueBrowserWork(page);
+      await expect(
+        activity.locator('.inline-browser-activity__chip'),
+      ).toHaveCount(3);
       await expect(activity).toHaveCount(1);
       await expect(activity.locator('.live-surface')).toHaveAttribute(
         'data-immersive',
@@ -485,6 +549,13 @@ for (const width of [390, 1440]) {
             originalCanvas,
           ),
       ).toBe(true);
+      await expectPaintedPage(page);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `inline-full-screen-${width}-${colorScheme}.png`,
+        ),
+        animations: 'disabled',
+      });
       await page.keyboard.press('Escape');
       await expect(activity.locator('.live-surface')).not.toHaveAttribute(
         'data-immersive',
@@ -567,7 +638,7 @@ for (const width of [390, 1440]) {
         await activity
           .getByRole('button', { name: 'More controls', exact: true })
           .click();
-      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      await emitEvent(page, {
         event: {
           ...base,
           method: 'tool.completed',
@@ -578,7 +649,7 @@ for (const width of [390, 1440]) {
           status: 'success',
         },
       });
-      await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      await emitEvent(page, {
         event: { ...base, method: 'turn.completed', outputText: 'Done.' },
       });
       await expect(activity).toHaveCount(1);
@@ -647,7 +718,7 @@ test('a mixed tool run and pending permission stay available', async ({
     'data-active',
     'true',
   );
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'tool.started',
@@ -658,7 +729,7 @@ test('a mixed tool run and pending permission stay available', async ({
     },
   });
   await expect(page.getByRole('button', { name: 'Running ls' })).toBeVisible();
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
+  await emitEvent(page, {
     event: {
       ...base,
       method: 'request.opened',
@@ -678,8 +749,12 @@ test('a mixed tool run and pending permission stay available', async ({
   });
   await expect(approval).toBeVisible();
   await approval.click();
+  const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   await expect(
-    page.getByText('Approval request', { exact: true }),
+    transcript.getByRole('button', { name: /Run ls Needs approval/ }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await expect(transcript.getByRole('button', { name: 'Deny' })).toBeVisible();
+  await expect(
+    transcript.getByRole('button', { name: 'Allow once' }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Allow once' })).toBeVisible();
 });

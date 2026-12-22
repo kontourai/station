@@ -1,0 +1,7 @@
+{
+  "revision": "f0616f9e2ea91d76396c610065b302b36ed850e0",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the stacked phone breadcrumb against the responsive UI guide. The Project link and current pane name share the existing toolbar height, with fixed toolbar actions. The same stylesheet, breakpoints and dialog behavior apply.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

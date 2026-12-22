@@ -2,7 +2,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript-api';
-import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import {
+  execFileSyncBounded,
+  spawnSyncBounded,
+} from './lib/bounded-capture.mjs';
+import { mergeBaseWith } from './lib/git-ref.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { toPosixPath } from './lib/posix-path.mjs';
 
@@ -236,7 +240,11 @@ const lifecyclePath = 'config/feature-previews';
 const lifecycleAdoptedAt = '2026-12-11';
 const maxWindowDays = 60;
 const maxExtensions = 2;
-const offeredWarningThreshold = 50;
+// At most this many previews may be offered. Above the cap the count may
+// only shrink: a change that adds a preview retires another in the same
+// change, so the backlog falls to the cap and stays there.
+const previewCap = 15;
+const budgetBaseRef = 'origin/main';
 const upcomingWarningDays = 14;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 const ownerPattern = /^@[A-Za-z0-9-]+(?:\/[A-Za-z0-9._-]+)?$/;
@@ -275,6 +283,58 @@ function lifecycleRecords(root) {
     records.set(id, { path, record });
   }
   return records;
+}
+
+/**
+ * Lifecycle records at `base`. One record per bound preview is enforced at
+ * HEAD, so the record count is the offered-preview count at both ends.
+ */
+function baseRecordCount(root, base) {
+  const listing = execFileSyncBounded(
+    'git',
+    ['ls-tree', '--name-only', '-z', base, '--', `${lifecyclePath}/`],
+    { cwd: root, encoding: 'utf8', windowsHide: true },
+  );
+  return listing.split('\0').filter((path) => path.endsWith('.json')).length;
+}
+
+/**
+ * The preview budget. Within the cap anything goes; above it the count may
+ * not grow past its count at the merge base with origin/main, never the
+ * tip: against the tip, a retirement main landed after this branch was cut
+ * would read as an addition here.
+ */
+function budgetCheck(root, count, baseOption) {
+  if (count <= previewCap) return { problems: [] };
+  const base =
+    baseOption ??
+    mergeBaseWith(budgetBaseRef, (args) =>
+      execFileSyncBounded('git', args, {
+        cwd: root,
+        encoding: 'utf8',
+        windowsHide: true,
+      }).trim(),
+    );
+  if (!base)
+    return {
+      problems: [
+        `${count} previews are offered, over the cap of ${previewCap}, and the merge base with ${budgetBaseRef} cannot be found to compare against. Fetch it with full history or pass --base=<ref>.`,
+      ],
+    };
+  let baseCount;
+  try {
+    baseCount = baseRecordCount(root, base);
+  } catch (error) {
+    return {
+      problems: [`Cannot read ${lifecyclePath} at ${base}: ${error.message}`],
+    };
+  }
+  if (count <= baseCount) return { problems: [], base, baseCount };
+  return {
+    problems: [
+      `${count} previews are offered, ${count - baseCount} more than at ${base} (${baseCount}), over the cap of ${previewCap}. Until at most ${previewCap} are offered, a change that adds a preview must retire one in the same change: promote or remove another preview, or ship this capability without a preview (docs/guides/feature-previews.md#preview-budget).`,
+    ],
+  };
 }
 
 function lifecycleProblems(id, path, record, today) {
@@ -459,11 +519,11 @@ function inventory(root, id) {
 
 function parseArgs(argv) {
   const usage =
-    'Usage: feature-preview-docs-check.mjs [--today=YYYY-MM-DD] [--inventory=<preview-id>] [repository-root]';
+    'Usage: feature-preview-docs-check.mjs [--today=YYYY-MM-DD] [--base=<ref>] [--inventory=<preview-id>] [repository-root]';
   const options = {};
   const positional = [];
   for (const arg of argv) {
-    const match = arg.match(/^--(today|inventory)=(.+)$/);
+    const match = arg.match(/^--(today|inventory|base)=(.+)$/);
     if (match) options[match[1]] = match[2];
     else if (arg.startsWith('--')) throw new Error(usage);
     else positional.push(arg);
@@ -489,6 +549,8 @@ if (invokedDirectly(import.meta.url)) {
       const names = boundPreviews(root);
       const bound = new Set(names.keys());
       const documented = documentedPreviews(root);
+      const offered = lifecycleRecords(root).size;
+      const budget = budgetCheck(root, offered, args.base);
       const problems = [
         ...[...bound]
           .filter((id) => !documented.has(id))
@@ -514,6 +576,7 @@ if (invokedDirectly(import.meta.url)) {
               `Stale preview row '${id}' in ${settingsPath}: no registry bind in src-server`,
           ),
         ...lifecycleCheck(root, bound, today),
+        ...budget.problems,
       ];
       if (problems.length) throw new Error(problems.join('\n'));
       console.log(
@@ -529,10 +592,11 @@ if (invokedDirectly(import.meta.url)) {
         console.warn(
           `Warning: ${upcoming.length} preview(s) reach reviewBy within ${upcomingWarningDays} days: ${upcoming.join(', ')}`,
         );
-      if (bound.size > offeredWarningThreshold)
-        console.warn(
-          `Warning: ${bound.size} previews are offered (guide target: at most ${offeredWarningThreshold}). Promote or remove previews before adding more.`,
-        );
+      console.log(
+        offered <= previewCap
+          ? `Preview budget: ${offered} of ${previewCap} offered.`
+          : `Preview budget: ${offered} offered, over the cap of ${previewCap}; ${budget.baseCount} at ${budget.base}. Adding a preview requires retiring one.`,
+      );
     }
   } catch (error) {
     console.error(`Feature preview docs check FAILED: ${error.message}`);

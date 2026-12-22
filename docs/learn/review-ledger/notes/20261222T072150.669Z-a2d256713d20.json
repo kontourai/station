@@ -1,0 +1,7 @@
+{
+  "revision": "d6dec878ecef8a7005f47ca770100402c4c701dc",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Only the copy span beside the switch gained a class so its stacked layout no longer reaches Toggle's state field. The guide's Settings › Advanced › Computer access path, the 'Let agents ask to use a window' switch label and turning it off ending every approved window are unchanged.","inputs":["src-ui/src/views/settings/ComputerAccessSection.tsx"]}
+  ]
+}

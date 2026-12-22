@@ -1,0 +1,15 @@
+{
+  "revision": "01d6ccdf0d2bddf3f3bfc180e4aadd420f06027e",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified the shared Project Account disclosure against AccountEntryView, the joined account screenshot, and the sign-out action in member-passkeys-live. Existing passkey freshness and session checks are unchanged. The test uses a virtual authenticator and adds no platform-authenticator claim.","inputs":["docs/guides/deployment-authentication.md","tests/member-passkeys-live.spec.ts"]},
+
+    {"path":"README.md","note":"The Account disclosure clarification does not change the linked sharing setup heading, Project role on invitation acceptance or optional sharing.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The authentication adapter row still links to the same descriptor, session and revocation contract. The Account disclosure applies only to the signed-in browser.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The sharing setup and limits link remains accurate. The new instruction applies after joining a shared Project and changes no first-run steps.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The Account disclosure changes only member navigation guidance. The integration reading routes and historical package assessments are unaffected.","inputs":["docs/strategy/kontour-integration-surface.md"]}
+  ]
+}

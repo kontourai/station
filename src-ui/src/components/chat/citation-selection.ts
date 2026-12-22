@@ -22,6 +22,8 @@ const SKIPPED =
 const BLOCK =
   /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DETAILS|DIV|DL|DT|FIELDSET|FIGCAPTION|FIGURE|FOOTER|FORM|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|SUMMARY|TABLE|TBODY|THEAD|TFOOT|TR|UL)$/u;
 
+const CELL = /^(TD|TH)$/u;
+
 interface TextChunk {
   node: Text;
   start: number;
@@ -60,6 +62,9 @@ function readCitableText(root: Element): CitableText {
     }
     const block = BLOCK.test(element.tagName);
     if (block) breakLine();
+    // Cells of a row sit side by side; keep their words apart.
+    else if (CELL.test(element.tagName) && text && !/\s$/u.test(text))
+      text += ' ';
     for (const child of element.childNodes) visit(child);
     if (block) breakLine();
   };

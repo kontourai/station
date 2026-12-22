@@ -32,6 +32,7 @@ import {
   REQUIRED_FAST_CHECKS_CONDITION,
   REQUIRED_FAST_CHECKS_STATICS_CONDITION,
 } from '../ci-workflow-governance.mjs';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 
 const primaryTriggers =
   'on:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n  merge_group:\n    branches: [main]\n    types: [checks_requested]\n  workflow_dispatch:\n';
@@ -379,9 +380,11 @@ describe('primary CI workflow governance', () => {
   });
 
   test('runs bounded PR feedback while reserving the heavy completion gate for main', () => {
-    const workflow = readFileSync(
-      new URL('../../.github/workflows/ci.yml', import.meta.url),
-      'utf8',
+    const workflow = resolveReviewedRunners(
+      readFileSync(
+        new URL('../../.github/workflows/ci.yml', import.meta.url),
+        'utf8',
+      ),
     );
     const classify = parsedJob(workflow, 'classify');
     // #2709: the statics job carries the former fast-checks steps; the

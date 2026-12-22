@@ -302,6 +302,47 @@ async function completeClaudeTurn(
 }
 
 describe('ClaudeAdapter', () => {
+  test('associates a Claude prediction with its completed turn and drops a late one after another send', async () => {
+    const controlled = createControlledMockQuery();
+    mockQuery.mockReturnValue(controlled);
+    const onPromptSuggestion = vi.fn();
+    const adapter = new ClaudeAdapter({
+      promptSuggestionsEnabled: () => true,
+      onPromptSuggestion,
+    });
+    const threadId = 'suggest';
+    await adapter.startSession({ provider: 'claude', threadId });
+    try {
+      expect(mockQuery.mock.calls[0][0].options.promptSuggestions).toBe(true);
+      const first = await adapter.sendTurn({
+        threadId,
+        input: 'Inspect the build',
+      });
+      await completeClaudeTurn(controlled, 'native');
+      const suggestion = {
+        type: 'prompt_suggestion',
+        session_id: 'native',
+        suggestion: 'Fix the build.',
+      };
+      controlled.push(suggestion);
+      await vi.waitFor(() =>
+        expect(onPromptSuggestion).toHaveBeenCalledWith(
+          threadId,
+          first.turnId,
+          'Fix the build.',
+        ),
+      );
+      await adapter.sendTurn({ threadId, input: 'Try it' });
+      await completeClaudeTurn(controlled, 'native');
+      await adapter.sendTurn({ threadId, input: 'Now test it' });
+      controlled.push(suggestion);
+      await completeClaudeTurn(controlled, 'native');
+      expect(onPromptSuggestion).toHaveBeenCalledTimes(1);
+    } finally {
+      await adapter.stopSession(threadId);
+    }
+  });
+
   test.each(['2.1.308', '2.1.318', '2.1.322'])(
     'qualified runtime %s denies every tool at launch and rejects ordinary or stale sends',
     async (version) => {

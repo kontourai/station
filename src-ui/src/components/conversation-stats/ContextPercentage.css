@@ -1,22 +1,23 @@
-.context-meter {
+.button.context-meter {
   position: relative;
   display: inline-grid;
   place-items: center;
   flex: 0 0 auto;
-  inline-size: 44px;
-  block-size: 44px;
+  /* Keep the rounded 100% inside the stroke as text scales. */
+  --meter-size: max(var(--st-touch), 3.75 * var(--k-text-sm));
+  inline-size: var(--meter-size);
+  block-size: var(--meter-size);
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
   font-variant-numeric: tabular-nums;
 }
 .context-meter__ring {
   position: absolute;
-  inline-size: 40px;
-  block-size: 40px;
+  inline-size: 100%;
+  block-size: 100%;
   transform: rotate(-90deg);
 }
 .context-meter__track,
@@ -44,27 +45,29 @@
   gap: var(--k-space-1);
 }
 
-.chat-details-usage__totals {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-}
-
 .chat-details-usage__context meter {
   inline-size: 100%;
 }
 
 .chat-details-usage__totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
   margin: 0;
 }
 
-.chat-details-usage__totals div {
-  flex: 1;
+.chat-details-usage__totals > div {
+  flex: 1 1 7em;
+}
+
+.chat-details-usage__totals dt {
+  color: var(--k-text-muted);
 }
 
 .chat-details-usage__totals dd {
   margin: 0;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .context-cache-rows {

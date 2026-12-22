@@ -1,10 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { MIN_TOUCH_TARGET_PX } from './touch-target';
 
-export async function checkPhoneTextSize(
-  page: Page,
-  { notificationInbox = false } = {},
-) {
+export async function checkPhoneTextSize(page: Page) {
   await page.setViewportSize({ width: 320, height: 844 });
   await page
     .getByRole('searchbox', { name: 'Filter settings' })
@@ -20,9 +17,7 @@ export async function checkPhoneTextSize(
   await expect(large).toBeFocused();
   await page.reload();
   await expect(large).toBeChecked();
-  const motionChoices = notificationInbox
-    ? ['System', 'Reduced', 'Expressive']
-    : ['System', 'Reduced'];
+  const motionChoices = ['System', 'Reduced', 'Expressive'];
   for (const [name, count] of [
     ['Answer width', 3],
     ['Mode', 3],

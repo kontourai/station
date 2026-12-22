@@ -35,7 +35,7 @@ function restoreFailureMessage(cause: unknown): string {
       refusal.reason === 'workspace_changed'
         ? 'The workspace changed after the preview. Review a new preview.'
         : refusal.reason === 'workspace_has_active_turn'
-          ? 'Wait for the active workspace turn to finish, then review a new preview.'
+          ? 'Wait for work in this folder to finish, then review a new preview.'
           : refusal.reason === 'checkpoint_missing' ||
               refusal.reason === 'checkpoint_pruned'
             ? 'That checkpoint is no longer available. Choose another checkpoint.'
@@ -73,6 +73,7 @@ export function CheckpointRestoreButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const generation = useRef(0);
+  const trigger = useRef<HTMLButtonElement>(null);
   const owner = `${sessionId}\0${turnId}\0${authority?.authorityKey ?? ''}`;
   const ownerRef = useRef(owner);
   if (ownerRef.current !== owner) {
@@ -116,9 +117,48 @@ export function CheckpointRestoreButton({
         setBusy(false);
     }
   };
+  const restore = async () => {
+    if (!preview || !allowed || !authority?.isCurrent() || busy || error)
+      return;
+    const operation = ++generation.current;
+    const current = () =>
+      operation === generation.current && authority.isCurrent();
+    setBusy(true);
+    try {
+      await confirmCheckpointRestore(
+        apiBase,
+        sessionId,
+        turnId,
+        preview,
+        authority,
+      );
+    } catch (cause) {
+      if (current()) setError(restoreFailureMessage(cause));
+      return;
+    } finally {
+      // Re-enable the launcher before closing the dialog so it can take focus.
+      if (current()) setBusy(false);
+    }
+    if (!current()) return;
+    setPreview(undefined);
+    for (const queryKey of [
+      ['coding-files', preview.repoRoot],
+      ['coding-diff', preview.repoRoot],
+      ['git-status', preview.repoRoot],
+      ['git-log', preview.repoRoot],
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+    showToast(undoTurn ? 'Turn changes undone.' : 'Workspace restored.');
+  };
+  const closePreview = () => {
+    if (busy) return;
+    setPreview(undefined);
+    setError(undefined);
+  };
   return (
     <>
       <button
+        ref={trigger}
         type="button"
         className="button button--secondary"
         disabled={busy || !authority || !allowed}
@@ -135,92 +175,51 @@ export function CheckpointRestoreButton({
         <Dialog
           title={undoTurn ? 'Undo turn changes?' : 'Restore workspace?'}
           closeLabel="Cancel workspace restore"
-          onClose={() => {
-            if (!busy) setPreview(undefined);
-          }}
+          onClose={closePreview}
           dismissible={!busy}
           role="alertdialog"
+          returnFocusTarget={trigger.current}
           footer={
             <>
               <button
                 type="button"
                 className="button button--secondary"
                 disabled={busy}
-                onClick={() => setPreview(undefined)}
+                onClick={closePreview}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className="button button--danger"
-                disabled={busy}
-                onClick={() => {
-                  const operation = ++generation.current;
-                  const capturedPreview = preview;
-                  const capturedAuthority = authority!;
-                  setBusy(true);
-                  void confirmCheckpointRestore(
-                    apiBase,
-                    sessionId,
-                    turnId,
-                    capturedPreview,
-                    capturedAuthority,
-                  )
-                    .then(() => {
-                      if (
-                        operation !== generation.current ||
-                        !capturedAuthority.isCurrent()
-                      )
-                        return;
-                      for (const queryKey of [
-                        ['coding-files', capturedPreview.repoRoot],
-                        ['coding-diff', capturedPreview.repoRoot],
-                        ['git-status', capturedPreview.repoRoot],
-                        ['git-log', capturedPreview.repoRoot],
-                      ])
-                        void queryClient.invalidateQueries({ queryKey });
-                      setPreview(undefined);
-                      showToast(
-                        undoTurn
-                          ? 'Turn changes undone.'
-                          : 'Workspace restored.',
-                      );
-                    })
-                    .catch((cause: unknown) => {
-                      if (
-                        operation === generation.current &&
-                        capturedAuthority.isCurrent()
-                      )
-                        setError(restoreFailureMessage(cause));
-                    })
-                    .finally(() => {
-                      if (
-                        operation === generation.current &&
-                        capturedAuthority.isCurrent()
-                      )
-                        setBusy(false);
-                    });
-                }}
+                disabled={busy || Boolean(error)}
+                onClick={() => void restore()}
               >
                 {undoTurn ? 'Undo turn changes' : 'Restore workspace'}
               </button>
             </>
           }
         >
-          <p>
-            This changes files only. Conversation history and external tool
-            effects are not undone.
-          </p>
-          {busy && <p role="status">Restoring workspace…</p>}
-          {error && <p role="alert">{error}</p>}
-          <ul>
-            {preview.paths.map((path) => (
-              <li key={`${path.status}:${path.path}`}>
-                {path.status} {path.path}
-              </li>
-            ))}
-          </ul>
-          {preview.pathsTruncated && <p>Additional paths are not shown.</p>}
+          <div className="content-stack">
+            <p>
+              This changes files only. Conversation history and external tool
+              effects are not undone.
+            </p>
+            {busy && <p role="status">Restoring workspace…</p>}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <ul>
+              {preview.paths.map((path) => (
+                <li key={`${path.status}:${path.path}`}>
+                  {path.status} {path.path}
+                </li>
+              ))}
+            </ul>
+            {preview.pathsTruncated && <p>Additional paths are not shown.</p>}
+          </div>
         </Dialog>
       )}
     </>

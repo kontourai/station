@@ -44,7 +44,7 @@ Station requires a Git URL for installation.
    ../../station plugin install .
    ```
 
-2. Open a Project, choose **Add pane**, and open **Reports**.
+2. Open a Project, choose **Files** → **Add a pane**, then select **Reports**.
 3. Choose **Open Weekly report**. It opens beside Reports with the opener's
    way back above it.
 

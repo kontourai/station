@@ -4,7 +4,9 @@
   "sources": [
     "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
 
-    "src-ui/src/index.css"
+    "src-ui/src/index.css",
+
+    "src-ui/src/components/usage-stats/UsageRollupPanel.css"
   ],
 
   "reviewNotes": []

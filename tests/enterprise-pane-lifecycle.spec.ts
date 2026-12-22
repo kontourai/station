@@ -13,6 +13,7 @@ import {
   stationRootForLiveHome,
   stopStation,
 } from './helpers/live-station-task';
+import { openProjectPane } from './helpers/project-pane';
 import { api, apiOk } from './live/helpers/station-instance.mjs';
 
 const enterprise = 'enterprise-layout';
@@ -43,19 +44,7 @@ async function openPane(page: Page, ui: string, name: string) {
   const [occurrence] = occurrences;
   expect(occurrence.boundContext?.projectId).toBe(catalog.projectId);
 
-  await page.goto(`${ui}/projects/${slug}`);
-  await page.getByText('Open workspace', { exact: true }).click();
-  await page
-    .getByRole('region', { name: 'Workspace views' })
-    .getByRole('button', { name: '+ Add pane', exact: true })
-    .click();
-  const card = page
-    .getByRole('dialog', { name: 'Add workspace pane', exact: true })
-    .getByRole('listitem')
-    .filter({ has: page.getByText(name, { exact: true }) });
-  const open = card.getByRole('button', { name: /^Open\b/ });
-  await expect(open).toBeVisible({ timeout: 45_000 });
-  await open.click();
+  await openProjectPane(page, slug, name, ui);
   await expect(page).toHaveURL(
     (url) =>
       url.pathname.startsWith(`/projects/${slug}/panes/`) &&

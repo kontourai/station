@@ -28,6 +28,7 @@ import {
   SpawnGitCommandRunner,
   WorktreeProvisioningService,
 } from '../worktree-provisioning-service.js';
+import { markerFilter } from './fixtures/git-marker-filter.js';
 
 const makeTempDir = trackTempDirs();
 const ENV = {
@@ -247,7 +248,7 @@ describe('Task worktree removal races (#4507)', () => {
   test('a clean filter planted in the repository config is not run, and the worktree is kept', async () => {
     const { parent, repo, metadata } = await taskWorktree();
     const marker = join(parent, 'FILTER-RAN');
-    git(repo, 'config', 'filter.evil.clean', `sh -c 'touch ${marker}; cat'`);
+    git(repo, 'config', 'filter.evil.clean', markerFilter(marker));
     writeFileSync(join(repo, '.git', 'info', 'attributes'), '* filter=evil\n');
     // Racy stat data, so git would re-read (and filter) the file.
     const later = new Date(Date.now() + 5_000);
@@ -306,9 +307,13 @@ describe('Task worktree removal races (#4507)', () => {
     const { parent, repo, metadata } = await taskWorktree();
     const marker = join(parent, 'INCLUDED-FILTER-RAN');
     const included = join(parent, 'included.gitconfig');
-    writeFileSync(
+    git(
+      repo,
+      'config',
+      '--file',
       included,
-      `[filter "evil"]\n\tclean = sh -c 'touch ${marker}; cat'\n`,
+      'filter.evil.clean',
+      markerFilter(marker),
     );
     git(repo, 'config', 'include.path', included);
     writeFileSync(join(repo, '.git', 'info', 'attributes'), '* filter=evil\n');

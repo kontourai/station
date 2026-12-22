@@ -1,0 +1,13 @@
+{
+  "revision": "b95ad20b16fa3fb6bf5ac17c17b53925878ed927",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Only change: the --visual-viewport-top name constant is no longer exported (no other caller). The variable, its value and publisher are unchanged; responsive-ui documents the CSS variable, and theming and the pattern pages state nothing about the constant.","inputs":["src-ui/src/hooks/useMobileVisualViewport.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Only change: the --visual-viewport-top name constant is no longer exported (no other caller). The variable, its value and publisher are unchanged; responsive-ui documents the CSS variable, and theming and the pattern pages state nothing about the constant.","inputs":["src-ui/src/hooks/useMobileVisualViewport.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only change: the --visual-viewport-top name constant is no longer exported (no other caller). The variable, its value and publisher are unchanged; responsive-ui documents the CSS variable, and theming and the pattern pages state nothing about the constant.","inputs":["src-ui/src/hooks/useMobileVisualViewport.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only change: the --visual-viewport-top name constant is no longer exported (no other caller). The variable, its value and publisher are unchanged; responsive-ui documents the CSS variable, and theming and the pattern pages state nothing about the constant.","inputs":["src-ui/src/hooks/useMobileVisualViewport.ts"]}
+  ]
+}

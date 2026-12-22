@@ -259,7 +259,7 @@ vi.mock('../contexts/NavigationContext', () => {
 import { ChatDockHeaderMoreMenu } from '../components/chat-dock/ChatDockHeaderMoreMenu';
 import { DockPlacementControl } from '../components/chat-dock/DockPlacementControl';
 import { HelpMenu } from '../components/header/HelpMenu';
-import { OverflowMenu } from '../components/header/OverflowMenu';
+import OverflowMenu from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
 import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';

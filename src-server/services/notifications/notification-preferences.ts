@@ -25,6 +25,7 @@ import {
 import {
   AGENT_NOTIFICATION_LEVELS,
   type AgentNotificationLevel,
+  DEFAULT_NOTIFICATION_SURFACE,
   defaultNotificationPreferences,
   NOTIFICATION_ESCALATE_AFTER_MS_MAX,
   type NotificationPreferencesPatch,
@@ -366,12 +367,31 @@ export function applyNotificationPreferencesPatch(
       const merged: Array<[string, unknown]> = Object.entries(
         current[key] as Record<string, unknown>,
       ).filter(([name]) => !Object.hasOwn(value, name));
-      for (const [name, entry] of Object.entries(value))
-        if (entry !== null) merged.push([name, entry]);
+      for (const [name, entry] of Object.entries(value)) {
+        if (entry === null) continue;
+        if (key === 'perSurface') {
+          // An urgency edit must never undo a newer lock-screen privacy choice.
+          if (!isPlainRecord(entry) || !Object.keys(entry).length)
+            return undefined;
+          const previous =
+            current.perSurface[name] ?? DEFAULT_NOTIFICATION_SURFACE;
+          merged.push([name, { ...previous, ...entry }]);
+        } else merged.push([name, entry]);
+      }
       next[key] = Object.fromEntries(merged);
     } else if (key === 'quietHours') {
       if (value === null) delete next.quietHours;
-      else next.quietHours = value;
+      else if (
+        isPlainRecord(value) &&
+        Object.keys(value).length === 1 &&
+        ['start', 'end', 'allowAttention'].some((field) =>
+          Object.hasOwn(value, field),
+        )
+      ) {
+        // A stale edit cannot turn a removed window back on. Full replacements
+        // still clear the previous zone when the caller omits timeZone.
+        next.quietHours = { ...current.quietHours, ...value };
+      } else next.quietHours = value;
     } else {
       next[key] = value;
     }

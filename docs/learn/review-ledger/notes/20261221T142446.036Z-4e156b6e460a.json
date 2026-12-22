@@ -1,0 +1,7 @@
+{
+  "revision": "1b20ab21ea803135680e4ce8742ac5f5c217cdb2",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed Task provisioning after a move on Windows. Recovery checks the real Git record, branch and both path spellings before removing a missing registration without force. Session discard, cleanup policy and workspace settlement are unchanged. The Windows service suite exercised both moved-live and moved-missing checkouts.","inputs":["docs/design/isolated-agent-runs.md","src-server/services/projects/worktree-provisioning-service.ts"]}
+  ]
+}

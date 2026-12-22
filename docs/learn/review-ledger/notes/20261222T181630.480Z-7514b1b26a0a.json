@@ -1,0 +1,7 @@
+{
+  "revision": "bc8149e9fe1c08ec798b852282e413b9d2b73f1a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the overflow menu paragraph against ActionOverflowMenu and useMenuFocus. A changed row count now places the open menu again instead of closing it. It still closes when its trigger leaves the viewport or no menu is left. A removed focused row keeps focus in the menu. Layers, dialogs, context-menu holds and fold rules are unchanged. Chromium only; WebKit not exercised.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/hooks/useMenuFocus.ts"]}
+  ]
+}

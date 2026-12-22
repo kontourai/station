@@ -268,8 +268,8 @@
         "proof": "node-pty-smoke"
       },
       "purl": "pkg:npm/node-pty@1.2.0-beta.18",
-      "reviewedAt": "2026-12-09",
-      "expiresAt": "2026-12-27",
+      "reviewedAt": "2026-12-22",
+      "expiresAt": "2027-01-09",
       "recheck": "dependency refresh, advisory, or platform build change",
       "triggers": [
         "dependency refresh",

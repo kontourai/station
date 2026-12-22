@@ -16,9 +16,9 @@ import { performance } from 'node:perf_hooks';
 import { spawnSyncBounded } from './bounded-capture.mjs';
 import { scaleLivenessMs } from './liveness-scale.mjs';
 
-// A liveness bound, not a budget: on a saturated host csc takes longer, so
-// the bound is raised by the published liveness scale (#3302), never removed.
-const GUARD_COMPILER_TIMEOUT_MS = 10_000;
+// Cold csc starts can exceed 10s during hosted dependency setup (#5856).
+// CI runs at scale 1. Local host pressure can still raise this finite bound.
+const GUARD_COMPILER_TIMEOUT_MS = 30_000;
 const SOURCE_DIAGNOSTIC_MAX_BYTES = 1024 * 1024;
 
 function fileObservation(path, digest = false) {

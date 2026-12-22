@@ -1,0 +1,27 @@
+{
+  "revision": "db5d0f7567c3e77da0351b603f6df5f4ec759127",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Start layout, model selection and first-run capture claims. Only the width read moves to the next frame after resize delivery. The same short label, accessible name and Uses fallback appear. The 320 and 390 px layout checks covered both themes and long labels.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the reader position and Scroll to bottom rules in Chat composer, onboarding and the dependent guidance. A following transcript with no saved offset can defer growth by a frame. Reader holds, history, external containers, approval actions and the distance thresholds are unchanged. Browser checks covered incoming replies and the paired reconnect path. No hosting, execution or permission change.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the reader position and Scroll to bottom rules in Chat composer, onboarding and the dependent guidance. A following transcript with no saved offset can defer growth by a frame. Reader holds, history, external containers, approval actions and the distance thresholds are unchanged. Browser checks covered incoming replies and the paired reconnect path. No hosting, execution or permission change.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the reader position and Scroll to bottom rules in Chat composer, onboarding and the dependent guidance. A following transcript with no saved offset can defer growth by a frame. Reader holds, history, external containers, approval actions and the distance thresholds are unchanged. Browser checks covered incoming replies and the paired reconnect path. No hosting, execution or permission change.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the reader position and Scroll to bottom rules in Chat composer, onboarding and the dependent guidance. A following transcript with no saved offset can defer growth by a frame. Reader holds, history, external containers, approval actions and the distance thresholds are unchanged. Browser checks covered incoming replies and the paired reconnect path. No hosting, execution or permission change.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

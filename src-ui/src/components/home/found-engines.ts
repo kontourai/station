@@ -88,7 +88,10 @@ export function engineSignInVerified(
   );
 }
 
-const SIGN_IN_COMMANDS = { claude: 'claude auth login', codex: 'codex login' };
+export const SIGN_IN_COMMANDS = {
+  claude: 'claude auth login',
+  codex: 'codex login',
+};
 const SUBSCRIPTIONS = { claude: 'Claude', codex: 'ChatGPT' } as const;
 
 /** The fixed order new chats use: Claude Code, Codex, then the rest by name. */

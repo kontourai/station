@@ -6,14 +6,15 @@ import type {
   ThreadUsageNode,
   ThreadUsageTree,
 } from '@kontourai/station-contracts/thread-usage-tree';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   formatCostBuckets,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { formatDuration } from '../../utils/relativeTime';
-import { Button } from '../Button';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { StationRunLabel } from '../StationRunLabel';
+import { StatusChip } from '../StatusChip';
 import { describeReadFailure } from '../state';
 import './ThreadUsageBreakdown.css';
 
@@ -29,9 +30,9 @@ import './ThreadUsageBreakdown.css';
  */
 
 const RELATION_TEXT: Record<ChildUsageRelation, string> = {
-  added: 'added to total',
-  'included-in-parent': 'already in parent',
-  'not-reported': 'not in total',
+  added: 'counted',
+  'included-in-parent': 'counted in parent',
+  'not-reported': 'excluded',
 };
 
 /**
@@ -48,18 +49,17 @@ function formatTokens(value: number | undefined): string | undefined {
 function describeCacheInclusion(
   tokens: ThreadUsageTree['total']['tokens'],
 ): string | undefined {
-  const engines = (tokens.providers ?? [])
-    .map((provider) => engineDisplayLabel(provider as EngineId) ?? provider)
-    .join(', ');
   switch (tokens.cacheInclusion) {
     case 'excluded':
-      return 'Cache reads and writes are not included.';
-    case 'not-established':
-      return (tokens.providers?.length ?? 0) > 1
-        ? `Cache reads and writes are not added. It isn't established whether these engines (${engines}) count cached input the same way.`
-        : `Cache reads and writes are not added. It isn't established whether ${engines} counts cached input inside its input figure.`;
+      return 'Cache reads and writes excluded.';
+    case 'not-established': {
+      const engines = (tokens.providers ?? [])
+        .map((provider) => engineDisplayLabel(provider as EngineId) ?? provider)
+        .join(', ');
+      return `Cache reads and writes weren’t added. Cached input rules are unclear${engines ? ` for ${engines}` : ''}.`;
+    }
     case 'mixed':
-      return `Adds engines that count cached input differently (${engines}), so this sum mixes two measures.`;
+      return 'Engines count cached input differently. This total mixes both methods.';
     default:
       return undefined;
   }
@@ -69,11 +69,11 @@ function figureParts(
   own: ThreadUsageFigures | undefined,
   showEstimates: boolean,
 ): string[] {
-  if (!own) return ['nothing reported'];
-  return [
+  if (!own) return ['Not reported'];
+  const parts = [
     formatTokens(own.totalTokens),
     own.lastRequestTokens !== undefined
-      ? `last request ${own.lastRequestTokens.toLocaleString()} tokens (not its usage)`
+      ? `Last request only · ${own.lastRequestTokens.toLocaleString()} tokens`
       : undefined,
     own.unverifiedTokens !== undefined
       ? `${own.unverifiedTokens.toLocaleString()} tokens reported (meaning not established)`
@@ -84,6 +84,8 @@ function figureParts(
       : undefined,
     own.durationMs === undefined ? undefined : formatDuration(own.durationMs),
   ].filter((part): part is string => part !== undefined);
+  if (parts.length) return parts;
+  return [own.estimatedCost?.length ? 'Estimates hidden' : 'Not reported'];
 }
 
 function describeRelation(node: ThreadUsageNode): string | undefined {
@@ -95,7 +97,7 @@ function describeRelation(node: ThreadUsageNode): string | undefined {
 }
 
 function nodeLabel(node: ThreadUsageNode): string {
-  if (node.depth === 0) return 'This conversation (own turns)';
+  if (node.depth === 0) return 'This chat';
   const kind =
     node.kind === 'station-delegate'
       ? node.location === 'paired-station' && !node.stationName
@@ -166,6 +168,8 @@ export function ThreadUsageBreakdown({
   error?: unknown;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const headingId = useId();
+  const rowsId = useId();
   const showEstimates = useShowEstimatedCosts();
   if (isLoading)
     return (
@@ -185,7 +189,7 @@ export function ThreadUsageBreakdown({
     );
   if (!tree) return null;
   const { total } = tree;
-  const tokens = formatTokens(total.tokens.totalTokens);
+  const tokens = total.tokens.totalTokens;
   const cacheNote = describeCacheInclusion(total.tokens);
   const cost = formatCostBuckets(
     total.cost.reportedCost,
@@ -195,23 +199,28 @@ export function ThreadUsageBreakdown({
   const partial = !total.tokens.complete || !total.cost.complete;
   const rows = flatten(tree.root);
   return (
-    <section
-      className="thread-usage-breakdown"
-      aria-labelledby="thread-usage-breakdown-title"
-    >
-      <h4
-        id="thread-usage-breakdown-title"
-        className="thread-usage-breakdown__title"
-      >
-        Usage with children
-      </h4>
-      <div className="thread-usage-breakdown__total">
-        <span>Total: {tokens ?? 'tokens not reported'}</span>
-        <span>{cost ?? 'cost not reported'}</span>
-        {partial && (
-          <span className="thread-usage-breakdown__partial">Partial</span>
-        )}
+    <section className="thread-usage-breakdown" aria-labelledby={headingId}>
+      <div className="thread-usage-breakdown__heading">
+        <h4 id={headingId} className="thread-usage-breakdown__title">
+          Usage with children
+        </h4>
+        {partial && <StatusChip tone="caution">Partial</StatusChip>}
       </div>
+      <dl className="thread-usage-breakdown__total">
+        <div>
+          <dt>Input + output tokens</dt>
+          <dd>{tokens?.toLocaleString() ?? 'Not reported'}</dd>
+        </div>
+        <div>
+          <dt>Cost</dt>
+          <dd>
+            {cost ??
+              (total.cost.estimatedCost?.length
+                ? 'Estimates hidden'
+                : 'Not reported')}
+          </dd>
+        </div>
+      </dl>
       {cacheNote && (
         <div className="thread-usage-breakdown__note">{cacheNote}</div>
       )}
@@ -222,21 +231,16 @@ export function ThreadUsageBreakdown({
           ))}
         </ul>
       )}
-      <Button
-        size="sm"
-        variant="secondary"
+      <DisclosureToggle
         className="thread-usage-breakdown__toggle"
-        aria-expanded={expanded}
-        aria-controls="thread-usage-breakdown-rows"
-        onClick={() => setExpanded((value) => !value)}
+        expanded={expanded}
+        controls={expanded ? rowsId : undefined}
+        onToggle={() => setExpanded((value) => !value)}
       >
-        {expanded ? 'Hide breakdown' : `Show breakdown (${rows.length})`}
-      </Button>
+        Breakdown ({rows.length})
+      </DisclosureToggle>
       {expanded && (
-        <ul
-          id="thread-usage-breakdown-rows"
-          className="thread-usage-breakdown__rows"
-        >
+        <ul id={rowsId} className="thread-usage-breakdown__rows">
           {rows.map((node, index) => (
             // A child id is unique only within the session that reported it.
             <BreakdownRow

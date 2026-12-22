@@ -1,0 +1,13 @@
+{
+  "revision": "f7f88a43fa629dd3da60aa204c524091260a9247",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the local setup against Settings. The shorter paragraphs retain the model destination and disclose what is sent. The optional Task field still describes the title and description.","inputs":["src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that the confirmation describes the per-Task requirement and its replacement scope. The details keep the preview-off consequence visible. A stopped run now uses the shared error component.","inputs":["src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the remove confirmation and failed policy read with Settings. Retry fetches only the current requirement. Removal still needs the explicit confirmation and exact current run.","inputs":["src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the lost-response fixture and the request counts for retry. The existing review and launch journey remains the proof for the Settings walkthrough.","inputs":["src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx"]}
+  ]
+}

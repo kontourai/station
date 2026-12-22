@@ -69,6 +69,22 @@
         },
         "required": ["threadId"]
       },
+      "thread/sample": {
+        "properties": {
+          "allowInProgressTurn": "boolean",
+          "disableMcp": "boolean",
+          "effort": null,
+          "expectedTurnId": "string",
+          "interruptOnCancel": ["boolean", "null"],
+          "model": ["string", "null"],
+          "prompt": "string",
+          "responsesapiClientMetadata": ["object", "null"],
+          "threadId": "string",
+          "threadSource": null,
+          "turnTrigger": ["string", "null"]
+        },
+        "required": ["expectedTurnId", "prompt", "threadId"]
+      },
       "thread/start": {
         "properties": {
           "allowProviderModelFallback": "boolean",

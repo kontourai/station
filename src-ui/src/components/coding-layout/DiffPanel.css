@@ -87,6 +87,12 @@
 
 /* ── Change counts (panel-level total + per-file, archive#3104) ── */
 
+/* The highlighter declares a dark base even in light mode. Resolve CanvasText
+   in the slotted file counts against the same scheme as the panel totals. */
+.diff-panel diffs-container {
+  color-scheme: inherit;
+}
+
 .diff-stat {
   display: flex;
   align-items: center;

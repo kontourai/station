@@ -5,6 +5,9 @@ import {
 import { useMarkReadMutation } from '@kontourai/station-sdk';
 import { useEffect, useRef, useState } from 'react';
 
+// Each mark refreshes read summaries in every open client for this person.
+const ROOM_MARK_INTERVAL_MS = 1_000;
+
 function documentVisible() {
   return (
     typeof document === 'undefined' || document.visibilityState !== 'hidden'
@@ -18,7 +21,7 @@ function documentVisible() {
  * newest displayed message `seq`, from a history read that succeeded; a Task
  * room's `throughSeq`), so the mark can never run ahead of what was displayed. A
  * hidden tab marks nothing until it is visible again. Each version is sent
- * once per target; the server keeps the maximum, so a late or repeated mark
+ * at most once per target on success. The server keeps the maximum, so a late mark
  * is harmless. The mutation invalidates every read-state query, which is
  * what clears the bold in the sidebar.
  */
@@ -28,7 +31,7 @@ export function useMarkRoomRead(
   enabled = true,
 ) {
   const { mutate } = useMarkReadMutation();
-  const sent = useRef(new Map<string, number>());
+  const sent = useRef(new Map<string, { version: number; at: number }>());
   const [visible, setVisible] = useState(documentVisible);
   useEffect(() => {
     const update = () => setVisible(documentVisible());
@@ -41,16 +44,27 @@ export function useMarkRoomRead(
     if (!enabled || !visible || !target || !key) return;
     if (version === undefined || !Number.isSafeInteger(version) || version <= 0)
       return;
-    if ((sent.current.get(key) ?? 0) >= version) return;
-    sent.current.set(key, version);
-    mutate(
-      { target, version },
-      {
-        // A failed mark is retried by the next version or visit.
-        onError: () => {
-          if (sent.current.get(key) === version) sent.current.delete(key);
+    const last = sent.current.get(key);
+    if (last && last.version >= version) return;
+    const mark = () => {
+      if (!documentVisible()) return;
+      const entry = { version, at: performance.now() };
+      sent.current.set(key, entry);
+      mutate(
+        { target, version },
+        {
+          // A failed mark is retried by the next version or visit.
+          onError: () => {
+            if (sent.current.get(key) === entry) sent.current.delete(key);
+          },
         },
-      },
-    );
+      );
+    };
+    // Mark the first visible version immediately. A burst replaces the pending
+    // version without postponing its deadline. Never mark a room after leaving.
+    const wait = last ? last.at + ROOM_MARK_INTERVAL_MS - performance.now() : 0;
+    if (wait <= 0) return mark();
+    const timer = window.setTimeout(mark, wait);
+    return () => window.clearTimeout(timer);
   }, [enabled, visible, key, version, mutate]);
 }

@@ -32,7 +32,7 @@ export function ChatRowCorners({
   project,
   title,
   station,
-  readOnlyTask,
+  peerTask,
   facts,
   chips,
   durationId,
@@ -45,7 +45,7 @@ export function ChatRowCorners({
   project: ReactNode;
   title: ReactNode;
   station?: string;
-  readOnlyTask: boolean;
+  peerTask: boolean;
   facts?: WorkFacts;
   chips: readonly InboxRowChip[];
   durationId: string;
@@ -125,7 +125,7 @@ export function ChatRowCorners({
         <span className="chat-row__differences">
           {station && (
             <StationRunLabel
-              readOnlyTask={readOnlyTask}
+              peerTask={peerTask}
               className="chat-row__fact"
               label={station}
             />

@@ -135,3 +135,94 @@ test('the composer’s context meter has a visible track and fill in the control
     await browser.close();
   }
 });
+
+test('large text keeps a full ring and long model usage readable in a narrow panel', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    `
+    import {createRoot} from 'react-dom/client';
+    import {ContextPercentage} from './src-ui/src/components/conversation-stats/ContextPercentage';
+    import {ConversationUsage} from './src-ui/src/components/conversation-stats/ConversationUsage';
+    const modelId = 'local-model-' + 'abcdef1234567890'.repeat(8);
+    const usage = {inputTokens:10240000,outputTokens:450000,totalTokens:10690000};
+    const stats = {...usage,modelId,modelStats:{[modelId]:usage},turns:2,toolCalls:0,
+      measurement:{source:'engine-events',provider:'codex'},estimatedCost:0};
+    createRoot(document.getElementById('root')).render(
+      <main style={{width:320,overflow:'hidden'}}>
+        <ContextPercentage agentSlug="station" conversationId="c-1" apiBase="http://station.test" liveUsage={{contextPercent:100}}/>
+        <ConversationUsage stats={stats} retryTree={()=>{}}/>
+      </main>
+    );`,
+    [controls],
+    { hasTouch: true },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const meter = page.getByRole('button', { name: 'Context 100.0% used' });
+    const track = await meter.locator('circle').first().boundingBox();
+    const label = await meter.getByText('100%').boundingBox();
+    expect.soft(label!.width).toBeLessThan(track!.width - 2);
+    const panel = page.getByRole('main');
+    const fits = () => panel.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    expect.soft(await fits()).toBe(true);
+    const model = page.locator('summary').filter({ hasText: 'Model' });
+    const id = 'local-model-' + 'abcdef1234567890'.repeat(8);
+    const name = model.getByText(id);
+    expect(
+      await name.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return (
+          el.scrollWidth > el.clientWidth &&
+          style.textOverflow === 'ellipsis' &&
+          style.whiteSpace === 'nowrap'
+        );
+      }),
+    ).toBe(true);
+    // Both the label and the truncated ID must fit in one touch row.
+    expect((await model.boundingBox())!.height).toBe(44);
+    await model.tap();
+    const fullId = page.getByRole('textbox', { name: 'Model ID' });
+    expect(await fullId.inputValue()).toBe(id);
+    await model.press('Tab');
+    expect(
+      await fullId.evaluate((el: HTMLTextAreaElement) => [
+        el === document.activeElement,
+        el.readOnly,
+        el.selectionStart,
+        el.selectionEnd,
+      ]),
+    ).toEqual([true, true, 0, id.length]);
+    expect(await fits()).toBe(true);
+    await model.press('Space');
+    expect(await fullId.isVisible()).toBe(false);
+    await page.getByRole('button', { name: 'Table' }).tap();
+    const split = page.getByRole('table', { name: 'Token split' });
+    const tokens = split.getByRole('cell', { name: '10,240,000' });
+    expect
+      .soft(
+        await tokens.evaluate((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return range.getClientRects().length;
+        }),
+      )
+      .toBe(1);
+    const more = page.locator('summary').filter({ hasText: 'More' });
+    expect.soft((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await fits()).toBe(true);
+    await more.tap();
+    await page.getByText('Cost per turn').waitFor();
+    expect(await panel.getByText('$0.0000', { exact: true }).count()).toBe(2);
+    expect(await fits()).toBe(true);
+    await more.press('Space');
+    expect(await page.getByText('Cost per turn').isVisible()).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

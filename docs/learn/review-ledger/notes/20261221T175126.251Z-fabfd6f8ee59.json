@@ -1,0 +1,7 @@
+{
+  "revision": "649406ae5ff868be1a2a979fdb706d501c0e06ad",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Re-reviewed after AGENTS.md changed only its Feature Preview sentence (admission rule and 15-preview budget). Nothing this page states depends on that sentence.","inputs":[".agents/skills/troubleshoot-report-intake/SKILL.md","AGENTS.md"]}
+  ]
+}

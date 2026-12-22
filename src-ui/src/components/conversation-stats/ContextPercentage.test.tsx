@@ -127,18 +127,25 @@ describe('ContextPercentage live ACP usage', () => {
     expect(screen.getByText('13%')).toBeTruthy();
   });
 
-  test('a reopened conversation, with no live usage, shows the credits its stats carry', () => {
-    harness.stats = {
-      contextWindowPercentage: 2.2,
-      reportedCosts: [{ unit: 'credit', amount: 0.0535 }],
-    };
-    render(<ContextPercentage {...props} />);
-    expect(
-      screen.getByRole('button', {
-        name: 'Context 2.2% used · 0.0535 credits this session',
-      }),
-    ).toBeTruthy();
-  });
+  test.each([
+    [0.0535, '0.0535'],
+    [0, '0'],
+    [1.2e-10, '1.2e-10'],
+  ] as const)(
+    'a reopened conversation preserves %s credits',
+    (amount, label) => {
+      harness.stats = {
+        contextWindowPercentage: 2.2,
+        reportedCosts: [{ unit: 'credit', amount }],
+      };
+      render(<ContextPercentage {...props} />);
+      expect(
+        screen.getByRole('button', {
+          name: `Context 2.2% used · ${label} credits this session`,
+        }),
+      ).toBeTruthy();
+    },
+  );
 
   test('a token-pair observation outranks the engine reading', () => {
     render(

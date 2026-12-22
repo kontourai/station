@@ -8,6 +8,7 @@ import {
 } from './helpers/lane-q-capture';
 import { modelPicker } from './helpers/model-picker';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
@@ -722,8 +723,10 @@ for (const preview of [false, true]) {
     );
     await page.goto('/projects/my-project?dock=open');
     const dock = page.locator('#chat-dock');
-    const more = dock.getByRole('button', { name: 'More', exact: true });
-    if (preview) await expect(more).toBeVisible();
+    if (preview)
+      await expect(
+        dock.getByRole('complementary', { name: 'Chats' }),
+      ).toBeVisible();
     const dockToggle = page.getByRole('button', {
       name: 'Bottom region',
       exact: true,
@@ -758,16 +761,7 @@ for (const preview of [false, true]) {
     await expect(page).toHaveURL(/\/projects\/my-project/);
     await expect.poll(readDockProject).toBe('my-project');
     await expect(startComposer(page)).toHaveCount(0);
-    if (preview) {
-      // New chat is on the bar, not a row of its menu.
-      await dock
-        .getByRole('button', { name: 'New chat', exact: true })
-        .first()
-        .click();
-    } else {
-      // Opening the empty dock first would create a resting draft.
-      await page.keyboard.press('ControlOrMeta+t');
-    }
+    await openNewChatForViewport(page);
     await expect(projectChip).toHaveAccessibleName('Project: My Project');
     await chooseProject(page, /^No project/);
     await expect(projectChip).toHaveAccessibleName('Project: No project');
@@ -1163,6 +1157,15 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
     );
     await expect(chip).toHaveAccessibleName('Agent: OpenCode · GPT-5.5');
 
+    await mockRuntimeConversation(page, {
+      id: 'opencode-conversation',
+      agentSlug: 'opencode',
+      title: 'Plan the change',
+      provider: 'opencode',
+      model: 'opencode/gpt-5.5',
+      canContinue: true,
+      turns: () => [],
+    });
     // Start carries the chosen model to the engine.
     const sent: Record<string, unknown>[] = [];
     await page.route('**/api/orchestration/chat{,/background}', (route) => {
@@ -1196,14 +1199,16 @@ test('OpenCode chooses its model where the chat starts, and says it is fixed aft
 
   // In the started chat the model is named and honestly not changeable:
   // the engine cannot switch it inside a conversation.
-  const activeModel = await runSetupControl(page, (panel) =>
-    panel.locator('.chat-input__model-btn'),
-  );
-  await expect(activeModel).toContainText('GPT-5.5');
-  await expect(activeModel).toHaveAttribute('aria-disabled', 'true');
-  await expect(activeModel).toHaveAttribute(
-    'aria-label',
-    /Choose a model.*when starting a new chat with this engine/,
+  const trigger = page.getByRole('button', {
+    name: 'Agent & model: OpenCode, GPT-5.5',
+  });
+  await trigger.click();
+  const activeModel = modelPicker(page).getByRole('button', {
+    name: /^GPT-5.5/,
+  });
+  await expect(activeModel).toBeDisabled();
+  await expect(activeModel).toContainText(
+    'when starting a new chat with this engine',
   );
   await expect(activeModel).not.toContainText('runtime');
   expect(

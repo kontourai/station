@@ -1,0 +1,7 @@
+{
+  "revision": "b83b4e538a34630e5fb1910ddcb47f4926e17ed4",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Compared the merged runtime routes with the Computer access guide. Only the personal Open Factory mount gained local model and preview checks. It exposes no desktop tools and leaves Computer access operator approval, window limits, grants and hosted restrictions intact.","inputs":["docs/guides/computer-access.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

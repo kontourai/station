@@ -176,6 +176,21 @@ export class ConnectionHealthCoordinator {
     this.rerunRequested = false;
   }
 
+  /** An application request rejected this session between probes. */
+  blockRejectedSession(): void {
+    this.stop();
+    if (this.snapshot.blocked && !this.snapshot.checking) return;
+    // Preserve the last real check's time, routes and count.
+    this.publish({
+      ...this.snapshot,
+      status: 'error',
+      checking: false,
+      reason: 'authentication-failed',
+      blocked: true,
+      failureStreak: 0,
+    });
+  }
+
   private async run(): Promise<void> {
     if (this.listeners.size === 0) return;
     this.inFlight = true;

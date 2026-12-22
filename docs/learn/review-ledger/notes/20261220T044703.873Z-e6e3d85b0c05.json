@@ -1,0 +1,19 @@
+{
+  "revision": "e88f9c17893f6d1af3d96f41cf184daf3c0b2a2f",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects, Plugins, Enterprise and Settings entries against the E2E manifest and callers. Project views open from Overview and panes from Files. The placed host uses a consented stack fixture because legacy built-in Coding links now leave the layout. The matrix identifies the intercepted host action and saved-link checks without qualifying a live provider.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/enterprise-pane-lifecycle.spec.ts","tests/project-architecture.spec.ts","tests/settings.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the coverage matrix change to UX-05, UX-07, UX-13 and INT-03. The existing scenarios already distinguish Project pane placement, recovery after plugin withdrawal and actual provider evidence. The routing and ownership remain unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Traced seedAndOpenWorkBoard through the shared Files and Add a pane controls. It still opens a Project-issued Work Board and adds the reference query to the committed URL before measuring. No timing budget or reference environment changed. This is a source review only.","inputs":["docs/reference/interactive-workspace-performance.md","tests/interactive-workspace-performance-bridge.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Corrected the Work Board entry after checking ProjectFrame and ProjectPage. Files exposes Add a pane, which lists Work Board. The linked guide still covers owner scope, geometry and revision conflicts.","inputs":["docs/user/getting-started.md","docs/user/work-board.md"]},
+
+    {"path":"docs/user/work-board.md","note":"Verified the Files tab, Add a pane dialog and Work Board choice in ProjectFrame, ProjectPage and the pane catalog. Rechecked Task slug and Flow run Project ID against AddPinForm and the live journey assertions. The previous Open workspace instruction was stale.","inputs":["docs/user/work-board.md"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked openPane and the Enterprise manifest against the Dashboard and Notes claims. Project entry now uses Files. The test still checks plugin provenance, a single Project-bound occurrence and its exact ID in the URL. Provider, namespace and dependency behavior are unchanged.","inputs":["examples/enterprise-layout/README.md","tests/enterprise-pane-lifecycle.spec.ts"]},
+
+    {"path":"tests/fixtures/plugin-pane-sdk-context/README.md","note":"Reviewed the installed fixture, direct Project entry and contributed stack picker. The test still checks plugin identity, Project, occurrence and Agent discovery in both hosts, plus toast and dock behavior on the direct route. Only the separate stack fixture requests primary Chat permission.","inputs":["tests/fixtures/plugin-pane-sdk-context/README.md","tests/plugin-pane-sdk-context.spec.ts"]}
+  ]
+}

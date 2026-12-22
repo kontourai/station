@@ -1,0 +1,45 @@
+{
+  "revision": "5d8e9a5c4a83441e43c97096ad65a78469c0e136",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Added the December 22 section. Traced each package to its callers in the lockfile and searched Station's source for direct use. All six audit views report zero findings. Compared Better Auth 1.7.15 and 1.7.16 in the sign-in, linking, session, trusted-origin and generic OAuth files Station loads. Exposure notes describe imports, not exploit tests.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml","scripts/__tests__/dependency-availability.test.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Updated the patch link. The patched startup call has the same signature in 1.7.16 and the installed file contains the patch, so the parallel five-second discovery description holds.","inputs":["docs/architecture/modules/identity-and-access.md","patches/better-auth-1.7.15.patch","patches/better-auth-1.7.16.patch"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the generic OAuth claims with 1.7.16: ID-token signature, audience, issuer and nonce checks remain, and the library now also requires UserInfo to match the verified subject. Station keeps account linking disabled, its own subject mapping and the origin check on.","inputs":["docs/guides/deployment-authentication.md","package.json#/dependencies/@better-auth~1passkey","package.json#/dependencies/better-auth","patches/better-auth-1.7.15.patch","patches/better-auth-1.7.16.patch"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"package.json changed only Better Auth, its passkey plugin, better-call and Hono versions. The operator passkey ceremony, session and relay boundaries described here do not rely on the changed library paths.","inputs":["docs/security/remote-access-threat-model.md","package.json#/dependencies/better-auth"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"package.json changed only Better Auth, its passkey plugin, better-call and Hono versions. The AI SDK versions and engine boundaries in this design are unchanged.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"package.json changed only Better Auth, its passkey plugin, better-call and Hono versions. pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. Station stays on Hono 4 and the AI SDK 6 plan is unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json","pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"package.json changed only Better Auth, its passkey plugin, better-call and Hono versions. The harness packages compared here are unchanged.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. Override and patch checksum validation passed through the managed install; the installation contract is unchanged.","inputs":["docs/design/pnpm-workspace-installation.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/privacy-policy.md","note":"The lockfile replaces versions of existing packages and removes domutils 3 with its companions. No new collector, provider or network recipient was added.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The lockfile replaces versions of existing packages and removes domutils 3 with its companions. No new data collection or recipient was added.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped documentation bundle for the renamed Better Auth patch link. The tool contract and topics are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Only the pinned Hono version changed, from 4.13.23 to 4.13.26. The broker does not use the AWS Lambda adapters.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/package.json"]},
+
+    {"path":".changeset/README.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The release-set guidance is unchanged.","inputs":[".changeset/README.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The delegation claim contract does not depend on these packages.","inputs":["docs/guides/delegation-attempt-claims.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The transfer controller does not depend on these packages.","inputs":["docs/guides/home-transfer-controller.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The runner switch and partition rules are unchanged.","inputs":["docs/guides/private-runner-partition.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The product law workflow is unchanged.","inputs":["docs/guides/product-law-authoring.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The workspace package list is unchanged.","inputs":["docs/guides/repository-layout.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The work board boundaries do not depend on these packages.","inputs":["docs/guides/work-board-security.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"pnpm-workspace.yaml gained overrides for domutils 4, es-toolkit and linkedom's htmlparser2, a newer axios floor and the renamed Better Auth patch. The workspace package list and publishing rules are unchanged.","inputs":["docs/guides/workspace-packages.md","pnpm-workspace.yaml"]}
+  ]
+}

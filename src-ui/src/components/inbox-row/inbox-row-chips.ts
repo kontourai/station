@@ -90,7 +90,7 @@ export function inboxRowChips(
   local: {
     isWoken?: boolean;
     stationLabel?: string;
-    readOnlyTask?: boolean;
+    peerTask?: boolean;
     claims?: readonly WorkClaimView[];
     /** Whether the row reads unread right now (`rowReadsUnread`). */
     unread?: boolean;
@@ -105,8 +105,8 @@ export function inboxRowChips(
   if (station) {
     chips.push({
       kind: 'remote',
-      label: local.readOnlyTask
-        ? `Read-only task · Station: ${station}`
+      label: local.peerTask
+        ? `Delegated task · Station: ${station}`
         : `Station: ${station}`,
     });
   }

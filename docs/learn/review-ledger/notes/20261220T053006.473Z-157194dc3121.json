@@ -1,0 +1,63 @@
+{
+  "revision": "0e720c21f73cbbc78a6f5332c04b2ed9ab43448a",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced CodingFileBrowserPane with and without the stack open action. The direct route uses its bound layout to read the tree and the related preview opener on a click. Documented the separate no-layout Project picker path and its existing setup action.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the captured Project start controls and ProjectOverviewSection with ProjectPage. Files picker selection and region refusals leave the composer, mention search, Agent selection and start intent unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Replaced the obsolete Files click limitation with the selection rules in ProjectPage, workspacePaneDirectRoute and CodingFileBrowserPane. Reviewed singleton placement and retained-layout selection separately from direct URLs.","inputs":["docs/design/placement.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the attempt claim and workspace evidence boundaries. The built-in file click now opens a local preview without starting a session, preparing a delegation or writing a claim.","inputs":["docs/guides/delegation-attempt-claims.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Project architecture fixture against the server catalog filter. The recovery and application paths use a contributed view because the available-layout route excludes built-in Coding. This remains a browser fixture.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-architecture.spec.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Compared the transfer scope and exclusion list with the file preview change. Selecting Files and opening a related preview use device navigation state and do not transfer workspace paths, presence or document receipts.","inputs":["docs/guides/home-transfer-controller.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the verification and performance lane assignments. The preview handler remains inside the existing built-in registry and changes no test classification, runner selection or lease ownership.","inputs":["docs/guides/private-runner-partition.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the evidence and fault observation requirements. The registry change routes a user click through an existing opener and does not alter law selection, result meanings or proof obligations.","inputs":["docs/guides/product-law-authoring.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Confirmed the Project picker and built-in renderer stay in src-ui and the contracts, SDK, and pane implementation package boundaries have not moved.","inputs":["docs/guides/repository-layout.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked ProjectPage against the starter Task and Chat entry points. The Files picker does not create a Task, dispatch a turn or change the starter workflow. The backlog image still illustrates stored work.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Compared the changed Files handler with the Work Board renderer registration and Pane frame. No Board read, pin authorization, ownership, or security boundary changed in the registry.","inputs":["docs/guides/work-board-security.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the Git workspace copy and unpack guide. The Files click uses an existing Project folder and opens a preview without invoking the CLI or changing package contents or transfer boundaries.","inputs":["docs/guides/workspace-packages.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the saved Task walkthrough and its Backlog image. The Project page changes apply to the operator Files picker and do not alter Task storage or the depicted state.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the built-in Files change with the Project, pane and return journeys. Existing scenarios and owners still apply. Cross-Project, missing folder and retained layout cases are separate verification obligations.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Project occurrence, coding query and related-pane sections. The Project picker still consumes the server occurrence and host availability, and no plugin permission or public SDK method changed.","inputs":["docs/reference/sdk.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Compared the editor retry test with the dated review. The added phone type-size assertions exercise the existing Description and Note fields without changing the saved document or historical screenshots.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Replaced the obsolete Coding rail instructions with the Project Files picker, Select workspace recovery and preview return. Confirmed the Working Directory field in Project settings.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared the Note, Description, Project retry and Save Board steps with BoardEditor, BoardSectionEditor and the browser journey. The shared phone type-size floor affects field presentation only.","inputs":["docs/user/personal-boards.md","src-ui/src/views/personal-board/PersonalBoard.css","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/work-board.md","note":"Checked the title, zoom, exact pin fields, controls and keyboard actions against SpatialBoardControls. Shared editor styling and touch sizes leave field requirements and geometry behavior unchanged.","inputs":["docs/user/work-board.md","src-ui/src/workspace-panes/SpatialBoardControls.tsx","src-ui/src/workspace-panes/SpatialBoardWorkspacePane.css"]},
+
+    {"path":"examples/related-reports/README.md","note":"Verified the Reports manifest name and updated Project entry through Files. The related report request, location and opener behavior are unchanged.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Verified Terminal launcher against its manifest and corrected the Project picker path. Opening the launcher remains distinct from starting a shell.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"Checked Minimal Workspace against plugin.json and the portable example journey. The Files picker selects the occurrence in one step. Local navigation still sends no prompt.","inputs":["examples/minimal-layout/README.md"]},
+
+    {"path":"examples/coding-starter/README.md","note":"Checked both contributed pane names and the Project picker and layout stack entries in the coding browser journey. Installation grants and the separate Review current diff action remain unchanged.","inputs":["examples/coding-starter/README.md"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Inspected the saved backlog Task at the captured revision. The older Project navigation is visible but this capture illustrates persisted work. It does not demonstrate the current Files picker.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Inspected the historical phone baseline without the inline composer. Its earlier Add pane control predates current Project navigation and is outside the composer comparison.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Inspected the historical phone comparison with the inline composer. The Files picker and preview changes do not change the start controls or broaden this capture to current navigation.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the Workspace Surfaces routing entry against its context. Project pane selection and related preview ownership remain with that context. The map itself stays unchanged.","inputs":["CONTEXT-MAP.md","docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Reviewed the link to the workspace context. The picker and direct preview clarification changes neither the Project boundary nor the routing between Station contexts.","inputs":["CONTEXT.md","docs/contexts/workspace-surfaces/CONTEXT.md"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the toast arrival, expressive spring, reduced motion and dismissal behavior against ToastStack.css and the Chromium swipe tests. Positioning below page actions changes the resting location only. The motion scenarios and keyboard controls remain in place.","inputs":["docs/design/motion.md","src-ui/src/__tests__/toast-swipe.browser.test.tsx"]}
+  ]
+}

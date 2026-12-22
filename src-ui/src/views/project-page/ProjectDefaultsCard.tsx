@@ -1,7 +1,10 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
 import { Button } from '../../components/Button';
-import { StartApprovalSummary } from '../../components/chat-start/StartApprovalSummary';
+import {
+  StartApprovalSummary,
+  startApprovalControl,
+} from '../../components/chat-start/StartApprovalSummary';
 import { PageSection } from '../../components/PageSection';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ProjectStartDefaults } from '../../hooks/useResolvedProjectChatDefault';
@@ -87,17 +90,24 @@ export function ProjectDefaultsCard({
               }
             </ProjectEngineAccount>
           )}
-          <dt>Approvals</dt>
-          <dd>
-            <StartApprovalSummary
-              agent={defaults.agent}
-              projectDefault={defaults.approvals.approvalProjectDefault}
-              projectDefaultUnavailable={
-                defaults.approvals.approvalProjectDefaultUnavailable
-              }
-              acpConnections={defaults.approvals.approvalConnections}
-            />
-          </dd>
+          {startApprovalControl(
+            defaults.agent,
+            defaults.approvals.approvalConnections,
+          ).supported && (
+            <>
+              <dt>Approvals</dt>
+              <dd>
+                <StartApprovalSummary
+                  agent={defaults.agent}
+                  projectDefault={defaults.approvals.approvalProjectDefault}
+                  projectDefaultUnavailable={
+                    defaults.approvals.approvalProjectDefaultUnavailable
+                  }
+                  acpConnections={defaults.approvals.approvalConnections}
+                />
+              </dd>
+            </>
+          )}
         </dl>
       ) : (
         <p>No engine chosen yet</p>

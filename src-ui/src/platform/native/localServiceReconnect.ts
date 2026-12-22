@@ -16,7 +16,7 @@ import type { PinnedReconnectOutcome } from './pinnedReconnect';
 import { invokeTauri } from './tauriInvoke';
 
 /** Keep desktop reconnect and its refusal messages out of Home's initial bundle. */
-export async function reconnectPinnedStationLazily(
+async function reconnectPinnedStationLazily(
   connectionId: string,
 ): Promise<PinnedReconnectOutcome> {
   const { reconnectPinnedStation } = await import('./pinnedReconnect');

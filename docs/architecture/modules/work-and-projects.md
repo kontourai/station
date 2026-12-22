@@ -101,6 +101,14 @@ Recovery preserves quarantined bytes under a visible recovered name when the
 original name is unavailable. A path change during the operation returns a
 Library path refusal.
 
+During Project deletion the Library moves the upload folder aside before
+the [route](../../../src-server/routes/projects/projects.ts) removes the held
+Project revision. A refused removal restores the folder if its identity and
+destination are still safe. Once removal commits, the Library checks the
+retired folder again before clearing it. A cleanup failure can leave files
+on disk. Station logs the retired folder name and continues schedule and
+terminal cleanup without asking the operator to delete the Project again.
+
 ## Project working configuration
 
 [ProjectWorkingConfigurationService](../../../src-server/services/projects/project-working-configuration.ts)
@@ -204,7 +212,7 @@ requests can have that guard without an explicit Basis request scope.
 
 A Task remains a durable work record before and after an engine runs. The [dispatcher](../../../src-server/services/projects/task-dispatcher.ts) turns a dispatch intent into an execution attempt; [TaskGraph](../../../src-server/services/projects/task-graph-service.ts) retains the Task, reservation, and resulting links. A dispatch receipt is not proof the Task succeeded.
 
-**Open Factory rehearsal.** On personal Stations the [run service](../../../src-server/services/open-factory/open-factory-run-service.ts) owns a Blueprint rehearsal and its human decisions. [Preview](../../../src-server/services/open-factory/open-factory-run-preview.ts) reads Git objects at the selected commit and plans against the read-only host. A separate operator grant binds the checkout, plan and allowed answers. Launch creates one Task through TaskGraph, using the Project slug for workspace resolution and the stable Project id for grants. The [run view](../../../src-server/services/open-factory/open-factory-run-view.ts) shows recorded stage facts and the pending gate. Only a current operator with Task access can answer. The host runs no model, starts no Session and produces no evidence verdict. See [Factory runs](../../user/settings.md#factory-runs-rehearsal).
+**Open Factory runs.** On personal Stations the [run service](../../../src-server/services/open-factory/open-factory-run-service.ts) owns a granted Blueprint, its durable stage claims and human decisions. [Preview](../../../src-server/services/open-factory/open-factory-run-preview.ts) plans the committed definition and binds the selected host, mapping and allowed answers. TaskGraph creates the run Task once. Rehearsal records Git facts. The [local host](../../../src-server/services/open-factory/open-factory-agent-host.ts) uses a private [Ollama Session](../../../src-server/services/orchestration/open-factory-session.ts) with explicit text context and no tools. A model cannot answer gates or supply Flow evidence. Only the operator can enable a [Project requirement](../../../src-server/services/open-factory/open-factory-task-policy.ts). TaskGraph checks that decision during dispatch and resume. See [Factory runs](../../user/settings.md#factory-runs-rehearsal).
 
 **Interface.** `TaskDispatcher.dispatch(taskId, intent)` is the canonical Task dispatch Interface and returns a total tagged `DispatchOutcome`. `TaskGraphService` owns durable graph reads and transitions; it does not expose dispatch as a second caller Interface. Independent [Task room agent requests](../../design/task-room-agent-requests.md) use existing delegation and retain their own executions without replacing the Task's current-session association.
 

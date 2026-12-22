@@ -309,15 +309,13 @@ test('Factory inspection and rehearsal are unavailable until their previews are 
   inspection.unmount();
   const runs = settings('open-factory-runs');
   expect(rail().queryByRole('link', { name: 'Factory runs' })).toBeNull();
-  expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+  expect(screen.queryByText('Choose how stages run')).toBeNull();
   runs.unmount();
 
   fixture.previews.add('open-factory-runs');
   settings('open-factory-runs');
   expect(rail().getByRole('link', { name: 'Factory runs' })).toBeTruthy();
-  expect(
-    await screen.findByText('Rehearsal only. No model runs.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Choose how stages run')).toBeTruthy();
   await expectSectionFocus('open-factory-runs', 'Factory runs');
 });
 

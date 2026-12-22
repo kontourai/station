@@ -1,0 +1,23 @@
+{
+  "revision": "e7759dc1ef8913c562c3cc65c58b1c7ba9247a93",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the verification selection and completion table. The private compiler bound leaves lane selection and promotion evidence unchanged.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the pre-push liveness link and separate transfer budget. The Windows compiler uses the same bounded scale and leaves transfer limits intact.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the Windows compiler row against buildWindowsOwnedGuard and its timeout diagnostics. The base is 30 seconds, with a factor of one on CI and a finite local scale.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked combined-preview journeys and liveness scenarios. Windows compiler setup precedes those measurements and changes no qualification threshold.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked heavy slot, schedule, mutation and bounded child guidance against the single private compiler invocation. No new child class or policy lane.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the testing guide entry point. Existing verification commands still select the same work after guard compilation.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed caller verification and fixture guidance. Guard startup leaves server request batching and evidence semantics unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the profiling, combined-preview and Gallery links. The new bound applies to the Windows compiler alone and preserves UI assertions.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked child-process and fixture guidance against the timeout cleanup tests. A failed compile still removes private output and retains diagnostics.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

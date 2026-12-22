@@ -163,7 +163,11 @@ describe(':has() invalidation scope', () => {
       cssFiles(root).flatMap((file) =>
         broadHasSubjects(readFileSync(file, 'utf8')).map(
           (selector) =>
-            `${path.relative(ROOTS[0], file).replace(/^(\.\.\/)+/, '')}|${selector.replace(/\s+/g, ' ')}`,
+            `${path
+              .relative(ROOTS[0], file)
+              .split(path.sep)
+              .join('/')
+              .replace(/^(\.\.\/)+/, '')}|${selector.replace(/\s+/g, ' ')}`,
         ),
       ),
     );

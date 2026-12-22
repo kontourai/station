@@ -3,8 +3,10 @@
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
 import type { UsageReceipt } from '@kontourai/station-contracts/usage-rollup';
 import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { setShowEstimatedCosts } from '../../lib/cost-formatting';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { ConversationStatsModal } from './ConversationStatsModal';
 
 function receipt(id: string, fields: Partial<UsageReceipt>): UsageReceipt {
@@ -94,15 +96,13 @@ describe('conversation usage breakdown in the stats dialog', () => {
     renderModal();
     const section = screen.getByRole('region', { name: 'Usage with children' });
     // 1,200 own + 350 delegate; the Claude subagent's figure is not added.
-    expect(
-      within(section).getByText('Total: 1,550 input + output tokens'),
-    ).toBeTruthy();
+    expect(within(section).getByText('1,550')).toBeTruthy();
     // Claude counts uncached input and Codex's convention isn't established:
     // the dialog says so instead of claiming they differ.
     expect(section.textContent).toContain(
-      "It isn't established whether these engines (Claude Code, Codex) count cached input the same way.",
+      'Cached input rules are unclear for Claude Code, Codex.',
     );
-    expect(section.textContent).not.toContain('mixes two measures');
+    expect(section.textContent).not.toContain('mixes both methods');
     expect(section.textContent).toContain('$0.2500');
     expect(section.textContent).toContain('2.0000 EUR est.');
     expect(within(section).getByText('Partial')).toBeTruthy();
@@ -113,6 +113,40 @@ describe('conversation usage breakdown in the stats dialog', () => {
       .map((item) => item.textContent);
     expect(reasons).toHaveLength(1);
     expect(reasons[0]).toMatch(/^Tokens not counted: Claude Code/);
+  });
+
+  test('distinguishes hidden estimates from an unreported amount', () => {
+    const previous = deviceSettingsStore.get('showEstimatedCosts');
+    try {
+      setShowEstimatedCosts(false);
+      renderModal(
+        buildThreadUsageTree({
+          conversationId: 'conv',
+          receipts: [
+            receipt('estimate', {
+              estimatedCost: {
+                currency: 'EUR',
+                amount: 2,
+                pricingSnapshotId: 'snap',
+              },
+            }),
+          ],
+          subagents: [{ item: subagent, provider: 'claude' }],
+          delegates: [],
+        }),
+      );
+      const usage = within(
+        screen.getByRole('region', { name: 'Usage with children' }),
+      );
+      fireEvent.click(usage.getByRole('button', { name: 'Breakdown (2)' }));
+      expect(usage.getAllByText('Estimates hidden')).toHaveLength(2);
+      expect(usage.queryByText(/EUR/)).toBeNull();
+      act(() => setShowEstimatedCosts(true));
+      expect(usage.getAllByText(/2.0000 EUR est./)).toHaveLength(2);
+      expect(usage.queryByText('Estimates hidden')).toBeNull();
+    } finally {
+      act(() => setShowEstimatedCosts(previous));
+    }
   });
 
   test('names the paired Station on its task without adding unreported usage', () => {
@@ -136,17 +170,21 @@ describe('conversation usage breakdown in the stats dialog', () => {
         ],
       }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Show breakdown (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Breakdown (2)' }));
     const row = screen.getByText('Workshop').closest('li');
     expect(row?.textContent).toContain('Review the diff');
-    expect(row?.textContent).toContain('Usage not in total');
-    expect(screen.getByText('Total: 42 input + output tokens')).toBeTruthy();
+    expect(row?.textContent).toContain('Usage excluded');
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Usage with children' }),
+      ).getByText('42'),
+    ).toBeTruthy();
     expect(screen.getByText('Partial')).toBeTruthy();
   });
 
   test('expands into own turns, then each child nested, with its status in plain words', () => {
     renderModal();
-    const toggle = screen.getByRole('button', { name: 'Show breakdown (3)' });
+    const toggle = screen.getByRole('button', { name: 'Breakdown (3)' });
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
@@ -160,19 +198,19 @@ describe('conversation usage breakdown in the stats dialog', () => {
       'engine-subagent',
       'station-delegate',
     ]);
-    expect(rows[0].textContent).toContain('This conversation (own turns)');
+    expect(rows[0].textContent).toContain('This chat');
     expect(rows[0].textContent).toContain(
       '1,200 input + output tokens · $0.2500',
     );
     expect(rows[1].textContent).toContain('Subagent: Search the repo');
     expect(rows[1].textContent).toContain(
-      'last request 41,108 tokens (not its usage) · 3 tool uses · 1m 5s',
+      'Last request only · 41,108 tokens · 3 tool uses · 1m 5s',
     );
     expect(rows[1].textContent).toContain(
-      'Tokens not in total, cost already in parent.',
+      'Tokens excluded, cost counted in parent.',
     );
     expect(rows[1].style.getPropertyValue('--thread-usage-level')).toBe('1');
     expect(rows[2].textContent).toContain('Delegated task: Review the diff');
-    expect(rows[2].textContent).toContain('Usage added to total.');
+    expect(rows[2].textContent).toContain('Usage counted.');
   });
 });

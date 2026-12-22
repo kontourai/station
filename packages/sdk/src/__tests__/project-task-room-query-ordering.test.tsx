@@ -76,10 +76,12 @@ vi.mock('../client/project-task-rooms', () => ({
 
 import {
   adoptCommittedProjectTaskRoomDocument,
+  commandProjectTaskRoomLive,
   ProjectTaskRoomProtocolError,
   projectTaskRoomQueries,
   refetchAuthoritativeProjectTaskRoomDocument,
   useAppendProjectTaskRoomOutputFeedbackMutation,
+  useCommandProjectTaskRoomLiveMutation,
   useProjectTaskRoomDocumentQuery,
   useProjectTaskRoomHistoryQuery,
   useProjectTaskRoomStream,
@@ -980,6 +982,38 @@ test('a gap recovery GET cannot overwrite a later committed SSE', async () => {
   expect(
     client.getQueryData(projectTaskRoomQueries.document('task-1').queryKey),
   ).toEqual({ kind: 'snapshot', revision: 'rev3', text: 'three' });
+});
+
+test('a live command uses its captured Station and refuses a retired session before dispatch', async () => {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const hook = renderHook(
+    () => useCommandProjectTaskRoomLiveMutation('task-1'),
+    { wrapper },
+  );
+  let current = true;
+  const requestScope = {
+    apiBase: 'https://first.test',
+    authorityKey: 'first',
+    isCurrent: () => current,
+  };
+  const input = { command: 'depart' as const, requestScope };
+  await hook.result.current.mutateAsync(input);
+  expect(commandProjectTaskRoomLive).toHaveBeenCalledExactlyOnceWith(
+    requestScope.apiBase,
+    'task-1',
+    { command: 'depart' },
+    { requestScope },
+  );
+  current = false;
+  await expect(hook.result.current.mutateAsync(input)).rejects.toThrow(
+    'Task room connection changed',
+  );
+  expect(commandProjectTaskRoomLive).toHaveBeenCalledTimes(1);
+  hook.unmount();
+  client.clear();
 });
 
 test('feedback loses delivery authority without adopting an old connection settlement', async () => {

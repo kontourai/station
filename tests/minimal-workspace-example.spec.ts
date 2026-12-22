@@ -1,4 +1,5 @@
 /** Actual first-party portable example: install, explicit Project Pane, local dock, withdrawal. */
+
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
@@ -6,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import { authenticatedE2EFetch } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { installPluginWithConsent } from './helpers/install-plugin';
+import { openProjectPane } from './helpers/project-pane';
 
 const api = resolveE2EApiBase();
 const slug = 'minimal-workspace-example';
@@ -58,14 +60,7 @@ test('portable minimal example opens its Project Pane and existing dock without 
     await page.addInitScript(() =>
       localStorage.setItem('station:onboarding-setup-dismissed', '1'),
     );
-    await page.goto(`/projects/${slug}`);
-    await page.getByRole('button', { name: '+ Add pane', exact: true }).click();
-    await page
-      .getByRole('dialog', { name: 'Add workspace pane' })
-      .getByRole('listitem')
-      .filter({ has: page.getByText('Minimal Workspace', { exact: true }) })
-      .getByRole('button', { name: 'Open Minimal Workspace', exact: true })
-      .click();
+    await openProjectPane(page, slug, 'Minimal Workspace');
     await expect(
       page.getByRole('heading', { name: 'Minimal Workspace', exact: true }),
     ).toBeVisible();

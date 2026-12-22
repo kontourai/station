@@ -1,0 +1,7 @@
+{
+  "revision": "1b20ab21ea803135680e4ce8742ac5f5c217cdb2",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed workspace-isolation against Task provisioning. Resolving a relative Git pointer on Windows changes no metadata, owner, branch naming or refusal schema. A live moved checkout still refuses a duplicate branch. A missing moved checkout can be provisioned again at the original path.","inputs":["docs/reference/contracts.md","src-server/services/projects/worktree-provisioning-service.ts"]}
+  ]
+}

@@ -9,11 +9,18 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-// The browser activity card's own chrome needs a Station; its summary line is
-// what this file checks, so the card renders just that line.
+// Inspect the summary and step handed to the Station-dependent viewer.
 vi.mock('../components/browser-activity/InlineBrowserActivity', () => ({
-  InlineBrowserActivity: ({ status }: { status: string }) => (
-    <p data-testid="browser-activity-status">{status}</p>
+  InlineBrowserActivity: ({
+    status,
+    steps,
+  }: {
+    status: string;
+    steps: ToolCallLike[];
+  }) => (
+    <p data-testid="browser-activity-status" data-step={steps[0]?.state}>
+      {status}
+    </p>
   ),
 }));
 
@@ -119,7 +126,7 @@ describe('ToolCallBatch — calls the live record still runs', () => {
     expect(screen.queryByText(/no result/)).toBeNull();
   });
 
-  test('the browser activity summary counts a still-running call as running', () => {
+  test('the browser activity summary and current step agree on a running call', () => {
     const browserRun: ToolCallRun = {
       type: 'tool-call-run',
       key: 'browser',
@@ -132,17 +139,18 @@ describe('ToolCallBatch — calls the live record still runs', () => {
         scope={{} as never}
         browserSessionId={null}
         run={browserRun}
-        active={false}
+        active
         summaryCalls={browserRun.calls.map(({ part }) => part)}
         renderRow={() => null}
       />
     );
     const { rerender } = render(view());
-    expect(screen.getByTestId('browser-activity-status').textContent).toBe(
-      '1 with no result',
-    );
+    const status = screen.getByTestId('browser-activity-status');
+    expect(status.textContent).toBe('1 with no result');
+    expect(status.dataset.step).toBe('call');
     act(() => toolStarted('nav-1'));
     rerender(view());
-    expect(screen.getByTestId('browser-activity-status').textContent).toBe('');
+    expect(status.textContent).toBe('');
+    expect(status.dataset.step).toBe('running');
   });
 });

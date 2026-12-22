@@ -1,0 +1,13 @@
+{
+  "revision": "072a0f2123cafccbf1bde0910ca8531ef5641ca1",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Reviewed the historical 390 px light capture from #6358. People and access shows Viewer, the loopback warning, Create link and the empty list. The invitation test still mounts AccessSection separately and passed in Chromium. The phone draft checks do not change that setup or this image. No external account or network access was tested.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Reviewed the historical 390 px light capture from #6358. Share this invitation shows This computer only, focus on Copy link and a pending Viewer invitation with Cancel invitation. The invitation test still mounts AccessSection separately and passed in Chromium. The phone draft checks do not change that setup or this image. No external account or network access was tested.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Reviewed the historical 1440 px dark capture from #6358. People and access shows Viewer, the loopback warning, Create link and the empty list. The invitation test still mounts AccessSection separately and passed in Chromium. The phone draft checks do not change that setup or this image. No external account or network access was tested.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Reviewed the historical 1440 px dark capture from #6358. Share this invitation shows This computer only, focus on Copy link and a pending Viewer invitation with Cancel invitation. The invitation test still mounts AccessSection separately and passed in Chromium. The phone draft checks do not change that setup or this image. No external account or network access was tested.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

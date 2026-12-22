@@ -1,0 +1,9 @@
+{
+  "revision": "8f26ad6e0e47fe734638115549e9047b48bc61fb",
+
+  "notes": [
+    {"path":"docs/guides/release-rings.md","note":"Checked the live PR diff planner and delivery workflow against the releasing and release rings guides. Editing the Windows updater proof or its tree inventory now selects desktop validation. The five job families, scheduled qualification, build stamps, delivery channels and promotion gates are unchanged.","inputs":["scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the live PR diff planner and delivery workflow against the releasing and release rings guides. Editing the Windows updater proof or its tree inventory now selects desktop validation. The five job families, scheduled qualification, build stamps, delivery channels and promotion gates are unchanged.","inputs":["scripts/pr-delivery-paths.json"]}
+  ]
+}

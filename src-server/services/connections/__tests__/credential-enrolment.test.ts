@@ -217,6 +217,24 @@ describe('a non-zero exit is how these CLIs signal signed-out', () => {
     expect(result.state).toBe('unauthenticated');
   });
 
+  test('Codex reports a signed-out account after a PATH alias warning', async () => {
+    const warning =
+      'WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries';
+    for (const [stderr, state] of [
+      [warning, 'unknown'],
+      [`${warning}\nNot logged in`, 'unauthenticated'],
+      [`${warning}\nLogged in using ChatGPT`, 'unknown'],
+      ['Configuration error\nNot logged in', 'unknown'],
+    ]) {
+      const result = await verifyEnrolment(
+        'codex',
+        '/p',
+        rejectingDeps({ stderr }),
+      );
+      expect(result.state).toBe(state);
+    }
+  });
+
   test('codex: exit 1 with its message on STDERR reads as unauthenticated', async () => {
     const result = await verifyEnrolment(
       'codex',

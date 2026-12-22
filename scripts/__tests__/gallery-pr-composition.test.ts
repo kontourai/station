@@ -146,6 +146,7 @@ describe.skipIf(process.platform === 'win32')(
         );
         expect(capture.out).toContain('run test:e2e:screenshot');
         const screens = capture.output.trim().replace(/^screens=/, '');
+        expect(capture.output).not.toContain('deferred');
         for (const id of ['diff', 'assertions']) {
           const run = runStep(
             stepRun((step) => step.id === id, id),
@@ -161,6 +162,42 @@ describe.skipIf(process.platform === 'win32')(
         }
       },
     );
+
+    it('captures nothing, and passes, when no specific screens are affected', () => {
+      const { dir } = runner();
+      mkdirSync(join(dir, 'scripts'));
+      writeFileSync(
+        join(dir, 'scripts/gallery-pr-selection.mjs'),
+        'console.log("defer")',
+      );
+      writeFileSync(join(dir, 'npm'), '#!/bin/sh\nprintf "%s\\n" "$*"\n', {
+        mode: 0o755,
+      });
+      const capture = runStep(
+        stepRun((step) => step.id === 'capture', 'capture'),
+        dir,
+        { FULL_GALLERY: 'false', BASE_SHA: 'a'.repeat(40) },
+        dir,
+      );
+      expect(capture.status, capture.out).toBe(0);
+      expect(capture.output.trim()).toBe('deferred=true');
+      expect(capture.out).not.toContain('test:e2e:screenshot');
+      const verdict = (deferred: string) =>
+        runStep(
+          stepRun((step) => step.name === 'Gallery verdict', 'verdict'),
+          dir,
+          {
+            COMPOSE: 'success',
+            CAPTURE: 'success',
+            DIFF: 'skipped',
+            ASSERTIONS: 'skipped',
+            DEFERRED: deferred,
+          },
+        );
+      expect(verdict('true').status).toBe(0);
+      // Without the deferral, a comparison that did not run stays red.
+      expect(verdict('').status).toBe(1);
+    });
   },
 );
 

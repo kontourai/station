@@ -280,6 +280,9 @@ test.describe
         ).toBeVisible({ timeout: 15_000 });
 
         // Sign out, then sign in with the passkey alone.
+        await guest
+          .getByText('Account · passkey.guest', { exact: true })
+          .click();
         await guest.getByRole('button', { name: 'Sign out' }).click();
         await expect(
           guest.getByRole('button', { name: 'Sign in with a passkey' }),

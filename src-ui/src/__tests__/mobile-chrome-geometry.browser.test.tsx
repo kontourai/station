@@ -18,6 +18,9 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
  * - A Station chip on a phone is the dot and the chevron at the 44px floor:
  *   the name and the state word stay out of the row (they are in its
  *   accessible name), so no Station name can widen the header.
+ * - The app toolbar stays at the top of the visible area when it starts
+ *   below the layout viewport's top, as when iOS scrolls the page to the
+ *   field the software keyboard types into (`visualViewport.offsetTop`).
  */
 const fixture = `
 import React from 'react';
@@ -33,13 +36,20 @@ import './src-ui/src/components/control-surfaces.css';
 const viewport = new EventTarget();
 window.__toolbar = 0;
 Object.defineProperty(viewport, 'height', { get: () => window.innerHeight - window.__toolbar });
-Object.defineProperty(viewport, 'offsetTop', { get: () => 0 });
+window.__offsetTop = 0;
+Object.defineProperty(viewport, 'offsetTop', { get: () => window.__offsetTop });
 Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
 window.__setToolbar = (px) => { window.__toolbar = px; viewport.dispatchEvent(new Event('resize')); };
+window.__setOffsetTop = (px) => { window.__offsetTop = px; viewport.dispatchEvent(new Event('scroll')); };
 installVisualViewportInset(window);
 
 const icon = <span className="composer-choice__icon"><svg width="24" height="24"/></span>;
 createRoot(document.getElementById('root')).render(<>
+  <div className="app" style={{height: 844}}>
+    <div className="app__main" style={{height: 844}}>
+      <header className="app-toolbar" data-testid="app-toolbar">Station</header>
+    </div>
+  </div>
   <DialogHistoryHostBoundary>
     <ResponsiveDialogSurface onClose={()=>{}} ariaLabel="Notifications" layer="dialog" overlayClassName="notification-history-overlay responsive-sheet" panelClassName="notification-history notification-history--sheet">
       <div style={{height: 120}}>All caught up</div>
@@ -138,6 +148,28 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
       };
     });
     expect(alert).toEqual({ width: 44, nameDrawn: false, stateDrawn: false });
+
+    // iOS with the keyboard open: the visible area starts 396px down the
+    // layout viewport, which the sticky toolbar is placed against. The
+    // toolbar moves with it rather than staying above the screen.
+    const toolbarTop = () =>
+      page
+        .getByTestId('app-toolbar')
+        .evaluate((element) => element.getBoundingClientRect().top);
+    expect(await toolbarTop()).toBe(0);
+    await page.evaluate(() => window.__setOffsetTop(396));
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.documentElement.style.getPropertyValue(
+            '--visual-viewport-top',
+          ),
+        ),
+      )
+      .toBe('396px');
+    await expect.poll(toolbarTop).toBe(396);
+    await page.evaluate(() => window.__setOffsetTop(0));
+    await expect.poll(toolbarTop).toBe(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -147,5 +179,6 @@ test('phone chrome stands clear of the browser toolbar and keeps its names', asy
 declare global {
   interface Window {
     __setToolbar(px: number): void;
+    __setOffsetTop(px: number): void;
   }
 }

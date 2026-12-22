@@ -96,13 +96,14 @@ class PersonOnlyAdapter implements ProviderAdapterShape {
   }
 }
 
-function setup() {
+function setup(promptSuggestionsEnabled = false) {
   const home = makeTempDir('station-person-only-');
   const store = new EventStore(join(home, 'orchestration.sqlite'));
   stores.push(store);
   const adapter = new PersonOnlyAdapter();
   const service = new OrchestrationService({
     eventStore: store,
+    promptSuggestionsEnabled: () => promptSuggestionsEnabled,
     adoptionLedger: store.createAdoptionLedger(),
     eventBus: new EventBus(),
     adapterRegistry: {
@@ -221,6 +222,28 @@ describe('a person-only engine', () => {
     expect(s.adapter.sends[0]?.personText).toBe('Fix the flaky test');
   });
 
+  test('only an opted-in ordinary chat asks for a next step, outside the displayed prompt', async () => {
+    const s = setup(true);
+    await personStarted(s, 'chat');
+    const send = () =>
+      s.service.dispatchWithReceipt(
+        {
+          type: 'sendTurn',
+          input: { threadId: 'chat', input: 'Investigate the failure' },
+        },
+        context,
+        { personAuthored: true },
+      );
+    await send();
+    expect(s.adapter.sends[0]?.input).not.toContain('Next step:');
+    Object.assign(s.adapter.metadata, { turnAuthorship: undefined });
+    await send();
+    expect(s.adapter.sends[1]).toMatchObject({
+      input: expect.stringContaining('Next step:'),
+      displayInput: 'Investigate the failure',
+    });
+  });
+
   test("a person's typed turn to an ordinary engine carries no personText", async () => {
     const s = setup();
     Object.assign(s.adapter.metadata, { turnAuthorship: undefined });
@@ -235,6 +258,7 @@ describe('a person-only engine', () => {
     );
     expect(s.adapter.sends).toHaveLength(1);
     expect(s.adapter.sends[0]).not.toHaveProperty('personText');
+    expect(s.adapter.sends[0]?.input).not.toContain('Next step:');
   });
 
   test('an unmarked send loses any personText a body supplied', async () => {

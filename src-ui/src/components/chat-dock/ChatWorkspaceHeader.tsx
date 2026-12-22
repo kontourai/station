@@ -29,7 +29,12 @@ import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { ChatsBackMark } from './ChatsBackMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
-import type { ChatWorkspaceAction } from './chatHeaderActions';
+import {
+  actionsForSurface,
+  buildChatActions,
+  type ChatActionsInput,
+  type ChatWorkspaceAction,
+} from './chatHeaderActions';
 import { chatMenuGlyph, chatMenuRows } from './chatMenuRows';
 import {
   type DockChromeShowing,
@@ -83,12 +88,23 @@ interface ChatWorkspaceHeaderProps {
   /** The Chats list beside this pane (the Chats page) has New chat. */
   inboxBeside?: boolean;
   onNewChat?: () => void;
+  chatActions?: ChatActionsInput;
   actions: readonly ChatWorkspaceAction[];
   notice?: ReactNode;
 }
 
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
-  const { chrome, isMobile, fullscreen, changes, details, actions } = props;
+  const { chrome, isMobile, fullscreen, changes, details, chatActions } = props;
+  // Keep menu construction with the lazy header so Home can load the dock without it.
+  const actions = chatActions
+    ? [
+        ...actionsForSurface(
+          buildChatActions(chatActions),
+          isMobile ? 'phone' : 'desktop',
+        ),
+        ...props.actions,
+      ]
+    : props.actions;
   const slots = useRegionChromeSlots();
   const detailsShortcut = useShortcutDisplay('dock.details');
   const header = useRef<HTMLDivElement>(null);

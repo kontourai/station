@@ -264,6 +264,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'chat-host-images': 'station',
   'reply-signature': 'device',
   'chat-title-model': 'station',
+  'prompt-suggestions': 'station',
   'terminal-history': 'station',
   'terminal-history-location': 'station',
   'terminal-history-max-age': 'station',

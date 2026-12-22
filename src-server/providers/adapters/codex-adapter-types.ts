@@ -138,6 +138,8 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
   preparedResumeBindingKey?: string;
   externalThreadId: string;
   codexThreadId: string;
+  promptSuggestions?: boolean;
+  sampledTurnId?: string;
   reportedApprovalReviewer?: import('@kontourai/station-contracts/provider').EngineApprovalReviewer;
   process: CodexProcessLike;
   session: ProviderSession;

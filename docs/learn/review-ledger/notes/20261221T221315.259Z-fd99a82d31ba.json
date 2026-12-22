@@ -1,0 +1,13 @@
+{
+  "revision": "43c6fe702e74b8661ecfd05c9bbf12fbbc5501be",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the revised coverage button in UsageRollupPanel at 8d99e85056. Coverage status remains available without the decorative icon. The provider account is the source for charges. Usage across Stations displays reported costs separately from optional estimates and keeps totals visible when the receipt page is empty.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the monitoring reference again after the provider charge clarification. The observations and completeness discussion still describes separate export and retained history checks. This panel makes no claim of billing reconciliation.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared all 63 entries after recapture. Only the usage image, revision and capture evidence changed. The linked Project and Task walkthrough and its four cited assets are unchanged.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Checked the revised crop from 8d99e85056 against the rendered light and dark views. The text-only coverage action, provider and Task totals and empty receipt page match the controlled response. Both tables fit the desktop crop. Only their containers scroll horizontally at phone width. This is synthetic usage evidence.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "revision": "77165b425c0bccee03bfa834ad38b0a95eb8c4d1",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed Saved drafts against the composer dialog and local store. Confirmed failed text and image saves preserve older prompts and a retry restores one complete prompt after reload. Inspected keyboard and touch Chromium fixtures in both themes. This does not qualify other tabs, physical devices or external providers.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/PortableDraftsMenu.tsx","src-ui/src/contexts/chat-drafts-store.ts","src-ui/src/__tests__/chat-drafts-store.test.ts","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the device-local store against its session, browser, shell and SDK callers. Saved drafts now publish only after storage succeeds. The composer already has file bytes, so its write includes eligible images with the prompt. Automatic draft fallback, session keys, legacy reads, provider selection and SDK contracts are unchanged.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the device-local store against its session, browser, shell and SDK callers. Saved drafts now publish only after storage succeeds. The composer already has file bytes, so its write includes eligible images with the prompt. Automatic draft fallback, session keys, legacy reads, provider selection and SDK contracts are unchanged.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the device-local store against its session, browser, shell and SDK callers. Saved drafts now publish only after storage succeeds. The composer already has file bytes, so its write includes eligible images with the prompt. Automatic draft fallback, session keys, legacy reads, provider selection and SDK contracts are unchanged.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the device-local store against its session, browser, shell and SDK callers. Saved drafts now publish only after storage succeeds. The composer already has file bytes, so its write includes eligible images with the prompt. Automatic draft fallback, session keys, legacy reads, provider selection and SDK contracts are unchanged.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the device-local store against its session, browser, shell and SDK callers. Saved drafts now publish only after storage succeeds. The composer already has file bytes, so its write includes eligible images with the prompt. Automatic draft fallback, session keys, legacy reads, provider selection and SDK contracts are unchanged.","inputs":["src-ui/src/contexts/chat-drafts-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked desktop Drafts and phone Saved drafts in the composer. A refused save keeps the name and enables retry. The dialog reports success only for a stored copy. Restoring replaces the current message without sending.","inputs":["src-ui/src/components/chat/PortableDraftsMenu.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked desktop Drafts and phone Saved drafts in the composer. A refused save keeps the name and enables retry. The dialog reports success only for a stored copy. Restoring replaces the current message without sending.","inputs":["src-ui/src/components/chat/PortableDraftsMenu.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the isolated Chromium storage refusal, retry and reload cases at 390 and 1440 pixels. The new cases exercise image and text restoration without a send. The Home, reader intent, delivery and visual assistance coverage remains separate.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the isolated Chromium storage refusal, retry and reload cases at 390 and 1440 pixels. The new cases exercise image and text restoration without a send. The Home, reader intent, delivery and visual assistance coverage remains separate.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the isolated Chromium storage refusal, retry and reload cases at 390 and 1440 pixels. The new cases exercise image and text restoration without a send. The Home, reader intent, delivery and visual assistance coverage remains separate.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

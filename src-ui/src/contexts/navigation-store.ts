@@ -13,6 +13,7 @@ import {
   DIALOG_HISTORY_KEY,
   DIALOG_INDEXED_KEY,
   MOBILE_READER_HISTORY_PREFIX,
+  releaseCoveredReaders,
   setCollapsedDialogEntryAdopter,
   withoutDialogStamps,
 } from '../components/dialog-history';
@@ -1539,6 +1540,7 @@ class NavigationStore {
   }
 
   setActiveChat(id: string | null, intent?: ActiveChatHistory) {
+    if (id !== this.state.activeChat) releaseCoveredReaders();
     const params = {
       ...(isTranscriptChatLinkEntry() && clearSurfaceDeepLinkParams()),
       chat: id,

@@ -1,0 +1,9 @@
+{
+  "revision": "b1324a9a84038ca462c78deef4ffc879cea04c6e",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Checked chat-03 item 6 against the first-release decision, screen index and slice 4.2. The Model row replaces the sentence about the only model. Its full ID is available on demand. The Usage tab, ten areas, screen and item counts, provider vocabulary, slice numbers and ownership are unchanged.","inputs":["docs/design/first-release-chat.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Checked chat-03 item 6 against the first-release decision, screen index and slice 4.2. The Model row replaces the sentence about the only model. Its full ID is available on demand. The Usage tab, ten areas, screen and item counts, provider vocabulary, slice numbers and ownership are unchanged.","inputs":["docs/design/first-release-chat.md"]}
+  ]
+}

@@ -41,7 +41,7 @@ function gate() {
   });
   return { promise, resolve };
 }
-it('a client reconnects through GET events and receives the detached durable Station turn exactly once', async () => {
+async function startRunningTurn() {
   const home = temp('durable-reconnect-');
   const memory = new FileMemoryAdapter({ projectHomeDir: home });
   await memory.createConversation({
@@ -166,7 +166,12 @@ it('a client reconnects through GET events and receives the detached durable Sta
     eventBus: ctx.eventBus,
     fetch: async (input, init) =>
       chat.fetch(
-        new Request(input, { ...init, signal: relayDisconnected.signal }),
+        new Request(input, {
+          ...init,
+          signal: init?.signal
+            ? AbortSignal.any([relayDisconnected.signal, init.signal])
+            : relayDisconnected.signal,
+        }),
       ),
     durable: {
       enabled: owner.enabled,
@@ -266,6 +271,29 @@ it('a client reconnects through GET events and receives the detached durable Sta
     },
     { timeout: 10_000 },
   );
+  return {
+    service,
+    owner,
+    store,
+    relayDisconnected,
+    release,
+    events,
+    cursor,
+    failures,
+    modelCalls: () => modelCalls,
+  };
+}
+
+it('a client reconnects through GET events and receives the detached durable Station turn exactly once', async () => {
+  const {
+    store,
+    relayDisconnected,
+    release,
+    events,
+    cursor,
+    failures,
+    modelCalls,
+  } = await startRunningTurn();
   relayDisconnected.abort('relay transport disconnected');
   release.resolve();
   await vi.waitFor(
@@ -301,6 +329,40 @@ it('a client reconnects through GET events and receives the detached durable Sta
   expect(
     replayed.filter((event) => event.method === 'turn.completed'),
   ).toHaveLength(1);
-  expect(modelCalls).toBe(1);
+  expect(modelCalls()).toBe(1);
   expect(failures).toEqual([]);
+});
+
+it('Stop publishes the matching durable cancellation even when the model settles after the relay closes', async () => {
+  const { service, store, owner, release, modelCalls } =
+    await startRunningTurn();
+  const history = () =>
+    store.listEvents('conversation').map((row) => row.payload);
+  const start = history().find((event) => event.method === 'turn.started');
+  if (!start?.turnId || !start.invocationId)
+    throw Error('Missing turn identity');
+  const { turnId, invocationId } = start;
+
+  await service.dispatch(
+    { type: 'interruptTurn', threadId: 'conversation', turnId },
+    { userId: 'owner' },
+  );
+  expect(history()).toContainEqual(
+    expect.objectContaining({ method: 'session.stop-settled' }),
+  );
+  release.resolve();
+  await vi.waitFor(() =>
+    expect(owner.read('conversation', turnId)?.turn.state).toBe('cancelled'),
+  );
+  await vi.waitFor(() =>
+    expect(
+      history().filter((event) => event.method === 'turn.aborted'),
+    ).toEqual([
+      expect.objectContaining({ turnId, invocationId, reason: 'cancelled' }),
+    ]),
+  );
+  expect(history().some((event) => event.method === 'turn.completed')).toBe(
+    false,
+  );
+  expect(modelCalls()).toBe(1);
 });

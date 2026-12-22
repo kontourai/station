@@ -106,7 +106,8 @@ describe('gallery screen sources', () => {
       'scripts/verification-policy-gate.mjs',
       'docs/guides/testing.md',
     ];
-    const selection = selectGalleryScreens(paths);
+    const moduleGraph = createUiModuleGraph(process.cwd());
+    const selection = selectGalleryScreens(paths, { moduleGraph });
     expect(selection).toContain('schedule');
     expect(selection).toContain('developer-telemetry');
     expect(selection).not.toContain('home');
@@ -118,7 +119,10 @@ describe('gallery screen sources', () => {
       'package.json',
       'tests/screenshots.spec.ts',
     ]) {
-      expect(selectGalleryScreens([...paths, path]), path).toBeNull();
+      expect(
+        selectGalleryScreens([...paths, path], { moduleGraph }),
+        path,
+      ).toBeNull();
     }
   }, 60000);
 

@@ -1,5 +1,10 @@
 import { dirname, resolve } from 'node:path';
-import { type Browser, chromium, type Page } from '@playwright/test';
+import {
+  type Browser,
+  chromium,
+  type LaunchOptions,
+  type Page,
+} from '@playwright/test';
 import { build, type Plugin } from 'esbuild';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -29,14 +34,19 @@ export const fixtureRequestScope: Plugin = {
   },
 };
 
-/** Mount production React owners in Chromium without the app's API startup. */
+/** Mount production React owners in a browser without the app's API startup. */
 export async function scrollBrowserFixture(
   contents: string,
   plugins: Plugin[] = [],
   /** Page options for a geometry that needs them (a coarse-pointer phone). */
   pageOptions: Parameters<Browser['newPage']>[0] = {},
   beforeNavigate?: (page: Page) => Promise<void>,
-  launchOptions: Parameters<typeof chromium.launch>[0] = {},
+  {
+    browserType = chromium,
+    ...launchOptions
+  }: LaunchOptions & {
+    browserType?: typeof chromium;
+  } = {},
 ) {
   const result = await build({
     stdin: { contents, loader: 'tsx', resolveDir: ROOT },
@@ -88,7 +98,7 @@ export async function scrollBrowserFixture(
   )!.text;
   const css =
     result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
-  const browser: Browser = await chromium.launch(launchOptions);
+  const browser: Browser = await browserType.launch(launchOptions);
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     ...pageOptions,

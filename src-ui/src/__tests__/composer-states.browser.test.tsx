@@ -114,12 +114,14 @@ const fixture = `
   function Reply({state, name, host}) {
     const textareaRef = useRef(null);
     const [input, setInput] = useState(state.text);
+    const [dismissed, setDismissed] = useState(false);
     const model = state.longModel ? LONG : 'GLM-5.4';
     return <div className={host} data-composer={name} style={{display:'flex',flexDirection:'column',flex:'none'}}>
       <ChatInputArea agentSlug="opencode" sessionId={name} input={input} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={false} modelSupportsAttachments fileAttachmentsSupported fontSize={14} dockHeight={600} apiBase="http://station.test" canModelSelect
         availableModels={[{id:'glm',name:model}]} currentModel="glm" agentDefaultModel="glm" modelQuery={null} commandQuery={null} slashCommands={[]}
         agentLabel="OpenCode" agentIcon={<AgentIcon agent={agent} size="small"/>}
         voiceState={state.notice ? 'error' : 'idle'} voiceError={state.notice ? SAID : undefined} voiceSupported onVoiceStart={noop} onVoiceStop={noop}
+        promptSuggestion={!dismissed && state.suggestion ? {text:state.suggestion, dismiss:()=>setDismissed(true)} : undefined}
         composerNotice={state.notice ? 'Next turn starts on Codex' : undefined}
         onInputChange={setInput} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
     </div>;
@@ -476,3 +478,74 @@ for (const theme of ['dark', 'light'] as const)
           await browser.close();
         }
       });
+
+for (const theme of ['dark', 'light']) {
+  for (const width of [390, 1440]) {
+    test(`suggested prompt wraps and inserts into the focused draft at ${width}px in ${theme} mode`, async () => {
+      const suggestion = 'Add a regression test for the empty search state.';
+      const { browser, page, errors } = await scrollBrowserFixture(
+        fixture,
+        [deviceSettingsStub, unrelated],
+        { viewport: { width, height: 900 }, hasTouch: width === 390 },
+        async (page) => {
+          await page.addInitScript(
+            ({ suggestion }) => {
+              Object.assign(window, {
+                composerState: { text: '', suggestion },
+              });
+            },
+            { theme, suggestion },
+          );
+        },
+      );
+      try {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        const dock = page.locator('[data-composer="reply-dock"]');
+        const insert = dock.getByRole('button', {
+          name: 'Insert suggestion',
+          exact: false,
+        });
+        await insert.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const group = dock.getByRole('group', {
+          name: 'Suggested next prompt',
+        });
+        for (const button of [
+          ...(await group.getByRole('button').all()),
+          dock.getByRole('button', { name: 'Send suggestion' }),
+        ]) {
+          const size = await button.evaluate((el) => ({
+            fits:
+              el.scrollWidth <= el.clientWidth &&
+              el.scrollHeight <= el.clientHeight,
+            height: el.getBoundingClientRect().height,
+          }));
+          expect(size.fits).toBe(true);
+          if (width === 390) expect(size.height).toBeGreaterThanOrEqual(44);
+          await button.click({ trial: true });
+        }
+        await page.mouse.move(0, 0);
+        await dock.screenshot({
+          path: resolve(OUT, `suggestion-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await insert.click();
+        const field = dock.locator('textarea');
+        expect(await field.inputValue()).toBe(suggestion);
+        expect(
+          await field.evaluate((el) => el === document.activeElement),
+        ).toBe(true);
+        expect(await group.count()).toBe(0);
+        await dock.screenshot({
+          path: resolve(OUT, `inserted-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        expect(errors).toEqual([]);
+      } finally {
+        await browser.close();
+      }
+    });
+  }
+}

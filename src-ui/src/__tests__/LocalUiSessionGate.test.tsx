@@ -7,10 +7,11 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
-import { type ReactNode, StrictMode, useEffect } from 'react';
+import { type ReactNode, StrictMode, useContext, useEffect } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { LocalUiSessionGate } from '../components/LocalUiSessionGate';
 import { ApiBaseProvider } from '../contexts/ApiBaseContext';
+import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { DEGRADED_QUERY_TIMEOUT_MS } from '../hooks/useDegradedQueryState';
 import { resetLocalUiBootstrapForTests } from '../lib/local-ui-bootstrap';
 import {
@@ -22,6 +23,15 @@ import { PlatformBootstrap } from '../platform/PlatformProfileContext';
 function ProtectedDataProbe({ onMount }: { onMount: () => void }) {
   useEffect(onMount, [onMount]);
   return <div>Protected application mounted</div>;
+}
+
+function RemovalProbe() {
+  const removed = useContext(BrowserSessionRemoved);
+  return (
+    <button type="button" onClick={removed ?? undefined}>
+      Confirm removal
+    </button>
+  );
 }
 
 function renderGate(children: ReactNode) {
@@ -157,6 +167,32 @@ describe('LocalUiSessionGate (station#2093)', () => {
         signal: expect.any(AbortSignal),
       },
     );
+  });
+
+  test('a confirmed removal retires the protected tree and cached session until a new link arrives', async () => {
+    const fetchMock = vi.fn(async () => Response.json({}));
+    vi.stubGlobal('fetch', fetchMock);
+    window.history.replaceState(
+      null,
+      '',
+      `/#station-ui-bootstrap=${'a'.repeat(43)}`,
+    );
+    const first = renderGate(<RemovalProbe />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Confirm removal' }),
+    );
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
+    expect(screen.queryByText('Confirm removal')).toBeNull();
+    first.unmount();
+    renderGate(<RemovalProbe />);
+    await screen.findByRole('heading', { name: 'Connect to your Station' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      window.location.hash = `#station-ui-bootstrap=${'b'.repeat(43)}`;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    await screen.findByRole('button', { name: 'Confirm removal' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   test('mounts protected providers after the launcher capability creates the session', async () => {

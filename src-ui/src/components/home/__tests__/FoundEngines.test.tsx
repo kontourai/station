@@ -18,6 +18,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
+  authorityKey: 'a',
   connections: [] as unknown[],
   connectionsLoading: false,
   connectionsError: false,
@@ -119,7 +120,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://station.test',
-    authorityKey: 'a',
+    authorityKey: sdk.authorityKey,
   }),
 }));
 vi.mock('../../../hooks/useSystemStatus', () => ({
@@ -294,6 +295,7 @@ function Nothing({
 }
 
 beforeEach(() => {
+  sdk.authorityKey = 'a';
   sdk.connections = [];
   sdk.connectionsLoading = false;
   sdk.connectionsError = false;
@@ -398,7 +400,27 @@ describe('Home — what Station found', () => {
     ).toBeNull();
   });
 
-  test('needs sign-in, Claude Code or Codex: the row offers Sign in, which opens Station’s sign-in for that engine, and no longer shows the engine’s command', () => {
+  test('leaving the Station while account sign-in loads discards the request', async () => {
+    sdk.connections = [CODEX_SIGNED_OUT];
+    const { rerender } = render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
+    expect(
+      screen.getByRole('status', { name: 'Loading sign-in' }),
+    ).toBeTruthy();
+    sdk.authorityKey = 'other';
+    rerender(<Harness />);
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();
+    sdk.authorityKey = 'a';
+    rerender(<Harness />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('account-sign-in-sheet')).toBeNull();
+  });
+
+  test('the signed-out Codex row opens its account sheet and keeps the command there', async () => {
     sdk.connections = [CODEX_SIGNED_OUT];
     render(<Harness />);
 
@@ -412,9 +434,9 @@ describe('Home — what Station found', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Codex' }));
     // The sheet gets the engine's own command as the by-hand way.
-    expect(screen.getByTestId('account-sign-in-sheet').textContent).toContain(
-      'Account sheet for codex (codex login)',
-    );
+    expect(
+      (await screen.findByTestId('account-sign-in-sheet')).textContent,
+    ).toContain('Account sheet for codex (codex login)');
     // Opened from a row with no message in the composer: nothing is said to be kept.
     expect(
       screen.getByTestId('account-sign-in-sheet').textContent,

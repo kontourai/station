@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, realpathSync, type Stats } from 'node:fs';
 import { mkdir, readdir } from 'node:fs/promises';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import { WORKTREE_UNAVAILABLE_CODE } from '@kontourai/station-contracts/provider-failure';
 import {
@@ -364,6 +372,38 @@ async function worktreeRecordDirectories(commonDir: string): Promise<string[]> {
   return (await readdir(records, { withFileTypes: true }))
     .filter((entry) => entry.isDirectory())
     .map((entry) => join(records, entry.name));
+}
+
+// Git for Windows resolves relative gitdir pointers through the checked
+// common directory's junction, so its listing can name a temporary path.
+// Only reconcile an exact branch and pointer. Never treat that listing as
+// evidence that the actual checkout is absent.
+type TaskRegistration = WorktreeListEntry & { listedPath?: string };
+
+async function taskRegistration(
+  repository: LiveRepository,
+  entry: WorktreeListEntry,
+): Promise<TaskRegistration> {
+  if (process.platform !== 'win32' || !entry.branch || existsSync(entry.path))
+    return entry;
+  const { commonDir, env } = repository;
+  for (const record of await worktreeRecordDirectories(commonDir)) {
+    const head = await readSmallRegularFile(join(record, 'HEAD'), 8192);
+    if (head?.toString('utf8').trimEnd() !== `ref: refs/heads/${entry.branch}`)
+      continue;
+    const pointer = (await readSmallRegularFile(join(record, 'gitdir'), 8192))
+      ?.toString('utf8')
+      .trimEnd();
+    if (!pointer || isAbsolute(pointer)) continue;
+    const linked = join(env.GIT_COMMON_DIR, 'worktrees', basename(record));
+    const path = worktreeRecordFolder(record, pointer);
+    if (
+      path !== entry.path &&
+      worktreeRecordFolder(linked, pointer) === entry.path
+    )
+      return { ...entry, path, listedPath: entry.path };
+  }
+  return entry;
 }
 
 async function registeredWorktreeRecords(
@@ -1256,7 +1296,7 @@ export class WorktreeProvisioningService {
       await this.forgetMissingRegistration(
         found.repoRoot,
         found.commonDir,
-        stale.path,
+        stale,
       );
     const startedAt = performance.now();
     try {
@@ -1334,8 +1374,9 @@ export class WorktreeProvisioningService {
   private async forgetMissingRegistration(
     repoRoot: string,
     commonDir: string,
-    folder: string,
+    entry: TaskRegistration,
   ): Promise<void> {
+    const folder = entry.path;
     if (await registeredWorktreeContainsSubmodules(commonDir, folder))
       throw new TaskPreviousWorktreeError(
         'task-worktree-has-submodules',
@@ -1346,6 +1387,34 @@ export class WorktreeProvisioningService {
     });
     let result: GitCommandResult;
     try {
+      if (entry.listedPath) {
+        // This is a new snapshot. Refuse an ambiguous or moved registration,
+        // and never ask Git to remove a checkout at the temporary spelling.
+        const listing = await this.git.run(
+          [
+            '-C',
+            repository.top,
+            ...repository.repoArgs,
+            'worktree',
+            'list',
+            '--porcelain',
+            '-z',
+          ],
+          { env: repository.env },
+        );
+        const matches = parseWorktreeList(listing.stdout)
+          .map(canonicalWorktreeEntry)
+          .filter((candidate) => candidate.path === entry.listedPath);
+        const current = matches.length === 1 && matches[0];
+        if (
+          !current ||
+          current.locked ||
+          current.branch !== entry.branch ||
+          (await taskRegistration(repository, current)).path !== folder
+        )
+          throw new Error('The previous Task worktree registration changed.');
+        assertTaskWorktreeStillMissing(entry.listedPath);
+      }
       assertTaskWorktreeStillMissing(folder);
       result = await this.git.run(
         [
@@ -1355,7 +1424,7 @@ export class WorktreeProvisioningService {
           'worktree',
           'remove',
           '--',
-          folder,
+          entry.listedPath ?? folder,
         ],
         { allowAnyCode: true, env: repository.env },
       );
@@ -2668,10 +2737,10 @@ export class WorktreeProvisioningService {
         commonDir: string;
         branchExists: boolean;
         /** Git still registers this branch at the derived path, now gone. */
-        staleOwnRecord: WorktreeListEntry | undefined;
+        staleOwnRecord: TaskRegistration | undefined;
         checkedOutElsewhere: boolean;
         /** Gone folders git still registers this branch at, elsewhere. */
-        staleElsewhere: WorktreeListEntry[];
+        staleElsewhere: TaskRegistration[];
       }
   > {
     // The folder's own repository, opened the way creation opens it, never
@@ -2727,7 +2796,11 @@ export class WorktreeProvisioningService {
         ).stdout,
       ).map(canonicalWorktreeEntry);
       const expectedPath = canonicalizePath(worktreePath);
-      const own = registered.filter((entry) => entry.branch === branch);
+      const own: TaskRegistration[] = [];
+      for (const entry of registered) {
+        if (entry.branch === branch)
+          own.push(owner ? await taskRegistration(repository, entry) : entry);
+      }
       const checkedOutElsewhere = own.some(
         (entry) => entry.path !== expectedPath && existsSync(entry.path),
       );

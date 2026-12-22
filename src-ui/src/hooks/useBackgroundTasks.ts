@@ -1,14 +1,4 @@
-// archive#1301 — the one hook the UI uses to read a chat's
-// background-tasks Running/Finished view. Subscribes to both external
-// stores it depends on (`backgroundTasksStore` for tool/delegate events,
-// `activeChatsStore` for the existing provider-background-subagent
-// registry) and recomputes the merged selector only when either snapshot
-// actually changes.
-import {
-  type ChildWorkItem,
-  type ChildWorkRegistryState,
-  childWorkKey,
-} from '@kontourai/station-contracts/child-work';
+// The Agents view and its badges read the same Station partitions.
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { useOptionalConversationConnection } from '../components/conversation/ConversationConnectionContext';
@@ -75,6 +65,21 @@ export function useBackgroundTasksPartition(
   return apiBase;
 }
 
+function useBackgroundSnapshot<T>(
+  apiBase: string | undefined,
+  getSnapshot: () => T,
+): T {
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
+    [apiBase],
+  );
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+function sameItems<T>(a: readonly T[], b: readonly T[]) {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
+
 /**
  * This chat's background-tasks view (Running + Finished), or the empty view
  * for a null `chatThreadId` (no chat open) so callers never need a null
@@ -90,12 +95,6 @@ export function useChatBackgroundTasks(
     chatThreadId: string;
     apiBase: string | undefined;
     tasksState: ReturnType<typeof backgroundTasksStore.getSnapshot>;
-    providerRegistry:
-      | ReturnType<typeof childWorkGlobalStore.getPartition>['registry']
-      | undefined;
-    providerReporters: ReturnType<
-      typeof backgroundTasksStore.getSnapshot
-    >['providerReporters'];
     providerItems: ReturnType<typeof selectStationProviderItems> | undefined;
     entries: BackgroundTaskEntry[];
     providerTasks: ReturnType<
@@ -111,17 +110,18 @@ export function useChatBackgroundTasks(
       apiBase === undefined
         ? undefined
         : childWorkGlobalStore.getPartition(apiBase).registry;
-    const cached = cacheRef.current;
+    const last = cacheRef.current;
+    const cached =
+      last?.chatThreadId === chatThreadId && last.apiBase === apiBase
+        ? last
+        : undefined;
     const providerItems = providerRegistry
       ? selectStationProviderItems(tasksState, providerRegistry, chatThreadId)
       : undefined;
     const sameProviderItems =
-      cached?.chatThreadId === chatThreadId &&
-      cached.apiBase === apiBase &&
-      cached.providerItems?.length === providerItems?.length &&
-      cached.providerItems?.every(
-        (item, index) => item === providerItems?.[index],
-      );
+      cached?.providerItems &&
+      providerItems &&
+      sameItems(cached.providerItems, providerItems);
     const providerTasks =
       apiBase === undefined
         ? activeChatsStore.getSnapshot()[chatThreadId]?.backgroundTasks
@@ -130,8 +130,6 @@ export function useChatBackgroundTasks(
           : stationProviderTasks(providerItems ?? []);
     if (
       cached &&
-      cached.chatThreadId === chatThreadId &&
-      cached.apiBase === apiBase &&
       cached.tasksState === tasksState &&
       cached.providerTasks === providerTasks
     ) {
@@ -148,20 +146,14 @@ export function useChatBackgroundTasks(
     );
     if (
       cached &&
-      cached.chatThreadId === chatThreadId &&
-      cached.apiBase === apiBase &&
       cached.providerTasks === providerTasks &&
       cached.view.toolHistoryLimited ===
         tasksState.limitedToolChats?.[chatThreadId] &&
-      cached.entries.length === entries.length &&
-      cached.entries.every((entry, index) => entry === entries[index])
+      sameItems(cached.entries, entries)
     ) {
       cacheRef.current = {
         ...cached,
         tasksState,
-        providerRegistry,
-        providerReporters: tasksState.providerReporters,
-        providerItems,
       };
       return cached.view;
     }
@@ -174,8 +166,6 @@ export function useChatBackgroundTasks(
       chatThreadId,
       apiBase,
       tasksState,
-      providerRegistry,
-      providerReporters: tasksState.providerReporters,
       providerItems,
       entries,
       providerTasks,
@@ -184,11 +174,7 @@ export function useChatBackgroundTasks(
     return view;
   }, [chatThreadId, apiBase]);
 
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
-    [apiBase],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useBackgroundSnapshot(apiBase, getSnapshot);
 }
 
 /**
@@ -226,36 +212,6 @@ export function useChatStoreKey(chatId: string | null): string | null {
   );
 }
 
-/** Running-count only, for the entry-point badge. */
-/**
- * The chat's running engine subagents: those the stream bound to this chat,
- * plus those its own session record reports that this window never saw
- * (`withReportedChildWork`), each once.
- */
-function chatProviderItems(
-  state: ReturnType<typeof backgroundTasksStore.getSnapshot>,
-  registry: ChildWorkRegistryState,
-  chatThreadId: string,
-  reported:
-    | Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'>
-    | null
-    | undefined,
-): ChildWorkItem[] {
-  if (!reported)
-    return selectStationProviderItems(state, registry, chatThreadId);
-  const merged = withReportedChildWork(registry, [reported]);
-  const bound = selectStationProviderItems(state, merged, chatThreadId);
-  const seen = new Set(bound.map(childWorkKey));
-  const own = Object.values(merged.items).filter(
-    (item) =>
-      item.producer === 'engine-subagent' &&
-      item.status === 'running' &&
-      item.reporterThreadId === reported.threadId &&
-      !seen.has(childWorkKey(item)),
-  );
-  return [...bound, ...own];
-}
-
 export function useChatBackgroundTasksRunningCount(
   chatThreadId: string | null,
   source?: StationStateSource,
@@ -266,45 +222,35 @@ export function useChatBackgroundTasksRunningCount(
    */
   reported?: Pick<OrchestrationSessionSummary, 'childWork' | 'threadId'> | null,
 ): number {
-  let apiBase =
-    typeof source === 'object' ? stationPartitionKey(source) : source;
-  const target = useOptionalConversationConnection();
-  if (target?.station && (apiBase === undefined || apiBase === target.apiBase))
-    apiBase = stationPartitionKey(target.station);
+  const apiBase = useBackgroundTasksPartition(source);
 
   const getSnapshot = useCallback(() => {
     if (!chatThreadId) return 0;
-    return selectChatBackgroundTasks(
-      backgroundTasksStore.getSnapshot(apiBase),
-      chatThreadId,
+    const state = backgroundTasksStore.getSnapshot(apiBase);
+    const registry =
       apiBase === undefined
-        ? activeChatsStore.getSnapshot()[chatThreadId]?.backgroundTasks
-        : stationProviderTasks(
-            chatProviderItems(
-              backgroundTasksStore.getSnapshot(apiBase),
-              childWorkGlobalStore.getPartition(apiBase).registry,
-              chatThreadId,
-              reported,
-            ),
+        ? undefined
+        : childWorkGlobalStore.getPartition(apiBase).registry;
+    const tasks = registry
+      ? stationProviderTasks(
+          selectStationProviderItems(
+            state,
+            reported ? withReportedChildWork(registry, [reported]) : registry,
+            chatThreadId,
+            reported?.threadId,
           ),
-    ).running.length;
+        )
+      : activeChatsStore.getSnapshot()[chatThreadId]?.backgroundTasks;
+    return selectChatBackgroundTasks(state, chatThreadId, tasks).running.length;
   }, [chatThreadId, apiBase, reported]);
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
-    [apiBase],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useBackgroundSnapshot(apiBase, getSnapshot);
 }
 
 export function useChatBackgroundTasksLimited(
   chatThreadId: string | null,
   source?: StationStateSource,
 ): boolean {
-  let apiBase =
-    typeof source === 'object' ? stationPartitionKey(source) : source;
-  const target = useOptionalConversationConnection();
-  if (target?.station && (apiBase === undefined || apiBase === target.apiBase))
-    apiBase = stationPartitionKey(target.station);
+  const apiBase = useBackgroundTasksPartition(source);
 
   const getSnapshot = useCallback(
     () =>
@@ -314,9 +260,5 @@ export function useChatBackgroundTasksLimited(
       ] === true,
     [chatThreadId, apiBase],
   );
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeBackgroundTasks(listener, apiBase),
-    [apiBase],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return useBackgroundSnapshot(apiBase, getSnapshot);
 }

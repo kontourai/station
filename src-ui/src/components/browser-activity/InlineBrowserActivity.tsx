@@ -134,7 +134,19 @@ export function InlineBrowserActivity({
           scope.requestScope.authorityKey,
         )
       : null;
-  const { visible, paneShown, onScreen } = useInlineSourceVisibility(key, ref);
+  const immersive = control?.immersive === true;
+  const { visible, paneShown, onScreen } = useInlineSourceVisibility(
+    key,
+    ref,
+    immersive,
+  );
+  const wasImmersive = useRef(false);
+  useEffect(() => {
+    if (!visible) setControl(null);
+    else if (wasImmersive.current && !immersive)
+      ref.current?.scrollIntoView({ block: 'nearest' });
+    wasImmersive.current = visible && immersive;
+  }, [visible, immersive]);
   const onControlState = useCallback(
     (state: LiveSurfaceControlState) => setControl(state),
     [],

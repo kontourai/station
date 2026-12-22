@@ -1,0 +1,7 @@
+{
+  "revision": "3db0fb382899d4243009649ab3a907028609e35e",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Shortened the Feature Preview sentence to fit the AGENTS.md byte budget: add a preview only when its off state protects the operator; at most 15 may exist. The full rule lives in docs/guides/feature-previews.md#preview-budget.","inputs":["AGENTS.md"]}
+  ]
+}

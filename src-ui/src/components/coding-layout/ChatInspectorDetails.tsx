@@ -19,6 +19,8 @@ import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
+import { BrandIcon } from '../icons/BrandIcon';
+import { EngineGlyph } from '../icons/Glyph';
 import {
   linkKey,
   useConversationPullRequestLinks,
@@ -221,9 +223,11 @@ function Running({
   const counts = useWorkingTreeLineCounts(
     git?.isRepo && git.changes.length ? checkout : undefined,
   );
+  const engine =
+    data.engine && (engineDisplayLabel(data.engine) ?? data.engine);
   const facts = [
-    ['Agent', data.agent],
-    ['Engine', data.engine && (engineDisplayLabel(data.engine) ?? data.engine)],
+    ['Agent', data.agent === engine ? undefined : data.agent],
+    ['Engine', engine],
     ['Model', data.model],
     ['Effort', data.effort],
     ['Where', data.where],
@@ -240,7 +244,17 @@ function Running({
           .map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value}</dd>
+              <dd>
+                {label === 'Engine' && data.engine && (
+                  <BrandIcon
+                    name=""
+                    engineId={data.provider ?? data.engine}
+                    size={16}
+                    fallback={<EngineGlyph />}
+                  />
+                )}
+                {value}
+              </dd>
             </div>
           ))}
       </dl>

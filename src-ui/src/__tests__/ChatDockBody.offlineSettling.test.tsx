@@ -23,6 +23,10 @@ vi.mock('@kontourai/station-sdk', async () => ({
     expect(options.enabled).toBe(false);
     return { data: undefined };
   },
+  useConfigQuery: (options: { enabled?: boolean }) => {
+    expect(options.enabled).toBe(false);
+    return { data: undefined };
+  },
   useFeaturePreviewsQuery: () => ({ data: [] }),
   // #3418: the live body names Sessions in Station tool rows.
   useOrchestrationSessionsQuery: () => ({ data: [] }),

@@ -37,10 +37,11 @@ export type StreamingMessageProps = {
     index: number,
     expanded?: boolean,
   ) => React.ReactNode;
+  /** `live`: the step is the last thing the turn has produced so far. */
   renderReasoning?: (
     content: string,
     index: number,
-    hasAnswerText: boolean,
+    live: boolean,
   ) => React.ReactNode;
   /** Transient provider activity signal (thinking/compacting/…). */
   activityHint?: ChatActivityHint;
@@ -210,7 +211,6 @@ function StreamingMessageWithApps({
           messageKey={sessionId}
           chatFontSize={fontSize}
           showReasoning={visibleReasoning}
-          hasAnswerText={hasAnswerText}
           renderToolCall={renderToolCall}
           streaming={{
             renderReasoning,

@@ -409,10 +409,18 @@ export class ProjectLibraryUploads {
         await rename(retired, folder);
         throw error;
       }
-      await this.assertDirectories(this.root);
-      await this.assertIdentity(retired, exists);
-      await rm(retired, { recursive: true, force: true });
+      // Delete committed. A cleanup failure must not interrupt the remaining
+      // schedule and terminal cleanup or invite a retry against a reused slug.
       this.nextSweep.delete(projectId);
+      try {
+        await this.assertDirectories(this.root);
+        await this.assertIdentity(retired, exists);
+        await rm(retired, { recursive: true, force: true });
+      } catch {
+        logger.warn("Could not clear a deleted Project's Library folder", {
+          folder: basename(retired),
+        });
+      }
     });
   }
 

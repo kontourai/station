@@ -1,0 +1,7 @@
+{
+  "revision": "1c8db85850f64adac301855e567a5c4b246e61b4",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the region toggle and lazy chooser claims against RegionToolbarControls and its tests. The toggles, hold gesture and chooser are unchanged. Only the phone-width geometry test changed: it now uses the real Station chip parts and Search button, and checks that the region toggles keep their own width.","inputs":["docs/design/placement.md","src-ui/src/components/header/__tests__/RegionToolbarControls.test.tsx"]}
+  ]
+}

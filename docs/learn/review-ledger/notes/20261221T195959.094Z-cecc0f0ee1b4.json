@@ -1,0 +1,7 @@
+{
+  "revision": "3db0fb382899d4243009649ab3a907028609e35e",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Re-reviewed after AGENTS.md shortened its Feature Preview sentence again; nothing this page states depends on it.","inputs":[".agents/skills/troubleshoot-report-intake/SKILL.md","AGENTS.md"]}
+  ]
+}

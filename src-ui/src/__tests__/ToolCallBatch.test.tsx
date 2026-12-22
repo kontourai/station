@@ -83,13 +83,13 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
             renderToolCall={(part, index) => (
               <ToolCallDisplay key={index} toolCall={part} />
             )}
-            renderReasoning={(content, index, hasAnswerText) => (
+            renderReasoning={(content, index, live) => (
               <ReasoningSection
                 key={index}
                 content={content}
                 fontSize={14}
                 show
-                hasAnswerText={hasAnswerText}
+                live={live}
               />
             )}
           />

@@ -204,11 +204,15 @@ function ComposerWithCommands({
 
 function ComposerWithSuggestions({
   onKeyDown,
+  promptSuggestion,
   slashCommands = [
     { cmd: '/compact', description: 'Compact this conversation' },
   ],
 }: {
   onKeyDown: () => void;
+  promptSuggestion?: React.ComponentProps<
+    typeof ChatInputArea
+  >['promptSuggestion'];
   slashCommands?: { cmd: string; description: string }[];
 }) {
   const [input, setInput] = useState('');
@@ -231,6 +235,7 @@ function ComposerWithSuggestions({
         onCommandClose={closeCommand}
         closeAll={closeAll}
         slashCommands={slashCommands}
+        promptSuggestion={promptSuggestion}
       />
     </div>
   );
@@ -712,6 +717,23 @@ describe('ChatInputArea', () => {
       (screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  test('Escape dismisses a follow-up without closing the dock or moving focus', () => {
+    const onKeyDown = vi.fn();
+    const dismiss = vi.fn();
+    render(
+      <ComposerWithSuggestions
+        onKeyDown={onKeyDown}
+        promptSuggestion={{ text: 'Check the build.', dismiss }}
+      />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(dismiss).toHaveBeenCalledOnce();
+    expect(onKeyDown).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
   });
 
   // #6692: the menu's own Escape listener attaches after it first renders.

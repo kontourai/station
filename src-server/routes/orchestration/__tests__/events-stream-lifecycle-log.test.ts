@@ -256,7 +256,9 @@ describe('GET /events lifecycle log (station#2301)', () => {
     });
   });
 
-  test('a client that leaves during a slow snapshot read still closes the connection and releases its state', async () => {
+  test('leaving during a slow snapshot releases presence without reporting a setup error', async ({
+    onTestFinished,
+  }) => {
     const logger = makeLogger();
     const presence = new OrchestrationStreamPresence();
     let releaseSnapshot: (sessions: unknown[]) => void = () => {};
@@ -283,10 +285,14 @@ describe('GET /events lifecycle log (station#2301)', () => {
     await waitFor(() => service.listSessionReadModel.mock.calls.length > 0);
     expect(presence.isConnected('user-1')).toBe(true);
 
+    const consoleError = vi.spyOn(console, 'error');
+    onTestFinished(() => {
+      consoleError.mockRestore();
+    });
     // The client gives up while the store read is still running...
     controller.abort();
     await response.body?.cancel().catch(() => {});
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitFor(() => !presence.isConnected('user-1'));
     // ...and only then does the read finish.
     releaseSnapshot([]);
 
@@ -294,9 +300,12 @@ describe('GET /events lifecycle log (station#2301)', () => {
       () =>
         lifecycleCalls(logger, 'Orchestration event stream closed').length > 0,
     );
-    expect(
-      lifecycleCalls(logger, 'Orchestration event stream closed')[0],
-    ).toMatchObject({ reason: 'client-abort' });
+    const closed = lifecycleCalls(logger, 'Orchestration event stream closed');
+    expect(closed).toEqual([
+      expect.objectContaining({ reason: 'client-abort', framesWritten: 0 }),
+    ]);
+    expect(closed[0]).not.toHaveProperty('error');
+    expect(consoleError).not.toHaveBeenCalled();
     expect(presence.isConnected('user-1')).toBe(false);
   });
 

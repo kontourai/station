@@ -49,6 +49,7 @@ import {
   startStation,
   stopStation,
 } from './helpers/live-station-task';
+import { openProjectPane } from './helpers/project-pane';
 import { referenceBrowserProvisioningOwner } from './helpers/reference-browser-lifecycle';
 
 const IMPLEMENTED_FIXTURES = [
@@ -281,11 +282,7 @@ async function seedAndOpenWorkBoard(
       throw new Error(`Work Board fixture pin ${index + 1} was not persisted`);
     revision = result.data!.revision;
   }
-  await page.goto(`${live.ui}/projects/${encodeURIComponent(projectSlug)}`);
-  await page.getByRole('button', { name: /Add pane/i }).click();
-  const picker = page.getByRole('dialog', { name: 'Add workspace pane' });
-  await expect(picker).toBeVisible({ timeout: 20_000 });
-  await picker.getByRole('button', { name: /Open Work Board/i }).click();
+  await openProjectPane(page, projectSlug, 'Work Board', live.ui);
   await expect(
     page.getByRole('region', { name: 'Personal Work Board' }),
   ).toBeVisible({ timeout: 20_000 });
