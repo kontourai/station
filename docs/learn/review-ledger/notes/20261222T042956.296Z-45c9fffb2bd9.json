@@ -1,0 +1,7 @@
+{
+  "revision": "da72eb87f594c114a8d40bac6341c83adb76ef84",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked that only the owner can allow a settings file and that others can keep it asking, against the route tests. Only the changed text and its neighbours were re-read, not the whole page.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}
