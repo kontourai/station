@@ -214,15 +214,19 @@ describe('codex-adapter-notifications', () => {
       expect(reply).toBe('Done.');
     });
 
-    test('keeps the partial reply when the retry never writes', () => {
-      const turn = replay();
-      turn.write('msg_1', 'HALF');
-      turn.lost();
-      const { reply, outputText, discards } = turn.finish();
-      expect(outputText).toBe('HALF');
-      expect(reply).toBe('HALF');
-      expect(discards).toEqual([]);
-    });
+    test.each([undefined, 'contextCompaction', 'plan', 'commandExecution'])(
+      'keeps the partial reply when the retry never writes (starts %s)',
+      (type) => {
+        const turn = replay();
+        turn.write('msg_1', 'HALF');
+        turn.lost();
+        if (type) turn.started('other', type);
+        const { reply, outputText, discards } = turn.finish();
+        expect(outputText).toBe('HALF');
+        expect(reply).toBe('HALF');
+        expect(discards).toEqual([]);
+      },
+    );
 
     test('a steer sent while Codex reconnects does not bring the abandoned text back', () => {
       const turn = replay();
@@ -285,6 +289,20 @@ describe('codex-adapter-notifications', () => {
       expect(turn.finish()).toMatchObject({
         outputText: 'Whole reply.',
         reply: 'Whole reply.',
+      });
+    });
+
+    test('a message completed under its first id gains the text that was lost', () => {
+      const turn = replay();
+      turn.write('note', 'Kept.');
+      turn.completed('note');
+      turn.write('msg_1', 'HALF');
+      turn.lost();
+      turn.completedWith('msg_1', 'HALF and rest');
+      expect(turn.finish()).toMatchObject({
+        outputText: 'Kept.\n\nHALF and rest',
+        reply: 'Kept.\n\nHALF and rest',
+        discards: [],
       });
     });
 

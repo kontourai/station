@@ -232,6 +232,8 @@ export interface CodexSessionRecord extends CodexUsageLimitState {
     turnId: string;
     itemId: string;
     start: number;
+    /** Where its own text starts, after that paragraph break. */
+    textStart?: number;
     abandoned?: true;
     /** The retry opened this same item id again: its next text is new. */
     restarted?: true;

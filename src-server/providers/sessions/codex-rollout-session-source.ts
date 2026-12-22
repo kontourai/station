@@ -44,6 +44,7 @@ import {
   readStoredLeadingLine,
   readWindow,
   resolveConfigHomeAffinity,
+  transcriptRevision,
 } from './transcript-file-io.js';
 
 const DEFAULT_MAX_HOMES = 16;
@@ -480,9 +481,8 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
       };
     }
     // The header that proves whose file this is and the window read from it
-    // must be one revision: a rewrite in place keeps the inode. A plain file is
-    // read with no await from here to its window; a compressed one is checked
-    // to be unchanged once both are read.
+    // must be one revision, checked once both are read: a rewrite in place
+    // keeps the inode.
     const compressed = isCompressedCodexRollout(canonical);
     let revision: string;
     let current: SourceRegistration | undefined;
@@ -528,13 +528,6 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
       const decoded = compressed
         ? await readCompressedWindow(canonical, cursor.offset, this.maxBytes)
         : undefined;
-      if (compressed && fileRevision(canonical) !== revision) {
-        return {
-          outcome: 'rejected_candidate',
-          events: [],
-          cursor: previousCursor,
-        };
-      }
       fileSize = decoded?.size ?? lstatSync(canonical).size;
       if (cursor.offset > fileSize) {
         return {
@@ -550,7 +543,12 @@ export class CodexRolloutSessionSource implements AttachedSessionSource {
           cursor.offset,
           Math.min(this.maxBytes, fileSize - cursor.offset),
         );
-      if (filesystemIdentity(canonical) !== registration.fileIdentity) {
+      // Another process can write between any two of these reads. A file that
+      // only grew is refused here too, and read whole on the next poll.
+      if (
+        fileRevision(canonical) !== revision ||
+        filesystemIdentity(canonical) !== registration.fileIdentity
+      ) {
         return {
           outcome: 'rejected_candidate',
           events: [],
@@ -1593,16 +1591,8 @@ function canonicalRegularFile(root: string, candidate: string): string | null {
   }
 }
 
-/** Changes when a file is replaced or rewritten in place. */
 function fileRevision(path: string): string {
-  const stat = lstatSync(path);
-  return JSON.stringify([
-    stat.dev,
-    stat.ino,
-    stat.size,
-    stat.mtimeMs,
-    stat.ctimeMs,
-  ]);
+  return transcriptRevision(lstatSync(path));
 }
 
 function filesystemIdentity(path: string): string {

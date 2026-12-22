@@ -39,7 +39,7 @@ type Result = Pick<
     text: string;
     truncated: boolean;
     /** Streamed text by message, until the turn's final text replaces it. */
-    items?: { itemId?: string; text: string }[];
+    items?: { itemId?: string; text: string; truncated: boolean }[];
   }[];
   pendingTurn?: string;
   omitted: boolean;
@@ -79,8 +79,7 @@ function appendPage(
           turn: reply.turn,
           items,
           text: items.map((item) => item.text).join(''),
-          // Only the newest message can have been cut, and it is gone.
-          truncated: false,
+          truncated: items.some((item) => item.truncated),
         };
       }
       continue;
@@ -118,7 +117,13 @@ function appendPage(
         ? {
             items: [
               ...(streamed?.items ?? []),
-              { itemId: event.itemId, text: kept },
+              {
+                itemId: event.itemId,
+                text: kept,
+                truncated: Boolean(
+                  event.truncated || kept.length < event.text.length,
+                ),
+              },
             ],
           }
         : {}),

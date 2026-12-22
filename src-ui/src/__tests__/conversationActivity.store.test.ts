@@ -359,23 +359,26 @@ describe('#2309 deltas never mint liveness', () => {
       itemId: 'msg_1',
     });
     expect(chatOf(client).streamingMessage?.content).toBe('Looking.');
-    // Not text this client holds: nothing goes, and the history is re-read.
-    vi.useFakeTimers();
-    const revision = chatOf(client).orchestrationHistoryRevision ?? 0;
-    client.handleOrchestrationEvent(API, {
-      ...base(),
-      method: 'content.text-discarded',
-      itemId: 'seen-by-someone-else',
-    });
-    expect(chatOf(client).streamingMessage?.content).toBe('Looking.');
-    await vi.advanceTimersByTimeAsync(2_000);
-    expect(chatOf(client).orchestrationHistoryRevision).toBe(revision + 1);
     write('msg_2', '\n\nDone.');
     const { streamingMessage } = chatOf(client);
     expect(streamingMessage?.content).toBe('Looking.\n\nDone.');
     expect(
       streamingMessage?.contentParts?.map((part) => part.content).join(''),
     ).toBe('Looking.\n\nDone.');
+
+    // Text this client cannot tell apart: the stored transcript takes over,
+    // and nothing abandoned is left for the turn's end to commit.
+    const revision = chatOf(client).orchestrationHistoryRevision ?? 0;
+    client.handleOrchestrationEvent(API, {
+      ...base(),
+      method: 'content.text-discarded',
+      itemId: 'received-before-this-client-attached',
+    });
+    expect(chatOf(client)).toMatchObject({
+      orchestrationHistoryRevision: revision + 1,
+      openTurnShellSuperseded: true,
+    });
+    expect(chatOf(client).streamingMessage).toBeUndefined();
   });
 
   test('#6860 tool updates inside the abandoned text do not leave part of it behind', async () => {
@@ -411,6 +414,11 @@ describe('#2309 deltas never mint liveness', () => {
     write('msg_1', '2. Other old step\n');
     expect(chatOf(client).planArtifact?.steps).toHaveLength(2);
     send({ method: 'content.text-discarded', itemId: 'msg_1' });
+    expect(chatOf(client).planArtifact ?? null).toBeNull();
+    // Lost a second time, after text that stays.
+    write('again', '1. Second try\n2. Also gone\n');
+    send({ method: 'content.text-discarded', itemId: 'again' });
+    expect(chatOf(client).streamingMessage?.content).toBe('Kept.');
     expect(chatOf(client).planArtifact ?? null).toBeNull();
     write('msg_2', 'New.');
     const { streamingMessage } = chatOf(client);

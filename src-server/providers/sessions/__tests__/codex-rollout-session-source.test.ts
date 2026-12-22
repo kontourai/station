@@ -25,6 +25,7 @@ import type { AttachedSessionCursor } from '../attached-session-source.js';
 import { CodexRolloutSessionSource } from '../codex-rollout-session-source.js';
 import {
   decodedZstdChunks,
+  readCompressedWindow,
   readLeadingLine,
   readStoredLeadingLine,
 } from '../transcript-file-io.js';
@@ -332,6 +333,56 @@ describe('#6854 compressed Codex rollouts', () => {
       });
     },
   );
+
+  test('another process rewriting a plain file between two reads is refused', async () => {
+    const homeDir = fixtureRoot();
+    const file = rolloutPath(homeDir);
+    writeFileSync(file, line(meta('old')) + line({ note: 'old' }));
+    const source = new CodexRolloutSessionSource({ homeDir });
+    const session = await discoverOne(source);
+    let reads = 0;
+    readChunk.mockImplementation((...args) => {
+      const count = realFs.readSync(...args);
+      reads += 1;
+      // After the header of this read, before its window.
+      if (reads === 1)
+        realFs.writeFileSync(file, line(meta('new')) + line({ note: 'new' }));
+      return count;
+    });
+    await expect(source.read(session)).resolves.toEqual({
+      outcome: 'rejected_candidate',
+      events: [],
+      cursor: 0,
+    });
+    expect(reads).toBeGreaterThan(1);
+  });
+
+  test('a rewrite that keeps the size and modified time is not taken for the file already read to its end', async () => {
+    const path = join(fixtureRoot(), 'same-size.jsonl.zst');
+    // Stored blocks: equal lengths compress to equal lengths.
+    const pack = (text: string) => {
+      const bytes = zstdCompressSync(text);
+      return Buffer.concat([
+        bytes,
+        // A skippable frame pads both to one size.
+        (() => {
+          const frame = Buffer.alloc(400 - bytes.length);
+          frame.writeUInt32LE(0x184d2a50, 0);
+          frame.writeUInt32LE(frame.length - 8, 4);
+          return frame;
+        })(),
+      ]);
+    };
+    writeFileSync(path, pack('short\n'));
+    const before = realFs.statSync(path);
+    expect((await readCompressedWindow(path, 0, 100)).size).toBe(6);
+    writeFileSync(path, pack('short\nand more\n'));
+    utimesSync(path, before.atime, before.mtime);
+    expect(realFs.statSync(path).size).toBe(before.size);
+    expect((await readCompressedWindow(path, 6, 100)).content.toString()).toBe(
+      'and more\n',
+    );
+  });
 
   test('decoding stops at its ceiling', async () => {
     const path = join(fixtureRoot(), 'bomb.jsonl.zst');

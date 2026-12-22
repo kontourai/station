@@ -170,6 +170,14 @@ export function handleTextDiscardedEvent(
   const received = receivedTextItems.get(key);
   receivedTextItems.delete(key);
   const content = message?.content ?? '';
+  // A plan read from the reply goes with the text it was read from.
+  const plan = chat?.planArtifact;
+  const read =
+    plan && derivePlanArtifactFromStreamingState({ streamingMessage: message });
+  const planTakenBack =
+    plan &&
+    read?.source === plan.source &&
+    read.rawText.startsWith(plan.rawText);
   if (
     !message ||
     !received ||
@@ -178,8 +186,18 @@ export function handleTextDiscardedEvent(
     received.partial ||
     received.end !== content.length
   ) {
-    // Not all of it was received here: the stored events say what is left.
-    scheduleTurnlessRefetch(event.threadId, undefined, station);
+    // What this client holds cannot be told apart from the abandoned text.
+    // As after a reconnect (`reconnectCatchUpUpdates`): the live copy goes, so
+    // the turn's end cannot commit it, and the stored transcript shows the
+    // turn instead.
+    if (chat)
+      chatStore.updateChat(event.threadId, {
+        orchestrationHistoryRevision:
+          (chat.orchestrationHistoryRevision ?? 0) + 1,
+        streamingMessage: undefined,
+        openTurnShellSuperseded: true,
+        ...(planTakenBack ? { planArtifact: null } : {}),
+      });
     return;
   }
   const streamingMessage = {
@@ -191,14 +209,12 @@ export function handleTextDiscardedEvent(
       'content',
     ),
   };
-  // A plan read from the reply goes with the text it was read from.
-  const plan = chat.planArtifact;
-  const read =
-    plan && derivePlanArtifactFromStreamingState({ streamingMessage: message });
-  const planTakenBack =
-    plan &&
-    read?.source === plan.source &&
-    read.rawText.startsWith(plan.rawText);
+  // Everything left was counted: the replacement starts at a known place.
+  receivedTextItems.set(key, {
+    itemId: '',
+    length: 0,
+    end: streamingMessage.content.length,
+  });
   chatStore.updateChat(event.threadId, {
     streamingMessage,
     ...(planTakenBack

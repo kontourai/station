@@ -7,6 +7,7 @@ import {
   openSync,
   readSync,
   realpathSync,
+  type Stats,
 } from 'node:fs';
 import { type FileHandle, open } from 'node:fs/promises';
 import { pipeline } from 'node:stream';
@@ -127,6 +128,22 @@ async function openCompressedTranscript(path: string): Promise<FileHandle> {
  */
 const COMPRESSED_TRANSCRIPT_MAX_BYTES = 1024 * 1024 * 1024;
 const DECODED_SIZES_MAX = 1024;
+/**
+ * Changes when a file is replaced or written, in place included. The change
+ * time covers a rewrite that keeps the size and restores the modified time.
+ */
+export function transcriptRevision(
+  stat: Pick<Stats, 'dev' | 'ino' | 'size' | 'mtimeMs' | 'ctimeMs'>,
+): string {
+  return JSON.stringify([
+    stat.dev,
+    stat.ino,
+    stat.size,
+    stat.mtimeMs,
+    stat.ctimeMs,
+  ]);
+}
+
 /** Decoded size per file revision, so a fully read one is not decoded again. */
 const decodedSizes = new Map<string, number>();
 
@@ -144,13 +161,7 @@ export async function readCompressedWindow(
 ): Promise<{ content: Buffer; size: number }> {
   const handle = await openCompressedTranscript(path);
   try {
-    const opened = await handle.stat();
-    const revision = JSON.stringify([
-      opened.dev,
-      opened.ino,
-      opened.size,
-      opened.mtimeMs,
-    ]);
+    const revision = transcriptRevision(await handle.stat());
     const known = decodedSizes.get(revision);
     if (known !== undefined && offset >= known)
       return { content: Buffer.alloc(0), size: known };
@@ -164,7 +175,11 @@ export async function readCompressedWindow(
       if (known !== undefined && position >= offset + length) break;
     }
     const size = known ?? position;
-    if (known === undefined) {
+    if (
+      known === undefined &&
+      // By path: the decoded stream closes the handle when it ends.
+      transcriptRevision(lstatSync(path)) === revision
+    ) {
       decodedSizes.set(revision, size);
       if (decodedSizes.size > DECODED_SIZES_MAX) {
         const oldest = decodedSizes.keys().next().value;

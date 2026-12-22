@@ -4,8 +4,8 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import type { EventStore } from './event-store.js';
 
-/** Messages one turn can take back before a bounded read stops looking. */
-const DISCARDS_MAX = 256;
+/** The most the event store returns at once; far past any real retry count. */
+const DISCARDS_MAX = 5_000;
 
 /**
  * A turn's first assistant text deltas, at most `limit` stored ones, without

@@ -394,7 +394,7 @@ export function handleCodexNotification(
       return;
     }
     case 'item/started': {
-      observeCodexItemAfterRetry(record, notification.params, nowIso, publish);
+      observeCodexItemAfterRetry(record, notification.params);
       handleCodexItemStarted(record, notification.params, nowIso, publish);
       return;
     }
@@ -786,6 +786,11 @@ function writeCodexText(
   if (record.retriedTurn?.turnId === turnId)
     record.retriedTurn.written.add(itemId);
   const text = `${separator}${delta}`;
+  if (
+    record.openAgentMessage &&
+    record.openAgentMessage.textStart === undefined
+  )
+    record.openAgentMessage.textStart = priorOutput.length + separator.length;
   record.turnOutput.set(turnId, `${priorOutput}${text}`);
   publish({
     eventId: crypto.randomUUID(),
@@ -827,16 +832,14 @@ function discardAbandonedCodexText(
 }
 
 /**
- * #6860: what a retried turn starts next. A tool call is output of the new
- * attempt, so the abandoned text goes before it. A message or reasoning item
- * has written nothing yet; its first text decides. A steer sent while Codex
- * reconnects changes nothing: the reply before it is still being replaced.
+ * #6860: what a retried turn starts next. Only text replaces the abandoned
+ * text, so no start takes it back: a tool, a compaction or an item this build
+ * does not know may be all the retry ever does. A steer sent while Codex
+ * reconnects changes nothing either.
  */
 function observeCodexItemAfterRetry(
   record: CodexSessionRecord,
   params: unknown,
-  nowIso: () => string,
-  publish: (event: CanonicalRuntimeEvent) => void,
 ): void {
   if (!record.openAgentMessage || !isRecord(params) || !isRecord(params.item))
     return;
@@ -846,11 +849,12 @@ function observeCodexItemAfterRetry(
   const open = record.openAgentMessage;
   if (type === 'userMessage') {
     if (!open.abandoned) record.openAgentMessage = undefined;
-  } else if (type === 'agentMessage') {
-    if (open.abandoned && open.itemId === extractString(params.item.id))
-      open.restarted = true;
-  } else if (type !== 'reasoning')
-    discardAbandonedCodexText(record, turnId, nowIso, publish);
+  } else if (
+    type === 'agentMessage' &&
+    open.abandoned &&
+    open.itemId === extractString(params.item.id)
+  )
+    open.restarted = true;
 }
 
 function handleCodexItemStarted(
@@ -919,6 +923,28 @@ function handleCodexItemCompleted(
     !codexInterruptedTurnIsTerminal(record, turnId)
   )
     writeCodexText(record, turnId, itemId, text, nowIso, publish);
+  else if (
+    params.item.type === 'agentMessage' &&
+    text &&
+    record.retriedTurn?.turnId === turnId &&
+    open?.itemId === itemId &&
+    open.textStart !== undefined &&
+    !codexInterruptedTurnIsTerminal(record, turnId)
+  ) {
+    // The rest of a message whose last deltas were lost with the stream.
+    const received = (record.turnOutput.get(turnId) ?? '').slice(
+      open.textStart,
+    );
+    if (text.length > received.length && text.startsWith(received))
+      writeCodexText(
+        record,
+        turnId,
+        itemId,
+        text.slice(received.length),
+        nowIso,
+        publish,
+      );
+  }
   // A completed message is part of the reply, whatever happens next.
   if (record.openAgentMessage?.itemId === itemId)
     record.openAgentMessage = undefined;
