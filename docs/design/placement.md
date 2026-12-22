@@ -1191,7 +1191,10 @@ on a person; an engine subagent reports no such fact. A delegate's row names
 its agent and shows one short result (its last reply, or its failure) and its
 linked pull request with the check state. Those come from reads the client
 already makes: the session list, the row's activity read, and the cached
-conversation list, which this pane never requests. A missing fact is omitted.
+conversation list, which this pane never requests. A delegate that settles
+after its row's last poll has that activity read once more, so its reply is not
+left out. A phone sheet mounts the pane outside the conversation, so the chat is
+resolved on the Station the sheet names. A missing fact is omitted.
 
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
