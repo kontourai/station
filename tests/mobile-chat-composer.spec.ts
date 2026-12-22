@@ -2666,6 +2666,95 @@ test('a Task inventory outage does not block the mobile inbox or New chat', asyn
   await expect(newChat).toBeVisible();
 });
 
+test('switching chats before autosave keeps both messages after reload', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await seedMobileTaskSwitcher(page);
+  const sends: string[] = [];
+  await page.route('**/api/orchestration/chat{,/background}', (route) => {
+    sends.push(route.request().method());
+    return rejectUnexpectedFixtureRequest(route);
+  });
+  await page.goto('/?dock=open&maximize=true&chat=conv-running');
+  const switcher = page.getByRole('button', { name: 'Chats', exact: true });
+  const menu = page.getByRole('region', { name: 'Chats', exact: true });
+  const textarea = page.getByRole('textbox', { name: 'Message', exact: true });
+  await textarea.click();
+  await expect(textarea).toBeFocused();
+  // Hold the automatic save timer across both edits, regardless of host load.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
+  await textarea.fill('First draft before switching');
+  await switcher.click();
+  await menu
+    .getByRole('button', { name: /^Station Chat.*Default/i })
+    .filter({ hasText: 'Needs you' })
+    .click();
+  await expect(page).toHaveURL(/chat=conv-review/);
+  await expect(textarea).toHaveValue('');
+  await textarea.fill('Second draft after switching');
+  await page.clock.runFor(500);
+  await page.clock.resume();
+  await page.reload();
+  await expect(page).toHaveURL(/chat=conv-review/);
+  await expect(textarea).toHaveValue('Second draft after switching');
+
+  const storedDrafts = () =>
+    page.evaluate(
+      () =>
+        JSON.parse(localStorage.getItem('station:chat-drafts:v1') ?? '{}')
+          .sessions,
+    );
+  expect((await storedDrafts())['chat-review'].text).toBe(
+    'Second draft after switching',
+  );
+  // Clearing cancels the pending edit. Neither a switch nor its old timer
+  // may write it back after the user chose Clear message.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
+  await textarea.fill('Discard this edit');
+  await page
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Clear message', exact: true })
+    .click();
+  await expect(textarea).toHaveValue('');
+  await switcher.click();
+  await menu
+    .getByRole('button', { name: /^Station Chat.*Default/i })
+    .filter({ hasText: 'Working' })
+    .click();
+  await expect(page).toHaveURL(/chat=conv-running/);
+  await expect(textarea).toHaveValue('First draft before switching');
+  await page.clock.runFor(501);
+  await page.clock.resume();
+  const stored = await storedDrafts();
+  expect(stored['chat-running'].text).toBe('First draft before switching');
+  expect(stored['chat-review']).toBeUndefined();
+  const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+  if (directory) {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          colorScheme,
+        );
+        await expect(textarea).toHaveValue('First draft before switching');
+        const file = `switch-${width}-${colorScheme}.png`;
+        await page.screenshot({
+          path: testInfo.outputPath(file),
+          animations: 'disabled',
+        });
+        await copyFile(testInfo.outputPath(file), join(directory, file));
+      }
+    }
+  }
+  expect(sends).toEqual([]);
+});
+
 /**
  * The two-chat + delegated-row fixture the mobile task switcher is exercised
  * against. Shared by the switch-and-restore journey below and the Escape
