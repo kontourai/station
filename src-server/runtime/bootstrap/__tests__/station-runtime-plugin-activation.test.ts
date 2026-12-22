@@ -20,7 +20,7 @@ import {
 } from '../station-runtime.js';
 
 /** A real mutation barrier, admission journal and one pending plugin. */
-function activationFixture() {
+function activationFixture(verifyResources = async () => {}) {
   const root = mkdtempSync(
     join(tmpdir(), 'station-runtime-plugin-activation-'),
   );
@@ -73,7 +73,7 @@ function activationFixture() {
     session,
     journal,
     record.installation,
-    async () => {},
+    verifyResources,
   );
   return {
     runtime,
@@ -292,3 +292,52 @@ test('an activation abandoned at its deadline does not reload again', async () =
     dispose();
   }
 });
+
+// Reloading again must not outlive the approval it is acting on.
+test.each(['removed', 'changed'] as const)(
+  'a plugin %s between reload passes is not activated by the next pass',
+  async (event) => {
+    let changed = false;
+    const { runtime, journal, complete, record, session, dispose } =
+      activationFixture(async () => {
+        if (changed) throw new Error('Plugin activation artifact changed');
+      });
+    let revision = 1;
+    runtime.agentConfigurationActivationDeadlineMs = 10_000;
+    runtime.configLoader = { getLaunchabilityRevision: () => revision };
+    let passes = 0;
+    runtime.reloadConfigurationFromDisk = vi.fn(
+      async (composition: PluginActivationComposition) => {
+        const before = runtime.captureAgentConfigurationRevisions(composition);
+        passes += 1;
+        if (passes === 1) {
+          revision += 1;
+          if (event === 'removed')
+            expect(journal.requestRetirement(record.installation).state).toBe(
+              'committed',
+            );
+          else changed = true;
+        }
+        runtime.assertAgentConfigurationRevisions(before, composition);
+      },
+    );
+    let receipt: { status: string; recovery?: string } | undefined;
+    try {
+      await runtime.applyAgentConfigurationMutation(
+        async (begin: () => void, activation: typeof receipt) => {
+          receipt = activation;
+          begin();
+        },
+        { pluginActivation: session },
+      );
+      expect(receipt).toMatchObject({
+        status: 'pending',
+        recovery: 'required',
+      });
+      expect(complete).not.toHaveBeenCalled();
+      expect(journal.admissionOpen(record.installation)).toBe(false);
+    } finally {
+      dispose();
+    }
+  },
+);

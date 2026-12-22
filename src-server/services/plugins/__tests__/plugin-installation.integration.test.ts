@@ -36,7 +36,9 @@ import { AgentPluginLoader } from '../agent-plugin-loader.js';
 import { MCPService } from '../mcp-service.js';
 import {
   closePluginActivationSession,
+  completePluginActivationComposition,
   createPluginActivationSession,
+  preparePluginActivationComposition,
 } from '../plugin-activation-composition.js';
 import {
   createPluginCommandEffectService,
@@ -619,6 +621,37 @@ test.each(['ready', 'pending'] as const)(
       readFileSync(join(captured.root.dataRoot!, 'retained-value'), 'utf8'),
     ).toBe('keep this');
     expect(existsSync(captured.root.packageRoot)).toBe(true);
+  },
+);
+
+// The runtime may reload more than once for one activation. The last step
+// checks the real package again, so an earlier approval cannot carry over.
+test.each(['changed', 'removed'] as const)(
+  'a prepared activation refuses a package %s before it is published',
+  async (event) => {
+    const f = fixture();
+    const session = createPluginActivationSession();
+    try {
+      await installPluginFromSource(f.source, [], f.deps, {
+        activationSession: session,
+      });
+      const composition = await preparePluginActivationComposition(session);
+      const captured = captureLocalPluginInstallation(
+        f.plugins,
+        f.journal,
+        'fixture',
+      )!;
+      if (event === 'changed')
+        writeFileSync(join(captured.root.packageRoot, 'added.js'), 'changed');
+      else await uninstallInstalledPlugin('fixture', f.deps);
+
+      await expect(
+        completePluginActivationComposition(composition),
+      ).rejects.toThrow();
+      expect(f.journal.admissionOpen(captured.installation!)).toBe(false);
+    } finally {
+      closePluginActivationSession(session);
+    }
   },
 );
 

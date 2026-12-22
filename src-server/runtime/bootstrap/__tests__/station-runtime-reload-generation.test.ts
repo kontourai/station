@@ -233,11 +233,13 @@ describe('StationRuntime configuration generation reload', () => {
         getLaunchabilityRevision: () => revision,
         getProjectHomeDir: () => '/unused',
         loadAppConfig: vi.fn(async () => ({ ...stored })),
-        updateAppConfig: vi.fn(async (updates: Record<string, unknown>) => {
-          stored = { ...stored, ...updates };
-          revision += 1;
-          return stored;
-        }),
+        mutateAppConfig: vi.fn(
+          async (mutate: (current: object) => Record<string, unknown>) => {
+            stored = { ...stored, ...mutate(stored) };
+            revision += 1;
+            return stored;
+          },
+        ),
       };
       runtime.applyPersistedNetworkConfiguration = vi.fn();
       runtime.mutateAgentConfiguration = (operation: () => Promise<void>) =>
@@ -256,7 +258,7 @@ describe('StationRuntime configuration generation reload', () => {
       await runtime[reload]();
 
       expect(stored).toEqual({ builtinAgentEngineConnectionId: 'codex' });
-      expect(runtime.configLoader.updateAppConfig).toHaveBeenCalledOnce();
+      expect(runtime.configLoader.mutateAppConfig).toHaveBeenCalledOnce();
       expect(bootstrapRuntimeDefaultAgent).toHaveBeenLastCalledWith(
         expect.objectContaining({
           appConfig: stored,
@@ -267,10 +269,10 @@ describe('StationRuntime configuration generation reload', () => {
 
       // Ready only once the reload is under way: used now, recorded next time.
       stored = {};
-      runtime.configLoader.updateAppConfig.mockClear();
+      runtime.configLoader.mutateAppConfig.mockClear();
       runtime.computeBuiltinEngineBinding.mockResolvedValueOnce(null);
       await runtime[reload]();
-      expect(runtime.configLoader.updateAppConfig).not.toHaveBeenCalled();
+      expect(runtime.configLoader.mutateAppConfig).not.toHaveBeenCalled();
       expect(bootstrapRuntimeDefaultAgent).toHaveBeenLastCalledWith(
         expect.objectContaining({
           builtinEngineBinding: { connectionId: 'codex' },
