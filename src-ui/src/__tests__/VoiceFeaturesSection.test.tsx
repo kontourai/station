@@ -164,6 +164,25 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
     expect(document.body.textContent).not.toMatch(/speech-to-|\bSTT\b|\bTTS\b/);
   });
 
+  test('names the Station while checking and then describes who receives audio', () => {
+    speech.value = { ...ready, activeSTT: null, dictationStatus: 'checking' };
+    const view = render(<VoiceFeaturesSection />);
+    const checking = screen.getByRole('status', {
+      name: 'Checking speech on Studio',
+    });
+    const input = screen.getByRole('combobox', {
+      name: 'Transcribe with',
+      description: 'Checking speech on Studio',
+    });
+    speech.value = ready;
+    view.rerender(<VoiceFeaturesSection />);
+    expect(checking.isConnected).toBe(false);
+    expect(
+      screen.getByRole('combobox', { description: /decides where audio goes/ }),
+    ).toBe(input);
+    expect(selectSpeech).not.toHaveBeenCalled();
+  });
+
   test('a saved service that is gone is named, not replaced', () => {
     speech.value = {
       ...ready,

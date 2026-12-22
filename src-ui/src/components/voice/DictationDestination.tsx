@@ -5,13 +5,14 @@ import {
   type SpeechStatus,
 } from '../../providers/voice/speechChoice';
 import { InlineLink } from '../InlineLink';
+import { SkeletonBlock } from '../state';
 import { SpeechReadiness } from './SpeechReadiness';
 import { SpeechServiceSelect } from './SpeechServiceSelect';
 import { speechRecipient } from './speechRecipient';
 
 /** What an unusable choice needs, beside the control that supplies it. */
 function explain(
-  status: Exclude<SpeechStatus, 'ready'>,
+  status: Exclude<SpeechStatus, 'ready' | 'checking'>,
   station: string,
 ): string {
   switch (status) {
@@ -19,8 +20,6 @@ function explain(
       return 'Choose who hears you before you record.';
     case 'off':
       return 'The microphone stays off until you choose a service.';
-    case 'checking':
-      return `Checking speech on ${station}…`;
     case 'preview-off':
       return `Local speech is off on ${station}. Choose another service.`;
     case 'station-unverified':
@@ -41,6 +40,7 @@ function explain(
 export function DictationDestination({ label }: { label: string }) {
   const voice = useVoiceProviderContext();
   const station = voice.stationName;
+  const checkingLabel = `Checking speech on ${station}`;
   const id = useId();
   const { activeSTT, dictationStatus, scope, identity } = voice;
   const recipient = activeSTT && speechRecipient(activeSTT, station);
@@ -63,16 +63,26 @@ export function DictationDestination({ label }: { label: string }) {
           onSelect={voice.setSTTProvider}
           describedBy={id}
         />
-        <p
-          id={id}
-          className="voice-provider-section__hint"
-          role="status"
-          data-testid="dictation-recipient"
-        >
-          {recipient
-            ? (activeSTT.unsupportedReason ?? recipient.hears)
-            : dictationStatus !== 'ready' && explain(dictationStatus, station)}
-        </p>
+        {dictationStatus === 'checking' ? (
+          <>
+            <span id={id} hidden>
+              {checkingLabel}
+            </span>
+            <SkeletonBlock count={1} label={checkingLabel} />
+          </>
+        ) : (
+          <p
+            id={id}
+            className="voice-provider-section__hint"
+            role="status"
+            data-testid="dictation-recipient"
+          >
+            {recipient
+              ? (activeSTT.unsupportedReason ?? recipient.hears)
+              : dictationStatus !== 'ready' &&
+                explain(dictationStatus, station)}
+          </p>
+        )}
       </div>
       {recipient?.place === 'station' && scope && (
         <SpeechReadiness
