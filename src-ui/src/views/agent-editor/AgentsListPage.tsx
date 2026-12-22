@@ -6,21 +6,28 @@ import {
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
 import { useEngineAccountsQuery } from '@kontourai/station-sdk/engine-accounts';
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
   agentFixLabel,
+  agentFixRoute,
 } from '../../components/AgentReadinessCell';
 import {
   AUTHORED_BAND_LABEL,
   ENGINE_BAND_LABEL,
 } from '../../components/agent-provenance';
+import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
+import {
+  type ContextMenuAction,
+  useItemContextMenu,
+} from '../../components/ContextMenu';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -31,11 +38,13 @@ import { WarningNote } from '../../components/state/WarningNote';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnregisteredACPConnections } from '../../hooks/useACPConnections';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedEngineStateFor } from '../../hooks/useManagedEngines';
 import { agentRunsOn } from '../../lib/agentRunsOn';
+import { userFacingErrorMessage } from '../../utils/errorText';
 import { connectionEngineId } from '../../utils/execution';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { engineRoute } from '../engines/engine-rows';
@@ -94,6 +103,7 @@ function AgentListRow({
   engineIcon,
   runsOn,
   controls,
+  actions = [],
 }: {
   agent?: AgentData;
   name: string;
@@ -103,10 +113,28 @@ function AgentListRow({
   engineIcon?: ReactNode;
   runsOn: ReactNode;
   controls?: ReactNode;
+  /** What `controls` does, as rows of the row's right-click menu. */
+  actions?: readonly ContextMenuAction[];
 }) {
+  const { navigate } = useNavigation();
+  const { gesture, menu } = useItemContextMenu({
+    label: `Actions for ${name}`,
+    // Open alone is the row itself: no menu for it.
+    actions: actions.length
+      ? [
+          {
+            key: 'open',
+            label: agent ? 'Open agent' : 'Open engine',
+            onSelect: () => navigate(to),
+          },
+          ...actions,
+        ]
+      : [],
+  });
   return (
     <PageRow
       className="agents-list__row"
+      gesture={gesture}
       title={name}
       to={to}
       icon={agent ? <AgentIcon agent={agent} size="small" /> : engineIcon}
@@ -121,7 +149,9 @@ function AgentListRow({
         status && <StatusChip tone={status.tone}>{status.label}</StatusChip>
       }
       control={controls}
-    />
+    >
+      {menu}
+    </PageRow>
   );
 }
 
@@ -130,12 +160,22 @@ export function AgentsListPage({
   onNew,
   onCopy,
   onFix,
+  onChat,
+  onDelete,
 }: {
   agents: AgentData[];
   onNew: () => void;
   onCopy: (agent: AgentData) => void;
   onFix?: (agent: AgentData, route: AgentFixRoute) => void;
+  onChat?: (agent: AgentData) => void;
+  /** Deletes the agent; rejects when the Station refuses. */
+  onDelete?: (agent: AgentData) => Promise<unknown>;
 }) {
+  const { navigate } = useNavigation();
+  const page = useRef<HTMLDivElement>(null);
+  const [deleting, setDeleting] = useState<AgentData | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const query = useAgentsQuery();
   const agents = query.data ?? fallbackAgents;
   const { data: engines = [] } = useEngineConnectionsQuery();
@@ -181,17 +221,72 @@ export function AgentsListPage({
 
   usePageHeader({ subtitle: AGENT_DEFINITION });
 
+  const copyRow = (agent: AgentData): ContextMenuAction => ({
+    key: 'copy',
+    label: 'Copy to customize',
+    onSelect: () => onCopy(agent),
+  });
+
+  /** What your own agent's page offers, under the page's own conditions. */
+  const ownRows = (agent: AgentData): ContextMenuAction[] => {
+    const acp = agent.engineConnectionType === 'acp';
+    return [
+      ...(onChat && agentRunnability(agent).runnable
+        ? [{ key: 'chat', label: 'Chat', onSelect: () => onChat(agent) }]
+        : []),
+      ...(acp
+        ? []
+        : [
+            {
+              key: 'duplicate',
+              label: 'Duplicate',
+              onSelect: () => onCopy(agent),
+            },
+          ]),
+      // A plugin's agent is unlocked on its page, never from here.
+      ...(onDelete && !acp && !agent.plugin
+        ? [
+            {
+              key: 'delete',
+              label: 'Delete',
+              tone: 'danger' as const,
+              onSelect: () => setDeleting(agent),
+            },
+          ]
+        : []),
+    ];
+  };
+
+  async function confirmDelete() {
+    if (!deleting || !onDelete) return;
+    setDeletePending(true);
+    try {
+      await onDelete(deleting);
+      setDeleting(null);
+      setDeleteError(null);
+      // The row, where focus came from, is going away.
+      requestAnimationFrame(() => page.current?.focus());
+    } catch (error) {
+      setDeleteError(userFacingErrorMessage(error));
+    } finally {
+      setDeletePending(false);
+    }
+  }
+
+  /** The row's repair button, as a menu row: same words, same route. */
+  function fixRows(agent: AgentData, status?: ListStatus): ContextMenuAction[] {
+    const label = status?.tone === 'caution' && onFix && agentFixLabel(agent);
+    const route = agentFixRoute(agent);
+    return label && route
+      ? [{ key: 'fix', label, onSelect: () => onFix(agent, route) }]
+      : [];
+  }
+
   function copyAction(agent: AgentData) {
     return mobile ? (
       <ActionOverflowMenu
         label={`More actions for ${agent.name}`}
-        actions={[
-          {
-            key: 'copy',
-            label: 'Copy to customize',
-            onSelect: () => onCopy(agent),
-          },
-        ]}
+        actions={[copyRow(agent)]}
       />
     ) : (
       <Button variant="secondary" size="sm" onClick={() => onCopy(agent)}>
@@ -201,7 +296,21 @@ export function AgentsListPage({
   }
 
   return (
-    <div className="agents-list content-stack">
+    <div ref={page} tabIndex={-1} className="agents-list content-stack">
+      <ConfirmModal
+        isOpen={deleting !== null}
+        title="Delete agent"
+        message={`Are you sure you want to delete "${deleting?.name}"? This cannot be undone.`}
+        confirmLabel="Delete"
+        variant="danger"
+        pending={deletePending}
+        error={deleteError}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          setDeleting(null);
+          setDeleteError(null);
+        }}
+      />
       <PageFrameActions>
         <Button
           variant="primary"
@@ -253,6 +362,7 @@ export function AgentsListPage({
                       providers={providers}
                     />
                   }
+                  actions={[...fixRows(agent, status), ...ownRows(agent)]}
                   controls={
                     status?.tone === 'caution' &&
                     onFix &&
@@ -289,6 +399,19 @@ export function AgentsListPage({
                     providers={providers}
                   />
                 }
+                actions={[
+                  ...(station.status?.tone === 'caution' &&
+                  providers.length === 0
+                    ? [
+                        {
+                          key: 'provider',
+                          label: 'Add a provider',
+                          onSelect: () => navigate('/customize/providers/new'),
+                        },
+                      ]
+                    : []),
+                  copyRow(station.agent),
+                ]}
                 controls={
                   <div className="agents-list__actions">
                     {station.status?.tone === 'caution' &&
@@ -340,6 +463,7 @@ export function AgentsListPage({
                     fallback={engine.name}
                   />
                 }
+                actions={agent && [copyRow(agent)]}
                 controls={agent && copyAction(agent)}
               />
             ))}

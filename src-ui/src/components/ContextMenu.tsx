@@ -1,5 +1,11 @@
-import { Fragment } from 'react';
-import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
+import { Fragment, type ReactNode, useId, useState } from 'react';
+import {
+  type ContextMenuGestureHandlers,
+  type ContextMenuPoint,
+  useContextMenuGesture,
+} from '../hooks/useContextMenuGesture';
+import { FOCUSABLE_SELECTOR } from '../utils/focusable';
+import { dangerLast } from './ActionOverflowMenu';
 import { AnchoredMenu } from './AnchoredMenu';
 import './header/HeaderMenu.css';
 // The separator and danger-row rules are the overflow menu's; same family.
@@ -10,6 +16,12 @@ export interface ContextMenuAction {
   key: string;
   label: string;
   tone?: 'danger';
+  /** Rows sharing a group sit under its name, which also describes each one. */
+  group?: string;
+  /** A secondary value at the row's end, such as the time a snooze ends. */
+  hint?: string;
+  /** The row's own control is disabled, so the row is too. */
+  disabled?: boolean;
   onSelect: () => void;
 }
 
@@ -36,6 +48,7 @@ export function contextMenuAnchor(
 export function ContextMenu({
   at,
   origin,
+  returnFocus,
   label,
   actions,
   onClose,
@@ -43,20 +56,23 @@ export function ContextMenu({
   at: ContextMenuPoint;
   /** The element the menu was opened from; it decides the menu's layer. */
   origin: HTMLElement;
+  /** What takes focus back on close, when that is not `origin` itself. */
+  returnFocus?: HTMLElement;
   /** The menu's accessible name ("Actions for app.ts"). */
   label: string;
   actions: readonly ContextMenuAction[];
   onClose: () => void;
 }) {
-  const safe = actions.filter((action) => action.tone !== 'danger');
-  const ordered = [
-    ...safe,
-    ...actions.filter((action) => action.tone === 'danger'),
-  ];
+  // Destructive rows last, behind a rule, wherever the caller listed them.
+  const ordered = [...actions].sort(dangerLast);
+  const id = useId();
+  const groupId = (group: string) =>
+    id + ordered.findIndex((action) => action.group === group);
 
   return (
     <AnchoredMenu
       anchor={origin}
+      returnFocusTarget={returnFocus}
       at={at}
       label={label}
       onClose={onClose}
@@ -66,13 +82,24 @@ export function ContextMenu({
     >
       {ordered.map((action, index) => (
         <Fragment key={action.key}>
-          {action.tone === 'danger' &&
-            index === safe.length &&
-            safe.length > 0 && <hr className="action-overflow__separator" />}
+          {index > 0 && dangerLast(action, ordered[index - 1]!) > 0 && (
+            <hr className="action-overflow__separator" />
+          )}
+          {action.group && action.group !== ordered[index - 1]?.group && (
+            <div
+              id={groupId(action.group)}
+              className="action-overflow__heading"
+              role="presentation"
+            >
+              {action.group}
+            </div>
+          )}
           <button
             type="button"
             role="menuitem"
             className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}`}
+            disabled={action.disabled}
+            aria-describedby={action.group && groupId(action.group)}
             onClick={(event) => {
               event.stopPropagation();
               onClose();
@@ -80,9 +107,68 @@ export function ContextMenu({
             }}
           >
             {action.label}
+            {action.hint && (
+              <span className="action-overflow__hint">{action.hint}</span>
+            )}
           </button>
         </Fragment>
       ))}
     </AnchoredMenu>
   );
+}
+
+/**
+ * A menu at the pointer for an item with no `⋯` handle to open: a right-click,
+ * a hold or the menu key lists the item's own actions. Spread `gesture` on the
+ * item and render `menu` inside it. The keyboard opens it under what is
+ * focused, and closing it puts focus back there.
+ *
+ * `actions` repeats what the item shows, never more. Pass none when the item
+ * has only its own open action: the platform then keeps the gesture.
+ */
+export function useItemContextMenu({
+  label,
+  actions,
+  touchHold,
+}: {
+  /** The menu's accessible name ("Actions for Fix the dock"). */
+  label: string;
+  actions: readonly ContextMenuAction[];
+  /** Off where a held finger selects text (`useContextMenuGesture`). */
+  touchHold?: boolean;
+}): { gesture: ContextMenuGestureHandlers; menu: ReactNode } {
+  const [open, setOpen] = useState<{
+    at: ContextMenuPoint;
+    origin: HTMLElement;
+    returnFocus: HTMLElement;
+  } | null>(null);
+  const enabled = actions.length > 0;
+  const gesture = useContextMenuGesture({
+    enabled,
+    touchHold,
+    onOpen: (origin, point) => {
+      const active = document.activeElement;
+      const returnFocus =
+        active instanceof HTMLElement && origin.contains(active)
+          ? active
+          : (origin.querySelector<HTMLElement>(FOCUSABLE_SELECTOR) ?? origin);
+      setOpen({
+        at: contextMenuAnchor(returnFocus, point),
+        origin,
+        returnFocus,
+      });
+      return true;
+    },
+  });
+  return {
+    gesture,
+    menu: open && enabled && (
+      <ContextMenu
+        {...open}
+        label={label}
+        actions={actions}
+        onClose={() => setOpen(null)}
+      />
+    ),
+  };
 }

@@ -10,8 +10,8 @@ import {
   useNavigationActions,
 } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useLongPress } from '../../hooks/useLongPress';
 import {
   projectViewPreferences,
   sessionBoardPosition,
@@ -197,10 +197,13 @@ export function ProjectSidebarRow({
   // The page is this project's own when no view or Board inside it is the
   // current one; then that chip carries `aria-current` instead, as it does for
   // every other destination in the rail.
-  const openActions = () => setMenuRequest((value) => value + 1);
-  const holdActions = useLongPress({
-    onLongPress: openActions,
-    onClick: handleClick,
+  const openActions = () => {
+    setMenuRequest((value) => value + 1);
+    return true;
+  };
+  const gesture = useContextMenuGesture({
+    enabled: !member && !collapsed,
+    onOpen: openActions,
   });
   const actionsLabel = `${project.name} actions`;
   const actionsClass = `sidebar__project-actions${phone ? ' sidebar__project-actions--touch' : ''}`;
@@ -292,20 +295,12 @@ export function ProjectSidebarRow({
           }
           aria-haspopup={collapsed ? 'dialog' : undefined}
           aria-expanded={collapsed ? menuOpen : undefined}
+          onClick={handleClick}
+          {...gesture}
           onPointerDown={(event) => {
+            gesture.onPointerDown(event);
             if (collapsed && menuOpen) event.preventDefault();
           }}
-          onClick={handleClick}
-          {...(!member && !collapsed
-            ? phone
-              ? holdActions
-              : {
-                  onContextMenu: (event: React.MouseEvent) => {
-                    event.preventDefault();
-                    openActions();
-                  },
-                }
-            : {})}
           title={collapsed ? railLabel : `Open ${project.name}`}
         >
           {collapsed ? (

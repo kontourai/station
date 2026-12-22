@@ -3,11 +3,13 @@ import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../../contexts/ToastContext';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplayLookup } from '../../hooks/useKeyboardShortcut';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
+import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { ArrowLeftGlyph, SettingsGlyph, SidebarGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
@@ -398,6 +400,14 @@ export function ChatDockHeader({
       </button>
     ) : null;
 
+  // The chat's name opens this bar's More menu on a right-click. Mouse only:
+  // touch on this bar stays the dock's.
+  const moreMenu = useRef<OverflowMenuHandle>(null);
+  const gesture = useContextMenuGesture({
+    touchHold: false,
+    onOpen: (_name, point) => moreMenu.current?.open(point) ?? false,
+  });
+
   const leading = (
     <>
       {slots?.start === undefined ? inboxToggle : null}
@@ -405,6 +415,7 @@ export function ChatDockHeader({
       (!slots?.namesPane || retainIdentityInNamedPane || childCovered) ? (
         <div
           ref={identity}
+          {...gesture}
           className={`chat-dock__header-identity${slots?.namesPane ? ' chat-dock__header-identity--pane' : ''}`}
         >
           {chatIdentity}
@@ -462,6 +473,7 @@ export function ChatDockHeader({
           focus on to that chat's composer (`useWorkingChatFocus`). */}
       <span className="chat-dock__more" data-working-chat-origin="">
         <ChatDockHeaderMoreMenu
+          handleRef={moreMenu}
           actions={dockMoreActions}
           // With no inbox toggle on the bar (a side dock, a collapsed bar),
           // the working and unread counts ride this trigger instead, the way

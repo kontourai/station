@@ -169,11 +169,14 @@ test('point-anchored actions navigate with arrows and return focus on dismissal'
   expect(document.activeElement).toBe(trigger);
   fireEvent.contextMenu(trigger);
   const backdrop = screen.getByRole('button', { name: 'Close menu' });
-  fireEvent.pointerDown(backdrop, { button: 2, pointerId: 1 });
-  fireEvent.contextMenu(backdrop);
+  // The press that opened the menu was on the item; only its release lands
+  // here. A NEW right press closes the menu, so the next item can open its own.
   fireEvent.pointerUp(backdrop, { button: 2, pointerId: 1 });
   expect(screen.getByRole('menu', { name: 'Resource actions' })).toBeTruthy();
-  await user.click(backdrop);
+  fireEvent.pointerDown(backdrop, { button: 2, pointerId: 2 });
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.contextMenu(trigger);
+  await user.click(screen.getByRole('button', { name: 'Close menu' }));
   expect(screen.queryByRole('menu')).toBeNull();
   expect(document.activeElement).toBe(trigger);
 });

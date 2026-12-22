@@ -9,11 +9,16 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
-import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import {
+  ActionOverflowMenu,
+  type OverflowAction,
+  type OverflowMenuHandle,
+} from '../ActionOverflowMenu';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
@@ -204,6 +209,15 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const coarse = useCoarsePointer();
   const { isMobile, chrome, inbox } = props;
+  // The title opens the bar's More menu on a right-click. Mouse only: a hold
+  // on this bar is the dock's own drag, and a phone's header has no menu
+  // gesture.
+  const menu = useRef<OverflowMenuHandle>(null);
+  const gesture = useContextMenuGesture({
+    enabled: !isMobile,
+    touchHold: false,
+    onOpen: (_title, point) => menu.current?.open(point) ?? false,
+  });
   // A subagent on screen covers this chat. The bar names it as the parent's
   // child, with the way back, and drops the parent's own status and changes:
   // they describe the chat underneath, not the one being read. A phone swaps
@@ -254,6 +268,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         presentation={isMobile ? 'sheet' : 'menu'}
         sheetTitle={title}
         showIndicators
+        handleRef={menu}
         triggerRef={details?.trigger}
         triggerClassName="chat-workspace-header__more"
       />
@@ -350,6 +365,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       <div
         className="chat-workspace-header__title-zone"
         ref={props.paletteAnchor}
+        {...(isMobile ? {} : gesture)}
       >
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>

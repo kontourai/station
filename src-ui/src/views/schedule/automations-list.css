@@ -241,6 +241,8 @@
 
 .automations-row {
   display: grid;
+  /* A hold opens the row's menu; iOS must not preview its link over it. */
+  -webkit-touch-callout: none;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   grid-template-areas:
