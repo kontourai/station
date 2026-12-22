@@ -43,6 +43,7 @@ function replyAccess(
 }
 
 type ReplyProps = {
+  publicationUnavailable?: boolean;
   accepted?: string;
   apiBase: string;
   principalId: string;
@@ -52,20 +53,30 @@ type ReplyProps = {
   onTyping?: (typing: boolean) => void;
 };
 
-export function GuestTaskReply(props: ReplyProps) {
-  const { apiBase, principalId, shared } = props;
-  const id = JSON.stringify([
+export function guestReplyKey(
+  apiBase: string,
+  principalId: string,
+  shared: ProjectSharedTaskSummary,
+) {
+  return [
+    'guest-task-discussion',
     apiBase,
     principalId,
     shared.project,
     shared.shareId,
     shared.task.id,
     shared.task.createdAt,
-  ]);
+  ] as const;
+}
+
+export function GuestTaskReply(props: ReplyProps) {
+  const { apiBase, principalId, shared } = props;
+  const id = JSON.stringify(guestReplyKey(apiBase, principalId, shared));
   return <ScopedReply key={id} {...props} />;
 }
 
 function ScopedReply({
+  publicationUnavailable,
   apiBase,
   principalId,
   shared,
@@ -84,15 +95,7 @@ function ScopedReply({
   const sending = useRef(false);
   const scope = { authentication: 'omit' as const, timeoutMs: 15000 };
   const room = useQuery({
-    queryKey: [
-      'guest-task-discussion',
-      apiBase,
-      principalId,
-      shared.project,
-      shared.shareId,
-      shared.task.id,
-      shared.task.createdAt,
-    ],
+    queryKey: guestReplyKey(apiBase, principalId, shared),
     queryFn: async ({ signal }) => {
       await requireGuestAccount(apiBase, principalId, signal);
       const room = await discoverProjectTaskRoom(apiBase, shared.task.id, {
@@ -153,9 +156,10 @@ function ScopedReply({
       sending.current = false;
     }
   }
-  const access = room.isSuccess
-    ? replyAccess(room.data, shared.project)
-    : 'unavailable';
+  const access =
+    !publicationUnavailable && room.isSuccess
+      ? replyAccess(room.data, shared.project)
+      : 'unavailable';
   const role = useGuestRole(
     apiBase,
     principalId,
@@ -176,25 +180,31 @@ function ScopedReply({
   useLayoutEffect(() => {
     if (access === 'allowed' && onTyping) return () => onTyping(false);
   }, [access, onTyping]);
-  const { DiscardModal } = useUnsavedGuard(
-    access === 'allowed' && !!draft.trim(),
-  );
+  const { DiscardModal } = useUnsavedGuard(!!draft.trim());
+  if (publicationUnavailable) return <DiscardModal />;
   if (room.isPending) return <SkeletonBlock label="Checking reply access" />;
   if (access === 'unavailable')
     return (
-      <ErrorState
-        variant="compact"
-        title="Couldn’t check reply access"
-        action={
-          <Button pending={room.isFetching} onClick={() => void room.refetch()}>
-            Retry access
-          </Button>
-        }
-      />
+      <>
+        <DiscardModal />
+        <ErrorState
+          variant="compact"
+          title="Couldn’t check reply access"
+          action={
+            <Button
+              pending={room.isFetching}
+              onClick={() => void room.refetch()}
+            >
+              Retry access
+            </Button>
+          }
+        />
+      </>
     );
   if (access === 'read-only')
     return (
       <>
+        <DiscardModal />
         {discussion && <p role="status">This discussion is unavailable.</p>}
         <ReadOnlyReply
           role={role}

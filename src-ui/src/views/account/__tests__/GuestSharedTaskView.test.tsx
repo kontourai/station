@@ -288,6 +288,14 @@ test.each(['project-a', 'alpha'])(
     expect(screen.queryByText('Still read-only')).toBeNull();
     expect(await screen.findByText('Commenter · Can reply')).toBeTruthy();
     expect(accessReads).toEqual(['viewer', 'commenter', 'commenter']);
+    role = 'viewer';
+    writable = false;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Refresh shared Tasks' }),
+    );
+    expect(await screen.findByText('Viewer')).toBeTruthy();
+    expect(reply()).toBeNull();
+    expect(screen.getByText('Read-only')).toBeTruthy();
   },
 );
 
@@ -485,6 +493,81 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
     screen.queryByRole('textbox', { name: 'Reply to this Task' }),
   ).toBeNull();
 });
+
+test.each(['Task list', 'reply access'])(
+  'a failed %s refresh protects the unconfirmed draft and retries the same reply',
+  async (failure) => {
+    const publication = summary('project-a', 'alpha', 'Shared planning');
+    const replies: string[] = [];
+    let interrupted = false;
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const path = new URL(input).pathname;
+      if (path === '/api/account-auth/session') return account();
+      if (path.endsWith('/shared-work'))
+        return interrupted && failure === 'Task list'
+          ? new Response(null, { status: 503 })
+          : success([publication]);
+      if (path.endsWith('/history')) return success(history('Visible message'));
+      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+      if (path === '/api/tool-library/access')
+        return new Response(null, { status: 503 });
+      if (path === `/api/tasks/${taskId}/room`)
+        return interrupted && failure === 'reply access'
+          ? new Response(null, { status: 503 })
+          : discoveredRoom(true);
+      if (
+        path === `/api/tasks/${taskId}/room/messages` &&
+        init?.method === 'POST'
+      ) {
+        replies.push(String(init.body));
+        interrupted = true;
+        return new Response(null, { status: 503 });
+      }
+      throw new Error(`Unexpected fixture request ${path}`);
+    });
+    const { onScopeLost } = mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Shared planning' }),
+    );
+    const draft = 'Save a place for me';
+    const field = await screen.findByRole('textbox', {
+      name: 'Reply to this Task',
+    });
+    fireEvent.change(field, { target: { value: draft } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send reply' }));
+    if (failure === 'Task list') {
+      await screen.findByText(/The reply could not be confirmed/);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Refresh shared Tasks' }),
+      );
+    }
+    const retry = await screen.findByRole('button', {
+      name: failure === 'Task list' ? 'Retry' : 'Retry access',
+    });
+    expect(replies).toHaveLength(1);
+    expect(JSON.parse(replies[0]!)).toMatchObject({
+      text: draft,
+      expectedMember: { principalId: principalA, shareId: publication.shareId },
+      proposalId: expect.any(String),
+    });
+    expect(screen.queryByDisplayValue(draft)).toBeNull();
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect.soft(leave.defaultPrevented).toBe(true);
+    interrupted = false;
+    fireEvent.click(retry);
+    expect(await screen.findByDisplayValue(draft)).toHaveProperty(
+      'readOnly',
+      true,
+    );
+    const resend = screen.getByRole('button', { name: 'Retry reply' });
+    await waitFor(() => expect(resend).toHaveProperty('disabled', false));
+    expect(replies).toHaveLength(1);
+    fireEvent.click(resend);
+    await waitFor(() => expect(replies).toEqual([replies[0], replies[0]]));
+    expect(onScopeLost).not.toHaveBeenCalled();
+  },
+);
 
 test('an unavailable reply check offers recovery without claiming the guest is read-only', async () => {
   let available = false;

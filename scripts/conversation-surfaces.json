@@ -253,6 +253,8 @@
     "src-ui/src/components/skill-experiences/RichExperiencePane.tsx",
     "src-ui/src/lib/foregroundMessageDispatch.ts",
     "src-ui/src/hooks/orchestration/queueDrain.ts",
+    "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts",
+    "src-ui/src/hooks/orchestration/sendPendingMessageNow.ts",
     "src-ui/src/hooks/useChatInput.ts",
     "src-ui/src/hooks/useActiveChatSessionLifecycle.ts",
     "src-ui/src/hooks/useConversationInbox.ts",
@@ -361,10 +363,10 @@
       "reason": "Durable foreground transport invoked by the owning send controller."
     },
     {
-      "file": "src-ui/src/hooks/orchestration/queueDrain.ts",
+      "file": "src-ui/src/hooks/orchestration/sendPendingMessageNow.ts",
       "rule": "G2",
       "symbols": ["interruptOrchestrationTurn"],
-      "reason": "Queue transport adapter captures the owning Station for steering."
+      "reason": "Send now interrupts the selected queue item's active turn using its owning Station and request scope."
     },
     {
       "file": "src-ui/src/components/skill-experiences/RichExperiencePane.tsx",
@@ -873,8 +875,16 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
+      "file": "src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts",
+      "reason": "Queued sends translate refusals before showing or retaining failed messages."
+    },
+    {
       "file": "src-ui/src/hooks/orchestration/queueDrain.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
+    },
+    {
+      "file": "src-ui/src/hooks/orchestration/sendPendingMessageNow.ts",
+      "reason": "If Stop is unconfirmed, keep the queued message and show the shared failure explanation."
     },
     {
       "file": "src-ui/src/hooks/orchestration/turnHandlers.ts",

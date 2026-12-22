@@ -1,0 +1,75 @@
+{
+  "revision": "7008d3c541f3961a3a3740ad566e959effa3606b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed when the shared composer can draft and send a follow-up on the receiver. The task-only path, explicit task launch and approval boundaries remain separate.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/conversation/RecordConversationBody.tsx","src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced peer tasks from the sender record to an authorized receiver conversation. Reply permission does not transfer ownership to a host tab or change the original result.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/session-detail/MutableSessionDetail.tsx","src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Fleet graph labels and actions, monitoring boundaries and task follow-up permissions against the sender and receiver paths. A reverse task still requires separate approval.","inputs":["docs/guides/machine-relationships.md","src-ui/src/__tests__/SessionDetail.connection.test.tsx","src-ui/src/components/ConnectionGraph.tsx","src-ui/src/views/station/FleetMap.tsx","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the Chats task marker, receiver name, locked output, conversation replies and independent decision controls with the actual open paths.","inputs":["docs/user/getting-started.md","src-ui/src/components/ConnectionGraph.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the record composer, shared delivery state and approval context. Reply-only access uses the existing continuation controller while keeping Stop, inline approvals and other record actions unavailable.","inputs":["src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the record composer, shared delivery state and approval context. Reply-only access uses the existing continuation controller while keeping Stop, inline approvals and other record actions unavailable.","inputs":["src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced the record composer, shared delivery state and approval context. Reply-only access uses the existing continuation controller while keeping Stop, inline approvals and other record actions unavailable.","inputs":["src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced the record composer, shared delivery state and approval context. Reply-only access uses the existing continuation controller while keeping Stop, inline approvals and other record actions unavailable.","inputs":["src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced the record composer, shared delivery state and approval context. Reply-only access uses the existing continuation controller while keeping Stop, inline approvals and other record actions unavailable.","inputs":["src-ui/src/components/conversation/RecordConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the outbox is scoped to the owning Station and conversation and hidden for read-only access. Continuations retain the same transport, turn ID and delivery recovery path.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the outbox is scoped to the owning Station and conversation and hidden for read-only access. Continuations retain the same transport, turn ID and delivery recovery path.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that the outbox is scoped to the owning Station and conversation and hidden for read-only access. Continuations retain the same transport, turn ID and delivery recovery path.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the outbox is scoped to the owning Station and conversation and hidden for read-only access. Continuations retain the same transport, turn ID and delivery recovery path.","inputs":["src-ui/src/components/conversation/useRecordConversationController.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the collapsed mobile task button and resume label. It identifies the task and receiving Station before the receiver determines whether the person may reply.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the collapsed mobile task button and resume label. It identifies the task and receiving Station before the receiver determines whether the person may reply.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the collapsed mobile task button and resume label. It identifies the task and receiving Station before the receiver determines whether the person may reply.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked compact, full and slim rows against the open policy. The checklist identifies a delegated task without claiming write or read-only access before it opens.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked compact, full and slim rows against the open policy. The checklist identifies a delegated task without claiming write or read-only access before it opens.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked compact, full and slim rows against the open policy. The checklist identifies a delegated task without claiming write or read-only access before it opens.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the comment and narrow task marker. The glyph changes from lock to checklist without changing chip sizing, motion or swipe behavior.","inputs":["src-ui/src/components/inbox-row/InboxRow.css"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked receiver identity, conversation matching, live access checks and authority-scoped drafts. A failed peer read never falls back to a host chat.","inputs":["src-ui/src/components/session-detail/SessionDetail.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the sender status and task decision controls independently of the receiver’s composer and active turn. Both use the shared record surface and keep their existing ownership.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the paired browser journey with disposable Stations and a controlled provider. Its scope is the sender record, receiver continuation and access checks, with no claim about installed clients.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the paired browser journey with disposable Stations and a controlled provider. Its scope is the sender record, receiver continuation and access checks, with no claim about installed clients.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that cards and graph use the same peer inventory, health and readiness check. Inspecting a connection grants no permissions and leaves the active Station unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that cards and graph use the same peer inventory, health and readiness check. Inspecting a connection grants no permissions and leaves the active Station unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the graph action and geometry assertions for device profiles, one-way task permissions, SSH and shared connection health. Receiver grants remain separate from return routes.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the graph action and geometry assertions for device profiles, one-way task permissions, SSH and shared connection health. Receiver grants remain separate from return routes.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed device profiles, directional task access, SSH and incoming grants. The graph routes to the existing settings and checks the saved address without granting access.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed device profiles, directional task access, SSH and incoming grants. The graph routes to the existing settings and checks the saved address without granting access.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the relay and direct reply cases against missing or denied capabilities, identity mismatch, busy turns and the preview-off task output path.","inputs":["src-ui/src/__tests__/SessionDetail.connection.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the graph callers. Fleet supplies controls on directed connections. Work retains its existing node and navigation behavior without extra actions.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the graph callers. Fleet supplies controls on directed connections. Work retains its existing node and navigation behavior without extra actions.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the graph callers. Fleet supplies controls on directed connections. Work retains its existing node and navigation behavior without extra actions.","inputs":["src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the named Station and task marker with the shared row and live chat path. Narrow rows retain the execution location.","inputs":["src-ui/src/components/inbox-row/ChatRowCorners.tsx"]}
+  ]
+}

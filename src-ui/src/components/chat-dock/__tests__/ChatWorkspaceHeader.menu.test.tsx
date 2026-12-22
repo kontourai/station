@@ -24,10 +24,9 @@ vi.mock('../../../hooks/useKeyboardShortcut', () => ({
 }));
 
 import { ChatWorkspaceHeader } from '../ChatWorkspaceHeader';
-import {
-  actionsForSurface,
-  buildChatActions,
-  type ChatWorkspaceAction,
+import type {
+  ChatActionsInput,
+  ChatWorkspaceAction,
 } from '../chatHeaderActions';
 import { SIDE_CHAT_NEEDS_REPLY } from '../sideChat';
 
@@ -45,66 +44,62 @@ interface ChatState {
   held?: boolean;
 }
 
-/** The rows `ChatDock` hands the header for a chat in this state, in its order. */
-function dockRows(
+function dockMenu(
   state: ChatState,
   surface: 'phone' | 'desktop',
   handlers: Record<string, () => void> = {},
-): ChatWorkspaceAction[] {
+) {
   const on = (key: string) => handlers[key] ?? vi.fn();
   const project = state.project !== false;
+  const chatActions: ChatActionsInput = {
+    workspacePreview: true,
+    projectSlug: project ? 'station' : undefined,
+    openInCoding: { label: 'Open in Coding', onSelect: on('coding') },
+    sideChat: {
+      onSelect: on('side-chat'),
+      disabledReason: state.held
+        ? HELD
+        : state.answered
+          ? undefined
+          : SIDE_CHAT_NEEDS_REPLY,
+    },
+    taskContext: project
+      ? { checked: false, onToggle: on('context') }
+      : undefined,
+    browseTurns: on('turns'),
+    turnIntoTask: { shaping: false, onSelect: on('task') },
+    saveToProject: on('project'),
+    chatCommands: [
+      {
+        key: 'put-in-orbit',
+        label: 'Put in Orbit…',
+        onSelect: on('orbit'),
+      },
+      {
+        key: 'private-memory',
+        label: 'Private memory',
+        haspopup: 'dialog',
+        onSelect: on('memory'),
+      },
+      {
+        key: 'coordinator-designate',
+        label: `Make this ${COORDINATOR_PRODUCT_NAME}`,
+        onSelect: on('houston'),
+      },
+    ],
+    phone:
+      surface === 'phone'
+        ? {
+            onNewChat: on('new-chat'),
+            openProject: project
+              ? { name: 'Station', onSelect: on('open-project') }
+              : undefined,
+          }
+        : undefined,
+    onOpenInChats: on('chats'),
+    onChatSettings: vi.fn(),
+  };
   const rows: ChatWorkspaceAction[] = [
-    ...actionsForSurface(
-      buildChatActions({
-        workspacePreview: true,
-        projectSlug: project ? 'station' : undefined,
-        openInCoding: { label: 'Open in Coding', onSelect: on('coding') },
-        sideChat: {
-          onSelect: on('side-chat'),
-          disabledReason: state.held
-            ? HELD
-            : state.answered
-              ? undefined
-              : SIDE_CHAT_NEEDS_REPLY,
-        },
-        taskContext: project
-          ? { checked: false, onToggle: on('context') }
-          : undefined,
-        browseTurns: on('turns'),
-        turnIntoTask: { shaping: false, onSelect: on('task') },
-        saveToProject: on('project'),
-        chatCommands: [
-          {
-            key: 'put-in-orbit',
-            label: 'Put in Orbit…',
-            onSelect: on('orbit'),
-          },
-          {
-            key: 'private-memory',
-            label: 'Private memory',
-            haspopup: 'dialog',
-            onSelect: on('memory'),
-          },
-          {
-            key: 'coordinator-designate',
-            label: `Make this ${COORDINATOR_PRODUCT_NAME}`,
-            onSelect: on('houston'),
-          },
-        ],
-        phone:
-          surface === 'phone'
-            ? {
-                onNewChat: on('new-chat'),
-                openProject: project
-                  ? { name: 'Station', onSelect: on('open-project') }
-                  : undefined,
-              }
-            : undefined,
-        onOpenInChats: on('chats'),
-        onChatSettings: vi.fn(),
-      }),
-      surface,
-    ),
     ...(surface === 'desktop'
       ? [{ key: 'new-chat', label: 'New chat', onSelect: on('new-chat') }]
       : []),
@@ -157,7 +152,7 @@ function dockRows(
       label: 'New chat from here',
       onSelect: on('fork'),
     });
-  return rows;
+  return { chatActions, actions: rows };
 }
 
 function mount(
@@ -189,7 +184,7 @@ function mount(
           trigger: createRef(),
           onOpen: handlers.details ?? vi.fn(),
         }}
-        actions={dockRows(state, surface, handlers)}
+        {...dockMenu(state, surface, handlers)}
       />
     </NavigationProvider>,
   );

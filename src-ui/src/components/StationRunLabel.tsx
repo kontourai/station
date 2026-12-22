@@ -1,4 +1,4 @@
-import { LockGlyph, MonitorGlyph } from './icons/Glyph';
+import { ChecklistGlyph, MonitorGlyph } from './icons/Glyph';
 import './StationRunLabel.css';
 
 /** Keep unnamed peers distinct from this Station without exposing an internal ID. */
@@ -9,11 +9,11 @@ export function pairedStationName(name?: string): string {
 /** Identifies where work runs, independent of the route used to reach it. */
 export function StationRunLabel({
   label,
-  readOnlyTask,
+  peerTask,
   className,
 }: {
   label: string;
-  readOnlyTask?: boolean;
+  peerTask?: boolean;
   className?: string;
 }) {
   const name = label.trim();
@@ -23,12 +23,12 @@ export function StationRunLabel({
       className={
         className ? `station-run-label ${className}` : 'station-run-label'
       }
-      title={readOnlyTask ? `Read-only task on ${name}` : `Station: ${name}`}
+      title={peerTask ? `Delegated task on ${name}` : `Station: ${name}`}
     >
-      {readOnlyTask && (
+      {peerTask && (
         <>
-          <LockGlyph />
-          <span className="sr-only">Read-only task</span>
+          <ChecklistGlyph />
+          <span className="sr-only">Delegated task</span>
           <span className="station-run-label__task" aria-hidden="true">
             Task
           </span>

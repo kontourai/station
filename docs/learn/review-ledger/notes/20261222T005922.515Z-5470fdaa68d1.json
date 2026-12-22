@@ -1,0 +1,7 @@
+{
+  "revision": "ffd490e1454bcffff526340a3f2a0a0102ad7f98",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Verified the regenerated bundle against all 141 canonical topics with docs:mcp:check. The runtime module now links the deferred queued delivery implementation. The public manual, catalog and credential-free tool interface are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

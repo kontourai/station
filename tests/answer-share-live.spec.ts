@@ -71,6 +71,7 @@ async function openLink(page: Page, permalink: string, expectedStatus: number) {
 test('an unpaired reader can open exactly one chat answer until revocation or expiry', async ({
   page: operator,
   browser,
+  browserName,
 }, testInfo) => {
   testInfo.setTimeout(420_000);
   const live = await allocateLiveStation(
@@ -140,14 +141,16 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     await draft.getByRole('button', { name: 'Start', exact: true }).click();
     await ensureChatDockOpen(operator);
     const chat = operator.locator('#chat-dock');
-    await expect(
-      chat.getByText('Launch on Friday', { exact: true }),
-    ).toBeVisible({ timeout: 30_000 });
+    const answer = chat.getByRole('article').filter({
+      has: operator.getByText('Launch on Friday', { exact: true }),
+    });
+    await expect(answer).toBeVisible({ timeout: 30_000 });
     for (const marker of [PROMPT, INSTRUCTION]) {
       expect(prompts.some((request) => request.includes(marker))).toBe(true);
     }
-    await chat.locator('.turn-footer').hover();
-    await chat.getByRole('button', { name: 'More answer actions' }).click();
+    await answer
+      .getByRole('button', { name: 'More answer actions' })
+      .press('Enter');
     await operator.getByRole('menuitem', { name: 'Answer details' }).click();
     const dialog = operator.getByRole('dialog', { name: 'Provenance' });
     const share = dialog.getByRole('button', { name: /^Share answer \(turn / });
@@ -215,9 +218,14 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     });
     await expect(main.getByText('Read-only', { exact: true })).toBeVisible();
     const disclosure = sources.getByRole('button', { expanded: false });
-    await page.keyboard.press('Tab');
+    // macOS WebKit uses Option-Tab to include buttons in keyboard navigation.
+    const focusKey =
+      process.platform === 'darwin' && browserName === 'webkit'
+        ? 'Alt+Tab'
+        : 'Tab';
+    await page.keyboard.press(focusKey);
     await expect(disclosure).toBeFocused();
-    await disclosure.press('Enter');
+    await page.keyboard.press('Enter');
     await expect(
       sources.getByText('Model requested', { exact: true }),
     ).toBeVisible();
@@ -277,6 +285,10 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       name: `Revoke ${label}`,
       exact: true,
     });
+    const confirm = settings.getByRole('button', {
+      name: `Revoke ${label} now`,
+      exact: true,
+    });
     for (const theme of ['light', 'dark'] as const) {
       await operator.goto(`${live.ui}/appearance`);
       const mode = operator.getByRole('radiogroup', {
@@ -301,15 +313,43 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
         'data-theme',
         theme,
       );
-      await operator
-        .getByRole('link', { name: 'Privacy & sharing', exact: true })
-        .click();
+      const picker = operator.getByRole('combobox', {
+        name: 'Settings section',
+        exact: true,
+      });
+      const link = operator
+        .getByRole('navigation', { name: 'Settings sections', exact: true })
+        .getByRole('link', { name: 'Privacy & sharing', exact: true });
+      await expect(picker.or(link)).toBeVisible();
+      if (await picker.isVisible()) {
+        await picker.selectOption({ label: 'Privacy & sharing' });
+      } else {
+        await link.click();
+      }
       await expect(
         settings.getByRole('button', { name: /^Revoke Link / }),
       ).toHaveCount(1);
       await expect(settings.getByText('Live', { exact: true })).toBeVisible();
       for (const width of [1440, 390]) {
         await operator.setViewportSize({ width, height: 844 });
+        if (width === 390) {
+          // An open conversation can cover Settings when the dock moves below it.
+          const handle = chat.getByRole('separator', {
+            name: 'Resize chat dock',
+          });
+          await expect(handle).toHaveAttribute(
+            'aria-valuetext',
+            /^(collapsed|half|tall|full)$/,
+          );
+          // New chat and an existing conversation share the resize handle.
+          for (const state of ['full', 'tall', 'half']) {
+            if ((await handle.getAttribute('aria-valuetext')) === state) {
+              await handle.press('ArrowDown');
+              await expect(handle).not.toHaveAttribute('aria-valuetext', state);
+            }
+          }
+          await expect(handle).toHaveAttribute('aria-valuetext', 'collapsed');
+        }
         const details = settings
           .locator('summary')
           .filter({ hasText: turnId.slice(-8) });
@@ -318,11 +358,7 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
         await details.click();
         await revoke.press('Enter');
         const cancel = settings.getByRole('button', {
-          name: 'Cancel',
-          exact: true,
-        });
-        const confirm = settings.getByRole('button', {
-          name: 'Confirm',
+          name: `Cancel revoking ${label}`,
           exact: true,
         });
         await expect(cancel).toBeFocused();
@@ -353,15 +389,13 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
           animations: 'disabled',
           path: testInfo.outputPath(`settings-${width}-${theme}.png`),
         });
-        await cancel.press('Enter');
+        await operator.keyboard.press('Enter');
         await expect(revoke).toBeFocused();
       }
       await operator.setViewportSize({ width: 1440, height: 844 });
     }
     await revoke.click();
-    await settings
-      .getByRole('button', { name: 'Confirm', exact: true })
-      .click();
+    await confirm.click();
     await expect(settings.getByText('Revoked', { exact: true })).toBeVisible();
     await expect(revoke).toHaveCount(0);
 

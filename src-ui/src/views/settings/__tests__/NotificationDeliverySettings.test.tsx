@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
   retryDevices: vi.fn(),
   mutate: vi.fn(),
   patch: vi.fn(),
+  patchError: null as Error | null,
+  resetPatch: vi.fn(),
+  resetError: null as Error | null,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -33,12 +36,13 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateNotificationPreferencesMutation: () => ({
     mutate: state.mutate,
     isPending: false,
-    error: null,
+    error: state.resetError,
   }),
   usePatchNotificationPreferencesMutation: () => ({
     mutate: state.patch,
+    reset: state.resetPatch,
     isPending: false,
-    error: null,
+    error: state.patchError,
   }),
 }));
 
@@ -58,6 +62,9 @@ function patched(): Record<string, unknown> {
 
 beforeEach(() => {
   state.mutate.mockReset();
+  state.patchError = null;
+  state.resetError = null;
+  state.resetPatch.mockReset();
   state.patch.mockReset();
   state.deviceError = null;
   state.retryDevices.mockReset();
@@ -106,7 +113,7 @@ describe('NotificationDeliverySettings', () => {
     expect(patched()).toEqual({ quietHours: null });
   });
 
-  test('changing urgent delivery preserves the quiet window', () => {
+  test('changing urgent delivery sends only the exception', () => {
     const quietHours = {
       start: '21:30',
       end: '06:00',
@@ -122,11 +129,11 @@ describe('NotificationDeliverySettings', () => {
       screen.getByRole('checkbox', { name: /Let urgent requests through/ }),
     );
     expect(patched()).toEqual({
-      quietHours: { ...quietHours, allowAttention: true },
+      quietHours: { allowAttention: true },
     });
   });
 
-  test('hiding content keeps the selected alert level on that device', () => {
+  test('hiding content omits the last observed alert level', () => {
     state.devices.push({ id: 'second', name: 'Tablet', revokedAt: null });
     state.preferences.data = {
       ...defaultNotificationPreferences(),
@@ -135,14 +142,24 @@ describe('NotificationDeliverySettings', () => {
       },
     };
     render(<NotificationDeliverySettings />);
+    fireEvent.click(screen.getByRole('button', { name: 'Device alerts (2)' }));
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Hide content on Pixel' }),
+      screen.getByRole('checkbox', {
+        name: 'Hide content on the lock screen for Pixel',
+      }),
     );
     expect(patched()).toEqual({
       perSurface: {
-        'device:phone': { minUrgency: 'failed', hideContent: true },
+        'device:phone': { hideContent: true },
       },
     });
+  });
+
+  test('no active devices leaves the quiet-hours editor without an empty disclosure', () => {
+    state.devices = [];
+    render(<NotificationDeliverySettings />);
+    expect(screen.queryByRole('button', { name: /Device alerts/ })).toBeNull();
+    expect(screen.getByLabelText('Quiet hours')).toBeTruthy();
   });
 
   test('a failed device list offers its own retry and leaves quiet hours usable', () => {
@@ -155,7 +172,7 @@ describe('NotificationDeliverySettings', () => {
     expect(patched()).toHaveProperty('quietHours.start', '22:00');
   });
 
-  test('changing the quiet hours end keeps the start and zone', () => {
+  test('changing the quiet hours end omits the old start and zone', () => {
     const quietHours = {
       start: '22:00',
       end: '07:00',
@@ -170,7 +187,19 @@ describe('NotificationDeliverySettings', () => {
     fireEvent.change(screen.getByLabelText('Quiet hours end'), {
       target: { value: '08:30' },
     });
-    expect(patched()).toEqual({ quietHours: { ...quietHours, end: '08:30' } });
+    expect(patched()).toEqual({ quietHours: { end: '08:30' } });
+  });
+
+  test('changing the quiet hours start sends no stale values', () => {
+    state.preferences.data = {
+      ...defaultNotificationPreferences(),
+      quietHours: { start: '22:00', end: '07:00', allowAttention: false },
+    };
+    render(<NotificationDeliverySettings />);
+    fireEvent.change(screen.getByLabelText('Quiet hours start'), {
+      target: { value: '21:00' },
+    });
+    expect(patched()).toEqual({ quietHours: { start: '21:00' } });
   });
 
   test('a quiet window that would be empty is not saved', () => {
@@ -188,13 +217,16 @@ describe('NotificationDeliverySettings', () => {
 
   test('per-device settings list active devices only and save under device:<id>', () => {
     render(<NotificationDeliverySettings />);
+    const devices = screen.getByRole('button', { name: 'Device alerts (1)' });
+    expect(screen.queryByLabelText('Pixel: interrupt for')).toBeNull();
+    fireEvent.click(devices);
     expect(screen.queryByText('Old tablet')).toBeNull();
     fireEvent.change(screen.getByLabelText('Pixel: interrupt for'), {
       target: { value: 'failed' },
     });
     expect(patched()).toEqual({
       perSurface: {
-        'device:phone': { minUrgency: 'failed', hideContent: false },
+        'device:phone': { minUrgency: 'failed' },
       },
     });
   });
@@ -216,6 +248,36 @@ describe('NotificationDeliverySettings', () => {
     expect(screen.queryByLabelText('Agent notifications')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
     expect(saved()).toEqual(defaultNotificationPreferences());
+  });
+
+  test('reloading after a refused edit reads the saved choices without resending them', () => {
+    state.patchError = Object.assign(new Error('invalid_preferences'), {
+      code: 'invalid_preferences',
+      status: 400,
+    });
+    render(<NotificationDeliverySettings />);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Check the saved settings',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reload settings' }));
+    expect(state.resetPatch).toHaveBeenCalledOnce();
+    expect(state.preferences.refetch).toHaveBeenCalledOnce();
+    expect(state.patch).not.toHaveBeenCalled();
+    expect(state.mutate).not.toHaveBeenCalled();
+  });
+
+  test('a failed reset is visible while the saved file remains unreadable', () => {
+    state.preferences.error = Object.assign(new Error(), {
+      code: 'preferences_unreadable',
+    });
+    state.resetError = Object.assign(new Error(), { status: 403 });
+    render(<NotificationDeliverySettings />);
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't reset notification delivery",
+    );
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Station refused this change.',
+    );
   });
 
   test('a transient failure offers a retry, never a reset', () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "7345d23a7877815980e9efffa688af15ac7c9a41",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-validation.md","note":"The paired room case now reopens the saved Task in the revoked browser after the owner restarts. This is a local helper-assisted browser check. It does not extend the plan’s independent participant, live inference or upgrade evidence.","inputs":["docs/plans/multiplayer-validation.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the restart sequence in project-task-room-collaboration.spec.ts at 7345d23a78. Chromium showed the restored Brief and history to the owner. Reopening the same Task in the revoked peer showed the connection screen without content or editors. Its original Device credential went from 200 to 401 on the same room. Setup used the temporary Folder locator from #6728 at 1a161a0296. The integrated run remains outstanding.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-task-room-collaboration.spec.ts"]}
+  ]
+}

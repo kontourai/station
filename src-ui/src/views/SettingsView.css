@@ -956,6 +956,11 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--k-space-3) var(--k-space-5);
 }
+.settings__device-alerts.disclosure-toggle {
+  min-height: var(--touch-target-min, var(--st-control-h));
+  font-size: var(--k-text-md);
+  font-weight: 500;
+}
 .settings__notification-delivery {
   display: grid;
   gap: var(--k-space-3);

@@ -11,7 +11,6 @@ import { ActionRow } from '../../ActionRow';
 import { Button } from '../../Button';
 import '../InputRequestDecision.css';
 import { memo, useContext, useMemo } from 'react';
-import { useIsMobile } from '../../../hooks/useIsMobile';
 import type { ChatMessage } from '../../../types';
 import {
   projectedRuntimeErrorRaw,
@@ -188,10 +187,11 @@ type StreamingParts = {
     key: string | number,
     last: boolean,
   ) => React.ReactNode;
+  /** `live`: the step is the last thing the turn has produced so far. */
   renderReasoning?: (
     content: string,
     index: number,
-    hasAnswerText: boolean,
+    live: boolean,
   ) => React.ReactNode;
 };
 
@@ -210,7 +210,6 @@ export function TranscriptParts({
   chatFontSize,
   showReasoning,
   isStreamingMessage = false,
-  hasAnswerText,
   renderToolCall,
   streaming,
 }: {
@@ -221,13 +220,13 @@ export function TranscriptParts({
   callerAccess?: MessageContentProps['callerAccess'];
   chatFontSize: number;
   showReasoning: boolean;
+  /** The turn's last row while it is still running, drawn without the
+   * streaming renderers (`MessageContent`). */
   isStreamingMessage?: boolean;
-  hasAnswerText: boolean;
   renderToolCall?: PartRenderer;
   streaming?: StreamingParts;
 }) {
   const { blocks, browserScope, cardCallIds, shouldFold } = transcript;
-  const isMobile = useIsMobile();
   const uniqueResultIds = useMemo(() => {
     const unique = new Set<string>();
     if (!pagedHistoryRowKey || shouldFold) return unique;
@@ -241,31 +240,29 @@ export function TranscriptParts({
     }
     return unique;
   }, [contentParts, shouldFold, pagedHistoryRowKey]);
+  // A streaming step of reasoning usually becomes a batch with the call
+  // that follows it: load the batch while the agent is still thinking, so
+  // that call does not first draw the batch's placeholder.
   usePreloadToolCallBatch(
-    blocks.some((block) => block.type === 'tool-call-run'),
+    blocks.some(
+      (block) =>
+        block.type === 'tool-call-run' ||
+        (streaming !== undefined &&
+          block.type === 'content-part' &&
+          block.part.type === 'reasoning'),
+    ),
   );
-  // A settled row normally keeps its reasoning in the turn's overflow menu
-  // (#2211). When reasoning is all the row has (a pass the reader steered
-  // away from before it answered), the row shows it as a collapsed
-  // disclosure instead, so the bubble is never an empty card.
-  const reasoningIsAllThereIs = !blocks.some((block) =>
-    blockHasVisibleContent(block, { showReasoning: false }),
-  );
+  // Every step inside a batch is history: the batch's own live line says
+  // what the agent is thinking now.
   const renderInterlude = (part: MessageContentPart, index: number) =>
     streaming ? (
-      streaming.renderReasoning?.(
-        part.content ?? '',
-        index,
-        Boolean(renderToolCall) || hasAnswerText,
-      )
+      streaming.renderReasoning?.(part.content ?? '', index, false)
     ) : part.type === 'reasoning' ? (
       <ReasoningSection
         key={`reasoning:${index}`}
         content={part.content ?? ''}
         fontSize={chatFontSize}
         show={showReasoning}
-        hasAnswerText={hasAnswerText}
-        autoExpand={false}
       />
     ) : (
       <LazyMarkdown key={`interlude:${index}`}>
@@ -273,6 +270,18 @@ export function TranscriptParts({
       </LazyMarkdown>
     );
 
+  // The last block a streaming row draws: a step of reasoning there is what
+  // the agent is thinking now. A whitespace-only delta after it (models often
+  // send "\n\n" before the first word) is not an answer yet.
+  const liveEdge =
+    streaming || isStreamingMessage
+      ? (() => {
+          for (let index = blocks.length - 1; index >= 0; index -= 1)
+            if (blockHasVisibleContent(blocks[index]!, { showReasoning }))
+              return blocks[index];
+          return undefined;
+        })()
+      : undefined;
   // The one run at the live edge of a streaming row: nothing but reasoning
   // after it. Only that batch keeps the latest thought on screen; an earlier
   // batch, or one the answer already follows, is history.
@@ -372,26 +381,20 @@ export function TranscriptParts({
             return streaming.renderReasoning?.(
               part.content,
               index,
-              hasAnswerText,
+              block === liveEdge,
             );
           if (part.type === 'reasoning' && part.content) {
-            // #2211: reasoning is the STREAMING row's follow-along surface.
-            // Once a row settles, the reasoning record opens from the turn's
-            // overflow menu (TurnActionsMenu) instead of occupying a
-            // disclosure row inside the answer bubble. StreamingMessage owns
-            // the live path; this component renders settled rows, so only the
-            // last-message-while-active case keeps the section here.
-            if (!isStreamingMessage && !reasoningIsAllThereIs) return null;
+            // A settled row keeps the step where it streamed, as one closed,
+            // headlined line: removing it when the turn settled moved the
+            // answer up under the reader. (#2211 had moved it to the turn's
+            // overflow menu, which still offers the full record.)
             return (
               <ReasoningSection
                 key={index}
                 content={part.content}
                 fontSize={chatFontSize}
                 show={showReasoning}
-                // A settled reasoning-only row starts collapsed: the answer
-                // is not still coming, so there is nothing to follow along.
-                hasAnswerText={isStreamingMessage ? hasAnswerText : true}
-                autoExpand={!isMobile}
+                live={isStreamingMessage && block === liveEdge}
               />
             );
           }
@@ -547,7 +550,6 @@ export function StandaloneTranscriptChild({
       messageKey={rowId}
       chatFontSize={chatFontSize}
       showReasoning={false}
-      hasAnswerText={false}
     />
   );
 }
@@ -616,10 +618,6 @@ function MessageContentComponent({
         chatFontSize={chatFontSize}
         showReasoning={showReasoning}
         isStreamingMessage={isStreamingMessage}
-        hasAnswerText={
-          Boolean(textContent.trim()) ||
-          transcriptTextState(parts).hasAnswerText
-        }
         renderToolCall={renderToolCall}
       />
     );

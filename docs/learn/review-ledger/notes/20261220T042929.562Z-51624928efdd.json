@@ -1,0 +1,21 @@
+{
+  "revision": "447a4a0598aa5c05b6a0e24cbb88d77f62c29e8b",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the sharing limits against GuestTaskReply and the deployment guide. A participating browser and current room grant still control replies. Refresh grants no new role.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the guest reply and typing boundary. Only focused edits with opt-in signal typing. Restoring a draft on a successful read does not call the input change handler.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/account/GuestTaskReply.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the guest Task list, current room query and draft guard against the retry instructions. Mounted GuestSharedTaskView cases cover downgrade, failed refresh and an identical retry body. Confirmed withdrawal still tears down the view. These checks use simulated HTTP responses.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the authentication adapter link and distinction between session checks and Project membership. Guest refresh uses the existing account checks and exact room grant without changing the provider contract.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked the guest reply control against the Project ID and slug cases, Viewer downgrade and failed authorization recovery. Only room discovery enables replies. The role still supplies guidance.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/account/GuestTaskReply.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the live guest scenario with the mounted reader changes. Refresh can now recheck the room, with a retained reply only while the publication remains selected. Withdrawal still unmounts the editor. This review does not qualify a separate device.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked guest history and presence use against the SDK. The exact publication and account still scope the watch. The reply retry reuses its proposal and expected member without changing a wire field.","inputs":["docs/reference/sdk.md","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sharing setup link and guest Chat navigation. The guide still points to the current browser grants. Successful refresh keeps the same Brief and Chat navigation.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

@@ -14,7 +14,8 @@ import {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useEffect, useState } from 'react';
+import { Field, Select } from '@kontourai/ui/react';
+import { useEffect, useId, useState } from 'react';
 import { z } from 'zod/v3';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
@@ -141,6 +142,7 @@ export function ProjectDocumentImport({
   permissionPending?: boolean;
   sourcesAvailable?: boolean;
 }) {
+  const choiceId = useId();
   const [pointers, setPointers] = useState(() =>
     retainedPointers(authority, projectId),
   );
@@ -363,15 +365,11 @@ export function ProjectDocumentImport({
   return (
     <section aria-label="Import documents" className="project-sources__form">
       <h3>Import documents</h3>
-      <p>
-        Add Markdown or plain-text documents to Project knowledge. Preview up to
-        8 files before importing. Originals are retained on this Station.
-      </p>
       {saved ? (
         <>
-          <label>
-            Saved imports
-            <select
+          <Field htmlFor={choiceId} label="Saved imports">
+            <Select
+              id={choiceId}
               value={saved.requestId}
               disabled={busy}
               onChange={(event) => {
@@ -391,8 +389,8 @@ export function ProjectDocumentImport({
                   {pointer.requestId}
                 </option>
               ))}
-            </select>
-          </label>
+            </Select>
+          </Field>
           {writing ? (
             <SkeletonBlock count={1} label="Importing documents" />
           ) : permissionPending ? (
@@ -446,7 +444,13 @@ export function ProjectDocumentImport({
               </ul>
             </>
           )}
+          <p>
+            Keep import ID <code>{saved.requestId}</code> for recovery. Set
+            aside clears the reminder from {currentDeviceNoun().noun} and leaves
+            originals and records on Station.
+          </p>
           <ActionRow
+            className="project-sources__import-actions"
             overflowLabel={
               canManage ? 'More saved import actions' : 'Saved import actions'
             }
@@ -469,22 +473,21 @@ export function ProjectDocumentImport({
               },
             ]}
           />
-          <p>
-            Keep import ID <code>{saved.requestId}</code> for recovery. Set
-            aside clears the reminder from {currentDeviceNoun().noun} and leaves
-            originals and records on Station.
-          </p>
         </>
       ) : (
         <>
+          <p>
+            Preview up to 8 Markdown or plain-text files. Station keeps the
+            originals after import.
+          </p>
           {!sourcesAvailable ? (
             <p>
               Your document selection is kept. Reload sources before importing.
             </p>
           ) : eligible.length ? (
-            <label>
-              Destination store
-              <select
+            <Field htmlFor={choiceId} label="Destination store">
+              <Select
+                id={choiceId}
                 value={target?.id ?? ''}
                 disabled={!canManage || busy}
                 onChange={(event) =>
@@ -499,8 +502,8 @@ export function ProjectDocumentImport({
                     {root.displayName}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </Field>
           ) : null}
           {sourcesAvailable && destination && !target && (
             <p role="status">
@@ -538,16 +541,23 @@ export function ProjectDocumentImport({
               )}
             </details>
           ))}
-          <Button
-            disabled={!canManage || !target || !preview.length || busy}
-            onClick={() => void start()}
-          >
-            {preview.length === 1
-              ? 'Import 1 document'
-              : preview.length
-                ? `Import ${preview.length} documents`
-                : 'Import documents'}
-          </Button>
+          <ActionRow
+            className="project-sources__import-actions"
+            overflowLabel="More import actions"
+            primary={
+              <Button
+                variant="primary"
+                disabled={!canManage || !target || !preview.length || busy}
+                onClick={() => void start()}
+              >
+                {preview.length === 1
+                  ? 'Import 1 document'
+                  : preview.length
+                    ? `Import ${preview.length} documents`
+                    : 'Import documents'}
+              </Button>
+            }
+          />
         </>
       )}
       {error && <p role="alert">{error}</p>}

@@ -14,6 +14,16 @@
 > This is the contract for the chat composer/dock and for the principle it
 > enforces. Revise this doc — not just the code — when direction changes.
 
+## Suggested next prompt
+
+When [Suggest next prompt](../user/settings.md) is on, an idle, writable
+chat can show one follow-up from the latest completed reply. A sparkle and
+muted text distinguish it from a draft. Keep the whole prompt readable,
+including on phones. Tapping the text or pressing Tab or Right Arrow in
+the empty field puts it in the focused draft. The usual send arrow sends
+the visible prompt in one tap. Esc or the close button dismisses it for
+that turn. Suggestions yield to typed text, attachments and quoted context.
+
 ## Agent & model in the composer toolbar
 
 On phones, replies put draft actions in `+` and keep the Agent mark beside
@@ -21,8 +31,8 @@ the draft. `+` stays the only leading control while a chat opens or resolves.
 Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
-its two-line floor. An empty draft shows Mic; typing replaces it with Send, and no
-empty Send slot remains. Hints stay to one line (**Type a message…**,
+its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
+it with Send. No empty Send slot remains. Hints stay to one line (**Type a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
@@ -691,7 +701,12 @@ composer share one **Open task** action. It opens the sender’s Activity
 record for a peer and the local child Session for a local run. If a remote
 dispatch returns no sender record, the confirmation has no link. With
 Paired Station chats off, a peer record shows read-only task output through
-the sender’s authorized events API. **Connect a Station for this task** keeps the
+the sender’s authorized events API. With the preview on, Chat checks the
+receiver’s conversation and the current connection before offering a reply.
+The composer sends through that connection and lets you draft while a turn
+is running. Reply access alone grants neither Stop nor approval controls.
+
+**Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains
@@ -1351,12 +1366,15 @@ bubble's ⋯ menu), "May have reached the agent" with Check and Discard…, and
 for not sent and may-have-reached, and caution-coloured for a send with no
 answer. An assistant row with nothing to draw renders no bubble: the streaming
 row appears with its first text, reasoning or tool row (the pill carries the
-starting state before that) and eases in, and a settled row whose only content
-is reasoning keeps a collapsed reasoning disclosure. A closed reasoning row
-leads with what the step is about, its opening heading or first sentence
-(**Checking the adapter · 412 words**), and reads **Reasoning** once open,
-where the body says the rest. On a
-phone, live reasoning disclosures also start collapsed. A turn that
+starting state before that) and eases in. A reasoning step opens only when the
+reader opens it, live or settled, on every screen size. While it is the last
+thing the turn has drawn it reads **Thinking · 38 words** with the step's
+opening heading or first sentence on the line under it, two lines at most;
+once anything follows it, that line folds by height and the row leads with
+the headline instead (**Checking the adapter · 412 words**). Open, it reads
+**Reasoning** and the body says the rest. A settled row keeps each step where
+it streamed, as that one closed line, so the answer does not move when the
+turn settles. A turn that
 ended with nothing to draw (no text, tool or file rows, or only reasoning the
 reader hides) keeps its row as one line, **No reply**, or **Canceled** when it
 was stopped, with the turn's actions at the end of that line, so both are the
@@ -1421,8 +1439,12 @@ life, so its running calls changing never resize the card, and the elapsed time
 holds its column from the start, so its appearing never widens it. While the
 turn runs, a collapsed batch with reasoning shows its latest step's headline
 above the running calls, at most two lines, so the reader sees why the calls
-are happening; opening the batch shows every step as its own closed,
-headlined reasoning row, and the caption folds away when the turn settles.
+are happening; a lone step becoming a batch keeps that line where it was, so
+the first call changes the summary's words, not the shape. At the turn's
+live edge the last call keeps its row between calls rather than closing for
+the next one to open it again. Opening the batch shows every step as its own
+closed, headlined reasoning row; the caption and that row fold by height once
+the answer follows the batch or the turn settles.
 Tool rows read the same on every engine (`engine-tool-phrases`): an engine
 built-in such as Claude's `TodoWrite` or Codex's `update_plan` reads "Updated
 the plan · 3 of 6 done", another MCP server's tool reads as its own verb

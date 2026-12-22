@@ -1,0 +1,11 @@
+{
+  "revision": "52e157355ea108b019f02292cd4d79a48827a504",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Verified that Bearing 0.2.0 accepts parse5 8.1.1 and now resolves that existing lock entry. Removed the unused 8.0.1 records. The same full policy scan reported GHSA-wp8c-jm64-5g84 before the change and zero advisories in all six views afterward. No exception, override or lifecycle approval changed.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared the package and snapshot changes with the data inventory. Only Bearing’s HTML parser resolution changed to the already installed parse5 8.1.1. No new dependency, transport, telemetry producer, account data or retention path was added.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the Play data safety table and the lockfile delta. Reusing the existing HTML parser version for Bearing leaves the Android permissions, SDK inventory, collection purposes and sharing declarations unchanged.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

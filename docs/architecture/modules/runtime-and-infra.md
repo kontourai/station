@@ -547,11 +547,12 @@ cycles or growing a second lifecycle authority.
   those limits and the separate frame boundary.
 - **Foreground message dispatch.** [dispatchForeground](../../../src-ui/src/lib/foregroundMessageDispatch.ts)
   maps target/model, staged attachments and the approval pick's compare-and-set
-  basis into the SDK `sendExecutionMessage` call. Both direct chat and
-  [queue drain](../../../src-ui/src/hooks/orchestration/queueDrain.ts) load it.
-  Queue completion does not import the React send hook and initialize the SSE
-  graph again. A queued item does not bypass attachment readiness or approval
-  basis checks.
+  basis into the SDK `sendExecutionMessage` call. Direct chat and
+  [queued delivery](../../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)
+  share this dispatcher. The [queue drain](../../../src-ui/src/hooks/orchestration/queueDrain.ts)
+  loads delivery and retry code only after claiming a message, then rechecks
+  the Station and conversation before sending. Queue completion keeps the React
+  send hook out of the event stream and preserves attachment and approval checks.
 - **Release variants.** [release-variants.mjs](../../../scripts/lib/release-variants.mjs)
   supplies the shared variant definitions used by inventory and SBOM validation.
   Inventory and SBOM owners consume the leaf instead of importing each other.

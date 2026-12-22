@@ -1,0 +1,27 @@
+{
+  "revision": "76f94a7987027bdbe80a57fdcd661398bcb9e131",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced direct and queued sends to dispatchForeground. Queue claiming, replay suppression and revalidation remain in queueDrain. The dynamic import now includes delivery, durable dispatch and provider retries. A retired Station restores the held head before an attempt.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-ui/src/hooks/orchestration/queueDrain.ts","src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Followed the queued send and refusal classifier into the deferred dispatcher. Proxy responses without a Station envelope still retain the message. The SDK payload and server receipt contract are unchanged.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/orchestration/queueDrain.ts","src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the queue owner, replay guard and deferred call into the shared foreground dispatcher. Replay still returns before claiming any message. The live path checks the Station and conversation again after loading delivery code. Dispatch identity, SDK options, durable receipt and refusal handling are preserved.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the queue owner, replay guard and deferred call into the shared foreground dispatcher. Replay still returns before claiming any message. The live path checks the Station and conversation again after loading delivery code. Dispatch identity, SDK options, durable receipt and refusal handling are preserved.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the queue owner, replay guard and deferred call into the shared foreground dispatcher. Replay still returns before claiming any message. The live path checks the Station and conversation again after loading delivery code. Dispatch identity, SDK options, durable receipt and refusal handling are preserved.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the queue owner, replay guard and deferred call into the shared foreground dispatcher. Replay still returns before claiming any message. The live path checks the Station and conversation again after loading delivery code. Dispatch identity, SDK options, durable receipt and refusal handling are preserved.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the queue owner, replay guard and deferred call into the shared foreground dispatcher. Replay still returns before claiming any message. The live path checks the Station and conversation again after loading delivery code. Dispatch identity, SDK options, durable receipt and refusal handling are preserved.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new deferred queued delivery module as a conversation owner and failure publisher. It uses the scoped store, the shared foreground dispatcher and the existing failure translator. The boundary checks still cover the original queue owner and the same Station contracts.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the new deferred queued delivery module as a conversation owner and failure publisher. It uses the scoped store, the shared foreground dispatcher and the existing failure translator. The boundary checks still cover the original queue owner and the same Station contracts.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the new deferred queued delivery module as a conversation owner and failure publisher. It uses the scoped store, the shared foreground dispatcher and the existing failure translator. The boundary checks still cover the original queue owner and the same Station contracts.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the new deferred queued delivery module as a conversation owner and failure publisher. It uses the scoped store, the shared foreground dispatcher and the existing failure translator. The boundary checks still cover the original queue owner and the same Station contracts.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}

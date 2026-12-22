@@ -1,0 +1,7 @@
+{
+  "revision": "d805c51a3a151171291c37971ebf2d523e3149bf",
+
+  "notes": [
+    {"path":"docs/learn/media/project-with-task.png","note":"Inspected the historical 1440 px capture and its media description. It shows one saved Task in Backlog. The updated helper reads the branch from the Folder card on Overview before creating the Task. That card is outside this capture. The API creation and stored Task claims still apply.","inputs":["docs/learn/media/project-with-task.png","tests/helpers/live-station-task.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "208ea28d88007750c0b1408280e1b88740670f97",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed Sharing answers and the permalink design against the two-link component and live reader. The introduction still names the audience. Confirming a live link now puts the warning about retained copies in that row, where both actions receive its accessible description. Cancel removes the warning, keeps the link live and restores focus. The two-step action and authority contract remain the same.","inputs":["src-ui/src/views/settings/AnswerSharesSection.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Reviewed Sharing answers and the permalink design against the two-link component and live reader. The introduction still names the audience. Confirming a live link now puts the warning about retained copies in that row, where both actions receive its accessible description. Cancel removes the warning, keeps the link live and restores focus. The two-step action and authority contract remain the same.","inputs":["src-ui/src/views/settings/AnswerSharesSection.tsx"]}
+  ]
+}

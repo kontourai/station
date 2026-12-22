@@ -18,7 +18,6 @@ import {
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { checkHostCompatibility } from '../../lib/compatibilityLoader';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
-import { selectedAccessIsDirectHttp } from '../../lib/saved-connections';
 import {
   checkServerHealth,
   checkServerHealthDetailed,
@@ -26,6 +25,7 @@ import {
 } from '../../lib/serverHealth';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
+import { savedTaskRoute } from './savedTaskRoute';
 import { stationSectionPath } from './station-sections';
 import { useStationPeers } from './useStationData';
 
@@ -105,33 +105,16 @@ export function StationSaved() {
         renderConnectionDetails={(connection) => {
           if (connection.id === activeConnection?.id)
             return <StationExtensionsAccess />;
-          // A device's tunnel or broker route cannot be handed to the sender.
-          const { environmentId, url, name } = connection;
-          if (
-            !peerSetup ||
-            !scope?.isCurrent() ||
-            !activeConnection ||
-            activeHealth.status !== 'connected' ||
-            !peers.isSuccess ||
-            !environmentId ||
-            environmentId === observation?.environmentId ||
-            environmentId === activeConnection.environmentId ||
-            url === scope.apiBase ||
-            connection.injected ||
-            connection.sshForward ||
-            connection.brokerRoute ||
-            connection.nativeBrokerRoute ||
-            connection.endpointCandidate ||
-            !selectedAccessIsDirectHttp(connection) ||
-            !['saved', 'device-session'].includes(connection.credentialState)
-          )
-            return null;
-          if (
-            peers.data.some(
-              (peer) =>
-                peer.environmentId === environmentId || peer.apiBase === url,
-            )
-          )
+          const action = savedTaskRoute(connection, {
+            activeConnection,
+            scope,
+            environmentId: observation?.environmentId,
+            peers: peers.isSuccess ? peers.data : undefined,
+            canEnroll:
+              Boolean(peerSetup) && activeHealth.status === 'connected',
+          });
+          if (!action) return null;
+          if (action === 'review')
             return (
               <InlineLink to={stationSectionPath('stations')}>
                 Review task access
@@ -140,20 +123,8 @@ export function StationSaved() {
           return (
             <Button
               className="station-connect-btn station-connect-btn--secondary"
-              aria-label={`Connect for tasks from ${peerSetup.controllerName} to ${name || url}`}
-              onClick={() => {
-                if (scope.isCurrent())
-                  openConnectionsModal({
-                    mode: 'connect-station',
-                    address: url,
-                    name: name || undefined,
-                    peerOnly: true,
-                    savedTaskRoute: {
-                      environmentId,
-                      senderAuthorityKey: scope.authorityKey,
-                    },
-                  });
-              }}
+              aria-label={`Connect for tasks from ${thisStation} to ${connection.name || connection.url}`}
+              onClick={action}
             >
               Connect for tasks
             </Button>

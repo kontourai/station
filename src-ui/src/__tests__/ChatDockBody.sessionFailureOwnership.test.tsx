@@ -161,6 +161,8 @@ const sendPendingMessageNow = vi.hoisted(() =>
 );
 vi.mock('../hooks/orchestration/queueDrain', () => ({
   drainQueuedMessageOnTurnCompleted,
+}));
+vi.mock('../hooks/orchestration/sendPendingMessageNow', () => ({
   sendPendingMessageNow,
 }));
 

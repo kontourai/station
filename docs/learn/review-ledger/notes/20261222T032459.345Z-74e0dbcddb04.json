@@ -1,0 +1,13 @@
+{
+  "revision": "5b8a922aaba18a0f4542a8703c85ff08bdc4895e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the ProjectDocumentImport entry against the trailing ActionRow, lost acknowledgement test and saved menu in Chromium at 320, 390 and 1440px in both themes. The menu cleared the recovery text. Shared action and theme contracts, server authority and original retention are unchanged. Browser evidence covers these controls only.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the ProjectDocumentImport entry against the trailing ActionRow, lost acknowledgement test and saved menu in Chromium at 320, 390 and 1440px in both themes. The menu cleared the recovery text. Shared action and theme contracts, server authority and original retention are unchanged. Browser evidence covers these controls only.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the ProjectDocumentImport entry against the trailing ActionRow, lost acknowledgement test and saved menu in Chromium at 320, 390 and 1440px in both themes. The menu cleared the recovery text. Shared action and theme contracts, server authority and original retention are unchanged. Browser evidence covers these controls only.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the ProjectDocumentImport entry against the trailing ActionRow, lost acknowledgement test and saved menu in Chromium at 320, 390 and 1440px in both themes. The menu cleared the recovery text. Shared action and theme contracts, server authority and original retention are unchanged. Browser evidence covers these controls only.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

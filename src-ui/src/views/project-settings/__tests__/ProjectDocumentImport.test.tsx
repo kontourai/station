@@ -193,6 +193,7 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   fireEvent.change(screen.getByLabelText('Destination store'), {
     target: { value: root.id },
   });
+  expect(screen.getByText(/Preview up to 8 Markdown/)).toBeTruthy();
   const text = '\ufeff\nOriginal confidential source\r\n';
   fireEvent.change(screen.getByLabelText('Documents'), {
     target: { files: [file(text)] },
@@ -219,6 +220,8 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   render(<ProjectDocumentImport {...props} />);
   expect(screen.getByLabelText('Saved imports')).toBeTruthy();
   expect(screen.queryByText(/Saved import:/)).toBeNull();
+  expect(screen.queryByText(/Preview up to 8 Markdown/)).toBeNull();
+  expect(screen.getByText(/Keep import ID/)).toBeTruthy();
   expect(state.upload).toHaveBeenCalledTimes(1);
   expect(state.resume).not.toHaveBeenCalled();
 });

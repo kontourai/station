@@ -2291,6 +2291,16 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
     /^\/api\/projects\/[^/]+\/plugin-draft\/lease\/?$/.test(path)
   )
     return [];
+  // Room streams deliver message changes, typing and presence. These writes
+  // leave Project metadata intact. Invalidating it per message can repeatedly
+  // cancel the Project reads needed to keep the room mounted.
+  if (
+    method === 'POST' &&
+    /^\/api\/projects\/[^/]+\/(?:room|channels\/[^/]+)\/(?:messages(?:\/[^/]+\/(?:edit|delete|reactions))?|typing|presence)\/?$/.test(
+      path,
+    )
+  )
+    return [];
   const keys: string[] = [];
 
   if (

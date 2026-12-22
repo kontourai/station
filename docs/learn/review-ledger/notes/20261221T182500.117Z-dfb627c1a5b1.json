@@ -1,0 +1,9 @@
+{
+  "revision": "2e5590dff89d532c7d5095e274b9fede54382917",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Compared Sharing answers and the permalink design with the reader and management states. A failed list hides stale links, uses the shared pending Retry control and shows the loaded rows after recovery. The audience note now appears only when a link is live. The scopes, link lifetime, explicit two-step revocation and access to already delivered copies are unchanged.","inputs":["src-ui/src/views/settings/AnswerSharesSection.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Compared Sharing answers and the permalink design with the reader and management states. A failed list hides stale links, uses the shared pending Retry control and shows the loaded rows after recovery. The audience note now appears only when a link is live. The scopes, link lifetime, explicit two-step revocation and access to already delivered copies are unchanged.","inputs":["src-ui/src/views/settings/AnswerSharesSection.tsx"]}
+  ]
+}

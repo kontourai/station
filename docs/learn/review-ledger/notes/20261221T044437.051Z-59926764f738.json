@@ -1,0 +1,7 @@
+{
+  "revision": "8f35ba135a5134d6e63689f900eefcb85ed170ad",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified App and ChatDock already load the configuration. The composer observes their shared value without initiating a new read. Eligibility, editing, dismissal and send controls are unchanged.","inputs":["src-ui/src/hooks/orchestration/promptSuggestions.ts"]}
+  ]
+}

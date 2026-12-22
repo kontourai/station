@@ -6,22 +6,57 @@ import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { StatusChip } from '../StatusChip';
 import './SessionDetail.css';
 
-/** The sender's record stays read only even when the receiver can show the transcript. */
+export function ReadOnlyTask() {
+  return (
+    <span className="peer-task-header__access">
+      <LockGlyph />
+      Read only
+    </span>
+  );
+}
+
 export function PeerTaskHeader({
   session,
+  summary,
   view,
   title,
   badge,
   children,
+  canReply,
   actions,
 }: {
   session: OrchestrationSessionSummary;
+  summary?: boolean;
   view: 'pending' | 'output' | 'conversation';
   title?: string;
   badge?: { label: string; tone: SemanticTone };
   children?: ReactNode;
+  canReply?: boolean;
   actions?: ReactNode;
 }) {
+  const station = (
+    <StationRunLabel
+      label={pairedStationName(session.delegation?.environmentName)}
+    />
+  );
+  const access = !canReply && view !== 'pending' && <ReadOnlyTask />;
+  const status = badge && (
+    <StatusChip role="status" tone={badge.tone}>
+      {badge.label}
+    </StatusChip>
+  );
+  // In Chats the title bar owns the name. Copy ID already lives in Details.
+  if (summary) {
+    return (
+      <h3 className="peer-task-header__heading">
+        Task
+        {station}
+        {status}
+        {access}
+        {children}
+      </h3>
+    );
+  }
   const label = {
     pending: 'Task',
     output: 'Task output',
@@ -33,21 +68,12 @@ export function PeerTaskHeader({
         {title && <h2>{title}</h2>}
         <h3 className="peer-task-header__heading">
           <span>{label}</span>
-          <span className="peer-task-header__access">
-            <LockGlyph />
-            Read only
-          </span>
-          <StationRunLabel
-            label={pairedStationName(session.delegation?.environmentName)}
-          />
+          {access}
+          {station}
         </h3>
         {children}
       </div>
-      {badge && (
-        <StatusChip role="status" tone={badge.tone}>
-          {badge.label}
-        </StatusChip>
-      )}
+      {status}
       {actions}
     </header>
   );

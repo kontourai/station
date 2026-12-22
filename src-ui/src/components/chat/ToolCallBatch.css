@@ -73,20 +73,11 @@
   line-height: 1.5;
 }
 
-/* The latest reasoning step's headline above a running batch's calls: the
-   agent's own words for why they are happening. Two lines at most. */
+/* The latest reasoning step's headline above a running batch's calls
+   (`LiveThought`): the agent's own words for why they are happening. */
 .tool-call-batch__thought {
   align-items: flex-start;
   color: var(--k-text-muted);
-}
-
-.tool-call-batch__thought-text {
-  display: -webkit-box;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
 }
 
 .tool-call-batch__child-progress {

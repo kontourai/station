@@ -62,6 +62,9 @@ export function taskStatusPresentation(
     derivation.rung === 'canceled' ||
     (derivation.statusGlyph.startsWith('pr-') &&
       derivation.nextAction.kind !== 'open-task');
+  if (activityOnly && derivation.evidence.sessionId && !session) {
+    return { word: 'Run status unavailable', tone: 'caution' };
+  }
   const agent =
     activityOnly && session
       ? sessionWorkStatus(session, agents, now)

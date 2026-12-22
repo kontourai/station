@@ -12,6 +12,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -47,10 +48,12 @@ import {
   useAutomationChatHold,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
+import { useSessionReaderBinding } from '../conversation/SessionReaderBinding';
 import { WorkflowStatusLineList } from '../flow/WorkflowStatusLine';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
 import { OwnedWorkCleanup } from './OwnedWorkCleanup';
+import { ReadOnlyTask } from './PeerTaskHeader';
 import { SessionDetailAttention } from './SessionDetailAttention';
 import { SessionDetailDiagnostics } from './SessionDetailDiagnostics';
 import { SessionDetailErrors } from './SessionDetailErrors';
@@ -61,6 +64,11 @@ import {
   sessionChatOpenTarget,
 } from './sessionDetailPresentation';
 import './SessionDetail.css';
+
+const loadSessionContextSheet = () =>
+  import('../chat-dock/SessionContextSheet').then(
+    ({ SessionContextSheet }) => ({ default: SessionContextSheet }),
+  );
 
 const loadConversationPullRequestLinks = () =>
   import('../pull-requests/ConversationPullRequestLinks').then((module) => ({
@@ -97,7 +105,9 @@ export function MutableSessionDetail({
   onOpenConversation,
   conversationSession,
   conversationWritable,
+  inChat,
 }: {
+  inChat?: boolean;
   apiBase: string;
   chatFontSize?: number;
   draftScope?: string;
@@ -120,7 +130,6 @@ export function MutableSessionDetail({
     isDelegated,
     isStreaming,
     isStopped,
-    sessionUnanswerable,
     sessionUnanswerableNotice,
     rows,
     viewportIsCompact,
@@ -192,8 +201,39 @@ export function MutableSessionDetail({
   // Open in chat goes through the shared open-chat focus (archive#1297), the
   // seam Home and the project page use: the chat dock rehydrates the real
   // conversation. Absent when there is no chat to rehydrate.
-  // A peer Task uses its receiver connection for reads; Task writes keep their own protocol.
+  // A receiver conversation never becomes a host tab.
   const isPeerRecord = isPeerDelegationRecord(session);
+  const reader = useSessionReaderBinding();
+  const registerTaskDetails =
+    isPeerRecord && inChat && reader?.sessionId === threadId
+      ? reader.registerTaskDetails
+      : undefined;
+  const inTaskSheet = !!registerTaskDetails;
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const anchor = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!registerTaskDetails) return;
+    registerTaskDetails({
+      threadId,
+      open: sheetOpen,
+      show(trigger) {
+        anchor.current = trigger;
+        setSheetOpen(true);
+      },
+    });
+    return () => registerTaskDetails(null);
+  }, [registerTaskDetails, threadId, sheetOpen]);
+  const canReply =
+    isPeerRecord &&
+    conversationSession !== undefined &&
+    conversationWritable === true;
+  // The sender's task can be complete while the receiver still accepts replies.
+  const composeDeniedReason = canReply
+    ? undefined
+    : (sessionUnanswerableNotice ??
+      (conversationWritable === false
+        ? 'This conversation is read only for this connection.'
+        : undefined));
   const chatOpenTarget = isPeerRecord ? null : sessionChatOpenTarget(session);
   const openInChat = chatOpenTarget
     ? (onOpenConversation ?? (() => openChatsStore.focus(chatOpenTarget)))
@@ -212,6 +252,11 @@ export function MutableSessionDetail({
   useEffect(() => {
     if (!evidenceReveal || evidenceReveal.threadId !== threadId) return;
     if (revealedEvidenceTokenRef.current === evidenceReveal.token) return;
+    if (registerTaskDetails) {
+      revealedEvidenceTokenRef.current = evidenceReveal.token;
+      setSheetOpen(true);
+      return;
+    }
     // Consume the token BEFORE acting: an intent whose target is absent is a
     // completed no-op, never a scroll deferred to some surprising later
     // render.
@@ -233,7 +278,7 @@ export function MutableSessionDetail({
     // no scroll anchoring (WKWebView) pushes the region off-screen. Re-assert
     // the scroll ONCE when that read settles — never the focus again.
     revealAwaitsTranscriptRef.current = !transcriptSettledRef.current;
-  }, [evidenceReveal, threadId]);
+  }, [evidenceReveal, threadId, registerTaskDetails]);
   const stopFollowingRevealRef = useRef<(() => void) | null>(null);
   useEffect(() => () => stopFollowingRevealRef.current?.(), []);
   const onTranscriptSettledChange = useCallback((settled: boolean) => {
@@ -322,7 +367,7 @@ export function MutableSessionDetail({
     // own report first; `model` alone is empty for a session started on an
     // agent's default model.
     session.reportedModel ?? session.effectiveModel ?? session.model,
-    sessionProjectLabel(session),
+    inTaskSheet ? null : sessionProjectLabel(session),
     startedFrom ? `from ${startedFrom}` : null,
     // The compact time, last, where every row keeps it.
     Number.isFinite(createdAtMs) ? relativeTime(createdAtMs, Date.now()) : null,
@@ -382,6 +427,152 @@ export function MutableSessionDetail({
       : []),
   ];
 
+  const details = (!inTaskSheet || sheetOpen) && (
+    <div className="sessions-detail__disclosure-body">
+      {isPeerRecord && (
+        <p className="sessions-detail__meta-line">
+          {meta.filter(Boolean).join(' · ')}
+        </p>
+      )}
+      <p className="sessions-detail__session-id">
+        <span>Session ID</span>
+        <code title={threadId}>{threadId}</code>
+        <Button variant="secondary" onClick={copySessionId}>
+          Copy ID
+        </Button>
+      </p>
+      <dl
+        className="sessions-detail__context"
+        aria-label="Task context"
+        ref={evidenceRegionRef}
+        tabIndex={-1}
+        data-testid="session-evidence-region"
+      >
+        {(!inTaskSheet || latestOrigin || receipts.isError) && (
+          <div className="sessions-detail__context-item">
+            <dt>Last user action</dt>
+            <dd
+              title={
+                latestOrigin ? clientOriginDetail(latestOrigin) : undefined
+              }
+            >
+              {lastUserAction}
+              {lastUserActionWhen ? ` · ${lastUserActionWhen}` : ''}
+            </dd>
+          </div>
+        )}
+        {rows
+          .filter((row) => !inTaskSheet || row.label !== 'Environment')
+          .map((row) => (
+            <div className="sessions-detail__context-item" key={row.label}>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          ))}
+        {linkedFlowRun && (
+          <div className="sessions-detail__context-item" key="linked-flow">
+            <dt>Linked Flow</dt>
+            <dd>
+              <strong>
+                {flowRunDisplayIdentity(linkedFlowRun.definitionId)}
+              </strong>
+              <p className="sessions-detail__workflow-hint">
+                {linkedFlowStateLabel(linkedFlowRun.run.state)}
+                {linkedFlowRun.run.openGates.length > 0
+                  ? ` · gates: ${linkedFlowRun.run.openGates.map((gate) => gate.id).join(', ')}`
+                  : ''}
+              </p>
+            </dd>
+          </div>
+        )}
+        {/* archive#189. Its own row, always — never merged into "Linked
+                Flow" above and never suppressed by it. They are two different
+                runs with independent lifecycles, and a session routinely has
+                one and not the other; one combined figure is how a
+                permanently stalled delivery run came to read as builder
+                progress. No freshness is claimed: `flow_run` carries no
+                currency stamp upstream, so the row says where the values came
+                from and stops. */}
+        {builderRun && (
+          <div className="sessions-detail__context-item">
+            <dt>Builder run</dt>
+            <dd>
+              <strong>{builderRun.taskSlug ?? 'Unavailable'}</strong>
+              <p className="sessions-detail__workflow-hint">
+                {builderRunMatchLabel(builderRun.matchKind)} ·{' '}
+                {builderRunIdentityLabel(builderRun.identityStatus)}
+              </p>
+              {builderRun.flowRun ? (
+                <p className="sessions-detail__workflow-hint">
+                  {flowRunDisplayIdentity(builderRun.flowRun.definition_id)} ·{' '}
+                  {builderRun.flowRun.current_step} ·{' '}
+                  {builderRun.flowRun.status}
+                  {builderRun.flowRun.open_gate_ids.length > 0
+                    ? ` · gates: ${builderRun.flowRun.open_gate_ids.join(', ')}`
+                    : ''}
+                  {sidecarWriteProvenance(builderRun.sidecarUpdatedAt)}
+                </p>
+              ) : (
+                /* Only for a sidecar that was actually READ. A binding
+                       whose sidecar could not be opened is a broken binding,
+                       not a run that has yet to publish, and saying otherwise
+                       would assert a currency nobody has — directly above the
+                       true reason. */
+                builderRun.taskSlug &&
+                !builderRun.taskSidecarUnreadable && (
+                  <p className="sessions-detail__workflow-hint">
+                    No run has been published for this task yet.
+                  </p>
+                )
+              )}
+              {builderRun.reason && (
+                <p className="sessions-detail__workflow-hint">
+                  {builderRun.reason}
+                </p>
+              )}
+            </dd>
+          </div>
+        )}
+        {!linkedFlowRun && workflowEntries.length > 0 && (
+          <div className="sessions-detail__context-item" key="workflow">
+            <dt>Project workflows</dt>
+            <dd>
+              <p className="sessions-detail__workflow-hint">
+                Active in this Project (not linked to this session).
+              </p>
+              <WorkflowStatusLineList
+                entries={workflowEntries}
+                moreCount={workflowMoreCount}
+              />
+            </dd>
+          </div>
+        )}
+      </dl>
+
+      {!isPeerRecord && (
+        <LazyBoundary
+          load={loadConversationPullRequestLinks}
+          // The durable conversation, not this Session's own thread: a
+          // successor Session (after a context reset or a handoff) is not
+          // a conversation id, and the links belong to the conversation.
+          componentProps={{
+            conversationId: session.conversationId ?? threadId,
+            linkFormCollapsed: true,
+          }}
+          pending={
+            <SkeletonBlock label="Reading linked pull requests" count={1} />
+          }
+        />
+      )}
+
+      {(!inTaskSheet || events.length > 0) && (
+        <SessionDetailDiagnostics
+          eventCount={events.length}
+          entries={diagnosticsLog}
+        />
+      )}
+    </div>
+  );
   const headerScrollsWithCleanup = session.ownedWork?.state === 'unknown';
   const detailHeader = (
     <SessionDetailHeader
@@ -395,6 +586,8 @@ export function MutableSessionDetail({
       currentActivity={
         currentTool ? currentToolActivity(currentTool) : undefined
       }
+      taskSummary={inTaskSheet}
+      canReply={canReply}
       onOpenInChat={openInChat}
       menuActions={menuActions}
     />
@@ -402,22 +595,28 @@ export function MutableSessionDetail({
 
   return (
     <section
-      className={`sessions-detail${viewportIsCompact ? ' sessions-detail--viewport-compact' : ''}`}
+      className={`sessions-detail${inTaskSheet ? ' sessions-detail--chat' : ''}${viewportIsCompact ? ' sessions-detail--viewport-compact' : ''}`}
       data-testid="session-detail"
       style={visualViewport.style}
     >
-      {!headerScrollsWithCleanup && detailHeader}
+      {!inTaskSheet && !headerScrollsWithCleanup && detailHeader}
+      {inTaskSheet && !canReply && (
+        <div className="peer-task-notice">
+          <ReadOnlyTask />
+        </div>
+      )}
       <ConversationBody
         density="record"
         connection={connection}
         session={conversationSession ?? session}
-        readOnly={isPeerRecord || conversationWritable === false}
+        readOnly={isPeerRecord ? !canReply : conversationWritable === false}
+        replyOnly={canReply}
         answeringDeniedReason={sessionUnanswerableNotice ?? undefined}
         reader={{
           fontSize: chatFontSize,
           agentLabel,
           agents,
-          isStreaming,
+          isStreaming: conversationSession?.hasActiveTurn ?? isStreaming,
           failureShownAbove: !isPeerRecord && Boolean(failureText),
           notices: historyNotices,
           onSettledChange: onTranscriptSettledChange,
@@ -426,24 +625,28 @@ export function MutableSessionDetail({
         scrollContainerRef={transcriptScrollRef}
         onChanged={onTaskChanged}
         composer={
-          hideGenericCompose || isPeerRecord
+          (isPeerRecord ? !canReply : hideGenericCompose)
             ? undefined
             : {
                 input,
                 onInputChange: setInput,
                 onSent: (submitted) =>
                   setInput((current) => (current === submitted ? '' : current)),
-                disabled: sessionUnanswerable || conversationWritable === false,
-                reason:
-                  sessionUnanswerableNotice ??
-                  (conversationWritable === false
-                    ? 'This conversation is read only for this connection.'
-                    : undefined),
+                submitAction: canReply
+                  ? {
+                      label: 'Send',
+                      placeholder: conversationSession?.hasActiveTurn
+                        ? 'Draft a reply…'
+                        : 'Reply…',
+                    }
+                  : undefined,
+                disabled: composeDeniedReason !== undefined,
+                reason: composeDeniedReason,
               }
         }
         beforeTranscript={
           <>
-            {headerScrollsWithCleanup && detailHeader}
+            {!inTaskSheet && headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
               failureCode={
@@ -471,174 +674,35 @@ export function MutableSessionDetail({
           </>
         }
         afterTranscript={
-          <>
+          inTaskSheet ? undefined : (
             <details
               ref={detailsRef}
               className="sessions-detail__disclosure"
               data-testid="session-details-disclosure"
             >
               <summary>Details</summary>
-              <div className="sessions-detail__disclosure-body">
-                {isPeerRecord && (
-                  <p className="sessions-detail__meta-line">
-                    {meta.filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                <p className="sessions-detail__session-id">
-                  <span>Session ID</span>
-                  <code>{threadId}</code>
-                  <Button variant="secondary" onClick={copySessionId}>
-                    Copy ID
-                  </Button>
-                </p>
-                <dl
-                  className="sessions-detail__context"
-                  aria-label="Task context"
-                  ref={evidenceRegionRef}
-                  tabIndex={-1}
-                  data-testid="session-evidence-region"
-                >
-                  <div className="sessions-detail__context-item">
-                    <dt>Last user action</dt>
-                    <dd
-                      title={
-                        latestOrigin
-                          ? clientOriginDetail(latestOrigin)
-                          : undefined
-                      }
-                    >
-                      {lastUserAction}
-                      {lastUserActionWhen ? ` · ${lastUserActionWhen}` : ''}
-                    </dd>
-                  </div>
-                  {rows.map((row) => (
-                    <div
-                      className="sessions-detail__context-item"
-                      key={row.label}
-                    >
-                      <dt>{row.label}</dt>
-                      <dd>{row.value}</dd>
-                    </div>
-                  ))}
-                  {linkedFlowRun && (
-                    <div
-                      className="sessions-detail__context-item"
-                      key="linked-flow"
-                    >
-                      <dt>Linked Flow</dt>
-                      <dd>
-                        <strong>
-                          {flowRunDisplayIdentity(linkedFlowRun.definitionId)}
-                        </strong>
-                        <p className="sessions-detail__workflow-hint">
-                          {linkedFlowStateLabel(linkedFlowRun.run.state)}
-                          {linkedFlowRun.run.openGates.length > 0
-                            ? ` · gates: ${linkedFlowRun.run.openGates.map((gate) => gate.id).join(', ')}`
-                            : ''}
-                        </p>
-                      </dd>
-                    </div>
-                  )}
-                  {/* archive#189. Its own row, always — never merged into "Linked
-                Flow" above and never suppressed by it. They are two different
-                runs with independent lifecycles, and a session routinely has
-                one and not the other; one combined figure is how a
-                permanently stalled delivery run came to read as builder
-                progress. No freshness is claimed: `flow_run` carries no
-                currency stamp upstream, so the row says where the values came
-                from and stops. */}
-                  {builderRun && (
-                    <div className="sessions-detail__context-item">
-                      <dt>Builder run</dt>
-                      <dd>
-                        <strong>{builderRun.taskSlug ?? 'Unavailable'}</strong>
-                        <p className="sessions-detail__workflow-hint">
-                          {builderRunMatchLabel(builderRun.matchKind)} ·{' '}
-                          {builderRunIdentityLabel(builderRun.identityStatus)}
-                        </p>
-                        {builderRun.flowRun ? (
-                          <p className="sessions-detail__workflow-hint">
-                            {flowRunDisplayIdentity(
-                              builderRun.flowRun.definition_id,
-                            )}{' '}
-                            · {builderRun.flowRun.current_step} ·{' '}
-                            {builderRun.flowRun.status}
-                            {builderRun.flowRun.open_gate_ids.length > 0
-                              ? ` · gates: ${builderRun.flowRun.open_gate_ids.join(', ')}`
-                              : ''}
-                            {sidecarWriteProvenance(
-                              builderRun.sidecarUpdatedAt,
-                            )}
-                          </p>
-                        ) : (
-                          /* Only for a sidecar that was actually READ. A binding
-                       whose sidecar could not be opened is a broken binding,
-                       not a run that has yet to publish, and saying otherwise
-                       would assert a currency nobody has — directly above the
-                       true reason. */
-                          builderRun.taskSlug &&
-                          !builderRun.taskSidecarUnreadable && (
-                            <p className="sessions-detail__workflow-hint">
-                              No run has been published for this task yet.
-                            </p>
-                          )
-                        )}
-                        {builderRun.reason && (
-                          <p className="sessions-detail__workflow-hint">
-                            {builderRun.reason}
-                          </p>
-                        )}
-                      </dd>
-                    </div>
-                  )}
-                  {!linkedFlowRun && workflowEntries.length > 0 && (
-                    <div
-                      className="sessions-detail__context-item"
-                      key="workflow"
-                    >
-                      <dt>Project workflows</dt>
-                      <dd>
-                        <p className="sessions-detail__workflow-hint">
-                          Active in this Project (not linked to this session).
-                        </p>
-                        <WorkflowStatusLineList
-                          entries={workflowEntries}
-                          moreCount={workflowMoreCount}
-                        />
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-
-                {!isPeerRecord && (
-                  <LazyBoundary
-                    load={loadConversationPullRequestLinks}
-                    // The durable conversation, not this Session's own thread: a
-                    // successor Session (after a context reset or a handoff) is not
-                    // a conversation id, and the links belong to the conversation.
-                    componentProps={{
-                      conversationId: session.conversationId ?? threadId,
-                      linkFormCollapsed: true,
-                    }}
-                    pending={
-                      <SkeletonBlock
-                        label="Reading linked pull requests"
-                        count={1}
-                      />
-                    }
-                  />
-                )}
-
-                <SessionDetailDiagnostics
-                  eventCount={events.length}
-                  entries={diagnosticsLog}
-                />
-              </div>
+              {details}
             </details>
-          </>
+          )
         }
       />
-
+      {inTaskSheet && sheetOpen && (
+        <LazyBoundary
+          load={loadSessionContextSheet}
+          pending={<SkeletonBlock label="Opening details" />}
+          componentProps={{
+            anchorRef: anchor,
+            returnFocusTarget: anchor.current,
+            onClose: () => setSheetOpen(false),
+            task: (
+              <section className="peer-task-context" aria-label="Task">
+                {detailHeader}
+                {details}
+              </section>
+            ),
+          }}
+        />
+      )}
       {isDelegated && !isPeerRecord && (
         <DelegationLauncher
           isOpen={delegating}

@@ -31,12 +31,17 @@ import {
   usePageHeader,
 } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import {
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+  SkeletonList,
+} from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { GuestNavigationActions } from './GuestNavigationActions';
 import { GuestTaskHistory } from './GuestTaskHistory';
 import { GuestTaskPresence, GuestTypingStatus } from './GuestTaskPresence';
-import { GuestTaskReply } from './GuestTaskReply';
+import { GuestTaskReply, guestReplyKey } from './GuestTaskReply';
 import {
   GuestAccountRequired,
   requireGuestAccount,
@@ -361,6 +366,10 @@ export function GuestSharedTaskView({
   const refreshTasks = () => {
     void tasks.refetch();
     if (selected) {
+      void client.refetchQueries({
+        queryKey: guestReplyKey(apiBase, principalId, selected),
+        exact: true,
+      });
       void history.refetch();
       void document.refetch();
     }
@@ -378,16 +387,7 @@ export function GuestSharedTaskView({
   if (scopeLost) return null;
   if (tasks.isPending)
     return <SkeletonList count={1} label="Reading shared Tasks" />;
-  if (tasks.isError)
-    return (
-      <div className="account-entry__shared-state" role="alert">
-        <p>Shared Tasks are unavailable.</p>
-        <Button onClick={() => void tasks.refetch()}>Retry</Button>
-      </div>
-    );
-
-  const readable =
-    !scopeLost && tasks.isSuccess && !tasks.isFetching && !!selected;
+  const readable = tasks.isSuccess && !tasks.isFetching && !!selected;
   const head = history.data?.pages[0];
   const currentPresence =
     presence && presence.key === publicationKey ? presence.view : undefined;
@@ -402,138 +402,159 @@ export function GuestSharedTaskView({
       <RefreshGlyph />
     </IconButton>
   );
+  const list = tasks.isError ? (
+    <ErrorState
+      variant="compact"
+      title="Shared Tasks are unavailable."
+      action={
+        <Button pending={tasks.isFetching} onClick={refreshTasks}>
+          Retry
+        </Button>
+      }
+    />
+  ) : (
+    <div hidden={!!selected}>
+      <div className="account-entry__shared-tasks-heading">
+        <h4 id="shared-tasks-title">Shared Tasks</h4>
+        {!framed && refreshAction}
+      </div>
+      {tasks.data.length === 0 ? (
+        <Empty
+          variant="compact"
+          label="Tasks are not currently shared from this Project."
+        />
+      ) : (
+        <ul className="account-entry__shared-task-list">
+          {tasks.data.map((summary: ProjectSharedTaskSummary) => (
+            <li
+              key={summary.shareId}
+              ref={(element) => {
+                if (element) taskTriggers.current.set(summary.shareId, element);
+                else taskTriggers.current.delete(summary.shareId);
+              }}
+            >
+              <PageRow
+                className="account-entry__choice"
+                title={summary.task.title}
+                status={
+                  <StatusChip>
+                    {taskStatusLabel(summary.task.status)}
+                  </StatusChip>
+                }
+                onSelect={() => {
+                  selectShare(summary.shareId);
+                  setTab('Brief');
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
   return (
     <section
       className="account-entry__shared-tasks"
-      aria-labelledby="shared-tasks-title"
+      aria-labelledby={tasks.isSuccess ? 'shared-tasks-title' : undefined}
     >
-      <div hidden={!!selected}>
-        <div className="account-entry__shared-tasks-heading">
-          <h4 id="shared-tasks-title">Shared Tasks</h4>
-          {!framed && refreshAction}
-        </div>
-        {tasks.data.length === 0 ? (
-          <Empty
-            variant="compact"
-            label="Tasks are not currently shared from this Project."
-          />
-        ) : (
-          <ul className="account-entry__shared-task-list">
-            {tasks.data.map((summary: ProjectSharedTaskSummary) => (
-              <li
-                key={summary.shareId}
-                ref={(element) => {
-                  if (element)
-                    taskTriggers.current.set(summary.shareId, element);
-                  else taskTriggers.current.delete(summary.shareId);
-                }}
-              >
-                <PageRow
-                  className="account-entry__choice"
-                  title={summary.task.title}
-                  status={
-                    <StatusChip>
-                      {taskStatusLabel(summary.task.status)}
-                    </StatusChip>
-                  }
-                  onSelect={() => {
-                    selectShare(summary.shareId);
-                    setTab('Brief');
-                  }}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {list}
       {selected && (
         <section
           className="account-entry__shared-task-detail task-room-guest"
-          aria-label={`${selected.task.title} shared content`}
+          aria-label={
+            tasks.isSuccess
+              ? `${selected.task.title} shared content`
+              : undefined
+          }
         >
-          {framedTask ? (
+          {tasks.isSuccess && (
             <>
-              {presenceAction && (
-                <PageFrameActions>{presenceAction}</PageFrameActions>
+              {framedTask ? (
+                <>
+                  {presenceAction && (
+                    <PageFrameActions>{presenceAction}</PageFrameActions>
+                  )}
+                  <GuestNavigationActions
+                    backTo="Tasks"
+                    onBack={returnToTasks}
+                    onRefresh={refreshTasks}
+                  />
+                </>
+              ) : (
+                <div className="account-entry__shared-task-heading">
+                  <h5>{selected.task.title}</h5>
+                  {presenceAction}
+                  {refreshAction}
+                  <IconButton aria-label="Close" onClick={returnToTasks}>
+                    <CloseGlyph />
+                  </IconButton>
+                </div>
               )}
-              <GuestNavigationActions
-                backTo="Tasks"
-                onBack={returnToTasks}
-                onRefresh={refreshTasks}
-              />
-            </>
-          ) : (
-            <div className="account-entry__shared-task-heading">
-              <h5>{selected.task.title}</h5>
-              {presenceAction}
-              {refreshAction}
-              <IconButton aria-label="Close" onClick={returnToTasks}>
-                <CloseGlyph />
-              </IconButton>
-            </div>
-          )}
-          <GuestTaskHistory
-            key={publicationKey}
-            tab={tab}
-            onSelect={setTab}
-            through={
-              readable &&
-              !historyProjection.outcome &&
-              head?.kind === 'available'
-                ? head.checkpoint.throughSeq
-                : undefined
-            }
-            latest={historyProjection.records.at(-1)?.sequence}
-            brief={
-              <>
-                {tab === 'Brief' && document.isPending && (
-                  <SkeletonList count={2} label="Reading shared document" />
-                )}
-                {tab === 'Brief' && document.isError && (
-                  <p role="alert">Shared document is unavailable.</p>
-                )}
-                {document.isSuccess && document.data.kind === 'snapshot' ? (
-                  <div
-                    className="account-entry__shared-document task-room-brief-rendered"
-                    hidden={tab !== 'Brief'}
-                  >
-                    <LazyMarkdown
-                      skipHtml
-                      loadingProjection={
-                        <SkeletonBlock label="Loading brief" />
-                      }
-                    >
-                      {document.data.text}
-                    </LazyMarkdown>
-                  </div>
-                ) : document.isSuccess && tab === 'Brief' ? (
-                  <p role="status">{documentState(document.data.kind)}</p>
-                ) : null}
-              </>
-            }
-          >
-            {tasks.isFetching ? (
-              <SkeletonList count={2} label="Checking Task access" />
-            ) : (
-              <SharedTaskHistoryList
-                records={historyProjection.records}
-                readable={readable}
-                pending={history.isPending}
-                failed={history.isError}
-                outcome={historyProjection.outcome}
-                hasEarlier={history.hasNextPage}
-                loadingEarlier={history.isFetchingNextPage}
-                onLoadEarlier={() => void history.fetchNextPage()}
-                onRetry={() =>
-                  void (history.isFetchNextPageError
-                    ? history.fetchNextPage()
-                    : history.refetch())
+              <GuestTaskHistory
+                key={publicationKey}
+                tab={tab}
+                onSelect={setTab}
+                through={
+                  readable &&
+                  !historyProjection.outcome &&
+                  head?.kind === 'available'
+                    ? head.checkpoint.throughSeq
+                    : undefined
                 }
-              />
-            )}
-          </GuestTaskHistory>
-          <GuestTypingStatus view={currentPresence} />
+                latest={historyProjection.records.at(-1)?.sequence}
+                brief={
+                  <>
+                    {tab === 'Brief' && document.isPending && (
+                      <SkeletonList count={2} label="Reading shared document" />
+                    )}
+                    {tab === 'Brief' && document.isError && (
+                      <p role="alert">Shared document is unavailable.</p>
+                    )}
+                    {document.isSuccess && document.data.kind === 'snapshot' ? (
+                      <div
+                        className="account-entry__shared-document task-room-brief-rendered"
+                        hidden={tab !== 'Brief'}
+                      >
+                        <LazyMarkdown
+                          skipHtml
+                          loadingProjection={
+                            <SkeletonBlock label="Loading brief" />
+                          }
+                        >
+                          {document.data.text}
+                        </LazyMarkdown>
+                      </div>
+                    ) : document.isSuccess && tab === 'Brief' ? (
+                      <p role="status">{documentState(document.data.kind)}</p>
+                    ) : null}
+                  </>
+                }
+              >
+                {tasks.isFetching ? (
+                  <SkeletonList count={2} label="Checking Task access" />
+                ) : (
+                  <SharedTaskHistoryList
+                    records={historyProjection.records}
+                    readable={readable}
+                    pending={history.isPending}
+                    failed={history.isError}
+                    outcome={historyProjection.outcome}
+                    hasEarlier={history.hasNextPage}
+                    loadingEarlier={history.isFetchingNextPage}
+                    onLoadEarlier={() => void history.fetchNextPage()}
+                    onRetry={() =>
+                      void (history.isFetchNextPageError
+                        ? history.fetchNextPage()
+                        : history.refetch())
+                    }
+                  />
+                )}
+              </GuestTaskHistory>
+              <GuestTypingStatus view={currentPresence} />
+            </>
+          )}
           <GuestTaskReply
+            publicationUnavailable={tasks.isError}
             onTyping={currentPresence?.onTyping}
             key={selected.shareId}
             accepted={

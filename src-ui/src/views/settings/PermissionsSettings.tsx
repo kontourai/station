@@ -24,6 +24,7 @@ import { stationSectionPath } from '../station/station-sections';
 import { useDevicesWithAccess } from '../station/useStationData';
 import { AgentPermissionRules } from './AgentPermissionRules';
 import {
+  AUTOPILOT_DESCRIPTION,
   AutopilotGrantSettings,
   useAutopilotStatus,
 } from './AutopilotGrantSettings';
@@ -230,9 +231,7 @@ export function PermissionsSettings({
           <div>
             <dt>
               Autopilot{' '}
-              <InfoTip label="Autopilot">
-                Grants full access for a set time, within managed limits.
-              </InfoTip>
+              <InfoTip label="Autopilot">{AUTOPILOT_DESCRIPTION}</InfoTip>
             </dt>
             <dd>{autopilot}</dd>
           </div>

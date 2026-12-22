@@ -1,0 +1,9 @@
+{
+  "revision": "7d88b09f9b9babfc6d1dec2207657bf67cf2a4c3",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the scrollable list of eligible destinations and the two setup commands. Each choice still opens sender review and requires separate receiving Station approval.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the scrollable list of eligible destinations and the two setup commands. Each choice still opens sender review and requires separate receiving Station approval.","inputs":["src-ui/src/views/station/FleetMap.tsx"]}
+  ]
+}

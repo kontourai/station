@@ -910,6 +910,23 @@ PIDs along with visible-window events. Exercise a fresh profile and a second
 launch with a profile lock. Capture process identities without command-line
 arguments, which can contain credentials.
 
+## Windows updater signature and installation
+
+The Windows job in `desktop-clean-checkout.yml` runs
+`scripts/verify-windows-updater-install.ps1` on a disposable hosted runner.
+It signs a copy of the diagnostic Nightly NSIS package with a fresh Tauri
+key and its build version. A test shell uses Station's cached-update path
+and the locked updater plugin. Installation must reject a signature from a
+different key and a one-byte change to the verified package. With the
+original bytes restored, the plugin launches NSIS with `/UPDATE` and app
+restart disabled. The parent checks the refusal record, the installed
+runtime against the extracted package and the Windows registration.
+
+This exercises a signed installer over a seeded runtime directory. A real
+old-to-new upgrade, production signing, feed delivery, relaunch and retention
+of user state still require separate evidence. The job uses no release
+credentials and publishes no update.
+
 ## Windows update disk-space refusal
 
 For in-app `/UPDATE` installs, the NSIS preinstall hook checks free space on the actual installation volume

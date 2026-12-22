@@ -319,10 +319,44 @@ test('project settings remain usable above the dock at phone and desktop widths 
         });
         await remove.scrollIntoViewIfNeeded();
         await remove.click();
-        await page
-          .getByRole('alertdialog', { name: 'Delete Project' })
-          .waitFor();
-        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        const confirmation = page.getByRole('alertdialog', {
+          name: 'Delete Project',
+        });
+        await confirmation.waitFor();
+        const narrow = width !== 390;
+        await page.setViewportSize({ width: narrow ? 390 : 1440, height: 900 });
+        await page.locator('.project-settings__editor--phone').waitFor({
+          state: narrow ? 'visible' : 'hidden',
+        });
+        const cancel = confirmation.getByRole('button', {
+          name: 'Cancel',
+          exact: true,
+        });
+        expect(
+          await cancel.evaluate((button) => button === document.activeElement),
+        ).toBe(true);
+        if (theme === 'light') await page.keyboard.press('Escape');
+        else await cancel.click();
+        await confirmation.waitFor({ state: 'detached' });
+        await expect
+          .poll(() =>
+            remove.evaluate((button) => {
+              const rect = button.getBoundingClientRect();
+              return (
+                document.activeElement === button &&
+                button.contains(
+                  document.elementFromPoint(
+                    rect.x + rect.width / 2,
+                    rect.y + rect.height / 2,
+                  ),
+                )
+              );
+            }),
+          )
+          .toBe(true);
+        expect(
+          await page.locator('html').getAttribute('data-deleted-project'),
+        ).toBeNull();
       }
     }
     expect(errors).toEqual([]);

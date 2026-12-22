@@ -110,7 +110,7 @@ import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
 } from './plugin-command-registry';
-import { destinationIcon } from './project-sidebar/nav-items';
+import { destinationIcon } from './project-sidebar/destination-icons';
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
 import { Empty, ErrorState, SkeletonBlock } from './state';

@@ -200,7 +200,10 @@ test('Preview only changes the example and resolves a Project exception ahead of
     ["Where a chat's mode comes from", 'Read left to right'],
     ['Station default', 'Used when nothing above sets a mode'],
     ['Saved approval guardian', 'Checks supported approval requests'],
-    ['Autopilot', 'Grants full access for a set time'],
+    [
+      'Autopilot',
+      'Automatically approves routine requests for a limited time. Workspace and policy limits still apply.',
+    ],
     ['Delegation', 'Grants specify what delegated work can do'],
   ]) {
     const button = screen.getByRole('button', { name: `More about ${label}` });

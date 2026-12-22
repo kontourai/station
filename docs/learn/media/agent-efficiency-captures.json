@@ -1,6 +1,6 @@
 {
   "kind": "controlled-component-captures",
-  "meaning": "Before and after access refusal in the same current component, not a comparison of code revisions. Actual route/SDK cache behavior is established by the caller tests separately. Other images illustrate current working configuration, compaction, supervision, and usage fixtures.",
+  "meaning": "The learning comparisons show access granted and refused in the same components. Separate caller tests cover route and SDK cache behavior. The other images show working configuration, compaction, supervision and usage fixtures.",
   "limits": [
     "No live account, provider, billing, installed/native or Windows acceptance",
     "Synthetic owner DTOs; no production user content"
@@ -18,7 +18,7 @@
     "pageErrors": []
   },
   "sourceFilesRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
-  "sourceFilesScope": "The source hashes below are the bytes the working-configuration, compaction, supervision and usage captures were rendered from. The learning captures were retaken later; their sources are under learningCaptures.",
+  "sourceFilesScope": "The working configuration, compaction and supervision images use the original source revision below. See learningCaptures and usageCapture for the later captures.",
   "sourceFiles": [
     {
       "path": "packages/sdk/src/query-domains/learningReview.ts",
@@ -31,10 +31,6 @@
     {
       "path": "src-ui/src/components/editor-controls.css",
       "sha256": "e70c06cdb1aff3b22b266995d1b7ce8316e5193dad7c1ebc0e59c2d7d1ec9d0a"
-    },
-    {
-      "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
-      "sha256": "d4fa3f778d80491346f5db115466601230dbc23b98a2b6456bf560fd7ce3de41"
     },
     {
       "path": "src-ui/src/index.css",
@@ -137,6 +133,28 @@
       "agent-efficiency-learning-1440-dark.png"
     ]
   },
+  "usageCapture": {
+    "capturedRevision": "8d99e850567d7ffe909c61cefa3658c0068ed39a",
+    "harness": "Temporary Playwright harness in Chromium with an isolated Station and the production UI. Open Usage across Stations in Profile, group by provider for 14 days and turn off estimates. Supply a partial Station with one of two turns reporting usage, 120 input tokens, 38 output tokens, one completed Task, 0.37 USD reported cost and an empty receipt page. Capture the section in the light desktop view. Both themes were inspected at both widths. Phone tables scroll within the panel.",
+    "viewports": [
+      "390x844 touch",
+      "1440x900"
+    ],
+    "sourceFiles": [
+      {
+        "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
+        "sha256": "1eb670e9bc4dcc94d84f40cc22fd6ae9c155b118e1356f9fef9523c9b393b6bf"
+      },
+      {
+        "path": "src-ui/src/components/usage-stats/UsageRollupPanel.css",
+        "sha256": "9b14b5d96821c78573b29ef08e0e8072eaf3855a0d230e45c04da5e5af16988f"
+      },
+      {
+        "path": "src-ui/src/index.css",
+        "sha256": "fa87393296b25757e179145208ee6d60028c88ed918a9c2977a61e6b79a2bd72"
+      }
+    ]
+  },
   "artifacts": [
     {
       "path": "agent-efficiency-learning-390-light.png",
@@ -168,7 +186,7 @@
     },
     {
       "path": "agent-efficiency-usage.png",
-      "sha256": "0bb86aa091669a95f24137fc10ae4acd658901ebe32c27212d1a3d1c5f7364a9"
+      "sha256": "4b7a13c70abcbe54d88b2faff06465906a0274869f5c468774a433bced0fc32b"
     }
   ]
 }

@@ -1264,6 +1264,12 @@ reads, edit planning and batch submission honor the same per-call
 append. Set `requireCredential: true` to refuse a mismatched Station origin
 before sending. Live presence and event streams have separate transports.
 
+For presence in a mounted Task, pass the original `requestScope` alongside
+each command to `useCommandProjectTaskRoomLiveMutation(taskId)`. The hook
+checks the scope at dispatch and sends only the command to that Station.
+This keeps a delayed departure from acting on a replacement session.
+Callers that omit the scope continue to use the configured Station.
+
 The [headless review example](../../examples/headless-agent/README.md#invite-a-different-station-to-review-one-task-plan)
 uses these operations behind Task review on each Station. Each operator
 keeps their own credential. A signed invitation authorizes the example to
@@ -2218,8 +2224,16 @@ document the server cannot read is a query error, not the defaults.
 
 `PATCH`es a `NotificationPreferencesPatch`: only the named fields change,
 server-side in one step, so a mute and a settings edit never lose each other.
-A map entry of `null` removes it; `quietHours: null` turns quiet hours off.
-Prefer this over a read-modify-write `PUT`.
+Send only the device field that changed, such as
+`{ perSurface: { 'device:phone': { minUrgency: 'failed' } } }`. This keeps
+any newer `hideContent` choice. A new device entry starts with `info` and
+visible content. A map entry of `null` removes it.
+
+For an existing quiet window, send just `start`, `end` or `allowAttention`.
+A complete window replaces the previous one, including its time zone.
+`quietHours: null` turns quiet hours off. A single-field edit cannot turn
+them back on. Older Stations may reject incomplete entries with HTTP 400.
+Refresh the settings before retrying. Avoid resending a stale full entry.
 
 #### `useUpdateNotificationPreferencesMutation(apiBase?: string)`
 

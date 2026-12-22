@@ -1,0 +1,15 @@
+{
+  "revision": "d805c51a3a151171291c37971ebf2d523e3149bf",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the dated Task editor observations. The new locator verifies the active branch in the Project Folder card before opening a Task. It does not change the historical screenshots or establish visual qualification.","inputs":["docs/architecture/abstraction-review.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The helper opens an existing Project and creates the Task through the API with the Git status result. This is separate from Starter setup and proposal acceptance. The launch and workspace binding instructions still apply.","inputs":["docs/guides/starter-work.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the Project and Task scenes with createTaskFromProject. The new Folder check precedes the saved Task and changes neither the historical captures nor the distinction between a saved Brief and a published Task.","inputs":["docs/learn/walkthroughs.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The helper checks Git status for the named Project and verifies the exact visible branch in the Folder region before creating the Task. This matches ProjectFolderCard. The locator used in the restart diagnostic is now part of the helper. No room command or authority changed.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/live-station-task.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the operator Overview description against ProjectFolderCard and the room setup. The Folder card shows the checkout and Git branch. The helper reads that card after the status API confirms the repository and current branch.","inputs":["docs/user/getting-started.md","tests/helpers/live-station-task.ts"]}
+  ]
+}

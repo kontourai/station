@@ -1,0 +1,7 @@
+{
+  "revision": "aa07b4ec3980319ef809849b0a9812dce5bff42b",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the same Task controls at narrow widths. The Done lane keeps its count and position in keyboard order when the strip changes to two rows. No change to the Task creation path, dispatch, or progression.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.css"]}
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "revision": "925ec3739880d5ac50682442fbec15214e089f18",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Compared the extracted Send now function with its previous body byte for byte. Queue dispatch still loads dispatchForeground, checks delivery and preserves uncertain sends. Replay suppression and terminal resumption remain in queueDrain. No change to the SDK, session API or replay guarantees.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the extracted Send now function with its previous body byte for byte. Queue dispatch still loads dispatchForeground, checks delivery and preserves uncertain sends. Replay suppression and terminal resumption remain in queueDrain. No change to the SDK, session API or replay guarantees.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Compared the extracted Send now function with its previous body byte for byte. Queue dispatch still loads dispatchForeground, checks delivery and preserves uncertain sends. Replay suppression and terminal resumption remain in queueDrain. No change to the SDK, session API or replay guarantees.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the extracted Send now function with its previous body byte for byte. Queue dispatch still loads dispatchForeground, checks delivery and preserves uncertain sends. Replay suppression and terminal resumption remain in queueDrain. No change to the SDK, session API or replay guarantees.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the extracted Send now function with its previous body byte for byte. Queue dispatch still loads dispatchForeground, checks delivery and preserves uncertain sends. Replay suppression and terminal resumption remain in queueDrain. No change to the SDK, session API or replay guarantees.","inputs":["src-ui/src/hooks/orchestration/queueDrain.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the mounted composer still invokes the same pending-message action with station scope, thread and message identity. Only module ownership changed. Prompt acceptance, compose state, approval and replay behavior are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Verified only the key import changed. The stream still normalizes suggestions, checks the active authority and stores the first value per turn without overwriting dismissal. No change to transport or replay.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified only the key import changed. The stream still normalizes suggestions, checks the active authority and stores the first value per turn without overwriting dismissal. No change to transport or replay.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified only the key import changed. The stream still normalizes suggestions, checks the active authority and stores the first value per turn without overwriting dismissal. No change to transport or replay.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Verified only the key import changed. The stream still normalizes suggestions, checks the active authority and stores the first value per turn without overwriting dismissal. No change to transport or replay.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified only the key import changed. The stream still normalizes suggestions, checks the active authority and stores the first value per turn without overwriting dismissal. No change to transport or replay.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified only the key import changed. The stream still normalizes suggestions, checks the active authority and stores the first value per turn without overwriting dismissal. No change to transport or replay.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the extracted cache key retains API base, authority, thread and turn. The shared stream can now import the key without loading the UI hook. The composer still observes config and handles dismissal the same way.","inputs":["src-ui/src/hooks/orchestration/promptSuggestions.ts"]}
+  ]
+}
