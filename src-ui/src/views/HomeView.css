@@ -560,6 +560,14 @@
     );
     margin-inline: auto;
   }
+  /* An open dock holds the composer, so the figures lead the page and need
+     only the board's own space above them. */
+  .home-view:has(.home-view__board):has(.home-view__start > [hidden]) {
+    padding-top: 0;
+  }
+  .home-view__start:has(> [hidden]) {
+    margin-bottom: 0;
+  }
 }
 /* The question is one quiet line above the box, with its Project beside it;
    a first run keeps the large one. `.home-route-skeleton__start` copies this

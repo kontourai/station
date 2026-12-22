@@ -652,6 +652,40 @@ test.describe('chats stay one step from the sidebar', () => {
     });
   }
 
+  test('Chats leaves a third-party session for the list on a phone', async ({
+    page,
+  }) => {
+    const title = 'Watch the terminal run';
+    const attached = session('x1', title, 2, {
+      controlMode: 'read-only-attached',
+    });
+    await openHome(page, { width: 390, sessions: [...SESSIONS, attached] });
+    await page.route('**/api/orchestration/sessions/x1', (route) =>
+      route.fulfill(json({ session: attached, events: [] })),
+    );
+    const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
+    const row = nav.getByRole('button', { name: /opens the chat list$/ });
+    const list = page.getByRole('region', { name: 'Chats', exact: true });
+    const openList = async () => {
+      await page.getByRole('button', { name: 'Toggle menu' }).click();
+      await row.click();
+      await expect(list).toBeFocused();
+    };
+    await openList();
+    await list
+      .getByTestId('inbox-row')
+      .filter({ hasText: title })
+      .getByRole('button', { name: new RegExp(`^${title}`) })
+      .click();
+    await expect(list).toBeHidden();
+    await expect(
+      chatDockShell(page).getByText(title, { exact: true }).first(),
+    ).toBeVisible();
+    // The dock has no chat of its own chosen here.
+    expect(new URL(page.url()).searchParams.get('chat')).toBeNull();
+    await openList();
+  });
+
   test('Chats opens a side dock where it is, at its menu of chats', async ({
     page,
   }) => {
