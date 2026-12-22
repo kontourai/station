@@ -63,12 +63,18 @@ class Recorder {
   }
 }
 let level = 0.2;
+const measured = vi.fn();
+/** The analyser has read the open microphone at least once. */
+const measuredSound = () => waitFor(() => expect(measured).toHaveBeenCalled());
 class Context {
   state = 'running';
   createMediaStreamSource = () => ({ connect() {}, disconnect() {} });
   createAnalyser = () => ({
     fftSize: 0,
-    getFloatTimeDomainData: (samples: Float32Array) => samples.fill(level),
+    getFloatTimeDomainData: (samples: Float32Array) => {
+      samples.fill(level);
+      measured();
+    },
   });
   close = async () => {};
 }
@@ -176,6 +182,7 @@ beforeEach(() => {
   toolsReady = true;
   transcribe = async () => transcribed('hello', 'uh there');
   stopTrack.mockReset();
+  measured.mockReset();
   createUrl.mockClear();
   revokeUrl.mockClear();
   microphone.mockReset().mockImplementation(async () => ({
@@ -234,7 +241,7 @@ test('the microphone test plays back here and makes no request', async () => {
   network.mockClear();
   await press('Test microphone');
   await screen.findByText(/Say something/);
-  await new Promise((done) => setTimeout(done, 150));
+  await measuredSound();
   await press('Stop test');
   await screen.findByText('Your microphone works.');
   expect(screen.getByLabelText('Your microphone test')).toHaveProperty(
@@ -252,7 +259,7 @@ test('silence and a refused microphone are told apart, and a retry recovers', as
   open();
   await press('Test microphone');
   await screen.findByText(/Say something/);
-  await new Promise((done) => setTimeout(done, 150));
+  await measuredSound();
   await press('Stop test');
   await screen.findByText(/No sound reached the microphone/);
 
@@ -430,7 +437,7 @@ test('the microphone test waits for the services, so their arrival cannot end it
     expect(microphone).toHaveBeenCalled();
   });
   await enabled('Stop test');
-  await act(async () => new Promise((done) => setTimeout(done, 100)));
+  await measuredSound();
   expect(stopTrack).not.toHaveBeenCalled();
   expect(microphone).toHaveBeenCalledTimes(1);
 });
