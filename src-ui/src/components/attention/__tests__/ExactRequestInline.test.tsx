@@ -232,12 +232,12 @@ test('an allow that cannot load the full request says where to answer it, and De
           commandType: 'respondToRequest',
         },
       });
-    return String(url).includes('content')
+    return String(url).endsWith('/content-binding')
       ? new Response(JSON.stringify({ success: false, error: 'Unavailable' }), {
           status: 503,
           headers: { 'Content-Type': 'application/json' },
         })
-      : ok({ ...open, approvalContentDigest: 'digest-a' });
+      : ok({ ...open, approvalContentDigest: `sha256:${'a'.repeat(64)}` });
   });
   vi.stubGlobal('fetch', fetch);
   wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
