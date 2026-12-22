@@ -523,6 +523,7 @@ export type MonitorTerminal = Readonly<{
   usage?: MonitorUsage;
 }>;
 export type MonitorAccounting = Readonly<{
+  /** The newest trigger that blocks a reset, otherwise the newest one. */
   triggerId?: string;
   task?: MonitorTaskTurnReceipt;
   fingerprint?: string;
@@ -531,6 +532,8 @@ export type MonitorAccounting = Readonly<{
   consumedTokens: number;
   consumedRuntimeMs: number;
   usageKnown: boolean;
+  /** `triggerId` is indeterminate, which refuses a reset even with known usage. */
+  needsResolution: boolean;
 }>;
 export type AttachedMonitorTrigger = Readonly<{
   triggerId: string;
@@ -3121,7 +3124,12 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => {
       const current = this.db
         .prepare(
-          'SELECT trigger_id, task_id, session_id, turn_id, fingerprint, phase FROM external_monitor_triggers WHERE monitor_id=? AND owner_id=? ORDER BY created_at DESC LIMIT 1',
+          `SELECT t.trigger_id, t.task_id, t.session_id, t.turn_id, t.fingerprint, t.phase, t.state
+             FROM external_monitor_triggers t
+             LEFT JOIN external_monitor_outcomes o ON o.trigger_id=t.trigger_id
+            WHERE t.monitor_id=? AND t.owner_id=?
+            ORDER BY (t.state='indeterminate' OR COALESCE(o.usage_known,1)=0) DESC,
+                     t.created_at DESC LIMIT 1`,
         )
         .get(input.monitorId, input.ownerId) as
         | {
@@ -3131,6 +3139,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             turn_id?: string | null;
             fingerprint?: string;
             phase?: MonitorTriggerPhase;
+            state?: string;
           }
         | undefined;
       const totals = this.db
@@ -3168,6 +3177,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         consumedTokens: Number(totals.tokens ?? 0),
         consumedRuntimeMs: Number(totals.runtime ?? 0),
         usageKnown: state?.usage_known !== 0,
+        needsResolution: current?.state === 'indeterminate',
       };
     });
   }

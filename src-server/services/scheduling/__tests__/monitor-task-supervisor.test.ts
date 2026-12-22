@@ -629,6 +629,7 @@ describe('MonitorTaskTurnSupervisor', () => {
         sessionId: 'session-1',
         turnId: 'turn-1',
       },
+      settledAt = '2026-01-01T00:00:30.000Z',
     ) =>
       f.supervisor.receipt({
         triggerId: 'trigger-1',
@@ -636,7 +637,7 @@ describe('MonitorTaskTurnSupervisor', () => {
         task,
         startedAt: '2026-01-01T00:00:00.000Z',
         deadlineAt: '2026-01-01T00:01:00.000Z',
-        settledAt: '2026-01-01T00:00:30.000Z',
+        settledAt,
         limits: { maxTurns: 1, maxTokens: 1 },
       });
     const seed = (
@@ -672,7 +673,30 @@ describe('MonitorTaskTurnSupervisor', () => {
     seed('turn.completed', 'turn-2', 4);
     expect(read()).toBeUndefined();
     seed('token-usage.updated', 'turn-2', 5, { totalTokens: 5 });
-    expect(read()).toEqual({ turns: 2, tokens: 12, runtimeMs: 4_000 });
+    const settled = { turns: 2, tokens: 12, runtimeMs: 4_000 };
+    expect(read()).toEqual(settled);
+
+    // Another trigger then runs, observed, in the same Session.
+    seed('turn.started', 'turn-3', 40);
+    seed('token-usage.updated', 'turn-3', 41, { totalTokens: 100 });
+    seed('turn.completed', 'turn-3', 42);
+    const later: AttachedMonitorTrigger = {
+      triggerId: 'trigger-2',
+      monitorId: 'monitor',
+      task: { taskId: 'task-2', sessionId: 'session-1', turnId: 'turn-3' },
+      startedAt: '2026-01-01T00:00:40.000Z',
+      deadlineAt: new Date(Date.now() + 60_000).toISOString(),
+      limits: { maxTurns: 10, maxTokens: 1_000 },
+    };
+    f.supervisor.adopt(later, new AbortController().signal, () => undefined);
+    expect(f.supervisor.receipt(later)).toEqual({
+      turns: 1,
+      tokens: 100,
+      runtimeMs: 2_000,
+    });
+    expect(read()).toEqual(settled);
+    // Without a readable settlement time, turn-3 cannot be told apart.
+    expect(read(undefined, 'not a time')).toBeUndefined();
     expect(f.interrupt).not.toHaveBeenCalled();
   });
 });

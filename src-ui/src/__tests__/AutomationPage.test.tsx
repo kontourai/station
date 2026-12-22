@@ -11,6 +11,7 @@ import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contrac
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -52,6 +53,7 @@ const providers = vi.hoisted(() => ({
   /** How long the Station says it answers a run key with its run. */
   requestKeyReplayMs: (7 * 24 * 60 * 60 * 1000) as number | undefined,
 }));
+const resolveMonitor = vi.hoisted(() => vi.fn());
 const refetchJobs = vi.hoisted(() => vi.fn());
 const refetchRuns = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
@@ -138,7 +140,7 @@ vi.mock('../hooks/useScheduler', () => ({
   useFetchRunOutputRef: () => fetchOutput,
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
-    mutate: vi.fn(),
+    mutate: resolveMonitor,
     mutateAsync: vi.fn(),
     isPending: false,
   }),
@@ -365,6 +367,50 @@ describe('Monitor accounting', () => {
     expect(
       monitor.queryByRole('button', { name: 'Restart monitor' }),
     ).toBeNull();
+  });
+
+  test('a limit stop with known usage offers resolution, not restart, until it clears', () => {
+    const reported = {
+      lastOutcome: 'terminal',
+      triggerId: 'trigger-1',
+      usageKnown: true,
+      completedTurns: 1,
+      consumedTokens: 12345,
+      consumedRuntimeMs: 750,
+    };
+    const actions = (monitor: ReturnType<typeof showMonitor>) =>
+      monitor
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((label) => label !== 'Probe details');
+    const totals = (monitor: ReturnType<typeof showMonitor>) =>
+      ['Turns', 'Tokens', 'Run time'].map(
+        (label) => monitor.getByText(label).nextElementSibling?.textContent,
+      );
+    const known = [
+      '1',
+      `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
+      '750 ms',
+    ];
+
+    const waiting = showMonitor({ ...reported, needsResolution: true });
+    expect(totals(waiting)).toEqual(known);
+    expect(waiting.getByRole('status').textContent).toBe(
+      'Station couldn’t confirm how this Task ended, so the monitor is paused. Resolve it from Task evidence to continue.',
+    );
+    expect(actions(waiting)).toEqual(['Resolve from Task evidence']);
+    fireEvent.click(
+      waiting.getByRole('button', { name: 'Resolve from Task evidence' }),
+    );
+    expect(resolveMonitor).toHaveBeenCalledExactlyOnceWith({
+      target: 'digest',
+      triggerId: 'trigger-1',
+    });
+
+    cleanup();
+    const resolved = showMonitor(reported);
+    expect(totals(resolved)).toEqual(known);
+    expect(actions(resolved)).toEqual(['Restart monitor']);
   });
 
   test.each([

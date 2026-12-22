@@ -537,8 +537,11 @@ reads the stored events of its recorded Session and first turn through the
 [Task turn supervisor](../../../src-server/services/scheduling/monitor-task-supervisor.ts),
 even after the live observer is gone. The read starts no timer and stops no
 turn. It leaves out turns started after settlement, and the monitor stays paused
-until every remaining turn has ended and reported tokens. This path is not proof that an arbitrary external source
-or provider is available.
+until every remaining turn has ended and reported tokens. A limit stop can settle
+a Task as indeterminate with known usage. The job list then reports
+`needsResolution` for that trigger, ahead of any newer one, and restart stays
+refused until it is resolved; the recorded usage is kept. This path is not proof
+that an arbitrary external source or provider is available.
 
 Automation `github-poll` sources (epic #3439) ride the same tick without a
 timer of their own: [BuiltinScheduler](../../../src-server/services/scheduling/builtin-scheduler.ts)

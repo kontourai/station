@@ -122,8 +122,11 @@ time limit. The wall time limit bounds the reservation, independently of the
 run time charged to the budget.
 
 If missing usage pauses the monitor, **Resolve from Task evidence** checks
-the original Task again. If the check fails, the monitor stays paused. You
-can try again when the Task has reported turns, tokens and run time. Review
+the original Task again. A monitor also pauses when a limit stops its Task
+and Station can’t confirm how the Task ended. The usage already reported stays
+as it was, and resolving confirms the result. If the check fails, the monitor
+stays paused. You can try again when the Task has finished and reported turns,
+tokens and run time. Review
 the totals before choosing **Restart monitor**. Restarting clears the
 monitor’s accounting and allows it to start new Tasks.
 

@@ -4331,7 +4331,7 @@ describe('recovering a monitor binds the observed job and its owner', () => {
     };
     /** One Task the monitor started, settled with or without its usage. */
     const settleTask = async (
-      terminal: 'completed' | 'indeterminate',
+      terminal: 'completed' | 'indeterminate' | 'limit-stop',
       name = 'watch',
     ) => {
       const reserved = ledger.reserveMonitorTrigger({
@@ -4347,10 +4347,10 @@ describe('recovering a monitor binds the observed job and its owner', () => {
       });
       ledger.settleMonitorTrigger({
         triggerId,
-        terminal,
-        ...(terminal === 'completed'
-          ? { usage: { turns: 1, tokens: 20, runtimeMs: 30 } }
-          : {}),
+        terminal: terminal === 'completed' ? 'completed' : 'indeterminate',
+        ...(terminal === 'indeterminate'
+          ? {}
+          : { usage: { turns: 1, tokens: 20, runtimeMs: 30 } }),
       });
       ledger.update(name, { monitorState: { lastOutcome: 'terminal' } });
       return triggerId;
@@ -4494,6 +4494,55 @@ describe('recovering a monitor binds the observed job and its owner', () => {
         consumedTokens: 20,
       });
       expect((await world.post(`${RESTART}?jobId=${jobId}`)).status).toBe(200);
+    } finally {
+      await world.close();
+    }
+  });
+
+  test('a limit stop with known usage is listed for resolution, keeps its totals and then restarts', async () => {
+    const world = await monitorWorld();
+    try {
+      const jobId = await world.add();
+      const triggerId = await world.settleTask('limit-stop');
+      const resolve = { triggerId, action: 'resolve' };
+      const listed = async () =>
+        (
+          await personRequest(
+            'GET',
+            '/scheduler/jobs',
+            undefined,
+            world.at.baseUrl,
+          )
+        ).body.data[0].monitorState;
+      const totals = {
+        completedTurns: 1,
+        consumedTokens: 20,
+        consumedRuntimeMs: 30,
+        usageKnown: true,
+      };
+      const waiting = await listed();
+      expect(waiting).toMatchObject({
+        ...totals,
+        triggerId,
+        needsResolution: true,
+      });
+      expect((await world.post(`${RESTART}?jobId=${jobId}`)).status).toBe(409);
+      world.evidence.usage = undefined;
+      expect((await world.post(RESOLVE, resolve)).status).toBe(409);
+      expect(await listed()).toEqual(waiting);
+
+      world.evidence.usage = { turns: 9, tokens: 9, runtimeMs: 9 };
+      expect((await world.post(RESOLVE, resolve)).status).toBe(200);
+      const resolved = await listed();
+      expect(resolved).toMatchObject({ ...totals, triggerId });
+      expect(resolved).not.toHaveProperty('needsResolution');
+      expect((await world.post(`${RESTART}?jobId=${jobId}`)).status).toBe(200);
+      expect(await listed()).toEqual({
+        completedTurns: 0,
+        consumedTokens: 0,
+        consumedRuntimeMs: 0,
+        usageKnown: true,
+      });
     } finally {
       await world.close();
     }

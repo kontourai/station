@@ -193,9 +193,12 @@ export class MonitorTaskTurnSupervisor {
   receipt(
     trigger: AttachedMonitorTrigger,
   ): { turns: number; tokens: number; runtimeMs: number } | undefined {
-    const live = trigger.task.sessionId
+    const observed = trigger.task.sessionId
       ? this.sessions.get(trigger.task.sessionId)
       : undefined;
+    // A later trigger may be observed in the same Session.
+    const live =
+      observed?.triggerId === trigger.triggerId ? observed : undefined;
     const events = live
       ? this.taskEvents(live)
       : this.releasedTaskEvents(trigger);
@@ -236,6 +239,7 @@ export class MonitorTaskTurnSupervisor {
     const { sessionId, turnId } = trigger.task;
     if (!sessionId || !turnId || !trigger.settledAt) return [];
     const settledAt = Date.parse(trigger.settledAt);
+    if (!Number.isFinite(settledAt)) return [];
     const events = this.taskEvents(
       { sessionId, initialTurnId: turnId },
       this.options
@@ -408,7 +412,7 @@ export class MonitorTaskTurnSupervisor {
     }
   }
 
-  private usage(events: readonly CanonicalRuntimeEvent[]) {
+  private usage(events: CanonicalRuntimeEvent[]) {
     // No reporter: this supervisor has no logger seam, and its own guard
     // below already refuses a non-finite total. A refused figure is read as
     // absent here and reported by the transcript read of the same thread,

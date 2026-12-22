@@ -8454,6 +8454,11 @@ why runs cannot start (`unavailable`, `paused-or-archived` or `preview-off`).
 During a hold the row keeps its stored `enabled` value, omits `nextRun` and
 returns no occurrences in a requested week.
 
+For a monitor job, the read-only `monitorState.needsResolution` is `true` while
+the Task named by `triggerId` is `indeterminate`, for example after a limit
+stopped it. It is absent otherwise and independent of `usageKnown`: the reported
+totals can be known while restart is still refused.
+
 ### Preview Cron Schedule
 
 ```http
@@ -8924,18 +8929,19 @@ and state so it can start new Tasks. It returns
 `{success: true, data: {output}}`. Pass the `jobId` query parameter as above, so
 a restart meant for a replaced job returns 404 and the replacement keeps its
 accounting. Without `jobId`, the job that has the name when the request is
-admitted is restarted. A monitor with a running Task or unknown usage is not
-reset, and the request returns 409.
+admitted is restarted. A monitor with a running Task, unknown usage or an
+unresolved Task (`needsResolution`) is not reset, and the request returns 409.
 
 `POST /scheduler/jobs/:target/monitor/resolve` takes
-`{triggerId, action: "resolve"}` and settles unknown usage from that trigger's
-Task. A missing or blank `triggerId`, or any other `action`, returns 400;
-additional keys are ignored. A trigger that does not exist or belongs to another
+`{triggerId, action: "resolve"}` and settles unknown usage, or an unresolved
+Task, from that trigger's Task. Usage already recorded is kept. A missing or
+blank `triggerId`, or any other `action`, returns 400; additional keys are
+ignored. A trigger that does not exist or belongs to another
 job returns 404. When the Task has not finished or has not reported turns,
 tokens and run time, the request returns 409. The monitor stays paused, and you
 can send the same request again once the Task has reported them, including after
-a Station restart. A trigger whose usage is already settled also returns 409 and
-keeps its totals.
+a Station restart. A completed or failed trigger with known usage also returns
+409 and keeps its totals.
 
 Use the [SDK scheduler client](../../packages/sdk/src/client/scheduler.ts),
 `station schedule`, or corresponding station-control tools for supported

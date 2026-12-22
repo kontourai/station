@@ -2106,6 +2106,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
           consumedTokens: accounting.value.consumedTokens,
           consumedRuntimeMs: accounting.value.consumedRuntimeMs,
           usageKnown: accounting.value.usageKnown,
+          needsResolution: accounting.value.needsResolution || undefined,
         },
       };
     });

@@ -67,7 +67,8 @@ export function AutomationMonitor({
   const fingerprint =
     state?.lastTriggeredFingerprint ?? state?.lastSuccessfulFingerprint;
   const paused = state?.usageKnown === false;
-  const canRestart = !paused && state?.lastOutcome === 'terminal';
+  const unresolved = paused || state?.needsResolution === true;
+  const canRestart = !unresolved && state?.lastOutcome === 'terminal';
   return (
     <PageSection
       region
@@ -76,9 +77,11 @@ export function AutomationMonitor({
       title="Monitor"
       headingAs="h3"
     >
-      {paused ? (
+      {unresolved ? (
         <p role="status">
-          This run’s usage wasn’t reported, so the monitor is paused.
+          {paused
+            ? 'This run’s usage wasn’t reported, so the monitor is paused.'
+            : 'Station couldn’t confirm how this Task ended, so the monitor is paused.'}
           {triggerId && ' Resolve it from Task evidence to continue.'}
         </p>
       ) : canRestart ? (
@@ -135,10 +138,12 @@ export function AutomationMonitor({
           </>
         )}
       </dl>
-      {paused && triggerId && resolve.isError && (
+      {unresolved && triggerId && resolve.isError && (
         <ErrorState
           variant="compact"
-          title="Couldn’t resolve usage"
+          title={
+            paused ? 'Couldn’t resolve usage' : 'Couldn’t confirm the result'
+          }
           description="Check the Task and try again."
         />
       )}
@@ -156,7 +161,7 @@ export function AutomationMonitor({
         >
           Probe details
         </DisclosureToggle>
-        {paused && triggerId && (
+        {unresolved && triggerId && (
           <Button
             onClick={() => resolve.mutate({ target: name, triggerId })}
             pending={resolve.isPending}
