@@ -22,8 +22,6 @@ function loadNotificationContainer() {
   return stack.load();
 }
 
-const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
-
 export function LazyNotificationContainer() {
   const history = useNotificationHistory();
   // A chat can ask for the queue while the stack is loading or awaiting Retry.
@@ -45,7 +43,7 @@ export function LazyNotificationContainer() {
       load={loadNotificationContainer}
       pending={null}
       componentProps={{ openRequest }}
-      surface={NOTIFICATIONS_SURFACE}
+      surface={{ id: 'notifications', label: 'notifications' }}
     />
   );
 }
