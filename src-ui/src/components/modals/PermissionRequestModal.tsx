@@ -144,7 +144,9 @@ export function PermissionRequestModal({
                   }}
                 >
                   {p.dependency && `Dependency ${p.dependency}: `}
-                  <code>{p.permission}</code>
+                  <code style={{ fontFamily: 'var(--font-mono)' }}>
+                    {p.permission}
+                  </code>
                 </div>
               </div>
             </li>
