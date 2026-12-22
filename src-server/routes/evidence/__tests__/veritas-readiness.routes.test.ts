@@ -213,12 +213,10 @@ describe('veritas readiness routes', () => {
 
   test('POST /init reports no-cli with a copyable command', async () => {
     const service = createMockService({
-      initWorkspace: vi
-        .fn()
-        .mockResolvedValue({
-          outcome: 'no-cli',
-          command: 'npm install -D @kontourai/veritas',
-        }),
+      initWorkspace: vi.fn().mockResolvedValue({
+        outcome: 'no-cli',
+        command: 'npm install -D @kontourai/veritas',
+      }),
     });
     const { app } = createApp(service);
     const body = await readJson(
