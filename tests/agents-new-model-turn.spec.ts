@@ -4,7 +4,6 @@ import {
   createButton,
   deleteAgent,
   openAgentCreationEngine,
-  pressAgentChat,
   readAgentCatalogEnvelope,
 } from './helpers/agents-journey';
 import {
@@ -193,7 +192,10 @@ async function runModelAgent(
       { timeout: 30_000 },
     )
     .toBe(true);
-  await pressAgentChat(page);
+  await page
+    .locator('.agent-inline-editor')
+    .getByRole('button', { name: 'Chat', exact: true })
+    .click();
   const draft = page.getByRole('form', { name: 'Start work' });
   await draft
     .getByRole('textbox', { name: 'What would you like done?' })
