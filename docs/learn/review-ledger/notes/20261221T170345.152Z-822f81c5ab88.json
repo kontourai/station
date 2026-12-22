@@ -1,0 +1,13 @@
+{
+  "revision": "b03740858c6faebb3d79ef3e6499132d3f9c670e",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked same-name labels across the map, search and chooser. Displaying a short Station ID keeps routes distinguishable without changing how the dialog verifies a destination.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked same-name labels across the map, search and chooser. Displaying a short Station ID keeps routes distinguishable without changing how the dialog verifies a destination.","inputs":["src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the two named destinations against the address and Station ID passed to setup. Opening the chooser is still separate from receiver approval.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the two named destinations against the address and Station ID passed to setup. Opening the chooser is still separate from receiver approval.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}

@@ -684,7 +684,7 @@ export function InboxRowProjectLine({
   projectAccent,
   projectIcon,
   stationLabel,
-  readOnlyTask,
+  peerTask,
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
@@ -696,7 +696,7 @@ export function InboxRowProjectLine({
   /** The label names the folder the chat runs in, not a project. */
   folder?: boolean;
   stationLabel?: string;
-  readOnlyTask?: boolean;
+  peerTask?: boolean;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
@@ -729,7 +729,7 @@ export function InboxRowProjectLine({
       )}
       {stationLabel && (
         <StationRunLabel
-          readOnlyTask={readOnlyTask}
+          peerTask={peerTask}
           className="inbox-row__station"
           label={stationLabel}
         />
@@ -907,10 +907,9 @@ export function InboxRow({
   );
   const station = facts?.station?.label ?? item.environmentLabel;
   const stationLabel = peer ? pairedStationName(station) : station;
-  const readOnlyTask =
-    peer && resolveWorkItemOpenAction(item).kind === 'navigate';
+  const peerTask = peer && resolveWorkItemOpenAction(item).kind === 'navigate';
   const chips = inboxRowChips(item, {
-    readOnlyTask,
+    peerTask,
     isWoken,
     claims,
     stationLabel,
@@ -986,7 +985,7 @@ export function InboxRow({
     onActivate(item);
   };
   const actions = inboxRowActions({
-    task: readOnlyTask || item.kind === 'task',
+    task: peerTask || item.kind === 'task',
     title: item.title,
     now,
     open: activate,
@@ -1122,7 +1121,7 @@ export function InboxRow({
       {...projectProps}
       compact={summary}
       remoteProject={remoteProject}
-      readOnlyTask={readOnlyTask}
+      peerTask={peerTask}
       stationLabel={summary ? stationLabel : undefined}
     >
       <IdentityMarks identity={identity} size={16} fallbackTitle={agentText} />
@@ -1343,7 +1342,7 @@ export function InboxRow({
             durationId={durationId}
             facts={facts}
             chips={chips}
-            readOnlyTask={readOnlyTask}
+            peerTask={peerTask}
             station={stationLabel ?? facts?.chatBinding?.stationName}
             title={<InboxRowTitle title={item.title} pinned={pinned} />}
             project={<InboxRowProjectLine {...projectProps} />}
@@ -1404,7 +1403,7 @@ export function InboxRow({
                 never read as local work. */}
             {stationLabel && (
               <StationRunLabel
-                readOnlyTask={readOnlyTask}
+                peerTask={peerTask}
                 className="inbox-row__slim-remote"
                 label={stationLabel}
               />
