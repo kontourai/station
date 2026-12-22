@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import { closeRunSetup } from './helpers/run-setup';
@@ -9,7 +9,11 @@ import {
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 for (const width of [360, 390, 1440]) {
-  const closeLabel = width <= 768 ? 'Done' : 'Close model picker';
+  // A phone's picker has Done. On a computer it is a popover, closed by Escape.
+  const closePicker = (page: Page, picker: Locator) =>
+    width <= 768
+      ? picker.getByRole('button', { name: 'Done', exact: true }).click()
+      : page.keyboard.press('Escape');
   for (const theme of ['light', 'dark'] as const) {
     test(`keeps Home geometry and draft focus through an Arial font swap at ${width}px in ${theme}`, async ({
       page,
@@ -87,13 +91,11 @@ for (const width of [360, 390, 1440]) {
         await expect(fallbackPicker).toBeVisible();
         await expect(
           fallbackPicker.getByRole('button', {
-            name: 'gpt-5.3-codex Codex Runtime · This Station',
+            name: 'gpt-5.3-codex',
             exact: true,
           }),
         ).toBeEnabled();
-        await fallbackPicker
-          .getByRole('button', { name: closeLabel, exact: true })
-          .click();
+        await closePicker(page, fallbackPicker);
         await expect(fallbackPicker).toHaveCount(0);
         await closeRunSetup(page);
         await input.click();
@@ -135,13 +137,11 @@ for (const width of [360, 390, 1440]) {
         );
         await expect(
           picker.getByRole('button', {
-            name: 'gpt-5.3-codex Codex Runtime · This Station',
+            name: 'gpt-5.3-codex',
             exact: true,
           }),
         ).toBeEnabled();
-        await picker
-          .getByRole('button', { name: closeLabel, exact: true })
-          .click();
+        await closePicker(page, picker);
         await expect(picker).toHaveCount(0);
         await closeRunSetup(page);
         await expect(input).toHaveValue(`${draft} after loading`);
