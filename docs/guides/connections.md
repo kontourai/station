@@ -295,7 +295,9 @@ crowd a quiet one out, and an engine with no usage in the window reports unknown
 capture rather than another engine's coverage.
 
 Reported costs and estimates remain separate. **Tokens**, **Reported cost** and
-**Estimated cost** select the daily chart measure. A cost measure with no values
+**Estimated cost** select the daily chart measure. The chart groups activity
+by UTC day. Capture times, allowance observations and resets use your
+device’s local time. A cost measure with no values
 shows unavailable observations, never a token chart labeled as cost. Mixed
 currencies retain separate totals and a currency selector; Station does not
 convert or combine them. Missing days keep their place and are marked unreported.

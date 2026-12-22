@@ -1,6 +1,6 @@
 import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
 import { allowancePercent, percentLeft } from '../lib/accountAllowance';
-import { formatDuration } from '../utils/relativeTime';
+import { formatDateTime, formatDuration } from '../utils/relativeTime';
 import { AllowanceMeter } from './AllowanceMeter';
 import { TimeGlyph } from './icons/Glyph';
 import './AccountWindows.css';
@@ -38,10 +38,7 @@ export function AccountWindows({
             />
             <span className="account-windows__reset">
               {reset > now ? (
-                <time
-                  dateTime={window.resetsAt}
-                  title={new Date(reset).toLocaleString()}
-                >
+                <time dateTime={window.resetsAt} title={formatDateTime(reset)}>
                   <TimeGlyph />
                   Resets in {resetIn(reset - now)}
                 </time>

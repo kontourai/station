@@ -25,6 +25,7 @@ const fixture = `
   import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcutsContext';
   import { ToastProvider } from './src-ui/src/contexts/ToastContext';
   import { ActiveChatsProvider } from './src-ui/src/contexts/ActiveChatsContext';
+  import { EngineActivity } from './src-ui/src/views/EngineAccountOverview';
   import { SubscriptionPage } from './src-ui/src/views/providers/SubscriptionPage';
   import { AgentsView } from './src-ui/src/views/AgentsView';
 
@@ -139,6 +140,20 @@ const fixture = `
       id: 'summary', name: 'summary', origin: 'package', installed: true,
       command: { enabled: true, name: 'summary', global: true },
     }]);
+    if (path === '/auth/authority') return Response.json({
+      schemaVersion:'station.authority-observation/v1', environmentId:'test',
+      principal:{kind:'human',id:'human:local:operator'}, grant:{kind:'operator'},
+    });
+    if (path === '/analytics/usage-rollup') {
+      const range = {from:'2026-09-25', to:'2026-10-01'};
+      return reply({window: range, receipts: [],
+        rows: [{key:'day1', stationId:'test', provider:'claude', day:'2026-09-30',
+          inputTokens:40,outputTokens:20,receiptCount:1, pricingStatus:'unpriced'}],
+        coverage: [{stationId:'test', state:'complete', window:range,
+          observedThrough:'2026-10-01T00:05:00Z',
+          providers:[{provider:'claude',state:'complete',window:range,observedThrough:'2026-09-30T21:45:00Z'}]}],
+      });
+    }
     if (path === '/config/app') return reply(config);
     if (path === '/integrations') return reply([reports, ...signIns].map(({instanceId, ...summary}) => summary));
     if (path === '/connections/agent/claude/accounts') return reply({
@@ -178,7 +193,8 @@ const fixture = `
     return (
       <>
         <PageFrame spec={resolvePageFrame(current)} routeIdentity={routeSurfaceIdentity(current)}>
-          {current.type === 'connections-subscription' ? <SubscriptionPage engineId={current.id}/> :
+          {current.type === 'connections-engine-edit' ? <EngineActivity connectionId={current.id} engine="claude"/> :
+          current.type === 'connections-subscription' ? <SubscriptionPage engineId={current.id}/> :
           <AgentsView agents={agentsForFixture()} availableModels={[]} route={current} onNavigate={() => undefined} />}
         </PageFrame>
         <DetailFooterSlot />
@@ -369,6 +385,35 @@ test.each([1440, 390, 320])(
           node.scrollIntoView({ block: 'center' }),
         );
         await capture('agent-weekly-allowance');
+        const engineLink = page.getByRole('link', {
+          name: 'Claude Code',
+          exact: true,
+        });
+        if (mobile) await engineLink.tap();
+        else await engineLink.press('Enter');
+        await page
+          .getByRole('img', { name: /from 2026-09-25 to 2026-10-01 UTC$/ })
+          .waitFor();
+        await page.getByText('Token breakdown & capture coverage').click();
+        for (const label of ['Source observed through', 'Observed through']) {
+          const term = page.getByText(label, { exact: true });
+          const value = await term.evaluate(
+            (node) => node.nextElementSibling?.textContent,
+          );
+          expect(value).toContain('2026');
+          expect(value).not.toMatch(/T\d\d:|Invalid Date/);
+        }
+        const facts = page.locator('.engine-account-overview__facts').last();
+        await facts.evaluate((node) =>
+          node.scrollIntoView({ block: 'center' }),
+        );
+        expect(
+          await facts.evaluate(
+            (node) => node.scrollWidth <= node.clientWidth + 1,
+          ),
+        ).toBe(true);
+        await capture('agent-engine-coverage');
+        await open(mobile ? '/agents/reviewer/overview' : '/agents/reviewer');
         const provider = page.getByRole('link', {
           name: 'Claude subscription',
           exact: true,
