@@ -217,6 +217,9 @@ export function UsageSharingIncluded(
               each destination.
             </li>
             <li>
+              It also sends the anonymous daily counts, without that code.
+            </li>
+            <li>
               Never account identity, conversation content, file paths,
               repository names, hostnames or branches.
             </li>

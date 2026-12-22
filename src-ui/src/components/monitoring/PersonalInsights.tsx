@@ -31,7 +31,7 @@ import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './PersonalInsights.css';
 import { AnalyticsSourceSetup } from './AnalyticsSourceSetup';
 
-function errorText(error: unknown) {
+function errorText(error: unknown, action?: { kind: 'read' }) {
   if (error instanceof StationHttpError) {
     if (error.code === 'private_usage_operational_consent_required')
       return 'This grant permits usage only. Create and approve a new grant with optional terminal outcome permission.';
@@ -42,7 +42,24 @@ function errorText(error: unknown) {
     if (error.code === 'saved_view_conflict')
       return 'This view changed elsewhere. Reload it before saving again.';
   }
-  return describeStationFailure(error).body;
+  return describeStationFailure(error, undefined, undefined, undefined, action)
+    .body;
+}
+// A refused or expired index stays pinned to its selection; asking again
+// repeats the refusal until the source is synced or the results refreshed.
+function canRetryRead(error: unknown) {
+  return (
+    !(error instanceof StationHttpError) ||
+    error.status === 429 ||
+    error.status >= 500
+  );
+}
+// Lines may break between amounts, never between an amount and its currency.
+function keepAmountsWhole(costs: string | undefined) {
+  return costs
+    ?.split(' · ')
+    .map((cost) => cost.replaceAll(' ', '\u00a0'))
+    .join(' · ');
 }
 const groupLabels: Record<AnalyticsViewDefinition['groupBy'], string> = {
   engine: 'Engine',
@@ -92,9 +109,11 @@ function value(
         : row.estimatedCostBuckets;
     const costs = single ? [single] : buckets;
     return (
-      (measure === 'reportedCost'
-        ? formatCostBuckets(costs, undefined, showEstimates)
-        : formatCostBuckets(undefined, costs, showEstimates)) ?? '—'
+      keepAmountsWhole(
+        measure === 'reportedCost'
+          ? formatCostBuckets(costs, undefined, showEstimates)
+          : formatCostBuckets(undefined, costs, showEstimates),
+      ) ?? '—'
     );
   }
   return row[measure] === undefined ? '—' : row[measure]!.toLocaleString();
@@ -134,7 +153,7 @@ function OutcomeWindowResult({
         <ErrorState
           variant="compact"
           title="Couldn't load outcomes"
-          description={`${errorText(result.error)} Older results stay hidden until this source refreshes.`}
+          description={`${errorText(result.error, { kind: 'read' })} Older results stay hidden until this source refreshes.`}
           onRetry={() => void result.refetch()}
         />
       ) : !data ? (
@@ -145,29 +164,32 @@ function OutcomeWindowResult({
             Observed turns (denominator): {data.observedTurns.toLocaleString()}{' '}
             · retained for {data.coverage.retentionDays} days
           </p>
-          {!data.rows.length ? <p>Nothing reported for this period.</p> : null}
-          <table>
-            <thead>
-              <tr>
-                <th>{groupLabels[definition.groupBy]}</th>
-                <th>{measureLabels[definition.measure]}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.rows.map((row) => (
-                <tr key={row.key}>
-                  <th>{row.key}</th>
-                  <td>
-                    {definition.measure === 'completed'
-                      ? row.completed
-                      : definition.measure === 'aborted'
-                        ? row.aborted
-                        : row.failed}
-                  </td>
+          {!data.rows.length ? (
+            <p>Nothing reported for this period.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">{groupLabels[definition.groupBy]}</th>
+                  <th scope="col">{measureLabels[definition.measure]}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.rows.map((row) => (
+                  <tr key={row.key}>
+                    <th scope="row">{row.key}</th>
+                    <td>
+                      {definition.measure === 'completed'
+                        ? row.completed
+                        : definition.measure === 'aborted'
+                          ? row.aborted
+                          : row.failed}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </>
       )}
     </section>
@@ -229,7 +251,8 @@ function UsageWindowResult({
       </h5>
       {result.error && !historical ? (
         <p role="alert">
-          This source couldn't be refreshed. {errorText(result.error)}
+          This source couldn't be refreshed.{' '}
+          {errorText(result.error, { kind: 'read' })}
         </p>
       ) : !data ? (
         <SkeletonBlock count={1} label="Private source results" />
@@ -254,7 +277,12 @@ function UsageWindowResult({
           {!data.summary?.rows.length ? (
             <p>Nothing reported for this period.</p>
           ) : (
-            <div className="personal-insights-table">
+            <section
+              className="personal-insights-table"
+              aria-label={`${label} table`}
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll wide tables.
+              tabIndex={0}
+            >
               <table>
                 <thead>
                   <tr>
@@ -266,17 +294,20 @@ function UsageWindowResult({
                 <tbody>
                   {data.summary.rows.map((row) => (
                     <tr key={row.key}>
-                      <th scope="row">
+                      <th scope="row" className="personal-insights-name">
                         {row.key.slice(row.key.indexOf(':') + 1)}
                       </th>
                       <td>{value(row, definition.measure, showEstimates)}</td>
                       <td>
                         {row.pricingStatus}
                         {showEstimates && row.estimatedCostBuckets?.length ? (
-                          <details>
+                          <details className="editor-disclosure">
                             <summary>Price provenance</summary>
                             {row.estimatedCostBuckets.map((b, i) => (
-                              <div key={`${b.pricingSnapshotId}:${i}`}>
+                              <div
+                                key={`${b.pricingSnapshotId}:${i}`}
+                                className="personal-insights-name"
+                              >
                                 {b.pricingSnapshotId} · {b.currency}
                                 {b.pricingSnapshotSource
                                   ? ` · ${b.pricingSnapshotSource}`
@@ -293,7 +324,7 @@ function UsageWindowResult({
                   ))}
                 </tbody>
               </table>
-            </div>
+            </section>
           )}
           {data.nextAfter ? (
             <Button
@@ -526,46 +557,73 @@ function SourceResults({
               }
             />
           ) : null}
-          {drill && definition.kind !== 'outcomes' ? (
-            <div className="personal-insights-table">
-              {receipt.error ? (
-                <p role="alert">Receipt access could not be refreshed.</p>
-              ) : !receipt.data ? (
-                <SkeletonBlock count={1} label="Preparing receipt page…" />
-              ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Conversation</th>
-                      <th>Task</th>
-                      <th>Model</th>
-                      <th>Input</th>
-                      <th>Reported</th>
+          {!drill || definition.kind === 'outcomes' ? null : receipt.error ? (
+            <ErrorState
+              variant="compact"
+              title="Couldn't load receipts"
+              description={errorText(receipt.error, { kind: 'read' })}
+              onRetry={
+                canRetryRead(receipt.error)
+                  ? () =>
+                      void receipt.refetch().catch(() => {
+                        // receipt.error renders a repeated failure.
+                      })
+                  : undefined
+              }
+              retrying={receipt.isFetching}
+            />
+          ) : !receipt.data || receipt.data.phase === 'indexing' ? (
+            <SkeletonBlock count={1} label="Preparing captured history…" />
+          ) : !receipt.data.receipts.length ? (
+            <Empty
+              variant="compact"
+              label="No matching records for this period"
+            />
+          ) : (
+            <section
+              className="personal-insights-table"
+              aria-label="Receipts"
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users need to scroll wide tables.
+              tabIndex={0}
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Conversation</th>
+                    <th scope="col">Task</th>
+                    <th scope="col">Model</th>
+                    <th scope="col">Input</th>
+                    <th scope="col">Reported</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipt.data.receipts.map((r) => (
+                    <tr key={r.id}>
+                      <td className="personal-insights-name">
+                        {r.conversationId ?? r.threadId ?? 'Unknown'}
+                      </td>
+                      <td className="personal-insights-name">
+                        {r.taskId ?? 'Unknown'}
+                      </td>
+                      <td className="personal-insights-name">
+                        {r.model ?? 'Unattributed'}
+                      </td>
+                      <td>
+                        {r.inputTokens === undefined
+                          ? '—'
+                          : r.inputTokens.toLocaleString()}
+                      </td>
+                      <td>
+                        {r.reportedCost
+                          ? `${r.reportedCost.amount}\u00a0${r.reportedCost.currency}`
+                          : '—'}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {receipt.data.receipts.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.conversationId ?? r.threadId ?? 'Unknown'}</td>
-                        <td>{r.taskId ?? 'Unknown'}</td>
-                        <td>{r.model ?? 'Unattributed'}</td>
-                        <td>
-                          {r.inputTokens === undefined
-                            ? '—'
-                            : r.inputTokens.toLocaleString()}
-                        </td>
-                        <td>
-                          {r.reportedCost
-                            ? `${r.reportedCost.amount} ${r.reportedCost.currency}`
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
-          ) : null}
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
         </>
       )}
     </article>

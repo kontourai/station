@@ -1110,6 +1110,10 @@ test.each([
     try {
       await screen.findByRole('radio', { name: SHARING_LABELS.full });
       fireEvent.click(screen.getByRole('radio', { name: SHARING_LABELS.full }));
+      // Detailed also sends the daily count, so agreeing to it must say so.
+      expect(
+        screen.getByRole('region', { name: "What's included" }).textContent,
+      ).toContain('It also sends the anonymous daily counts');
       expect(
         screen.getByRole('region', { name: "What's included" }).textContent,
       ).toContain('retry code');
