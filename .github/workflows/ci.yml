@@ -1100,7 +1100,7 @@ jobs:
           NODE
 
       - name: Check out workflow policy for pull-request title
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -1509,7 +1509,7 @@ jobs:
           echo "$NEEDS" | jq -e '.["fast-checks"].result == "success" and .diff.result == "success" and .["fast-checks-plan"].result == "success" and .["fast-checks-plan"].outputs["integration-ready"] == "true"' > /dev/null
       # Only trusted base code runs with status-write access. Publish even on
       # a failed aggregate. The workflow_run reconciler remains the fallback.
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         id: policy
         if: ${{ !cancelled() }}
         with:

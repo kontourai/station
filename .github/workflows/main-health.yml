@@ -96,7 +96,7 @@ jobs:
       # (scripts/__tests__/main-health-comment-policy.test.ts). Same shape as
       # issue-lifecycle.yml: repository-controlled code, decisions in the
       # module, API calls here — and, like it, a declared trust root.
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The default branch, never the code of the run being reported on: a
           # policy read from the failing commit would be frozen at whatever it
@@ -286,7 +286,7 @@ jobs:
     # tracker lookup in scripts/main-health-comment-policy.mjs.
     timeout-minutes: 4
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -434,7 +434,7 @@ jobs:
     runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2604' }}
     timeout-minutes: 5
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false

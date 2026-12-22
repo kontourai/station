@@ -26,7 +26,7 @@ jobs:
     runs-on: ${{ vars.STATION_CI_RUNNERS == 'github' && 'ubuntu-latest' || 'blacksmith-4vcpu-ubuntu-2604' }}
     timeout-minutes: 2
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Read the repository-controlled default branch, never issue/PR code.
           ref: ${{ github.event.repository.default_branch }}

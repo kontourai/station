@@ -1,4 +1,4 @@
-# Private runner partition
+# CI runners and the private runner partition
 
 Station's ordinary CI runs on [Blacksmith's runners](#blacksmith-and-the-switch-back-to-github),
 with one setting to return to GitHub's. A private native Windows host
@@ -25,7 +25,14 @@ GitHub-hosted image, without a commit:
 gh variable set STATION_CI_RUNNERS --repo kontourai/station --body github
 ```
 
-Delete the variable to return to Blacksmith. The choice is read when a job is
+To return to Blacksmith:
+
+```bash
+gh variable delete STATION_CI_RUNNERS --repo kontourai/station
+```
+
+Check which runner a job got by the runner name at the top of its log:
+Blacksmith's start with `blacksmith-`. The choice is read when a job is
 created, so queued and running jobs keep the runner they have. GitHub documents
 that a rerun keeps the original event's commit, so start a new run instead: push,
 turn auto-merge off and on, or let the merge queue build a new group.
@@ -48,7 +55,9 @@ reviewed image pairs. `npm run gate:workflows` refuses any other Blacksmith
 image, a Blacksmith action that is not pinned to its reviewed commit, and a job
 that publishes or attests from Blacksmith. It also keeps Blacksmith's checkout,
 which reads a git mirror that pull-request jobs can write, out of jobs that hold
-credentials or run fork code.
+write access, release software or run fork code. Keep **Branch Protection for
+sticky disks** on in Blacksmith's dashboard as well: it limits who can change
+that mirror to jobs on the default branch.
 
 ## Label contract
 

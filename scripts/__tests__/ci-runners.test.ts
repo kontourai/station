@@ -97,6 +97,17 @@ describe('CI runner switch', () => {
     expect(
       findings({ steps, env: { KEY: '${{ secrets.SIGNING_KEY }}' } }),
     ).toContainEqual(refused);
+    expect(
+      findings({ steps, permissions: { statuses: 'write' } }),
+    ).toContainEqual(refused);
+    expect(
+      blacksmithPolicyFindings([
+        {
+          file: '.github/workflows/publish-release.yml',
+          document: { jobs: { resolve: { steps } } },
+        },
+      ]).map(({ message }) => message),
+    ).toContainEqual(refused);
     expect(findings({ steps, permissions: { contents: 'read' } })).toEqual([]);
   });
 

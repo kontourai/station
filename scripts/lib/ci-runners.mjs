@@ -49,23 +49,16 @@ export function resolveReviewedRunners(source) {
   );
 }
 
-const CREDENTIAL_SCOPES = new Set([
-  'actions',
-  'attestations',
-  'contents',
-  'deployments',
-  'id-token',
-  'packages',
-]);
+/** Workflows that decide, build, sign or publish what users install. */
+const RELEASE_WORKFLOW =
+  /\/(nightly|nightly-native-(cohort|stage)|nightly-fleet-staging|portable-nightly-publish|portable-server-archives|node-pty-prebuilds|publish-(packages|release)|release|release-advisory|internal-testflight|testflight-delivery|macos-store-delivery|native-store-preflight)\.yml$/;
 
 function holdsCredentials(job, workflowPermissions) {
   const permissions = job.permissions ?? workflowPermissions ?? {};
   return (
     job.environment !== undefined ||
     permissions === 'write-all' ||
-    Object.entries(permissions).some(
-      ([scope, access]) => access === 'write' && CREDENTIAL_SCOPES.has(scope),
-    ) ||
+    Object.values(permissions).includes('write') ||
     /secrets\.(?!GITHUB_TOKEN\b)\w/.test(JSON.stringify(job))
   );
 }
@@ -86,14 +79,17 @@ export function blacksmithPolicyFindings(workflows) {
         find(
           `only the commit-pinned ${BLACKSMITH_CHECKOUT_ACTION} is a reviewed Blacksmith action`,
         );
-      // A job that runs pull-request code can write the shared mirror, so
-      // nothing that holds a credential, and no fork, may read through it.
+      // Unless branch protection for sticky disks is on in Blacksmith's
+      // dashboard, a job that runs pull-request code can write the shared
+      // mirror. So nothing that can write, release or run a fork reads it.
       if (
         blacksmith.length > 0 &&
-        (jobId === 'fork-smoke' || holdsCredentials(job, document.permissions))
+        (jobId === 'fork-smoke' ||
+          RELEASE_WORKFLOW.test(file) ||
+          holdsCredentials(job, document.permissions))
       )
         find(
-          "jobs that hold credentials or run fork code must use actions/checkout, not Blacksmith's shared git mirror",
+          "jobs that release, hold credentials or run fork code must use actions/checkout, not Blacksmith's shared git mirror",
         );
       // GitHub certifies a Blacksmith runner as self-hosted. npm refuses to
       // publish from one, and Station's verifiers pass

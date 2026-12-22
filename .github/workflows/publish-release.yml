@@ -76,14 +76,14 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag }}
       RELEASE_MODE: ${{ inputs.mode }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       # The only checkout of the moving default branch. Later jobs check out
       # the commit recorded here, so every job runs one policy revision.
       - name: Check out default-branch release policy
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: release-policy
@@ -1032,13 +1032,13 @@ jobs:
       RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
       RELEASE_CHANNEL: ${{ needs.resolve.outputs.channel }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.sha }}
           fetch-depth: 257
           persist-credentials: false
       - name: Check out default-branch release policy
-        uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.resolve.outputs.policy_sha }}
           path: release-policy

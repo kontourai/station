@@ -73,7 +73,7 @@ jobs:
       manifest_asset: ${{ steps.locations.outputs.manifest_asset }}
       rolling_manifest_url: ${{ steps.locations.outputs.rolling_manifest_url }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         # Abort a stalled fetch so checkout's bounded retries can run before
         # the job deadline. Every attempt still fetches the exact event SHA.
         env:
@@ -159,7 +159,7 @@ jobs:
     outputs:
       verified: ${{ steps.verified.outputs.verified }}
     steps:
-      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
