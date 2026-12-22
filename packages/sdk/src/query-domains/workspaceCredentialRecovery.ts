@@ -10,6 +10,7 @@ import { type ApiRequestScope, authenticatedFetch } from '../client/http';
 import {
   captureConnectionReadTarget,
   captureConnectionWriteScope,
+  connectionReadTargetKey,
 } from '../connection-read-target';
 import {
   type MutationOptions,
@@ -118,13 +119,7 @@ export function useCredentialRecoveryQuery(
   return useApiQuery(
     [
       ...credentialRecoveryQueryKey(id ?? ''),
-      ...(target
-        ? [
-            target.targetApiBase,
-            target.requestScope.authorityKey,
-            target.runtimeKey ?? null,
-          ]
-        : []),
+      ...connectionReadTargetKey(target),
     ],
     async (signal) => {
       if (!id) return null;

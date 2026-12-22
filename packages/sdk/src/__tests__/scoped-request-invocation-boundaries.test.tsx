@@ -6,6 +6,7 @@ import {
   MutationCache,
   QueryClient,
   QueryClientProvider,
+  type UseQueryResult,
 } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import * as React from 'react';
@@ -17,6 +18,7 @@ import {
   StationRequestAuthorityError,
   setClientCredentialResolver,
 } from '../client/http';
+import type { QueryConfig } from '../query-core';
 import {
   useCheckACPConnectionMutation,
   useCreateACPConnectionMutation,
@@ -34,7 +36,12 @@ import {
   useUpdateConfigMutation,
 } from '../query-domains/agentAdmin';
 import {
+  useAppHomeProfileQuery,
+  useClearAppHomeProfileMutation,
+  useCredentialUsageQuery,
   useDeleteAgentConnectionMutation,
+  useEnrolmentQuery,
+  useImportAppHomeSnapshotMutation,
   useSaveAgentConnectionMutation,
   useSmokeAgentConnectionMutation,
   useTestAgentConnectionMutation,
@@ -178,6 +185,8 @@ test.each([
   'refresh',
   'apply',
   'policy',
+  'importAppHome',
+  'clearAppHome',
 ] as const)(
   'Agent %s cannot resume under a different account on the same Station',
   async (action) => {
@@ -204,7 +213,9 @@ test.each([
                 'refresh',
               ].includes(action)
             ? ['connections']
-            : ['agents'];
+            : ['importAppHome', 'clearAppHome'].includes(action)
+              ? ['connections', 'agent', 'claude', 'app-home']
+              : ['agents'];
       client.setQueryData(inventory, []);
       const onSuccess = vi.fn();
       const observer = renderHook(
@@ -228,7 +239,11 @@ test.each([
           const apply = useApplyCredentialProfileMutation(options);
           const policy =
             useSetCredentialRecoveryAutomaticPolicyMutation(options);
+          const importAppHome = useImportAppHomeSnapshotMutation(options);
+          const clearAppHome = useClearAppHomeProfileMutation(options);
           return {
+            importAppHome: () => importAppHome.mutateAsync({ id: 'claude' }),
+            clearAppHome: () => clearAppHome.mutateAsync('claude'),
             apply: () =>
               apply.mutateAsync({ id: 'claude', ref: 'work', confirmed: true }),
             policy: () => policy.mutateAsync({ id: 'claude', automatic: true }),
@@ -308,9 +323,24 @@ test.each([
           confirmCommand: { command: 'fixture-engine', args: ['--acp'] },
         });
       }
+      if (action === 'importAppHome') {
+        expect(fetch.mock.calls[0][0]).toBe(
+          'http://same-station.test/api/connections/agent/claude/app-home/import',
+        );
+        expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({
+          includeCredentials: false,
+        });
+      }
+      if (action === 'clearAppHome') {
+        expect(fetch.mock.calls[0][0]).toBe(
+          'http://same-station.test/api/connections/agent/claude/app-home',
+        );
+      }
       expect(client.getQueryState(inventory)?.isInvalidated).toBe(true);
       expect(fetch.mock.calls[0]?.[1]?.method).toBe(
-        ['delete', 'removeCommand', 'removeNative'].includes(action)
+        ['delete', 'removeCommand', 'removeNative', 'clearAppHome'].includes(
+          action,
+        )
           ? 'DELETE'
           : ['native', 'acp', 'policy', 'binding'].includes(action)
             ? 'PUT'
@@ -385,39 +415,192 @@ test('the picker cannot recover an old account’s engine from config after a re
   }
 });
 
-test('recovery permissions and account names follow the signed-in account even at the same URL', async () => {
-  const { wrapper, client, fetch, switchAccount } = delayedMutation(() =>
-    Response.json({ success: true, data: { profiles: [{ ref: 'first' }] } }),
+const accountReads: [
+  subject: string,
+  path: string,
+  first: object,
+  second: object,
+  useRead: (config: QueryConfig<unknown>) => UseQueryResult<unknown>,
+  /** The part of the answer the hook returns, when it is not all of it. */
+  returned?: (answer: object) => unknown,
+][] = [
+  [
+    'recovery permissions and account names',
+    '/api/connections/agent/claude/credential-recovery',
+    { profiles: [{ ref: 'first' }] },
+    { profiles: [{ ref: 'second' }] },
+    (config) => useCredentialRecoveryQuery('claude', config),
+  ],
+  [
+    'app-home profile details',
+    '/api/connections/agent/claude/app-home',
+    { profileDir: '/fixture/first', exists: true, authState: 'authenticated' },
+    { profileDir: '/fixture/second', exists: false, authState: 'unknown' },
+    (config) => useAppHomeProfileQuery('claude', config),
+  ],
+  [
+    'profile sign-in details',
+    '/api/connections/agent/claude/enrolment/work',
+    { authState: 'authenticated', detail: 'first@example.test' },
+    { authState: 'unauthenticated' },
+    (config) => useEnrolmentQuery('claude', 'work', config),
+  ],
+  [
+    'account allowances',
+    '/api/connections/agent/claude/credential-usage',
+    { credentials: [{ ref: null, label: 'First account' }] },
+    { credentials: [{ ref: null, label: 'Second account' }] },
+    (config) => useCredentialUsageQuery('claude', config),
+    (answer) => (answer as { credentials: unknown }).credentials,
+  ],
+];
+
+function renderAccountRead(
+  useRead: (typeof accountReads)[number][4],
+  wrapper: ReturnType<typeof delayedMutation>['wrapper'],
+) {
+  return renderHook(
+    (scope: typeof scopeA) =>
+      useRead({
+        readTarget: { targetApiBase: scope.apiBase, requestScope: scope },
+        retry: false,
+      }),
+    { wrapper, initialProps: scopeA },
   );
-  try {
-    const view = renderHook(
-      (scope: typeof scopeA) =>
-        useCredentialRecoveryQuery('claude', {
-          readTarget: { targetApiBase: scope.apiBase, requestScope: scope },
-          retry: false,
-        }),
-      { wrapper, initialProps: scopeA },
+}
+
+test.each(accountReads)(
+  '%s follow the signed-in account even at the same URL',
+  async (_subject, path, first, second, useRead, returned = (all) => all) => {
+    const previous = _getApiBaseSnapshot();
+    // The selected Station differs, so only the read target names this URL.
+    _setApiBase('http://selected-station.test');
+    const { wrapper, client, fetch, switchAccount } = delayedMutation(() =>
+      Response.json({ success: true, data: first }),
     );
-    await waitFor(() =>
-      expect(view.result.current.data?.profiles?.[0]?.ref).toBe('first'),
+    try {
+      const view = renderAccountRead(useRead, wrapper);
+      await waitFor(() =>
+        expect(view.result.current.data).toEqual(returned(first)),
+      );
+      fetch.mockResolvedValueOnce(
+        Response.json(
+          { success: false, error: 'access denied' },
+          { status: 403 },
+        ),
+      );
+      switchAccount();
+      view.rerender(scopeB);
+      expect(view.result.current.data).toBeUndefined();
+      await waitFor(() => expect(view.result.current.isError).toBe(true));
+      expect(view.result.current.data).toBeUndefined();
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      fetch.mockResolvedValueOnce(
+        Response.json({ success: true, data: second }),
+      );
+      await act(async () => {
+        await view.result.current.refetch();
+      });
+      await waitFor(() =>
+        expect(view.result.current.data).toEqual(returned(second)),
+      );
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual(
+        Array(3).fill(`${scopeB.apiBase}${path}`),
+      );
+      view.unmount();
+    } finally {
+      client.clear();
+      _setApiBase(previous);
+    }
+  },
+);
+
+test.each(accountReads)(
+  '%s cannot be re-read for the previous account after sign-in changes',
+  async (_subject, _path, first, second, useRead, returned = (all) => all) => {
+    const previous = _getApiBaseSnapshot();
+    _setApiBase(scopeA.apiBase);
+    const { wrapper, client, fetch, switchAccount } = delayedMutation(() =>
+      Response.json({ success: true, data: first }),
     );
-    fetch.mockResolvedValueOnce(
-      Response.json(
-        { success: false, error: 'access denied' },
-        { status: 403 },
-      ),
-    );
-    switchAccount();
-    view.rerender(scopeB);
-    expect(view.result.current.data).toBeUndefined();
-    await waitFor(() => expect(view.result.current.isError).toBe(true));
-    expect(view.result.current.data).toBeUndefined();
-    expect(fetch).toHaveBeenCalledTimes(2);
-    view.unmount();
-  } finally {
-    client.clear();
-  }
-});
+    try {
+      const view = renderAccountRead(useRead, wrapper);
+      await waitFor(() =>
+        expect(view.result.current.data).toEqual(returned(first)),
+      );
+      expect(fetch).toHaveBeenCalledOnce();
+      fetch.mockResolvedValue(Response.json({ success: true, data: second }));
+      switchAccount();
+      let refused!: Awaited<ReturnType<typeof view.result.current.refetch>>;
+      await act(async () => {
+        refused = await view.result.current.refetch();
+      });
+      expect(refused.error).toBeInstanceOf(StationRequestAuthorityError);
+      expect(refused.data).toEqual(returned(first));
+      expect(fetch).toHaveBeenCalledOnce();
+      view.unmount();
+    } finally {
+      client.clear();
+      _setApiBase(previous);
+    }
+  },
+);
+
+test.each(['import', 'clear'] as const)(
+  'a completed app-home %s refreshes the mounted app-home read for that account',
+  async (action) => {
+    const previous = _getApiBaseSnapshot();
+    _setApiBase(scopeA.apiBase);
+    const { wrapper, client, fetch, release } = delayedMutation(available);
+    const onSuccess = vi.fn();
+    let exists = action === 'clear';
+    fetch.mockImplementation(async (_url, init) => {
+      if (init?.method === 'POST' || init?.method === 'DELETE') {
+        exists = init.method === 'POST';
+        return Response.json({ success: true, data: {} });
+      }
+      return Response.json({ success: true, data: { exists } });
+    });
+    release();
+    try {
+      const view = renderHook(
+        () => {
+          const options = { requestScope: scopeA, onSuccess };
+          const importAppHome = useImportAppHomeSnapshotMutation(options);
+          const clearAppHome = useClearAppHomeProfileMutation(options);
+          return {
+            read: useAppHomeProfileQuery('claude', {
+              readTarget: {
+                targetApiBase: scopeA.apiBase,
+                requestScope: scopeA,
+              },
+              retry: false,
+            }),
+            import: () => importAppHome.mutateAsync({ id: 'claude' }),
+            clear: () => clearAppHome.mutateAsync('claude'),
+          };
+        },
+        { wrapper },
+      );
+      await waitFor(() =>
+        expect(view.result.current.read.data?.exists).toBe(action === 'clear'),
+      );
+      await act(async () => {
+        await view.result.current[action]();
+      });
+      await waitFor(() =>
+        expect(view.result.current.read.data?.exists).toBe(action === 'import'),
+      );
+      expect(onSuccess).toHaveBeenCalledOnce();
+      expect(fetch).toHaveBeenCalledTimes(3);
+      view.unmount();
+    } finally {
+      client.clear();
+      _setApiBase(previous);
+    }
+  },
+);
 
 test('a global mutation scheduling delay cannot rebind an invocation or its callbacks to a later scope', async () => {
   const { client, wrapper, fetch, started, release, switchAccount } =

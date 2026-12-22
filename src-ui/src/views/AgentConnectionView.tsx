@@ -85,6 +85,7 @@ import {
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
 import {
   accountSwitchWarning,
+  useEngineAccountRead,
   useEngineRecovery,
 } from '../hooks/useEngineRecovery';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
@@ -1322,9 +1323,10 @@ function AppHomeProfileField({
   // fetched regardless of the toggle so a profile left over from a prior
   // opt-in still shows its usage report and clear action after the toggle
   // is turned back off.
-  const { data: status } = useAppHomeProfileQuery(connectionId);
-  const importMutation = useImportAppHomeSnapshotMutation();
-  const clearMutation = useClearAppHomeProfileMutation();
+  const { scope: requestScope, config: accountRead } = useEngineAccountRead();
+  const { data: status } = useAppHomeProfileQuery(connectionId, accountRead);
+  const importMutation = useImportAppHomeSnapshotMutation({ requestScope });
+  const clearMutation = useClearAppHomeProfileMutation({ requestScope });
 
   return (
     <div className="editor-field">
@@ -1372,7 +1374,7 @@ function AppHomeProfileField({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={importMutation.isPending}
+                disabled={!requestScope || importMutation.isPending}
                 onClick={() =>
                   importMutation.mutate({
                     id: connectionId,
@@ -1425,7 +1427,9 @@ function AppHomeProfileField({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={useAppHome || clearMutation.isPending}
+                disabled={
+                  !requestScope || useAppHome || clearMutation.isPending
+                }
                 title={
                   useAppHome
                     ? 'Turn the app home off and save before clearing it.'

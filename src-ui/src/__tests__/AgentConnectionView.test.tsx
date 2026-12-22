@@ -41,6 +41,12 @@ import { hostActionCopy } from '../components/host-action/host-action-copy';
 
 const removeAcp = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn() }));
 
+const accountScoped = vi.hoisted(() => ({
+  appHome: vi.fn(),
+  importAppHome: vi.fn(),
+  clearAppHome: vi.fn(),
+}));
+
 const operatorScope = {
   apiBase: 'https://operator.example.test',
   authorityKey: 'view-operator',
@@ -506,7 +512,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
     isPending: false,
   }),
-  useAppHomeProfileQuery: () => ({ data: appHomeProfileQueryData }),
+  useAppHomeProfileQuery: (_id: string, config: unknown) => {
+    accountScoped.appHome(config);
+    return { data: appHomeProfileQueryData };
+  },
   useCredentialRecoveryQuery: () => ({
     data: credentialRecoveryQueryData,
     isLoading: false,
@@ -561,10 +570,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     error: applyMutationError,
     data: null,
   }),
-  useImportAppHomeSnapshotMutation: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
+  useImportAppHomeSnapshotMutation: (options: unknown) => {
+    accountScoped.importAppHome(options);
+    return { mutate: vi.fn(), isPending: false };
+  },
   useCreateSetupImportPreviewMutation: () => ({
     mutate: vi.fn(),
     isPending: false,
@@ -575,11 +584,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
     data: null,
   }),
-  useClearAppHomeProfileMutation: () => ({
-    mutate: clearMutate,
-    isPending: false,
-    error: null,
-  }),
+  useClearAppHomeProfileMutation: (options: unknown) => {
+    accountScoped.clearAppHome(options);
+    return { mutate: clearMutate, isPending: false, error: null };
+  },
 }));
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -4148,6 +4156,20 @@ describe('AgentConnectionView', () => {
     );
 
     await openAdvanced();
+    // The read and both writes belong to the account this page is open for.
+    expect(accountScoped.appHome).toHaveBeenLastCalledWith({
+      readTarget: {
+        targetApiBase: operatorScope.apiBase,
+        requestScope: operatorScope,
+      },
+      enabled: true,
+    });
+    for (const write of [
+      accountScoped.importAppHome,
+      accountScoped.clearAppHome,
+    ]) {
+      expect(write).toHaveBeenLastCalledWith({ requestScope: operatorScope });
+    }
     // Disabled while the toggle is on — must be turned off and saved first.
     const clearButton = screen.getByRole('button', {
       name: 'Clear this app home',

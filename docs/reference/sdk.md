@@ -2672,6 +2672,10 @@ separate the policy and profile list by Station and account. Pass the same
 `requestScope` to the profile, enrollment, import, application and automatic
 policy mutation hooks. Confirm before applying a profile. The verification
 turn may be billed. Read the active account again after success.
+`useAppHomeProfileQuery`, `useEnrolmentQuery` and `useCredentialUsageQuery`
+accept the same `readTarget`. `useImportAppHomeSnapshotMutation` and
+`useClearAppHomeProfileMutation` accept `requestScope`, so an import or
+clear cannot run under an account that signed in after it was requested.
 
 A queued write with a scope rejects with `StationRequestAuthorityError` if
 the Station or account changes before dispatch. Omitting the scope retains

@@ -23,6 +23,17 @@ export function connectionQueryKey(
     : [root, ...parameters];
 }
 
+/** Ends a key whose engine-wide prefix must keep matching for invalidation. */
+export function connectionReadTargetKey(target?: ConnectionReadTarget) {
+  return target
+    ? [
+        target.targetApiBase,
+        target.requestScope.authorityKey,
+        target.runtimeKey ?? null,
+      ]
+    : [];
+}
+
 export function captureConnectionReadTarget(
   target?: ConnectionReadTarget,
 ): ConnectionReadTarget | undefined {
