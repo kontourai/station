@@ -16,7 +16,10 @@ import {
   HEAVY_CHECK_HELD_ENV,
   resolveHeavyCheckSlotCount,
 } from '../lib/heavy-check-slots.mjs';
-import { slotPath } from '../lib/typecheck-host-slots.mjs';
+import {
+  acquireTypecheckSlot,
+  slotPath,
+} from '../lib/typecheck-host-slots.mjs';
 
 /**
  * Every admission case runs the real runner (`scripts/heavy-check-slot.mjs`)
@@ -673,5 +676,77 @@ describe('heavy checks that take their own slot (#5080)', () => {
       expect(result.status, result.stderr).toBe(2);
       expect(result.stderr).not.toContain('FAIL: waited');
     }
+  });
+
+  test('bounds deep-queue ticket reads and birth checks while preserving full queue count and dead-ticket reclaim', async () => {
+    const w = workspace();
+    const queueDir = join(w.slotDir, 'queue');
+    mkdirSync(queueDir, { recursive: true, mode: 0o700 });
+    const baseTime = 1_700_000_000_000;
+    for (let i = 0; i < 2; i += 1) {
+      writeFileSync(
+        slotPath(w.slotDir, i),
+        JSON.stringify({
+          pid: 1000 + i,
+          start: `birth-${1000 + i}`,
+          nonce: `slot-${i}`,
+          acquiredAt: baseTime,
+          label: 'holder',
+        }),
+      );
+    }
+    const alive = new Set<number>([1000, 1001]);
+    for (let i = 0; i < 20; i += 1) {
+      const pid = 2000 + i;
+      alive.add(pid);
+      const t = baseTime + i * 10;
+      writeFileSync(
+        join(queueDir, `${String(t).padStart(15, '0')}-waiter-${i}.json`),
+        JSON.stringify({
+          pid,
+          start: `birth-${pid}`,
+          nonce: `waiter-${i}`,
+          acquiredAt: t,
+          label: 'waiter',
+        }),
+      );
+    }
+    let fakeNow = baseTime + 5_000;
+    let birthLookups = 0;
+    const logs: string[] = [];
+    // Simulate a 45s wait (one initial full log at t=0, one 30s birth recheck
+    // at t=30s on a non-log tick, then timeout at t=45s) where the very first
+    // queued waiter dies before t=30s.
+    await expect(
+      acquireTypecheckSlot({
+        dir: w.slotDir,
+        slots: 2,
+        fifo: true,
+        waitMs: 45_000,
+        pollMs: 500,
+        pid: 9999,
+        start: 'birth-9999',
+        pidAlive: (pid) => alive.has(pid),
+        lookupBirth: (pid) => {
+          birthLookups += 1;
+          return `birth-${pid}`;
+        },
+        now: () => fakeNow,
+        sleep: async (ms) => {
+          fakeNow += Math.round(ms);
+          if (fakeNow >= baseTime + 20_000) alive.delete(2000);
+        },
+        log: (msg) => logs.push(msg),
+      }),
+    ).rejects.toThrow(/19 earlier waiter\(s\) queued/);
+
+    // Initial full status checked 20 tickets + 2 holders (22), the t=30s
+    // non-log tick only needed to verify `slots` (2) live tickets (plus 0 for
+    // dead pid 2000), and timeout verified the remaining 19 + 2 holders (21)
+    // -> far below the unbounded 22 + 21 + 21 = 64+ lookups.
+    expect(birthLookups).toBeLessThanOrEqual(48);
+    // Dead ticket 2000 was reclaimed from disk and evicted from the queue.
+    expect(readdirSync(queueDir)).toHaveLength(19);
+    expect(logs[0]).toContain('20 earlier waiter(s) queued');
   });
 });
