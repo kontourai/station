@@ -9,6 +9,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import axe from 'axe-core';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -245,7 +246,9 @@ describe('HeaderActions deferred dropdowns', () => {
       vi.doUnmock('../components/header/AccountIdentity');
       render(header());
       const loaded = await overflowButton('Account and settings AJ');
-      expect(loaded.contains(screen.getByText('AJ'))).toBe(true);
+      // The visible initials are an element of their own, apart from the
+      // hidden label.
+      expect(within(loaded).getByText('AJ').textContent).toBe('AJ');
     } finally {
       vi.doUnmock('../components/header/AccountIdentity');
       consoleError.mockRestore();

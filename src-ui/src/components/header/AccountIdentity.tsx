@@ -51,8 +51,9 @@ export function useAccountIdentity() {
 export default function AccountAvatar() {
   const { avatar } = useAccountIdentity();
   return (
-    <span className="app-toolbar__overflow-initials">
-      <span className="sr-only">Account and settings</span> {avatar}
-    </span>
+    <>
+      <span className="sr-only">Account and settings</span>{' '}
+      <span className="app-toolbar__overflow-initials">{avatar}</span>
+    </>
   );
 }
