@@ -249,9 +249,11 @@
  */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   :root {
-    /* One 44px tap target, its padding, and the rule above it. The mounted bar
-       publishes its own height over this when it wraps (DetailHeader.tsx). */
-    --detail-header-mobile-footer-height: calc(44px + var(--space-3) * 2 + 1px);
+    /* One 44px tap target, its padding, and the rule above it. */
+    --detail-footer-row-height: calc(44px + var(--space-3) * 2 + 1px);
+    /* The mounted bar publishes its own height over this when it wraps
+       (DetailHeader.tsx). */
+    --detail-header-mobile-footer-height: var(--detail-footer-row-height);
     --detail-body-bottom-clearance: calc(
       var(--detail-header-mobile-footer-height) +
       var(--dock-bottom-clearance) +
@@ -277,7 +279,7 @@
     z-index: var(--layer-floating-action);
     box-sizing: border-box;
     display: flex;
-    min-height: calc(44px + var(--space-3) * 2 + 1px);
+    min-height: var(--detail-footer-row-height);
     gap: var(--space-2);
     align-items: center;
     justify-content: flex-end;
