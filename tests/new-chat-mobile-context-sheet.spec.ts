@@ -175,12 +175,17 @@ async function seedUnavailableAgents(page: Page, count = 1) {
   );
 }
 
-async function openNewChat(page: Page) {
+async function openNewChat(page: Page, wide = false) {
   await page.goto('/?dock=open');
-  await page
-    .getByRole('region', { name: 'Chats', exact: true })
-    .getByRole('button', { name: 'New chat', exact: true })
-    .click();
+  const chats = page.getByRole('region', { name: 'Chats', exact: true });
+  if (wide) {
+    // A wide dock has no Chats screen to start from: use the shortcut.
+    await expect(
+      page.getByRole('button', { name: /^New chat/ }).first(),
+    ).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+t');
+  } else
+    await chats.getByRole('button', { name: 'New chat', exact: true }).click();
   const modal = page.getByRole('region', { name: 'New chat', exact: true });
   await expect(modal).toBeVisible();
   return modal;
@@ -264,7 +269,7 @@ test.describe('New Chat mobile project picker (390x844)', () => {
       page,
     }) => {
       await page.setViewportSize({ width, height });
-      const modal = await openNewChat(page);
+      const modal = await openNewChat(page, width > 1000);
       await projectChip(modal).click();
       const sheet = page.getByRole('dialog', { name: 'Choose project' });
       await expect(sheet).toBeVisible();

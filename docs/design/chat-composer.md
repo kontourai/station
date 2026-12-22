@@ -81,7 +81,8 @@ quiet loading stage: the Station mark and one status line naming the read in
 flight (**Opening conversation**, **Loading messages** or **Catching up**). A
 load that lands within a fraction of a second paints nothing. Past six seconds the stage adds
 **Taking longer than usual. Waiting on** the Station's name. A slow load offers
-no **Start new chat**. If the check fails, **Resync** checks the chat again.
+no **Start new chat**. If the check fails, **Resync** checks the chat again. Until a check succeeds, sending is
+paused and the empty transcript does not invite a message. Connecting a model stays available.
 The recovery notice offers **Retry** when Resync is unavailable. **Start new chat**
 carries the draft. A separate history failure has its own **Retry**. While the open read is pending, the composer
 stays editable for a draft but runs nothing: Send, Enter and slash commands
