@@ -779,6 +779,59 @@ test('a confirmed Stop settles only its scheduled turn without an engine abort',
   }
 });
 
+test('a turn whose ending could not be stored settles as unknown until a real terminal arrives', async () => {
+  const root = makeTempDir('scheduled-turn-lost-');
+  const store = new EventStore(join(root, 'events.sqlite'));
+  try {
+    const change = {
+      provider: 'codex',
+      threadId: 'review-chat',
+      sessionId: 'review-chat',
+      turnId: 'review-turn',
+      method: 'session.state-changed',
+      from: 'running',
+      to: 'review_pending',
+      createdAt: '2026-10-28T00:01:00.000Z',
+    } as const;
+    const terminal = () =>
+      readStoredScheduledTurnTerminal(store, 'review-chat', 'review-turn');
+    // Ordinary state changes fill the first page and decide nothing.
+    for (let i = 0; i < SCHEDULED_TURN_TERMINAL_READ_LIMIT; i++)
+      store.appendEvent({ ...change, eventId: `change-${i}` });
+    expect(terminal()).toBeUndefined();
+    store.appendEvent({
+      ...change,
+      eventId: 'turn-observation-lost:boundary',
+      turnObservationLost: {
+        boundaryId: 'boundary',
+        providerTurnId: 'review-turn',
+      },
+    });
+    // The receipt still counts when more state changes follow on a later page.
+    for (let i = 0; i < SCHEDULED_TURN_TERMINAL_READ_LIMIT; i++)
+      store.appendEvent({ ...change, eventId: `after-${i}` });
+    expect(terminal()).toEqual({ kind: 'unknown' });
+    await expect(runStoredTurn(store)).resolves.toEqual({
+      kind: 'indeterminate',
+      error:
+        'Station could not record how the run’s turn ended; open the conversation to check.',
+      conversationId: 'review-chat',
+    });
+    store.appendEvent({
+      eventId: 'completed-after-loss',
+      provider: 'codex',
+      threadId: 'review-chat',
+      turnId: 'review-turn',
+      method: 'turn.completed',
+      createdAt: '2026-10-28T00:02:00.000Z',
+      finishReason: 'stop',
+    } as never);
+    expect(terminal()).toEqual({ kind: 'completed' });
+  } finally {
+    store.close();
+  }
+});
+
 test('REVIEW: a completed turn after 50 deferred retry errors still settles', async () => {
   const root = makeTempDir('review-terminal-prefix-');
   const store = new EventStore(join(root, 'events.sqlite'));

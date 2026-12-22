@@ -315,8 +315,9 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   than **6 hours** late, that run is recorded as missed instead of running
   late.
 - Station never repeats a run that may already have reached the engine. If a
-  run's outcome is unknown (Station restarted, or the turn ran longer than
-  30 minutes), the run says so; open the chat to see what happened.
+  run's outcome is unknown (Station restarted, could not record how the turn
+  ended, or the turn ran longer than 30 minutes), the run says so; open the
+  chat to see what happened.
 
 ## Templates
 

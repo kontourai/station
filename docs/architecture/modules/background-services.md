@@ -498,7 +498,9 @@ turn under `scheduler:<runId>`, through the same hand-off check-backs use
 and settles from that turn's first completion, abort, settled Stop or
 non-retried `runtime.error` within a 30-minute deadline. Station's
 `session.stop-settled` closes the attempt as failed even when the engine
-acknowledges Stop without emitting a separate abort. It holds a permit
+acknowledges Stop without emitting a separate abort. When Station could not store
+the turn's ending (`turnObservationLost`) and no terminal follows it, the attempt
+settles `indeterminate` at once instead of waiting out the deadline. It holds a permit
 from its own pool (`maxConcurrentConversationHandoffs`) only until the turn is
 queued, never while it waits. A dedicated target's first run starts its
 conversation through the foreground execution seam; the ledger records the id
