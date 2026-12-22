@@ -19,6 +19,7 @@ const fixture = `
   import React, {useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {deviceSettingsStore} from './src-ui/src/lib/device-settings-store';
+  import {Dialog} from './src-ui/src/components/Dialog';
   import {ResponsiveDialogSurface} from './src-ui/src/components/ResponsiveDialogSurface';
 
   const css = document.createElement('style');
@@ -35,12 +36,22 @@ const fixture = `
     const [open, setOpen] = useState(true);
     const [closes, setCloses] = useState(0);
     const refuse = params.has('refuse');
+    if (params.has('details')) return open && (
+      <Dialog title="Source" historyMode="none" onClose={() => setOpen(false)}>
+        <details>
+          <summary>Provenance</summary>
+          <p>Record type</p>
+          <div style={{height: '100vh'}}>Source content</div>
+        </details>
+      </Dialog>
+    );
     return <>
       <output id="closes">{closes}</output>
       {open && <ResponsiveDialogSurface
         historyMode="none"
         layer="dialog"
         ariaLabel="Fixture sheet"
+        startFull={params.has('full')}
         role={params.has('alert') ? 'alertdialog' : 'dialog'}
         sheetGesture={params.has('optout') ? false : params.has('optin') ? true : undefined}
         onClose={() => { setCloses(n => n + 1); if (!refuse) setOpen(false); }}
@@ -85,7 +96,7 @@ async function mount(hash = '') {
   }, hash);
   await page.getByRole('dialog').or(page.getByRole('alertdialog')).waitFor();
   // Past the shared entrance animation, which translates the panel.
-  await page.locator('.fixture-panel').evaluate(async (panel) => {
+  await page.locator('.responsive-surface-panel').evaluate(async (panel) => {
     await Promise.all(
       panel.getAnimations().map((animation) => animation.finished),
     );
@@ -146,6 +157,58 @@ async function drag(deltaY: number) {
 }
 
 describe('sheet gesture preview', () => {
+  test.each([320, 390])(
+    'the grip follows the first frame of a keyboard resize at %ipx',
+    async (width) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => {
+        const root = document.documentElement;
+        root.dataset.density = 'compact';
+        root.style.setProperty('--st-font-scale', '1.25');
+      });
+      try {
+        await mount('details');
+        const summary = page.locator('summary');
+        const panel = page.getByRole('dialog');
+        await page.locator('[data-sheet-handle]').waitFor();
+        await summary.focus();
+        for (const key of ['Enter', 'Space']) {
+          // Sample once, after the surface's own resize observer and before
+          // paint. A later measurement would miss a grip across the body.
+          const sample = await panel.evaluateHandle((element) => ({
+            firstFrame: new Promise<number>((resolve) => {
+              const start = element.getBoundingClientRect().height;
+              const observer = new ResizeObserver(() => {
+                const rect = element.getBoundingClientRect();
+                if (rect.height === start) return;
+                observer.disconnect();
+                const handle = document.querySelector('[data-sheet-handle]')!;
+                const hit = handle.getBoundingClientRect();
+                resolve(Math.min(rect.top - hit.top, hit.bottom - rect.top));
+              });
+              observer.observe(element);
+            }),
+          }));
+          await page.keyboard.press(key);
+          const overlap = await sample.evaluate(({ firstFrame }) => firstFrame);
+          await sample.dispose();
+          expect(overlap).toBeGreaterThan(0);
+          expect(
+            await summary.evaluate((node) => document.activeElement === node),
+          ).toBe(true);
+        }
+        expect(errors).toEqual([]);
+      } finally {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.evaluate(() => {
+          const root = document.documentElement;
+          delete root.dataset.density;
+          root.style.removeProperty('--st-font-scale');
+        });
+      }
+    },
+  );
+
   test.each(['no-preference', 'reduce'] as const)(
     'the grip clears the first button label after entry (%s)',
     async (reducedMotion) => {
@@ -300,6 +363,15 @@ describe('sheet gesture preview', () => {
     const state = await geometry();
     expect(state.expanded).toBe(false);
     expect(state.panel?.height).toBeCloseTo(300, 0);
+  });
+
+  test('a sheet that opens full can still return to its default height', async () => {
+    await mount('full');
+    const state = await geometry();
+    expect(state.expanded).toBe(true);
+    expect(state.panel?.top).toBeCloseTo(16, 0);
+    await drag(0);
+    expect((await geometry()).panel?.height).toBeCloseTo(300, 0);
   });
 
   test('the handle works without the preview, defaults off for alerts and respects explicit choices', async () => {
