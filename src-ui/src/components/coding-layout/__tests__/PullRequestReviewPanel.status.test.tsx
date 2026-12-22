@@ -31,7 +31,6 @@ beforeAll(() => {
 const openExternalLink = vi.fn(async (_url: string) => {});
 const snapshot = vi.hoisted(() => ({
   current: undefined as unknown as PullRequestReviewSnapshot,
-  workspacePreview: false,
   canApprove: false,
   canComment: false,
   reads: [] as (string | undefined)[],
@@ -91,10 +90,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useDeleteDiffCommentMutation: () => ({ mutate: vi.fn(), isPending: false }),
   // Agent feedback's preview is off: its strip reads nothing.
   useFeaturePreviewsQuery: () => ({
-    data: [
-      { id: 'pull-request-workspace', enabled: snapshot.workspacePreview },
-      ...snapshot.previews.map((id) => ({ id, enabled: true })),
-    ],
+    data: [...snapshot.previews.map((id) => ({ id, enabled: true }))],
   }),
 }));
 // Only read once agent feedback's preview is on: the host serves it and no
@@ -200,7 +196,6 @@ function mount(onBack?: () => void) {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  snapshot.workspacePreview = false;
   snapshot.canApprove = false;
   snapshot.canComment = false;
   snapshot.reads.length = 0;
@@ -208,8 +203,7 @@ afterEach(() => {
 });
 
 describe('pull request status', () => {
-  test('turning the workspace preview off on Checks returns to the legacy review: a full read and no job logs', async () => {
-    snapshot.workspacePreview = true;
+  test('Checks reads the checks part and opens a job log', async () => {
     snapshot.current = base({
       checks: {
         state: 'available',
@@ -248,33 +242,10 @@ describe('pull request status', () => {
     await within(checks).findByText('Job log line');
     expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
     expect(snapshot.reads[0]).toBe('checks');
-
-    snapshot.workspacePreview = false;
-    rendered.rerender(tree());
-    // Off: the legacy tabs, with the removed Checks tab falling back to Review.
-    const review = await screen.findByRole('tabpanel', { name: 'Review' });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Review',
-      'Guide',
-    ]);
-    await waitFor(() => expect(snapshot.reads.at(-1)).toBeUndefined());
-    // The checks still read on the one page, with the forge excerpt only.
-    await within(review).findByText('station CI');
-    const details = within(review)
-      .getByText('Details')
-      .closest('details') as HTMLDetailsElement;
-    if (!details.open) fireEvent.click(within(review).getByText('Details'));
-    expect(details.open).toBe(true);
-    expect(within(details).getByText('Expected 1 to be 2')).toBeTruthy();
-    // Settle any read an open disclosure would start.
-    await act(async () => {});
-    expect(within(details).queryByText('Reading job…')).toBeNull();
-    expect(within(details).queryByText('Job log line')).toBeNull();
-    expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
+    rendered.unmount();
   });
 
-  test('the workspace preview gives forge checks and changed files their own tabs', async () => {
-    snapshot.workspacePreview = true;
+  test('forge checks and changed files their own tabs', async () => {
     snapshot.current = base({
       checks: {
         state: 'available',
@@ -304,7 +275,6 @@ describe('pull request status', () => {
   });
 
   test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
-    snapshot.workspacePreview = true;
     snapshot.canComment = true;
     snapshot.current = base({ part: 'checks' });
     vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
@@ -345,7 +315,6 @@ describe('pull request status', () => {
   });
 
   test('reports approval while the Checks tab is selected', async () => {
-    snapshot.workspacePreview = true;
     snapshot.canApprove = true;
     snapshot.current = base();
     vi.mocked(submitPullRequestReview).mockResolvedValue({
@@ -391,9 +360,8 @@ describe('pull request status', () => {
       true,
     ],
   ])(
-    'the workspace offers Head review only where it is offered: %s',
+    'Head review is a tab only where it is offered: %s',
     async (_label, previews, offered) => {
-      snapshot.workspacePreview = true;
       snapshot.previews = previews;
       snapshot.current = base();
       mount();

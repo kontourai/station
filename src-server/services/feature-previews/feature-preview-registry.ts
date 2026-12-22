@@ -110,7 +110,6 @@ export function featurePreviewStateStore(
  */
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
-  readonly pullRequestWorkspace: FeaturePreviewSelector;
   readonly taskInboxActions: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
@@ -229,12 +228,6 @@ export class FeaturePreviewRegistry {
       label: 'Chat workspace',
       description:
         'Use four-corner chat rows and customize Row details. In wide docks, open Chats beside the conversation. Inline Inbox approvals also work with this preview off.',
-    });
-    this.pullRequestWorkspace = this.bind({
-      id: 'pull-request-workspace',
-      label: 'Pull request workspace',
-      description:
-        'Review pull requests beside the list, inspect checks, and link pull requests opened from a chat.',
     });
     this.rememberConsumer({
       id: 'apps-library',

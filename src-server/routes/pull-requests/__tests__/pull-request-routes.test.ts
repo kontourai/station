@@ -80,7 +80,6 @@ function app(
 }
 test.each([
   'linked',
-  'disabled',
   'no thread',
   'revoked',
   'wrong repository',
@@ -94,7 +93,6 @@ test.each([
   const routes = createPullRequestRoutes(() => [provider], context, {
     operatorIdentityForRequest: () => 'operator',
     isRequestPrincipalCurrent: () => current,
-    workspaceEnabled: () => scenario !== 'disabled',
     linkOpened,
   });
   const identity = {
@@ -129,7 +127,7 @@ test.each([
   );
   const body = (await response.json()) as { data: { linkStatus?: string } };
   expect(body.data.linkStatus).toBe(
-    ['disabled', 'no thread'].includes(scenario)
+    scenario === 'no thread'
       ? undefined
       : scenario === 'linked'
         ? 'linked'
@@ -145,8 +143,8 @@ test.each([
   else expect(linkOpened).not.toHaveBeenCalled();
 });
 
-test.each(['operator', 'disabled', 'viewer', 'revoked', 'bad job'])(
-  'check details require the current operator and preview: %s',
+test.each(['operator', 'viewer', 'revoked', 'bad job'])(
+  'check details require the current operator: %s',
   async (scenario) => {
     const { provider } = app('operator');
     let current = true;
@@ -160,7 +158,6 @@ test.each(['operator', 'disabled', 'viewer', 'revoked', 'bad job'])(
     const routes = createPullRequestRoutes(() => [provider], context, {
       operatorIdentityForRequest: () =>
         scenario === 'viewer' ? undefined : 'operator',
-      workspaceEnabled: () => scenario !== 'disabled',
       isRequestPrincipalCurrent: () => current,
     });
     const response = await routes.request(

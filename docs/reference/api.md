@@ -2931,15 +2931,15 @@ names a run or arm that is not this Task's.
 `project` and optional `thread` and `workingDirectory` for checkout resolution.
 Choose `part=checks`, `part=conversation` or `part=files` for a section of
 the [review snapshot](contracts.md). Omit `part` for a full read. For a
-supported GitHub Actions job, the current operator with the workspace
-preview enabled can add `job`, `head` and a zero-based `page` to the checks
+supported GitHub Actions job, the current operator can add `job`, `head`
+and a zero-based `page` to the checks
 request for a log page counted from the end. The server verifies the job on
 the PR head. Responses are private and carry `no-store`. The provider keeps
 at most one completed redacted log in memory for up to a minute for paging.
 
 `POST /api/pull-requests/:provider/:host/:owner/:repo/open` requires the
-operator and a title, with optional body, base and head. When the preview
-is enabled and the request names a readable thread in the Project, Station
+operator and a title, with optional body, base and head. When the request
+names a readable thread in the Project, Station
 tries to link the returned PR to its conversation. Check `linkStatus`
 separately from creation. If the link failed, link the PR that was created.
 

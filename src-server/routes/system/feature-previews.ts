@@ -71,6 +71,24 @@ const TRANSITIONAL_PREVIEWS = [
   },
 ] as const;
 
+/**
+ * Previews that graduated on 2026-12-21 and that clients released since
+ * December 4 still read, so `transitional` would hide them. Each reads as on
+ * and `graduated`, which Settings leaves out of its switches. Previews whose
+ * routes some Stations do not serve register theirs with the registry's
+ * `keepGraduated` where they are served instead.
+ */
+const GRADUATED_PREVIEWS = [
+  {
+    id: 'pull-request-workspace',
+    label: 'Pull request workspace',
+    description:
+      'Now part of Station, so it stays on. Pull requests open beside their list. This switch can no longer be changed.',
+    enabled: true,
+    graduated: true,
+  },
+] as const;
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
@@ -142,6 +160,7 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...GRADUATED_PREVIEWS,
     ...(hostSettings
       ? [
           {

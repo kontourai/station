@@ -13,7 +13,6 @@ import { Input, Select } from '@kontourai/ui/react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { plural } from '../../utils/plural';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -127,13 +126,9 @@ function rowGroup(
   return 'Repository';
 }
 
-function ListSkeleton({ compact }: { compact: boolean }) {
+function ListSkeleton() {
   return (
-    <div
-      className={
-        compact ? 'pull-requests-panel pull-requests-panel--preview' : undefined
-      }
-    >
+    <div className="pull-requests-panel pull-requests-panel--preview">
       <SkeletonList count={3} label="Loading pull requests" />
     </div>
   );
@@ -205,7 +200,6 @@ export function PullRequestsPanel({
   initialSelected?: PullRequestLinkIdentity | null;
 }) {
   const activeChat = useNavigation((state) => state.activeChat);
-  const compact = useSurfaceVisibilityFlags().has('pull-request-workspace');
   const selectionGuard = useRef<((next: () => void) => void) | null>(null);
   const rail = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
@@ -333,7 +327,7 @@ export function PullRequestsPanel({
   const open = (link: PullRequestLinkIdentity) => {
     if (selected && linkKey(selected) === linkKey(link)) return;
     const select = () => {
-      setFocusReviewTitle(compact);
+      setFocusReviewTitle(true);
       setInCheckout(!!identity && sameRepository(link, identity));
       setSelected(link);
     };
@@ -351,12 +345,12 @@ export function PullRequestsPanel({
         )}
       </>
     ) : undefined;
-  const keepReview = compact && !!selected;
+  const keepReview = !!selected;
   if (
     !keepReview &&
     (context.isLoading || (context.isPending && !context.data))
   )
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton />;
   if (!keepReview && context.error && !context.data) {
     return (
       <Note
@@ -391,9 +385,7 @@ export function PullRequestsPanel({
         selectionGuard,
         stackContext,
         initialChecks:
-          compact &&
-          !!active?.snapshot?.checks &&
-          active.snapshot.checks !== 'passing',
+          !!active?.snapshot?.checks && active.snapshot.checks !== 'passing',
         target: {
           provider: selected.provider,
           host: selected.host,
@@ -428,9 +420,7 @@ export function PullRequestsPanel({
       pending={<SkeletonBlock label="Opening pull request review" />}
     />
   ) : null;
-  if (review && !compact) return review;
-  if (!review && pullRequests.isLoading)
-    return <ListSkeleton compact={compact} />;
+  if (!review && pullRequests.isLoading) return <ListSkeleton />;
   if (!review && pullRequests.error && !lastKnown) {
     return (
       <Note
@@ -450,7 +440,7 @@ export function PullRequestsPanel({
       />
     );
   }
-  const query = compact ? search.trim().toLowerCase() : '';
+  const query = search.trim().toLowerCase();
   const visible = listed.filter(
     (pullRequest) =>
       (filter === 'ALL' || normalizedState(pullRequest.state) === filter) &&
@@ -528,16 +518,12 @@ export function PullRequestsPanel({
             key={`${link.source}:${linkKey(link)}`}
             title={title}
             compactState={
-              compact && status.state === 'current'
-                ? status.pullRequestState
-                : undefined
+              status.state === 'current' ? status.pullRequestState : undefined
             }
             reference={reference}
             chips={
               status.state === 'current'
-                ? rowChips({ state: status.pullRequestState }).slice(
-                    compact ? 1 : 0,
-                  )
+                ? rowChips({ state: status.pullRequestState }).slice(1)
                 : []
             }
             meta={[
@@ -588,21 +574,14 @@ export function PullRequestsPanel({
           key={pullRequest.ref}
           title={pullRequest.title}
           reference={number}
-          compactState={compact ? displayedState(pullRequest) : undefined}
-          chips={rowChips(pullRequest, compact).slice(compact ? 1 : 0)}
-          meta={
-            compact
-              ? [
-                  pullRequest.author.login,
-                  `${pullRequest.sourceBranch} → ${pullRequest.targetBranch}`,
-                ].filter(Boolean)
-              : [pullRequest.author.login]
-          }
-          trailing={
-            compact && updatedAt && <RelativeTime iso={updatedAt} now={now} />
-          }
+          compactState={displayedState(pullRequest)}
+          chips={rowChips(pullRequest, true).slice(1)}
+          meta={[
+            pullRequest.author.login,
+            `${pullRequest.sourceBranch} → ${pullRequest.targetBranch}`,
+          ].filter(Boolean)}
+          trailing={updatedAt && <RelativeTime iso={updatedAt} now={now} />}
           stats={
-            compact &&
             stats && (
               <span className="pull-request-row__stats">
                 <span className="sr-only">
@@ -617,8 +596,7 @@ export function PullRequestsPanel({
               </span>
             )
           }
-          current={!compact && current}
-          selected={compact && !!selected && key === linkKey(selected)}
+          selected={!!selected && key === linkKey(selected)}
           openRef={rowRef(key)}
           onOpen={() => open(pullRequest)}
           overflow={[
@@ -636,52 +614,35 @@ export function PullRequestsPanel({
   });
   const list = (
     <section
-      className={`pull-requests-panel${compact ? ' pull-requests-panel--preview' : ''}`}
+      className="pull-requests-panel pull-requests-panel--preview"
       aria-label="Pull requests"
     >
       <div className="pull-requests-panel__bar">
-        {compact ? (
-          <div className="filter-toolbar pull-requests-panel__search">
-            <Input
-              type="search"
-              aria-label="Search loaded pull requests"
-              placeholder="Search pull requests"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <Select
-              aria-label="Pull request state"
-              value={filter}
-              onChange={(event) => {
-                const next = FILTERS.find(
-                  ({ value }) => value === event.target.value,
-                );
-                if (next) setFilter(next.value);
-              }}
-            >
-              {FILTERS.map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
-        ) : (
-          <fieldset className="pull-requests-panel__filter">
-            <legend className="sr-only">Pull request state</legend>
-            {FILTERS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                className="pull-requests-panel__filter-option"
-                aria-pressed={filter === option.value}
-                onClick={() => setFilter(option.value)}
-              >
-                {option.label}
-              </button>
+        <div className="filter-toolbar pull-requests-panel__search">
+          <Input
+            type="search"
+            aria-label="Search loaded pull requests"
+            placeholder="Search pull requests"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <Select
+            aria-label="Pull request state"
+            value={filter}
+            onChange={(event) => {
+              const next = FILTERS.find(
+                ({ value }) => value === event.target.value,
+              );
+              if (next) setFilter(next.value);
+            }}
+          >
+            {FILTERS.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
-          </fieldset>
-        )}
+          </Select>
+        </div>
         <div className="pull-requests-panel__tools">
           {activeChat && chatLinks.canWrite && (
             <IconButton
@@ -732,40 +693,12 @@ export function PullRequestsPanel({
           {chatLinks.mutationError}
         </p>
       )}
-      {compact ? (
-        <CompactList
-          rows={[...linkedRows, ...listedRows]}
-          search={search}
-          onClear={() => setSearch('')}
-        />
-      ) : (
-        <>
-          {linkedRows.length > 0 && (
-            <>
-              <h3 className="pull-requests-panel__label">
-                Linked to this chat
-              </h3>
-              <ul className="pull-requests-panel__list">
-                {linkedRows.map(({ row }) => row)}
-              </ul>
-            </>
-          )}
-          {listedRows.length === 0 ? (
-            <Note
-              text={
-                filter === 'ALL'
-                  ? 'No pull requests'
-                  : `No ${filter.toLowerCase()} pull requests`
-              }
-            />
-          ) : (
-            <ul className="pull-requests-panel__list">
-              {listedRows.map(({ row }) => row)}
-            </ul>
-          )}
-        </>
-      )}
-      {compact && !lastKnown && failedPage && (
+      <CompactList
+        rows={[...linkedRows, ...listedRows]}
+        search={search}
+        onClear={() => setSearch('')}
+      />
+      {!lastKnown && failedPage && (
         <Note
           tone="error"
           text={
@@ -774,27 +707,22 @@ export function PullRequestsPanel({
           onRetry={() => void lastPage.refetch()}
         />
       )}
-      {compact &&
-        !lastKnown &&
-        !failedPage &&
-        (nextCursor || lastPage?.isFetching) && (
-          <Button
-            disabled={
-              !nextCursor ||
-              cursors.includes(nextCursor) ||
-              lastPage?.isFetching
-            }
-            onClick={() => {
-              if (nextCursor)
-                setPagination({
-                  key: paginationKey,
-                  cursors: [...cursors, nextCursor],
-                });
-            }}
-          >
-            {lastPage?.isFetching ? 'Loading…' : 'Load more'}
-          </Button>
-        )}
+      {!lastKnown && !failedPage && (nextCursor || lastPage?.isFetching) && (
+        <Button
+          disabled={
+            !nextCursor || cursors.includes(nextCursor) || lastPage?.isFetching
+          }
+          onClick={() => {
+            if (nextCursor)
+              setPagination({
+                key: paginationKey,
+                cursors: [...cursors, nextCursor],
+              });
+          }}
+        >
+          {lastPage?.isFetching ? 'Loading…' : 'Load more'}
+        </Button>
+      )}
       {!lastKnown && (
         <PullRequestDependencyStacks
           pullRequests={listed}
@@ -805,7 +733,6 @@ export function PullRequestsPanel({
       )}
     </section>
   );
-  if (!compact) return list;
   return (
     <SplitPaneCompanion
       className="pull-requests-workspace"
@@ -849,7 +776,7 @@ export function PullRequestsPanel({
         }}
       >
         {context.isLoading || pullRequests.isLoading ? (
-          <ListSkeleton compact />
+          <ListSkeleton />
         ) : !identity ? (
           <Note
             tone="error"

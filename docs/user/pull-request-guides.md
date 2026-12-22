@@ -18,17 +18,15 @@ Use **Rewrite guide** to try again or incorporate a new revision or preference.
 Ordinary requests reuse a guide for the current head; Rewrite explicitly forces
 regeneration. A request for a newer head is refused while an older head is running.
 Code excerpts can receive keyboard focus; scroll horizontally to read long lines.
-Use **Review** to comment or approve. With the **Pull request workspace**
-preview enabled, use **Conversation** to comment. Open **Files** to load
-the diff for approval or merge. **Checks** has its own tab. **Head review**
-has one when Pull request agent feedback and Pull request head review are
-on. An older server may load all sections together.
+Use **Conversation** to comment. Open **Files** to load the diff for
+approval or merge. **Checks** has its own tab. **Head review** has one when
+Pull request agent feedback is on. An older server may load all sections
+together.
 
 In Coding, open **Diff → Pull requests**. On GitHub, Station can show the
 last Open list while it asks for a fresh one. The list names the repository and
-shows when the saved rows were read. With the **Pull request workspace**
-preview enabled, use **Load more** to read the next page. A background refresh
-keeps loaded pages for the same repository.
+shows when the saved rows were read. Use **Load more** to read the next page.
+A background refresh keeps loaded pages for the same repository.
 
 Wide panes keep the list beside the review. Use the arrow keys to move
 between rows and Enter to open one. Narrow panes show one view at a time.

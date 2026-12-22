@@ -14183,11 +14183,6 @@ export function configureRuntimeRoutes(
           ),
         }),
     );
-  const pullRequestWorkspaceEnabled = () =>
-    context.featurePreviews.pullRequestWorkspace.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
   context.app.route(
     '/api/pull-requests',
     createPullRequestRoutes(
@@ -14238,7 +14233,6 @@ export function configureRuntimeRoutes(
       },
       {
         guides: reviewGuides,
-        workspaceEnabled: pullRequestWorkspaceEnabled,
         references: {
           preview: context.featurePreviews.bind({
             id: 'pull-request-references',
@@ -14257,7 +14251,6 @@ export function configureRuntimeRoutes(
             () =>
               isRequestPrincipalCurrent(request) &&
               ownerIdentityForRequest(request) === actor &&
-              pullRequestWorkspaceEnabled() &&
               (conversationIdForResolution(thread) ?? thread) ===
                 conversationId &&
               canReadConversation(request, conversationId),
