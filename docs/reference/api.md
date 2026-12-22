@@ -8375,8 +8375,8 @@ The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The
 `GET /:id/channels` leaf lists eligible and retained Reach from channels.
 The operator binds or unbinds an exact `{kind, id}` on that leaf using
-`POST` or `DELETE`. These leaves require the Orbit preview and
-current access to the caller's own Orbit agent.
+`POST` or `DELETE`. These leaves require current access to the caller's own
+Orbit agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),

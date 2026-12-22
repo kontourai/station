@@ -2237,7 +2237,6 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     };
     const agents = new StandingAgentsService({
       homeDir: home,
-      enabled: () => true,
       peers: () => [],
       scheduler: () => undefined,
       homeProject: () => projectId,

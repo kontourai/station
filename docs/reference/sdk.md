@@ -83,16 +83,16 @@ ids, names, host references, and whether each home chat has started. The home
 chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
-its timestamp. A warm inventory stays visible during a refresh. The
-**Orbit** preview pauses the inventory while off and enables it
-when switched on. A server preview refusal or `unauthorized` also pauses
-inventory polling. For an explicit scoped read, use
+its timestamp. A warm inventory stays visible during a refresh. A Station
+whose catalog lists **Orbit** as off (an older one with its preview off)
+pauses the inventory, and so does a server preview refusal or
+`unauthorized`. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
 general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Orbit route uses its
-own **Orbit** preview and Station access checks.
+controls the reference pane's content. The Orbit route uses its own
+Station access checks.
 
 ## Terminal sessions
 

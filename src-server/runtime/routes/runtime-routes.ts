@@ -480,6 +480,7 @@ import {
   type StationGroupAssignment,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
+import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
 import { parseStationTaskBasisCollection } from '@kontourai/station-contracts/task-basis';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -8614,12 +8615,16 @@ export function configureRuntimeRoutes(
     }
   }
 
-  const standingAgentsPreview = context.featurePreviews.bind({
-    id: 'standing-agents',
-    label: 'Orbit',
-    description:
-      'Give an agent its own chat, notes and routines. Starting a chat or running a routine can use model credits.',
-  });
+  // Orbit graduated on 2026-12-21; new routines still start paused. Clients
+  // show Orbit only where this entry is listed, which is wherever the host
+  // serves it (not on hosted Stations).
+  if (!isHostedTenantExecutionRequired())
+    context.featurePreviews.keepGraduated({
+      id: STANDING_AGENT_PREVIEW,
+      label: 'Orbit',
+      description: 'Now part of Station. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   const inboundWebhooks = new InboundWebhookAuthorizationService(
     context.configLoader.getProjectHomeDir(),
     undefined,
@@ -8642,11 +8647,6 @@ export function configureRuntimeRoutes(
           conversationId,
         ),
       ),
-    enabled: () =>
-      standingAgentsPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      }),
     peers: () =>
       peerCredentialStore.list().map((peer) => ({
         id: peer.environmentId,
@@ -17215,7 +17215,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/orchestration/standing-agents',
     createStandingAgentRoutes({
-      preview: standingAgentsPreview,
       service: isHostedTenantExecutionRequired() ? undefined : standingAgents,
       person: (c) =>
         isCurrentConversationPerson(c) ? agentSchedule.person(c) : undefined,

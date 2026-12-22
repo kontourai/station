@@ -82,8 +82,8 @@ user-facing **Device** noun.
 An **Agent** is a reusable configuration for chats, including the engine,
 tools and instructions. **Orbit** gives a recurring responsibility a name,
 a dedicated chat, notes and routines. Several **Orbit agents** can use the
-same **Agent template**. The preview ID, route and API retain
-`standing-agents`. See [Orbit setup](user/settings.md#feature-previews).
+same **Agent template**. The graduated catalog entry, route and API retain
+`standing-agents`. See [Orbit setup](user/settings.md#orbit).
 
 An **engine** executes an Agent. Its binding is a property of the Agent, not a
 permanent category:
