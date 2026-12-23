@@ -68,7 +68,7 @@
 
 /* It grows from a readable width, and only below that does the rest wrap. */
 .commit-chooser__path {
-  flex: 1 1 8rem;
+  flex: 1 1 6rem;
   overflow: hidden;
   min-width: 0;
   direction: rtl;
