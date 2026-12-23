@@ -246,9 +246,27 @@ test('heartbeats a joined viewer beyond the production live TTL', async () => {
       ([command]) => command.command === 'heartbeat',
     ),
   ).toEqual([
-    [{ command: 'heartbeat', requestScope: mocks.scope }],
-    [{ command: 'heartbeat', requestScope: mocks.scope }],
-    [{ command: 'heartbeat', requestScope: mocks.scope }],
+    [
+      {
+        command: 'heartbeat',
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: mocks.scope,
+      },
+    ],
+    [
+      {
+        command: 'heartbeat',
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: mocks.scope,
+      },
+    ],
+    [
+      {
+        command: 'heartbeat',
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: mocks.scope,
+      },
+    ],
   ]);
   // Heartbeats renew the server-side participant TTL; they do not recreate an
   // otherwise healthy SSE stream. Explicit reconnect diagnostics use restart.
@@ -412,6 +430,7 @@ test('opening the Task joins and publishes presence; pagehide and unmount depart
   await act(async () => {});
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'depart',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
   mocks.command.mockClear();
@@ -420,6 +439,7 @@ test('opening the Task joins and publishes presence; pagehide and unmount depart
   expect(mocks.command).toHaveBeenCalledTimes(1);
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'depart',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
 });
@@ -452,6 +472,7 @@ test('a queued departure cannot remove the replacement viewer after a session ch
   await act(async () => {});
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'announce',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
   mocks.command.mockClear();
@@ -671,6 +692,7 @@ test('StrictMode teardown cannot depart a replacement viewer before its announce
   await act(async () => {});
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'announce',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
   expect(joined).toBe(true);
