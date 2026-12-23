@@ -1,0 +1,49 @@
+{
+  "revision": "69e81db020183824645d33e6b04ce2414c24c0ab",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Agent configuration write path and registry read boundary. The locked merge now removes explicitly cleared overrides. No change to module ownership or orchestration.","inputs":["docs/architecture/module-map.md","src-server/domain/config-loader-agents.ts","src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/design/entity-hierarchy.md","note":"Reviewed the current Agent engine tab and its form tests. Discard derives controls from the restored binding, with the same Agent identity and Project scope as before.","inputs":["docs/design/entity-hierarchy.md","src-ui/src/__tests__/AgentEditorForm.test.tsx","src-ui/src/views/AgentEditorForm.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the Agent definition and contribution rows. Removing a personal run override changes neither manifest installation nor plugin or SDK extension support.","inputs":["docs/design/extensibility-audit.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Enter and Create from NewAgentDialog through useAgentsViewModel and the shared binding resolver. Checked instruction drafting, Discard and Advanced overrides against mounted editor tests and the locked ConfigLoader write followed by a fresh AgentService read. Provider accounts and native shells remain outside this evidence.","inputs":["docs/guides/agent-configuration.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/agent-editor/AgentEditorEngineSelection.tsx","src-ui/src/views/agent-editor/AgentEditorModelSection.tsx","src-ui/src/views/agent-editor/AgentEditorPromptTab.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked the authored commands and engine support sections. Clearing run limits leaves commands intact and the form still reads command delivery from the capability matrix.","inputs":["docs/guides/commands.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/AgentEditorForm.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed provider eligibility and the VoltAgent step limit. The editor checks the chosen connection before creating an Agent and an unset cap uses the runtime fallback. No discovery or sign-in behavior changed.","inputs":["docs/guides/connections.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Agents row with the smoke-live manifest and agents-new-model-turn assertions for keyboard refusal, absent Agent, same draft retry, desktop and phone dispatch. The model endpoint is a local fixture. The matrix describes coverage, not a passing run.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-new-model-turn.spec.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the saved Agent example, offered tools and Station instructions. The merge still preserves authored tools and the instruction switch. Removing an inference override changes no grants.","inputs":["docs/guides/self-configuring-agent.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the inventory against the Agent configuration guide. Editing a draft or clearing a run override introduces no identity, materialization or registry-default changes.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The manifest change only updates the personal Agent model-turn rationale. Shared Task and multi-user test selection, role boundaries and evidence requirements stay unchanged.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reconciled UX-03 and INT-01 routing against the Agent test and coverage matrix. Provider repair and retry in a prepared home do not qualify fresh setup, history or an external account.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the explicit Agent and connection requirements for smoke runs. The clear filter changes Advanced settings only. Engine binding and qualification prerequisites are unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Agent PUT partial update against route validation, service filtering and the locked merge. Omission retains saved overrides. Explicit clears remove the saved step limit, guardrails or region without changing editor tool consent or shared models.","inputs":["docs/reference/api.md","src-server/domain/config-loader-agents.ts","src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the Agent region, guardrails and maxSteps rows with the stored schema, locked merge and VoltAgent fallback resolver. Clearing removes the key, which is already covered by the documented optional fields.","inputs":["docs/reference/config.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed PR_BROWSER_SMOKE_CONTRACT and smoke-live selection. The model-turn rationale does not change the PR smoke selection or its separate local chat-send test.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the example Agent file and installation path. Personal override clearing on update does not alter creation, authored prompts or tool configuration.","inputs":["examples/self-configuring-agent/README.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the persistence change against the evidence and Flow boundaries. Removing a saved inference override does not attach a Flow, grant tools or create a review receipt.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked scheduled Agent and knowledge consumers. Clearing an inference override changes no schedule, workspace, knowledge namespace or job identity.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/domain/config-loader-agents.ts"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked the layout parity fixture and its manifest placement. The Agent smoke-live rationale leaves layout installation, drill-ins and parity coverage unchanged.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the shared Task proposal against the updated Agent API section. Clearing personal inference settings does not change shared Task channels, request admission or model policy edits.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the same-origin terminal API references. The API delta only describes the Agent update body. Terminal tickets, socket transport and ownership are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked Agent API usage and connection guidance. PUT continues to preserve omitted fields. Explicit clears change no authentication or conversation transport requirements.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

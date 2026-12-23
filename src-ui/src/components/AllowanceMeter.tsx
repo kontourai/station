@@ -1,3 +1,4 @@
+import { allowancePercent } from '../lib/accountAllowance';
 import './AllowanceMeter.css';
 
 /**
@@ -22,7 +23,7 @@ export function AllowanceMeter({
       min={0}
       max={100}
       value={left}
-      aria-label={`${label}: ${leftText ?? `${left}% left`}`}
+      aria-label={`${label}: ${leftText ?? `${allowancePercent(left)} left`}`}
     />
   );
 }

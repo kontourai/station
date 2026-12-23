@@ -211,6 +211,48 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
     },
   );
 
+  // Agent writes moved from AgentsContext to the editor, out of the startup
+  // bundle. The import stays in each case, so only the call decides.
+  test.each([
+    ...[
+      'useCreateAgentDetailedMutation',
+      'useUpdateAgentMutation',
+      'useDeleteAgentMutation',
+    ].map((hook) => [
+      'src-ui/src/views/agent-editor/useAgentsViewModel.ts',
+      `= ${hook}({`,
+      '= useLocalAgentWrite({',
+      `Agent editor must call ${hook} from @kontourai/station-sdk.`,
+    ]),
+    [
+      'src-ui/src/views/agent-editor/useAgentsViewModel.ts',
+      '  const catalog = useAgentsQuery();',
+      "  const catalog = useAgentsQuery();\n  void fetch('/api/agents');",
+      'Agent editor must not issue raw fetch() calls.',
+    ],
+    [
+      'src-ui/src/contexts/AgentsContext.tsx',
+      'export function useAgents(): AgentData[] {',
+      "export function useAgents(): AgentData[] {\n  void fetch('/api/agents');",
+      'AgentsContext must not issue raw fetch() calls.',
+    ],
+  ])(
+    'Agent reads and writes reject a bypass of the SDK: %s / %s',
+    (path, before, after, finding) => {
+      const { status, output } = runProofCopy(undefined, {
+        path,
+        mutate: (source) => {
+          expect(source.split(before)).toHaveLength(2);
+          return source.replace(before, after);
+        },
+      });
+      expect(output).toContain(finding);
+      expect(output.match(/^- /gm)).toHaveLength(1);
+      expect(output).not.toContain('Missing required guardrail source');
+      expect(status).toBe(1);
+    },
+  );
+
   test('the scheduler dialog DTO owner must retain its contract import', () => {
     const { status, output } = runProofCopy(undefined, undefined, (source) => {
       const requiredImport =

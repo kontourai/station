@@ -1028,6 +1028,11 @@ labels, including a recorded agent starter's name. They are presentation facts,
 not authority. Unavailable summaries may carry a separately validated `artifact`
 reference so consumers can place the refusal on the right item.
 
+`TaskReviewView.lead` (`TaskReviewLead`) and a Sent thread's `leadTurn`
+(`TaskReviewLeadTurn`) are optional facts about the lead Agent. An older Station
+omits them, as does a Task with no live lead or a reader who may not open the
+lead's chat. A consumer must not read their absence as "can't reply".
+
 The review list's `TaskReviewView.threads` now contains
 `TaskReviewThreadSummary`: available entries omit `events` and include
 `eventCount`, `openingEvent`, optional `lastDeliveryEvent` and `lastEvent`.
@@ -2962,6 +2967,15 @@ adds it optionally; its observation timestamp is independent of the cached CPU
 sample. The optional `storage` field reports total and available bytes on
 the Station home volume for the personal operator in Station Fleet. Absence
 means unknown. These readings are display-only and carry no execution authority.
+
+`HostResourceSnapshot.load` is a `MachineLoad`: a `fine`, `elevated` or
+`severe` level with the numbers behind it for `cpu`, `memory` and `storage`.
+Any resource can be absent. `worstMachineLoadLevel` gives the overall level.
+Use `parseMachineLoad` on a reading from another Station. It drops a resource
+it cannot read. `PeerMachineLoad` is the sending Station's answer about a
+paired one: `shared`, `not-shared`, `unsupported` or `unavailable`. Judge
+freshness by when you received a reading, because `sampledAt` is the other
+machine's clock.
 
 `StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
 answer: platform, architecture, total memory and logical CPU count. Read another

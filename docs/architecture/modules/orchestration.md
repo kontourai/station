@@ -1053,7 +1053,9 @@ refuses ordinary reuse. A handoff (not a native return) or a plain continuation
 was stopped does not strand the conversation: the next ordinary turn starts a
 successor Session with a freshly pinned transcript seed of the whole
 conversation, never the failed Session's native cursor, and a stopped
-redelivery is redelivered the same way. An open or uncertain seed turn, a
+redelivery is redelivered the same way. So is either one whose start the
+engine refused (`session.exited` with `start-refused`, not started since, and no
+turn): nothing carried its seed. An open or uncertain seed turn, a
 failed boundary seed and a failed fork seed stay refused. These refusals carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the
 framework's native memory companion retain their separate contracts.

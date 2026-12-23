@@ -1,0 +1,15 @@
+{
+  "revision": "1f1de5ca6666b9c391c40b51a93f794fe9c5530a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the product classification against the coverage matrix, browser smoke, multiplayer validation, UX campaign and layout parity fixture. The three geometry checks still target the shared components in Chromium. The rationale now distinguishes an isolated header from AgentPage and identifies its separate phone coverage. No suite selection, fixture authority, preview or release criteria changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Reviewed the product classification against the coverage matrix, browser smoke, multiplayer validation, UX campaign and layout parity fixture. The three geometry checks still target the shared components in Chromium. The rationale now distinguishes an isolated header from AgentPage and identifies its separate phone coverage. No suite selection, fixture authority, preview or release criteria changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the product classification against the coverage matrix, browser smoke, multiplayer validation, UX campaign and layout parity fixture. The three geometry checks still target the shared components in Chromium. The rationale now distinguishes an isolated header from AgentPage and identifies its separate phone coverage. No suite selection, fixture authority, preview or release criteria changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the product classification against the coverage matrix, browser smoke, multiplayer validation, UX campaign and layout parity fixture. The three geometry checks still target the shared components in Chromium. The rationale now distinguishes an isolated header from AgentPage and identifies its separate phone coverage. No suite selection, fixture authority, preview or release criteria changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Reviewed the product classification against the coverage matrix, browser smoke, multiplayer validation, UX campaign and layout parity fixture. The three geometry checks still target the shared components in Chromium. The rationale now distinguishes an isolated header from AgentPage and identifies its separate phone coverage. No suite selection, fixture authority, preview or release criteria changed.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

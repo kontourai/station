@@ -384,6 +384,8 @@ html:root {
 /* In high contrast modes decorative artwork yields to opaque surfaces. */
 @media (forced-colors: active), (prefers-contrast: more) {
   :root {
+    /* Keep native slider and meter affordances when decorative tracks disappear. */
+    --st-drawn-control: auto;
     --st-decoration-display: none;
     --st-decoration-image: none;
     --st-decoration-surface: var(--k-bg);
