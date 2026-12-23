@@ -52,6 +52,8 @@ export function isUnreadUpdate(
   notification: Notification,
   unreadChats?: ReadonlyMap<string, boolean>,
 ): boolean {
+  // A person stopped it, or saw it stop: there is no result to look at.
+  if (notification.category === 'turn-stopped') return false;
   const thread = finishedThread(notification);
   const chat = thread === undefined ? undefined : unreadChats?.get(thread);
   if (chat !== undefined) return chat;

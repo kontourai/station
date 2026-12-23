@@ -189,14 +189,6 @@
   border-radius: 0;
 }
 
-.inbox-page__trouble,
-.inbox-page__trouble ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.inbox-page__trouble > li + li,
 :is(.inbox-page__card--needs, .inbox-page__card--updates) > * + * {
   border-top: 1px solid var(--k-line);
 }

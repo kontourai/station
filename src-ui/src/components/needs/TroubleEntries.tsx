@@ -1,26 +1,19 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useState } from 'react';
-import { NeedRow } from '../../components/needs/NeedRow';
-import {
-  attentionNeeds,
-  automationNeeds,
-  type Need,
-} from '../../components/needs/needs-model';
-import { groupTrouble } from '../../components/needs/trouble-groups';
-import { useOpenNeed } from '../../components/needs/useOpenNeed';
-import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
+import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import { explainSessionFailure } from '../../utils/attention';
+import { InboxUpdateRows } from '../notifications/InboxUpdateRows';
 import type {
   InboxUpdate,
   useInboxUpdateCompletion,
-} from '../../components/notifications/inbox-updates';
-import type { RowMenuItem } from '../../components/notifications/RowMenu';
-import {
-  snoozeMenuItems,
-  type useInboxSnooze,
-} from '../../components/notifications/snooze';
-import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
-import { explainSessionFailure } from '../../utils/attention';
+} from '../notifications/inbox-updates';
+import type { RowMenuItem } from '../notifications/RowMenu';
+import { snoozeMenuItems, type useInboxSnooze } from '../notifications/snooze';
+import { NeedRow } from './NeedRow';
+import { attentionNeeds, automationNeeds, type Need } from './needs-model';
+import { groupTrouble } from './trouble-groups';
+import { useOpenNeed } from './useOpenNeed';
 
 const NOBODY = new Set<string>();
 
@@ -55,6 +48,7 @@ export function TroubleEntries({
   projectNames,
   selected,
   onSelect,
+  onOpen,
 }: {
   rows: readonly InboxUpdate[];
   jobs: readonly SchedulerJob[];
@@ -67,8 +61,14 @@ export function TroubleEntries({
   selected?: string;
   /** Absent where the page has no room beside the list. */
   onSelect?: (key: string) => void;
+  /** Told when a row leads away, so a panel can close behind it. */
+  onOpen?: () => void;
 }) {
-  const openNeed = useOpenNeed(() => {});
+  const leaveTo = useOpenNeed(() => {});
+  const openNeed = (need: Need) => {
+    leaveTo(need);
+    onOpen?.();
+  };
   const [open, setOpen] = useState<string>();
   const menuFor = (row: InboxUpdate): RowMenuItem[] => [
     ...(completion.eligible(row)
@@ -105,13 +105,18 @@ export function TroubleEntries({
         onSelect={onSelect && (() => onSelect(`${row.kind}:${row.id}`))}
       />
     ) : (
-      <li key={`${row.kind}:${row.id}`} className="inbox-page__own-step">
-        <InboxUpdateRows rows={[row]} inbox={inbox} completion={completion} />
+      <li key={`${row.kind}:${row.id}`} className="needs-list__own-step">
+        <InboxUpdateRows
+          rows={[row]}
+          inbox={inbox}
+          completion={completion}
+          onOpen={onOpen}
+        />
       </li>
     );
   };
   return (
-    <ul className="inbox-page__trouble">
+    <ul className="needs-list">
       {automationNeeds(jobs, now).map((need) => (
         <NeedRow
           key={need.key}

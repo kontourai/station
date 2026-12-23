@@ -11,6 +11,7 @@ import {
   finishedResult,
   finishedThread,
 } from '../../components/needs/finished-result';
+import type { NeedsYouEntry } from '../../components/notifications/inbox-lists';
 import type { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import type { InboxContextPart } from '../../components/notifications/inboxContext';
 import { InboxContextLine } from '../../components/notifications/inboxContext';
@@ -26,7 +27,6 @@ import {
 } from '../../utils/notifications';
 import { absoluteTime } from '../../utils/relativeTime';
 import { OutcomeCells } from '../../views/schedule/OutcomeStrip';
-import type { NeedsYouEntry } from './inbox-page-model';
 
 type Authority = NonNullable<AttentionInboxController['authority']>;
 
@@ -136,7 +136,7 @@ export function InboxDetail({
       ) : entry.kind === 'unsent' ? (
         <Frame title="This message was not sent">
           <p className="inbox-detail__text">{entry.message.text}</p>
-          <ul className="inbox-page__trouble">{unsentRow}</ul>
+          <ul className="needs-list">{unsentRow}</ul>
         </Frame>
       ) : entry.update.kind === 'attention' &&
         (entry.update.item.kind === 'session-failed' ||

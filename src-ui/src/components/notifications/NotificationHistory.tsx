@@ -1,15 +1,24 @@
 import {
   type AttentionItem,
-  isNeedsYouAttentionItem,
+  isAttentionRequest,
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
+import { useSchedulerJobs } from '@kontourai/station-sdk';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { createPortal } from 'react-dom';
+import { useProjects } from '../../contexts/ProjectsContext';
 import {
   type AttentionInboxController,
   useAttentionInbox,
 } from '../../hooks/useAttentionInbox';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { isPendingPairingRequest } from '../../utils/attention';
@@ -17,7 +26,9 @@ import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
-
+import { FinishedEntry, finishedUpdate } from '../needs/FinishedEntry';
+import { isUnreadUpdate } from '../needs/finished-result';
+import { TroubleEntries } from '../needs/TroubleEntries';
 import {
   ResponsiveDialogCloseButton,
   ResponsiveDialogSurface,
@@ -29,23 +40,20 @@ import {
   readFailureRetryable,
   SkeletonList,
 } from '../state';
-import { failedTurnPairs } from './failed-turn-pairs';
-import { InboxUpdateRows } from './InboxUpdateRows';
+import { inboxLists } from './inbox-lists';
 import {
   INBOX_EMPTY_DESCRIPTION,
-  inboxUpdates,
   useInboxUpdateCompletion,
 } from './inbox-updates';
 import { useInboxContext } from './inboxContext';
-import {
-  isDeferredNotification,
-  snoozeMenuItems,
-  useInboxSnooze,
-} from './snooze';
+import { snoozeMenuItems, useInboxSnooze } from './snooze';
+import { unsentCount } from './unsent-count';
+import { useUnreadChats } from './useUnreadChats';
 import './NotificationHistory.css';
 
 const NEEDS_YOU_LIMIT = 3;
-const UPDATES_LIMIT = 5;
+const TROUBLE_LIMIT = 3;
+const FINISHED_LIMIT = 5;
 
 interface NotificationHistoryProps {
   isOpen: boolean;
@@ -88,16 +96,49 @@ function NotificationHistoryPanel({
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const sheet = useIsMobile();
+  const jobs = useSchedulerJobs();
+  const now = useCoarseNow();
+  const unreadChats = useUnreadChats();
+  const { projects } = useProjects();
+  const projectNames = new Map(
+    projects.map(({ slug, name }) => [slug, name || slug]),
+  );
+  const unsentHere = useSyncExternalStore(
+    unsentCount.subscribe,
+    unsentCount.get,
+    unsentCount.get,
+  );
 
   useClickOutside(!sheet, dropdownRef, onClose);
   useMenuFocus(!sheet, onClose, dropdownRef, { retainFocus: isDialogTarget });
 
   const holdFocus = () => dropdownRef.current?.focus({ preventScroll: true });
-  const needsYou = inbox.items.filter(isNeedsYouAttentionItem);
+  const lists = inboxLists(
+    inbox.items,
+    inbox.notifications,
+    snooze.enabled,
+    jobs.data,
+  );
+  // Requests first, each with its own controls; then what failed or stopped.
+  const requests = lists.needsYou.flatMap(({ item }) =>
+    item.kind === 'request' ? [item.item] : [],
+  );
+  const rest = lists.needsYou.filter(({ item }) => item.kind !== 'request');
+  const shownRest = rest.slice(0, TROUBLE_LIMIT);
+  const trouble = shownRest.flatMap(({ item }) =>
+    item.kind === 'update' && !completion.phase(item.update)
+      ? [item.update]
+      : [],
+  );
+  const failingJobs = shownRest.flatMap(({ item }) =>
+    item.kind === 'automation' ? [item.job] : [],
+  );
+  const total = inbox.needsYouCount + unsentHere;
   const pendingPairingCount = inbox.items.filter(
     isPendingPairingRequest,
   ).length;
-  const selected = needsYou.slice(0, NEEDS_YOU_LIMIT);
+  const selected = requests.slice(0, NEEDS_YOU_LIMIT);
+  const shown = selected.length + shownRest.length;
   const current = inbox.authority?.isCurrent();
   const projected = new Map(
     inbox.items.map((item) => [requestInstanceKey(item), item]),
@@ -105,7 +146,7 @@ function NotificationHistoryPanel({
   const reserved = current
     ? [...slots.current].flatMap(([key, previous], index) => {
         const item = projected.get(key);
-        if (item && !isNeedsYouAttentionItem(item)) return [];
+        if (item && !isAttentionRequest(item)) return [];
         const receipt =
           inbox.receiptFor(item ?? previous.item) ??
           (!item ? previous.receipt : undefined);
@@ -127,16 +168,10 @@ function NotificationHistoryPanel({
       requestRows.map(({ key, item, receipt }) => [key, { item, receipt }]),
     );
   });
-  const paired = new Set(
-    [...failedTurnPairs(inbox.items, inbox.notifications).values()].flat(),
-  );
-  const notifications = inbox.notifications.filter(
-    (item) => !snooze.enabled || !isDeferredNotification(item),
-  );
-  const updates = inboxUpdates(inbox.items, notifications, paired).slice(
-    0,
-    UPDATES_LIMIT,
-  );
+  const finished = lists.finished
+    .slice(0, FINISHED_LIMIT)
+    .map(({ item }) => item);
+  const completable = finished.map(finishedUpdate).filter(completion.eligible);
   const openLink = (
     <a
       href={INBOX_PATH}
@@ -151,10 +186,8 @@ function NotificationHistoryPanel({
       Open inbox
     </a>
   );
-  const { error, loading } = inbox;
-  const title = inbox.needsYouCount
-    ? `Needs you · ${inbox.needsYouCount}`
-    : 'Inbox';
+  const { error, loading, authority } = inbox;
+  const title = total ? `Needs you · ${total}` : 'Inbox';
   const content = (
     <>
       <header className="notification-history__header">
@@ -222,9 +255,21 @@ function NotificationHistoryPanel({
                 }
               />
             ))}
-            {inbox.needsYouCount > selected.length && (
+            {trouble.length + failingJobs.length > 0 && (
+              <TroubleEntries
+                rows={trouble}
+                jobs={failingJobs}
+                now={now}
+                inbox={inbox}
+                completion={completion}
+                snooze={snooze}
+                projectNames={projectNames}
+                onOpen={onClose}
+              />
+            )}
+            {total > shown && (
               <p className="notification-history__more">
-                Showing {selected.length} of {inbox.needsYouCount} · {openLink}
+                Showing {shown} of {total} · {openLink}
               </p>
             )}
             {inbox.notificationsLoading && (
@@ -235,31 +280,38 @@ function NotificationHistoryPanel({
                 />
               </div>
             )}
-            {updates.length > 0 && (
+            {authority && finished.length > 0 && (
               <>
                 <div className="notification-history__updates-heading">
-                  <h3>Updates</h3>
-                  {updates.some(completion.eligible) && (
+                  <h3>Finished</h3>
+                  {completable.length > 0 && (
                     <button
                       className="exact-request__link"
                       type="button"
                       onClick={() => {
                         holdFocus();
-                        completion.offer(updates, true);
+                        completion.offer(completable, true);
                       }}
                     >
-                      Mark updates done
+                      Mark these done
                     </button>
                   )}
                 </div>
-                <InboxUpdateRows
-                  rows={updates}
-                  inbox={inbox}
-                  completion={completion}
-                  inlineUndo
-                  onOpen={onClose}
-                  onManagementStart={holdFocus}
-                />
+                <ul className="needs-list">
+                  {finished.map((item) => (
+                    <FinishedEntry
+                      key={item.id}
+                      notification={item}
+                      authority={authority}
+                      completion={completion}
+                      snooze={snooze}
+                      context={contextFor.forNotification(item)}
+                      unread={isUnreadUpdate(item, unreadChats)}
+                      onOpen={onClose}
+                      inlineUndo
+                    />
+                  ))}
+                </ul>
               </>
             )}
             {current &&
@@ -268,7 +320,8 @@ function NotificationHistoryPanel({
               !error &&
               !inbox.unavailableSources.length &&
               !requestRows.length &&
-              !updates.length && (
+              !rest.length &&
+              !finished.length && (
                 <div className="notification-history__content--state">
                   <Empty
                     variant="compact"

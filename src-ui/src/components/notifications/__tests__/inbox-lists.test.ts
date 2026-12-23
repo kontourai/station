@@ -1,8 +1,8 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { expect, test } from 'vitest';
-import { inboxLists, linkedRequest } from '../inbox-page-model';
-import { inboxColumns } from '../useInboxColumns';
+import { inboxColumns } from '../../../pages/inbox/useInboxColumns';
+import { inboxLists, linkedRequest } from '../inbox-lists';
 
 const at = (minute: number) =>
   `2026-12-23T10:${String(minute).padStart(2, '0')}:00.000Z`;

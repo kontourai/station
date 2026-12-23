@@ -82,7 +82,10 @@
   gap: var(--k-space-1);
 }
 
+/* Rows fold by the panel's own width, as they do on the page. */
 .notification-history__content {
+  container-type: inline-size;
+  font-size: var(--k-text-md);
   flex: 1;
   min-height: 0;
   overflow-y: auto;

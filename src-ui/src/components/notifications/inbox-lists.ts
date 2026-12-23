@@ -11,15 +11,11 @@ import {
   automationNeedsPerson,
   type SchedulerJob,
 } from '@kontourai/station-contracts/scheduler';
-import { finishedAt } from '../../components/needs/finished-result';
-import { failedTurnPairs } from '../../components/notifications/failed-turn-pairs';
-import {
-  type InboxUpdate,
-  inboxUpdates,
-} from '../../components/notifications/inbox-updates';
-import { isDeferredNotification } from '../../components/notifications/snooze';
-import type { UnsentMessage } from '../../components/notifications/unsent-messages';
-import type { IncomingRow } from './held-rows';
+import { finishedAt } from '../needs/finished-result';
+import { failedTurnPairs } from './failed-turn-pairs';
+import { type InboxUpdate, inboxUpdates } from './inbox-updates';
+import { isDeferredNotification } from './snooze';
+import type { UnsentMessage } from './unsent-messages';
 
 /** Stored updates that say something went wrong; the rest is finished work. */
 const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
@@ -28,6 +24,12 @@ const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
   'scheduler-unhealthy',
 ]);
 
+/** An entry with the key its row keeps for as long as it is listed. */
+export interface KeyedRow<T> {
+  key: string;
+  item: T;
+}
+
 export type NeedsYouEntry =
   | { kind: 'request'; item: AttentionItem }
   | { kind: 'update'; update: InboxUpdate }
@@ -35,8 +37,8 @@ export type NeedsYouEntry =
   | { kind: 'unsent'; message: UnsentMessage };
 
 export interface InboxLists {
-  needsYou: IncomingRow<NeedsYouEntry>[];
-  finished: IncomingRow<Notification>[];
+  needsYou: KeyedRow<NeedsYouEntry>[];
+  finished: KeyedRow<Notification>[];
   /** Failures from before the Station counted them: listed apart, uncounted. */
   earlier: InboxUpdate[];
   /** True until something is set up; not a thing anyone can finish here. */

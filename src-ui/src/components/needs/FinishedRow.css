@@ -123,3 +123,14 @@
   background: var(--k-brand);
   content: "";
 }
+
+/* As tall as the row it stands for, so the rows below stay put. */
+.finished-row__undone {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--k-space-4);
+  padding-inline-start: calc(var(--k-space-4) + 2rem + var(--k-space-3));
+  color: var(--k-text-muted);
+}

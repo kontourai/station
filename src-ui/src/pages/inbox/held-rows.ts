@@ -5,13 +5,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import type { KeyedRow } from '../../components/notifications/inbox-lists';
 
-export interface IncomingRow<T> {
-  key: string;
-  item: T;
-}
-
-export interface HeldRow<T> extends IncomingRow<T> {
+export interface HeldRow<T> extends KeyedRow<T> {
   /** The source no longer lists it; the row keeps its place until released. */
   gone: boolean;
 }
@@ -24,7 +20,7 @@ export interface HeldRow<T> extends IncomingRow<T> {
  */
 export function holdRows<T>(
   shown: readonly HeldRow<T>[],
-  incoming: readonly IncomingRow<T>[],
+  incoming: readonly KeyedRow<T>[],
 ): { rows: HeldRow<T>[]; waiting: number } {
   const next = new Map(incoming.map((row) => [row.key, row]));
   const rows = shown.map((row) => {
@@ -41,7 +37,7 @@ export function holdRows<T>(
  */
 export function admitRows<T>(
   shown: readonly HeldRow<T>[],
-  incoming: readonly IncomingRow<T>[],
+  incoming: readonly KeyedRow<T>[],
 ): HeldRow<T>[] {
   const rows: HeldRow<T>[] = incoming.map((row) => ({ ...row, gone: false }));
   const listed = new Set(incoming.map(({ key }) => key));
@@ -100,7 +96,7 @@ export function useOnList(ref: RefObject<HTMLElement | null>) {
  * row waits only while `onList` says so, and comes in once they have left.
  */
 export function useHeldRows<T>(
-  incoming: readonly IncomingRow<T>[],
+  incoming: readonly KeyedRow<T>[],
   settled: boolean,
   onList: () => boolean,
 ) {

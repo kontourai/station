@@ -3,9 +3,7 @@ import {
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
-import type { Notification } from '@kontourai/station-contracts/notification';
 import { useSchedulerJobs } from '@kontourai/station-sdk';
-import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
 import { unavailableSourcesNotice } from '../../components/attention/AttentionSection';
@@ -21,21 +19,30 @@ import {
   CheckGlyph,
   SettingsGlyph,
 } from '../../components/icons/Glyph';
-import { FinishedRow } from '../../components/needs/FinishedRow';
+import {
+  FinishedEntry,
+  finishedUpdate,
+} from '../../components/needs/FinishedEntry';
 import { isUnreadUpdate } from '../../components/needs/finished-result';
 import { NeedRow } from '../../components/needs/NeedRow';
 import { attentionNeeds } from '../../components/needs/needs-model';
+import { TroubleEntries } from '../../components/needs/TroubleEntries';
 import { useOpenNeed } from '../../components/needs/useOpenNeed';
-import { InboxDeliveryFlag } from '../../components/notifications/InboxDeliveryFlag';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
+import {
+  entryProject,
+  finishedProject,
+  inboxLists,
+  linkedRequest,
+} from '../../components/notifications/inbox-lists';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import { useInboxContext } from '../../components/notifications/inboxContext';
-import { useNotificationMuteActions } from '../../components/notifications/NotificationEnvelopeControls';
 import {
   snoozeMenuItems,
   useInboxSnooze,
 } from '../../components/notifications/snooze';
 import { unsentMessages } from '../../components/notifications/unsent-messages';
+import { useUnreadChats } from '../../components/notifications/useUnreadChats';
 import {
   describeReadFailureDetail,
   ErrorState,
@@ -61,7 +68,7 @@ import type { NavigationView } from '../../types';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
-import { type HeldRow, useHeldRows, useOnList } from './held-rows';
+import { useHeldRows, useOnList } from './held-rows';
 import { type DetailEntry, InboxDetail } from './InboxDetail';
 import {
   AppMessages,
@@ -69,14 +76,7 @@ import {
   Mentions,
   SnoozedEntries,
 } from './InboxExtras';
-import {
-  entryProject,
-  finishedProject,
-  inboxLists,
-  linkedRequest,
-} from './inbox-page-model';
 import { readRememberedProject, rememberProject } from './remembered-project';
-import { TroubleEntries } from './TroubleEntries';
 import { UnsentRow } from './UnsentRow';
 import { useInboxColumns } from './useInboxColumns';
 import { WorkingNow } from './WorkingNow';
@@ -176,18 +176,7 @@ function Inbox({
   };
 
   const work = useHomeViewModel(onNavigate);
-  const unreadChats = new Map(
-    work.workItems.flatMap((item) => {
-      if (item.unread === undefined) return [];
-      // Home's rule as well: nobody waits for each run of an automation.
-      const isNew = item.unread && !item.startedByAutomation;
-      return [
-        item.id,
-        item.orchestrationThreadId,
-        ...(item.orchestrationThreadIds ?? []),
-      ].flatMap((id) => (id ? [[id, isNew] as const] : []));
-    }),
-  );
+  const unreadChats = useUnreadChats();
   const { turns } = useOutboundQueueSnapshot();
   const station =
     namespace && observation
@@ -385,7 +374,7 @@ function Inbox({
             // Its card is in the middle; one request never has two of them.
             if (key === selected)
               return (
-                <ul key={key} className="inbox-page__trouble">
+                <ul key={key} className="needs-list">
                   {attentionNeeds([item], NOBODY, projectNames).map((need) => (
                     <NeedRow
                       key={need.key}
@@ -422,7 +411,7 @@ function Inbox({
             );
           })}
           {station && unsent.length > 0 && (
-            <ul className="inbox-page__trouble">
+            <ul className="needs-list">
               {unsent.map((message) => (
                 <UnsentRow
                   key={message.id}
@@ -576,71 +565,6 @@ function Inbox({
         {flags.has('work-follow-up') && <LazyWorkMap />}
       </div>
     </div>
-  );
-}
-
-const finishedUpdate = (item: Notification) => ({
-  kind: 'notification' as const,
-  id: item.id,
-  item,
-});
-
-function FinishedEntry({
-  notification,
-  authority,
-  completion,
-  snooze,
-  context,
-  unread,
-  selected,
-  onSelect,
-}: {
-  notification: HeldRow<Notification>['item'];
-  authority: Authority;
-  completion: ReturnType<typeof useInboxUpdateCompletion>;
-  snooze: ReturnType<typeof useInboxSnooze>;
-  context: ReturnType<ReturnType<typeof useInboxContext>['forNotification']>;
-  unread: boolean;
-  selected: boolean;
-  onSelect?: () => void;
-}) {
-  const mute = useNotificationMuteActions(
-    readNotificationEnvelope(notification),
-    authority,
-  );
-  const update = finishedUpdate(notification);
-  return (
-    <FinishedRow
-      notification={notification}
-      authority={authority}
-      context={context}
-      unread={unread}
-      selected={selected}
-      onSelect={onSelect}
-      menuItems={[
-        ...(completion.eligible(update)
-          ? [
-              {
-                id: 'dismiss',
-                label: 'Mark done',
-                onSelect: () => completion.offer([update]),
-              },
-            ]
-          : []),
-        ...(snooze.enabled &&
-        (notification.status === 'delivered' ||
-          notification.status === 'pending')
-          ? snoozeMenuItems(
-              (until) => snooze.notification(notification, until),
-              snooze.pending,
-            )
-          : []),
-        ...mute.items,
-      ]}
-    >
-      <InboxDeliveryFlag notification={notification} authority={authority} />
-      {mute.status && <span role="status">{mute.status}</span>}
-    </FinishedRow>
   );
 }
 
