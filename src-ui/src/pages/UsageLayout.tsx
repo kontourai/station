@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { ChoiceMenu } from '../components/ChoiceMenu';
+import { DateField } from '../components/DateField';
 import {
   CalendarGlyph,
   ChartGlyph,
@@ -167,8 +168,7 @@ export function LayoutEditor({
           (['from', 'to'] as const).map((key) => (
             <label key={key}>
               {key === 'from' ? 'From' : 'To'}{' '}
-              <input
-                type="date"
+              <DateField
                 value={layout[key]}
                 onChange={(e) => patch({ [key]: e.target.value })}
               />

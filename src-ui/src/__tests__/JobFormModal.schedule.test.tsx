@@ -1219,7 +1219,7 @@ describe('JobFormModal schedule compatibility', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Weekdays' }));
     expect(screen.getByLabelText('Time in America/Denver')).toHaveProperty(
       'value',
-      '08:00',
+      '8:00 AM',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
@@ -1799,8 +1799,9 @@ describe('the Calendar field states the zone it will be evaluated in', () => {
           />,
         );
         const time = screen.getByLabelText(`Time in ${timezone ?? 'UTC'}`);
-        expect(time).toHaveProperty('value', '08:00');
-        fireEvent.change(time, { target: { value: '09:30' } });
+        expect(time).toHaveProperty('value', '8:00 AM');
+        fireEvent.change(time, { target: { value: '9:30' } });
+        fireEvent.blur(time);
         fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
         expect(editMutate.mock.calls[0]?.[0].schedule).toEqual({
           kind: 'cron',

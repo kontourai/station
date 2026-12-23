@@ -101,7 +101,8 @@
 .schedule__field input,
 .schedule__field textarea,
 .schedule__field select,
-.schedule__field .searchable-choice__trigger {
+.schedule__field .searchable-choice__trigger,
+.schedule__field .picker-field__face {
   box-sizing: border-box;
   min-height: max(2.5rem, var(--touch-target-min, 0px));
   padding-block: 0.5rem;
@@ -120,7 +121,8 @@
 /* Select reserves its own inline space for the chevron. */
 .schedule__field input,
 .schedule__field textarea,
-.schedule__field .searchable-choice__trigger {
+.schedule__field .searchable-choice__trigger,
+.schedule__field .picker-field__face {
   padding-inline: var(--k-space-3);
 }
 /* The text controls draw their focus as the ring below; the Agent trigger
@@ -249,9 +251,6 @@ fieldset.schedule-mode-editor__presets {
   );
 }
 
-.schedule-mode-editor__time-row input[type="time"] {
-  inline-size: auto;
-}
 .schedule-mode-editor__time-row input[type="number"] {
   inline-size: 6rem;
 }
@@ -366,12 +365,9 @@ fieldset.schedule-mode-editor__presets {
   /* Small editable text makes iOS zoom the dialog beyond its viewport. */
   .schedule__field input,
   .schedule__field textarea,
-  .schedule__field select {
+  .schedule__field select,
+  .schedule__field .picker-field__face {
     font-size: max(var(--st-field-floor), var(--st-prose));
-  }
-
-  .schedule-mode-editor__time-row input[type="datetime-local"] {
-    max-width: 100%;
   }
 
   /* Keep the number and unit together when the label needs its own row. */
