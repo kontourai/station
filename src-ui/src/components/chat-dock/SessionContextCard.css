@@ -421,7 +421,17 @@
 .session-context-card:has(> [data-chat-details-section])
   > [data-chat-details-section="work"]
   + * {
-  margin-block-start: var(--k-space-4);
+  margin-block-start: var(--k-space-2);
+}
+
+/* The blocks Details mounts add no padding of their own above or below:
+   the sheet opens as short as its rows allow. */
+.session-context-card:has(> [data-chat-details-section])
+  > .chat-inspector__details,
+.session-context-card:has(> [data-chat-details-section])
+  > *
+  > .chat-inspector__details {
+  padding-block: var(--k-space-2);
 }
 
 /* A popover shorter than its content scrolls to its last row. */
