@@ -474,7 +474,7 @@ describe('a GitLab merge request', () => {
       name: 'Merge merge request',
     });
     expect(dialog.textContent).toContain(
-      `Merge kontourai/station !2049 at ${HEAD}`,
+      `Merge kontourai/station !2049 at ${HEAD.slice(0, 7)} with`,
     );
   });
 
