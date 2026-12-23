@@ -471,25 +471,26 @@ async function renderProjectPage(
   });
   queryClient.setQueryData(['config'], {});
   let view!: ReturnType<typeof render>;
+  const element = () => (
+    <QueryClientProvider client={queryClient}>
+      <ConnectionsProvider store={store}>
+        {route ? (
+          <WorkspaceProjectRoute route={route} />
+        ) : (
+          <ProjectPage slug="demo" page={page} />
+        )}
+      </ConnectionsProvider>
+    </QueryClientProvider>
+  );
   await act(async () => {
-    view = render(
-      <QueryClientProvider client={queryClient}>
-        <ConnectionsProvider store={store}>
-          {route ? (
-            <WorkspaceProjectRoute route={route} />
-          ) : (
-            <ProjectPage slug="demo" page={page} />
-          )}
-        </ConnectionsProvider>
-      </QueryClientProvider>,
-    );
+    view = render(element());
     if (waitForRenderTick) {
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 0);
       });
     }
   });
-  return view;
+  return { ...view, refresh: () => view.rerender(element()) };
 }
 
 describe('ProjectPage (#762 query-failure regression)', () => {
@@ -1005,13 +1006,37 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(navigationMocks.navigate).not.toHaveBeenCalled();
   });
 
-  test('Files waits for the layouts read before choosing a host', async () => {
+  test('Files chosen while layouts load opens once they have, without a second press', async () => {
     sdkMocks.layoutsLoading = true;
-    fireEvent.click(await filesPicker());
+    seedAvailableFiles();
+    const { refresh } = await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Files Add' }));
     expect(
       screen.getByRole('alert', { name: 'Workspace pane could not open' })
         .textContent,
     ).toContain('Layouts are still loading');
+    expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
+
+    sdkMocks.layoutsLoading = false;
+    refresh();
+    expect(navigationMocks.openSurfaceInRegion).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('dialog', { name: 'Add a pane' })).toBeNull();
+  });
+
+  test('closing the picker forgets a pane chosen while layouts load', async () => {
+    sdkMocks.layoutsLoading = true;
+    seedAvailableFiles();
+    const { refresh } = await renderProjectPage(true, 'files');
+    fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Add a pane' })).getByRole(
+        'button',
+        { name: 'Close' },
+      ),
+    );
+    sdkMocks.layoutsLoading = false;
+    refresh();
     expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
   });
 

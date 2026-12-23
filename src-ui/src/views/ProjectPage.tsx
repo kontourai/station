@@ -8,7 +8,7 @@ import {
   useKnowledgeStatusQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { findWorkspacePaneHostLayout } from '../app-shell/project-layout-kind';
 import { Button } from '../components/Button';
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -190,9 +190,12 @@ function ProjectOperatorPage({
 
   const [showAddPane, setShowAddPane] = useState(false);
   const [paneNotice, setPaneNotice] = useState<string>();
+  /** The pane chosen while the catalog or the layouts were still loading. */
+  const [awaitedPane, setAwaitedPane] = useState<string>();
   function closePicker() {
     setShowAddPane(false);
     setPaneNotice(undefined);
+    setAwaitedPane(undefined);
   }
   function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
     if (!entry.instance || !requestScope.isCurrent()) return;
@@ -201,6 +204,7 @@ function ProjectOperatorPage({
     );
     if (requiresLayout && layoutOpenNotice) {
       setPaneNotice('layouts');
+      if (layoutsPending) setAwaitedPane(entry.descriptor.id);
       return;
     }
     // Every renderer in today's closed `requiresLayout` set reads Coding
@@ -258,15 +262,29 @@ function ProjectOperatorPage({
     closePicker();
   }
 
+  const readyPane = (id: string | undefined) =>
+    layoutsPending
+      ? undefined
+      : paneCatalog.entries.find(
+          (entry) => entry.descriptor.id === id && entry.instance,
+        );
+  const awaitedEntry = readyPane(awaitedPane);
+  const openAwaited = useEffectEvent(
+    (entry: WorkspacePaneAvailabilityCatalogEntry) => {
+      setAwaitedPane(undefined);
+      openPane(entry);
+    },
+  );
+  useEffect(() => {
+    if (awaitedEntry) openAwaited(awaitedEntry);
+  }, [awaitedEntry]);
+
   function browseFiles() {
-    const files = paneCatalog.entries.find(
-      (entry) =>
-        entry.descriptor.id ===
-        WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
-    );
-    // The picker is where a refusal, or a catalog still loading, is explained.
+    const files = readyPane(WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID);
+    // The picker explains a refusal, or that something is still loading.
     setShowAddPane(true);
     if (files) openPane(files);
+    else setAwaitedPane(WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID);
   }
 
   function canExecutePaneAction(
