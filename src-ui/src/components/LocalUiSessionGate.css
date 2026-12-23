@@ -19,6 +19,12 @@
   color: var(--k-text-muted);
 }
 
+.local-ui-session-recovery__notice {
+  display: grid;
+  justify-items: center;
+  gap: var(--k-space-4);
+}
+
 /* The boot wait: the page gutter, one short line, and the wait beside Retry. */
 .local-ui-session-wait {
   display: grid;

@@ -1,4 +1,8 @@
-import { useConnections } from '@kontourai/station-connect';
+import {
+  stationAddressForDisplay,
+  useConnections,
+} from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type ReactNode,
   useCallback,
@@ -10,6 +14,7 @@ import {
 } from 'react';
 import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { developerFeatures } from '../hooks/developer-features';
+import { SEEDED_STATION_CONNECTION_NAME } from '../hooks/useActiveStationName';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import {
   browserRelayAccountScopeKey,
@@ -32,10 +37,8 @@ import { primeNativeNotifications } from '../platform/native/notify';
 import { Button } from './Button';
 import { ElapsedWait } from './ElapsedWait';
 import { LazyBoundary } from './LazyBoundary';
-import {
-  StationDetailsHost,
-  WorkspaceStationState,
-} from './notifications/StationConditions';
+import { StationDetailsHost } from './notifications/StationConditions';
+import { openStationDetails } from './notifications/stationDetailsEvents';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
 import { StatusChipFrame } from './StatusChipFrame';
@@ -101,10 +104,26 @@ export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
 
 /** Replaces the workspace while a rejected browser credential needs repair. */
 export function BrowserAccessRecovery() {
+  const { activeConnection } = useConnections();
+  const name = activeConnection?.name;
+  const station =
+    activeConnection && (!name || name === SEEDED_STATION_CONNECTION_NAME)
+      ? stationAddressForDisplay(activeConnection.url)
+      : name || 'this Station';
+  // The Station says only that this sign-in is refused, not who ended it or
+  // why, so the page names both causes and never a person.
   return (
     <main id="station-main" className="local-ui-session-recovery">
-      <h1>Station access required</h1>
-      <WorkspaceStationState fallback="Review this Station to reconnect." />
+      <h1>{currentDeviceNoun().sentenceStart} no longer has access</h1>
+      <div className="local-ui-session-recovery__notice" role="status">
+        <p>
+          It was removed from {station}, or its sign-in ended. Connect it again,
+          or ask whoever runs that Station.
+        </p>
+        <Button variant="primary" onClick={openStationDetails}>
+          Connect again
+        </Button>
+      </div>
       <StationDetailsHost />
     </main>
   );

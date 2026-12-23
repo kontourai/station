@@ -174,7 +174,7 @@ async function openConnectionsFromLostAccessBanner(page: Page) {
   ).toBeAttached({ timeout: 15_000 });
   const notice = page.getByRole('status').filter({ hasText: CONNECTION_LABEL });
   await notice
-    .getByRole('button', { name: 'Review Station', exact: true })
+    .getByRole('button', { name: 'Connect again', exact: true })
     .click({
       timeout: 120_000,
     });
@@ -306,7 +306,9 @@ test.describe('a paired connection that lost access (station#3850)', () => {
 
         // Keep recovery mounted, but stop the protected workspace after refusal.
         await expect(
-          page.getByRole('heading', { name: 'Station access required' }),
+          page.getByRole('heading', {
+            name: 'This browser no longer has access',
+          }),
         ).toBeVisible({ timeout: 120_000 });
         await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
         await expect(composer).toHaveCount(0);
@@ -316,7 +318,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           .getByRole('status')
           .filter({ hasText: CONNECTION_LABEL });
         const reviewStation = notice.getByRole('button', {
-          name: 'Review Station',
+          name: 'Connect again',
         });
         await expect(reviewStation).toBeVisible();
         // The refused workspace has no account appearance. Exercise the
@@ -470,7 +472,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await page
           .getByRole('status')
           .filter({ hasText: CONNECTION_LABEL })
-          .getByRole('button', { name: 'Review Station', exact: true })
+          .getByRole('button', { name: 'Connect again', exact: true })
           .click();
         const details = page.getByRole('dialog', { name: 'Station details' });
         await expect(
@@ -610,7 +612,9 @@ test.describe('a paired connection that lost access (station#3850)', () => {
       );
       expect(revoked.status()).toBe(200);
       await expect(
-        page.getByRole('heading', { name: 'Station access required' }),
+        page.getByRole('heading', {
+          name: 'This browser no longer has access',
+        }),
       ).toBeVisible({ timeout: 30_000 });
       expect(refusals).toContain(401);
       await expect(composer).toHaveCount(0);
