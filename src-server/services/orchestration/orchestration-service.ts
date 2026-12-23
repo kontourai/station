@@ -7883,6 +7883,7 @@ export class OrchestrationService {
   async startChatAgain(
     conversationId: string,
     authority: SessionReadScope,
+    request: { actorId: string; clientOrigin?: string },
   ): Promise<void> {
     this.initialize();
     const held = await this.conversationLineage.heldStartOf(
@@ -7900,7 +7901,12 @@ export class OrchestrationService {
           { threadId: held, error: errorMessage(error) },
         );
       }
-    this.conversationLineage.continuePastHeldStart(conversationId, held);
+    await this.conversationLineage.continuePastHeldStart(
+      conversationId,
+      held,
+      authority,
+      request,
+    );
   }
 
   /** The conversation a successor execution Session continues, if it is one. */

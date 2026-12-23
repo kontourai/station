@@ -2700,6 +2700,10 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       message: 'continue',
       clientTurnId: first.clientTurnId,
     });
+    // This chat never began, so nothing on Station knows it.
+    expect(
+      sendExecutionMessageMock.mock.calls.at(-1)![1].conversationId,
+    ).not.toBe(first.conversationId);
     expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe('');
   });
 

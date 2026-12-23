@@ -4059,6 +4059,12 @@ export function createOrchestrationRoutes(
         await orchestrationService.startChatAgain(
           body.conversationId,
           readAuthorityFor(c),
+          {
+            actorId: principal?.id ?? userId,
+            clientOrigin: JSON.stringify(
+              resolveClientOriginForRequest(c.req.raw),
+            ),
+          },
         );
       // #3568: a follow-up to a busy conversation waits in its inbox rather
       // than being refused. Only for a caller that may read the conversation,

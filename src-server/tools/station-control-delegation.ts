@@ -8471,10 +8471,6 @@ export async function executeExecutionTargetMessage(
             inputDigest,
           )
         : { outcome: 'in-flight' as const },
-    firstSessionId: (_access: EnvironmentAccess, conversationId: string) =>
-      typeof orchestrationService.currentConversationSessionId === 'function'
-        ? orchestrationService.currentConversationSessionId(conversationId)
-        : conversationId,
     resolveConversationSession: async (
       _access: EnvironmentAccess,
       conversationId: string,

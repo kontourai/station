@@ -14641,29 +14641,71 @@ export class EventStore extends SessionListingReader {
   }
 
   /**
-   * The Session a conversation continues in after a start of `heldSessionId`
-   * was left held. A conversation whose first start failed has no lineage
-   * yet, so its root is recorded first. A Session has one successor, so a
-   * second caller gets the same one.
+   * Gives up the place a reserved Session holds in its conversation, for a
+   * Session whose start failed before it existed. What was reserved for it (a
+   * reset, a handoff) moves to `replacementSessionId`, as if that start had
+   * not been tried. With nothing to move, the reservation is removed and the
+   * conversation's current Session is its predecessor again.
    */
-  reserveSessionAfterHeldStart(input: {
-    conversationId: string;
-    heldSessionId: string;
-    proposedSessionId: string;
-    createdAt: string;
-  }): string {
-    if (this.conversationSessions(input.conversationId).length === 0)
-      this.conversationSessionLineage.establishInitialSession({
-        conversationId: input.conversationId,
-        sessionId: input.conversationId,
-        createdAt: input.createdAt,
-      });
-    return this.reserveNextConversationSession({
-      conversationId: input.conversationId,
-      predecessorSessionId: input.heldSessionId,
-      proposedSessionId: input.proposedSessionId,
-      createdAt: input.createdAt,
-    }).lineage.sessionId;
+  releaseUnstartedReservation(
+    sessionId: string,
+    replacementSessionId: string,
+  ): 'moved' | 'removed' | 'kept' {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const reservation = this.db
+        .prepare(
+          `SELECT conversation_id FROM orchestration_conversation_sessions
+            WHERE session_id = ? AND predecessor_session_id IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM provider_session_state WHERE thread_id = ?)
+              AND NOT EXISTS (SELECT 1 FROM orchestration_conversation_sessions
+                               WHERE predecessor_session_id = ?)`,
+        )
+        .get(sessionId, sessionId, sessionId) as
+        | { conversation_id: string }
+        | undefined;
+      if (!reservation) {
+        this.db.exec('ROLLBACK');
+        return 'kept';
+      }
+      const moved =
+        Number(
+          this.db
+            .prepare(
+              `UPDATE orchestration_conversation_context_boundaries
+                  SET successor_session_id = ?, status = 'reserved',
+                      claimed_at = NULL, start_command_id = NULL
+                WHERE successor_session_id = ? AND status != 'consumed'`,
+            )
+            .run(replacementSessionId, sessionId).changes,
+        ) +
+        Number(
+          this.db
+            .prepare(
+              'UPDATE orchestration_conversation_handoffs SET session_id = ? WHERE session_id = ?',
+            )
+            .run(replacementSessionId, sessionId).changes,
+        );
+      this.db
+        .prepare(
+          moved
+            ? 'UPDATE orchestration_conversation_sessions SET session_id = ? WHERE session_id = ?'
+            : 'DELETE FROM orchestration_conversation_sessions WHERE ? != session_id AND session_id = ?',
+        )
+        .run(replacementSessionId, sessionId);
+      if (moved)
+        this.db
+          .prepare(
+            'UPDATE orchestration_conversation_start_context SET session_id = ? WHERE session_id = ?',
+          )
+          .run(replacementSessionId, sessionId);
+      this.db.exec('COMMIT');
+      this.notifyLineageChanged(reservation.conversation_id, sessionId);
+      return moved ? 'moved' : 'removed';
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   isCoordinatorToolsRestart(sessionId: string): boolean {

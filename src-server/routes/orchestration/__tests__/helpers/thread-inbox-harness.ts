@@ -550,7 +550,6 @@ export function createInboxHarness() {
       getProviderAdapter: (provider) => service.getProviderAdapter(provider),
       readInitialConversationContext: async () => undefined,
       readSessionBinding: async (_access, id) => currentBinding(store, id),
-      firstSessionId: (_access, id) => service.currentConversationSessionId(id),
       resolveConversationSession: async (_access, id, requested) =>
         service.resolveConversationContinuation(
           id,

@@ -2464,7 +2464,11 @@ export function useSendMessage(
                           sendMessage(
                             sessionId,
                             agentSlug,
-                            now?.conversationId ?? conversationId,
+                            // A chat that never began has nothing on Station to
+                            // continue: its message begins another.
+                            now?.conversationId ??
+                              conversationId ??
+                              `${agentSlug}:${Date.now()}`,
                             content,
                             attachments,
                             ambientContext,

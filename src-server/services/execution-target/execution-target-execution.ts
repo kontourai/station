@@ -680,14 +680,6 @@ export interface ExecutionTargetExecutionDependencies
    * remote compatibility until every Station speaks lineage, but the current
    * runtime composes it for all local foreground entries.
    */
-  /**
-   * The Session a conversation that never had one starts in: another than its
-   * own id after a person started again past a failed first start.
-   */
-  firstSessionId?: (
-    access: EnvironmentAccess,
-    conversationId: string,
-  ) => string;
   resolveConversationSession?: (
     access: EnvironmentAccess,
     conversationId: string,
@@ -1340,11 +1332,6 @@ export async function executeForegroundMessage(
       );
     if (decision.kind === 'in-flight') throw keyInFlightError();
   }
-  const firstSessionId =
-    (binding
-      ? undefined
-      : deps.firstSessionId?.(resolved.access, conversationId)) ??
-    conversationId;
   // Validate every durable binding before a continuation can reserve its next
   // child. A rejected Agent/Environment/user/workspace request is read-only.
   const continuation:
@@ -1392,13 +1379,11 @@ export async function executeForegroundMessage(
               : {}),
           },
         )
-      : initialContext || firstSessionId !== conversationId
+      : initialContext
         ? {
-            sessionId: firstSessionId,
+            sessionId: conversationId,
             startRequired: true,
-            ...(initialContext
-              ? { transcriptSeed: initialContext.seed.text }
-              : {}),
+            transcriptSeed: initialContext.seed.text,
           }
         : undefined;
   // #5869: whatever chose it (the resolver refuses before reserving; a

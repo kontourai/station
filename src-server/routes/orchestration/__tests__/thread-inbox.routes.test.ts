@@ -2585,40 +2585,52 @@ describe('Start again: a chat whose failed engine start may have left something 
   };
   const sent = (world: World, key: string) =>
     world.prompts().filter((prompt) => prompt.includes(`message ${key}`));
-
-  test('a brand-new chat: the failed message goes once, in a new Session', async () => {
-    const world = open();
-    await fails(world, 'one');
-    await blocked(world, 'two');
-    await again(world, 'one');
-    expect(sent(world, 'one')).toHaveLength(1);
-    expect(world.adapter.starts.at(-1)!.threadId).not.toBe(CONVERSATION);
-    await works(world, 'two');
-    expect(world.adapter.turns).toHaveLength(2);
-  });
-
-  test('a brand-new chat that was blocked before a restart', async () => {
-    const root = makeTempDir('inbox-start-again-');
-    const first = open({ root, birth: 'before' });
-    await fails(first, 'one');
-    first.inbox.stop();
-    const world = open({ root, birth: 'after' });
-    world.adapter.turnPrefix = 'after-';
-    await blocked(world, 'two');
-    await again(world, 'two');
-    await works(world, 'three');
-  });
-
-  test('a chat moved to another model keeps its earlier messages', async () => {
+  /** A chat with one answer, blocked by a failed move to another model. */
+  const blockedChat = async () => {
     const world = open({ modelPerTurn: false });
     await works(world, 'one');
     await fails(world, 'two', on);
+    return world;
+  };
+  /** Every reader of a chat walks its Sessions: each must exist. */
+  const expectWhole = (world: World) => {
+    const sessions = world.store.conversationSessions(CONVERSATION);
+    for (const { sessionId } of sessions)
+      expect(
+        world.store.readSessionByThread(sessionId),
+        sessionId,
+      ).toBeTruthy();
+    expect(
+      world.store
+        .listConversationContextBoundaries(CONVERSATION)
+        .map(({ policy, status }) => [policy, status]),
+    ).toEqual([['continue-from-history', 'consumed']]);
+  };
+
+  test('a chat moved to another model goes on from its history, and the failed message goes once', async () => {
+    const world = await blockedChat();
     await blocked(world, 'two', on);
     await again(world, 'two', on);
     expect(sent(world, 'two')).toHaveLength(1);
     expect(world.prompts().at(-1)).toContain('User: message one');
     expect(world.adapter.starts.at(-1)!.resumeCursor).toBeUndefined();
+    expectWhole(world);
     await works(world, 'three', on);
+    expect(world.prompts().at(-1)).not.toContain('User: message one');
+  });
+
+  test('a chat blocked before a restart, by an older Station too', async () => {
+    const root = makeTempDir('inbox-start-again-');
+    const first = open({ root, birth: 'before', modelPerTurn: false });
+    await works(first, 'one');
+    await fails(first, 'two', on);
+    first.inbox.stop();
+    const world = open({ root, birth: 'after', modelPerTurn: false });
+    world.adapter.turnPrefix = 'after-';
+    await blocked(world, 'two', on);
+    await again(world, 'two', on);
+    expect(world.prompts().at(-1)).toContain('User: message one');
+    expectWhole(world);
   });
 
   test('a reopened chat starts from its history, never the saved engine conversation', async () => {
@@ -2635,58 +2647,106 @@ describe('Start again: a chat whose failed engine start may have left something 
     await again(world, 'two');
     expect(world.adapter.starts.at(-1)!.resumeCursor).toBeUndefined();
     expect(world.prompts().at(-1)).toContain('User: message one');
+    expectWhole(world);
+  });
+
+  test('a start that fails again can be started again', async () => {
+    const world = await blockedChat();
+    await fails(world, 'two', { ...on, startAgain: true });
+    await blocked(world, 'two', on);
+    // This time the engine says why, and that it is gone.
+    world.adapter.failNextStart = settledStartFailure(
+      new Error('The engine is not installed.'),
+    );
+    const refused = await world.send('two', 'message two', {
+      ...on,
+      startAgain: true,
+    });
+    expect(await refused.json()).toMatchObject({
+      code: 'provider_session_start_failed',
+    });
+    await works(world, 'two', on);
+    expect(sent(world, 'two')).toHaveLength(1);
+    expect(world.prompts().at(-1)).toContain('User: message one');
+  });
+
+  test('a fresh start the person had chosen stays fresh', async () => {
+    const world = open({ modelPerTurn: false });
+    await works(world, 'one');
+    await world.service.reserveConversationContextBoundary(
+      CONVERSATION,
+      INTERNAL_SESSION_READ_SCOPE,
+      {
+        policy: 'empty-next-cold-start',
+        idempotencyKey: randomUUID(),
+        expectedCurrentSessionId: CONVERSATION,
+        actorId: OWNER,
+      },
+    );
+    await fails(world, 'two');
+    await again(world, 'two');
+    expect(world.prompts().at(-1)).not.toContain('message one');
   });
 
   test('two presses at once start one engine and send the message once', async () => {
-    const world = open();
-    await fails(world, 'one');
+    const world = await blockedChat();
     const starts = world.adapter.starts.length;
-    await Promise.all([
-      world.send('one', 'message one', { startAgain: true }),
-      world.send('one', 'message one', { startAgain: true }),
-    ]);
+    const press = () =>
+      world.send('two', 'message two', { ...on, startAgain: true });
+    await Promise.all([press(), press()]);
     await idle(world);
     expect(world.adapter.starts).toHaveLength(starts + 1);
-    expect(sent(world, 'one')).toHaveLength(1);
+    expect(sent(world, 'two')).toHaveLength(1);
+    expectWhole(world);
   });
 
   test('a stale press on a chat that works changes nothing', async () => {
     const world = open();
     await works(world, 'one');
-    const session = world.service.currentConversationSessionId(CONVERSATION);
     await again(world, 'two');
     expect(world.service.currentConversationSessionId(CONVERSATION)).toBe(
-      session,
+      CONVERSATION,
     );
     expect(world.adapter.starts).toHaveLength(1);
   });
 
-  test('an engine Station can still reach is stopped first', async () => {
+  test('a chat that never began has nothing to continue: its message starts another', async () => {
     const world = open();
-    world.adapter.keepsFailedStart = true;
     await fails(world, 'one');
+    await blocked(world, 'one', { startAgain: true });
+    await works(world, 'one', { conversationId: 'conversation:another' });
+    expect(sent(world, 'one')).toHaveLength(1);
+  });
+
+  test('an engine Station can still reach is stopped first', async () => {
+    const world = open({ modelPerTurn: false });
+    await works(world, 'one');
+    world.adapter.keepsFailedStart = true;
+    await fails(world, 'two', on);
     world.adapter.keepsFailedStart = false;
-    await again(world, 'one');
-    expect(world.adapter.stopped).toEqual([CONVERSATION]);
+    const failed = world.adapter.starts.at(-1)!.threadId;
+    await again(world, 'two', on);
+    expect(world.adapter.stopped).toContain(failed);
   });
 
   test('only a person starts again: another caller stays blocked', async () => {
-    const world = open({ person: undefined });
-    await fails(world, 'one');
-    await blocked(world, 'one', { startAgain: true });
+    const world = open({ person: undefined, modelPerTurn: false });
+    await works(world, 'one');
+    await fails(world, 'two', on);
+    await blocked(world, 'two', { ...on, startAgain: true });
   });
 
   test('a late old engine adds nothing to the chat and does not break it', async () => {
-    const world = open();
-    await fails(world, 'one');
-    await again(world, 'one');
+    const world = await blockedChat();
+    const old = world.adapter.starts.at(-1)!.threadId;
+    await again(world, 'two', on);
     const event = {
       provider: 'claude' as const,
-      threadId: CONVERSATION,
+      threadId: old,
       createdAt: new Date().toISOString(),
     };
     for (const late of [
-      { method: 'session.started', sessionId: CONVERSATION },
+      { method: 'session.started', sessionId: old },
       { method: 'turn.started', turnId: 'late', prompt: 'LATE' },
       {
         method: 'content.text-delta',
@@ -2701,14 +2761,8 @@ describe('Start again: a chat whose failed engine start may have left something 
         eventId: `late:${late.method}`,
         ...late,
       } as CanonicalRuntimeEvent);
-    await works(world, 'two');
-    // The open chat reads every Session it ever had, this one included.
-    expect(
-      world.service.readSessionMessages(
-        CONVERSATION,
-        INTERNAL_SESSION_READ_SCOPE,
-      ),
-    ).toEqual([]);
-    expect(world.store.readSessionByThread(CONVERSATION)).toBeFalsy();
+    await works(world, 'three', on);
+    expect(world.store.readSessionByThread(old)).toBeFalsy();
+    expectWhole(world);
   });
 });
