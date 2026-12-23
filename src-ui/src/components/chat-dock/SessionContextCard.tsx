@@ -70,6 +70,11 @@ export interface SessionContextCardProps {
   /** The Active work Changed files panel; absent without a project. */
   onOpenChanges?: () => void;
   backgroundTasksRunning: number;
+  /**
+   * Finished background tasks still listed for the chat: with any, the line
+   * stays so a phone can open the finished list (#2510).
+   */
+  backgroundTasksFinished?: number;
   backgroundTasksLimited?: boolean;
   onOpenBackgroundTasks?: () => void;
   conversationId: string | null;
@@ -482,6 +487,7 @@ export function SessionContextRows({
   gitStatus,
   onOpenChanges,
   backgroundTasksRunning,
+  backgroundTasksFinished = 0,
   backgroundTasksLimited,
   onOpenBackgroundTasks,
   conversationId,
@@ -544,6 +550,15 @@ export function SessionContextRows({
       ) : null}
     </Row>
   ) : null;
+  // "2 running · 3 finished", "3 finished", or nothing to say.
+  const tasksSummary =
+    [
+      backgroundTasksRunning > 0 &&
+        `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`,
+      backgroundTasksFinished > 0 && `${backgroundTasksFinished} finished`,
+    ]
+      .filter(Boolean)
+      .join(' · ') || undefined;
   const setupRows = (
     <>
       {discardedRow ??
@@ -684,14 +699,14 @@ export function SessionContextRows({
       {/* Only while something runs, so it always opens something; the
           chat's state and pending messages are the list's and the message
           box's (owner, 2026-12-23). */}
-      {backgroundTasksRunning > 0 ? (
+      {tasksSummary ? (
         <Row
           label="Activity"
           onSelect={run(onOpenBackgroundTasks)}
           actionHint="Open background tasks"
         >
           <span className="session-context-card__secondary">
-            {`Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`}
+            {`Background tasks — ${tasksSummary}`}
           </span>
         </Row>
       ) : null}
@@ -776,13 +791,14 @@ export function SessionContextRows({
         // each: background tasks, where the chat came from and its
         // inventory. A row that opens something carries a chevron.
         <div className="session-context-card__lines">
-          {/* Only when something runs, so it always opens something; the
-              pending messages are the message box's (owner, 2026-12-23). */}
-          {backgroundTasksRunning > 0 && (
+          {/* Only while tasks run or are listed as finished, so it always
+              opens something; the pending messages are the message box's
+              (owner, 2026-12-23). */}
+          {tasksSummary && (
             <DetailsLine
               icon={<PlayGlyph />}
               label="Background tasks"
-              value={`${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`}
+              value={tasksSummary}
               onSelect={run(onOpenBackgroundTasks)}
             />
           )}

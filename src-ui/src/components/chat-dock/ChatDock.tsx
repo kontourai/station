@@ -177,6 +177,7 @@ import { useSendMessage } from '../../hooks/useActiveChatSessionMessaging';
 import { useRehydrateSessions } from '../../hooks/useActiveChatSessions';
 import { useActiveProject } from '../../hooks/useActiveProject';
 import {
+  useChatBackgroundTasksFinishedCount,
   useChatBackgroundTasksLimited,
   useChatBackgroundTasksRunningCount,
 } from '../../hooks/useBackgroundTasks';
@@ -1788,6 +1789,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const backgroundTasksLimited = useChatBackgroundTasksLimited(
     activeSessionId,
     conversationConnection ?? apiBase,
+  );
+  const backgroundTasksFinishedCount = useChatBackgroundTasksFinishedCount(
+    activeSessionId,
+    conversationConnection ?? apiBase,
+    activeOrchestrationSession,
   );
 
   useEffect(() => {
@@ -5042,6 +5048,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? () => actions().setActiveWorkPanel('files')
         : undefined,
       backgroundTasksRunning: backgroundTasksRunningCount,
+      backgroundTasksFinished: backgroundTasksFinishedCount,
       backgroundTasksLimited,
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
       conversationId: sessionContextConversationId,
@@ -5084,6 +5091,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionContextLayoutSlug,
     gitStatus,
     backgroundTasksRunningCount,
+    backgroundTasksFinishedCount,
     backgroundTasksLimited,
     sessionContextConversationId,
     activeChatAgent,

@@ -45,6 +45,7 @@ const fixture = vi.hoisted(() => ({
   git: undefined as unknown,
   inbox: [] as unknown[],
   backgroundRunning: 0,
+  backgroundFinished: 0,
   chatWorkspace: false,
   surfaceWidth: 0,
   // Width taken from the transcript's column by something beside it in the
@@ -294,6 +295,7 @@ vi.mock('../hooks/useActiveProject', () => ({
 vi.mock('../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => fixture.backgroundRunning,
+  useChatBackgroundTasksFinishedCount: () => fixture.backgroundFinished,
 }));
 
 vi.mock('../hooks/useChatDockActions', () => ({
@@ -604,6 +606,7 @@ beforeEach(() => {
   fixture.git = GIT;
   fixture.inbox = [inboxRow({})];
   fixture.backgroundRunning = 2;
+  fixture.backgroundFinished = 0;
   fixture.chatWorkspace = false;
   fixture.surfaceWidth = 1200;
   fixture.besideTranscript = 0;
@@ -828,6 +831,21 @@ describe('Details opens from the dock', () => {
       expect(card()!.textContent).not.toContain('Working');
     },
   );
+
+  // #2510: with the menu row gone, finished tasks still need a way in on a
+  // phone, so the line stays while any are listed.
+  test('finished tasks keep the Background tasks line, and it opens them', async () => {
+    fixture.backgroundRunning = 0;
+    fixture.backgroundFinished = 3;
+    await renderDetailsDock();
+    showSurfaceStub.mockClear();
+    fireEvent.click(
+      await within(card()!).findByRole('button', {
+        name: 'Background tasks — 3 finished',
+      }),
+    );
+    expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
+  });
 
   test('with nothing running, Details draws no Background tasks line', async () => {
     fixture.backgroundRunning = 0;
