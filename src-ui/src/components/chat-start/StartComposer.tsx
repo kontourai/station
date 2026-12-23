@@ -39,6 +39,10 @@ import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { Skeleton } from '../state';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from '../state/AttachedNotice';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
@@ -348,6 +352,7 @@ export function StartComposer({
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
+  notice = null,
   note,
   files,
   voice,
@@ -430,6 +435,8 @@ export function StartComposer({
    * work" cards stand where they would).
    */
   hideHeading?: boolean;
+  /** What just happened to Start, on the box's own bottom edge. */
+  notice?: AttachedNoticeMessage | null;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
@@ -1002,83 +1009,93 @@ export function StartComposer({
             </StartRunGroup>
           </div>
         </div>
+        {/* The box's last line: where the chat runs, and in its place what
+            just happened to Start. Always here, so nothing moves. */}
+        <AttachedNotice notice={notice} className="start-composer__edge">
+          {(!hideLocation || workspace || locationModel) && (
+            <div className="start-composer__location">
+              {!hideLocation && stationControl}
+              {locationModel &&
+                (tipBesideModel ? (
+                  // The folder's "i" moves with the name: alone it took a line.
+                  <span className="start-composer__model-help">
+                    {modelName}
+                    {folderTip}
+                  </span>
+                ) : (
+                  modelName
+                ))}
+              {/* Where the chat runs is one line: the Station, the checkout or
+                  worktree, then the folder. In the bar this choice took a row of
+                  its own on a phone and pushed Start off the tools' row. */}
+              {workspace && (
+                // The row's compact picker, like the Station's beside it, shows
+                // the choice. The select over it takes the press and the keys
+                // and keeps the phone field size, so focus does not zoom a page.
+                <span className="choice-trigger start-composer__workspace">
+                  <span aria-hidden="true">
+                    {WORKSPACE_LABELS[workspace.mode]}
+                  </span>
+                  <ArrowDownGlyph className="choice-caret" />
+                  <Select
+                    aria-label="Workspace"
+                    aria-describedby={
+                      pending || promptReadOnly
+                        ? pendingReasonId
+                        : workspaceReason
+                          ? workspaceReasonId
+                          : undefined
+                    }
+                    disabled={
+                      pending ||
+                      promptReadOnly ||
+                      Boolean(workspace.lockedReason)
+                    }
+                    value={workspace.mode}
+                    onChange={(event) =>
+                      workspace.onChange(
+                        event.target.value === 'worktree'
+                          ? 'worktree'
+                          : 'shared',
+                      )
+                    }
+                  >
+                    <option value="shared">{WORKSPACE_LABELS.shared}</option>
+                    <option
+                      value="worktree"
+                      disabled={Boolean(workspace.unavailableReason)}
+                    >
+                      {WORKSPACE_LABELS.worktree}
+                    </option>
+                  </Select>
+                </span>
+              )}
+              {workspaceReason ? (
+                <span id={workspaceReasonId} className="start-composer__folder">
+                  {workspaceReason}
+                </span>
+              ) : workspace?.mode === 'worktree' ? (
+                <span className="start-composer__folder">
+                  Runs in a new worktree
+                </span>
+              ) : (
+                project.status === 'ready' &&
+                project.folder &&
+                (project.folderIsHelp ? (
+                  !tipBesideModel && folderTip
+                ) : (
+                  <span
+                    className="start-composer__folder"
+                    title={project.folderTitle ?? project.folder}
+                  >
+                    {project.folder}
+                  </span>
+                ))
+              )}
+            </div>
+          )}
+        </AttachedNotice>
       </div>
-      {(!hideLocation || workspace || locationModel) && (
-        <div className="start-composer__location">
-          {!hideLocation && stationControl}
-          {locationModel &&
-            (tipBesideModel ? (
-              // The folder's "i" moves with the name: alone it took a line.
-              <span className="start-composer__model-help">
-                {modelName}
-                {folderTip}
-              </span>
-            ) : (
-              modelName
-            ))}
-          {/* Where the chat runs is one line: the Station, the checkout or
-              worktree, then the folder. In the bar this choice took a row of
-              its own on a phone and pushed Start off the tools' row. */}
-          {workspace && (
-            // The row's compact picker, like the Station's beside it, shows
-            // the choice. The select over it takes the press and the keys
-            // and keeps the phone field size, so focus does not zoom a page.
-            <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">{WORKSPACE_LABELS[workspace.mode]}</span>
-              <ArrowDownGlyph className="choice-caret" />
-              <Select
-                aria-label="Workspace"
-                aria-describedby={
-                  pending || promptReadOnly
-                    ? pendingReasonId
-                    : workspaceReason
-                      ? workspaceReasonId
-                      : undefined
-                }
-                disabled={
-                  pending || promptReadOnly || Boolean(workspace.lockedReason)
-                }
-                value={workspace.mode}
-                onChange={(event) =>
-                  workspace.onChange(
-                    event.target.value === 'worktree' ? 'worktree' : 'shared',
-                  )
-                }
-              >
-                <option value="shared">{WORKSPACE_LABELS.shared}</option>
-                <option
-                  value="worktree"
-                  disabled={Boolean(workspace.unavailableReason)}
-                >
-                  {WORKSPACE_LABELS.worktree}
-                </option>
-              </Select>
-            </span>
-          )}
-          {workspaceReason ? (
-            <span id={workspaceReasonId} className="start-composer__folder">
-              {workspaceReason}
-            </span>
-          ) : workspace?.mode === 'worktree' ? (
-            <span className="start-composer__folder">
-              Runs in a new worktree
-            </span>
-          ) : (
-            project.status === 'ready' &&
-            project.folder &&
-            (project.folderIsHelp ? (
-              !tipBesideModel && folderTip
-            ) : (
-              <span
-                className="start-composer__folder"
-                title={project.folderTitle ?? project.folder}
-              >
-                {project.folder}
-              </span>
-            ))
-          )}
-        </div>
-      )}
       {note && <p className="start-composer__note">{note}</p>}
       {children}
     </form>

@@ -290,8 +290,8 @@ Project Settings controls where work starts.
 
 Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
-control beside Start inside the message box, and a Station/location line below
-it. Attach, voice and More lead that control's row, which is one row at every
+control beside Start inside the message box, and a Station/location line as the
+box's last. Attach, voice and More lead that control's row, which is one row at every
 width from 320px: the tools, then Agent & model, then Start at the trailing
 edge with its whole label. Agent & model takes the room the others leave and
 gives it up in order instead of wrapping. The model shows its short name
@@ -528,9 +528,16 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
-- **Start on Home or a Project during an outage**: nothing starts. The text stays in the field, a line
-  under it says why, and the person presses Start again when Station is back. A
-  message sent in an open chat waits there as **Sends when connected**.
+- **Start on Home or a Project during an outage**: nothing starts. The text
+  stays in the field, and the box's last line says so in place of where the
+  chat runs: **Can't connect. Your message is kept.**, or **You're offline.
+  Your message is kept.** without a network. **Try again** asks for the Station
+  once more and starts the message if it answers; a second failure says how
+  often it was tried. A Station that returns by itself only changes the line to
+  **Connected again. You can press Start.** Typing puts it away. Nothing else
+  on the page moves
+  ([useKeptStart](../../src-ui/src/components/home/useKeptStart.ts)). A message
+  sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits
@@ -890,8 +897,8 @@ Preview off stops non-host operations and streams while keeping local content an
 drafts readable. See [Station connections](station-connection.md) for the full contract.
 
 Home and New Chat share the heading with its inline Project picker, optional
-No project action, compact Agent/Model row, and Station/location line below the
-message (the first-run Home puts the Project picker in the message box's bar and
+No project action, compact Agent/Model row, and Station/location line at the
+bottom of the message box (the first-run Home puts the Project picker in the message box's bar and
 drops the line while no other Station can be chosen). They reuse the same menus and selection memory. Responsive browser
 captures establish layout only; two-machine provider execution, reconnect,
 Windows lifecycle, and approval journeys require separate qualification before

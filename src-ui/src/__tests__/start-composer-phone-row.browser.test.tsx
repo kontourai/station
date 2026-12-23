@@ -518,10 +518,14 @@ for (const theme of ['dark', 'light'] as const)
         expect(middle(found.setup), at).toBeCloseTo(middle(found.tools), 0);
         expect(right(found.tools), at).toBeLessThanOrEqual(found.setup.x);
 
-        // Where it runs is under the box, not in the bar.
+        // Where it runs is the box's last line, under the bar.
         expect(found.workspace.y, at).toBeGreaterThanOrEqual(
-          found.field.y + found.field.height,
+          found.actions.y + found.actions.height,
         );
+        expect(
+          found.location.y + found.location.height,
+          at,
+        ).toBeLessThanOrEqual(found.field.y + found.field.height);
         expect(right(found.workspace), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,
         );

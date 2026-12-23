@@ -3,7 +3,11 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -822,8 +826,7 @@ describe('HomeView', () => {
   });
 
   describe('while the Station cannot be reached', () => {
-    const KEPT =
-      /^Can't connect to Station\. Your message stays here until you press Start again/;
+    const KEPT = "Can't connect. Your message is kept.";
     const opened = vi.fn((event: Event) => event.preventDefault());
     const recheck = vi.fn();
     beforeEach(() => {
@@ -847,22 +850,63 @@ describe('HomeView', () => {
       return field;
     };
 
-    test('Start keeps the message, says why once and asks for the Station again', async () => {
+    test('Start keeps the message, says so once and asks for the Station again', async () => {
       const field = await press();
       expect(recheck).toHaveBeenCalledTimes(1);
       expect(opened).not.toHaveBeenCalled();
       expect(field.value).toBe('Help me plan my day');
-      // Once, however often it is pressed.
-      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
       expect(screen.getAllByText(KEPT)).toHaveLength(1);
+    });
 
+    test('says how often it failed, and that the Station is back without sending', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const field = await press();
+        act(() => void vi.advanceTimersByTime(3_000));
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(recheck).toHaveBeenCalledTimes(2);
+        act(() => void vi.advanceTimersByTime(3_000));
+        expect(screen.getByText('Tried 2 times.')).toBeTruthy();
+
+        act(() => publishStationReachability(true));
+        expect(
+          screen.getByText('Connected again. You can press Start.'),
+        ).toBeTruthy();
+        expect(screen.queryByText(KEPT)).toBeNull();
+        expect(field.value).toBe('Help me plan my day');
+        expect(opened).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+        expect(opened).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    test('starts the message once when the Station answers the press', async () => {
+      await press();
       act(() => publishStationReachability(true));
-      expect(screen.queryByText(KEPT)).toBeNull();
-      expect(field.value).toBe('Help me plan my day');
-      // Nothing starts by itself: the person presses Start.
-      expect(opened).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
       expect(opened).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(KEPT)).toBeNull();
+    });
+
+    test('typing puts the notice away', async () => {
+      const field = await press();
+      fireEvent.change(field, { target: { value: 'Something else' } });
+      expect(screen.queryByText(KEPT)).toBeNull();
+      act(() => publishStationReachability(true));
+      expect(opened).not.toHaveBeenCalled();
+    });
+
+    test('says that this device is offline when it has no network', async () => {
+      act(() => onlineManager.setOnline(false));
+      try {
+        await press();
+        expect(
+          screen.getByText("You're offline. Your message is kept."),
+        ).toBeTruthy();
+      } finally {
+        act(() => onlineManager.setOnline(true));
+      }
     });
   });
 

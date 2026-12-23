@@ -3,6 +3,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { e2eOperatorAuthorizationHeaders } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { expectNothingMoves } from './helpers/no-movement';
 import {
   openStationDetailsDialog,
   STATION_CHIP_CONNECTED_NAME,
@@ -560,9 +561,12 @@ test.describe('compatibility-aware reconnect', () => {
         await expect(
           page.getByTestId('app-toolbar-connection'),
         ).toHaveAttribute('aria-label', /Can't connect/);
-        await start.click();
-        const kept = home.getByText(/^Can't connect to Station\. Your message/);
-        await expect(kept).toHaveCount(1);
+        const kept = home.getByText("Can't connect. Your message is kept.");
+        await expectNothingMoves(page, {
+          control: home.locator('.start-composer__box'),
+          action: () => start.click(),
+          message: kept,
+        });
         await expect(field).toHaveValue(message);
         await expect(
           page.getByText("Couldn't load this part of Station"),
@@ -570,13 +574,24 @@ test.describe('compatibility-aware reconnect', () => {
         await page.screenshot({
           path: testInfo.outputPath(`start-in-outage-${width}.png`),
         });
+        // A second try that fails is seen to have been one.
+        await home.getByRole('button', { name: 'Try again' }).click();
+        await expect(home.getByText('Tried 2 times.')).toBeVisible();
+        await page.screenshot({
+          path: testInfo.outputPath(`start-tried-twice-${width}.png`),
+        });
 
         // Back: nothing starts by itself, and one press sends it once.
         state.healthy = true;
         await check();
-        await expect(kept).toHaveCount(0);
+        await expect(
+          home.getByText('Connected again. You can press Start.'),
+        ).toBeVisible();
         await expect(field).toHaveValue(message);
         expect(sent()).toEqual([]);
+        await page.screenshot({
+          path: testInfo.outputPath(`start-back-${width}.png`),
+        });
         await start.click();
         await expect.poll(sent).toEqual([message]);
       });

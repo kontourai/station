@@ -1,0 +1,150 @@
+.attached-notice {
+  --attached-notice-line: max(
+    var(--st-picker-h, 28px),
+    var(--touch-target-min, 0px)
+  );
+  min-width: 0;
+}
+
+/* The line keeps its height with, without and before a notice. */
+.attached-notice--line {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-block-size: var(--attached-notice-line);
+}
+
+/* Keeps its space while the notice covers it. */
+.attached-notice__rest {
+  min-width: 0;
+}
+.attached-notice__rest[inert] {
+  visibility: hidden;
+}
+
+/* Always rendered, because it holds the status region; without a tone it has
+   no look and takes no press. */
+.attached-notice__strip {
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+/* It starts as tall as the line and grows down over its neighbours when the
+   text needs more, so nothing is cut off and nothing moves. */
+.attached-notice--line > .attached-notice__strip {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline: 0;
+  min-block-size: 100%;
+}
+
+.attached-notice__strip[data-tone] {
+  --tone: var(--st-warning);
+  --tone-line: var(--st-warning-line);
+  box-sizing: border-box;
+  isolation: isolate;
+  gap: var(--st-space-label);
+  min-block-size: max(100%, var(--attached-notice-line));
+  padding-inline: var(--k-space-3) var(--k-space-1);
+  border-radius: var(--st-radius-control);
+  border: var(--k-border-thin) solid var(--tone-line);
+  /* Mixed with the panel, not transparent, so nothing shows through. */
+  background: color-mix(in oklab, var(--tone) 12%, var(--k-panel));
+  color: var(--st-on-soft);
+  font-size: var(--st-body);
+  line-height: 1.3;
+  text-align: start;
+  pointer-events: auto;
+  animation: attached-notice-enter var(--motion-base) var(--ease-out);
+}
+.attached-notice__strip[data-tone="danger"] {
+  --tone: var(--st-danger);
+  --tone-line: var(--st-danger-line);
+}
+.attached-notice__strip[data-tone="success"] {
+  --tone: var(--st-success);
+  --tone-line: var(--st-success-line);
+}
+.attached-notice__strip[data-tone="info"] {
+  --tone: var(--st-info);
+  --tone-line: var(--st-info-line);
+}
+
+.attached-notice__icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--tone);
+}
+
+.attached-notice__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: var(--k-space-1);
+  overflow-wrap: anywhere;
+}
+.attached-notice__text:empty {
+  padding: 0;
+}
+/* With a second sentence below it, the first is the headline. */
+.attached-notice__title,
+.attached-notice__attempts {
+  font-weight: var(--st-w-strong);
+}
+
+/* The press area is the whole height of the line. */
+.attached-notice__strip .button {
+  flex: none;
+  min-block-size: var(--attached-notice-line);
+  /* Over the strip's own border, so the full height does not make it grow. */
+  margin-block: calc(-1 * var(--k-border-thin));
+  color: var(--st-on-soft);
+  font-size: inherit;
+}
+.attached-notice__strip .button--link {
+  text-decoration: underline;
+}
+.attached-notice__dismiss {
+  margin-inline-start: auto;
+}
+
+/* Hangs from an edge of its parent, over what lies there. */
+.attached-notice--over {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+}
+.attached-notice--bottom {
+  inset-block-start: 100%;
+}
+.attached-notice--top {
+  inset-block-end: 100%;
+}
+.attached-notice--over > .attached-notice__strip[data-tone] {
+  box-shadow: var(--st-elev-2);
+}
+
+.attached-notice__flash {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--tone-line);
+  opacity: 0;
+  animation: attached-notice-flash var(--motion-slow) var(--ease-out);
+}
+.attached-notice--over > .attached-notice__strip {
+  position: relative;
+}
+
+@keyframes attached-notice-enter {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes attached-notice-flash {
+  from {
+    opacity: 1;
+  }
+}
