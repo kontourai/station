@@ -363,6 +363,19 @@ export function requestedEffortLabel(
  * selected descriptor does not report. This prevents an effort from a prior
  * model silently leaking into the next turn.
  */
+/**
+ * Saved options under the names every engine reads. Older chats kept the
+ * effort as `reasoningEffort`, which only some engines still accept.
+ */
+export function currentOptionNames(
+  saved: Record<string, unknown>,
+): Record<string, unknown> {
+  const { reasoningEffort, ...rest } = saved;
+  return typeof reasoningEffort === 'string' && rest.effort === undefined
+    ? { ...rest, effort: reasoningEffort }
+    : rest;
+}
+
 export function sanitizeRuntimeOptionsForModel(
   model: SelectableModel | undefined,
   current: Record<string, unknown>,

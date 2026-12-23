@@ -338,6 +338,19 @@ describe('a held open answer under the real patch', () => {
       expect(chat()?.error).toBeUndefined();
     });
 
+    // The same option must be sent whether or not the list was confirmed.
+    test('a kept model keeps its effort, under the name every engine reads', async () => {
+      activeChatsStore.updateChat(TAB, {
+        requestedProviderOptions: { reasoningEffort: 'medium', mode: 'plan' },
+      });
+      render(view({ modelsStale: true, modelsChecking: false }));
+      await settled();
+      expect(chat()?.requestedProviderOptions).toEqual({
+        effort: 'medium',
+        mode: 'plan',
+      });
+    });
+
     test('a confirmed list without the model still reports it', async () => {
       render(
         view({
