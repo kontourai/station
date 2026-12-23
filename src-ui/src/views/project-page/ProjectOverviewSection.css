@@ -41,7 +41,8 @@
   color: var(--st-text);
   background: transparent;
   border: 0;
-  padding: 0;
+  /* A title on two lines keeps the room one line has. */
+  padding: var(--k-space-2) 0;
   cursor: pointer;
   font: inherit;
   overflow-wrap: anywhere;
