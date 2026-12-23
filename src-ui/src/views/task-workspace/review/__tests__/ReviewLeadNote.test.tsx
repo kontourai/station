@@ -132,6 +132,7 @@ it('says so on the comment only once the turn it went to has ended', () => {
       {...props}
     />,
   );
+  expect(screen.getByText(/^Sent to Review lead/)).toBeTruthy();
   expect(screen.queryByText(/without replying here/)).toBeNull();
   rerender(
     <ReviewThreadCard thread={{ ...sent, leadTurn: turn }} {...props} />,
@@ -139,6 +140,7 @@ it('says so on the comment only once the turn it went to has ended', () => {
   expect(
     screen.getByText('Review lead finished without replying here'),
   ).toBeTruthy();
+  expect(screen.queryByText(/^Sent to/)).toBeNull();
   // Sending again could not bring an answer here either.
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Resolve thread 4' }));

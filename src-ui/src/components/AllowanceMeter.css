@@ -1,47 +1,25 @@
+/* The shared meter recipe draws the shape. An allowance adds its state colour
+   and a track that a host can tint or hatch. */
 .allowance-meter {
   --meter-fill: var(--k-positive);
   --allowance-track: var(--k-line-strong);
-  appearance: var(--st-drawn-control, none);
   inline-size: 100%;
-  block-size: var(--k-space-2);
-  border: 0;
-  border-radius: var(--k-radius-sm);
   /* Forced colors paint this, so an empty track keeps a visible edge. */
   outline: var(--k-border-thin) solid transparent;
   outline-offset: calc(-1 * var(--k-border-thin));
   background-color: var(--allowance-track);
-  accent-color: var(--meter-fill);
   overflow: hidden;
 }
+
 .allowance-meter--low {
   --meter-fill: var(--k-caution);
 }
+
 .allowance-meter--critical {
-  accent-color: var(--k-negative);
+  --meter-fill: var(--k-negative);
 }
 
-/* Remove Chromium's inset rows without changing WebKit's native display. */
-.allowance-meter::-webkit-meter-inner-element {
-  grid-template-rows: 0 1fr 0;
-}
+/* The track is painted on the meter itself, so the bar must not cover it. */
 .allowance-meter::-webkit-meter-bar {
-  height: 100%;
-  min-height: 100%;
-  margin: 0;
-  border: none;
   background: transparent;
-}
-.allowance-meter::-webkit-meter-optimum-value {
-  background: var(--meter-fill);
-}
-.allowance-meter::-moz-meter-bar {
-  background: var(--meter-fill);
-}
-.allowance-meter--critical::-webkit-meter-optimum-value,
-.allowance-meter--critical::-webkit-meter-suboptimum-value,
-.allowance-meter--critical::-webkit-meter-even-less-good-value {
-  background: var(--k-negative);
-}
-.allowance-meter--critical::-moz-meter-bar {
-  background: var(--k-negative);
 }

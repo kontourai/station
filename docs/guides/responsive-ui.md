@@ -265,8 +265,9 @@ The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
 rest and during a drag, and tinted with the brand colour while dragged or
 focused. The bar's 44px row starts under the band, so the grip never lies over
-the title or the controls, and the band's grab area reaches up over the page
-rather than down over them. On a short touch window (540px or less in height,
+the title or the controls. When collapsed, the band stops at the dock edge so
+the last visible pixels of the page still take taps. An open, partial dock
+extends its grab area up over the page. On a short touch window (540px or less in height,
 such as a phone held sideways), where the bar is 45px, the band is 4px and lies
 over the row's top edge. In that short window an open bottom dock fills
 the space below the safe area, covering the toolbar even at Half.

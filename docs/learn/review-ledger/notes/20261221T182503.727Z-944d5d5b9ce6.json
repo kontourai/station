@@ -1,0 +1,129 @@
+{
+  "revision": "b7064f2f1d7b2f22b7183a8659c43c8b308f3bb1",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The composer keeps its own scaled font choice above the floor. Verified the mounted composer through 90%, regular and enlarged text.","inputs":["docs/design/chat-composer.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. No transitions, reduced-motion preference or animation timing changes.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. Overlay placement, keyboard steering and dock repositioning are unchanged.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. Read-only textareas remain excluded. Session event playback and transcript navigation are unchanged.","inputs":["docs/design/session-tape-replay.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. Text preferences and density still apply from the same account and device sources. Checked Compact at 90% and 125%.","inputs":["docs/design/settings-architecture.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The shared editor may gain legibility on phones. Connection selection, credential entry and the saved route keep their behavior.","inputs":["docs/guides/connections.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The same 16px minimum applies to editable transcript fields. Import, validation and storage are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. Both phone and coarse-pointer rules now protect editable textareas against later route CSS. Verified the mounted Board at 320px and 390px in Chromium and WebKit, including Compact at 90% and 125%.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The starter steps and initial data stay the same. Only editable field size is in scope.","inputs":["docs/guides/starter-work.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The 16px minimum stays fixed. At 125% Compact, Description and Note grow to 17.5px. Larger composer text remains adjustable.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. No walkthrough steps, control names or ordering changed. Historical images retain their original evidence scope.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The selector only affects rendered editable text. No request, persistence or authority path changed.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The shared field minimum now wins over route-level font inheritance. The existing role and touch sizing guidance still applies.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The smoke workflow and meaning of its recorded evidence are unchanged. No provider result is inferred from visual checks.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. Room editing uses the shared phone minimum. No change to draft ownership, sharing or the recorded acceptance boundaries.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The steps to open Chat, choose an engine or edit a Board are unchanged. No new control or choice was added.","inputs":["docs/user/getting-started.md","src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. No change to the library scope, filters or detail data.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed the shared mobile textarea rule and Details repository text size. The field sizing change leaves icon rendering and all platform assets unchanged.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Reviewed the image for project-with-task against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the image for shared-task-document against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Reviewed the image for connections-models against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/connections-models.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the image for inspect-request against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the opening frame for inspect-request against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Reviewed the opening frame for connections-tour against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Reviewed the image for repository-knowledge against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Reviewed the image for repository-knowledge-narrow against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Reviewed the image for oauth-mcp-sign-in-comparison against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/oauth-mcp-sign-in-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Reviewed the image for oauth-mcp-picker-comparison against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/oauth-mcp-picker-comparison.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed the image for operator-s3-paired-before-sign-in against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the image for operator-s3-consent-sign-in against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed the image for operator-s3-paired-after-sign-in against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed the image for operator-s3-other-browser-refused against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the image for operator-s4-before-sign-in against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the image for operator-s4-after-sign-in against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the image for operator-s4-step-up-review against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the image for operator-s4-after-step-up against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the image for session-goals-before-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the image for session-goals-before-390-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-before-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the image for session-goals-before-1440-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-before-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the image for session-goals-before-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the image for session-goals-after-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the image for session-goals-after-390-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the image for session-goals-after-1440-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-after-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the image for session-goals-after-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/session-goals-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Reviewed the image for agent-efficiency-learning-390-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-learning-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Reviewed the image for agent-efficiency-learning-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-learning-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Reviewed the image for agent-efficiency-learning-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-learning-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Reviewed the image for agent-efficiency-learning-1440-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-learning-1440-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Reviewed the image for agent-efficiency-working-configuration against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-working-configuration.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Reviewed the image for agent-efficiency-compaction against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Reviewed the image for agent-efficiency-supervision against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Reviewed the image for agent-efficiency-usage against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the image for updates-before-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/updates-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the image for updates-after-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the image for updates-before-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/updates-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the image for updates-after-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the image for updates-history-after-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the image for updates-notes-after-390-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Reviewed the image for child-tool-text-before-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/child-tool-text-before-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Reviewed the image for child-tool-text-after-390-dark against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/child-tool-text-after-390-dark.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Reviewed the image for child-tool-text-before-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/child-tool-text-before-1440-light.png","src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Reviewed the image for child-tool-text-after-1440-light against the shared mobile textarea size change. The recorded controls and task remain representative. No media was replaced and this is not a new runtime capture.","inputs":["docs/learn/media/child-tool-text-after-1440-light.png","src-ui/src/index.css"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "f13c685a43a1ebb06bcb01cf64b48b7c49d4a05c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked Chat Details against the Usage source and account tests. A direct remote chat cannot inherit the host’s saved profile, even with matching connection IDs. A known local Claude engine keeps its selected profile. The chat totals and account reset guidance still apply.","inputs":["docs/user/getting-started.md"]}
+  ]
+}
