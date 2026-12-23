@@ -395,7 +395,7 @@ test('a refused presence sits below the Task controls without moving them', asyn
           box!.y + box!.height - 1,
         );
       expect(notice.x + notice.width).toBeLessThanOrEqual(width);
-      const retry = alert.getByRole('button', { name: 'Try again' });
+      const retry = alert.getByRole('button', { name: 'Try now' });
       expect(
         Math.round((await retry.boundingBox())!.height),
       ).toBeGreaterThanOrEqual(44);
@@ -403,7 +403,7 @@ test('a refused presence sits below the Task controls without moving them', asyn
       await page.keyboard.press('Tab');
       expect(
         await retry.evaluate((node) => node === document.activeElement),
-        `${width}px: Try again follows the controls`,
+        `${width}px: Try now follows the controls`,
       ).toBe(true);
       await page.keyboard.press('Enter');
       expect(await page.evaluate('window.retried')).toBe(true);

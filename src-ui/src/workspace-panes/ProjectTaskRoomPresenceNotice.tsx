@@ -16,7 +16,7 @@ export function ProjectTaskRoomPresenceNotice({ taskId }: { taskId: string }) {
           ? {
               tone: 'warning',
               text: room.presenceError,
-              action: { label: 'Try again', onClick: room.retryPresence },
+              action: { label: 'Try now', onClick: room.retryPresence },
             }
           : null
       }
