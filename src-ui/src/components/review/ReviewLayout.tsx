@@ -18,7 +18,7 @@ import { SplitPaneLayout } from '../SplitPaneLayout';
 import { ErrorState } from '../state';
 import { IndependentReviewReceiptDetail } from './IndependentReviewReceiptDetail';
 import { IndependentReviewRunModal } from './IndependentReviewRunModal';
-import { ProposedChangeDetail } from './ProposedChangeDetail';
+import { CHANGE_WORDS, ProposedChangeDetail } from './ProposedChangeDetail';
 import {
   type ProposedChangeDecision,
   useProposedChangeDecision,
@@ -220,7 +220,7 @@ function ProjectReview({ projectSlug, projectName }: ReviewLayoutProps) {
         .map((change) => ({
           id: change.id,
           name: change.path,
-          subtitle: `${change.sourceRuntime} | ${change.contentKind}`,
+          subtitle: `${CHANGE_WORDS[change.changeType]} by ${change.sourceRuntime}`,
           section: PROPOSED_CHANGES_SECTION,
         })),
       ...surveyReviews

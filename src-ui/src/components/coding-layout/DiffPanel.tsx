@@ -70,7 +70,7 @@ type DiffCommentSide = DiffComment['side'];
  * the library's pair is hidden through its own stylesheet hook, which reaches
  * into the diff's shadow root where a page rule cannot.
  */
-const LIBRARY_FILE_COUNTS_HIDDEN =
+export const LIBRARY_FILE_COUNTS_HIDDEN =
   '[data-metadata] > [data-additions-count], [data-metadata] > [data-deletions-count] { display: none; }';
 
 /** Metadata carried on each annotated diff line: its comments + composer flag. */
@@ -132,7 +132,7 @@ const sideLineKey = (side: DiffCommentSide, lineNumber: number) =>
  * theme name differs, and DiffPanel.test then finds no `var(--diff-*)` in the
  * rendered diff.
  */
-const DIFF_THEME = 'station-diff';
+export const DIFF_THEME = 'station-diff';
 registerCustomTheme(DIFF_THEME, () =>
   import('../../highlight/station-syntax-theme').then((module) =>
     module.createStationDiffTheme(),
@@ -152,7 +152,7 @@ function readStationTheme(): StationTheme {
  * Tracks Station's current theme. ThemeToggle writes `data-theme` on the
  * document element, so we mirror that and re-read whenever it changes.
  */
-function useStationTheme(): StationTheme {
+export function useStationTheme(): StationTheme {
   const [theme, setTheme] = useState<StationTheme>(readStationTheme);
 
   useEffect(() => {

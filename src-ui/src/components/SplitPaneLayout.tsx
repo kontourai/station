@@ -826,7 +826,10 @@ export function SplitPaneLayout({
       mobileReturnFocusFrameRef.current =
         returnChain.length > 0
           ? restoreReturnFocus(returnChain, closingSurface)
-          : requestAnimationFrame(() => listRef.current?.focus());
+          : // Nobody pressed a key to get here, so the list takes focus unseen.
+            requestAnimationFrame(() =>
+              listRef.current?.focus({ focusVisible: false }),
+            );
       mobileFocusReturnRef.current = [];
       returningFromMobileDetailRef.current = false;
       pendingMobileFocusRef.current = null;
