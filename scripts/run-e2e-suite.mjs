@@ -46,6 +46,10 @@ import {
   execFileSyncBounded,
   spawnSyncBounded,
 } from './lib/bounded-capture.mjs';
+import {
+  assertNoHostEngines,
+  hiddenHostEnginesEnv,
+} from './lib/e2e-host-engines.mjs';
 import { copyBoundedE2EEvidence } from './lib/e2e-latest-evidence.mjs';
 import {
   resolveE2ERunnerSelection,
@@ -2425,6 +2429,14 @@ export function establishedUserPlaywrightEnv(suite) {
     : { STATION_E2E_ESTABLISHED_USER: '1' };
 }
 
+/** Only the live smoke means to run the engines installed on this computer. */
+export function suiteUsesHostEngines(suite, selectedSpecs = undefined) {
+  return (
+    suite === 'smoke-live' &&
+    !isHumanOnlyTaskRecoverySelection(suite, selectedSpecs)
+  );
+}
+
 /** Isolate imported history without removing authentication from live engines. */
 export function e2eProviderConfigEnv(
   suite,
@@ -2432,9 +2444,7 @@ export function e2eProviderConfigEnv(
   inheritedEnv = process.env,
   selectedSpecs = undefined,
 ) {
-  const retainHostAuthentication =
-    suite === 'smoke-live' &&
-    !isHumanOnlyTaskRecoverySelection(suite, selectedSpecs);
+  const retainHostAuthentication = suiteUsesHostEngines(suite, selectedSpecs);
   return {
     STATION_EXTERNAL_CLAUDE_SOURCE_ROOT: roots.claude,
     STATION_EXTERNAL_CODEX_SOURCE_ROOT: roots.codex,
@@ -2716,6 +2726,9 @@ async function main() {
   const codexConfigDir = mkdtempSync(join(tmpdir(), `${instance}-codex-`));
   const openCodeDataDir = mkdtempSync(join(tmpdir(), `${instance}-opencode-`));
   const grokHomeDir = mkdtempSync(join(tmpdir(), `${instance}-grok-`));
+  const hiddenEngines = suiteUsesHostEngines(suite, specs)
+    ? null
+    : hiddenHostEnginesEnv();
   const suitePorts = E2E_SUITE_PORTS[suite];
   // station#1177: de-herd concurrent sessions off the shared preferred block.
   const jitter = portBiasJitter(Math.random, suite);
@@ -2782,6 +2795,7 @@ async function main() {
               // provider.
               env: {
                 ...process.env,
+                ...hiddenEngines?.env,
                 // Scrubbed, not merely assumed absent (#2091).
                 // `tests/device-pane.spec.ts` asserts that an UNCONFIGURED
                 // Station renders its setup card through the real route and
@@ -2922,6 +2936,8 @@ async function main() {
     rmSync(codexConfigDir, { recursive: true, force: true });
     rmSync(openCodeDataDir, { recursive: true, force: true });
     rmSync(grokHomeDir, { recursive: true, force: true });
+    if (hiddenEngines)
+      rmSync(hiddenEngines.remove, { recursive: true, force: true });
     // The coordinator supplies a unique root only for the full coverage run.
     // Retain each failed bucket's screenshots, traces, and bounded logs before
     // its runner-local cleanup can reclaim the instance directory.
@@ -2953,6 +2969,11 @@ async function main() {
       uiPort,
       operatorCredential,
     });
+    if (hiddenEngines)
+      await assertNoHostEngines(
+        `http://localhost:${serverPort}`,
+        e2eOperatorAuthorizationHeaders(operatorCredential),
+      );
     // Ordinary suites exercise an established, ready Station. Persist the
     // explicit Station-engine choice in their throwaway home. Playwright also
     // receives an established-user browser profile below because many product
@@ -3022,6 +3043,7 @@ async function main() {
           {
             env: {
               ...process.env,
+              ...hiddenEngines?.env,
               PLAYWRIGHT_JSON_OUTPUT_FILE: join(outputRoot, 'report.json'),
               PLAYWRIGHT_BROWSERS_PATH:
                 process.env.PLAYWRIGHT_BROWSERS_PATH ?? '0',
@@ -3135,6 +3157,8 @@ async function main() {
         rmSync(codexConfigDir, { recursive: true, force: true });
         rmSync(openCodeDataDir, { recursive: true, force: true });
         rmSync(grokHomeDir, { recursive: true, force: true });
+        if (hiddenEngines)
+          rmSync(hiddenEngines.remove, { recursive: true, force: true });
         if (!runFailure && cleanup.errors.length === 0) {
           try {
             removeE2ETestResults(process.cwd(), instance);

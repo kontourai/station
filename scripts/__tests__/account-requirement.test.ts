@@ -174,15 +174,21 @@ describe('E2E declarations', () => {
     const refused = [
       `${spec.path} needs a signed-in account, so the PR browser smoke cannot start it.`,
     ];
-    const { journeys, whenChanged } = PR_BROWSER_SMOKE_CONTRACT;
+    const contract = PR_BROWSER_SMOKE_CONTRACT;
     expect(
-      prSmokeAccountErrors({ journeys: [...journeys, spec], whenChanged }),
+      prSmokeAccountErrors({
+        ...contract,
+        journeys: [...contract.journeys, spec],
+      }),
     ).toEqual(refused);
     // Its own file, or the page it covers, changed.
     expect(
       prSmokeAccountErrors({
-        journeys,
-        whenChanged: [...whenChanged, { ...spec, inputs: [spec.path] }],
+        ...contract,
+        whenChanged: [
+          ...contract.whenChanged,
+          { ...spec, inputs: [spec.path] },
+        ],
       }),
     ).toEqual(refused);
   });

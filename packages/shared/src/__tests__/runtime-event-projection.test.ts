@@ -3906,7 +3906,7 @@ describe('projectRuntimeEventsToMessages — a turn that ended with nothing to s
     });
   });
 
-  it.each([
+  it.each<[string, string, 'user' | 'stall' | undefined, string]>([
     ['the person stopped it', 'interrupted', 'user', 'Canceled'],
     ['an engine reported a plain stop', 'cancelled', undefined, 'Canceled'],
     ['the person forced it', FORCED_STOP_REASON, undefined, 'Canceled'],

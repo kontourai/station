@@ -1,0 +1,108 @@
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { BUILTIN_ACP_ENGINES } from '../../src-server/providers/llm/builtin-acp-engines.js';
+import { NATIVE_ENGINE_CANDIDATES } from '../../src-server/runtime/bootstrap/native-engine-adoption.js';
+import {
+  assertNoHostEngines,
+  HOST_ENGINE_PROGRAMS,
+  hiddenHostEnginesEnv,
+} from '../lib/e2e-host-engines.mjs';
+import { suiteUsesHostEngines } from '../run-e2e-suite.mjs';
+
+const folders: string[] = [];
+const folder = () => {
+  const path = mkdtempSync(join(tmpdir(), 'e2e-host-engines-'));
+  folders.push(path);
+  return path;
+};
+afterEach(() => {
+  for (const path of folders.splice(0))
+    rmSync(path, { recursive: true, force: true });
+});
+
+describe('a browser suite cannot reach the engines on this computer', () => {
+  test('every engine Station can run is hidden by name', () => {
+    // A program Station manages itself lives in its home, which a suite empties.
+    const commands = BUILTIN_ACP_ENGINES.map(({ command }) => command).filter(
+      (command) => /^[\w-]+$/.test(command),
+    );
+    expect(HOST_ENGINE_PROGRAMS).toEqual(
+      expect.arrayContaining([
+        ...commands,
+        ...NATIVE_ENGINE_CANDIDATES.map(({ cli }) => cli),
+      ]),
+    );
+  });
+
+  test('the PATH keeps every other program and loses the engines', () => {
+    const bin = folder();
+    for (const name of ['node', 'claude', 'kiro-cli', 'codex.cmd']) {
+      writeFileSync(join(bin, name), '#!/bin/sh\n');
+      chmodSync(join(bin, name), 0o755);
+    }
+    const plain = folder();
+    mkdirSync(join(plain, 'nested'));
+    const hidden = hiddenHostEnginesEnv(
+      { PATH: [bin, plain, '/not/there'].join(delimiter) },
+      folder(),
+    );
+    const [shown, ...rest] = hidden.env.PATH.split(delimiter);
+    expect(readdirSync(shown)).toEqual(['node']);
+    expect(existsSync(join(shown, 'node'))).toBe(true);
+    expect(rest).toEqual([plain, '/not/there']);
+    // Without this Station also reads the login shell and the install folders.
+    expect(hidden.env.STATION_DISABLE_LOGIN_PATH_RESOLVE).toBe('1');
+  });
+
+  test('only the live smoke keeps them', () => {
+    expect(suiteUsesHostEngines('smoke-live')).toBe(true);
+    for (const suite of ['product', 'extended', 'pr-smoke', 'screenshot'])
+      expect(suiteUsesHostEngines(suite)).toBe(false);
+  });
+
+  const answers = (...bodies: unknown[]) => {
+    const fetchImpl = vi.fn();
+    for (const body of bodies)
+      fetchImpl.mockResolvedValueOnce(Response.json(body));
+    return fetchImpl;
+  };
+  const observed = (detected: boolean) => ({
+    success: true,
+    detection: {
+      status: 'observed',
+      engines: [{ name: 'Kiro CLI', detected }],
+    },
+  });
+
+  test('a Station that still finds one stops the run', async () => {
+    await expect(
+      assertNoHostEngines('http://station', {}, answers(observed(true))),
+    ).rejects.toThrow(/can see real engines on this computer \(Kiro CLI\)/);
+    await expect(
+      assertNoHostEngines('http://station', {}, answers(observed(false))),
+    ).resolves.toBeUndefined();
+  });
+
+  test('a look that could not be made is tried again, and never passes', async () => {
+    const late = {
+      success: true,
+      detection: { status: 'unobserved', reason: 'timed_out' },
+    };
+    await expect(
+      assertNoHostEngines('http://station', {}, answers(late, observed(false))),
+    ).resolves.toBeUndefined();
+    await expect(
+      assertNoHostEngines('http://station', {}, answers(late, late, late)),
+    ).rejects.toThrow(/Could not check .*: timed_out\./);
+  });
+});
