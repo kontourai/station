@@ -126,7 +126,14 @@ signature checks, backup and rollback always apply _(engineering addition)_.
 
 1. this record;
 2. separate updater signing keys for Nightly and Stable, as ADR 0020 D6
-   requires. A Stable app must never accept an update signed for Nightly.
+   requires. While an app is on Stable, it must never accept an update signed
+   for Nightly.
+
+The first Stable app should carry both public keys and accept only the key of
+the channel the person chose _(engineering addition)_. An app that knows only
+one key would refuse the other channel's updates, and could learn the second
+key only from an update signed with the first. A release candidate built before
+the split carries the shared key, so promotion needs a candidate built after it.
 
 **After it**, in this order _(engineering addition)_:
 
