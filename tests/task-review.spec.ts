@@ -833,7 +833,7 @@ syncBuiltinESMExports();
       await comment('Move the trial button up.', 'Above the plan list?');
       await send.click();
       await expect(
-        card(3).getByRole('img', { name: /^Received/ }),
+        card(3).locator('[data-delivery-state="received"]'),
       ).toBeVisible();
       for (const number of [2, 3])
         await expect(card(number).getByText(after)).toHaveCount(0);
