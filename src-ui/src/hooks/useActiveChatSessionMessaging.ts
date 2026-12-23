@@ -460,6 +460,13 @@ export function useSendMessage(
          * visual skill, a replay, or storage unavailable).
          */
         onDurable?: () => void;
+        /**
+         * The composer's text was taken out of the box when the person pressed
+         * Enter (`takeText`): the box holds what they typed since, which this
+         * send never clears. `left` once it is on its way, so the next message
+         * may follow; `giveBack` when a steer that left was refused.
+         */
+        takenText?: { left(): void; giveBack(): void };
         /** Retire recovery actions whose originating submission was superseded. */
         claimRetry?: () => boolean;
         skipPersonalApprovalDefault?: boolean;
@@ -849,7 +856,8 @@ export function useSendMessage(
           'mcpPromptOrigin' in result
         ) {
           if (steerOpenTurn) {
-            updateChat(sessionId, { input: submittedDraft });
+            if (!options?.takenText)
+              updateChat(sessionId, { input: submittedDraft });
             addEphemeralMessage(sessionId, {
               role: 'system',
               endsWhen: 'turn-idle',
@@ -977,7 +985,8 @@ export function useSendMessage(
             liveSteer = undefined;
             throw new Error('Station authority changed.');
           }
-          if (
+          if (options?.takenText) options.takenText.left();
+          else if (
             activeChatsStore.getSnapshot()[sessionId]?.input === submittedDraft
           )
             clearInput(sessionId);
@@ -1021,7 +1030,8 @@ export function useSendMessage(
                   ? 'The conversation changed before Station could accept the steer. Try again.'
                   : 'This steer conflicted with an earlier message. Review the conversation.';
               await liveSteer.refused();
-              if (
+              if (options?.takenText) options.takenText.giveBack();
+              else if (
                 (activeChatsStore.getSnapshot()[sessionId]?.input ?? '') === ''
               )
                 updateChat(sessionId, { input: submittedDraft });
@@ -1195,7 +1205,20 @@ export function useSendMessage(
       // reached nothing, whatever it was.
       let requestMade = false;
 
-      if (!leaveComposer) clearInput(sessionId);
+      // What was typed, or added as a file, since Enter is the next message's.
+      const sentIds = new Set(attachments?.map(({ id }) => id));
+      const filesLeft = options?.takenText
+        ? {
+            attachments: currentState?.attachments?.filter(
+              ({ id }) => !sentIds.has(id),
+            ),
+            attachmentStages: currentState?.attachmentStages?.filter(
+              ({ clientAttachmentId }) => !sentIds.has(clientAttachmentId),
+            ),
+          }
+        : { attachments: [], attachmentStages: [] };
+      if (options?.takenText) options.takenText.left();
+      else if (!leaveComposer) clearInput(sessionId);
       // The person sent again: a notice about what they did last (command
       // output, a refused attempt, a confirmation) has been read and acted on.
       // An outbox replay is not their send and leaves those notices alone.
@@ -1214,7 +1237,7 @@ export function useSendMessage(
         // The window a Stop has to be held through, named (
         // review): from here until this dispatch's own `turn.started`.
         pendingClientTurnId: resolvedTurnId,
-        ...(leaveComposer ? {} : { attachments: [], attachmentStages: [] }),
+        ...(leaveComposer ? {} : filesLeft),
         // A new attempt for this key: a lookup answer about an earlier one
         // (a `received` whose refusal was lost in transit, before the
         // lookup-driven resend) describes nothing in flight now.

@@ -98,6 +98,7 @@ import {
   useRoomDraftValue,
 } from '../../components/room/useRoomDraft';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { withoutSentLine } from '../../hooks/composer-outgoing';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageActions';
@@ -1186,8 +1187,9 @@ function ProjectRoomSession({
       return;
     }
     if (!retry) {
-      // The message now lives in the conversation as a pending row.
-      setText('');
+      // The message now lives in the conversation as a pending row. What was
+      // typed while its files uploaded is the next one's.
+      setText((current) => withoutSentLine(current, text));
       setPeople(undefined);
       setReplyTo(undefined);
       room.notifyTyping(false);
