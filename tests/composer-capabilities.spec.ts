@@ -925,7 +925,7 @@ for (const [label, viewport] of [
     });
   });
 
-  test(`${label}: the unavailable microphone dialog contains reverse Tab from its panel`, async ({
+  test(`${label}: dictation setup opens, holds focus and closes by keyboard`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -939,15 +939,25 @@ for (const [label, viewport] of [
     await installMockOrchestrationSse(page);
     await seedRoutes(page, executionRequests);
     const { composer } = await openStartComposer(page, label);
-    const mic = composer.getByRole('button', {
-      name: 'Microphone unavailable',
-    });
-    await mic.focus();
-    await mic.press('Enter');
-    const dialog = page.getByRole('dialog', {
-      name: 'Microphone unavailable',
-    });
-    await expect(dialog).toBeFocused();
+    const mic = composer.getByRole('button', { name: 'Set up dictation' });
+    await expect(mic).toBeVisible();
+    // By keyboard alone: Tab from the message box to the microphone.
+    await composer
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .focus();
+    let reached = false;
+    for (let tabs = 0; tabs < 15 && !reached; tabs += 1) {
+      await page.keyboard.press('Tab');
+      reached = await mic.evaluate((el) => el === document.activeElement);
+    }
+    expect(reached, 'Tab reaches Set up dictation').toBe(true);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Set up dictation' });
+    await expect
+      .poll(() =>
+        dialog.evaluate((panel) => panel.contains(document.activeElement)),
+      )
+      .toBe(true);
     await page.keyboard.press('Shift+Tab');
     await expect(dialog.locator(':focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -1319,30 +1329,27 @@ test.describe('on a touch phone', () => {
     const field = composer.getByRole('textbox', {
       name: 'What would you like done?',
     });
-    const mic = composer.getByRole('button', {
-      name: 'Microphone unavailable',
-    });
-    await expect(mic).toHaveAttribute('aria-disabled', 'true');
-    // The control is aria-disabled for recording, but its actual hit area
-    // remains a touch target for the explanation.
+    // With nobody chosen to hear them, the microphone opens setup.
+    const mic = composer.getByRole('button', { name: 'Set up dictation' });
+    await expect(mic).not.toHaveAttribute('aria-disabled', 'true');
     const micBox = await mic.boundingBox();
     expect(micBox).toBeTruthy();
     await page.touchscreen.tap(
       micBox!.x + micBox!.width / 2,
       micBox!.y + micBox!.height / 2,
     );
-    const reason = page.getByRole('dialog', { name: 'Microphone unavailable' });
-    await expect(reason).toContainText(/unavailable|not supported/i);
-    await reason.evaluate((panel) =>
+    const setup = page.getByRole('dialog', { name: 'Set up dictation' });
+    await expect(setup.getByRole('button', { name: 'Record' })).toBeDisabled();
+    await setup.evaluate((panel) =>
       Promise.all(panel.getAnimations().map((animation) => animation.finished)),
     );
-    const reasonBox = await reason.boundingBox();
-    expect(reasonBox).toBeTruthy();
-    expect(reasonBox!.x).toBeGreaterThanOrEqual(0);
-    expect(reasonBox!.y).toBeGreaterThanOrEqual(0);
-    expect(reasonBox!.x + reasonBox!.width).toBeLessThanOrEqual(390);
-    expect(reasonBox!.y + reasonBox!.height).toBeLessThanOrEqual(844);
-    await evidence(page, testInfo, 'touch-microphone-reason-phone.png');
+    const setupBox = await setup.boundingBox();
+    expect(setupBox).toBeTruthy();
+    expect(setupBox!.x).toBeGreaterThanOrEqual(0);
+    expect(setupBox!.y).toBeGreaterThanOrEqual(0);
+    expect(setupBox!.x + setupBox!.width).toBeLessThanOrEqual(390);
+    expect(setupBox!.y + setupBox!.height).toBeLessThanOrEqual(844);
+    await evidence(page, testInfo, 'touch-dictation-setup-phone.png');
     await page.keyboard.press('Escape');
     await field.tap();
     await closeRunSetup(page);
