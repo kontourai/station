@@ -2039,13 +2039,13 @@ describe('Chat workspace owns only what it adds', () => {
     expect(fixture.openModelForExecution).toHaveBeenCalledOnce();
   });
 
-  test('without Chat workspace the More menu keeps Summarize and Step through this chat', async () => {
+  test('without Chat workspace the More menu keeps Summarize and Event replay', async () => {
     fixture.authority = AUTHORITY;
     deviceSettingsStore.set('developerToolsEnabled', true);
     renderDock();
     const menu = await openDockMore();
     within(menu).getByRole('menuitem', { name: 'Summarize chat' });
-    within(menu).getByRole('menuitem', { name: 'Step through this chat' });
+    within(menu).getByRole('menuitem', { name: 'Event replay' });
   });
 
   test('without Chat workspace a chat this window cannot change has no Summarize row', async () => {
@@ -2058,7 +2058,7 @@ describe('Chat workspace owns only what it adds', () => {
     ).toBeNull();
   });
 
-  test('without Chat workspace the phone sheet keeps Summarize and Step through this chat', async () => {
+  test('without Chat workspace the phone sheet keeps Summarize and Event replay', async () => {
     stubPhone();
     fixture.authority = AUTHORITY;
     deviceSettingsStore.set('developerToolsEnabled', true);
@@ -2067,7 +2067,7 @@ describe('Chat workspace owns only what it adds', () => {
       await screen.findByRole('button', { name: 'Chat actions' }),
     );
     await screen.findByRole('menuitem', { name: 'Summarize chat' });
-    screen.getByRole('menuitem', { name: 'Step through this chat' });
+    screen.getByRole('menuitem', { name: 'Event replay' });
   });
 
   // The row is the composer's Switch agent moved to the chat menu: it is held

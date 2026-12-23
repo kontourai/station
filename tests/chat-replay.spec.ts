@@ -176,7 +176,7 @@ test('replay correlates each event with the real mobile transcript and a screens
   // settings panel is retired.
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page
-    .getByRole('menuitem', { name: 'Step through this chat', exact: true })
+    .getByRole('menuitem', { name: 'Event replay', exact: true })
     .click();
   await expect(page.getByTestId('replay-transport')).toBeVisible();
   await expect(page.getByTestId('replay-transport')).toContainText('0 / 5');

@@ -333,10 +333,16 @@ for (const [label, viewport] of [
         expect(topmost).toBe(close);
       };
 
+      // Details opens short: every section starts folded, and unfolding
+      // them all gives the scroll this checks.
       for (const section of ['Setup', 'Usage', 'Work']) {
-        await expect(
-          dialog.getByRole('button', { name: section, exact: true }),
-        ).toHaveAttribute('aria-expanded', 'true');
+        const toggle = dialog.getByRole('button', {
+          name: section,
+          exact: true,
+        });
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        await toggle.click();
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       }
       const setup = dialog.getByRole('button', { name: 'Setup', exact: true });
       await setup.click();

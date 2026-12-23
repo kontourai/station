@@ -5602,7 +5602,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     });
   }
   // Without the Chat workspace preview there is no chat menu: the classic
-  // More menu and the phone sheet keep Summarize and Step through this chat,
+  // More menu and the phone sheet keep Summarize and Event replay,
   // the two commands the retired Chat settings panel held.
   const classicChat = !chatWorkspace;
   const classicChatRows: DockMoreAction[] = [];
@@ -5626,7 +5626,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     classicChatRows.push({
       key: 'event-replay',
       group: 'developer',
-      label: 'Step through this chat',
+      // Main's name for it (its Chat settings panel's Event replay).
+      label: 'Event replay',
       onSelect: handleReplayConversation,
     });
   dockMoreActions.push(...classicChatRows);
