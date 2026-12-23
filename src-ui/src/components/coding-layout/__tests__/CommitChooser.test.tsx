@@ -219,6 +219,26 @@ describe('CommitChooser', () => {
     );
   });
 
+  test('a notice leaves by itself once its cause is gone, and not before', () => {
+    const { again } = show();
+    fireEvent.click(commitButton());
+    fireEvent.click(box(/bookings/));
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Write a message first',
+    );
+    write('Now there is one');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    fireEvent.click(commitButton());
+    mocks.commit = {
+      error: new StationHttpError(409, 'moved', { code: 'changes-moved' }),
+    };
+    again();
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.click(box(/bookings/));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   test('a secret can be left out from the refusal itself', () => {
     const { again } = show();
     fireEvent.click(box(/\.env/));

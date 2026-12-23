@@ -81,17 +81,19 @@ export function CommitChooser({
   const shown = needle
     ? all.filter(({ path }) => path.toLowerCase().includes(needle))
     : all;
-  const choose = (list: readonly CodingChangedFile[], value: boolean) =>
+  const choose = (list: readonly CodingChangedFile[], value: boolean) => {
+    answered();
     setChoices((current) => ({
       ...current,
       ...Object.fromEntries(list.map(({ path }) => [path, value])),
     }));
+  };
   const allShownChosen = shown.length > 0 && shown.every(isChosen);
 
   const locked = disabled || commit.isPending;
   const messageRef = useRef<HTMLInputElement>(null);
-  /** Said before anything is sent; a refusal comes from the commit itself. */
-  const [asked, setAsked] = useState<CommitNotice | null>(null);
+  /** What the last press still needed; a refusal comes from the commit itself. */
+  const [asked, setAsked] = useState<'files' | 'message' | null>(null);
   /** Each press is its own answer: a repeated one appears and is read again. */
   const [attempt, setAttempt] = useState(0);
   const [dismissed, setDismissed] = useState(-1);
@@ -158,23 +160,38 @@ export function CommitChooser({
         };
     }
   }
-  const notice =
+  // Gone with its cause: a chosen file, a written message, or any change to
+  // the commit a refusal was about.
+  const notice: CommitNotice | null =
     dismissed === attempt || commit.isPending
       ? null
-      : (asked ?? (commit.error ? refusal(commit.error) : null));
+      : asked === 'files'
+        ? chosen.length > 0
+          ? null
+          : {
+              title: 'Choose at least one file',
+              action: { label: 'Choose all', run: () => choose(all, true) },
+            }
+        : asked === 'message'
+          ? message.trim()
+            ? null
+            : { title: 'Write a message first' }
+          : commit.error
+            ? refusal(commit.error)
+            : null;
+  const answered = () => {
+    if (!asked) setDismissed(attempt);
+  };
 
   const save = () => {
     if (locked || !revision) return;
     setAttempt((count) => count + 1);
     if (chosen.length === 0) {
-      setAsked({
-        title: 'Choose at least one file',
-        action: { label: 'Choose all', run: () => choose(all, true) },
-      });
+      setAsked('files');
       return;
     }
     if (!message.trim()) {
-      setAsked({ title: 'Write a message first' });
+      setAsked('message');
       messageRef.current?.focus();
       return;
     }
@@ -290,7 +307,10 @@ export function CommitChooser({
           }
           value={message}
           disabled={locked}
-          onChange={(event) => setMessage(event.target.value)}
+          onChange={(event) => {
+            answered();
+            setMessage(event.target.value);
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
               event.preventDefault();
