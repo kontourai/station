@@ -731,6 +731,18 @@ claim that is only old (owner alive or unknown, which may still deliver),
 stays `queued` and is never sent twice. It holds the messages behind it until
 that attempt resolves or its sender withdraws it.
 
+A message a person queued is held when its model is gone. After accepting it,
+Station notes whether the engine's own live, complete list offers that model.
+Just before sending, and again if the engine refuses the start with
+`model_not_advertised`, Station checks the list (one read serves every message
+for 30 seconds). If the model was offered then and is missing now, the entry
+stays `queued` with `heldModel`, nothing is sent, and the messages behind it
+wait. Everything less clear is sent or refused as usual: a name the list never
+had, a failed, partial or older list, a rate limit, or any other sender (an
+automation, a delegated result, a wake). The hold is part of the stored entry, so
+it survives a restart. The conversation's current Session carries
+`heldQueue: { model }`, which chat lists show as needing the person.
+
 ```
 GET    /api/orchestration/conversations/<conversationId>/inbox
 DELETE /api/orchestration/conversations/<conversationId>/inbox/<clientTurnId>
@@ -844,6 +856,10 @@ supports these actions on the caller's still-waiting follow-ups:
 - `{kind: 'move', key, neighbor, direction}` swaps two adjacent entries from
   the same sender if the observed order still matches. Direction is `up` or
   `down`.
+- `{kind: 'choose-model', key, held, model, all?}` answers a held entry: `held`
+  is its `heldModel` and `model` the replacement. With `all`, every message the
+  caller has waiting moves to `model`. Options chosen for the old model are
+  dropped. Of two answers one applies and the other gets 409.
 - `{kind: 'promote', key, source, message, expectedTurn}` uses a fresh UUID for
   `key`, the waiting entry's key for `source`, and the inbox read's opaque
   `data.queueSteerTarget` for `expectedTurn`. The target stays stable as the
@@ -852,7 +868,7 @@ supports these actions on the caller's still-waiting follow-ups:
   client retry cannot restore the follow-up. A changed turn or unavailable
   steering leaves the source queued.
 
-Edit and move return 200, while accepted promotion returns 202 with the steer
+Edit, move and choose-model return 200, while accepted promotion returns 202 with the steer
 entry. An entry already claimed for placement cannot be edited or moved.
 
 A handoff occurs at most once per durable claim. A crash between claim and

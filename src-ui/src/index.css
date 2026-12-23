@@ -4505,7 +4505,7 @@ textarea.start-composer__input {
 /* Decision cards sit inside the composer but use the shared Button styles. */
 .chat-input
   button:where(:not(.choice-trigger)):where(
-    :not(.agent-schedule-card .button)
+    :not(.agent-schedule-card .button, .queued-messages__hold--model .button)
   ) {
   padding: 0;
   border: none;
@@ -4602,16 +4602,15 @@ textarea.start-composer__input {
 
 .chat-input
   button:where(:not(.choice-trigger)):where(
-    :not(.agent-schedule-card .button)
+    :not(.agent-schedule-card .button, .queued-messages__hold--model .button)
   ):hover:not(:disabled, [aria-disabled="true"]) {
   opacity: 0.8;
 }
 
 .chat-input
-  button:where(:not(.agent-schedule-card .button)):is(
-    :disabled,
-    [aria-disabled="true"]
-  ) {
+  button:where(
+    :not(.agent-schedule-card .button, .queued-messages__hold--model .button)
+  ):is(:disabled, [aria-disabled="true"]) {
   opacity: 0.5;
   cursor: not-allowed;
 }

@@ -20,6 +20,8 @@ export function ConversationInboxMessages({
   conversationId,
   conversationActive,
   onResend,
+  models,
+  chatModel,
   ...queue
 }: Omit<QueuedMessagesProps, 'held'> & {
   /** Absent for a replay or a conversation Station has not named yet. */
@@ -28,6 +30,8 @@ export function ConversationInboxMessages({
   conversationActive?: boolean;
   /** Restore an unknown message for explicit review; false preserves a busy composer. */
   onResend?: (message: string) => boolean;
+  models?: HeldMessages['models'];
+  chatModel?: string;
 }) {
   const inbox = useConversationInbox(conversationId ?? '', {
     active: conversationActive,
@@ -51,6 +55,19 @@ export function ConversationInboxMessages({
       void remove(key).catch(() => undefined);
     },
     onRetry: refresh,
+    models,
+    chatModel,
+    ...(inbox.supportsQueueControls
+      ? {
+          updating: inbox.updating,
+          updateError: inbox.updateError,
+          onChooseModel: (entry, model, all) => {
+            void inbox
+              .updateQueue({ kind: 'choose-model', ...entry, model, all })
+              .catch(() => undefined);
+          },
+        }
+      : {}),
     ...(queue.nextFirst && inbox.supportsQueueControls
       ? {
           updating: inbox.updating,

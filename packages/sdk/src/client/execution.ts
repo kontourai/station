@@ -562,6 +562,16 @@ export async function readConversationInboxHead(
 export type ConversationQueueAction =
   | { kind: 'edit'; key: string; previous: string; message: string }
   | { kind: 'move'; key: string; neighbor: string; direction: 'up' | 'down' }
+  /** Answer a message held on a model its engine no longer offers. */
+  | {
+      kind: 'choose-model';
+      key: string;
+      /** The model it is held on; a conflict when another client answered. */
+      held: string;
+      model: string;
+      /** Move every message this person has waiting, not only this one. */
+      all?: boolean;
+    }
   | {
       kind: 'promote';
       key: string;

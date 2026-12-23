@@ -1,5 +1,6 @@
 import { CONTINUATION_WORKSPACE_REFUSAL_CODES } from '@kontourai/station-contracts/execution-target';
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
+import { nameOneModel } from '@kontourai/station-shared/model-names';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { PendingMessageMetadata } from '../../contexts/active-chats-state';
@@ -10,6 +11,10 @@ import {
 import { useQueuedMessages } from '../../hooks/useQueuedMessages';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
+import {
+  modelIdentityLabel,
+  type SelectableModel,
+} from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import { recordedDeliveryPort } from '../conversation/DeliveryPort';
 import {
@@ -27,9 +32,21 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { HeldModelNotice } from './HeldModelNotice';
 import { MessageDeliveryNote } from './message-bubble/MessageDeliveryNote';
 import { heldSendsInOrder, pendingMessageCount } from './pendingMessages';
 import './QueuedMessages.css';
+
+/** The queue's own parts that the chat shows elsewhere: not an overlay. */
+function InSlot({
+  at,
+  children,
+}: {
+  at: HTMLElement | null | undefined;
+  children: ReactNode;
+}) {
+  return at ? createPortal(children, at) : null;
+}
 
 interface QueuedMessagesProps {
   sessionId: string;
@@ -44,6 +61,8 @@ interface QueuedMessagesProps {
     setSaving: (saving: boolean) => void;
   };
   pendingSteerTarget?: HTMLDivElement | null;
+  /** Above the draft, where the queue asks for a model. */
+  noticeTarget?: HTMLDivElement | null;
   metadata?: PendingMessageMetadata[];
   sendNowPending?: boolean;
   waitingForTools?: boolean;
@@ -112,6 +131,16 @@ export interface HeldMessages {
   onEdit?: (key: string, previous: string, message: string) => Promise<void>;
   onRetry: () => void;
   onResend?: (entry: ConversationInboxEntry) => void;
+  /** Answer a message held because its engine no longer offers its model. */
+  onChooseModel?: (
+    entry: { key: string; held: string },
+    model: string,
+    all: boolean,
+  ) => void;
+  /** The models that answer can pick from. */
+  models?: readonly SelectableModel[];
+  /** The chat's own model; a waiting message names its model only when it differs. */
+  chatModel?: string;
 }
 
 interface QueueRow {
@@ -302,6 +331,7 @@ export function QueuedMessages({
   queueToolbar,
   composerEdit,
   pendingSteerTarget,
+  noticeTarget,
   metadata,
   sendNowPending,
   waitingForTools,
@@ -400,9 +430,19 @@ export function QueuedMessages({
       ) ||
       held?.removalError ||
       held?.unavailable ||
-      heldEntries.some((entry) => entry.state === 'unconfirmed'),
+      heldEntries.some(
+        (entry) => entry.state === 'unconfirmed' || Boolean(entry.heldModel),
+      ),
   );
-  const attention = notSent ? 'Not sent' : 'Needs review';
+  const heldOnModel = heldEntries.find(
+    (entry): entry is ConversationInboxEntry & { heldModel: string } =>
+      entry.state === 'queued' && Boolean(entry.heldModel),
+  );
+  const attention = heldOnModel
+    ? 'Choose a model'
+    : notSent
+      ? 'Not sent'
+      : 'Needs review';
 
   // One send order, numbered from 1 = next to send: Station sends what it
   // holds as the turn ends, then this window's own follow-ups go, one per
@@ -839,6 +879,14 @@ export function QueuedMessages({
           {entry.reason && (
             <span className="queued-message__status">{entry.reason}</span>
           )}
+          {entry.state === 'queued' &&
+            entry.model &&
+            held?.chatModel &&
+            !nameOneModel(entry.model, held.chatModel) && (
+              <span className="queued-message__status">
+                {modelIdentityLabel(entry.model)}
+              </span>
+            )}
         </div>
         {(restoreEndedSteer ||
           (entry.kind === 'steer' && entry.state === 'unconfirmed')) &&
@@ -1030,6 +1078,38 @@ export function QueuedMessages({
         )
       : null;
   const listedCount = Math.max(0, pendingCount - steerUpdates.length);
+  // The question sits by the message box: the list itself may be folded.
+  const heldModelNotice = heldOnModel && (
+    <HeldModelNotice
+      key={heldOnModel.clientTurnId}
+      entry={heldOnModel}
+      waiting={
+        heldOnModel.ownedByCaller
+          ? heldEntries.filter(
+              (entry) =>
+                entry.kind === 'follow-up' &&
+                entry.state === 'queued' &&
+                entry.ownedByCaller,
+            ).length
+          : queuedFollowUps.length
+      }
+      models={held?.models ?? []}
+      busy={held?.updating || held?.removing}
+      onChoose={
+        held?.onChooseModel && heldOnModel.clientTurnId
+          ? (model, all) =>
+              held.onChooseModel?.(
+                {
+                  key: heldOnModel.clientTurnId as string,
+                  held: heldOnModel.heldModel,
+                },
+                model,
+                all,
+              )
+          : undefined
+      }
+    />
+  );
   const panel = (
     <section
       className="queued-messages queued-messages--pending"
@@ -1083,9 +1163,11 @@ export function QueuedMessages({
       <PoliteAnnouncement
         text={
           needsReview
-            ? notSent
-              ? 'A pending message was not sent'
-              : 'A pending message needs review'
+            ? heldOnModel
+              ? ''
+              : notSent
+                ? 'A pending message was not sent'
+                : 'A pending message needs review'
             : ''
         }
       />
@@ -1103,6 +1185,7 @@ export function QueuedMessages({
           </button>
         </div>
       )}
+      {!noticeTarget && heldModelNotice}
       {heldByUsageLimit && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
@@ -1187,12 +1270,14 @@ export function QueuedMessages({
     return (
       <>
         {composerEditControls}
-        {steerBubbles.length > 0 &&
-          pendingSteerTarget &&
-          createPortal(
-            <div className="chat-steer-bubbles">{steerBubbles}</div>,
-            pendingSteerTarget,
-          )}
+        {heldModelNotice && (
+          <InSlot at={noticeTarget}>{heldModelNotice}</InSlot>
+        )}
+        {steerBubbles.length > 0 && (
+          <InSlot at={pendingSteerTarget}>
+            <div className="chat-steer-bubbles">{steerBubbles}</div>
+          </InSlot>
+        )}
         {reviewHeld?.clientTurnId &&
           heldEntries.some(
             (entry) =>

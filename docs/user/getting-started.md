@@ -668,6 +668,11 @@ The switch sends your draft, or a short catch-up request if your draft is empty.
 Select **Details** to see what carries over. To check or change approvals,
 use the control at the bottom of the picker.
 
+If the model you chose is no longer offered, a line above the message box says
+so and names the model used instead. If Station could not check the list, the
+line says your choice is kept. When a different model answered than the one
+asked for, the chat says so once, above the first such reply.
+
 ## Start Your First Chat
 
 Home and the chat dock use the same start composer. On Home it sits under
@@ -1697,6 +1702,11 @@ message with files is queued: Station keeps the files with it and sends them
 when the turn ends, and the pending row names them. On a Station that cannot
 hold files yet, they wait in the draft, which says why, until you send it after
 the turn ends.
+
+If the engine stops offering the model a waiting message asked for, Station does
+not send it on another one. The queue waits, the chat shows as needing you, and
+a line above the message box lets you choose a model for all waiting messages or
+only the first. New messages wait behind it. To drop the message instead, cancel it.
 
 The app attempts to save a text message on this device before sending it. If
 the write fails or times out, it sends without that saved row and keeps the

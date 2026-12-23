@@ -3364,6 +3364,8 @@ export class OrchestrationService {
    * restart can recreate the adapter's private quota routing identity.
    */
   private readonly sessionConnectionIds = new Map<string, string>();
+  /** Conversations last published as waiting for a model. */
+  private readonly heldQueues = new Set<string>();
   private readonly quarantinedThreads = new Set<string>();
   /**
    * Threads whose engine a recovery just started as a new engine session
@@ -3670,10 +3672,12 @@ export class OrchestrationService {
           });
         };
       },
-      inboxChanged: (conversationId) =>
+      inboxChanged: (conversationId) => {
         options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_INBOX_CHANGED, {
           conversationId,
-        }),
+        });
+        this.publishHeldQueue(conversationId);
+      },
     });
     this.resolveProjectSessionDirectory =
       options.resolveProjectSessionDirectory;
@@ -6620,6 +6624,7 @@ export class OrchestrationService {
       }
       return activity;
     };
+    const heldModels = eventStore?.threadInboxStore().heldModels();
     // #2310: the lineage half of the Draft fold, batched beside the reads
     // above for the same reason — one query for the whole list.
     const conversationDraftFactsByThread =
@@ -6668,6 +6673,10 @@ export class OrchestrationService {
               conversationActivity.conversationId,
             )
           : undefined;
+        const heldModel =
+          conversationActivity && currentSessionId === threadId
+            ? heldModels?.get(conversationActivity.conversationId)
+            : undefined;
         const conversationDraftFacts =
           conversationDraftFactsByThread?.get(threadId);
         const conversationName = nameByThread?.get(threadId);
@@ -6691,6 +6700,7 @@ export class OrchestrationService {
           ...(currentSessionId && readableThreadSet.has(currentSessionId)
             ? { currentSessionId }
             : {}),
+          ...(heldModel ? { heldQueue: { model: heldModel } } : {}),
           ...(conversationFirstPromptedTurn
             ? { conversationFirstPromptedTurn }
             : {}),
@@ -7567,6 +7577,15 @@ export class OrchestrationService {
       this.conversationActivity?.readForThread(threadId);
     const conversationDraftFacts =
       this.options.eventStore?.conversationDraftFacts(threadId);
+    const heldModel =
+      conversationActivity &&
+      this.conversationActivity?.currentSessionId(
+        conversationActivity.conversationId,
+      ) === threadId
+        ? this.options.eventStore
+            ?.threadInboxStore()
+            .heldModel(conversationActivity.conversationId)
+        : undefined;
     return {
       session: buildOrchestrationSessionSummary({
         readOwnedWork: this.readOwnedWork,
@@ -7584,6 +7603,7 @@ export class OrchestrationService {
         engineStartWait: this.engineStartWaits.get(threadId)?.observation,
         readChildWork: this.readChildWork,
         ...(conversationActivity ? { conversationActivity } : {}),
+        ...(heldModel ? { heldQueue: { model: heldModel } } : {}),
         ...(conversationFirstPromptedTurn
           ? { conversationFirstPromptedTurn }
           : {}),
@@ -17875,19 +17895,41 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * A queue that starts or stops waiting for a model changes its chat's state
+   * in every list, and no Session event says so: re-read those lists.
+   */
+  private publishHeldQueue(conversationId: string): void {
+    const held = Boolean(
+      this.options.eventStore?.threadInboxStore().heldModel(conversationId),
+    );
+    if (held === this.heldQueues.has(conversationId)) return;
+    if (held) this.heldQueues.add(conversationId);
+    else this.heldQueues.delete(conversationId);
+    const threadId = this.currentConversationSessionId(conversationId);
+    this.options.eventBus.emit(SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED, {
+      threadId,
+      canRead: (scope: SessionReadScope) =>
+        this.canUserReadSession(threadId, scope),
+    });
+  }
+
+  /** The engine connection a Session was started on, when recorded. */
+  sessionEngineConnectionId(threadId: string): string | undefined {
+    const started =
+      this.sessionConnectionIds.get(threadId) ??
+      this.readLatestSessionStartMetadata(threadId)?.connectionId;
+    return typeof started === 'string' && started ? started : undefined;
+  }
+
   private acpApprovalControlOfThread(
     threadId: string,
     provider: EngineId,
     connectionId?: string,
   ): AcpApprovalControl | undefined {
     if (provider !== 'acp') return undefined;
-    const started =
-      connectionId ??
-      this.sessionConnectionIds.get(threadId) ??
-      this.readLatestSessionStartMetadata(threadId)?.connectionId;
-    return typeof started === 'string' && started
-      ? this.options.acpApprovalControl?.(started)
-      : undefined;
+    const started = connectionId ?? this.sessionEngineConnectionId(threadId);
+    return started ? this.options.acpApprovalControl?.(started) : undefined;
   }
 
   private threadProviderForPosture(threadId: string): EngineId | undefined {

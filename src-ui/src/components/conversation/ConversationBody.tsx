@@ -1501,6 +1501,8 @@ function LiveConversationBody({
   const [queueEditTarget, setQueueEditTarget] = useState<HTMLDivElement | null>(
     null,
   );
+  const [queueNoticeTarget, setQueueNoticeTarget] =
+    useState<HTMLDivElement | null>(null);
   const [queueDraft, setQueueDraft] = useState<{
     sessionId: string;
     text: string;
@@ -2700,6 +2702,8 @@ function LiveConversationBody({
               ? undefined
               : activeSession.conversationId,
             conversationActive: isExecutionActive,
+            models: availableModels,
+            chatModel: chatInput.currentModel,
             onResend: (message: string) => {
               const latest = activeChatsStore.getSnapshot()[activeSession.id];
               if (!latest || latest.input.trim()) return false;
@@ -2728,6 +2732,7 @@ function LiveConversationBody({
                 ),
             },
             pendingSteerTarget,
+            noticeTarget: queueNoticeTarget,
             outbox: outboxRows,
             // The pill's fact when the server's turn record is here (it
             // survives a reload; the live parts do not), unless the user
@@ -3622,6 +3627,7 @@ function LiveConversationBody({
             layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
             queueEditTargetRef={setQueueEditTarget}
+            queueNoticeTargetRef={setQueueNoticeTarget}
             draftText={queueEdit?.text ?? chatInput.quotedDraftText}
             quoteContext={chatInput.quotes}
             citationEditor={citationEditor}
@@ -3629,7 +3635,12 @@ function LiveConversationBody({
             sendFailureNotice={sendFailureNotice}
             composerNotice={
               unavailableWorktreeNotice ??
-              (settled ? SETTLED_COMPOSER_NOTICE : undefined)
+              (settled
+                ? SETTLED_COMPOSER_NOTICE
+                : activeOrchestrationSession?.heldQueue
+                  ? // The queue asks its own question here.
+                    undefined
+                  : chatInput.modelNotice)
             }
             stagedAgentNotice={
               stagedAgentChange

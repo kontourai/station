@@ -557,8 +557,12 @@ controller; `/model` shares filtering, availability and choice memory with the p
 
 Reopening or refreshing a chat keeps the model you chose for it until a confirmed
 model list shows it is gone. While that list is being read, Send waits for it. If
-the read fails, or two connections offer the same model, the choice stays and the
-engine decides when the message is sent.
+the read fails, the engine could give only part of its list, or two connections
+offer the same model, the choice stays and the engine decides when the message is
+sent. One line above the draft says what happened: "Couldn’t check the model list.
+Your choice is kept." when the list could not confirm the choice, or which model
+is no longer offered and what the next message uses. That line stays until a turn
+starts or another model is picked, including after a reload.
 
 With **Stage chat Agent changes** enabled, choose an Agent and review what
 will carry over. The composer shows the destination engine and requested model
@@ -2031,6 +2035,13 @@ Each preview shows up to four lines. Swipe left or open More to reveal
 cancellation behind the row. For an eligible text message, Steer is the
 rightmost action and sends its text into the current turn. Older connected
 Stations may support only cancelling a Station-held message.
+
+When the engine stops offering the model a waiting message asked for, the queue
+waits. A line above the message box names the model and offers another one with
+**Use for all**, or **Only the first**; with one message waiting there is a single
+**Use for this message**. New messages wait behind it, and the chat shows as
+needing you. If Station cannot tell, it sends the message
+([rules](../reference/session-api.md#let-station-hold-a-follow-up)).
 
 Claude Code, Codex, Muse on `muse serve` and the GitHub Copilot (SDK)
 preview engine have additive steering. A Muse Session on `muse exec` reports no

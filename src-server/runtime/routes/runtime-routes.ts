@@ -1072,6 +1072,7 @@ import {
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import { memoryContinuationForInbox } from '../../services/orchestration/memory-exhaustion-continuation.js';
+import { createOfferedModels } from '../../services/orchestration/offered-models.js';
 import { readOrbitReceipt } from '../../services/orchestration/orbit-receipt.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import type { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
@@ -8997,6 +8998,18 @@ export function configureRuntimeRoutes(
     eventStore: EventStore,
   ): ThreadInboxDelivery {
     const service = context.orchestrationService;
+    const offeredModels = createOfferedModels({
+      readCatalogs: async (signal) =>
+        new Map(
+          (
+            await context.connectionService.listRuntimeConnections({
+              signal,
+              includeCommands: false,
+              includePrerequisites: false,
+            })
+          ).map(({ id, runtimeCatalog }) => [id, runtimeCatalog]),
+        ),
+    });
     return new ThreadInboxDelivery({
       ...conversationDeliveryPorts(eventStore),
       get sharedTask() {
@@ -9009,6 +9022,12 @@ export function configureRuntimeRoutes(
         return automationActions;
       },
       store: eventStore.threadInboxStore(),
+      modelOffered: async (conversationId, model) => {
+        const connectionId = service.sessionEngineConnectionId(
+          service.currentConversationSessionId(conversationId),
+        );
+        return connectionId ? offeredModels(connectionId, model) : undefined;
+      },
       placementRefusal: (input) =>
         restartContinuation?.placementRefusal(input) ??
         standingAgents.placementRefusal(

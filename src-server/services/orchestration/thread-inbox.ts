@@ -210,6 +210,20 @@ export interface ThreadInboxPayload {
    * it so the turn is stamped `authoredBy: 'person'`.
    */
   readonly authoredBy?: 'person';
+  /**
+   * The model named here was on the engine's own list after this message was
+   * queued. Only such a message can be held: a name its sender typed, or one
+   * a custom endpoint accepts without listing it, is sent whatever the list
+   * says.
+   */
+  readonly offeredModel?: string;
+  /**
+   * The model the engine clearly does not offer, so this message was not
+   * sent on it. The entry stays first and is not attempted again until its
+   * sender picks a model (`chooseQueuedModel`) or removes it. Only a message
+   * a person queued is held; any other sender's is refused.
+   */
+  readonly heldModel?: string;
 }
 
 /**
@@ -445,6 +459,12 @@ export function decodePayload(raw: string): ThreadInboxPayload | undefined {
       ? { clientOrigin: value.clientOrigin }
       : {}),
     ...(value.authoredBy === 'person' ? { authoredBy: 'person' as const } : {}),
+    ...(typeof value.offeredModel === 'string' && value.offeredModel
+      ? { offeredModel: value.offeredModel }
+      : {}),
+    ...(typeof value.heldModel === 'string' && value.heldModel
+      ? { heldModel: value.heldModel }
+      : {}),
   };
 }
 
@@ -544,6 +564,12 @@ function projectThreadInboxEntry(
     kind: entry.kind,
     ...(payload?.expectedHead ? { expectedHead: payload.expectedHead } : {}),
     state: PUBLIC_STATE[entry.state],
+    ...(MAY_STILL_SEND.has(entry.state) && payload?.model?.override
+      ? { model: payload.model.override }
+      : {}),
+    ...(entry.state === 'queued' && payload?.heldModel
+      ? { heldModel: payload.heldModel }
+      : {}),
     ...(position !== undefined ? { position } : {}),
     message: payload?.message ?? '',
     // Descriptors only: the blob reference stays on the Station.
@@ -577,6 +603,13 @@ const MAY_STILL_SEND: ReadonlySet<InboxEntryRecord['state']> = new Set([
   'placing',
   'unconfirmed',
 ]);
+
+/** The model the queue's first entry is held on. */
+function heldModelOf(head: InboxEntryRecord | undefined): string | undefined {
+  return head?.state === 'queued'
+    ? decodePayload(head.payload)?.heldModel
+    : undefined;
+}
 
 /** Positions (1 = next) of the follow-ups still waiting, by key. */
 function waitingPositions(
@@ -977,6 +1010,29 @@ export function createSqliteThreadInboxStore(
     listOpen(): readonly InboxEntryRecord[] {
       return run({ type: 'inbox.listOpen' }).entries;
     },
+    /** Conversations whose first waiting message is held, with its model. */
+    heldModels(): ReadonlyMap<string, string> {
+      const held = new Map<string, string>();
+      const seen = new Set<string>();
+      for (const entry of run({ type: 'inbox.listOpen' }).entries) {
+        if (seen.has(entry.inboxId) || reservedInbox(entry.inboxId)) continue;
+        seen.add(entry.inboxId);
+        const model = heldModelOf(
+          inboxHead(
+            run({ type: 'inbox.list', inboxId: entry.inboxId }).entries,
+          ),
+        );
+        if (model) held.set(entry.inboxId, model);
+      }
+      return held;
+    },
+    /** The model one conversation's queue is held on, if it is. */
+    heldModel(conversationId: string): string | undefined {
+      if (reservedInbox(conversationId)) return undefined;
+      return heldModelOf(
+        inboxHead(run({ type: 'inbox.list', inboxId: conversationId }).entries),
+      );
+    },
     /** Forget a deleted conversation's entries, inside the caller's transaction. */
     forget(conversationId: string): void {
       if (reservedInbox(conversationId)) return;
@@ -1081,6 +1137,16 @@ export interface ThreadInboxDeliveryPorts {
     readonly payload: ThreadInboxPayload;
     readonly queuedAt: number;
   }): { readonly reasonCode: string; readonly reason: string } | undefined;
+  /**
+   * Whether the conversation's engine offers `model`, by its own live and
+   * complete list read moments ago. Undefined for anything less (no list, a
+   * partial or failed one): holding a message wrongly is worse than sending
+   * it.
+   */
+  modelOffered?(
+    conversationId: string,
+    model: string,
+  ): Promise<boolean | undefined>;
   /** The turn ledger's answer for the key across the whole conversation. */
   inspectDelivery(
     conversationId: string,
@@ -1697,6 +1763,65 @@ export class ThreadInboxDelivery {
     );
   }
 
+  /**
+   * Answer a held queue: the first message was not sent because its engine
+   * does not offer `held`. `model` replaces it on that message, or on every
+   * message this person still has waiting. The held entry changes first and
+   * by compare-and-swap, so of two answers only one releases it, and then the
+   * queue goes on in order.
+   */
+  chooseQueuedModel(
+    input: {
+      conversationId: string;
+      key: string;
+      held: string;
+      model: string;
+      all?: boolean;
+    },
+    userId: string,
+  ): boolean {
+    const inbox = this.personalInboxOf(input.conversationId);
+    if (inbox === undefined) return false;
+    const choose = (entry: InboxEntryRecord, held?: string): boolean => {
+      const payload = decodePayload(entry.payload);
+      if (
+        !payload ||
+        entry.state !== 'queued' ||
+        entry.kind !== 'follow-up' ||
+        payload.authoredBy !== 'person' ||
+        payload.actor.userId !== userId ||
+        payload.heldModel !== held ||
+        this.refusalFor(inbox, payload, this.now())
+      )
+        return false;
+      // Options belong to the model they were chosen for.
+      const {
+        heldModel: _answered,
+        offeredModel: _was,
+        model: _replaced,
+        ...rest
+      } = payload;
+      return (
+        this.ports.store.edit(
+          entry,
+          { ...rest, model: { override: input.model } },
+          this.now(),
+        ).kind === 'applied'
+      );
+    };
+    const entries = this.ports.store.list(inbox);
+    const target = entries.find((entry) => entry.key === input.key);
+    if (!target || !choose(target, input.held)) return false;
+    if (input.all)
+      for (const entry of entries) if (entry !== target) choose(entry);
+    this.resetRetryBudget(inbox);
+    this.drive(inbox, false);
+    for (const entry of entries)
+      if (entry === target || input.all)
+        void this.noteOfferedModel(inbox, entry.key);
+    return true;
+  }
+
   moveQueued(
     conversationId: string,
     key: string,
@@ -1850,7 +1975,10 @@ export class ThreadInboxDelivery {
       return { outcome: 'capacity', limit: result.limit };
     // A newly accepted message gets the full re-check budget again, even if
     // an earlier one spent it.
-    if (result.kind === 'accepted') this.resetRetryBudget(inbox);
+    if (result.kind === 'accepted') {
+      this.resetRetryBudget(inbox);
+      void this.noteOfferedModel(inbox, result.entry.key);
+    }
     // The turn may have ended before this committed: look once now.
     this.drive(inbox, false);
     return {
@@ -2448,6 +2576,80 @@ export class ThreadInboxDelivery {
     }
   }
 
+  /** What the engine's list says about `model`; a failed read says nothing. */
+  private async modelOffered(
+    conversationId: string,
+    model: string,
+  ): Promise<boolean | undefined> {
+    try {
+      return await this.ports.modelOffered?.(conversationId, model);
+    } catch (error) {
+      this.ports.logger.warn('thread inbox model check failed', {
+        conversationId,
+        error: errorText(error),
+      });
+      return undefined;
+    }
+  }
+
+  /**
+   * Whether `entry` must wait for its sender to pick another model. Only a
+   * message a person queued can: anyone else's is refused, as its sender
+   * expects.
+   */
+  private async modelIsGone(
+    conversationId: string,
+    entry: InboxEntryRecord,
+  ): Promise<boolean> {
+    const payload = decodePayload(entry.payload);
+    const model = payload?.model?.override;
+    return (
+      model !== undefined &&
+      entry.kind === 'follow-up' &&
+      payload?.authoredBy === 'person' &&
+      payload.offeredModel === model &&
+      (await this.modelOffered(conversationId, model)) === false
+    );
+  }
+
+  /**
+   * Record that the engine lists the model a waiting message names. It runs
+   * after the message is accepted, so it slows nothing; a message sent or
+   * changed meanwhile is left alone.
+   */
+  private async noteOfferedModel(inbox: string, key: string): Promise<void> {
+    const model = decodePayload(
+      this.ports.store.read(inbox, key)?.payload ?? '',
+    )?.model?.override;
+    if (!model || !(await this.modelOffered(inbox, model)) || this.stopped)
+      return;
+    const entry = this.ports.store.read(inbox, key);
+    const payload = entry && decodePayload(entry.payload);
+    if (
+      entry?.state === 'queued' &&
+      entry.kind === 'follow-up' &&
+      payload?.authoredBy === 'person' &&
+      payload.model?.override === model
+    )
+      this.ports.store.edit(
+        entry,
+        { ...payload, offeredModel: model },
+        this.now(),
+      );
+  }
+
+  /** Hold a queued entry on the model it names; false when it changed. */
+  private hold(entry: InboxEntryRecord): boolean {
+    const payload = decodePayload(entry.payload);
+    const heldModel = payload?.model?.override;
+    return (
+      payload !== undefined &&
+      heldModel !== undefined &&
+      this.ports.store.edit(entry, { ...payload, heldModel }, this.now())
+        .kind === 'applied'
+    );
+  }
+
   private async place(conversationId: string, redrive: boolean): Promise<void> {
     if (reservedInbox(conversationId)) return this.placeShared(conversationId);
     const store = this.ports.store;
@@ -2494,6 +2696,8 @@ export class ThreadInboxDelivery {
         return;
       }
       attemptedKeys.add(head.key);
+      // Held for its sender to pick a model; the messages behind it wait too.
+      if (heldModelOf(head)) return;
       const current = this.ports.currentSessionId(conversationId);
       if (head.kind === 'steer') {
         if (head.state === 'placing' && head.placement?.startsWith('{')) {
@@ -2612,6 +2816,17 @@ export class ThreadInboxDelivery {
         if (this.isBusy(current)) {
           // Waits for the turn's terminal; the re-check covers a live busy
           // flag that outlives it, or a start that ends with no terminal.
+          this.scheduleRetry(conversationId);
+          return;
+        }
+        if (await this.modelIsGone(conversationId, head)) {
+          if (this.stopped) return;
+          if (!this.hold(head)) this.scheduleRetry(conversationId);
+          return;
+        }
+        // The check may have waited: only a still idle Session is started.
+        if (this.stopped) return;
+        if (this.isBusy(this.ports.currentSessionId(conversationId))) {
           this.scheduleRetry(conversationId);
           return;
         }
@@ -2760,6 +2975,19 @@ export class ThreadInboxDelivery {
           // holds the key. Back to the queue; the ledger answers next time.
           store.release(entry, false, this.now());
           this.scheduleRetry(conversationId);
+          return;
+        }
+        if (
+          code === MODEL_NOT_ADVERTISED_CODE &&
+          (await this.modelIsGone(conversationId, entry))
+        ) {
+          if (this.stopped) return;
+          // Nothing was sent, and only the sender can say which model to use
+          // instead: keep the message and everything behind it.
+          const released = store.release(entry, false, this.now());
+          // Edited or removed meanwhile: look again at what is there now.
+          if (released.kind !== 'applied' || !this.hold(released.entry))
+            this.scheduleRetry(conversationId);
           return;
         }
         settle(

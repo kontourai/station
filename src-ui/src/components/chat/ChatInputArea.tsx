@@ -235,6 +235,8 @@ interface ChatInputAreaProps {
   editingQueue?: boolean;
   queueEditSaving?: boolean;
   queueEditTargetRef?: (node: HTMLDivElement | null) => void;
+  /** Where the queue asks for a model, above the draft. */
+  queueNoticeTargetRef?: (node: HTMLDivElement | null) => void;
   quoteContext?: readonly DraftQuote[];
   /**
    * The citation editor: which citation's editor is open (by anchor id),
@@ -1038,6 +1040,7 @@ function ChatInputAreaContent({
   editingQueue = false,
   queueEditSaving = false,
   queueEditTargetRef,
+  queueNoticeTargetRef,
   quoteContext,
   citationEditor,
   attachments = [],
@@ -2542,6 +2545,12 @@ function ChatInputAreaContent({
         )}
         {composerNotice && (
           <p className="chat-input__composer-notice">{composerNotice}</p>
+        )}
+        {queueNoticeTargetRef && (
+          <div
+            ref={queueNoticeTargetRef}
+            className="chat-input__queue-notice"
+          />
         )}
         {pullRequestLinkOffer && pullRequestTarget && (
           <React.Suspense fallback={null}>

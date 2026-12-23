@@ -584,6 +584,8 @@ export function buildOrchestrationSessionSummary(options: {
   conversationActivity?: ConversationTurnActivity;
   /** Durable current execution child, supplied by a lineage-aware reader. */
   currentSessionId?: string;
+  /** Its conversation's queue waits for a model, when this is that child. */
+  heldQueue?: { model: string };
   /** Current unresolved requests; present even when the set is empty. */
   openRequestIds?: readonly string[];
   /**
@@ -824,6 +826,7 @@ export function buildOrchestrationSessionSummary(options: {
     ...(options.currentSessionId
       ? { currentSessionId: options.currentSessionId }
       : {}),
+    ...(options.heldQueue ? { heldQueue: options.heldQueue } : {}),
     ...(openRequestIds
       ? {
           openRequestIds: [...openRequestIds],

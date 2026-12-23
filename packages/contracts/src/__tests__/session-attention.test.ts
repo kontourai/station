@@ -184,3 +184,34 @@ describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
     }
   });
 });
+
+describe('a queue waiting for a model', () => {
+  const held = (patch: Partial<OrchestrationSessionSummary>) =>
+    orchestrationLifecycleLabel({
+      threadId: 'session',
+      lifecycleState: 'idle',
+      answerability: { answerable: true },
+      heldQueue: { model: 'opus' },
+      provider: 'claude',
+      controlMode: 'station-owned',
+      status: 'ready',
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 3,
+      createdAt: '2026-08-30T00:00:00.000Z',
+      updatedAt: '2026-08-30T00:00:00.000Z',
+      ...patch,
+    });
+
+  test('needs the person once no turn runs, and never hides a failure', () => {
+    expect(held({})).toBe('Needs attention');
+    expect(held({ lifecycleState: 'running', hasActiveTurn: false })).toBe(
+      'Needs attention',
+    );
+    expect(held({ lifecycleState: 'running', hasActiveTurn: true })).toBe(
+      'Running',
+    );
+    expect(held({ lifecycleState: 'failed' })).toBe('Failed');
+    expect(held({ heldQueue: undefined })).toBe('Completed');
+  });
+});

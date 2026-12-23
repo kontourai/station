@@ -8,8 +8,10 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
+  ConversationInboxEntry,
   ConversationOpenExecution,
   ConversationOpenResolution,
+  TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
@@ -59,7 +61,9 @@ export interface ShellAgentPath {
   provider: string;
   runtimeName: string;
   connectionId: string;
-  models: Array<{ id: string; name: string }>;
+  models: Array<{ id: string; name: string; resolvedModel?: string }>;
+  /** `none`: the engine could not list its models. */
+  catalogSource?: 'live' | 'none';
   defaultModel: string;
   executionDefault?: boolean;
 }
@@ -77,6 +81,8 @@ export interface DailyDriverShellOptions {
    * seeded chat and leave one app-created session behind.
    */
   inventory?: () => Array<Record<string, unknown>>;
+  /** The conversation's waiting messages, read afresh for every request. */
+  queued?: (conversationId: string) => ConversationInboxEntry[];
   /**
    * Extra spec-owned endpoints. Return true when the route was handled;
    * otherwise the shared shell continues its own dispatch table.
@@ -230,11 +236,12 @@ export async function seedDailyDriverShell(
     },
     setup: { state: 'ready', detected: true, configured: true },
     runtimeCatalog: {
-      source: 'live',
+      source: path.catalogSource ?? 'live',
       models: path.models.map((model) => ({
         id: model.id,
         name: model.name,
         originalId: model.id,
+        ...(model.resolvedModel ? { resolvedModel: model.resolvedModel } : {}),
       })),
       builtInModels: [],
     },
@@ -326,7 +333,15 @@ export async function seedDailyDriverShell(
       const inbox =
         /^\/api\/orchestration\/conversations\/([^/]+)\/inbox$/.exec(path);
       if (inbox && openConversation(decodeURIComponent(inbox[1]!)))
-        return route.fulfill(json({ success: true, data: { entries: [] } }));
+        return route.fulfill(
+          json({
+            success: true,
+            data: {
+              entries: options.queued?.(decodeURIComponent(inbox[1]!)) ?? [],
+              queueControls: Boolean(options.queued),
+            },
+          }),
+        );
       const worktree =
         /^\/api\/orchestration\/sessions\/([^/]+)\/worktree-settlement$/.exec(
           path,
@@ -521,19 +536,23 @@ export async function seedDailyDriverShell(
                 ?.provider ?? 'claude';
             return sessionIds.map((threadId) => {
               const terminal = terminalSessions.has(threadId);
+              const heldModel = options.queued?.(conversationId)[0]?.heldModel;
               return {
                 threadId,
                 conversationId,
+                ...(heldModel ? { heldQueue: { model: heldModel } } : {}),
                 displayTitle: conversation.title,
                 provider:
                   executionBySession.get(threadId)?.provider ?? provider,
                 assignedAgentSlug:
                   executionBySession.get(threadId)?.agentId ?? agentSlug,
-                lifecycleState: terminal
-                  ? 'completed'
-                  : sessionIdsByConversation.has(conversationId)
-                    ? 'running'
-                    : 'needs_input',
+                lifecycleState: options.queued
+                  ? 'idle'
+                  : terminal
+                    ? 'completed'
+                    : sessionIdsByConversation.has(conversationId)
+                      ? 'running'
+                      : 'needs_input',
                 status: terminal
                   ? 'completed'
                   : sessionIdsByConversation.has(conversationId)
@@ -617,6 +636,26 @@ export async function seedDailyDriverShell(
           }),
         ),
       );
+    }
+    // After a reload the app asks what became of a send whose turn it never
+    // saw start. This shell has every request it accepted.
+    const deliveryMatch =
+      /^\/api\/orchestration\/conversations\/([^/]+)\/turn-deliveries\/([^/]+)$/.exec(
+        path,
+      );
+    if (deliveryMatch) {
+      const [conversationId, clientTurnId] = deliveryMatch
+        .slice(1)
+        .map((part) => decodeURIComponent(part)) as [string, string];
+      const received = executionRequests.some(
+        (request) => request.clientTurnId === clientTurnId,
+      );
+      const data: TurnDeliveryInspection = {
+        outcome: received ? 'received' : 'not-received',
+        conversationId,
+        clientTurnId,
+      };
+      return route.fulfill(json({ success: true, data }));
     }
     const conversationOpenMatch = /^\/api\/conversations\/([^/]+)\/open$/.exec(
       path,
@@ -1210,6 +1249,22 @@ export async function completeDispatchedTurn(
   },
 ) {
   const metadataExtra = metadata ? { metadata } : {};
+  // Station announces a conversation's new Session, naming the conversation,
+  // before that Session's first turn. Without it the page can follow only once
+  // it has read the receipt, and events sent before then are lost.
+  const conversationId = /^(.+):session:\d+$/.exec(threadId)?.[1];
+  if (conversationId)
+    await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      event: {
+        eventId: nextEmittedEventId(),
+        provider,
+        threadId,
+        sessionId: threadId,
+        createdAt: emittedEventTimestamp(),
+        method: 'session.started',
+      },
+      conversation: { conversationId, currentSessionId: threadId },
+    });
   await emitTurnEvent(page, {
     threadId,
     turnId,

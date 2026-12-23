@@ -2565,6 +2565,7 @@
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   ) {
@@ -2637,6 +2638,7 @@ div.chat-input
     .chat-input__whisper-controls,
     .chat-input__autopilot-whisper,
     .agent-schedule-notes,
+    .queued-messages__hold--model,
     .chat-check-backs
   )
 ) {
@@ -2656,6 +2658,7 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   ) {
@@ -2690,6 +2693,7 @@ div.chat-input
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
+      .queued-messages__hold--model,
       .chat-check-backs
     )
   )

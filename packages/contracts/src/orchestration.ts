@@ -1584,6 +1584,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   conversationActivity?: ConversationTurnActivity;
   /** Durable current execution child for this row's conversation, when read. */
   currentSessionId?: string;
+  /**
+   * The conversation's queued messages wait for a person to pick a model: the
+   * engine no longer offers `model`. Only on the conversation's current
+   * Session. Absent on older hosts.
+   */
+  heldQueue?: { model: string };
   /** Authoritative unresolved request ids when this summary carries a reader. */
   openRequestIds?: string[];
   /** Current requests that suspend progress; absent on older hosts. */
@@ -2229,6 +2235,14 @@ export interface ConversationInboxEntry {
   state: ConversationInboxEntryState;
   /** 1 for the next to be sent, among entries still waiting; absent once settled. */
   position?: number;
+  /** The model this message asks for, while it waits; absent when it names none. */
+  model?: string;
+  /**
+   * The engine clearly does not offer this model, so Station has not sent the
+   * message. It and everything behind it wait until its sender picks another
+   * model or removes it. Only a message a person queued is held.
+   */
+  heldModel?: string;
   message: string;
   /**
    * Files sent with the message, when it carries any (`followUpAttachments`

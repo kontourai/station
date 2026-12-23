@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
@@ -6,6 +6,7 @@ import {
   CONVERSATION_HANDOFF_CARRIED_FIELDS,
   CONVERSATION_HANDOFF_DISCLOSURE_LABELS,
   CONVERSATION_HANDOFF_RESET_FIELDS,
+  type ConversationInboxEntry,
 } from '@kontourai/station-contracts/orchestration';
 import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { expect, type Page, type TestInfo } from '@playwright/test';
@@ -13,6 +14,7 @@ import { createDailyDriverScenarioObservation } from '../scripts/lib/daily-drive
 import {
   completeDispatchedTurn,
   expectSettled,
+  type ShellAgentPath,
   seedDailyDriverChats,
   seedDailyDriverShell,
   transcriptLocator,
@@ -331,6 +333,459 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       MODEL_ALPHA,
       'First reply before the switch.',
     );
+  });
+
+  test('a reply that arrives before the receipt for its message still shows', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = async (...call) => {
+        const response = await original(...call);
+        const { url, method } = new Request(...call);
+        if (method === 'POST' && url.endsWith('/api/orchestration/chat'))
+          await new Promise<void>((resolve) => {
+            (
+              window as Window & { deliverReceipt?: () => void }
+            ).deliverReceipt = resolve;
+          });
+        return response;
+      };
+    });
+    const shell = await seedDailyDriverShell(page, {
+      agents: SHELL_AGENTS,
+      conversations: SHELL_CONVERSATIONS,
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: SWITCH_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Model switch chat',
+        model: MODEL_ALPHA,
+      },
+    ]);
+    await openChat(page, SWITCH_CONVERSATION);
+    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const deliverReceipt = () =>
+      page.evaluate(() =>
+        (window as Window & { deliverReceipt?: () => void }).deliverReceipt?.(),
+      );
+    // The second message starts a new Session, which only its receipt or
+    // Station's own announcement can name.
+    for (const turn of [1, 2]) {
+      await textarea.fill(`Message ${turn}`);
+      await textarea.press('Enter');
+      await expect.poll(() => shell.executionRequests.length).toBe(turn);
+      await completeDispatchedTurn(page, {
+        threadId: shell.sessionIds(SWITCH_CONVERSATION).at(-1)!,
+        turnId: `dd-early-${turn}`,
+        provider: 'claude',
+        userText: `Message ${turn}`,
+        reply: `Reply ${turn}`,
+      });
+      await expect(
+        transcriptLocator(page).getByText(`Reply ${turn}`, { exact: true }),
+      ).toBeVisible({ timeout: 5_000 });
+      await deliverReceipt();
+      await expectSettled(page);
+      await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
+    }
+    await expect(
+      transcriptLocator(page).getByText('Reply 2', { exact: true }),
+    ).toHaveCount(1);
+  });
+
+  test.describe('the phone bar while its file loads', () => {
+    test.use({
+      serviceWorkers: 'block',
+      viewport: { width: 390, height: 844 },
+    });
+
+    test('names the chat and goes back at once, and nothing moves when it arrives', async ({
+      page,
+    }, testInfo) => {
+      const barFile = /\/ChatDockMobileHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(barFile, async (route) => {
+        await released;
+        await route.continue();
+      });
+      await seedDailyDriverShell(page, {
+        agents: SHELL_AGENTS,
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: SWITCH_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Model switch chat',
+          model: MODEL_ALPHA,
+        },
+      ]);
+      const bar = page.locator('.chat-dock__mobile-header');
+      const title = bar.locator('.chat-dock__mobile-title-text');
+      const under = bar.locator('.chat-dock__mobile-eyebrow');
+      const back = bar.getByRole('button', { name: 'Chats', exact: true });
+      const menu = bar.getByRole('button', { name: 'Chat actions' });
+      const picture = async (name: string) => {
+        const directory = process.env.STATION_UI_EVIDENCE_DIR;
+        if (!directory) return;
+        mkdirSync(directory, { recursive: true });
+        for (const theme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          const file = `bar-${name}-${theme}.png`;
+          const image = await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          writeFileSync(join(directory, file), image);
+        }
+      };
+      try {
+        await openChat(page, SWITCH_CONVERSATION);
+        await expect(title).toHaveText('Model switch chat');
+        await expect(menu).toHaveCount(0);
+        const text = await under.textContent();
+        const box = (target: typeof title) =>
+          target.evaluate((node) => {
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
+          });
+        const places = () =>
+          Promise.all([box(bar), box(title), box(under), box(back)]);
+        const waiting = await places();
+        const target = (await back.boundingBox())!;
+        expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(
+          44,
+        );
+        await picture('waiting');
+        release();
+        await expect(menu).toBeVisible();
+        expect(await under.textContent()).toBe(text);
+        expect(await places()).toEqual(waiting);
+        await picture('loaded');
+      } finally {
+        release();
+      }
+    });
+
+    test('Back works before the bar has loaded', async ({ page }) => {
+      const barFile = /\/ChatDockMobileHeader(?:-[\w-]+\.js|\.tsx)(?:\?.*)?$/;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(barFile, async (route) => {
+        await released;
+        await route.continue();
+      });
+      await seedDailyDriverShell(page, {
+        agents: SHELL_AGENTS,
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: SWITCH_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Model switch chat',
+          model: MODEL_ALPHA,
+        },
+      ]);
+      try {
+        await openChat(page, SWITCH_CONVERSATION);
+        const bar = page.locator('.chat-dock__mobile-header');
+        await bar.getByRole('button', { name: 'Chats', exact: true }).click();
+        await expect(bar.locator('.chat-dock__mobile-title-text')).toHaveText(
+          'Chats',
+        );
+        await expect(
+          page.locator('.chat-dock').getByText('Agent handoff chat'),
+        ).toBeVisible();
+      } finally {
+        release();
+      }
+    });
+  });
+
+  test.describe('the model a person chose', () => {
+    const OPUS = 'claude-opus-5-6';
+    const SONNET = 'claude-sonnet-5-6';
+    const seed = async (
+      page: Page,
+      claude: Partial<ShellAgentPath>,
+      chosen: string,
+    ) => {
+      const shell = await seedDailyDriverShell(page, {
+        agents: [
+          { ...SHELL_AGENTS[0]!, defaultModel: SONNET, ...claude },
+          SHELL_AGENTS[1]!,
+        ],
+        conversations: SHELL_CONVERSATIONS,
+      });
+      await seedDailyDriverChats(page, [
+        {
+          conversationId: SWITCH_CONVERSATION,
+          agentSlug: 'claude',
+          connectionId: 'claude',
+          title: 'Model switch chat',
+          model: chosen,
+        },
+      ]);
+      return shell;
+    };
+    const composer = (page: Page) =>
+      page.locator('textarea[placeholder*="Type a message"]');
+
+    async function picture(page: Page, testInfo: TestInfo, name: string) {
+      const directory = process.env.STATION_UI_EVIDENCE_DIR;
+      if (!directory) return;
+      mkdirSync(directory, { recursive: true });
+      for (const width of [1440, 390])
+        for (const theme of ['dark', 'light'] as const) {
+          await page.setViewportSize({
+            width,
+            height: width < 769 ? 844 : 900,
+          });
+          await page.emulateMedia({ colorScheme: theme });
+          await expect(composer(page)).toBeInViewport();
+          const file = `${name}-${width}-${theme}.png`;
+          const image = await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          writeFileSync(join(directory, file), image);
+        }
+    }
+
+    test('says once that another model answered', async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000);
+      const shell = await seed(
+        page,
+        {
+          models: [
+            { id: SONNET, name: 'Claude Sonnet 5.6' },
+            { id: 'opus', name: 'Claude Opus', resolvedModel: OPUS },
+          ],
+        },
+        'opus',
+      );
+      await openChat(page, SWITCH_CONVERSATION);
+      await expect(composer(page)).toBeVisible({ timeout: 15_000 });
+      const said = page.locator('.transcript-change__pill');
+      const send = async (turn: number, text: string, by: string) => {
+        await closeRunSetup(page);
+        await composer(page).fill(text);
+        await closeRunSetup(page);
+        await composer(page).press('Enter');
+        await expect
+          .poll(() => shell.executionRequests.length, { timeout: 10_000 })
+          .toBe(turn);
+        await completeDispatchedTurn(page, {
+          threadId: shell.sessionIds(SWITCH_CONVERSATION).at(-1)!,
+          turnId: `dd-answered-${turn}`,
+          provider: 'claude',
+          userText: text,
+          reply: `Answer ${turn}: the tide table lists four high waters.`,
+          metadata: { effectiveModel: 'opus', reportedModel: by },
+        });
+        await expect(
+          transcriptLocator(page).getByText(`Answer ${turn}:`),
+        ).toBeVisible({ timeout: 5_000 });
+        await expectSettled(page);
+        await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
+      };
+      await send(1, 'When is high water on Friday?', OPUS);
+      await expect(said).toHaveCount(0);
+      await send(2, 'And on Saturday?', SONNET);
+      await expect(said).toHaveText([
+        'Asked for Opus 5.6, Sonnet 5.6 answered',
+      ]);
+      await send(3, 'And on Sunday?', SONNET);
+      await expect(said).toHaveText([
+        'Asked for Opus 5.6, Sonnet 5.6 answered',
+      ]);
+      await picture(page, testInfo, 'answered');
+    });
+
+    test('keeps the choice when the engine cannot list its models', async ({
+      page,
+    }, testInfo) => {
+      const shell = await seed(
+        page,
+        { catalogSource: 'none', models: [] },
+        OPUS,
+      );
+      await openChat(page, SWITCH_CONVERSATION);
+      await expect(
+        page.getByText('Couldn’t check the model list. Your choice is kept.'),
+      ).toBeVisible({ timeout: 15_000 });
+      await picture(page, testInfo, 'unchecked');
+      await closeRunSetup(page);
+      await composer(page).fill('Which model is this?');
+      await composer(page).press('Enter');
+      await expect.poll(() => shell.executionRequests.length).toBe(1);
+      expect(shell.executionRequests[0]!.target?.model?.override).toBe(OPUS);
+    });
+
+    test('says when the chosen model is gone and what is used instead', async ({
+      page,
+    }, testInfo) => {
+      await seed(
+        page,
+        { models: [{ id: SONNET, name: 'Claude Sonnet 5.6' }] },
+        'claude-opus-4-1',
+      );
+      await openChat(page, SWITCH_CONVERSATION);
+      const gone = page.getByText(
+        'Opus 4.1 is no longer offered. Using Sonnet 5.6.',
+      );
+      await expect(gone).toBeVisible({ timeout: 15_000 });
+      await picture(page, testInfo, 'gone');
+      await page.reload();
+      await expect(gone).toBeVisible({ timeout: 15_000 });
+    });
+  });
+
+  test('a queue held on a gone model says so, keeps new messages behind it, and goes on with one pick', async ({
+    page,
+  }, testInfo) => {
+    const entry = (
+      key: string,
+      message: string,
+      patch: Partial<ConversationInboxEntry>,
+    ): ConversationInboxEntry => ({
+      conversationId: SWITCH_CONVERSATION,
+      clientTurnId: key,
+      kind: 'follow-up',
+      ownedByCaller: true,
+      state: 'queued',
+      message,
+      createdAt: '2026-08-18T12:00:02.000Z',
+      updatedAt: '2026-08-18T12:00:02.000Z',
+      ...patch,
+    });
+    const gone = 'claude-opus-4-1';
+    let queue = [
+      entry('one', 'List the tide times for Friday.', {
+        position: 1,
+        model: gone,
+        heldModel: gone,
+      }),
+      entry('two', 'Then compare them with Saturday.', {
+        position: 2,
+        model: gone,
+      }),
+      entry('three', 'Write both up for the harbour notice.', {
+        position: 3,
+        model: 'claude-haiku-5-5',
+      }),
+    ];
+    const answers: unknown[] = [];
+    await seedDailyDriverShell(page, {
+      agents: [
+        {
+          ...SHELL_AGENTS[0]!,
+          defaultModel: 'claude-sonnet-5-6',
+          models: [
+            { id: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' },
+            { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+          ],
+        },
+        SHELL_AGENTS[1]!,
+      ],
+      conversations: SHELL_CONVERSATIONS,
+      queued: (id) => (id === SWITCH_CONVERSATION ? queue : []),
+      extraRoutes: async (path, route) => {
+        if (
+          route.request().method() !== 'POST' ||
+          !path.endsWith(`/conversations/${SWITCH_CONVERSATION}/inbox`)
+        )
+          return false;
+        answers.push(route.request().postDataJSON());
+        queue = [];
+        await route.fulfill({ json: { success: true } });
+        return true;
+      },
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: SWITCH_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Harbour tides',
+      },
+    ]);
+    await openChat(page, SWITCH_CONVERSATION);
+    const said = page.getByText(
+      'Opus 4.1 is no longer offered. 3 messages are waiting, and new ones will wait too.',
+    );
+    await expect(said).toBeVisible({ timeout: 15_000 });
+    const picker = page.getByLabel('Model to use instead');
+    const all = page.getByRole('button', { name: 'Use for all 3' });
+    const first = page.getByRole('button', { name: 'Only the first' });
+    const directory = process.env.STATION_UI_EVIDENCE_DIR;
+    if (directory) mkdirSync(directory, { recursive: true });
+    for (const width of [1440, 390])
+      for (const theme of ['dark', 'light'] as const) {
+        await page.setViewportSize({ width, height: width < 769 ? 844 : 900 });
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(said).toBeInViewport();
+        await expect(picker).toBeInViewport();
+        // The version is what tells models apart: it must not be cut off.
+        const spare = await picker.evaluate((select: HTMLSelectElement) => {
+          const style = getComputedStyle(select);
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = style.font;
+          return (
+            select.clientWidth -
+            Number.parseFloat(style.paddingLeft) -
+            Number.parseFloat(style.paddingRight) -
+            context.measureText(select.selectedOptions[0]!.text).width
+          );
+        });
+        expect(spare).toBeGreaterThanOrEqual(0);
+        // One row: the model, and both ways to use it.
+        const tops = await Promise.all(
+          [picker, all, first].map(async (control) => {
+            const box = (await control.boundingBox())!;
+            return box.y + box.height / 2;
+          }),
+        );
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+        // Its own fill, not the composer's transparent icon buttons.
+        await expect(all).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        const file = `held-${width}-${theme}.png`;
+        const image = await page.screenshot({
+          path: testInfo.outputPath(file),
+          animations: 'disabled',
+        });
+        if (directory) writeFileSync(join(directory, file), image);
+      }
+    // The phone layout: every part of the answer is a full touch target.
+    for (const control of [picker, all])
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.reload();
+    await expect(said).toBeVisible({ timeout: 15_000 });
+    await picker.selectOption('claude-haiku-5-5');
+    await all.click();
+    await expect(said).toHaveCount(0);
+    expect(answers).toEqual([
+      {
+        kind: 'choose-model',
+        key: 'one',
+        held: gone,
+        model: 'claude-haiku-5-5',
+        all: true,
+      },
+    ]);
   });
 
   test.describe('first-use Fork', () => {
