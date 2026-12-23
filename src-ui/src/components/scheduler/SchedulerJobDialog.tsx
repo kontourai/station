@@ -69,14 +69,11 @@ export default function SchedulerJobDialog({
     allowedPaths: SETUP_PATHS,
   });
   const { project, projectProposalOff } = useAutomationProject(request);
+  const jobId = request.jobId ?? request.job?.unattendedPrincipal?.jobId;
   return (
     <JobFormModal
       job={request.job}
-      editIdentity={
-        request.jobId
-          ? { jobId: request.jobId, scope: request.authority }
-          : undefined
-      }
+      editIdentity={jobId ? { jobId, scope: request.authority } : undefined}
       prefill={request.prefill}
       project={project}
       providers={providers}

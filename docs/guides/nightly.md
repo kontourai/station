@@ -136,6 +136,26 @@ ledger and marker from it if it verifies. A run whose verifier never ran in
 either attempt has a [manual finalize path](native-releases.md#when-the-verifier-gets-no-runner)
 that is only safe within a day of staging.
 
+### Blocked by a security decision
+
+Nightly publishers check a [dependency security decision](dependency-security.md#nightly-publication)
+for the exact source. By default a bad decision only adds a warning. When
+`STATION_NIGHTLY_SECURITY_GATE` is `enforce`, it stops the publisher:
+
+1. Open the `native-advisory` and `release-advisory` artifacts for the run to
+   see whether a scan found something or could not finish.
+2. Check which publishers already succeeded. A decision can expire partway
+   through a slow run, and stopping one publisher does not undo another.
+3. For a finding, land the dependency fix and let the next Nightly publish it,
+   or request an [emergency exception](dependency-security.md#nightly-publication).
+   Nightly stops retrying a source after three failed runs; from then on, add
+   `rebuild_index` to the dispatch.
+4. For an unfinished or expired scan, dispatch Nightly again. **Re-run failed
+   jobs** keeps the old decision, which the new attempt refuses.
+
+Recovering an npm receipt for a CLI version that was already published does not
+need a new decision.
+
 ## Portable server nightly
 
 `.github/workflows/portable-nightly-publish.yml`, called by `nightly.yml` as

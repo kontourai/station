@@ -30,6 +30,7 @@ import type {
   ProviderSessionStartInput,
 } from '../../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { AgentStewardshipStore } from '../../../services/agents/agent-stewardship-store.js';
 import { ApprovalGuardianService } from '../../../services/approvals/approval-guardian.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -557,6 +558,34 @@ describe('external engine pre-tool policy generation', () => {
       await w.turn('conversation', 'Push it.');
       expect(w.stops).toEqual([]);
       expect(w.starts).toHaveLength(1);
+    },
+  );
+
+  test.each(ENGINES)(
+    '#6397 %s: suspending the Agent mid-session refuses its next tool call, and resuming allows it again',
+    async (engine) => {
+      const w = world(engine);
+      await w.start('conversation');
+      await w.turn('conversation', 'Run the tests.');
+      expect(await w.call('conversation')).toEqual(allowed);
+      const store = new AgentStewardshipStore(
+        w.runtime.configLoader.getProjectHomeDir(),
+      );
+      const change = (action: 'suspend' | 'resume', from: number) =>
+        store.apply(
+          {
+            slug: w.starts[0]!.agent!.slug,
+            projectId: 'project',
+            action,
+            from,
+            actor: { principalId: 'ada', display: 'Ada' },
+          },
+          async () => {},
+        );
+      await change('suspend', 0);
+      expect(await w.call('conversation')).toMatchObject({ behavior: 'deny' });
+      await change('resume', 1);
+      expect(await w.call('conversation')).toEqual(allowed);
     },
   );
 

@@ -119,15 +119,12 @@ export async function fetchCodingFiles(
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/coding/files?${codingQuery(location)}`,
   );
-  const result = (await response.json()) as {
-    success: boolean;
-    data?: CodingFileEntry[];
-    error?: string;
-  };
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to load files'));
-  }
-  return result.data ?? [];
+  const entries = await readEnvelopeData<CodingFileEntry[]>(
+    response,
+    'Failed to load files',
+  );
+  if (!Array.isArray(entries)) throw new Error('Invalid file list');
+  return entries;
 }
 
 export interface CodingFileMentionCandidates {
@@ -282,16 +279,32 @@ export async function executeCodingCommand(
   return result.data ?? {};
 }
 
+// Folder prefixes let edits and checkpoint restores refresh every view of
+// that folder. Reads also depend on the Project and explicit Station base.
+function codingReadKey(
+  read: 'coding-files' | 'coding-diff' | 'coding-file-content',
+  location: CodingLocation | undefined,
+  apiBase: string | undefined,
+) {
+  return [
+    read,
+    location?.workingDir ?? '',
+    location?.projectSlug ?? '',
+    apiBase ?? '',
+  ];
+}
+
 export function useCodingFilesQuery(
   location: CodingLocation | undefined,
   apiBase?: string,
   config?: QueryConfig<CodingFileEntry[]>,
 ) {
   return useApiQuery(
-    ['coding-files', location?.workingDir ?? ''],
+    codingReadKey('coding-files', location, apiBase),
     () => fetchCodingFiles(location!, apiBase),
     {
       enabled: isCodingLocation(location) && (config?.enabled ?? true),
+      retry: config?.retry,
       staleTime: config?.staleTime,
       gcTime: config?.gcTime,
     },
@@ -333,7 +346,7 @@ export function useCodingDiffQuery(
   config?: QueryConfig<string>,
 ) {
   return useApiQueryRefetchingInvalidatedOnMount(
-    ['coding-diff', location?.workingDir ?? ''],
+    codingReadKey('coding-diff', location, apiBase),
     () => fetchCodingDiff(location!, apiBase),
     {
       enabled: isCodingLocation(location) && (config?.enabled ?? true),
@@ -350,7 +363,10 @@ export function useCodingFileContentQuery(
   config?: QueryConfig<string>,
 ) {
   return useApiQuery(
-    ['coding-file-content', location?.workingDir ?? '', filePath ?? ''],
+    [
+      ...codingReadKey('coding-file-content', location, apiBase),
+      filePath ?? '',
+    ],
     () => fetchCodingFileContent(location!, filePath!, apiBase),
     {
       enabled:
@@ -429,4 +445,5 @@ import {
   type ApiRequestScope,
   authenticatedFetch,
   getJson,
+  readEnvelopeData,
 } from '../client/http';

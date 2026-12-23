@@ -1645,6 +1645,35 @@ describe('projectRuntimeEventsToMessages', () => {
       },
     );
 
+    it('explains a cut-off stream without changing its partial text or terminal outcome', () => {
+      const start = ev({ method: 'turn.started', turnId: 'cut', prompt: 'go' });
+      const delta = ev({
+        method: 'content.text-delta',
+        turnId: 'cut',
+        delta: 'First step',
+      });
+      const abort = ev({
+        method: 'turn.aborted',
+        turnId: 'cut',
+        reason: 'stream_ended_without_finish',
+      });
+      const options = { markEndedTurns: true };
+      const messages = projectRuntimeEventsToMessages(
+        [start, delta, abort],
+        options,
+      );
+      expect(texts(messages)).toEqual([
+        'First step',
+        '_The response ended early. Check the work before continuing._',
+      ]);
+      expect(messages.at(-1)?.metadata?.turnEnded).toBe('aborted');
+      expect(messages.at(-1)?.metadata?.answerEligible).not.toBe(true);
+      const empty = projectRuntimeEventsToMessages([start, abort], options);
+      expect(empty.at(-1)?.metadata?.turnEndedReason).toBe(
+        'stream_ended_without_finish',
+      );
+    });
+
     it.each([false, true])(
       'a recovery abort adds no second notice (ended markers: %s)',
       (markEndedTurns) => {

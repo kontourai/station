@@ -583,7 +583,7 @@ test('at phone width every Diff pane control has a 44px target of its own, in bo
   await page.screenshot({ path: testInfo.outputPath('pane-pulls-390.png') });
 });
 
-for (const width of [390, 1440]) {
+for (const width of [320, 390, 1440]) {
   for (const theme of ['dark', 'light'] as const) {
     test(`PR workspace opens failed checks before files at ${width} in ${theme}`, async ({
       page,
@@ -613,7 +613,9 @@ for (const width of [390, 1440]) {
                 earlier: page === 0,
                 log:
                   page === 0
-                    ? 'Assertion failed at health.test.ts:24'
+                    ? width === 320
+                      ? `Assertion failed at ${'longpath'.repeat(10)}/health.test.ts:24`
+                      : 'Assertion failed at health.test.ts:24'
                     : 'Starting tests',
               }),
             });
@@ -672,9 +674,40 @@ for (const width of [390, 1440]) {
         (mode) => document.documentElement.setAttribute('data-theme', mode),
         theme,
       );
+      if (width === 320) {
+        await page.evaluate(() =>
+          document.documentElement.style.setProperty('--st-font-scale', '1.25'),
+        );
+      }
       await page.getByRole('button', { name: 'Pull requests' }).click();
+      const filter = page.getByRole('group', { name: 'Pull request state' });
+      await expect(
+        filter.getByRole('button', { name: 'Open', pressed: true }),
+      ).toBeVisible();
       const row = page.getByRole('button', {
         name: /Report uptime from the health endpoint, Open/,
+      });
+      await expect(row).toBeVisible();
+      const filterRows = await filter
+        .getByRole('button')
+        .evaluateAll(
+          (buttons) =>
+            new Set(buttons.map((b) => b.getBoundingClientRect().top)).size,
+        );
+      expect(filterRows).toBe(1);
+      for (const text of [
+        'Report uptime from the health endpoint',
+        'casey',
+        'feat/health-details → main',
+      ]) {
+        const fact = row.getByText(text, { exact: true });
+        await expect(fact).toBeVisible();
+        expect(
+          await fact.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`list-${width}-${theme}.png`),
       });
       await row.click();
       const review = page.getByRole('region', { name: 'Pull request review' });
@@ -690,16 +723,41 @@ for (const width of [390, 1440]) {
         'Guide',
       ]);
       expect(reads).toEqual(['checks']);
-      await review.getByText('Details', { exact: true }).click();
+      await page.screenshot({
+        path: testInfo.outputPath(`folded-${width}-${theme}.png`),
+      });
+      const disclosure = review
+        .locator('summary')
+        .filter({ hasText: 'Details' });
+      await disclosure.press('Enter');
+      await expect(disclosure).toBeFocused();
+      // Paint containment on the check can cut off both sides of the ring.
+      const ring = await disclosure.evaluate((el) => {
+        const check = el.closest('li');
+        if (!check) throw new Error('No check for the disclosure');
+        const style = getComputedStyle(el);
+        const width = parseFloat(style.outlineWidth);
+        const extent = width + parseFloat(style.outlineOffset);
+        const row = check.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return {
+          width,
+          clipped:
+            getComputedStyle(check).contentVisibility === 'auto' &&
+            (box.left - extent < row.left || box.right + extent > row.right),
+        };
+      });
+      expect(ring.width).toBeGreaterThan(0);
+      expect(ring.clipped).toBe(false);
       await expect(
         review.getByText('Expected uptime to be positive'),
       ).toBeVisible();
       await expect(review.getByText(/Waiting on Unit tests/)).toBeVisible();
       await expect(
-        review.getByText('Assertion failed at health.test.ts:24'),
+        review.getByText(/Assertion failed at .*health\.test\.ts:24/),
       ).toBeVisible();
       expect(reads).toEqual(['checks', 'job-0']);
-      if (width === 390) {
+      if (width <= 390) {
         const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
         expect(audit.unreachable).toEqual([]);
         expect(audit.small).toEqual([]);
@@ -710,8 +768,28 @@ for (const width of [390, 1440]) {
       ).toBeLessThanOrEqual(1);
       await page.screenshot({
         path: testInfo.outputPath(`checks-${width}-${theme}.png`),
+        animations: 'disabled',
       });
-      await review.getByRole('button', { name: 'Earlier output' }).click();
+      const earlier = review.getByRole('button', { name: 'Earlier output' });
+      await earlier.scrollIntoViewIfNeeded();
+      const log = review.locator('pre');
+      expect(
+        await log.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const outputBox = (await log.boundingBox())!;
+      const earlierBox = (await earlier.boundingBox())!;
+      expect(
+        earlierBox.y - outputBox.y - outputBox.height,
+      ).toBeGreaterThanOrEqual(8);
+      expect(
+        Math.abs(
+          earlierBox.x + earlierBox.width - outputBox.x - outputBox.width,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: testInfo.outputPath(`output-${width}-${theme}.png`),
+      });
+      await earlier.click();
       await expect(review.getByText('Starting tests')).toBeVisible();
       await review.getByRole('tab', { name: 'Files' }).click();
       await expect(

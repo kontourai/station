@@ -273,6 +273,24 @@ describe('end-of-turn toasts', () => {
     expect(toastCards()).toHaveLength(2);
   });
 
+  test('an unfinished response explains the same outcome in the chat and its notification', () => {
+    startTurn('turn-1');
+    emit({
+      method: 'turn.aborted',
+      turnId: 'turn-1',
+      reason: 'stream_ended_without_finish',
+    });
+    passGrace();
+    const explanation =
+      'The response ended early. Check the work before continuing.';
+    expect(activeChatsStore.getSnapshot()[BG]).toMatchObject({
+      orchestrationStatus: 'aborted',
+      error: explanation,
+    });
+    expect(toastCards()).toHaveLength(1);
+    expect(toastCards()[0]?.textContent).toContain(explanation);
+  });
+
   test('a failed turn toasts with its reason', () => {
     startTurn('turn-1');
     emit({

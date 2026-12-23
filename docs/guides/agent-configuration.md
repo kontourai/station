@@ -308,13 +308,47 @@ access** shows its roles or required permission. It grants no execution rights.
 For setup questions, contact a Project Owner or Admin. **Setup help** names
 active human contacts only when the [Project access read](../../src-server/routes/projects/project-membership-routes.ts)
 allows member administration. A refused read leaves only the role names.
-Neither this role nor starting a run establishes individual maintainership.
+Neither this role nor starting a run makes someone the maintainer.
 For an unavailable Agent, the [profile](../../src-ui/src/components/room/RoomAgentProfileDetails.tsx)
 can suggest which setting to check without exposing connection details.
 Choose **Refresh profile** to recheck catalog access and availability.
-The catalog reports no runner activity or funding. Missing availability stays
-unknown, even after a reply. You can also inspect these profiles while
-[choosing a team](starter-work.md#invite-a-team).
+Missing availability stays unknown, even after a reply. The Station operator
+also sees whether the Agent is working now or idle. You can inspect these
+profiles while [choosing a team](starter-work.md#invite-a-team).
+
+#### Name a maintainer
+
+A maintainer is the person to ask about a Project Agent. The role grants no
+access. An Agent without one works as before, and working alone needs no setup.
+
+With **Task collaboration** on, open **Project settings → Agents → Project
+agents** and select an Agent. Members who can run work find the same list
+under **Project agents** on the shared Project page.
+
+| Action | Who can | What happens |
+| --- | --- | --- |
+| **Maintain it myself** | Operator, Owner or Admin | You become maintainer when there is none |
+| **Offer** | The same people and the maintainer | The person is notified. Nothing changes until they accept |
+| **Accept** or **Decline** | Only the person named | They must still be able to run work in the Project and see the Agent |
+| **Suspend** | The same people and the maintainer | Running chats stop and new work is refused |
+| **Resume** | The same people and the maintainer | The Agent takes work again. Stopped chats continue when someone messages them |
+
+If the maintainer leaves the Project or can no longer run work there, Station
+stops the Agent and refuses new work until someone accepts it. Restoring that
+person's access does not resume it. An Admin can take it over at once.
+
+A suspension covers chats, Tasks, Open Factory runs, schedules, automations,
+delegation, voice and direct API calls. A schedule that comes due meanwhile records why its run did not start. Station asks a running engine to stop and ends open voice. An engine may
+already have finished an action. A direct API call or schedule already waiting
+for its model finishes that reply. Tool calls Station checks are refused from
+then on. Changing the engine keeps the maintainer, history and any suspension.
+Moving the Agent to another Project keeps only a suspension. Turning the
+preview off keeps every hold in force, with **Resume** still available.
+
+[The service](../../src-server/services/agents/agent-stewardship-service.ts)
+decides who can act. Records live in `security/agent-stewardship.json` in the
+Station home. An older Station ignores that file, so resume or hand over held
+Agents before downgrading if you rely on them staying stopped.
 
 The Station operator installs and connects sources. Project Admins and Owners
 can create and edit Project agents and attach permitted installed sources. An
@@ -684,13 +718,16 @@ have their own controls. Open each question to send its answer.
 
 ### Pending approvals in the Inbox
 
-`/notifications` is the Inbox: it puts active operator attention ahead of
-ordinary notification history. An approval or `review_pending` item with an
-exact request reference opens the request's decision controls. An approval
-without that reference uses its persisted notification's Allow/Deny actions;
-`review_pending` without one opens the session. A local input reply targets the
-exact request in its Session. For a task on a paired Station, the Inbox can
-forward a permitted decision or answer a question bound to the paired
+Open the Inbox at `/inbox`. Older `/notifications` links redirect there.
+The Inbox puts active requests ahead of ordinary notification history.
+For a local approval or `review_pending` item, Station inspects the exact
+request and offers only the decisions it allows. Without an exact request
+reference, open the chat to review it. A local input reply targets the
+exact request in its Session. A confirmed answer replaces the reply and
+snooze controls while the Inbox refreshes.
+
+For a task on a paired Station, the Inbox can forward a permitted
+decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
 badge is the same deduplicated active-attention count shown in the Inbox.
