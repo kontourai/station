@@ -1,0 +1,43 @@
+{
+  "revision": "90da43ed102defd194d1970d3a599664e72115c1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The renderer now defers browser voice registration to VoiceRuntime. Checked main and the desktop startup readiness contract: native admission, startup identity and cover timing still precede the mounted voice context.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the share entry above the provider tree in main. The share route still bypasses the operator providers and loads the app bundle. Voice runtime registration now belongs to the mounted operator context.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced useSTT through voicePlayback. Ownership and cancellation moved together; the composer still receives only its own completed transcript. Voice startup tests cover a stable mounted composer.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useSTT.ts","src-ui/src/providers/voice/voicePlayback.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared the Chat and Voice page split in settings-pages with the desktop guide's General, Your Stations, System and update routes. None of those routes or update controls moved.","inputs":["docs/guides/desktop-build.md","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration guide's client API, contracts and SDK links. The SDK reference clarifies when browser speech registers, without changing client prerequisites or server adapter configuration.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked saved Station identity, refusing capture when Off, unavailable and expired providers, setup during registration and caller ownership against VoiceRuntime, speechChoice and the startup, registration and composer tests. No live devices or provider calls.","inputs":["docs/guides/local-speech.md","src-ui/src/providers/voice/__tests__/local-speech-registration.test.tsx","src-ui/src/providers/voice/VoiceRuntime.tsx","src-ui/src/providers/voice/speechChoice.ts","src-ui/src/providers/voice/__tests__/voice-startup.test.tsx","src-ui/src/components/voice/DictationDestination.tsx","src-ui/src/components/voice/DictationSetup.tsx","src-ui/src/components/voice/SpeechReadiness.tsx","src-ui/src/components/voice/speechTools.ts","src-ui/src/components/voice/useDictationEntry.ts","src-ui/src/__tests__/DictationSetup.test.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked main's change against native startup and verification boundaries. Deferring speech registration does not alter ticket validation, epoch handling, supervisor recovery or native shell admission. No native qualification claimed.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared main's removed voice import with document-level viewport publication and responsive sizing. The publisher stays installed and no layout owner moved. Voice startup tests cover retaining mounted children.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the theme bridge and device appearance application in main against the guide. Voice startup now runs under its own context and does not change theme selection, startup artwork or initial preference handling.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked narration's use of useSTT and playback ownership. The dictation helpers moved into voicePlayback without changing audio exclusivity, pause behavior or the need for a chosen service.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useSTT.ts","src-ui/src/providers/voice/voicePlayback.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed main's deferred import change against backend bootstrap and transport ownership. It affects client provider registration only, not server initialization, credentials or route contracts.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the provider hierarchy and lazy boundary pattern in main and VoiceProviderContext. VoiceRuntime loads beside the existing tree and publishes a value without replacing the composer. No change to shared frontend contracts.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Verified main still uses the same origin resolver and build configuration. Moving speech initialization introduced no variables and did not change VITE_API_BASE or injected URL precedence.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Updated the voice registry explanation and checked main, VoiceProviderContext, VoiceRuntime and useSTT. The runtime registers built-ins on load and observes registry changes. Provider interfaces and the distinction from server credentials remain intact.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/VoiceProviderContext.tsx","src-ui/src/hooks/useSTT.ts","src-ui/src/main.tsx","src-ui/src/providers/voice/VoiceRuntime.tsx"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked installSpeechInput and its callers. Making chooseBrowserDictation private does not change the explicit browser preselection, recording or draft checks. The browser journeys use simulated media.","inputs":["docs/strategy/daily-driver-qualification.md","tests/helpers/dictation.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked renderer mount, retry and authority recovery in main. The deferred voice service cannot admit a native window or modify the native recovery flow. No live native test claimed.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified VoiceProviderContext still reads device settings, exposes independent choices and starts without an active microphone until the runtime publishes. The Voice page and preview instructions still match.","inputs":["docs/user/settings.md","src-ui/src/contexts/VoiceProviderContext.tsx"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Compared registration and useSTT with the meeting plugin's registry-based selection. It still observes available services independently of the composer. Built-in providers honor Off at capture time; plugin implementation behavior is not guaranteed.","inputs":["examples/meeting-transcription/README.md","src-ui/src/hooks/useSTT.ts","src-ui/src/providers/voice/index.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK tutorial link and package-boundary instructions. The clarified browser registration lifecycle changes no public import paths or plugin contracts.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

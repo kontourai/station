@@ -7820,7 +7820,7 @@ function personMentionScreens(): Screen[] {
           path: `/projects/gallery-onboarding?section=room&message=${id}`,
         },
         interrupt: 'default',
-        ...(read ? { readAt: createdAt, readBy: 'web:gallery' } : {}),
+        ...(read ? { readAt: createdAt, readBy: 'local:gallery' } : {}),
       },
     },
     createdAt,
@@ -7869,6 +7869,11 @@ function personMentionScreens(): Screen[] {
               name: /Priya Natarajan mentioned you in #general\s*, unread/,
             }),
           ).toBeVisible();
+          const read = section.getByRole('button', {
+            name: /^Jonas Berg mentioned you in #design/,
+          });
+          await expect(read).toBeVisible();
+          await expect(read).not.toHaveAccessibleName(/unread/);
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),
@@ -11855,7 +11860,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Dictate message|Microphone unavailable)$/,
+              name: /^(Dictate message|Set up dictation|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },

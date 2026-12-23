@@ -1426,6 +1426,15 @@ function LiveConversationBody({
   const inputRef = useRef(chatInput.input);
   inputRef.current = chatInput.input;
 
+  // This body stays mounted from one chat to the next, so a recording ends
+  // with the chat it was made for and can never land in another's draft.
+  const cancelDictation = useEffectEvent(() => {
+    if (stt.state === 'listening' || stt.state === 'transcribing')
+      stt.cancelListening();
+  });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the chat is what ends its recording.
+  useEffect(() => () => cancelDictation(), [activeSession.id]);
+
   const appendVoiceTranscript = useEffectEvent((transcript: string) => {
     if (sendQueuedForUploads === 'start') return;
     const cur = inputRef.current;
@@ -4059,6 +4068,7 @@ function LiveConversationBody({
             voiceError={stt.errorMessage}
             onVoiceStart={() => stt.startListening()}
             onVoiceStop={() => stt.stopListening()}
+            onVoiceCancel={() => stt.cancelListening()}
             workspaceRefused={
               workspaceRefused && !workspaceRefusedWithoutNewChat
             }

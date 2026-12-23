@@ -1,20 +1,41 @@
-/* Where the toast stack would stand, so a failed load reads as the stack's own
-   failure and is not a row pushed into the shell from the bottom edge. This
-   file loads with the app: `NotificationContainer.css` is the chunk that
-   failed. */
-.notification-container-unavailable {
+/* The failure must be readable without the notification chunk. */
+.lazy-boundary__error[data-lazy-surface="notifications"] {
   position: fixed;
   z-index: var(--layer-notification);
   top: calc(
-    var(--app-toolbar-height, 46px) +
-    var(--safe-top, 0px) +
-    var(--notice-chat-bar-clearance, 0px) +
-    8px
+    var(
+      --notice-chat-edge,
+      calc(
+        var(--app-toolbar-total-height) +
+        var(--notice-chat-bar-clearance, 0px)
+      )
+    ) +
+    var(--k-space-2)
   );
   right: var(--toast-right-offset, 20px);
   width: min(400px, calc(100vw - 40px));
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
-.notification-container-unavailable > .lazy-boundary__error {
-  margin: 0;
+/* A persistent error needs its own row above visible page actions. A
+   maximized dock, or an open dock on a short phone, covers those actions. */
+:root:has(
+    .page-frame__header,
+    .project-frame__bar,
+    [data-callout-id="settings-save-error"]
+  ):not(:has(.chat-dock.is-maximized))
+  .lazy-boundary__error[data-lazy-surface="notifications"] {
+  position: var(--notice-chat-position, static);
+  order: -1;
+  flex: none;
+  left: 20px;
+  width: auto;
+  margin-top: var(--safe-top);
+}
+
+:root:has(.app__main[inert])
+  .lazy-boundary__error[data-lazy-surface="notifications"] {
+  visibility: hidden;
 }

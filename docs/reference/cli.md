@@ -2691,6 +2691,10 @@ station notifications action <id> <actionId> [--api-base=<url>]
 station notifications snooze <id> --until=<iso> [--api-base=<url>]
 ```
 
+For `snooze`, supply a future UTC time with milliseconds
+(`YYYY-MM-DDTHH:mm:ss.sssZ`). This changes delivery for everyone who can
+read the [stored notification](sdk.md#attention-and-notification-snooze-hooks).
+
 ### `monitoring`
 
 ```

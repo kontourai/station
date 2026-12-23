@@ -1,0 +1,89 @@
+{
+  "revision": "a43fb79936044535909145ff45574889f3970a3e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to SettingsView.tsx, StartComposer.tsx, LocalSpeechSTTProvider.ts, useLocalSpeechProvider.ts, ConversationBody.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/providers/voice/LocalSpeechSTTProvider.ts","src-ui/src/providers/voice/useLocalSpeechProvider.ts","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Updated dictation ownership, setup from the mic, and Stop with Discard after it, against VoiceOrb, ConversationBody and ChatInputArea. Other composer claims were not re-reviewed.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat-start/useStartDictation.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/voice/ChatVoiceCall.tsx","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to screenshots.spec.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to device-settings.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Updated the topic list against settings-pages. Stored voice choices remain device scope and setting identities are unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Renamed the Dictation, Read aloud and Voice pill rows, added Talk and marked Message context as moved to Chat, against settings-catalog. Dated dispositions kept.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings.md. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to ConversationBody.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to ConversationBody.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to ConversationBody.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Rechecked the shared recognizer and media tool claims. Added that dictation is offered by the Station's name. Importer and server behavior did not change.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings.md. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to SettingsView.tsx, settings-pages.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Speech services now shows on Providers with either speech preview; direct servers still need Station Voice. The connection claims in this guide do not cover that section.","inputs":["docs/guides/connections.md","src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to SettingsOverview.tsx, settings-catalog-completeness.test.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx","src-ui/src/views/settings/SettingsOverview.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings.spec.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings.md. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to sdk.md. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the Dictation, Read aloud and Talk instructions against DictationDestination, SpeechReadiness, speechChoice and useDictationEntry. Traced dropped presses on draft or service changes, refusal without verified Station authority, and Record staying disabled during and after failed readiness checks. DictationSetup tests use controlled microphone and network responses, not real speech, model downloads or a physical phone.","inputs":["docs/guides/local-speech.md","packages/sdk/src/client/media-tools.ts","src-ui/src/components/voice/ChatVoiceCall.tsx","src-ui/src/providers/voice/EndpointSpeechProviders.ts","src-ui/src/providers/voice/LocalSpeechSTTProvider.ts","src-ui/src/providers/voice/__tests__/LocalSpeechSTTProvider.test.ts","src-ui/src/providers/voice/__tests__/local-speech-registration.test.tsx","src-ui/src/providers/voice/useLocalSpeechProvider.ts","src-ui/src/views/providers/SpeechServices.tsx","src-ui/src/views/settings/VoicePreferences.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to device-settings.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to screenshots.spec.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Added that the microphone needs a chosen dictation service, against useNarration and useSTT. Other speech and pause claims still match.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to VoiceFeaturesSection.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings-catalog.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Documented transcribeAudio's requestScope against media-tools.ts. The registry and provider interfaces did not change. The rest of the reference was not re-reviewed.","inputs":["docs/reference/sdk.md","src-ui/src/components/voice/VoiceOrb.tsx","src-ui/src/contexts/VoiceProviderContext.tsx","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings-registry.json, SettingsView.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to screenshots.spec.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to SettingsView.tsx, screenshots.spec.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The dictation helper now records an explicit browser speech choice first. Permission, track release and append-without-send checks are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/helpers/dictation.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to settings-pages.ts. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/user/automations.md","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Updated the inspector link to Chat settings. Rechecked the device-scope, dictation-on-Start and dictate-during-a-turn sentences; they still match.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to ConversationBody.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Rewrote the Voice section and both preview rows against VoiceFeaturesSection and ProvidersPage; checked the Chat and Voice topic names against settings-pages.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/contexts/VoiceProviderContext.tsx","src-ui/src/providers/voice/useLocalSpeechProvider.ts","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts"]},
+
+    {"path":"examples/freefall/README.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to visual-assistance.md. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["examples/freefall/README.md","docs/guides/visual-assistance.md"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The example still picks a provider from voiceRegistry itself. Station's Off now refuses its built-in providers there too; a plugin's own provider is not covered.","inputs":["examples/meeting-transcription/README.md","src-ui/src/hooks/useSTT.ts","src-ui/src/providers/voice/index.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to sdk.md. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to SettingsView.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Searched this document for voice, dictation, microphone, read aloud, message context and media tool claims and checked any it makes against the change to ConversationBody.tsx. None is made inaccurate. Its other claims were not re-reviewed.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"StartComposer now offers Discard during recording and resets the microphone on Start to drop pending presses. Neither changes the resting layout shown in this dated capture. Checked the source diff; did not recapture.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"StartComposer now offers Discard during recording and resets the microphone on Start to drop pending presses. Neither changes the resting layout shown in this dated capture. Checked the source diff; did not recapture.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"StartComposer now offers Discard during recording and resets the microphone on Start to drop pending presses. Neither changes the resting layout shown in this dated capture. Checked the source diff; did not recapture.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"StartComposer now offers Discard during recording and resets the microphone on Start to drop pending presses. Neither changes the resting layout shown in this dated capture. Checked the source diff; did not recapture.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}
