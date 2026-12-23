@@ -16,7 +16,7 @@ import {
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../state';
-import { occurrenceOf, runMatchesLink } from './runLink';
+import { lateRunDue, occurrenceOf, runMatchesLink } from './runLink';
 import { useDeepLinkRunFocus } from './useDeepLinkRunFocus';
 import { useRunOutput } from './useRunOutput';
 import './JobDetail.css';
@@ -223,6 +223,7 @@ export function JobDetail({
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
                 : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
+            const due = lateRunDue(r);
             return (
               <Fragment key={r.runId}>
                 <tr
@@ -240,7 +241,11 @@ export function JobDetail({
                   data-run-id={r.runId}
                   tabIndex={focused ? -1 : undefined}
                 >
-                  <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
+                  <td>
+                    {runInstant(Date.parse(r.startedAt), { date: true })}
+                    {due &&
+                      ` (was due ${runInstant(Date.parse(due), { date: true })})`}
+                  </td>
                   {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the

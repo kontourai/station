@@ -4,7 +4,11 @@ import {
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
-import { occurrenceOf, runLinkLogId } from '../../components/scheduler/runLink';
+import {
+  lateRunDue,
+  occurrenceOf,
+  runLinkLogId,
+} from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
 /** What a run on the page is, in the strip's four shapes plus one in flight. */
@@ -15,6 +19,8 @@ export interface AutomationRun {
   id: string;
   outcome: PageRunOutcome;
   startedAt: string;
+  /** When it should have run, for one that started late (`lateRunDue`). */
+  dueAt?: string;
   manual: boolean;
   durationSecs?: number;
   /** The recorded reason, for a run that did not work. */
@@ -112,6 +118,7 @@ export function automationRuns(
       id: run.runId,
       outcome,
       startedAt: run.startedAt,
+      ...(lateRunDue(run) ? { dueAt: lateRunDue(run) } : {}),
       manual: run.metadata?.manual === true,
       ...(typeof durationSecs === 'number' ? { durationSecs } : {}),
       ...(outcome === 'failed' || outcome === 'unknown'

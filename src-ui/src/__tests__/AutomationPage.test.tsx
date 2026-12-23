@@ -494,6 +494,31 @@ describe('Runs', () => {
     state.runs = rows;
   }
 
+  test('a run that started late says when it was due; one on time or by hand does not', () => {
+    const due = { scheduledFor: '2026-11-20T09:00:00.000Z' };
+    state.runs = [
+      logRun('late', '2026-11-20T11:30:00.000Z', {}, due),
+      logRun('ontime', '2026-11-20T09:00:40.000Z', {}, due),
+      logRun(
+        'byhand',
+        '2026-11-20T12:00:00.000Z',
+        {},
+        {
+          ...due,
+          manual: true,
+        },
+      ),
+    ];
+    render(<AutomationPage name="digest" />);
+    const said = screen
+      .getAllByText(/^Was due /)
+      .map((line) =>
+        line.closest('[data-run-id]')?.getAttribute('data-run-id'),
+      );
+    expect(said).toHaveLength(1);
+    expect(said[0]).toContain('late');
+  });
+
   test('shows each outcome in words, with the reason on one line, and says why a run was skipped', () => {
     sixteenAndFailures();
     render(<AutomationPage name="digest" />);

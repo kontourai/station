@@ -64,3 +64,18 @@ export function occurrenceOf(run: RunSummary): string {
   const suffix = `-${run.attempt}`;
   return logId.endsWith(suffix) ? logId.slice(0, -suffix.length) : logId;
 }
+
+/** Less than this after its time is the scheduler's ordinary delay. */
+const LATE_AFTER_MS = 5 * 60_000;
+
+/**
+ * When a run was due, if it started well after that: Station was off, or its
+ * computer was asleep. Undefined for a run on time and one a person started.
+ */
+export function lateRunDue(run: RunSummary): string | undefined {
+  const due = run.metadata?.scheduledFor;
+  if (typeof due !== 'string' || run.metadata?.manual === true)
+    return undefined;
+  const late = Date.parse(run.startedAt) - Date.parse(due);
+  return late >= LATE_AFTER_MS ? due : undefined;
+}

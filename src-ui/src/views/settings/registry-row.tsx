@@ -151,6 +151,8 @@ export function renderSettingRow({
       }
       pending={pending}
       onResetToInherited={onResetToInherited}
+      // The line saying what the setting does now is the explanation.
+      showSource={now === undefined}
     />
   );
 

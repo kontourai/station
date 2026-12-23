@@ -101,6 +101,11 @@ function RunRow({
       <span className="automation-page__run-what">
         <strong>{OUTCOME_WORDS[row.outcome]}</strong>
         {row.manual && row.outcome !== 'skipped' ? ' · run now' : ''}
+        {row.dueAt && (
+          <span className="automation-page__muted">
+            Was due {runMoment(Date.parse(row.dueAt))}.
+          </span>
+        )}
         {row.outcome === 'skipped' && (
           <span className="automation-page__muted">{skippedReason()}</span>
         )}

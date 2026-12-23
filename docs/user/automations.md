@@ -10,7 +10,7 @@ sleep while something runs
 ([Keep this computer awake](settings.md#keep-this-computer-awake)), but it does
 not wake a sleeping computer. An automation due during sleep runs once, within
 about a minute of waking, unless it belongs to a chat or a Project and is more
-than 6 hours late. A busy host, the
+than 6 hours late. A run that started late says when it was due. A busy host, the
 agent and notification delivery can all add delay. The regular minute check
 picks up jobs if the timer is missed.
 

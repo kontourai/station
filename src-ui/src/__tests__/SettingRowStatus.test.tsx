@@ -49,6 +49,14 @@ const PROVENANCE_SHAPES: Record<string, SettingProvenanceEntry | undefined> = {
   default: { source: 'default' },
 };
 
+test('a row that says it all itself offers no source button', () => {
+  const name = 'Where New chat workspace comes from';
+  const { rerender } = render(<SettingRowStatus definition={definition} />);
+  expect(screen.getByRole('button', { name })).toBeTruthy();
+  rerender(<SettingRowStatus definition={definition} showSource={false} />);
+  expect(screen.queryByRole('button', { name })).toBeNull();
+});
+
 describe('inheritance layers', () => {
   for (const [shape, provenance] of Object.entries(PROVENANCE_SHAPES)) {
     test(`exactly one layer is in effect for the ${shape} shape`, () => {
