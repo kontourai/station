@@ -347,7 +347,22 @@ describe('a held open answer under the real patch', () => {
       );
       await settled();
       expect(chat()?.requestedModel).toBeNull();
-      expect(chat()?.error).toContain("isn't available");
+      expect(chat()?.droppedModel).toBe('saved-model');
+    });
+
+    // An engine that cannot list its models is still read successfully: the
+    // answer is an empty or shortened list, not proof that a model is gone.
+    test('a list the engine could only give in part never drops the model', async () => {
+      render(
+        view({
+          modelsStale: false,
+          modelsPartial: true,
+          availableModels: [{ id: 'other', name: 'Other' }] as never[],
+        }),
+      );
+      await settled();
+      expect(chat()?.requestedModel).toBe('saved-model');
+      expect(chat()?.droppedModel).toBeUndefined();
     });
 
     test('a model two connections offer is not called unavailable', async () => {

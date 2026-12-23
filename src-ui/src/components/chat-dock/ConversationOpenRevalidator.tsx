@@ -21,6 +21,8 @@ export interface ConversationOpenRevalidatorProps {
   modelsStale?: boolean;
   /** A read that would confirm it is under way. */
   modelsChecking?: boolean;
+  /** The list can show that a model is offered, never that it is gone. */
+  modelsPartial?: boolean;
   canModelSelect?: boolean;
   catalogProvider?: string;
   catalogConnectionId?: string;
@@ -59,6 +61,7 @@ export function ConversationOpenRevalidator({
   modelsLoading,
   modelsStale,
   modelsChecking,
+  modelsPartial,
   canModelSelect,
   catalogProvider,
   catalogConnectionId,
@@ -243,7 +246,9 @@ export function ConversationOpenRevalidator({
     const unconfirmedChoice =
       savedChoice &&
       !awaitingCatalog &&
-      Boolean(modelsStale || matches.length > 1);
+      Boolean(
+        modelsStale || matches.length > 1 || (modelsPartial && !selected),
+      );
     const modelProvider =
       native && selected?.providerId
         ? allowedModelConnections.find(
@@ -312,6 +317,7 @@ export function ConversationOpenRevalidator({
     modelsLoading,
     modelsStale,
     modelsChecking,
+    modelsPartial,
     canModelSelect,
     catalogProvider,
     catalogConnectionId,

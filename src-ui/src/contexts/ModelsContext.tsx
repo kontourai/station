@@ -19,6 +19,7 @@ export function useModelsCatalog(): {
   isLiveConfirmed: boolean;
   modelsLoading: boolean;
   modelsFetching: boolean;
+  modelsFailed: boolean;
 } {
   const { data, error, isFetchedAfterMount, isFetching, isLoading } =
     useModelsQuery();
@@ -63,5 +64,6 @@ export function useModelsCatalog(): {
     isLiveConfirmed: isFetchedAfterMount && !error,
     modelsLoading: isLoading,
     modelsFetching: isFetching,
+    modelsFailed: Boolean(error),
   };
 }

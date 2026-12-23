@@ -1004,6 +1004,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     isLiveConfirmed: globalModelsLiveConfirmed,
     modelsLoading: globalModelsLoading,
     modelsFetching: globalModelsFetching,
+    modelsFailed: globalModelsFailed,
   } = useModelsCatalog();
   const appConfig = useConfig();
   const { isMac } = useKeyboardShortcuts();
@@ -1705,6 +1706,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     globalModelsLoading,
     globalModelsLiveConfirmed,
     globalModelsFetching,
+    globalModelsFailed,
     agents,
     sessions,
     orchestrationSessions,
@@ -1732,6 +1734,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     modelsLoading,
     modelsStale,
     modelsChecking,
+    modelsPartial,
     sessionCodingLayout,
     sessionDisplayCwd,
     sessionCwdManaged,
@@ -8386,6 +8389,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   modelsLoading,
                   modelsStale,
                   modelsChecking,
+                  modelsPartial,
                   canModelSelect: chatInput.canModelSelect,
                   catalogConnectionId:
                     activeSession.executionMode === EXECUTION_MODE.STATION

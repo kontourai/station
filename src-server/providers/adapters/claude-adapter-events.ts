@@ -11,6 +11,7 @@ import {
   CLAUDE_ARTIFACT_TOOL_NAME,
   parseClaudeArtifactPublish,
 } from '@kontourai/station-contracts/claude-artifact';
+import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
 import { sanitizeUntrustedDisplayText } from '@kontourai/station-contracts/orchestration';
 import {
@@ -1311,7 +1312,8 @@ export function mapClaudeSdkMessage({
     if (
       message.parent_tool_use_id === null &&
       typeof message.message?.model === 'string' &&
-      message.message.model.trim()
+      // `<synthetic>` text (an API error, a usage limit) names no model.
+      isReportableChildWorkModelId(message.message.model)
     ) {
       record.lastReportedModel = message.message.model.trim();
     }

@@ -3624,7 +3624,7 @@ function LiveConversationBody({
             sendFailureNotice={sendFailureNotice}
             composerNotice={
               unavailableWorktreeNotice ??
-              (settled ? SETTLED_COMPOSER_NOTICE : undefined)
+              (settled ? SETTLED_COMPOSER_NOTICE : chatInput.modelNotice)
             }
             stagedAgentNotice={
               stagedAgentChange

@@ -285,8 +285,8 @@ export function conversationOpenPatch(
           : {}),
         ...(!changedChild && previous?.requestedModel && !keepRequested
           ? {
-              error:
-                "The saved model isn't available for this chat. Using the engine's current model.",
+              // Said beside the composer until the next turn or pick.
+              droppedModel: previous.requestedModel,
             }
           : {}),
       }

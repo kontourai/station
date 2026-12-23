@@ -1,10 +1,12 @@
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import type { ConversationHandoffProjection } from '@kontourai/station-contracts/orchestration';
+import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import {
   isSupportedTurnProvenanceEnvelope,
   type TurnProvenanceEngine,
 } from '@kontourai/station-contracts/turn-provenance';
 import type { ChatMessage } from '../../types';
+import { answeredByAnotherModel } from '../../utils/modelNames';
 import { isStationMarkerRow } from './message-bubble/visibleContent';
 
 /** The models two adjacent turns of one Session ran on. */
@@ -22,6 +24,12 @@ export interface TranscriptModelChange {
 export interface TranscriptChangeFacts {
   /** Before the first answer row of a turn that ran another model. */
   modelChange?: TranscriptModelChange;
+  /**
+   * Before the first answer the engine gave on another model than it was
+   * asked for (`from` asked, `to` answered). The answers after it that say
+   * the same thing carry nothing.
+   */
+  answeredBy?: TranscriptModelChange;
   /** On an engine-switch or fresh-context row: the engine before it. */
   previousEngine?: TurnProvenanceEngine;
   /**
@@ -115,7 +123,9 @@ function recordedTurn(
       ? { rerouted: true as const }
       : {}),
     ...(requested ? { requested } : {}),
-    ...(envelope?.reportedModel.state === 'observed'
+    // Claude's own error text names `<synthetic>`: no model answered.
+    ...(envelope?.reportedModel.state === 'observed' &&
+    isReportableChildWorkModelId(envelope.reportedModel.value)
       ? { reported: envelope.reportedModel.value }
       : {}),
     ...(envelope?.engine.state === 'observed'
@@ -152,6 +162,19 @@ export function modelChangeBetween(
         ? [previous.requested, current.requested]
         : [undefined, undefined];
   return from && to && from !== to ? { from, to } : undefined;
+}
+
+/**
+ * The turn's model when it is clearly not the one asked for. A reroute has
+ * its own line, and an engine that reports no model says nothing.
+ */
+function answeredByOther(
+  turn: RecordedTurn,
+): TranscriptModelChange | undefined {
+  const { requested: from, reported: to } = turn;
+  return !turn.rerouted && from && to && answeredByAnotherModel(from, to)
+    ? { from, to }
+    : undefined;
 }
 
 function sessionTimes(messages: readonly ChatMessage[]) {
@@ -274,6 +297,9 @@ export function transcriptChangeFacts(
 
   let lastEngine: TurnProvenanceEngine | undefined;
   let markerDrawn = false;
+  // What the last turn with a report said, so a run of answers from the same
+  // other model is told once, where it starts.
+  let told: TranscriptModelChange | undefined;
   messages.forEach((message, index) => {
     const parts = message.contentParts ?? [];
     const handoff = parts.find(
@@ -328,8 +354,13 @@ export function transcriptChangeFacts(
       sessionId && reroutedSessions.has(sessionId)
         ? { ...recorded, rerouted: true as const }
         : recorded;
+    const other = answeredByOther(current);
     const change = modelChangeBetween(previous, current);
-    if (change) set(index, { modelChange: change });
+    // One line per answer: who was asked explains the change of model too.
+    if (other && (other.from !== told?.from || other.to !== told.to))
+      set(index, { answeredBy: other });
+    else if (change) set(index, { modelChange: change });
+    if (current.reported) told = other;
     if (current.engine) lastEngine = current.engine;
     previous = current;
   });
