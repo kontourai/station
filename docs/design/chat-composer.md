@@ -307,9 +307,15 @@ that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks
 and caret alone, as the reply composer's is on a phone; the Agent and engine
-marks, the Full access warning and the changed dot stay in every step. The
-control measures the room it is left (a container query on its own slot, not
-the viewport), so a narrow dock behaves as a phone does: with three tools the
+marks, the Full access warning and the changed dot stay in every step. An
+Agent someone made leads the control with its own initials, colour and name,
+and the model follows, quieter. The name stays on one line and ends in an
+ellipsis when it is long. Where fewer than eight characters of the model would
+fit, the model leaves the control and the location line below names it. An
+engine's own Agent, the Station Assistant and a start with no Agent chosen
+show the mark and the model as above. The control measures the room it is left
+(a container query on its own slot, not the viewport), so a narrow dock
+behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
 title, so wherever the control does not show the whole name the location line
