@@ -15,7 +15,7 @@ import {
   fetchUsageRollup,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { type ReactNode, useEffect, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '../../../components/Button';
 import { HomeNeedsYou } from '../../../components/home/HomeRecentWorkSection';
 import { InlineLink } from '../../../components/InlineLink';
@@ -49,6 +49,11 @@ import {
   type HeatRow,
   WINDOW_RANGE_LABEL,
 } from '../blocks/activity-bars';
+import {
+  HOME_CHARTS,
+  type HomeChart,
+  writeCardSizes,
+} from '../home-chart-sizes';
 import { workAttentionCount } from '../home-lane-model';
 import type { HomeWorkItem } from '../home-view-model';
 import type { useHomeViewModel } from '../useHomeViewModel';
@@ -71,6 +76,7 @@ import {
   UNSPLIT_SERIES,
   usageTotals,
 } from './home-dashboard-model';
+import { KeepPlace } from './KeepPlace';
 import './HomeDashboard.css';
 
 /** A figure whose read failed with nothing held. */
@@ -162,9 +168,18 @@ function useDashboardUsage() {
       enabled: Boolean(scope?.isCurrent() && usage.data?.rows.length),
     },
   );
+  const failure = useRetainedReadFailure(usage, { held: true });
+  const online = useOnline();
+  // A failed refresh keeps the last answer, with its age. One this device may
+  // no longer read does not.
+  const data = failure && !failure.retryable ? undefined : usage.data;
   return {
     usage,
     split,
+    data,
+    failure,
+    online,
+    stale: Boolean(data) && (failure !== null || !online),
     refreshing: usage.isFetching || split.isFetching,
     /** Both reads, the split first: one press clears the notice once. */
     refresh: async () => {
@@ -186,6 +201,8 @@ export interface HomeDashboardProps {
   /** Whether every chart is drawn as its table. */
   tables: boolean;
   onTables: (tables: boolean) => void;
+  /** The charts that had figures last time: full from the first paint. */
+  fullCharts: readonly HomeChart[];
   /** Told once the figures are on the page. */
   onShown: (shown: boolean) => void;
 }
@@ -196,21 +213,25 @@ export interface HomeDashboardProps {
  * a cold Home never waits on it.
  *
  * It mounts in two parts with Continue, which Home draws at once, between
- * them: `lead` is the figures, what needs the person and the tokens chart;
- * `rest` is the other charts. Home's board (`.home-view__board`) places them.
+ * them: `lead` is the figures and what needs the person; `rest` is the charts. Home's board (`.home-view__board`) places them.
  */
 export function HomeDashboard({
   part,
   ...props
 }: HomeDashboardProps & { part: 'lead' | 'rest' }) {
   if (part === 'lead') return <HomeDashboardLead {...props} />;
-  const { lanes, model, resolveProjectOpen, tables } = props;
+  const { lanes, listedLanes, model, resolveProjectOpen, tables, fullCharts } =
+    props;
   return (
     <div className="home-dash">
-      <div className="home-dash__stack">
-        <TasksCard projects={model.projects} tables={tables} />
-        <AutomationsCard tables={tables} />
-      </div>
+      <Charts
+        key={model.apiBase}
+        apiBase={model.apiBase}
+        fullCharts={fullCharts}
+        needs={Math.min(listedLanes.needsYou.length, 4)}
+        projects={model.projects}
+        tables={tables}
+      />
       <ActivityCard
         lanes={lanes}
         onOpen={model.continueWork}
@@ -231,17 +252,16 @@ function HomeDashboardLead({
   onShown,
 }: HomeDashboardProps) {
   useEffect(() => onShown(true), [onShown]);
-  const { usage, split, refreshing, refresh } = useDashboardUsage();
-  const usageFailure = useRetainedReadFailure(usage, { held: true });
-  const online = useOnline();
+  const {
+    usage,
+    data: usageData,
+    failure: usageFailure,
+    stale: usageStale,
+    online,
+  } = useDashboardUsage();
   const showEstimates = useShowEstimatedCosts();
-  // A failed refresh keeps the last answer, with its age. One this device may
-  // no longer read does not.
-  const usageData =
-    usageFailure && !usageFailure.retryable ? undefined : usage.data;
   const totals = useMemo(() => usageTotals(usageData?.rows ?? []), [usageData]);
   const note = usageData ? coverageNote(usageData.coverage) : null;
-  const usageStale = Boolean(usageData) && (usageFailure !== null || !online);
   const usageMark = usageStale
     ? `As of ${messageTime(usage.dataUpdatedAt, Date.now())}`
     : !usageData && (usageFailure || !online)
@@ -292,7 +312,6 @@ function HomeDashboardLead({
   const estimated = showEstimates
     ? formatCostBuckets(undefined, totals.estimated, true, 'signature')
     : undefined;
-  const usagePending = !usageData && !usageFailure && online;
 
   return (
     <section className="home-dash" aria-labelledby="home-dash-heading">
@@ -361,57 +380,172 @@ function HomeDashboardLead({
           />
         </ul>
       </div>
-      {listedLanes.needsYou.length > 0 && (
-        <HomeNeedsYou
-          lanes={listedLanes}
-          label={
-            listedLanes.needsYou.length < lanes.needsYou.length
-              ? 'Also needs you'
-              : WORK_STATUS_WORDS.needsYou
-          }
-          agents={model.agents}
-          workFacts={model.workFacts}
-          onOpen={model.continueWork}
-        />
-      )}
-      <ChartCard
-        title="Tokens by engine"
-        period={`${PERIOD}, by UTC day`}
-        to="/usage"
-        linkLabel="Usage"
-        busy={usagePending}
-        lead
-        tall={!tables}
-        notice={
-          usageStale || (!online && !usageData) ? (
-            <HeldReadNote
-              since={usage.dataUpdatedAt}
-              failed
-              retrying={refreshing}
-              onRefresh={() => void refresh()}
-            />
-          ) : split.isError && usageData ? (
-            <CardNotice
-              text="Engines didn’t load"
-              retrying={split.isFetching}
-              onRetry={() => void split.refetch()}
-            />
-          ) : null
-        }
+      <KeepPlace
+        within=".home-view"
+        sizes={String(Math.min(listedLanes.needsYou.length, 4))}
       >
-        {usageFailure && !usageData && online ? (
-          <ReadFailure
-            thing="usage"
-            failure={usageFailure}
-            onRetry={() => void usage.refetch()}
+        {listedLanes.needsYou.length > 0 && (
+          <HomeNeedsYou
+            lanes={listedLanes}
+            label={
+              listedLanes.needsYou.length < lanes.needsYou.length
+                ? 'Also needs you'
+                : WORK_STATUS_WORDS.needsYou
+            }
+            agents={model.agents}
+            workFacts={model.workFacts}
+            onOpen={model.continueWork}
           />
-        ) : usageData ? (
-          <TokensChart usage={usageData} split={split.data} tables={tables} />
-        ) : (
-          online && <SkeletonBlock count={1} label="Loading tokens" />
         )}
-      </ChartCard>
+      </KeepPlace>
     </section>
+  );
+}
+
+/**
+ * The three charts. One with figures has its full height and any other is one
+ * row, so an empty Station has no tall empty boxes. A chart starts at the size
+ * it had last time; the ones that turn out to have figures grow together, once
+ * every read has answered, and none shrinks while the page is open.
+ */
+function Charts({
+  apiBase,
+  fullCharts,
+  needs,
+  projects,
+  tables,
+}: Pick<HomeDashboardProps, 'fullCharts' | 'tables'> & {
+  apiBase: string;
+  /** The rows of Needs you, kept with the charts' sizes. */
+  needs: number;
+  projects: HomeDashboardProps['model']['projects'];
+}) {
+  const usage = useDashboardUsage();
+  // The reads Home already holds, by the same keys: no request of their own.
+  const tasks = useTasksQuery();
+  const sessions = useOrchestrationSessionsQuery();
+  const taskRows = useMemo(
+    () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
+    [tasks.data, sessions.data, projects],
+  );
+  const tasksFailure = useRetainedReadFailure(tasks, { held: true });
+  const jobs = useSchedulerJobs();
+  const jobsFailure = useRetainedReadFailure(jobs, { held: true });
+  /** Whether each has figures; undefined until its read answers. */
+  const hasFigures: Record<HomeChart, boolean | undefined> = {
+    tokens: usage.data && (usageTotals(usage.data.rows).tokens ?? 0) > 0,
+    tasks: tasks.data && taskRows.some((row) => row.open > 0),
+    automations: jobs.data && automationsWithRuns(jobs.data).length > 0,
+  };
+  const answered =
+    !usage.online ||
+    ((usage.data || usage.failure) &&
+      (tasks.data || tasksFailure) &&
+      (jobs.data || jobsFailure));
+  const [full, setFull] = useState(fullCharts);
+  const grown = HOME_CHARTS.filter(
+    (chart) => answered && hasFigures[chart] && !full.includes(chart),
+  );
+  if (grown.length > 0) setFull([...full, ...grown]);
+  const next = HOME_CHARTS.filter(
+    (chart) => hasFigures[chart] ?? fullCharts.includes(chart),
+  ).join();
+  const tasksAnswered = Boolean(tasks.data);
+  useEffect(() => {
+    if (tasksAnswered)
+      writeCardSizes(apiBase, {
+        charts: HOME_CHARTS.filter((chart) => next.split(',').includes(chart)),
+        needs,
+      });
+  }, [apiBase, next, needs, tasksAnswered]);
+  return (
+    <KeepPlace within=".home-view" sizes={full.join()}>
+      <div className="home-dash__charts">
+        <TokensCard
+          answer={usage}
+          full={full.includes('tokens')}
+          tables={tables}
+        />
+        <TasksCard
+          tasks={tasks}
+          rows={taskRows}
+          failure={tasksFailure}
+          projects={projects}
+          full={full.includes('tasks')}
+          tables={tables}
+        />
+        <AutomationsCard
+          jobs={jobs}
+          failure={jobsFailure}
+          full={full.includes('automations')}
+          tables={tables}
+        />
+      </div>
+    </KeepPlace>
+  );
+}
+
+function TokensCard({
+  answer: { usage, split, data, failure, stale, online, refreshing, refresh },
+  full,
+  tables,
+}: {
+  answer: ReturnType<typeof useDashboardUsage>;
+  full: boolean;
+  tables: boolean;
+}) {
+  const tokens = data && usageTotals(data.rows).tokens;
+  return (
+    <ChartCard
+      chart="tokens"
+      title="Tokens by engine"
+      period={`${PERIOD}, by UTC day`}
+      full={full}
+      says={
+        !data
+          ? undefined
+          : tokens
+            ? `${formatTokenCount(tokens)} tokens in the last ${DASHBOARD_DAYS} days`
+            : data.rows.length
+              ? 'No tokens reported in this period'
+              : 'No usage recorded in this period'
+      }
+      failed={
+        failure && !data && online
+          ? {
+              thing: 'usage',
+              failure,
+              onRetry: () => void usage.refetch(),
+            }
+          : undefined
+      }
+      action={
+        <InlineLink to="/usage" className="home-dash__card-link">
+          Usage
+        </InlineLink>
+      }
+      busy={!data && !failure && online}
+      notice={
+        stale || (!online && !data) ? (
+          <HeldReadNote
+            since={usage.dataUpdatedAt}
+            failed
+            retrying={refreshing}
+            onRefresh={() => void refresh()}
+          />
+        ) : split.isError && data ? (
+          <CardNotice
+            text="Engines didn’t load"
+            retrying={split.isFetching}
+            onRetry={() => void split.refetch()}
+          />
+        ) : null
+      }
+    >
+      {tokens && data ? (
+        <TokensChart usage={data} split={split.data} tables={tables} />
+      ) : null}
+    </ChartCard>
   );
 }
 
@@ -492,47 +626,66 @@ function Figure({
 }
 
 function ChartCard({
+  chart,
   title,
   period,
+  says,
+  full,
   notice,
-  to,
-  linkLabel,
+  failed,
+  action,
   busy,
-  lead,
-  tall,
   children,
 }: {
+  /** One of the three charts; the activity chart has a size of its own. */
+  chart?: HomeChart;
   title: string;
   period: string;
+  /** What a card without its chart says instead: a total, or that it is empty. */
+  says?: string;
+  /** Whether it has the height of a chart, or of one row. */
+  full?: boolean;
   /** What is wrong with these figures, in the period's own line. */
   notice?: ReactNode;
-  to?: string;
-  linkLabel?: string;
+  /** A read that failed with nothing held. */
+  failed?: Parameters<typeof ReadFailure>[0];
+  /** Beside the name: where to see more, or how to start. */
+  action?: ReactNode;
   busy?: boolean;
-  /** The chart beside the figures (`HomeView.css` places it). */
-  lead?: boolean;
-  /** The height of a chart over days, whatever its read answers. */
-  tall?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
+  const row = chart !== undefined && !full;
+  const line =
+    notice ||
+    (row && failed ? (
+      <CardNotice
+        text={`Couldn't load ${failed.thing}`}
+        retrying={failed.failure.retrying}
+        onRetry={failed.failure.retryable ? failed.onRetry : undefined}
+      />
+    ) : (
+      <p>{(row && says) || period}</p>
+    ));
   return (
     <section
-      className="home-dash__card"
+      className={`home-dash__card${chart ? '' : ' home-dash__activity'}`}
       aria-label={title}
       aria-busy={busy || undefined}
-      data-lead={lead || undefined}
-      data-tall={tall || undefined}
+      data-chart={chart}
+      data-full={full || undefined}
     >
       <div className="home-dash__card-heading">
         <h3>{title}</h3>
-        {to && linkLabel && (
-          <InlineLink to={to} className="home-dash__card-link">
-            {linkLabel}
-          </InlineLink>
-        )}
-        {notice || <p>{period}</p>}
+        {action && <div className="home-dash__card-action">{action}</div>}
+        {line}
       </div>
-      {children}
+      {row ? null : failed ? (
+        <ReadFailure {...failed} />
+      ) : busy ? (
+        <SkeletonBlock count={1} label={`Loading ${title}`} />
+      ) : (
+        children || (says && <Empty variant="compact" label={says} />)
+      )}
     </section>
   );
 }
@@ -545,7 +698,7 @@ function CardNotice({
 }: {
   text: string;
   retrying: boolean;
-  onRetry: () => void;
+  onRetry?: () => void;
 }) {
   return (
     <div className="held-read-note" role="status">
@@ -553,16 +706,20 @@ function CardNotice({
         <WarningGlyph />
       </span>
       <span>{text}</span>
-      <span aria-hidden="true">·</span>
-      <Button
-        variant="ghost"
-        tone="link"
-        size="sm"
-        pending={retrying}
-        onClick={onRetry}
-      >
-        Retry
-      </Button>
+      {onRetry && (
+        <>
+          <span aria-hidden="true">·</span>
+          <Button
+            variant="ghost"
+            tone="link"
+            size="sm"
+            pending={retrying}
+            onClick={onRetry}
+          >
+            Retry
+          </Button>
+        </>
+      )}
     </div>
   );
 }
@@ -592,17 +749,6 @@ function TokensChart({
 }) {
   const days = useMemo(() => tokenDays(usage, split ?? []), [usage, split]);
   const peak = Math.max(0, ...days.map((day) => day.tokens ?? 0));
-  if (peak === 0)
-    return (
-      <Empty
-        variant="compact"
-        label={
-          days.some((day) => day.recorded)
-            ? 'No tokens reported in this period'
-            : 'No usage recorded in this period'
-        }
-      />
-    );
   // In the order the reads returned (most turns first), so a stack and its
   // legend agree; the unsplit remainder is always last.
   const present = new Set(
@@ -684,58 +830,22 @@ function TokensChart({
 }
 
 function TasksCard({
+  tasks,
+  rows,
+  failure,
   projects,
+  full,
   tables,
 }: {
+  tasks: ReturnType<typeof useTasksQuery>;
+  rows: ReturnType<typeof projectTaskRows>;
+  failure: ReturnType<typeof useRetainedReadFailure>;
   projects: HomeDashboardProps['model']['projects'];
+  full: boolean;
   tables: boolean;
 }) {
-  // The reads Home already holds, by the same keys: no request of their own.
-  const tasks = useTasksQuery();
-  const sessions = useOrchestrationSessionsQuery();
-  const rows = useMemo(
-    () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
-    [tasks.data, sessions.data, projects],
-  );
-  const failure = useRetainedReadFailure(tasks, { held: true });
-  if (failure && !tasks.data)
-    return (
-      <ChartCard title="Open Tasks by Project" period="Now">
-        <ReadFailure
-          thing="Tasks"
-          failure={failure}
-          onRetry={() => void tasks.refetch()}
-        />
-      </ChartCard>
-    );
   // A Project with nothing open has no bar; the table still lists it.
   const open = rows.filter((row) => row.open > 0);
-  if (open.length === 0)
-    return (
-      <ChartCard title="Open Tasks by Project" period="Now" busy={!tasks.data}>
-        {tasks.data ? (
-          <Empty
-            variant="compact"
-            label="No open Tasks"
-            action={
-              <Button
-                size="sm"
-                onClick={() =>
-                  requestTaskShaping({
-                    projectSlug:
-                      projects.length === 1 ? projects[0].slug : undefined,
-                  })
-                }
-              >
-                New task
-              </Button>
-            }
-          />
-        ) : (
-          <SkeletonBlock count={1} label="Loading Tasks" />
-        )}
-      </ChartCard>
-    );
   const shown = tables ? rows : open.slice(0, CHART_ROWS);
   const peak = Math.max(1, ...rows.map((row) => row.open));
   const totals = OPEN_TASK_STATES.map((state) => ({
@@ -743,16 +853,48 @@ function TasksCard({
     total: rows.reduce((sum, row) => sum + row.states[state], 0),
   })).filter(({ total }) => total > 0);
   const hidden = tables ? 0 : open.length - shown.length;
+  const total = open.reduce((sum, row) => sum + row.open, 0);
   return (
     <ChartCard
+      chart="tasks"
       title="Open Tasks by Project"
+      full={full}
+      says={
+        !tasks.data
+          ? undefined
+          : total
+            ? `${total.toLocaleString()} open in ${count(open.length, 'Project')}`
+            : 'No open Tasks'
+      }
+      failed={
+        failure && !tasks.data
+          ? { thing: 'Tasks', failure, onRetry: () => void tasks.refetch() }
+          : undefined
+      }
+      action={
+        tasks.data && !total ? (
+          <Button
+            size="sm"
+            onClick={() =>
+              requestTaskShaping({
+                projectSlug:
+                  projects.length === 1 ? projects[0].slug : undefined,
+              })
+            }
+          >
+            New task
+          </Button>
+        ) : null
+      }
+      busy={!tasks.data && !failure}
       period={
         hidden > 0
           ? `Now, first ${shown.length} of ${open.length} Projects`
           : 'Now'
       }
       notice={
-        failure && (
+        failure &&
+        tasks.data && (
           <HeldReadNote
             since={tasks.dataUpdatedAt}
             failed
@@ -762,7 +904,7 @@ function TasksCard({
         )
       }
     >
-      {tables ? (
+      {!total ? null : tables ? (
         <div className="home-dash__table">
           <table aria-label="Open Tasks by Project">
             <thead>
@@ -854,10 +996,18 @@ function TasksCard({
   );
 }
 
-function AutomationsCard({ tables }: { tables: boolean }) {
+function AutomationsCard({
+  jobs,
+  failure,
+  full,
+  tables,
+}: {
+  jobs: ReturnType<typeof useSchedulerJobs>;
+  failure: ReturnType<typeof useRetainedReadFailure>;
+  full: boolean;
+  tables: boolean;
+}) {
   const scope = useHostRequestAuthorityScope();
-  const jobs = useSchedulerJobs();
-  const failure = useRetainedReadFailure(jobs, { held: true });
   const online = useOnline();
   const known = jobs.data ?? [];
   const run = automationsWithRuns(known);
@@ -865,7 +1015,43 @@ function AutomationsCard({ tables }: { tables: boolean }) {
   const runs = tables ? SCHEDULER_RECENT_OUTCOMES_LIMIT : CHART_RUNS;
   return (
     <ChartCard
+      chart="automations"
       title="Automation runs"
+      full={full}
+      says={
+        !jobs.data
+          ? undefined
+          : run.length
+            ? `Runs of ${count(run.length, 'automation')}`
+            : known.length === 0
+              ? 'No automations yet'
+              : known.some((job) => job.recentOutcomes)
+                ? 'No runs recorded yet'
+                : 'Recent runs unknown'
+      }
+      failed={
+        failure && !jobs.data && online
+          ? {
+              thing: 'automations',
+              failure,
+              onRetry: () => void jobs.refetch(),
+            }
+          : undefined
+      }
+      action={
+        jobs.data && known.length === 0 && scope ? (
+          <Button
+            size="sm"
+            onClick={() => schedulerJobDialogStore.open({ authority: scope })}
+          >
+            New automation
+          </Button>
+        ) : (
+          <InlineLink to="/automations" className="home-dash__card-link">
+            Automations
+          </InlineLink>
+        )
+      }
       period={
         run.length > shown.length
           ? `First ${shown.length} of ${run.length}, latest ${runs} runs`
@@ -881,43 +1067,9 @@ function AutomationsCard({ tables }: { tables: boolean }) {
           />
         )
       }
-      to="/automations"
-      linkLabel="Automations"
       busy={!jobs.data && !failure && online}
     >
-      {failure && !jobs.data && online ? (
-        <ReadFailure
-          thing="automations"
-          failure={failure}
-          onRetry={() => void jobs.refetch()}
-        />
-      ) : !jobs.data ? (
-        online && <SkeletonBlock count={1} label="Loading automation runs" />
-      ) : run.length === 0 ? (
-        <Empty
-          variant="compact"
-          label={
-            known.length === 0
-              ? 'No automations yet'
-              : known.some((job) => job.recentOutcomes)
-                ? 'No runs recorded yet'
-                : 'Recent runs unknown'
-          }
-          action={
-            known.length === 0 &&
-            scope && (
-              <Button
-                size="sm"
-                onClick={() =>
-                  schedulerJobDialogStore.open({ authority: scope })
-                }
-              >
-                New automation
-              </Button>
-            )
-          }
-        />
-      ) : tables ? (
+      {run.length === 0 ? null : tables ? (
         <div className="home-dash__table">
           <table aria-label="Automation runs">
             <thead>

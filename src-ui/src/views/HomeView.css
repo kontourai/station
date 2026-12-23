@@ -444,10 +444,17 @@
   margin-block: var(--k-space-4) var(--k-space-5);
 }
 .home-view__board {
-  /* The heights the figures' cards have, loading, full, empty or failed. */
+  /* A chart with figures has its full height; any other is one row. */
+  --home-short-card: 4.5rem;
   --home-figures-row: 15rem;
-  /* Three rows, a title on two lines, and Show all. */
-  --home-needs-row: 22.75rem;
+  /* Its rows, a title on two lines, and Show all past three. */
+  --home-needs-row: calc(
+    3.5rem +
+    var(--home-needs-rows) *
+    5.5rem +
+    var(--home-needs-more) *
+    2.75rem
+  );
   --home-tokens-row: 22rem;
   --home-stack-card: 15.125rem;
   display: grid;
@@ -457,8 +464,8 @@
     "needs"
     "tokens"
     "continue"
-    "stack"
-    "activity" / minmax(0, 1fr);
+    "tasks"
+    "automations" / minmax(0, 1fr);
 }
 /* With nothing waiting, Continue has the place of Needs you at every width. */
 .home-view__board[data-calm] {
@@ -466,8 +473,8 @@
     "figures"
     "continue"
     "tokens"
-    "stack"
-    "activity" / minmax(0, 1fr);
+    "tasks"
+    "automations" / minmax(0, 1fr);
 }
 @media (pointer: fine) and (min-width: 769px) {
   .home-view__board {
@@ -522,28 +529,74 @@
   min-inline-size: 0;
   min-block-size: var(--home-needs-row);
 }
-.home-dash__stack {
-  display: flex;
-  flex-direction: column;
-  grid-area: stack;
-  gap: var(--k-space-3);
-  min-inline-size: 0;
+/* On a phone each chart is a row of the board, around Continue. */
+.home-dash__charts {
+  display: contents;
 }
-.home-dash__stack > * {
+[data-chart="tokens"] {
+  grid-area: tokens;
+}
+[data-chart="tasks"] {
+  grid-area: tasks;
+}
+[data-chart="automations"] {
+  grid-area: automations;
+}
+[data-chart] {
   box-sizing: border-box;
+  min-block-size: var(--home-short-card);
+}
+[data-chart][data-full] {
   min-block-size: var(--home-stack-card);
+}
+[data-chart="tokens"][data-full] {
+  min-block-size: var(--home-tokens-row);
+}
+.home-dash__activity {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  align-self: start;
 }
 /* Work that starts to need the person once the figures are up goes under them:
    nothing they are reading moves, and the Needs you figure leads to it. */
 .home-view__board[data-calm] .home-dash__needs {
   grid-area: auto;
   grid-column: 1 / -1;
+  order: 1;
   min-block-size: 0;
 }
 @container home-dash (inline-size >= 40rem) {
   .home-dash__figures {
     grid-template-rows: 1fr;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* Side by side: the charts with figures share the width, and the short ones
+     go under them, so no card is a tall empty box beside a full one. */
+  .home-dash__charts {
+    display: grid;
+    grid-area: charts;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    align-content: start;
+    gap: var(--k-space-3) var(--k-space-4);
+  }
+  [data-chart] {
+    grid-area: auto;
+    order: 1;
+  }
+  [data-chart][data-full] {
+    order: 0;
+  }
+  /* All three: the days beside the other two. */
+  .home-dash__charts:not(:has(> :not([data-full]))) > [data-chart="tokens"] {
+    grid-row: span 2;
+  }
+  /* One of its kind takes the row; so does the first of three short ones. */
+  [data-chart][data-full]:not([data-full] ~ *):not(:has(~ [data-full])),
+  [data-chart]:not([data-full]):not(:not([data-full]) ~ *):not(
+    :has(~ :not([data-full]))
+  ),
+  [data-chart="tokens"]:not([data-full]):not(:has(~ [data-full])) {
+    grid-column: 1 / -1;
   }
 }
 /* The frames: the real cards' names and heights, a plain block for the rest. */
@@ -582,10 +635,14 @@
 .home-frame .home-dash__figures > ::after {
   content: none;
 }
-.home-frame > .home-frame__card {
-  grid-area: tokens;
-  box-sizing: border-box;
-  block-size: var(--home-tokens-row);
+/* A short one: its name and a line. */
+.home-frame [data-chart]:not([data-full]) {
+  gap: var(--k-space-1);
+}
+.home-frame [data-chart]:not([data-full])::after {
+  flex: none;
+  inline-size: 40%;
+  block-size: 1lh;
 }
 /* A long Station name wraps; the switch beside it keeps its place. */
 .home-view__section-heading > #home-dash-heading {
@@ -619,12 +676,6 @@
   align-self: flex-start;
   line-height: var(--inbox-row-line);
 }
-/* With no activity chart its row is empty, so its gap goes too. */
-.home-view__board:has(> .home-dash ~ .home-dash):not(
-  :has(> .home-dash > .home-dash__card:not([data-lead]))
-) {
-  margin-block-end: calc(var(--k-space-4) * -1);
-}
 /* The cost and its note wrap once more on the smallest phones. */
 @container home-dash (inline-size < 22rem) {
   .home-view__board {
@@ -634,35 +685,38 @@
 @container home-dash (inline-size >= 40rem) {
   .home-view__board {
     --home-figures-row: 9.375rem;
-    --home-tokens-row: 25rem;
+    --home-tokens-row: 19.5rem;
     grid-template:
       "figures figures"
-      "tokens stack"
-      "needs continue"
-      "activity activity" / minmax(0, 1.2fr) minmax(0, 1fr);
+      "charts charts"
+      "needs continue" / minmax(0, 1.2fr) minmax(0, 1fr);
   }
   .home-view__board[data-calm] {
     grid-template:
       "figures figures"
-      "tokens stack"
-      "continue continue"
-      "activity activity" / minmax(0, 1.2fr) minmax(0, 1fr);
+      "charts charts"
+      "continue continue" / minmax(0, 1.2fr) minmax(0, 1fr);
   }
 }
 @container home-dash (inline-size >= 60rem) {
   .home-view__board {
     --home-figures-row: 7.6875rem;
-    --home-tokens-row: 24.125rem;
     grid-template:
-      "figures figures figures"
-      "tokens stack needs"
-      "activity activity continue" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
+      "figures figures"
+      "charts needs"
+      "activity continue" / minmax(0, 1fr) 19rem;
+  }
+  .home-dash__activity {
+    grid-area: activity;
   }
   .home-view__board[data-calm] {
     grid-template:
-      "figures figures figures"
-      "tokens stack continue"
-      "activity activity activity" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
+      "figures figures"
+      "charts continue" / minmax(0, 1fr) 19rem;
+  }
+  .home-view__board[data-calm] .home-dash__activity {
+    grid-area: auto;
+    grid-column: 1 / -1;
   }
 }
 /* Two charts whole on a laptop's first screen. */

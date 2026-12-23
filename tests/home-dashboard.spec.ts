@@ -249,6 +249,13 @@ const box = async (locator: Locator) => {
 };
 const chart = (page: Page, name: string) =>
   page.getByRole('region', { name, exact: true });
+/** The charts have their figures, so the device knows each one's size. */
+const chartsDrawn = (page: Page) =>
+  expect(
+    chart(page, 'Tokens by engine')
+      .getByRole('list', { name: 'Engines' })
+      .getByRole('listitem'),
+  ).toHaveCount(2);
 
 for (const width of [390, 768, 1440]) {
   test.describe(`${width}px`, () => {
@@ -414,6 +421,7 @@ test('a blocked Task that comes late moves nothing on a phone, and its figure le
     width: 390,
     sessions: SESSIONS.filter((one) => one.lifecycleState !== 'needs_input'),
   });
+  await chartsDrawn(page);
   let answer = () => {};
   const late = new Promise<void>((resolve) => {
     answer = resolve;
@@ -425,9 +433,7 @@ test('a blocked Task that comes late moves nothing on a phone, and its figure le
   await page.reload();
   const next = page.getByRole('region', { name: /^Continue/ });
   const tokens = chart(page, 'Tokens by engine');
-  await expect(
-    tokens.getByRole('list', { name: 'Engines' }).getByRole('listitem'),
-  ).toHaveCount(2);
+  await chartsDrawn(page);
   const before = [await box(next), await box(tokens)];
   answer();
   const needs = page.getByRole('region', { name: 'Needs you · 1' });
@@ -435,6 +441,48 @@ test('a blocked Task that comes late moves nothing on a phone, and its figure le
   expect([await box(next), await box(tokens)]).toEqual(before);
   await page.getByRole('button', { name: /^Needs you 1/ }).click();
   await expect(needs).toBeInViewport();
+});
+
+test('an empty chart is one row, and charts that turn out full leave what is focused where it is', async ({
+  page,
+}) => {
+  await openHome(page, { width: 390, tasks: [] });
+  await chartsDrawn(page);
+  const tasks = chart(page, 'Open Tasks by Project');
+  await expect(tasks.getByText('No open Tasks')).toBeVisible();
+  await expect(tasks.getByRole('button', { name: 'New task' })).toBeVisible();
+  expect((await box(tasks)).height).toBeLessThan(100);
+
+  // A device that has not seen this Station, and a read that comes late.
+  let answer = () => {};
+  const late = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route('**/scheduler/jobs', async (route) => {
+    await late;
+    await route.fallback();
+  });
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith('station.home-card-sizes'))
+        localStorage.removeItem(key);
+  });
+  await page.reload();
+  const tokens = chart(page, 'Tokens by engine');
+  await expect(tokens.getByText(/^4\.9M tokens in the last/)).toBeVisible();
+  const row = page
+    .getByRole('region', { name: 'Recent work' })
+    .getByTestId('inbox-row')
+    .first()
+    .getByRole('button')
+    .first();
+  await row.focus();
+  const before = await box(row);
+  const short = await box(tokens);
+  answer();
+  await chartsDrawn(page);
+  expect((await box(tokens)).height).toBeGreaterThan(short.height * 3);
+  expect((await box(row)).y).toBeCloseTo(before.y, 0);
 });
 
 test('a failed usage read says so and recovers, and the other charts stay', async ({
@@ -467,7 +515,14 @@ for (const width of [390, 1440]) {
         answer = resolve;
       });
       await page.clock.install();
-      await openHome(page, { width, usageFails: () => fails, usageWaits });
+      const options: Parameters<typeof openHome>[1] = {
+        width,
+        usageFails: () => fails,
+      };
+      await openHome(page, options);
+      await chartsDrawn(page);
+      options.usageWaits = usageWaits;
+      await page.reload();
       const tokens = chart(page, 'Tokens by engine');
       const engines = tokens.getByRole('list', { name: 'Engines' });
       const notice = tokens.getByRole('status').filter({ hasText: /^From / });
@@ -539,10 +594,13 @@ for (const width of [390, 1440]) {
         const code = new Promise<void>((resolve) => {
           arrive = resolve;
         });
+        let holding = false;
         let held = 0;
         await page.route(/\/assets\/HomeDashboard[^/]*\.js$/, async (route) => {
-          held += 1;
-          await code;
+          if (holding) {
+            held += 1;
+            await code;
+          }
           await route.continue();
         });
         await openHome(page, {
@@ -554,6 +612,9 @@ for (const width of [390, 1440]) {
             tasks: TASKS.filter(({ status }) => status !== 'blocked'),
           }),
         });
+        await chartsDrawn(page);
+        holding = true;
+        await page.reload();
         const next = page.getByRole('region', { name: /^Continue/ });
         const place = async () => {
           const { x, y, width: w } = await box(next);
@@ -581,11 +642,7 @@ for (const width of [390, 1440]) {
         const frames = await named('.home-dash__needs, .home-frame__card');
         expect(frames).toHaveLength(calm ? 8 : 9);
         arrive();
-        await expect(
-          chart(page, 'Tokens by engine')
-            .getByRole('list', { name: 'Engines' })
-            .getByRole('listitem'),
-        ).toHaveCount(2);
+        await chartsDrawn(page);
         expect(await place()).toEqual(before);
         expect(
           await named(

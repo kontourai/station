@@ -1,4 +1,11 @@
 import { useActiveStationName } from '../../hooks/useActiveStationName';
+import { HOME_CHARTS, type HomeChart } from './home-chart-sizes';
+
+const TITLES: Record<HomeChart, string> = {
+  tokens: 'Tokens by engine',
+  tasks: 'Open Tasks by Project',
+  automations: 'Automation runs',
+};
 
 /**
  * The board's cards before the code that fills them has loaded: their names,
@@ -9,11 +16,14 @@ import { useActiveStationName } from '../../hooks/useActiveStationName';
 export function HomeBoardFrame({
   part,
   needsYou,
+  full,
   projects,
 }: {
   part: 'lead' | 'rest';
   /** The name of the Needs you list, when it has work on it. */
   needsYou?: string;
+  /** The charts that had figures last time; the others take one row. */
+  full: readonly HomeChart[];
   /** How many Projects have work in the last two days: a bar for each. */
   projects: number;
 }) {
@@ -31,24 +41,35 @@ export function HomeBoardFrame({
               <span className="home-frame__switch">Show tables</span>
             </div>
             <div className="home-dash__figures">
-              {['Needs you', 'Working', 'Tokens', 'Reported cost'].map(card)}
+              {['Needs you', 'Working', 'Tokens', 'Reported cost'].map(
+                (name) => (
+                  <div key={name} className="home-frame__card">
+                    {name}
+                  </div>
+                ),
+              )}
             </div>
           </div>
           {needsYou && <div className="home-dash__needs">{needsYou}</div>}
-          {card('Tokens by engine')}
         </>
       ) : (
         <>
-          <div className="home-dash__stack">
-            {['Open Tasks by Project', 'Automation runs'].map(card)}
+          <div className="home-dash__charts">
+            {HOME_CHARTS.map((chart) => (
+              <div
+                key={chart}
+                className="home-frame__card"
+                data-chart={chart}
+                data-full={full.includes(chart) || undefined}
+              >
+                {TITLES[chart]}
+              </div>
+            ))}
           </div>
           {projects > 1 && (
             <div
-              className="home-frame__card"
-              style={{
-                gridArea: 'activity',
-                blockSize: `${5.4375 + projects * 1.875}rem`,
-              }}
+              className="home-frame__card home-dash__activity"
+              style={{ blockSize: `${5.4375 + projects * 1.875}rem` }}
             >
               Where the work has been
             </div>
@@ -58,9 +79,3 @@ export function HomeBoardFrame({
     </div>
   );
 }
-
-const card = (name: string) => (
-  <div key={name} className="home-frame__card">
-    {name}
-  </div>
-);

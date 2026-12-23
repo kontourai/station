@@ -168,15 +168,6 @@ button.home-dash__figure {
   padding-block-start: 0;
 }
 
-.home-dash > .home-dash__card {
-  grid-area: activity;
-  align-self: start;
-}
-
-.home-dash > .home-dash__card[data-lead] {
-  grid-area: tokens;
-}
-
 .home-dash__card {
   display: flex;
   flex-direction: column;
@@ -215,13 +206,29 @@ button.home-dash__figure {
   color: var(--k-text);
 }
 
-/* A card has one height whether it is loading, full, empty or failed, and the
-   board holds the same one from the first paint (`HomeView.css`). */
-.home-dash__card {
-  box-sizing: border-box;
+/* The heights are the board's (`HomeView.css`): full with figures, one row
+   without. That row is the name, what there is to say, and the next step. */
+.home-dash__card[data-chart]:not([data-full]) {
+  justify-content: center;
 }
-.home-dash__card[data-tall] {
-  block-size: var(--home-tokens-row);
+.home-dash__card[data-chart]:not([data-full]) .home-dash__card-heading {
+  grid-template-rows: 1fr 1fr;
+}
+.home-dash__card[data-chart]:not([data-full]) .home-dash__card-heading > h3 {
+  align-self: end;
+}
+.home-dash__card-action {
+  align-self: center;
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.home-dash__card[data-chart]:not([data-full]) .home-dash__card-link {
+  margin: 0;
+}
+/* Fewer rows than the card has room for are spread over it. */
+.home-dash__card[data-full] > .home-dash__bars {
+  flex: 1;
+  align-content: space-evenly;
 }
 
 .home-dash__card-heading {

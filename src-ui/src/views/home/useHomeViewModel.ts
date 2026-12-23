@@ -302,9 +302,12 @@ function useHomeWorkData(): HomeWorkData {
       !workError,
     actionsLoading:
       !agentsLoaded || projectsQuery.isLoading || pickerCatalogLoading,
+    apiBase,
     workItems,
     workFacts,
     workLoading,
+    /** Chats can answer first; Tasks may still add to what needs the person. */
+    tasksPending: (!tasks.data && !tasks.isError) || taskStatus.pending,
     workDegraded: workQueryState === 'degraded',
     workError,
     workHeld,

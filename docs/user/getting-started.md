@@ -2503,7 +2503,8 @@ Select a figure to open what it counts. The charts beside them show tokens by
 engine for each day, open Tasks by Project, how each automation's latest runs
 ended, and which Projects your work was in over the last two days. Point at,
 touch or use the arrow keys on the tokens chart to read one day. **Show
-tables** turns every chart into a table.
+tables** turns every chart into a table. A chart with nothing to show takes one
+row, with **New task** or **New automation** where that starts it.
 
 A figure Station has no answer for says so: **None recorded**, **Not
 reported** or **Unavailable**, never zero. If only some turns reported usage,

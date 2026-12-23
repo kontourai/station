@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { schedulerJobDialogStore } from '../../../../contexts/scheduler-job-dialog-store';
 import { TASK_SHAPING_EVENT } from '../../../../lib/task-shaping';
+import { readCardSizes, writeCardSizes } from '../../home-chart-sizes';
 
 const reads = vi.hoisted(() => ({
   usage: vi.fn(),
@@ -172,6 +173,7 @@ function mount(
   lanes: Partial<HomeDashboardProps['lanes']> = {},
   listed: Partial<HomeDashboardProps['lanes']> = lanes,
   model: Record<string, unknown> = {},
+  fullCharts: HomeDashboardProps['fullCharts'] = [],
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -184,6 +186,7 @@ function mount(
       listedLanes: { ...noLanes, ...listed },
       continueId: 'continue',
       model: {
+        apiBase: 'http://station.test',
         projects: [{ slug: 'web', name: 'Web' }],
         agents: [],
         remoteUnavailable: [],
@@ -194,6 +197,7 @@ function mount(
       resolveProjectOpen: () => null,
       tables,
       onTables: setTables,
+      fullCharts,
       onShown: () => {},
     };
     return (
@@ -327,7 +331,7 @@ describe('Home’s figures', () => {
 
   test('a card says what is wrong in the line of its period, with the way to fix it', async () => {
     const { client } = mount();
-    await screen.findByRole('link', { name: /^Tokens 5\.2k/ });
+    await screen.findByRole('slider', { name: 'Tokens on a day' });
     const card = screen.getByRole('region', { name: 'Tokens by engine' });
     const heading = card.querySelector<HTMLElement>(
       '.home-dash__card-heading',
@@ -545,6 +549,49 @@ describe('Home’s charts', () => {
     expect(
       screen.queryByRole('region', { name: 'Where the work has been' }),
     ).toBeNull();
+  });
+
+  test('charts with figures grow together, the rest stay a row, and the device remembers', async () => {
+    reads.tasks = undefined;
+    const view = mount();
+    const size = (name: string) =>
+      screen.getByRole('region', { name }).hasAttribute('data-full');
+    // The usage has answered, the Tasks have not: its total, in one row.
+    expect(
+      await screen.findByText('5.2k tokens in the last 14 days'),
+    ).toBeTruthy();
+    expect(size('Tokens by engine')).toBe(false);
+    reads.tasks = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Show tables' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show charts' }));
+    await waitFor(() => expect(size('Tokens by engine')).toBe(true));
+    expect(size('Open Tasks by Project')).toBe(false);
+    expect(size('Automation runs')).toBe(false);
+    expect(readCardSizes('http://station.test')).toEqual({
+      charts: ['tokens'],
+      needs: 0,
+    });
+    view.unmount();
+    // Next time it is full before anything has answered.
+    reads.usage.mockReturnValue(new Promise(() => {}));
+    mount({}, {}, {}, readCardSizes('http://station.test').charts);
+    expect(size('Tokens by engine')).toBe(true);
+  });
+
+  test('a read that fails takes one row, and does not forget there were figures', async () => {
+    writeCardSizes('http://station.test', { charts: ['tokens'], needs: 0 });
+    reads.usage.mockRejectedValue(new Error('busy'));
+    mount();
+    const card = within(
+      screen.getByRole('region', { name: 'Tokens by engine' }),
+    );
+    expect(await card.findByText("Couldn't load usage")).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(
+      screen
+        .getByRole('region', { name: 'Tokens by engine' })
+        .hasAttribute('data-full'),
+    ).toBe(false);
   });
 
   test('an empty card starts the first Task or automation from where it is', async () => {

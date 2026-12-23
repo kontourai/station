@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type CSSProperties, useMemo, useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -27,6 +27,7 @@ import type { NavigationView } from '../../types';
 import type { HeatRow } from './blocks/activity-bars';
 import { canContinue } from './can-continue';
 import { HomeBoardFrame } from './HomeBoardFrame';
+import { readCardSizes } from './home-chart-sizes';
 import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
 import { type HomeWorkLanes, useHomeWorkLanes } from './useHomeWorkLanes';
 
@@ -145,6 +146,9 @@ export function HomeSurface({
   const [homeShown, setHomeShown] = useState(false);
   const [tables, setTables] = useState(false);
   const [figuresShown, setFiguresShown] = useState(false);
+  // The size each chart had last time, read before any of them loads.
+  const held = useMemo(() => readCardSizes(model.apiBase), [model.apiBase]);
+  const [heldNeeds, setHeldNeeds] = useState<number | null>(null);
   const [calmWhenShown, setCalmWhenShown] = useState<boolean | null>(null);
   const firstAnswer = useDegradedQueryState({
     isPending: !homeShown && awaitingFirstRun,
@@ -305,6 +309,7 @@ export function HomeSurface({
       <HomeBoardFrame
         part={part}
         needsYou={needsYouLabel}
+        full={held.charts}
         projects={activeProjects}
       />
     );
@@ -325,6 +330,7 @@ export function HomeSurface({
             tables,
             onTables: setTables,
             onShown: setFiguresShown,
+            fullCharts: held.charts,
           }}
         />
       </AfterFirstView>
@@ -334,11 +340,25 @@ export function HomeSurface({
   // place for the visit: late Tasks, or a chat that now asks, go under them.
   const calm = !needsYouLabel;
   if (figuresShown && calmWhenShown === null) setCalmWhenShown(calm);
+  // Needs you has room for the rows it holds, or held last time while Tasks
+  // may still add to them; one past three is its Show all.
+  if (hasWork && heldNeeds === null)
+    setHeldNeeds(model.tasksPending ? held.needs : 0);
+  const needsRows = Math.max(
+    Math.min(listedLanes.needsYou.length, 4),
+    heldNeeds ?? 0,
+  );
   const board = (
     <div className="home-view__dash">
       <div
         className="home-view__board"
         data-calm={calm || calmWhenShown || undefined}
+        style={
+          {
+            '--home-needs-rows': Math.min(needsRows, 3),
+            '--home-needs-more': needsRows > 3 ? 1 : 0,
+          } as CSSProperties
+        }
       >
         {dashboard('lead')}
         {continueCard}
