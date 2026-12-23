@@ -17,6 +17,11 @@ identity contract, not proof of every installer, shared-resource or physical
 update journey. This guide describes source wiring; inspect exact provider and
 device receipts for current availability.
 
+Nightly is due to become a channel of the one Station app, and the separate
+Station Nightly app will then retire. That work has not shipped; this guide
+describes how Nightly works now. See
+[Nightly is a channel](../decisions/nightly-is-a-channel.md).
+
 ## Android nightly (Play internal testing)
 
 `.github/workflows/nightly.yml` builds and publishes the Android nightly.

@@ -1,0 +1,9 @@
+{
+  "revision": "3357e20e59ef66b75d196d38c66e9dfa3c314421",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked InstalledPluginInventory and Library reload against the repair journey. A rejected directory has no trusted plugin identity. Renaming it clears that selection. The test reads the rejection from the row description, opens the repaired row and checks its version and detail.","inputs":["docs/architecture/modules/plugins.md","tests/plugin-rejection-visibility.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Plugins row against plugin-preview and plugin-update. The phone journey uses a local package and refuses active permission before installation. The update fixture separately models pending consent after installation and merges a field edit with a newer setting. These checks do not establish provider activation.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/plugin-preview.spec.ts","tests/plugin-update.spec.ts"]}
+  ]
+}

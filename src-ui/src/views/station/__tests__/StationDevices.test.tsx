@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   current: true,
   people: [] as unknown[],
   peopleReadable: true,
+  peopleRead: { isLoading: false, failureCount: 0 },
+  attentionRead: { isLoading: false, failureCount: 0 },
   thisDeviceId: undefined as string | undefined,
   authorityKey: 'a',
   fetch: vi.fn(),
@@ -34,7 +36,12 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useFeaturePreviewsQuery: () => ({
     data: [{ id: 'conversation-mcp', enabled: state.preview }],
   }),
-  useAttentionQuery: () => ({ data: { items: [], pendingCount: 0 } }),
+  useAttentionQuery: () => ({
+    ...state.attentionRead,
+    data: state.attentionRead.isLoading
+      ? undefined
+      : { items: [], pendingCount: 0 },
+  }),
   usePairedDevicesQuery: () => ({
     data: state.devices,
     isPending: false,
@@ -43,6 +50,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     refetch: state.retryDevices,
   }),
   useStationPeopleQuery: () => ({
+    ...state.peopleRead,
     data: state.peopleReadable ? state.people : undefined,
   }),
   authenticatedFetch: (...args: unknown[]) => state.fetch(...args),
@@ -215,6 +223,8 @@ beforeEach(() => {
     }),
   ];
   state.people = [];
+  state.peopleRead = { isLoading: false, failureCount: 0 };
+  state.attentionRead = { isLoading: false, failureCount: 0 };
 });
 
 afterEach(() => vi.useRealTimers());
@@ -342,6 +352,44 @@ describe('Devices with access', () => {
     expect(screen.queryByRole('button', setup)).toBeNull();
     expect(screen.queryByLabelText('Connection name')).toBeNull();
   });
+
+  it('puts MCP setup last, where loading late moves nothing', async () => {
+    state.preview = true;
+    renderDevices();
+    const setup = await screen.findByRole('button', {
+      name: /Use Station in another app/,
+    });
+    for (const earlier of [
+      screen.getByRole('table'),
+      screen.getByTestId('allowed-addresses'),
+      screen.getByTestId('nearby-discovery'),
+    ])
+      expect(
+        earlier.compareDocumentPosition(setup) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+  });
+
+  it.each(['attentionRead', 'peopleRead'] as const)(
+    'shows devices once the first %s answers or fails, so it cannot push them down',
+    (read) => {
+      state[read] = { isLoading: true, failureCount: 0 };
+      const { refresh } = renderDevices();
+      expect(screen.getByLabelText('Loading devices')).toBeTruthy();
+      expect(screen.queryByText('Windows · Chrome')).toBeNull();
+      expect(screen.queryByText(/confirm the access change/i)).toBeNull();
+
+      // Still retrying: a read in trouble must not hide the devices.
+      state[read] = { isLoading: true, failureCount: 1 };
+      refresh();
+      expect(screen.getByText('Windows · Chrome')).toBeTruthy();
+
+      state[read] = { isLoading: false, failureCount: 0 };
+      refresh();
+      expect(screen.getByText('Windows · Chrome')).toBeTruthy();
+      expect(screen.queryByLabelText('Loading devices')).toBeNull();
+    },
+  );
 
   it('shows Allowed addresses, then nearby discovery, below the devices (station-17 changes 2 and 3)', () => {
     renderDevices();

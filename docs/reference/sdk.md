@@ -3209,7 +3209,11 @@ the scoped channel and Task room queries. See `fetchProjectConversations` below.
 
 ### `useRenameConversationMutation()`
 
-Renames a conversation and invalidates that agent's conversation list on success.
+Renames a conversation and invalidates that agent's conversation list and the
+conversation inventory on success. It resolves with the updated conversation,
+whose `title` is the one now shown: an empty name clears the name a person gave
+a chat an engine runs, and the answer carries its automatic title. Offer it only
+where the item's [`canRename`](contracts.md#conversation-titles) is true.
 
 ### `useDeleteConversationMutation()`
 
@@ -8217,8 +8221,10 @@ query. Scoped keys include Station, authority, and the explicit credential-profi
 filter; all accounts, the default profile, and a named profile remain distinct.
 `UsageRollupQuery` also takes any declared usage `provider`, and local
 `connectionId`/`modelConnectionId` filters (with `localOnly`), keyed separately.
-Gate the connection filters on the `usageConnectionFilters` capability: an
-older host ignores them and returns unfiltered totals. `projectSlug` (with
+The hook and SDK root `fetchUsageRollup` check `usageConnectionFilters` before
+sending either connection filter. If support cannot be confirmed, the read fails.
+Callers of the explicit-API-base client must check this capability themselves
+because older hosts ignore these filters and return unfiltered totals. `projectSlug` (with
 `localOnly`) keeps one Project's Sessions, and `groupBy: 'project'` groups by
 Project; send them only while the host offers the `project-coordination`
 Feature Preview, since an older host ignores the filter. Pass a Project's
