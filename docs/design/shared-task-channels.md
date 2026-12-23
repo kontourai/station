@@ -129,8 +129,10 @@ a token never starts work. Revalidate Project access, agent identity/readiness
 and execution authority at send time. A stale or unavailable selection retains
 the draft with a useful recovery action rather than routing to another agent.
 
-Opening a Task joins its presence; closing or leaving it departs. Chat is the
-default tab. Brief, Results and Details keep the shared purpose, kept work and
+Opening a Task joins its presence; closing or leaving it departs. A browser tab
+hidden for about 30 seconds also departs, and joins again when it is shown. It
+stays while it has an upload, dictation, a queued message, or an open Browser or
+Device pane. Chat is the default tab. Brief, Results and Details keep the shared purpose, kept work and
 inspection separate. A right rail derives Goal and Done when from the saved
 brief and shows results and published participants; narrow layouts put this
 context behind an About tab.

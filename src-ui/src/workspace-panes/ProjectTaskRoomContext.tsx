@@ -1,5 +1,9 @@
 import { PROJECT_TASK_ROOM_LIVE_HEARTBEAT_INTERVAL_MS } from '@kontourai/station-contracts/project-task-room-browser';
 import {
+  getSseRelease,
+  subscribeSseRelease,
+} from '@kontourai/station-sdk/client';
+import {
   type ProjectTaskRoomBrowserLiveSnapshot,
   type ProjectTaskRoomDocument,
   type ProjectTaskRoomLiveCommand,
@@ -17,6 +21,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
@@ -109,6 +114,10 @@ export function ProjectTaskRoomProvider({
   const [live, setLive] = useState<ProjectTaskRoomBrowserLiveSnapshot>();
   const [ownActorId, setOwnActorId] = useState<string>();
   const [presenceError, setPresenceError] = useState<string>();
+  // A tab hidden for a while gives up this stream (#6937). It also leaves the
+  // room, and joins again when it is shown.
+  const released =
+    useSyncExternalStore(subscribeSseRelease, getSseRelease) !== 'none';
   const streamRef = useRef(stream);
   const liveGenerationRef = useRef<string | undefined>(undefined);
   const recoverPresence = useRef<
@@ -121,6 +130,7 @@ export function ProjectTaskRoomProvider({
   const documentListeners = useRef(
     new Set<(document: AuthoritativeRoomDocument) => void>(),
   );
+  if (released && stream === 'live') setStream('connecting');
   streamRef.current = stream;
   liveGenerationRef.current = live?.generation;
   commandPendingRef.current = mutation.isPending;
@@ -258,7 +268,7 @@ export function ProjectTaskRoomProvider({
   useEffect(() => {
     void taskId;
     void presenceAttempt;
-    if (!liveAvailable) return;
+    if (!liveAvailable || released) return;
     let departed = false;
     const inactive = () => departed || streamRef.current === 'terminal';
     let announced:
@@ -341,7 +351,7 @@ export function ProjectTaskRoomProvider({
       window.removeEventListener('pagehide', depart);
       depart();
     };
-  }, [command, liveAvailable, taskId, presenceAttempt]);
+  }, [command, liveAvailable, released, taskId, presenceAttempt]);
   const subscribeDocument = useCallback(
     (listener: (document: AuthoritativeRoomDocument) => void) => {
       documentListeners.current.add(listener);

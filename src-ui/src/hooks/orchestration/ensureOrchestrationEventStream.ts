@@ -920,6 +920,7 @@ function connectOrchestrationEventStream(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,
     {
       authentication: 'required',
+      primary: true,
       ...(station ? { requestScope: station.requestScope } : {}),
       initialLastEventId,
       // station#2301: lets the server's stream open/close lines say WHICH
@@ -1444,6 +1445,7 @@ function startLegacyGeneral(apiBase: string): void {
   // General events have no replay cursor, so do not wait for orchestration.
   const legacy = fetchSSE(`${apiBase}/events`, {
     authentication: 'required',
+    primary: true,
     ...(station ? { requestScope: station.requestScope } : {}),
     headers: { 'X-Station-Client-Session': CLIENT_DOCUMENT_SESSION_ID },
     retryDelayMs: 3000,

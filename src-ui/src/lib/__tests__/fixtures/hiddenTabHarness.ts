@@ -1,0 +1,33 @@
+/**
+ * Browser page for the hidden-tab connection fixture (#6937): the real
+ * `fetchSSE` and the real release policy, over the browser's own HTTP/1.1
+ * connection pool. Bundled by the fixture test, never by the app.
+ *
+ * Query: `task=1` adds the second stream a Task page holds. `release=0` leaves
+ * the policy out, which is how Station behaved before.
+ */
+import { fetchSSE } from '@kontourai/station-sdk';
+import { installHiddenTabStreamRelease } from '../../hiddenTabStreams';
+
+declare global {
+  interface Window {
+    received: string[];
+    send(path: string): Promise<number>;
+  }
+}
+
+const query = new URLSearchParams(location.search);
+window.received = [];
+window.send = async (path) =>
+  (await fetch(path, { method: 'POST', body: '{}' })).status;
+
+if (query.get('release') !== '0') installHiddenTabStreamRelease();
+const open = (path: string, primary: boolean) =>
+  fetchSSE(`${location.origin}${path}`, {
+    primary,
+    onMessage: ({ data }) => {
+      window.received.push(data);
+    },
+  });
+open('/events/main', true);
+if (query.get('task')) open('/events/task', false);

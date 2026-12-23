@@ -838,10 +838,11 @@ reads the real DACLs on Windows.
 ### Transport
 
 One authenticated WebSocket per client at `/api/terminal/socket` on the main
-origin, multiplexing every terminal the client has open as channels. This
-costs one of the browser's per-origin HTTP/1.1 connections (see
-[ADR 0018](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md))
-and retires `port + 1` and `GET /api/system/terminal-port`. Auth is a
+origin, multiplexing every terminal the client has open as channels. Browsers
+count WebSockets apart from the per-origin HTTP/1.1 connections that event
+streams use (see
+[ADR 0018](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+This retires `port + 1` and `GET /api/system/terminal-port`. Auth is a
 single-use ticket minted over HTTP and redeemed before the upgrade (part b2;
 the first-frame gate is gone), with `terminal:operate` joined by a new
 `terminal:observe`.

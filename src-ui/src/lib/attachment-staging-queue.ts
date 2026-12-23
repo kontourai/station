@@ -16,6 +16,7 @@ import {
   uploadAttachmentStage,
 } from '@kontourai/station-sdk/client';
 import type { FileAttachment } from '../types';
+import { holdTabStreamsWhile } from './hiddenTabStreams';
 
 export type ComposerAttachmentDispatch =
   | { kind: 'legacy-inline'; attachments: ChatAttachmentInput[] }
@@ -76,6 +77,29 @@ export async function stageComposerAttachments(
 ): Promise<ComposerAttachmentDispatch> {
   const inputs = attachments.map(inputFor);
   if (inputs.length === 0) return { kind: 'legacy-inline', attachments: [] };
+  const done = holdTabStreamsWhile(() => true);
+  try {
+    return await stageInputs(
+      apiBase,
+      inputs,
+      signal,
+      observer,
+      transport,
+      requestScope,
+    );
+  } finally {
+    done();
+  }
+}
+
+async function stageInputs(
+  apiBase: string,
+  inputs: readonly ReturnType<typeof inputFor>[],
+  signal?: AbortSignal,
+  observer?: (update: ComposerAttachmentStageUpdate) => void,
+  transport?: AttachmentStageUploadTransport,
+  requestScope?: ApiRequestScope,
+): Promise<ComposerAttachmentDispatch> {
   // Broker routes cannot spend staging grants through raw upload egress.
   // Relay uploads use the source scope and report only measurable progress.
   assertClientRawEgressAllowed(apiBase, 'attachment upload', requestScope);
@@ -97,7 +121,7 @@ export async function stageComposerAttachments(
         progress: 1,
         delivery: 'legacy-inline',
       });
-    return { kind: 'legacy-inline', attachments: inputs };
+    return { kind: 'legacy-inline', attachments: [...inputs] };
   }
   if (capability.state !== 'supported')
     throw new Error(
