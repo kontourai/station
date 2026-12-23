@@ -440,8 +440,7 @@ export interface LaneRowFold<T> {
  * place, and the host lists them with a fact that differs (when each was
  * created).
  *
- * `keepOwnRow` holds a Task out of every fold. Home passes the Tasks whose
- * folded work chats need the person, so a fold never hides an open request.
+ * `keepOwnRow` holds a Task out of every fold (`foldWaitingTasks`).
  */
 export function foldRepeatedTasks<T extends HomeWorkItem>(
   items: readonly T[],
@@ -473,6 +472,24 @@ export function foldRepeatedTasks<T extends HomeWorkItem>(
     if (fold.items.length === 1) fold.key = fold.items[0].id;
   }
   return folds;
+}
+
+/**
+ * The lines of "Needs you". A Task whose own work chat needs the person keeps
+ * its line: a fold is shut until opened, and a request is never behind one.
+ */
+export function foldWaitingTasks<T extends HomeWorkItem>(
+  items: readonly T[],
+  childrenById: ReadonlyMap<string, readonly HomeWorkItem[]>,
+  now: number,
+): LaneRowFold<T>[] {
+  return foldRepeatedTasks(items, (task) =>
+    Boolean(
+      childrenById
+        .get(task.id)
+        ?.some((member) => workStatus(member, now).lane === 'needsYou'),
+    ),
+  );
 }
 
 /** Count actionable members, not only folded roots. */

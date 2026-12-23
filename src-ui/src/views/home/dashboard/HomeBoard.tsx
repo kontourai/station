@@ -3,6 +3,7 @@ import {
   useTasksQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useState } from 'react';
+import { needRows } from '../../../components/needs/needs-model';
 import { useNeeds } from '../../../components/needs/useNeeds';
 import { canContinue } from '../can-continue';
 import { finishedChats } from '../finished-chats';
@@ -72,7 +73,8 @@ export function HomeBoard({
     canContinue: (item) => canContinue(item, workFacts?.get(item.id)),
   });
   const answered = needsAnswered && !model.tasksPending;
-  const waiting = needs.length;
+  const lines = needRows({ needs, lanes, workFacts });
+  const waiting = lines.length;
   const working = lanes.running.length;
   const loose = rows.length - projects.length;
   const done = finished.length;
@@ -91,7 +93,7 @@ export function HomeBoard({
   }, [apiBase, unreadPending, done]);
   const [full, setFull] = useState('');
   // The rows the list has room for until every read has answered.
-  const expected = answered ? 0 : Math.max(needs.length, held.needs);
+  const expected = answered ? 0 : Math.max(waiting, held.needs);
   const sizes = [
     Math.max(waiting, expected),
     lanes.running.length,
@@ -103,7 +105,8 @@ export function HomeBoard({
     <KeepPlace within=".home-view" sizes={sizes}>
       <div className="home-board" data-finished={done > 0 || undefined}>
         <HomeNeeds
-          needs={needs}
+          needs={lines}
+          waiting={needs.length}
           expected={expected}
           lanes={lanes}
           model={model}

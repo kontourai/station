@@ -3,7 +3,7 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { describe, expect, test } from 'vitest';
 import type { HomeLaneItem } from '../../../views/home/home-lane-model';
 import type { WorkFactsById } from '../../../views/home/work-facts';
-import { collectNeeds } from '../needs-model';
+import { collectNeeds, needRows } from '../needs-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const minutes = (count: number) => NOW - count * 60_000;
@@ -148,5 +148,78 @@ describe('what needs the person', () => {
       projectNames: names,
     }).map(({ title }) => title);
     expect(titles).toEqual(['Once failed', 'Paused paused itself']);
+  });
+});
+
+describe('the rows', () => {
+  const task = (id: string, extra: Partial<HomeLaneItem> = {}) =>
+    waiting(id, {
+      kind: 'task',
+      kindLabel: 'Task · In review',
+      title: 'Retry failed invoices nightly',
+      ...extra,
+    });
+  const created = new Map(
+    [
+      ['t1', '2026-12-22T09:14:00Z'],
+      ['t2', '2026-12-22T11:02:00Z'],
+      ['t3', '2026-12-22T13:47:00Z'],
+    ].map(([id, taskCreatedAt]) => [id, { taskCreatedAt }]),
+  ) as unknown as WorkFactsById;
+  const rowsOf = (
+    needsYou: HomeLaneItem[],
+    childrenById = new Map<string, HomeLaneItem[]>(),
+  ) =>
+    needRows({
+      needs: collectNeeds({
+        lanes: lanes(needsYou),
+        workFacts: created,
+        projectNames: names,
+      }),
+      lanes: { childrenById, now: NOW },
+      workFacts: created,
+    });
+
+  test('hold Tasks nobody could tell apart in one, told apart once unfolded', () => {
+    const [group, other, ...rest] = rowsOf([
+      task('t1'),
+      task('t2'),
+      task('t3'),
+      task('else', { projectSlug: 'app', projectLabel: 'App' }),
+    ]);
+    expect(rest).toEqual([]);
+    expect(other.place).toBe('App');
+    expect(group).toMatchObject({
+      title: 'Retry failed invoices nightly',
+      count: '3 Tasks',
+      place: 'Web',
+      what: 'In review',
+      action: 'Show',
+    });
+    const members = 'group' in group.target ? group.target.group : [];
+    expect(members.map(({ key }) => key)).toEqual(['t3', 't2', 't1']);
+    expect(new Set(members.map(({ title }) => title)).size).toBe(3);
+    for (const member of members) {
+      expect(member.title).toMatch(/^Created \S/);
+      expect(member.action).toBe('Review');
+    }
+  });
+
+  test('never hold a Task whose own chat asks something', () => {
+    const rows = rowsOf(
+      [task('t1'), task('t2'), task('t3')],
+      new Map([['t3', [waiting('asks')]]]),
+    );
+    expect(rows.map(({ key, count }) => [key, count])).toEqual([
+      [expect.any(String), '2 Tasks'],
+      ['t3', undefined],
+    ]);
+  });
+
+  test('a Task without a recorded time keeps its name', () => {
+    const [group] = rowsOf([task('a'), task('b')]);
+    expect(
+      'group' in group.target && group.target.group.map(({ title }) => title),
+    ).toEqual(Array(2).fill('Retry failed invoices nightly'));
   });
 });

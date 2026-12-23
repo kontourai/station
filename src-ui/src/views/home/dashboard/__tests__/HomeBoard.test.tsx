@@ -296,6 +296,36 @@ describe('Needs you', () => {
   });
 });
 
+describe('Tasks that read the same', () => {
+  const task = (id: string) =>
+    work(id, {
+      kind: 'task',
+      kindLabel: 'Task · In review',
+      title: 'Retry failed invoices nightly',
+      lifecycleLabel: 'Needs attention',
+    });
+
+  test('take one row, count one by one, and unfold in place', () => {
+    mount({ needsYou: ['t1', 't2', 't3'].map(task) });
+    const needs = part('Needs you 3');
+    expect(needs.getAllByRole('listitem')).toHaveLength(1);
+    expect(needs.getByText(/3 Tasks/)).toBeTruthy();
+    const unfold = needs.getByRole('button', {
+      name: 'Show: Retry failed invoices nightly',
+    });
+    expect(unfold.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(unfold);
+    expect(needs.getAllByRole('listitem')).toHaveLength(4);
+    const [first] = needs.getAllByRole('button', { name: /^Review: / });
+    fireEvent.click(first);
+    expect(continueWork).toHaveBeenCalledOnce();
+    fireEvent.click(needs.getByRole('button', { name: /^Hide: / }));
+    expect(needs.getAllByRole('listitem')).toHaveLength(1);
+    // The page keeps room for one row next time, not for three.
+    expect(readCardSizes(scope.apiBase).needs).toBeLessThanOrEqual(1);
+  });
+});
+
 describe('Working now', () => {
   test('lists what runs and opens it', () => {
     const runs = work('Trim the bundle', { lifecycleLabel: 'Running' });

@@ -48,6 +48,7 @@ export function NeedRow({
   expanded,
   selected,
   onSelect,
+  member = false,
 }: {
   need: Need;
   now: number;
@@ -63,6 +64,8 @@ export function NeedRow({
   selected?: boolean;
   /** Where a page shows entries beside the list: the words pick this one. */
   onSelect?: () => void;
+  /** Unfolded from the row above it, which already carries their mark. */
+  member?: boolean;
 }) {
   const { target } = need;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -73,7 +76,14 @@ export function NeedRow({
   });
   const text = (
     <>
-      <span className="need-row__title">{need.title}</span>{' '}
+      {need.count ? (
+        <span className="need-row__title need-row__title--counted">
+          <span>{need.title}</span>
+          <span className="need-row__count"> · {need.count}</span>
+        </span>
+      ) : (
+        <span className="need-row__title">{need.title}</span>
+      )}{' '}
       <span className="need-row__detail">
         {need.place}
         {need.by && <span className="need-row__by"> · {need.by}</span>}
@@ -84,6 +94,7 @@ export function NeedRow({
   return (
     <ListRow
       className="need-row"
+      member={member}
       selected={selected}
       menuItems={menuItems}
       onSnoozeMenu={() => setMenuOpen(true)}

@@ -307,9 +307,16 @@ that still does not fit ends in an ellipsis, never narrower than seven digit
 widths (about 52px, the width of "GLM-5.4"); a shorter name shows wherever it
 fits whole. Where less than that is left, the control is its marks
 and caret alone, as the reply composer's is on a phone; the Agent and engine
-marks, the Full access warning and the changed dot stay in every step. The
-control measures the room it is left (a container query on its own slot, not
-the viewport), so a narrow dock behaves as a phone does: with three tools the
+marks, the Full access warning and the changed dot stay in every step. An
+Agent someone made leads the control with its own initials, colour and name,
+and the model follows, quieter. The name stays on one line and ends in an
+ellipsis when it is long. Where neither the model's whole name nor eight characters of it
+would fit, the model and its effort leave the control and the location line
+below names both. An
+engine's own Agent, the Station Assistant and a start with no Agent chosen
+show the mark and the model as above. The control measures the room it is left
+(a container query on its own slot, not the viewport), so a narrow dock
+behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
 title, so wherever the control does not show the whole name the location line
@@ -673,8 +680,8 @@ heading and, beside the composer, a list of the coding engines Station found on
 the computer, each with the one step it needs (sign in, add, or none), plus links
 to change the default for new chats (once one is recorded), add a Project and connect
 something else. The same compact inline composer
-starts the conversation. Empty Recent work is omitted only for this confirmed
-first session; loading and failed reads retain their status and recovery.
+starts the conversation. Home's board of work is left out only for this
+confirmed first session; loading and failed reads keep their place on it.
 
 The **Runs on <Station>** control names where this start runs: the explicit
 Station choice, else the Project's saved default environment, else the
@@ -1027,19 +1034,13 @@ observer. Tasks, unbound chats, third-party sessions and other Stations'
 rows continue to use this browser's storage.
 The implementation is shared by both Inbox presentations; Home and
 sidebar hosts retain their own actions.
-Home lists a chat once. A snoozed chat moves out of Continue and into
-**Recent work → Snoozed**, and one marked done into **Recent work → Marked
-done**, whose rows offer Reopen; Continue then takes the next newest work, never a Task that is over. Work
-that is running or needs the person stays in its lane. Home files by the same
-records as the Inbox (`useWorkDone`). When Continue holds the only item, Home hides
-Recent work unless it needs to show loading, errors or a remote status.
-Home's Recent work rows use a recorded Directory label when no Project label
-is available and a working folder is known. For a Project, the decorative mark
-before its name is its chosen icon, or, without one, a dot in its sidebar colour
-(the name stays plain text). A row read from another Station uses neutral
-initials, never this Station's icon or colour, since the Project belongs there. The hover card's Project row
-repeats that mark, and its Git section reads the row's local session folder, as
-in the dock.
+Home lists a chat once: under **Needs you**, **Working now** or **Finished**, or
+as the work its Project offers to go on with, never a Task that is over.
+**Finished** holds chats with `readState.unread` that ended without failing and
+were not started by an automation. Snoozed, done and older chats are the chat
+list's. Home files by the same records as the Inbox (`useWorkDone`), and its
+rows are the shared ones in `components/needs`. Tasks a row cannot tell apart
+fold into one (`foldRepeatedTasks`), which counts each of them.
 The shared New chat action remains directly reachable in mobile chrome and
 the desktop Inbox header. The phone Inbox is the dock's initial reader, not
 a modal reached through the title. Its explicit icon returns to the retained

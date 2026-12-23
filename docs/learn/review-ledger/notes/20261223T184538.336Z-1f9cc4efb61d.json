@@ -1,0 +1,19 @@
+{
+  "revision": "daf1b32fd5cbb4a0bdc369b42bf80a22926ebb18",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The location line now names the effort with a model the control cannot show. The composer guide says so; the other pages describe opening the control, which is unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

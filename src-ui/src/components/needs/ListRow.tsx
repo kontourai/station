@@ -21,6 +21,7 @@ const TWO_ACTIONS_PX = 152;
 export function ListRow({
   className,
   selected,
+  member,
   menuItems,
   onSnoozeMenu,
   gesture,
@@ -28,6 +29,8 @@ export function ListRow({
 }: {
   className: 'need-row' | 'finished-row';
   selected?: boolean;
+  /** Unfolded from the row above it. */
+  member?: boolean;
   menuItems: readonly RowMenuItem[];
   /** Opens the row's menu, where the times to snooze until are. */
   onSnoozeMenu: () => void;
@@ -55,6 +58,7 @@ export function ListRow({
         ref={row}
         className={className}
         data-selected={selected || undefined}
+        data-member={member || undefined}
         {...gesture}
       >
         {children}
@@ -106,6 +110,7 @@ export function ListRow({
         className={`swipe-row__content ${className}`}
         data-dragging={swipe.dragging || undefined}
         data-selected={selected || undefined}
+        data-member={member || undefined}
         {...gesture}
       >
         {children}

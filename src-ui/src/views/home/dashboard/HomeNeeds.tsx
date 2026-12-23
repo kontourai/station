@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { CheckGlyph } from '../../../components/icons/Glyph';
+import { NeedGroup } from '../../../components/needs/NeedGroup';
 import { NeedRow } from '../../../components/needs/NeedRow';
 import type { Need } from '../../../components/needs/needs-model';
 import { useOpenNeed } from '../../../components/needs/useOpenNeed';
@@ -13,13 +14,17 @@ import { CardNotice } from './HomeStats';
 /** Everything that waits for the person, one row each, whatever it is. */
 export function HomeNeeds({
   needs,
+  waiting,
   expected,
   answered,
   incomplete,
   lanes,
   model,
 }: Pick<HomeBoardProps, 'lanes' | 'model'> & {
+  /** The rows; one may stand for several things. */
   needs: readonly Need[];
+  /** How many things wait. */
+  waiting: number;
   /** Rows to keep room for until every read has answered. */
   expected: number;
   answered: boolean;
@@ -45,6 +50,8 @@ export function HomeNeeds({
     !incomplete &&
     !model.workLoading &&
     !failed;
+  const factsOf = ({ target }: Need) =>
+    'work' in target ? model.workFacts?.get(target.work.id) : undefined;
   const rows = Math.min(expected, HOME_LIST_ROWS);
   return (
     <section
@@ -54,7 +61,7 @@ export function HomeNeeds({
       <HomeHeading
         id="home-needs-you-heading"
         title="Needs you"
-        count={needs.length}
+        count={waiting}
         notice={
           failed ? (
             <CardNotice
@@ -83,21 +90,25 @@ export function HomeNeeds({
         }
       >
         {needs.length > 0 ? (
-          <HomeRows rows={needs} all={(total) => `Show all ${total}`}>
-            {(need) => (
-              <NeedRow
-                key={need.key}
-                need={need}
-                now={lanes.now}
-                facts={
-                  'work' in need.target
-                    ? model.workFacts?.get(need.target.work.id)
-                    : undefined
-                }
-                onOpen={open}
-                onSnooze={lanes.snooze}
-              />
-            )}
+          <HomeRows rows={needs} all={() => `Show all ${waiting}`}>
+            {(need) => {
+              const row = {
+                need,
+                now: lanes.now,
+                onOpen: open,
+                onSnooze: lanes.snooze,
+              };
+              return 'group' in need.target ? (
+                <NeedGroup
+                  key={need.key}
+                  {...row}
+                  members={need.target.group}
+                  factsOf={factsOf}
+                />
+              ) : (
+                <NeedRow key={need.key} {...row} facts={factsOf(need)} />
+              );
+            }}
           </HomeRows>
         ) : calm ? (
           <p className="home-board__calm">
@@ -131,20 +142,25 @@ function WorkNotice({ model }: Pick<HomeBoardProps, 'model'>) {
     ) : (
       <CardNotice text="No access to work elsewhere" trying={false} />
     );
+  const named = (stations: readonly { environmentName: string }[]) =>
+    stations.length === 1
+      ? stations[0].environmentName
+      : `${stations.length} Stations`;
   const refused = model.remoteAuthenticationRequired;
+  if (refused.length > 0)
+    return (
+      <CardNotice
+        text={`${named(refused)} must be paired again`}
+        trying={false}
+      />
+    );
   const away = model.remoteUnavailable;
-  const names = refused.length ? refused : away;
-  if (names.length === 0) return null;
-  const who =
-    names.length === 1 ? names[0].environmentName : `${names.length} Stations`;
+  if (away.length === 0) return null;
+  // A computer that is asleep is no fault: one quiet line, which goes by
+  // itself once the Station answers again.
   return (
-    <CardNotice
-      text={
-        refused.length
-          ? `${who} must be paired again`
-          : `${who} can’t be reached`
-      }
-      trying={refused.length === 0}
-    />
+    <p className="home-board__aside" role="status">
+      {named(away)} can’t be reached
+    </p>
   );
 }

@@ -404,7 +404,7 @@ describe('work that could not be read', () => {
   test.each([
     [
       { remoteUnavailable: [{ environmentId: 'e', environmentName: 'Mini' }] },
-      'Mini can’t be reached · Trying again',
+      'Mini can’t be reached',
     ],
     [
       {

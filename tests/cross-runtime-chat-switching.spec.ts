@@ -1426,18 +1426,15 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
     await page.goto('/');
     await expect(
       page
-        .getByRole('region', { name: 'Continue', exact: true })
+        .getByRole('region', { name: 'Your projects', exact: true })
         .getByText(LONG_HOME_TITLE),
-    ).toBeVisible();
-    await expect(
-      page.locator('.home-view__recent [data-testid="inbox-row"]').first(),
     ).toBeVisible();
     const bounds = await page.evaluate(() => ({
       innerWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,
       bodyWidth: document.body.scrollWidth,
       taskRight: document
-        .querySelector('.home-view__recent [data-testid="inbox-row"]')
+        .querySelector('.home-projects__last')
         ?.getBoundingClientRect().right,
     }));
     expect(bounds.documentWidth).toBeLessThanOrEqual(bounds.innerWidth);

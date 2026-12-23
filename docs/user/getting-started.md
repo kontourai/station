@@ -1331,19 +1331,17 @@ For a chat on another Station, open **Usage** on that Station to check its
 account limits. A matching connection name here can refer to a different account.
 
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
-ring fills. On Home this refreshes **Continue** and **Recent work** together.
-You can also use **Refresh chats** in **Actions for Chats** or the refresh
-button beside **Recent work** on Home. When Home has no **Recent work**
-section, the button is beside **Continue**.
+ring fills. You can also use **Refresh chats** in **Actions for Chats**. Home
+keeps itself up to date.
 
 The header shows when a refresh starts and when it succeeds. On a phone and
 in the dock, an icon shows that status. If a refresh fails, saved rows stay
-visible with their age and a **Refresh** button (**From 4:52 PM · Refresh**).
+visible with their age (**From 4:52 PM**). Chats adds a **Refresh** button;
+Home tries again by itself.
 While the device is offline the note reads **Offline · from 4:52 PM**.
 
-Each chat appears once in Chats and on Home, under the group its status puts it
-in. When this device sent a message whose delivery Station can't confirm, the
-row keeps that status and adds **Last message may not have arrived** with **Check**,
+Each chat appears once in Chats, under the group its status puts it in. When
+this device sent a message whose delivery Station can't confirm, the row keeps that status and adds **Last message may not have arrived** with **Check**,
 which asks Station once and says what it found. It never sends the message again.
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
@@ -1435,9 +1433,9 @@ finger and snaps open when released. Only one row's actions stay revealed.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
 Choose **Undo** in the toast, or press **⌘Z** / **Ctrl+Z** outside an editor
 while the toast is shown; a **Mark done** on several selected rows has one
-Undo for all of them. After the toast has gone, open **Recent work → Marked
-done** on Home, or search the chat list for the conversation and find it under
-**Marked done** in the results, and choose **Reopen** from its menu.
+Undo for all of them. After the toast has gone, search the chat list for the
+conversation, find it under **Marked done** in the results, and choose
+**Reopen** from its menu.
 Without the Open and Settled inbox preview, Mark done is saved on this
 browser/device, like Snooze. A changed status, a
 changed attention kind, or newer activity outside a running turn brings the
@@ -2531,33 +2529,39 @@ Reading a receipt does not satisfy a gate. See
 
 ## Read Home At A Glance
 
-With work on your Station, Home puts four figures under the message box:
+Under the message box, Home answers three questions in order: what needs you,
+where to pick up, and how it has been going. Each thing is listed once.
 
-- **Needs you** and **Working** count your work now. With paired Stations
-  they say how many Stations they cover, and whether one is missing.
-- **Tokens** and **Reported cost** cover the last 14 days on the Station the
-  heading names. Reported cost is what engines reported. An estimate shows
-  beside it, unless you turned off **Show estimates** in Usage. Different
-  currencies are never added together.
+- **Needs you** lists every chat, Task, access request and failing automation
+  that waits for you, with one button each. A request opens with **Review**;
+  Home never allows anything itself. Tasks with the same name, Project and
+  state share a row that says how many there are; **Show** lists them by when
+  they were created. A paired Station that can't be reached is named beside
+  the heading until it answers again.
+- **Working now** lists what is running and for how long.
+- **Finished** appears when a chat finished something you have not opened yet.
+  It names the newest three, with how many files changed where the engine
+  reports that. Open a chat on any of your devices and its line leaves.
+  Failed chats and chats an automation started are not listed here.
+- **Your projects** shows, for each Project, the turns recorded on each of the
+  last 14 days, its open Tasks and what you last worked on. **Continue** opens
+  that work. Chats without a Project have a row of their own.
+- **The last 14 days** shows the tokens of each day by engine, the cost engines
+  reported, and how the latest runs of each automation ended. An estimated cost
+  stands beside the reported one, unless you turned off **Show estimates** in
+  Usage. Different currencies are never added together.
 
-Select a figure to open what it counts. The charts beside them show tokens by
-engine for each day, open Tasks by Project, how each automation's latest runs
-ended, and which Projects your work was in over the last two days. Point at,
-touch or use the arrow keys on the tokens chart to read one day. **Show
-tables** turns every chart into a table. A chart with nothing to show takes one
-row, with **New task** or **New automation** where that starts it.
+A long list shows five rows and **Show all**. Right-click a row, or hold it on
+a phone, for its menu. Point at, touch or use the arrow keys on the tokens chart
+to read one day; **Show tables** turns both charts into tables.
 
-A figure Station has no answer for says so: **None recorded**, **Not
-reported** or **Unavailable**, never zero. If only some turns reported usage,
-the figure says how many. After a failed refresh, a clock marks each figure
-from the earlier read, and its chart says when that was, beside **Refresh**.
+Idle, older, snoozed and done chats are in **Chats**. A Project's Tasks open
+from its count of open Tasks. On a wide window the parts stand side by side.
 
-**Needs you** lists the first three; **Show all** opens the rest there.
-**Recent work** shows a few rows of each group. A chat you mark done moves to
-**Marked done** at its end, and a snoozed one to **Snoozed**; **Continue** then
-shows your next newest work. A Station with no work yet has
-none of these. Home keeps unattributed chats visible in its activity chart, so
-its groups are not a count of configured Projects.
+Station says when it has no answer: **No usage recorded**, **No tokens
+reported** or **not loaded**, never zero. If only some turns reported usage, the
+chart says how many. When something could not be read, Home says so beside its
+name and reads it again until it answers; you don't need to press anything.
 
 ## Run A Scheduled Readiness Check
 
