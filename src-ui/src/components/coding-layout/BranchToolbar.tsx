@@ -613,57 +613,60 @@ export function BranchToolbar({
                   </button>
                 ))}
 
-                <div className="branch-toolbar__menu-divider" />
+                {/* Stays in sight however long the list is: the way out. */}
+                <div className="branch-toolbar__menu-foot">
+                  <div className="branch-toolbar__menu-divider" />
 
-                {sharedWith && (
-                  <div className="branch-toolbar__menu-status">
-                    {`Changes committed here and in ${folderNamed(sharedWith)} go to the same branch. Make a new branch to keep them apart.`}
-                  </div>
-                )}
+                  {sharedWith && (
+                    <div className="branch-toolbar__menu-status">
+                      {`Changes committed here and in ${folderNamed(sharedWith)} go to the same branch. Make a new branch to keep them apart.`}
+                    </div>
+                  )}
 
-                {newBranchMode ? (
-                  <form
-                    className="branch-toolbar__new-branch"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      createBranch();
-                    }}
-                  >
-                    <input
-                      ref={newBranchInputRef}
-                      type="text"
-                      className="branch-toolbar__new-branch-input"
-                      aria-label="New branch name"
-                      placeholder="new-branch-name"
-                      value={newBranchName}
-                      onChange={(e) => setNewBranchName(e.target.value)}
-                    />
+                  {newBranchMode ? (
+                    <form
+                      className="branch-toolbar__new-branch"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        createBranch();
+                      }}
+                    >
+                      <input
+                        ref={newBranchInputRef}
+                        type="text"
+                        className="branch-toolbar__new-branch-input"
+                        aria-label="New branch name"
+                        placeholder="new-branch-name"
+                        value={newBranchName}
+                        onChange={(e) => setNewBranchName(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        className="branch-toolbar__new-branch-create"
+                        disabled={!newBranchName.trim()}
+                      >
+                        Create
+                      </button>
+                    </form>
+                  ) : (
                     <button
-                      type="submit"
-                      className="branch-toolbar__new-branch-create"
-                      disabled={!newBranchName.trim()}
+                      type="button"
+                      role="menuitem"
+                      className="branch-toolbar__menu-item branch-toolbar__menu-item--new"
+                      onClick={() => setNewBranchMode(true)}
                     >
-                      Create
+                      <span
+                        className="branch-toolbar__menu-item-check"
+                        aria-hidden="true"
+                      >
+                        +
+                      </span>
+                      <span className="branch-toolbar__menu-item-name">
+                        New branch…
+                      </span>
                     </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="branch-toolbar__menu-item branch-toolbar__menu-item--new"
-                    onClick={() => setNewBranchMode(true)}
-                  >
-                    <span
-                      className="branch-toolbar__menu-item-check"
-                      aria-hidden="true"
-                    >
-                      +
-                    </span>
-                    <span className="branch-toolbar__menu-item-name">
-                      New branch…
-                    </span>
-                  </button>
-                )}
+                  )}
+                </div>
               </div>
             )}
           </div>

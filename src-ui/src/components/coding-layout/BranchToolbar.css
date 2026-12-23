@@ -191,6 +191,15 @@
   padding: 4px;
 }
 
+/* The list scrolls under it; the menu's own padding is covered too. */
+.branch-toolbar__menu-foot {
+  position: sticky;
+  bottom: calc(-1 * var(--k-space-1));
+  margin-block-end: calc(-1 * var(--k-space-1));
+  padding-block-end: var(--k-space-1);
+  background: var(--bg-primary);
+}
+
 .branch-toolbar__repo-menu {
   min-width: 300px;
 }
@@ -246,6 +255,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-height: var(--touch-target-min, 0px);
   padding: 6px 8px;
   background: none;
   border: none;
