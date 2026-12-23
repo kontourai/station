@@ -1944,6 +1944,16 @@ listed, never counted as a pass, and does not move the exit code. Local
 callers must provide `UI_SWEEP_RESULT=success` only after actually running the
 UI sweep.
 
+#### Engines installed on the computer that runs a suite
+
+Except for `smoke-live`, a browser suite never sees the engines installed on
+the computer it runs on. The runner gives its Station and its tests a `PATH`
+without those programs and turns off the lookup in the login shell and the usual
+install folders, and then asks the Station to look: if it still finds one, or
+cannot look, the run stops before any test. A spec that needs an engine brings
+its own stub. A new built-in engine's program goes in `HOST_ENGINE_PROGRAMS` in
+`scripts/lib/e2e-host-engines.mjs`; a test fails until it does.
+
 #### Checks that require a signed-in account
 
 CI runners hold no engine CLI login and no funded review credential. Until
