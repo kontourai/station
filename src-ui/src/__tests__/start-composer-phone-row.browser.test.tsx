@@ -802,3 +802,76 @@ test('the folder\'s "i" stays on the model\'s line at phone widths', async () =>
     await browser.close();
   }
 });
+
+// An Agent someone made leads the control with its name. Whatever of the model
+// and effort the name leaves no room for is said under the box, at every width.
+const ownFixture = fixture.replace(
+  'agent: opencode,',
+  "agent: {slug: 'own-agent', name: start.own ?? 'Writer'}, effortLabel: start.effort,",
+);
+
+test("a person's own agent: the model and effort that do not fit are named under the box", async () => {
+  expect(ownFixture).toContain('own-agent');
+  const { browser, page, errors } = await scrollBrowserFixture(ownFixture);
+  try {
+    await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+    const seen = { beside: 0, under: 0 };
+    for (const start of [
+      { own: 'Writer', model: 'o3', effort: 'High' },
+      { own: 'Release notes writer', model: 'llama3.2:3b', effort: 'High' },
+    ])
+      for (let width = 320; width <= 860; width += 20) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(
+          (next) =>
+            (
+              window as unknown as { setStart: (start: unknown) => void }
+            ).setStart(next),
+          { ...start, marked: false },
+        );
+        await settled(page);
+        await page.waitForTimeout(60);
+        const read = await page.evaluate(() => {
+          const label = document.querySelector('.composer-run-control__label')!;
+          const line = label.getBoundingClientRect();
+          const shows = (part: string) => {
+            const box = label
+              .querySelector(`.composer-run-control__${part}`)
+              ?.getBoundingClientRect();
+            return Boolean(
+              box &&
+                box.width > 0 &&
+                line.width > 0 &&
+                box.top < line.bottom - 2,
+            );
+          };
+          return {
+            agent: shows('agent'),
+            model: shows('model'),
+            effort: shows('effort'),
+            under:
+              document.querySelector('.start-composer__model')?.textContent ??
+              '',
+          };
+        });
+        const at = `${start.own}, ${width}px: ${JSON.stringify(read)}`;
+        if (read.model) {
+          seen.beside += 1;
+          expect(read.agent, at).toBe(true);
+        } else {
+          seen.under += 1;
+          expect(read.under, at).toBe(`Uses ${start.model} · High`);
+        }
+        if (width === 390)
+          await page.screenshot({
+            path: `${OUT}/390-own-agent-${start.model.length}.png`,
+          });
+      }
+    // Both cases were met, or the sweep proves nothing.
+    expect(seen.beside).toBeGreaterThan(0);
+    expect(seen.under).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

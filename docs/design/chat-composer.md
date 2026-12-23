@@ -310,8 +310,9 @@ and caret alone, as the reply composer's is on a phone; the Agent and engine
 marks, the Full access warning and the changed dot stay in every step. An
 Agent someone made leads the control with its own initials, colour and name,
 and the model follows, quieter. The name stays on one line and ends in an
-ellipsis when it is long. Where fewer than eight characters of the model would
-fit, the model leaves the control and the location line below names it. An
+ellipsis when it is long. Where neither the model's whole name nor eight characters of it
+would fit, the model and its effort leave the control and the location line
+below names both. An
 engine's own Agent, the Station Assistant and a start with no Agent chosen
 show the mark and the model as above. The control measures the room it is left
 (a container query on its own slot, not the viewport), so a narrow dock

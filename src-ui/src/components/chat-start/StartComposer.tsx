@@ -540,8 +540,9 @@ export function StartComposer({
     : undefined;
   // Agent & model gives its width up to keep the bar one row: the model's
   // name ends in an ellipsis, then leaves the control (ComposerRunControl.css).
-  // Where the control does not show the whole name, the location line does:
-  // a phone shows no tooltip.
+  // Where the control does not show the model's whole name, the location line
+  // names it, with the effort that leaves the control beside it: a phone shows
+  // no tooltip. An Agent's long name is whole in the panel the control opens.
   const [modelCut, setModelCut] = useState(false);
   const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentName}|${agentModel}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
@@ -574,7 +575,12 @@ export function StartComposer({
   }, [modelNameKey]);
   const locationModel =
     modelCut && !firstRun && agentModel
-      ? shortModelLabel(agentModel, offeredModelLabels)
+      ? [
+          shortModelLabel(agentModel, offeredModelLabels),
+          readyAgent?.effortLabel,
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : undefined;
   const modelName = locationModel ? (
     <span

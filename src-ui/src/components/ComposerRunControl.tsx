@@ -271,6 +271,11 @@ export function ComposerRunControl({
                 7,
                 (namesAgent ? displayedAgent : shownModel)?.length ?? 7,
               ),
+              // The model after an Agent's name, with the " · " before it.
+              '--composer-run-model': Math.min(
+                8,
+                (shownModel?.length ?? 5) + 3,
+              ),
             } as CSSProperties
           }
           title={description ? `${summary}. ${description}` : summary}
