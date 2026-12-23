@@ -180,7 +180,8 @@ preview alongside it.
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
 either from **Files → Add a pane** requires an existing Coding layout.
 If the Project has none, select it in the dock and use the dock’s pane
-chooser to open **Changes** or **Terminal**.
+chooser to open **Changes** or **Terminal**. In a Coding layout on a phone,
+the picker at the start of the header lists its panes.
 
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
@@ -1319,7 +1320,9 @@ Use the floating **New chat** button in Chats, or the compose icon in the chat b
 the chat's workspace, branch and changed files, status, background tasks and
 linked pull requests, each opening its own view. In the coding inspector,
 use the section picker beside the close button to switch between **Details**, **Usage** and
-the available workspace views. On a computer, a wide dock
+the available workspace views. With the **Station tools in chats** preview on,
+it also says which Station tools the chat has, or why it has none, with a link
+to the Agent's tools. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
