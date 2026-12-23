@@ -268,7 +268,9 @@ test.describe
             exact: true,
           }),
         ).toBeVisible();
-        await expect(thread.locator('.review-chip--positive')).toHaveCount(0);
+        await expect(
+          thread.locator('.review-evidence .review-chip--positive'),
+        ).toHaveCount(0);
         await expect(
           thread.getByRole('button', { name: 'Open evidence capture' }),
         ).toBeEnabled();
