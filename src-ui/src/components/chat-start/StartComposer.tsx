@@ -578,7 +578,9 @@ export function StartComposer({
   const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentName}|${agentModel}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
   useLayoutEffect(() => {
-    const name = rootRef.current?.querySelector('.composer-run-control__model');
+    const name = rootRef.current?.querySelector<HTMLElement>(
+      '.composer-run-control__model',
+    );
     if (!name || typeof ResizeObserver === 'undefined') {
       setModelCut(false);
       return;
