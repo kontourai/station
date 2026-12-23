@@ -7,13 +7,13 @@ import {
   StationHttpError,
   useRunnerCapacity,
 } from '@kontourai/station-sdk';
-import { Field, Input, Select } from '@kontourai/ui/react';
+import { Field, Input } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
-
 import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Toggle } from '../../components/Toggle';
 
 function edit(snapshot: RunnerCapacitySnapshot) {
   return {
@@ -105,19 +105,13 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
       </DisclosureToggle>
       {draft && (
         <div className="content-stack" id={`${id}-edit`}>
-          <Field label="New tasks and replies" htmlFor={`${id}-accept`}>
-            <Select
-              id={`${id}-accept`}
-              value={draft.draining ? 'pause' : 'allow'}
-              disabled={update.isPending}
-              onChange={(event) =>
-                setDraft({ ...draft, draining: event.target.value === 'pause' })
-              }
-            >
-              <option value="allow">Accept from connected Stations</option>
-              <option value="pause">Pause incoming work</option>
-            </Select>
-          </Field>
+          <Toggle
+            checked={!draft.draining}
+            disabled={update.isPending}
+            onChange={(accept) => setDraft({ ...draft, draining: !accept })}
+          >
+            Accept new tasks and replies from connected Stations
+          </Toggle>
           <Field label="Simultaneous tasks" htmlFor={`${id}-count`}>
             <Input
               type="text"
@@ -169,6 +163,7 @@ export function RunnerCapacityControls({ scope }: { scope: ApiRequestScope }) {
             )
           )}
           <ActionRow
+            align="end"
             overflowLabel="Manage capacity"
             secondary={
               <Button

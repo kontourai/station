@@ -422,18 +422,18 @@ test.each([
     expect(screen.getByText(allowanceNotice).id).toBe(
       allowanceSwitch.getAttribute('aria-describedby'),
     );
-    expect((allowanceSwitch as HTMLInputElement).checked).toBe(false);
+    expect(allowanceSwitch.getAttribute('aria-checked')).toBe('false');
     if (management) {
       fireEvent.click(allowanceSwitch);
       await waitFor(() =>
-        expect((allowanceSwitch as HTMLInputElement).checked).toBe(true),
+        expect(allowanceSwitch.getAttribute('aria-checked')).toBe('true'),
       );
       fireEvent.click(allowanceSwitch);
       await waitFor(() =>
-        expect((allowanceSwitch as HTMLInputElement).checked).toBe(false),
+        expect(allowanceSwitch.getAttribute('aria-checked')).toBe('false'),
       );
     } else {
-      expect((allowanceSwitch as HTMLInputElement).disabled).toBe(true);
+      expect(allowanceSwitch).toHaveProperty('disabled', true);
     }
     if (management) {
       await screen.findByText('27% left');
@@ -485,32 +485,13 @@ test.each([
       expect(row?.cells[2].textContent).toBe(
         engine === 'claude' ? formatDateTime(reset) : 'Not reported',
       );
-      const limit = screen.getByRole('combobox', { name: 'Limit' });
-      fireEvent.change(limit, {
-        target: {
-          value: screen
-            .getByRole('option', { name: 'Primary · 1h' })
-            .getAttribute('value'),
-        },
-      });
+      choose('Limit', 'Primary · 1h');
       expect(screen.getByRole('table').textContent).toContain('60%');
       expect(screen.getByRole('table').textContent).not.toContain('40%');
-      fireEvent.change(limit, {
-        target: {
-          value: screen
-            .getByRole('option', { name: 'Primary · 24h' })
-            .getAttribute('value'),
-        },
-      });
+      choose('Limit', 'Primary · 24h');
       expect(screen.getByRole('table').textContent).toContain('40%');
       expect(screen.getByRole('table').textContent).not.toContain('60%');
-      fireEvent.change(limit, {
-        target: {
-          value: screen
-            .getByRole('option', { name: 'Weekly' })
-            .getAttribute('value'),
-        },
-      });
+      choose('Limit', 'Weekly');
       expect(screen.getByRole('table').textContent).toContain('50%');
       expect(screen.getByRole('table').textContent).not.toContain('90%');
       fireEvent.click(screen.getByText('Token breakdown & capture coverage'));
@@ -535,9 +516,7 @@ test.each([
     expect(
       screen.getByText('This Station · this engine · all accounts'),
     ).toBeTruthy();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Activity for' }), {
-      target: { value: 'account' },
-    });
+    choose('Activity for', 'Selected account');
     // There is one Account control on the page, under Runs through: the card
     // has no select of its own.
     expect(screen.queryByRole('combobox', { name: 'Account' })).toBeNull();
@@ -606,9 +585,7 @@ test.each([
       mixedCurrencies = true;
       await client.invalidateQueries();
       await screen.findByText('$2.00 · 3.00 EUR');
-      fireEvent.change(screen.getByRole('combobox', { name: 'Currency' }), {
-        target: { value: 'EUR' },
-      });
+      choose('Currency', 'EUR');
       expect(screen.getByTitle('2026-09-30: 3.00 EUR')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Tokens' }));
       expect(screen.getByText('Daily tokens')).toBeTruthy();
@@ -627,9 +604,7 @@ test.each([
     expect(
       screen.getByText('This Station · selected account · attributed runs'),
     ).toBeTruthy();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Activity for' }), {
-      target: { value: 'engine' },
-    });
+    choose('Activity for', 'All engine accounts');
     expect(
       screen.getByText('This Station · this engine · all accounts'),
     ).toBeTruthy();
@@ -1541,3 +1516,10 @@ test('each account says its own permission: the default may be signed in while a
   });
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeTruthy();
 });
+
+function choose(label: string, value: string) {
+  fireEvent.click(
+    screen.getByRole('button', { name: new RegExp(`^${label}, `) }),
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: value }));
+}

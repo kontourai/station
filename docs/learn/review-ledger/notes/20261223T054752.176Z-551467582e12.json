@@ -1,0 +1,43 @@
+{
+  "revision": "54f8135071c4c48be3ce2ba39d7d90a840c3cca3",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":[".veritas/README.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/development.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The pull request smoke lane may add a spec when its files change and has a 12 minute budget. The suites, commands and specs this page cites are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml","scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The pull request smoke lane may add a spec when its files change and has a 12 minute budget. The suites, commands and specs this page cites are unchanged.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The pull request smoke lane may add a spec when its files change and has a 12 minute budget. The suites, commands and specs this page cites are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"In ci.yml only the browser smoke step changed: one environment value and a 12 minute limit. This page states neither, and no job, trigger, permission or runner changed.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Updated to the twelve-minute limit with its measured reason. Checked against ci.yml and the manifest.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/__tests__/e2e-manifest.test.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The pull request smoke lane may add a spec when its files change and has a 12 minute budget. The suites, commands and specs this page cites are unchanged.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]}
+  ]
+}

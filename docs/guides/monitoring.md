@@ -933,6 +933,18 @@ Developer → Monitoring → Activity provides five views over existing Station 
 | Context | Latest statistics for a selected session with an assigned Agent and conversation identity. Engine observations and Station estimates are labeled separately. Missing conversations or unreported measurement sources do not produce a percentage. Occupancy is not token consumption. |
 | Routing | Recent consuming and serving inference receipts, using each reader's own bounds. |
 
+**Usage across Stations** compares up to five groups for the selected period
+by reported input and output tokens. Select a bar to see the counts. Open
+**Tokens & costs** for every group, including rows with missing
+token counts, reported costs and optional estimates. Use the arrows above the
+table to page through five groups at a time. On phones each value has its own
+label. **View receipts** opens individual records with separate reported costs
+and published-rate estimates. Open **Rate source** for tariff and route details.
+A reported amount comes from a usage record. An estimate needs token counts and
+matching rates. **Show estimates** controls visibility on this device. No engine
+supplies a subscription fee allocation in this view. For actual charges, check
+the provider account.
+
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save
@@ -1164,9 +1176,10 @@ Cache-only and total-only engine measurements count in token-reporting coverage.
 In **Usage across Stations**, select the coverage status to check each Station
 and provider. Unknown coverage means the source supplied no coverage details.
 Reported costs and estimates describe usage. Check your provider account for charges.
+Tokens used to generate summaries appear in compaction details, outside these totals.
 An empty receipt page leaves the window totals intact. Use **Next receipts**
-when available, even if the current page is empty. **Receipt drilldown**
-opens only when the page contains receipts.
+when available, even if the current page is empty. **View receipts**
+appears only when the page contains receipts.
 
 Local aggregate reads select at most 500 observations. A page selects at most 100.
 Reaching the aggregate limit produces partial coverage. Paired transfer applies
@@ -1289,14 +1302,18 @@ rate limit; an explicit retry can reauthorize it. This surface grants no access 
 
 Open **Profile → Operator breakdown** or, in the device preview,
 **Usage & insights → Breakdown**.
-Activity bars rank recorded messages and completed turns; **Tokens & costs** opens
-the full measurement table. The authorized local operator can inspect usage by engine or
+The bars compare messages and completed turns for the first five groups in
+the current order. Select a bar for reported input and output tokens. Open
+**Tokens & costs** to page through all matching groups. Filtering leaves the
+totals above the chart unchanged. The authorized local operator can inspect usage by engine or
 provider, model, person/principal, and UTC day. **Unknown / unallocated** keeps
 missing attribution visible. Identity comes from server-stamped events; saved
 message metadata cannot certify a person. Corrections and deletions change
 current totals. Ambiguous relay activity is shown separately and excluded from
-those totals. Token report counts preserve measured zero; a missing measurement
-shows a dash. Reported cost and recorded estimates stay separate.
+those totals. A measured zero stays visible. A dash marks a missing measurement.
+If a group has only a message count, the table explains the gap once for that
+group. Reported costs and estimates stay separate. Model details show the
+available input and output rates per 1K tokens separately from recorded cost.
 
 The instance read requires the runtime-bound home-possession local operator and
 is unavailable on hosted deployments or tenant workers. Ordinary analytics and

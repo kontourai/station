@@ -12,6 +12,7 @@ import {
   FOREGROUND_RECEIPT_FIXTURE,
   foregroundReceiptFixtureErrors,
   getProductE2EExecutionPhases,
+  getPrSmokeSpecs,
   getSpecsForSuite,
   listSpecFiles,
   PR_BROWSER_SMOKE_CONTRACT,
@@ -23,6 +24,7 @@ import {
   foregroundMessageReceiptEnvelope,
 } from '../../tests/helpers/execution-receipt';
 import { withValidatedNodePath } from '../lib/e2e-runner-options.mjs';
+import { prSmokeSpecsForRun } from '../run-e2e-suite.mjs';
 
 function isUiCrudSmoke(filePath: string) {
   return filePath.replaceAll('\\', '/').endsWith('tests/ui-crud-smoke.spec.ts');
@@ -331,7 +333,7 @@ describe('e2e manifest', () => {
 
   it('keeps the PR browser-smoke contract bounded and explicit', () => {
     expect(PR_BROWSER_SMOKE_CONTRACT).toMatchObject({
-      budgetMinutes: 10,
+      budgetMinutes: 12,
       workers: 1,
       retries: 0,
       isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -363,6 +365,65 @@ describe('e2e manifest', () => {
     expect(getSpecsForSuite('pr-smoke')).toEqual(
       PR_BROWSER_SMOKE_CONTRACT.journeys.map((journey) => journey.path),
     );
+  });
+
+  describe('a journey that runs only when its files change', () => {
+    const inbox = 'tests/notifications-inbox.spec.ts';
+    const standing = PR_BROWSER_SMOKE_CONTRACT.journeys.map(({ path }) => path);
+
+    it.each([
+      ['an Inbox file', 'src-ui/src/pages/NotificationsPage.tsx'],
+      [
+        'a file inside a listed directory',
+        'src-ui/src/components/attention/ExactRequestInline.tsx',
+      ],
+      ['the shared composer', 'src-ui/src/components/chat/ChatInputArea.tsx'],
+      ['the spec', inbox],
+    ])('runs for %s', (_, path) => {
+      expect(getPrSmokeSpecs(['README.md', path])).toEqual([
+        ...standing,
+        inbox,
+      ]);
+    });
+
+    it('leaves it out for other files, a longer name included', () => {
+      expect(
+        getPrSmokeSpecs([
+          'src-server/index.ts',
+          'src-ui/src/components/ActionRow.tsx.bak',
+          'src-ui/src/components/attention-other/x.tsx',
+        ]),
+      ).toEqual(standing);
+      expect(getPrSmokeSpecs([])).toEqual(standing);
+    });
+
+    it('runs it when the change is unknown', () => {
+      expect(getPrSmokeSpecs(null)).toEqual([...standing, inbox]);
+      expect(prSmokeSpecsForRun({ base: 'f'.repeat(40) })).toEqual([
+        ...standing,
+        inbox,
+      ]);
+    });
+
+    it('runs the standing journeys without a base to compare with', () => {
+      expect(prSmokeSpecsForRun({ base: '' })).toEqual(standing);
+    });
+
+    it('refuses a list that names a file which is gone', () => {
+      const [journey] = PR_BROWSER_SMOKE_CONTRACT.whenChanged;
+      journey.inputs.push('src-ui/src/pages/Renamed.tsx');
+      try {
+        expect(
+          validateE2EManifest({
+            readFile: (path: string) => readFileSync(path, 'utf8'),
+          }).errors,
+        ).toContain(
+          `${inbox} runs when src-ui/src/pages/Renamed.tsx changes, which does not exist.`,
+        );
+      } finally {
+        journey.inputs.pop();
+      }
+    });
   });
 
   it('documents quarantine replacement coverage', () => {
