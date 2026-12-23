@@ -213,7 +213,7 @@
    buttons, a size smaller and greyer by default. */
 .chat-dock__mobile-header
   :is(.app-toolbar__icon-btn, .action-overflow__trigger):not(.is-active) {
-  color: var(--text-primary);
+  color: var(--k-text);
   font-size: var(--st-prose);
 }
 /* On the others' centre line: as text it would sit on its font's baseline.
