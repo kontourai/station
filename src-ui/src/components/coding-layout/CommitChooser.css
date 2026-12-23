@@ -13,6 +13,12 @@
   gap: var(--space-3);
 }
 
+/* It sits in the row that is already there, so it moves nothing. */
+.commit-chooser__unseen {
+  margin-inline-end: auto;
+  white-space: nowrap;
+}
+
 .commit-chooser__title {
   margin: 0;
   color: var(--text-secondary);

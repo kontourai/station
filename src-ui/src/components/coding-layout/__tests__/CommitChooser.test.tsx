@@ -165,6 +165,14 @@ describe('CommitChooser', () => {
       target: { value: 'nothing here' },
     });
     expect(screen.getByText('No file matches this filter')).toBeTruthy();
+    // What the button would commit is never out of sight without a word.
+    fireEvent.click(
+      screen.getByRole('button', { name: /^9 chosen, not shown here/ }),
+    );
+    expect(
+      within(screen.getByRole('list')).getAllByRole('checkbox'),
+    ).toHaveLength(12);
+    expect(screen.queryByText(/not shown here/)).toBeNull();
   });
 
   test('a refusal keeps the message and the choices, and shows the new list', () => {

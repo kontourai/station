@@ -378,9 +378,9 @@ function configRefusedMessage(keys: readonly string[]): string {
   // `git lfs install --local` is the common way to end up here; the global
   // install is the operator's own configuration, which applies by design.
   const lfs = keys.some((key) => key.toLowerCase().startsWith('filter.lfs.'))
-    ? " For Git LFS, install its filters for this computer's user instead (`git lfs install`, without `--local`)"
+    ? ' For Git LFS, install its filters for the user Station runs as instead (`git lfs install`, without `--local`)'
     : '';
-  return `This repository's own .git/config sets ${named}. Station runs git here as this computer's user, and does not while a repository's own configuration names a program to run, an address to connect to, or a file outside the repository to read. To use Station's git panel here, remove ${keys.length === 1 ? 'it' : 'them'} (\`git config --local --unset <key>\`; an included file from outside the repository is \`include.path\`)${lfs ? `.${lfs}` : ''}, or use git from a terminal`;
+  return `This repository's own .git/config sets ${named}. Station runs git as its own computer user, and does not while a repository's own configuration names a program to run, an address to connect to, or a file outside the repository to read. To use Station's git panel here, remove ${keys.length === 1 ? 'it' : 'them'} (\`git config --local --unset <key>\`; an included file from outside the repository is \`include.path\`)${lfs ? `.${lfs}` : ''}, or use git from a terminal`;
 }
 
 const CONFIG_UNREADABLE_MESSAGE =
@@ -424,7 +424,7 @@ function refusalMessage(refusal: CodingGitRefusal): string {
     case 'partial-merge':
       return 'Nothing was committed: this repository is in the middle of a merge, cherry-pick or revert, which git records as a whole. Choose every file, or finish it in a terminal';
     case 'no-author':
-      return 'Git does not know your name and email yet. Set them on this computer with git config --global user.name "Your name" and git config --global user.email "you@example.com", then commit again';
+      return 'Git does not know your name and email yet. Set them on the computer Station runs on with git config --global user.name "Your name" and git config --global user.email "you@example.com", then commit again';
     case 'unresolved-conflicts':
       return 'Resolve and stage the conflicting files in Git, then commit again';
     case 'too-many-changes':
@@ -438,9 +438,9 @@ function refusalMessage(refusal: CodingGitRefusal): string {
     case 'remote-missing':
       return `This repository has no remote named ${refusal.remote}`;
     case 'remote-local-host':
-      return `Not pushed: ${refusal.remote} (${refusal.url}) is on this computer or a local-only address`;
+      return `Not pushed: ${refusal.remote} (${refusal.url}) is on the computer Station runs on, or a local-only address`;
     case 'remote-credentials-in-url':
-      return `Not pushed: ${refusal.remote}'s address contains a password or token. Remove it; Station pushes with this computer's own git credentials`;
+      return `Not pushed: ${refusal.remote}'s address contains a password or token. Remove it; Station pushes with the git credentials of the computer it runs on`;
     case 'remote-unsupported-transport':
       return `Not pushed: ${refusal.remote} (${refusal.url}) is not an https:// or SSH address. Local paths, file://, http:// and git remote helpers (such as ext::) are refused`;
     default:

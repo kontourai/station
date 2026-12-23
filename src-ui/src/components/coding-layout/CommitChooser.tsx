@@ -89,6 +89,10 @@ export function CommitChooser({
       ...Object.fromEntries(list.map(({ path }) => [path, value])),
     }));
   };
+  /** Chosen, and about to be committed, but hidden by the filter. */
+  const unseen = needle
+    ? chosen.filter((file) => !shown.includes(file)).length
+    : 0;
   const allShownChosen = shown.length > 0 && shown.every(isChosen);
 
   /** The list a commit just recorded, until the next read replaces it. */
@@ -127,7 +131,7 @@ export function CommitChooser({
       case 'no-author':
         return {
           title,
-          body: 'Git on this computer does not know your name and email yet.',
+          body: 'Git on the computer Station runs on does not know your name and email yet.',
           action: {
             label: 'Copy the commands',
             run: () => {
@@ -237,6 +241,18 @@ export function CommitChooser({
             ? `${chosen.length} of ${files(all.length)} chosen`
             : 'Files to commit'}
         </h3>
+        {unseen > 0 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="commit-chooser__unseen"
+            disabled={locked}
+            aria-label={`${unseen} chosen, not shown here. Show all files`}
+            onClick={() => setFilter('')}
+          >
+            {`${unseen} chosen, not shown here`}
+          </Button>
+        )}
         {all.length > 1 && (
           <Button
             size="sm"
