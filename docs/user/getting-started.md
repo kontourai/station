@@ -194,7 +194,8 @@ the terminal also offers **Ctrl+C**, **Tab**, and command-history arrows.
 
 New installations start without importing conversations outside your Projects.
 To include those later, turn on **Conversations outside projects** in Settings.
-Existing installations retain their choice and previously imported history.
+Existing installations retain their choice and previously imported history. **Reset
+Station settings** turns this off.
 
 ## Inspect what a chat used
 
