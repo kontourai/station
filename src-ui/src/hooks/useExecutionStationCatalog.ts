@@ -16,6 +16,7 @@ import {
   peerStationLabel,
   sshPlacementRefusals,
 } from '../utils/executionPlacement';
+import { useActiveStationName } from './useActiveStationName';
 import { useDevicePresentation } from './useDevicePresentation';
 
 export type ExecutionStation = {
@@ -72,6 +73,7 @@ export function useExecutionStations({
 } = {}) {
   const scope = useHostRequestAuthorityScope();
   const device = useDevicePresentation();
+  const activeName = useActiveStationName();
   const enabled = Boolean(scope?.isCurrent());
   const environments = useSshEnvironmentsQuery({ enabled });
   const peers = usePeerCredentialsQuery({
@@ -112,7 +114,8 @@ export function useExecutionStations({
     saved,
     peers.isSuccess && environments.isSuccess ? peers.data : undefined,
   );
-  const currentName = device?.hostName ?? 'This Station';
+  // The name the Station button shows: one name for one computer.
+  const currentName = activeName || device?.hostName || 'This Station';
   const stations: ExecutionStation[] = [
     { id: 'current', name: currentName, kind: 'current' },
   ];

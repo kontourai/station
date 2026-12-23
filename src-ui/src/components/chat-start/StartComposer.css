@@ -78,23 +78,6 @@
      a picker's on the line above. */
   padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
 }
-/* The model's name, where Agent & model does not show all of it. It is
-   there to be read, so it keeps its words and takes a line when it must. */
-.start-composer__location > .start-composer__model {
-  flex: 0 1 auto;
-}
-/* The name and the folder's "i" after it take a line together, so the "i"
-   never stands on one alone; the name ends in an ellipsis before the pair
-   outgrows a line. */
-.start-composer__location > .start-composer__model-help {
-  display: inline-flex;
-  flex: 0 1 auto;
-  align-items: center;
-  min-width: 0;
-}
-.start-composer__model-help > .start-composer__model {
-  padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
-}
 /* The workspace choice is the picker's words and caret under a select that
    fills it. The select is the control (its name, its keys, a phone's own
    list) and keeps the phone field size, so focusing it does not zoom the
@@ -183,6 +166,7 @@
    field's focus ring, with the reply capsule's); this is its layout and its
    fill, a card on the page. */
 .start-composer__box {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
@@ -191,10 +175,8 @@
 }
 /* The box's last line reaches its frame: where the chat runs, or the strip
    that takes its place. The frame is drawn once, by the box. */
-.start-composer__edge {
+.start-composer__edge.attached-notice--line {
   margin: 0 calc(-1 * var(--k-space-3)) calc(-1 * var(--k-space-3));
-}
-.start-composer__edge:has(.start-composer__location) {
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
 /* The row's words start on the message's own text edge: the frame's padding
@@ -207,17 +189,34 @@
     var(--k-border-thin)
   );
 }
-/* On a phone the row can wrap; its last line keeps clear of the frame. */
-.start-composer[data-coarse-pointer] .start-composer__model-help {
-  padding-block: var(--k-space-1);
-}
 .start-composer__edge > .attached-notice__strip[data-tone] {
-  padding-inline-start: calc(2 * var(--k-space-3));
+  /* From the message's text edge to Start's, so the action has one place. */
+  padding-inline: calc(2 * var(--k-space-3)) var(--k-space-3);
+}
+.start-composer__edge > .attached-notice__strip .button {
+  margin-inline-start: auto;
+}
+.start-composer__edge.attached-notice--line
+  > .attached-notice__strip[data-tone] {
   border-inline: 0;
   border-block-end: 0;
   /* The frame's corner, less its line. */
   --edge-radius: calc(var(--composer-frame-radius) - var(--k-border-thin));
   border-radius: 0 0 var(--edge-radius) var(--edge-radius);
+}
+/* On a phone the name needs the room more than the gaps do. Every icon keeps
+   its 44px target. */
+.start-composer[data-coarse-pointer] .start-composer__bar {
+  margin-inline: calc(-1 * var(--k-space-1));
+}
+.start-composer[data-coarse-pointer] .start-composer__run {
+  margin-inline-start: calc(-1 * var(--k-space-2));
+}
+.start-composer[data-coarse-pointer]:not(.start-composer--first-run)
+  .composer-choices
+  > .choice-trigger.composer-run-control {
+  gap: var(--k-space-1);
+  padding-inline-start: 0;
 }
 .start-composer__box .start-composer__input {
   border: 0;

@@ -357,8 +357,6 @@ test.describe('compatibility-aware reconnect', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await setStation(true);
       await expect(noticesFailure).toHaveCount(0);
-      // The notice that says so stands where the failed panel does.
-      await expect(page.getByText('Server connection restored.')).toBeVisible();
       await retry(inboxFailure).click({ trial: true, timeout: 1_000 });
       await expect.poll(() => inboxRequests).toBe(before + 1);
       await expect(inboxFailure).toBeVisible();
@@ -577,6 +575,8 @@ test.describe('compatibility-aware reconnect', () => {
         // A second try that fails is seen to have been one.
         await home.getByRole('button', { name: 'Try again' }).click();
         await expect(home.getByText('Tried 2 times.')).toBeVisible();
+        // The button says it, and the box; nothing else does.
+        await expect(page.locator('.toast-card')).toHaveCount(0);
         await page.screenshot({
           path: testInfo.outputPath(`start-tried-twice-${width}.png`),
         });

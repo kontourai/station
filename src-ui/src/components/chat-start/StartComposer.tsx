@@ -27,7 +27,6 @@ import {
   MODEL_NOT_REPORTED,
   modelOptionLabel,
   type SelectableModel,
-  shortModelLabel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
@@ -544,53 +543,11 @@ export function StartComposer({
   const offeredModelLabels = agentModel?.includes('/')
     ? readyAgent?.offeredModels?.map((model) => modelOptionLabel(model))
     : undefined;
-  // Agent & model gives its width up to keep the bar one row: the model's
-  // name ends in an ellipsis, then leaves the control (ComposerRunControl.css).
-  // Where the control does not show the whole name, the location line does:
-  // a phone shows no tooltip.
-  const [modelCut, setModelCut] = useState(false);
-  const modelNameKey = `${agent.status}|${Boolean(startBlockedReason)}|${agentModel}`;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the key names when the control's model name is replaced.
-  useLayoutEffect(() => {
-    const name = rootRef.current?.querySelector('.composer-run-control__model');
-    if (!name || typeof ResizeObserver === 'undefined') {
-      setModelCut(false);
-      return;
-    }
-    // Updating the location line can resize the same control in WebKit.
-    // Measure its settled width after resize delivery.
-    let frame: number | undefined;
-    const observer = new ResizeObserver(() => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        setModelCut(name.scrollWidth > name.clientWidth);
-      });
-    });
-    observer.observe(name);
-    return () => {
-      observer.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-    };
-  }, [modelNameKey]);
-  const locationModel =
-    modelCut && !firstRun && agentModel
-      ? shortModelLabel(agentModel, offeredModelLabels)
-      : undefined;
-  const modelName = locationModel ? (
-    <span
-      className="start-composer__folder start-composer__model"
-      title={agentModel}
-    >
-      Uses {locationModel}
-    </span>
-  ) : null;
   const folderTip =
     project.status === 'ready' && project.folder && project.folderIsHelp ? (
       <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
     ) : null;
-  // With no workspace choice between them, the folder's help follows the name.
-  const tipBesideModel = Boolean(modelName && folderTip && !workspace);
+  const hasLocation = !hideLocation || Boolean(workspace);
   const draft = layout === 'draft';
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
@@ -1010,21 +967,16 @@ export function StartComposer({
           </div>
         </div>
         {/* The box's last line: where the chat runs, and in its place what
-            just happened to Start. Always here, so nothing moves. */}
-        <AttachedNotice notice={notice} className="start-composer__edge">
-          {(!hideLocation || workspace || locationModel) && (
+            just happened to Start. A box without that line has the notice over
+            its edge instead, so nothing moves there either. */}
+        <AttachedNotice
+          notice={notice}
+          place={hasLocation ? 'line' : 'over'}
+          className="start-composer__edge"
+        >
+          {hasLocation && (
             <div className="start-composer__location">
               {!hideLocation && stationControl}
-              {locationModel &&
-                (tipBesideModel ? (
-                  // The folder's "i" moves with the name: alone it took a line.
-                  <span className="start-composer__model-help">
-                    {modelName}
-                    {folderTip}
-                  </span>
-                ) : (
-                  modelName
-                ))}
               {/* Where the chat runs is one line: the Station, the checkout or
                   worktree, then the folder. In the bar this choice took a row of
                   its own on a phone and pushed Start off the tools' row. */}
@@ -1082,7 +1034,7 @@ export function StartComposer({
                 project.status === 'ready' &&
                 project.folder &&
                 (project.folderIsHelp ? (
-                  !tipBesideModel && folderTip
+                  folderTip
                 ) : (
                   <span
                     className="start-composer__folder"

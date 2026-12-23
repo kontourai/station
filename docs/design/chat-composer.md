@@ -312,10 +312,12 @@ control measures the room it is left (a container query on its own slot, not
 the viewport), so a narrow dock behaves as a phone does: with three tools the
 name shows from about 390px and the marks alone below that. Its accessible
 name and hover title always carry the whole label. A phone shows no hover
-title, so wherever the control does not show the whole name the location line
-says **Uses** and the model's name, with the whole label as its title. With
-no workspace choice after it, the folder's help button (No project's **i**)
-moves to a new line together with that name, never onto a line of its own.
+title; opening the control shows the whole label. On a touch screen the row's
+gaps shrink to give the name their room, and every icon keeps its 44px target.
+With no workspace choice, the location line is the Station and the folder's
+help button (No project's **i**), always on one line. A box with nothing to say
+there, as on a project, has no such line; a notice then lies over its bottom
+edge.
 Only what cannot give width up moves the start actions, together, to a second
 row: a removable chip (private memory, a visual skill, an added model), a
 second start action, or **Sign in and start**. At 320px a second engine's mark
