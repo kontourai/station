@@ -295,6 +295,25 @@ span.home-projects__days {
     display: none;
   }
 }
+/* Side by side while they have the page's width to themselves. */
+@container home-board (46rem <= inline-size < 98rem) {
+  .home-board__card[data-list="finished"] > ul {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .home-board__card[data-list="finished"] .finished-row + .finished-row {
+    border-block-start: 0;
+    border-inline-start: var(--k-border-thin) solid var(--k-line);
+  }
+}
+.home-board__card[data-list="finished"] .finished-row {
+  box-sizing: border-box;
+  block-size: var(--home-row);
+}
+.home-board__card[data-list="finished"] .finished-row__open {
+  block-size: 100%;
+}
 @container home-board (inline-size < 30rem) {
   .home-board__heading > p {
     display: none;
@@ -310,8 +329,16 @@ span.home-projects__days {
     display: none;
   }
 }
-/* The narrowest phones: the two links give up their padding. */
+/* The narrowest phones: the links give up their padding, then the name its
+   end. */
 @container home-board (inline-size < 19rem) {
+  .home-board__heading h2 {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .home-board__heading-actions > .button {
     padding-inline: 0;
   }

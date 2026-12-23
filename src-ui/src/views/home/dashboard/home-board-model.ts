@@ -21,6 +21,7 @@ export function homeProjects({
   projects,
   lanes,
   tasks,
+  finished = [],
   canContinue,
 }: {
   projects: readonly { slug: string; name?: string }[];
@@ -29,15 +30,17 @@ export function homeProjects({
     'needsYou' | 'running' | 'idle' | 'recentlyFinished' | 'settled' | 'done'
   >;
   tasks: readonly ProjectTaskRow[];
+  /** The finished chats the page names above. */
+  finished?: readonly HomeLaneItem[];
   canContinue: (item: HomeLaneItem) => boolean;
 }): HomeProject[] {
-  const listed = [...lanes.needsYou, ...lanes.running];
+  const listed = [...lanes.needsYou, ...lanes.running, ...finished];
   const rest = [
     ...lanes.idle,
     ...lanes.recentlyFinished,
     ...lanes.settled,
     ...(lanes.done ?? []),
-  ];
+  ].filter((item) => !finished.includes(item));
   const mine = (item: HomeLaneItem) => !item.environmentId;
   const describe = (slug: string | undefined, name: string): HomeProject => {
     const here = (item: HomeLaneItem) =>

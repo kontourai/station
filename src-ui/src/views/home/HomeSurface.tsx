@@ -21,6 +21,7 @@ import { rememberOpener } from '../../hooks/sectionFocusIntent';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
+import { finishedChats } from './finished-chats';
 import { HomeBoardFrame } from './HomeBoardFrame';
 import { readCardSizes } from './home-card-sizes';
 import type { useHomeViewModel } from './useHomeViewModel';
@@ -163,6 +164,9 @@ export function HomeSurface({ model, onNavigate }: HomeSurfaceProps) {
     <HomeBoardFrame
       needs={Math.max(lanes.needsYou.length, held.needs)}
       working={model.sessionsPending ? held.working : lanes.running.length}
+      finished={
+        model.unreadPending ? held.finished : finishedChats(lanes).length
+      }
       projects={model.projectsPending ? held.projects : model.projects.length}
       loose={model.sessionsPending ? held.loose > 0 : loose}
       charts={held.charts}

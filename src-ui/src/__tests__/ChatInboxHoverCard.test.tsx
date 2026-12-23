@@ -29,7 +29,6 @@ import { SESSION_INVENTORY_V2 } from '@kontourai/station-contracts/session-inven
 import {
   type OrchestrationSessionSummary,
   useGitStatusQuery,
-  useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
@@ -44,12 +43,10 @@ import {
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
-import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
 import {
   buildOrchestrationItems,
   type HomeWorkItem,
 } from '../views/home/home-view-model';
-import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
 import { buildWorkFacts, type WorkFacts } from '../views/home/work-facts';
 
 vi.mock(
@@ -568,12 +565,7 @@ describe('inbox hover card basis section', () => {
   });
 });
 
-/**
- * Home's work rows are the same row, so their cards carry the same git
- * section — resolved from the session records by the dock's own derivation
- * (`useGitLocationByThreadId`), never a second one.
- */
-describe('the git section on Home', () => {
+describe('a delegated chat of another Station', () => {
   function homeSession(
     over: Partial<OrchestrationSessionSummary> = {},
   ): OrchestrationSessionSummary {
@@ -594,54 +586,6 @@ describe('the git section on Home', () => {
       ...over,
     } satisfies OrchestrationSessionSummary as OrchestrationSessionSummary;
   }
-
-  function HomeRows({ items }: { items: HomeWorkItem[] }) {
-    const lanes = useHomeWorkLanes(items);
-    return (
-      <HomeRecentWorkSection
-        lanes={lanes}
-        workItems={items}
-        workLoading={false}
-        workDegraded={false}
-        workError={false}
-        agents={[]}
-        remoteUnavailable={[]}
-        remoteAuthenticationRequired={[]}
-        onOpen={vi.fn()}
-        onRetry={vi.fn()}
-      />
-    );
-  }
-
-  async function openHomeCard(session: OrchestrationSessionSummary) {
-    // The server's session list, as the dock and Home both read it.
-    vi.mocked(useOrchestrationSessionsQuery).mockImplementation(((config?: {
-      select?: (rows: OrchestrationSessionSummary[]) => unknown;
-    }) => ({
-      data: config?.select ? config.select([session]) : [session],
-    })) as never);
-    render(
-      <QueryClientProvider client={queryClient}>
-        <HomeRows items={buildOrchestrationItems([session], [])} />
-      </QueryClientProvider>,
-    );
-    await userEvent.setup().tab();
-    return screen.findByTestId('inbox-row-hover-card');
-  }
-
-  it("a Home row's card reads git at its session's folder and names the branch", async () => {
-    vi.mocked(useGitStatusQuery).mockReturnValue({
-      data: { ...gitRepo(), branch: 'feat/release-gate' },
-      isLoading: false,
-      error: null,
-    } as never);
-    const card = await openHomeCard(homeSession());
-    expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)![0]).toEqual({
-      projectSlug: 'station',
-      workingDir: '/repo/station-worktrees/release-gate',
-    });
-    expect(card.textContent).toContain('feat/release-gate');
-  });
 
   it('keeps the sender record readable without looking up the receiver conversation on the host', async () => {
     const session = homeSession({
@@ -664,12 +608,6 @@ describe('the git section on Home', () => {
     expect(getConversationPullRequestLinks).not.toHaveBeenCalled();
     expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)?.[0]).toBeNull();
     expect(card.textContent).not.toContain('Pull requests');
-  });
-
-  it('a Home row whose session names no Project reads no git', async () => {
-    const card = await openHomeCard(homeSession({ projectSlug: undefined }));
-    expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)![0]).toBeNull();
-    expect(card.textContent).not.toContain('Git');
   });
 });
 

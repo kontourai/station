@@ -5,9 +5,15 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useNeeds } from '../../../components/needs/useNeeds';
 import { canContinue } from '../can-continue';
-import { type HomeCardSizes, writeCardSizes } from '../home-card-sizes';
+import { finishedChats } from '../finished-chats';
+import {
+  HOME_FINISHED_ROWS,
+  type HomeCardSizes,
+  writeCardSizes,
+} from '../home-card-sizes';
 import type { useHomeViewModel } from '../useHomeViewModel';
 import type { HomeWorkLanes } from '../useHomeWorkLanes';
+import { HomeFinished } from './HomeFinished';
 import { HomeNeeds } from './HomeNeeds';
 import { HomeProjects } from './HomeProjects';
 import { HomeStats } from './HomeStats';
@@ -27,7 +33,7 @@ export interface HomeBoardProps {
 
 /**
  * Home under its message box, in the order a person needs it: what waits for
- * them and what is running, where to pick up in each Project, then how the
+ * them and what is running, what finished and has not been opened, where to pick up in each Project, then how the
  * last days went. Each thing is said once: work listed under Needs you or
  * Working now is not a Project's "last worked on" too.
  *
@@ -57,9 +63,11 @@ export function HomeBoard({
     () => projectTaskRows(tasks.data ?? [], sessions.data ?? [], projects),
     [tasks.data, sessions.data, projects],
   );
+  const finished = finishedChats(lanes);
   const rows = homeProjects({
     projects,
     lanes,
+    finished: finished.slice(0, HOME_FINISHED_ROWS),
     tasks: taskRows,
     canContinue: (item) => canContinue(item, workFacts?.get(item.id)),
   });
@@ -67,6 +75,8 @@ export function HomeBoard({
   const waiting = needs.length;
   const working = lanes.running.length;
   const loose = rows.length - projects.length;
+  const done = finished.length;
+  const { unreadPending } = model;
   useEffect(() => {
     if (answered)
       writeCardSizes(apiBase, {
@@ -76,18 +86,22 @@ export function HomeBoard({
         loose,
       });
   }, [apiBase, answered, waiting, working, projects.length, loose]);
+  useEffect(() => {
+    if (!unreadPending) writeCardSizes(apiBase, { finished: done });
+  }, [apiBase, unreadPending, done]);
   const [full, setFull] = useState('');
   // The rows the list has room for until every read has answered.
   const expected = answered ? 0 : Math.max(needs.length, held.needs);
   const sizes = [
     Math.max(waiting, expected),
     lanes.running.length,
+    done,
     rows.length,
     full,
   ].join('|');
   return (
     <KeepPlace within=".home-view" sizes={sizes}>
-      <div className="home-board">
+      <div className="home-board" data-finished={done > 0 || undefined}>
         <HomeNeeds
           needs={needs}
           expected={expected}
@@ -97,6 +111,9 @@ export function HomeBoard({
           answered={answered}
         />
         <HomeWorking lanes={lanes} model={model} />
+        {done > 0 && (
+          <HomeFinished chats={finished} lanes={lanes} model={model} />
+        )}
         <HomeProjects
           rows={rows}
           tasks={tasks}

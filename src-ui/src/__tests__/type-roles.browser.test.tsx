@@ -173,7 +173,7 @@ function stub(pattern: RegExp, overrides: string): Plugin {
   };
 }
 
-// Home's start and Recent work, the new-chat draft and the reply composer, as
+// Home's start and its rows, the new-chat draft and the reply composer, as
 // their pages mount them. A stand-in: the page around each.
 const startFixture = `
   import React, {useRef, useState} from 'react';
@@ -232,13 +232,17 @@ const startFixture = `
   );
 `;
 
-// Home's Recent work list as the page mounts it, over three chats.
+// Home's rows of what waits and what runs, in the board that sets their size.
 const homeRowsFixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {ConnectionsProvider} from '@kontourai/station-connect';
-  import {HomeRecentWorkSection} from './src-ui/src/components/home/HomeRecentWorkSection';
+  import {NeedRow} from './src-ui/src/components/needs/NeedRow';
+  import {WorkingRow} from './src-ui/src/components/needs/WorkingRow';
+  import {collectNeeds} from './src-ui/src/components/needs/needs-model';
+  import {HomeHeading} from './src-ui/src/views/home/dashboard/HomeListCard';
+  import './src-ui/src/views/home/dashboard/HomeBoard.css';
   import {partitionHomeWorkItems, withStableIds} from './src-ui/src/views/home/home-lane-model';
   import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
   import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
@@ -265,10 +269,22 @@ const homeRowsFixture = `
     <QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
       <ConnectionsProvider defaultUrl={location.origin}>
         <main className="home-view" data-type-screen="Home" style={{background: 'var(--k-bg)', color: 'var(--k-text)'}}>
-          <HomeRecentWorkSection lanes={lanes} workItems={items} workFacts={workFacts}
-            workLoading={false} workDegraded={false} workError={false}
-            agents={[{slug: 'opencode', name: 'OpenCode', engineId: 'opencode'}]}
-            remoteUnavailable={[]} remoteAuthenticationRequired={[]} onOpen={noop} onRetry={noop} />
+          <div className="home-view__dash"><div className="home-board">
+            <section>
+              <HomeHeading id="needs" title="Needs you" count={1} />
+              <div className="home-board__card"><ul>
+                {collectNeeds({lanes, workFacts, projectNames: new Map()}).map((need) =>
+                  <NeedRow key={need.key} need={need} now={NOW} onOpen={noop} />)}
+              </ul></div>
+            </section>
+            <section>
+              <HomeHeading id="working" title="Working now" count={1} />
+              <div className="home-board__card"><ul>
+                {lanes.running.map((item) =>
+                  <WorkingRow key={item.id} item={item} now={NOW} facts={workFacts.get(item.id)} onOpen={noop} />)}
+              </ul></div>
+            </section>
+          </div></div>
         </main>
       </ConnectionsProvider>
     </QueryClientProvider>);
@@ -790,21 +806,24 @@ const RULES: RoleRule[] = [
   },
   { role: 'page title', within: /^h1\b|page__title/ },
   { role: 'bar title', within: /^span < div\.chat-workspace-header__title/ },
-  // Home's "Continue" and "Recent work": the title step, above their lists.
+  // Home's parts: the title step, above their lists.
   {
     role: 'home section title',
-    within: /^h2 < div\.home-view__section-heading/,
+    within: /^h2 < div\.home-board__heading/,
   },
   {
     role: 'section title',
     within:
       /^(h2|h3)\b|page-section__title|work-group-label|action-overflow__heading/,
   },
-  { role: 'row title', within: /inbox-row__title|page-row__label/ },
+  {
+    role: 'row title',
+    within: /inbox-row__title|need-row__title|page-row__label/,
+  },
   {
     role: 'row meta',
     within:
-      /inbox-row__(project|agent|time|elapsed|word|state|context)|page-row__description|appearance-theme__detail|toast-card__(time|eyebrow)|^small < div\.chat-workspace-header__title/,
+      /inbox-row__(project|agent|time|elapsed|word|state|context)|need-row__(detail|time)|page-row__description|appearance-theme__detail|toast-card__(time|eyebrow)|^small < div\.chat-workspace-header__title/,
   },
   { role: 'tool row', within: /tool-call__/ },
   {

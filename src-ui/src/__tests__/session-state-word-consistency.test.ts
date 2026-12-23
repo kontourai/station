@@ -450,6 +450,7 @@ const SRC_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** The surfaces the vocabulary governs. */
 const SURFACE_ROOTS = [
   'components/home',
+  'components/needs',
   // The start composer (Home and the dock's draft) and its dock host.
   'components/chat-start',
   'components/modals/NewChatModal.tsx',
@@ -586,7 +587,7 @@ describe('one vocabulary on the work surfaces', () => {
       'components/chat-dock/ChatDockInboxRows.tsx',
       'components/chat-dock/ChatInboxHoverCard.tsx',
       'components/chat-dock/ChatDockHeader.tsx',
-      'components/home/HomeRecentWorkSection.tsx',
+      'components/needs/needs-model.ts',
       'components/flow/WorkflowPlanPanel.tsx',
       'components/chat/ToolCallDisplay.tsx',
       'components/chat/ToolCallBatch.tsx',

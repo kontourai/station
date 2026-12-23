@@ -4,6 +4,8 @@ export type HomeChart = (typeof HOME_CHARTS)[number];
 
 /** Rows a list on Home shows before its "Show all". */
 export const HOME_LIST_ROWS = 5;
+/** Finished chats Home names; the Inbox has the rest. */
+export const HOME_FINISHED_ROWS = 3;
 
 /** What Home held last time that it cannot know before its reads answer. */
 export interface HomeCardSizes {
@@ -11,8 +13,9 @@ export interface HomeCardSizes {
   charts: readonly HomeChart[];
   /** How many things waited: some are only known once every read answers. */
   needs: number;
-  /** The rows of the other two lists, for when their reads are late. */
+  /** The rows of the other lists, for when their reads are late. */
   working: number;
+  finished: number;
   projects: number;
   /** Whether chats of no Project had a row (0 or 1). */
   loose: number;
@@ -32,6 +35,7 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     charts?: unknown;
     needs?: unknown;
     working?: unknown;
+    finished?: unknown;
     projects?: unknown;
     loose?: unknown;
   } | null = null;
@@ -40,7 +44,7 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
   } catch {
     // Start short.
   }
-  const { charts, needs, working, projects, loose } = kept ?? {};
+  const { charts, needs, working, finished, projects, loose } = kept ?? {};
   const count = (value: unknown) =>
     typeof value === 'number' && value > 0 && value < 1000
       ? Math.floor(value)
@@ -51,6 +55,7 @@ export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
     ),
     needs: count(needs),
     working: count(working),
+    finished: count(finished),
     projects: count(projects),
     loose: count(loose),
   };

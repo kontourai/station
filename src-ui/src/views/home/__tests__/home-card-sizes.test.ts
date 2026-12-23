@@ -11,6 +11,7 @@ const SHORT: HomeCardSizes = {
   charts: [],
   needs: 0,
   working: 0,
+  finished: 0,
   projects: 0,
   loose: 0,
 };
@@ -23,11 +24,13 @@ afterEach(() => {
 describe('what Home held last time', () => {
   test('is kept for each Station, a part at a time', () => {
     writeCardSizes(A, { charts: ['automations', 'tokens'] });
-    writeCardSizes(A, { needs: 4, working: 2, projects: 3, loose: 1 });
+    writeCardSizes(A, { needs: 4, working: 2, finished: 6 });
+    writeCardSizes(A, { projects: 3, loose: 1 });
     expect(readCardSizes(A)).toEqual({
       charts: ['tokens', 'automations'],
       needs: 4,
       working: 2,
+      finished: 6,
       projects: 3,
       loose: 1,
     });

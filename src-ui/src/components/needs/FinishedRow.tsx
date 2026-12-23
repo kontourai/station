@@ -15,6 +15,45 @@ import { finishedAt, finishedResult } from './finished-result';
 import './needs.css';
 import './FinishedRow.css';
 
+/** The words of a finished row, the same wherever one is listed. */
+export function FinishedLine({
+  mark,
+  title,
+  detail,
+  at,
+  unread,
+}: {
+  /** In place of the dot, where everything listed is new. */
+  mark?: ReactNode;
+  title: string;
+  detail?: string;
+  /** When the work finished. */
+  at: string;
+  unread: boolean;
+}) {
+  return (
+    <>
+      {mark ?? (
+        <span
+          className="finished-row__mark"
+          data-unread={unread || undefined}
+          aria-hidden="true"
+        />
+      )}
+      <span className="need-row__text">
+        <span className="need-row__title">
+          {unread && <span className="sr-only">New: </span>}
+          {title}
+        </span>
+        {detail && <span className="need-row__detail">{detail}</span>}
+      </span>
+      <time className="need-row__time" dateTime={at}>
+        {formatNotificationTime(at)}
+      </time>
+    </>
+  );
+}
+
 /**
  * One piece of finished work on one line: what it was, where it belongs and
  * what came of it. The whole row opens it. Its menu is the "..." that appears
@@ -70,23 +109,12 @@ export function FinishedRow({
     .filter(Boolean)
     .join(' · ');
   const content = (
-    <>
-      <span
-        className="finished-row__mark"
-        data-unread={unread || undefined}
-        aria-hidden="true"
-      />
-      <span className="need-row__text">
-        <span className="need-row__title">
-          {unread && <span className="sr-only">New: </span>}
-          {title}
-        </span>
-        {detail && <span className="need-row__detail">{detail}</span>}
-      </span>
-      <time className="need-row__time" dateTime={finishedAt(notification)}>
-        {formatNotificationTime(finishedAt(notification))}
-      </time>
-    </>
+    <FinishedLine
+      title={title}
+      detail={detail}
+      at={finishedAt(notification)}
+      unread={unread}
+    />
   );
   const act = onSelect ?? open;
   return (

@@ -21,6 +21,7 @@ const reads = vi.hoisted(() => ({
   usage: vi.fn(),
   jobs: vi.fn(),
   tasks: vi.fn(),
+  notices: [] as unknown[],
   attention: { items: [] as unknown[] } as { items: unknown[] } | undefined,
   attentionError: null as Error | null,
 }));
@@ -69,6 +70,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useTasksQuery: () =>
       useQuery({ queryKey: ['tasks'], queryFn: () => reads.tasks() }),
     useOrchestrationSessionsQuery: () => ({ data: [] }),
+    useNotificationsQuery: () => ({ data: reads.notices }),
   };
 });
 const navigate = vi.hoisted(() => vi.fn());
@@ -230,6 +232,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   reads.attention = { items: [] };
   reads.attentionError = null;
+  reads.notices = [];
   reads.jobs.mockResolvedValue([]);
   reads.tasks.mockResolvedValue([]);
   reads.usage.mockImplementation(async ({ provider }: { provider?: string }) =>
@@ -305,6 +308,67 @@ describe('Working now', () => {
   test('says when nothing runs', () => {
     mount();
     expect(part('Working now').getByText('Nothing is running')).toBeTruthy();
+  });
+});
+
+describe('Finished', () => {
+  const finished = (id: string, minutesAgo: number, extra = {}) =>
+    work(id, { updatedAt: Date.now() - minutesAgo * 60_000, ...extra });
+  const notice = (threadId: string, filesChanged: number) => ({
+    id: `n-${threadId}`,
+    source: 'turn-completion',
+    category: 'turn-completed',
+    status: 'expired',
+    createdAt: new Date().toISOString(),
+    metadata: { threadId, filesChanged },
+  });
+
+  test('names the newest three nobody has opened, with what came of them', async () => {
+    reads.notices = [notice('one', 3), notice('two', 0)];
+    const one = finished('one', 1, { unread: true });
+    mount({
+      idle: [
+        finished('four', 40, { unread: true }),
+        one,
+        finished('opened', 2, { unread: false }),
+        finished('unknown', 2),
+      ],
+      recentlyFinished: [
+        finished('two', 5, { unread: true }),
+        finished('three', 9, { unread: true }),
+      ],
+      settled: [
+        finished('old', 900, { unread: true }),
+        finished('failed', 3, { unread: true, lifecycleLabel: 'Failed' }),
+        finished('nightly', 3, { unread: true, startedByAutomation: true }),
+      ],
+    });
+    const list = part('Finished 5');
+    expect(
+      list
+        .getAllByRole('listitem')
+        .map((row) => row.querySelector('.need-row__text')?.textContent),
+    ).toEqual([
+      'New: oneWeb · 3 files changed',
+      'New: twoWeb · answered',
+      'New: threeWeb',
+    ]);
+    fireEvent.click(list.getByText('one'));
+    expect(continueWork).toHaveBeenCalledWith(one);
+    fireEvent.click(list.getByRole('link', { name: 'Show all' }));
+    expect(navigate).toHaveBeenLastCalledWith('/inbox');
+    // Named here, so its Project offers the next one to go on with.
+    expect(part('Your projects').queryByText('one')).toBeNull();
+    expect(part('Your projects').getByText('opened')).toBeTruthy();
+  });
+
+  test('is not there when nothing finished, and is remembered when it is', () => {
+    const view = mount({ idle: [finished('opened', 2, { unread: false })] });
+    expect(screen.queryByRole('heading', { name: /^Finished/ })).toBeNull();
+    expect(readCardSizes(scope.apiBase).finished).toBe(0);
+    view.unmount();
+    mount({ idle: [finished('new', 2, { unread: true })] });
+    expect(readCardSizes(scope.apiBase).finished).toBe(1);
   });
 });
 
@@ -475,6 +539,7 @@ describe('the page keeps its shape', () => {
         charts: ['tokens'],
         needs: 0,
         working: 1,
+        finished: 0,
         projects: 1,
         loose: 0,
       }),

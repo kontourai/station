@@ -767,9 +767,17 @@
    is the whole box, laid over what follows. The field stays where it was, and
    `.start-line`, the caller's wrapper, keeps the line's height on the page. */
 .start-line {
-  --start-line: calc(44px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
+  container: start-line / inline-size;
   position: relative;
-  block-size: var(--start-line);
+}
+/* Open, it lies over what follows: also where a container stacks alone. */
+.start-line:has(> [data-open]) {
+  z-index: var(--layer-sticky);
+}
+.start-line::before {
+  display: block;
+  block-size: calc(44px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
+  content: "";
 }
 .start-composer[data-rest] {
   position: absolute;
@@ -853,10 +861,12 @@
 .start-composer[data-open] .start-composer__input {
   --composer-input-padding-block: calc((44px - 1lh) / 2);
 }
-@media (max-width: 768px) {
+/* By its own width, not the window's: beside a chat it is as narrow as on a
+   phone. */
+@container start-line (inline-size < 44rem) {
   /* The question, then what it starts with. */
-  .start-line {
-    --start-line: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
+  .start-line::before {
+    block-size: calc(92px + 2 * var(--k-space-2) + 2 * var(--k-border-thin));
   }
   .start-composer[data-rest]:not([data-open]) {
     & > .start-composer__box {
