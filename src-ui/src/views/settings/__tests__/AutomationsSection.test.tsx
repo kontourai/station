@@ -24,7 +24,6 @@ vi.mock('@kontourai/station-sdk', () => ({
     isError: false,
     error: null,
   }),
-  useEnableAutomationSource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 const { AutomationsSection } = await import('../AutomationsSection');

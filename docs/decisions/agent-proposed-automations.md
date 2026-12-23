@@ -60,9 +60,9 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
 - **Default deny is kept.** A confirmed source starts disabled and a
   confirmed rule starts in `observe` mode, which records decisions but never
   acts. The person can tick "Turn it on now" in the same confirmation to
-  create an enabled source or a `live` rule. Even then, Tasks wait for the
-  default-off GitHub automation Tasks setting (a preview until 2026-12-21).
-  Observing an enabled source needs no setting since then.
+  create an enabled source or a `live` rule. Even then, polling waits for
+  the default-off GitHub automation observations setting, and Tasks wait for
+  the GitHub automation Tasks setting (both previews until 2026-12-21).
 
 ## Rules
 

@@ -1760,13 +1760,6 @@ archive#1430 making tool-surface data real.
 *As shipped — the consumer-verified half only; the tooling-conformance half is
 BLOCKED and is recorded as such rather than approximated.*
 
-*Removed on 2026-12-23 (owner decision): Station no longer sends consumer
-probes, and the `fleetConsumerProbes` setting is gone. Every candidate routes
-on the peer's capped, peer-attested claim, the routing it already had with
-probes off. The receipt shapes below stay, so receipts recorded with a probe
-still read; new receipts carry `probe: null`. The notes below record the
-design as it shipped.*
-
 - **`probe-verified` is a fourth provenance, not a raised cap.**
   `capFleetEvidenceLevel` was NOT deleted (slice 4 said raising a peer means
   deleting it in daylight, and that turned out to be the wrong frame). It

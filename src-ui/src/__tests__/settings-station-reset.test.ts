@@ -165,6 +165,7 @@ describe('buildStationResetPlan', () => {
       'surfaceTrustFromVeritasEvidence',
       // #3386: conversations outside projects in Activity.
       'attachedSessionsOutsideProjects',
+      'conversationRetention',
       'desktopNearbyDiscovery',
       'mobileDeviceHubUrl',
       // Clearing it falls back to ANDROID_HOME, then the default location.
@@ -175,6 +176,7 @@ describe('buildStationResetPlan', () => {
       'dynamicRoutePublications',
       'localV1Gateway',
       'memberPasskeys',
+      'storageSizeSamples',
       // Sources
       'registryUrl',
       'disableDefaultSkillRegistries',
@@ -208,6 +210,8 @@ describe('buildStationResetPlan', () => {
       // Replaced retired Feature Previews; each off by default.
       'continueUnattendedAfterRestart',
       'coordinatorChat',
+      'projectSchedules',
+      'githubAutomationObservations',
       'githubAutomationTasks',
       'isolatedGitHubRepairs',
       'pullRequestAgentFeedback',
@@ -218,6 +222,7 @@ describe('buildStationResetPlan', () => {
       'codexBoundTools',
       'durableStationAgent',
       'peerDelegationRecovery',
+      'fleetConsumerProbes',
       'pluginToolGateway',
       // Chat
       'defaultChatFontSize',

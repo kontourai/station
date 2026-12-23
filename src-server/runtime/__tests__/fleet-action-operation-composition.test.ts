@@ -18,6 +18,7 @@ describe('StationRuntime fleet action-operation composition', () => {
       stationEnvironmentId: string;
       actionOperations: ActionOperationService;
       configLoader: { getProjectHomeDir(): string };
+      fleetConsumerProbesPreview: { select(input: unknown): undefined };
       fleetRouting(): {
         observer?: {
           begin(input: {
@@ -33,6 +34,7 @@ describe('StationRuntime fleet action-operation composition', () => {
     runtime.stationEnvironmentId = 'environment-a';
     runtime.actionOperations = operations;
     runtime.configLoader = { getProjectHomeDir: () => directory };
+    runtime.fleetConsumerProbesPreview = { select: () => undefined };
 
     const routing = runtime.fleetRouting();
     expect(routing.observer).toBeDefined();

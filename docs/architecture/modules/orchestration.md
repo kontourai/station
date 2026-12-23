@@ -783,8 +783,8 @@ the cursor moves past it. Matching on the slug is not done, because a slug can
 be reused.
 
 **Archived events.** The read covers the events in the live table.
-`ConversationRetention` (run when the operator chooses **Archive older
-conversations** in the storage report) moves a conversation's events to the archive only
+`ConversationRetention` (behind the default-off `conversationRetention`
+setting, which replaced the `conversation-retention` Feature Preview) moves a conversation's events to the archive only
 after every Session of the conversation has been idle for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, default 30, least 1:
 [`oldEnough`](../../../src-server/services/orchestration/conversation-retention.ts)).

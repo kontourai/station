@@ -81,6 +81,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // Replaced retired Feature Previews; each off by default.
   'continueUnattendedAfterRestart',
   'coordinatorChat',
+  'projectSchedules',
+  'githubAutomationObservations',
   'githubAutomationTasks',
   'isolatedGitHubRepairs',
   // Became settings when their previews retired on 2026-12-21.
@@ -108,18 +110,22 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'knowledgeStores',
   // Agents asking in chat to read the server logs (was a Feature Preview).
   'chatServerLogApproval',
-  // Was the desktop-nearby Feature Preview.
+  // Were the conversation-retention and desktop-nearby Feature Previews.
+  'conversationRetention',
   'desktopNearbyDiscovery',
   // Retired Feature Previews that became settings on 2026-12-21.
   'codexBoundTools',
   'durableStationAgent',
   'peerDelegationRecovery',
+  'fleetConsumerProbes',
   'dynamicRoutePublications',
   'localV1Gateway',
+  'memberPasskeys',
   // Retired Feature Previews that became settings on 2026-12-21.
   'pluginToolGateway',
   // Was the private-memory Feature Preview's brief.
   'privateMemoryBrief',
+  'storageSizeSamples',
   // Station tools in each new chat (was a Feature Preview).
   'stationDefaultTools',
 ] as const;

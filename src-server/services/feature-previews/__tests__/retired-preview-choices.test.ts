@@ -208,15 +208,15 @@ describe('one lift over the whole table', () => {
 
   test("an operator's own value is never replaced", async () => {
     const { dir, configLoader } = await home({
-      'isolated-github-repairs': true,
+      'project-schedules': true,
       'private-memory': false,
     });
     await configLoader.updateAppConfig({
-      isolatedGitHubRepairs: false,
+      projectSchedules: false,
       privateMemoryBrief: true,
     });
     await lift(dir, configLoader);
-    expect(stored(dir).isolatedGitHubRepairs).toBe(false);
+    expect(stored(dir).projectSchedules).toBe(false);
     expect(stored(dir).privateMemoryBrief).toBe(true);
   });
 
@@ -438,17 +438,17 @@ test('a catalog entry follows its setting and offers no switch', async () => {
 
 test('a refusal names the setting, where it lives and, with a highlight, a link to it', () => {
   expect(
-    settingDisabledRefusal('isolatedGitHubRepairs', 'Isolated GitHub repairs', {
+    settingDisabledRefusal('projectSchedules', 'Project schedules', {
       section: 'Agent runs',
       view: 'agent-runs',
-      highlight: 'isolated-github-repairs',
+      highlight: 'project-schedules',
     }),
   ).toEqual({
     success: false,
-    error: 'Turn on Isolated GitHub repairs in Settings → Agent runs.',
+    error: 'Turn on Project schedules in Settings → Agent runs.',
     code: 'setting_disabled',
-    setting: 'isolatedGitHubRepairs',
-    settingsPath: '/settings?view=agent-runs&highlight=isolated-github-repairs',
+    setting: 'projectSchedules',
+    settingsPath: '/settings?view=agent-runs&highlight=project-schedules',
   });
   expect(
     new SettingDisabledError('memberPasskeys', 'Member passkeys', {

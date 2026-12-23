@@ -1043,7 +1043,6 @@ import {
   createSenderReopen,
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
-import { conversationRetentionDays } from '../../services/orchestration/conversation-retention.js';
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
 import {
   createSettleWhenMerged,
@@ -1428,7 +1427,6 @@ import {
 import {
   composeProjectLifecycle,
   composeScheduledProjectRuns,
-  settleRetiredProjectSchedules,
 } from './project-lifecycle-composition.js';
 import {
   createRequestStationControlMiddleware,
@@ -2202,6 +2200,7 @@ export function configureRuntimeRoutes(
   );
   const automationNewItemsSetting = composeGitHubNewItemsSetting(
     context.featurePreviews,
+    context.configLoader,
     isHostedTenantExecutionRequired(),
   );
   // Rules, and rules in steps, start Tasks only while the default-off
@@ -5037,28 +5036,21 @@ export function configureRuntimeRoutes(
   const boards = new BoardStore(
     join(context.configLoader.getProjectHomeDir(), 'boards'),
   );
-  // "Archive older conversations" (Diagnostics → Storage report): the
-  // operator starts one run, which archives in bounded passes until nothing
-  // settled is left (it replaced the `conversationRetention` setting and the
-  // `conversation-retention` preview). Not kept across a restart.
-  let conversationArchiveRun: { running: boolean } | undefined;
+  // The `conversationRetention` setting (default off; it replaced the
+  // `conversation-retention` preview on 2026-12-21), read before every pass.
   if (
     !isHostedTenantExecutionRequired() &&
     context.timers &&
     context.orchestrationEventStore
   ) {
     const store = context.orchestrationEventStore;
-    const archiveRun = { running: false };
-    conversationArchiveRun = archiveRun;
     store.onClosing(
       startConversationRetention({
         store,
         path: store.databasePath,
-        enabled: () => archiveRun.running,
-        onSettled: () => {
-          archiveRun.running = false;
-          context.logger.info('Archive older conversations finished');
-        },
+        enabled: () =>
+          (context.getLiveAppConfig?.() ?? context.appConfig)
+            .conversationRetention === true,
         idle: () =>
           context.orchestrationService.isConversationMaintenanceIdle(),
         runtimeBlocker: () => {
@@ -5072,22 +5064,21 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  // Hosted Stations offer no storage report. The daily sampler is always on.
-  const archiveRun = conversationArchiveRun;
+  // Hosted Stations offer no storage report. The daily sampler runs only
+  // while the operator turns `storageSizeSamples` on.
   const storageReport = isHostedTenantExecutionRequired()
     ? undefined
-    : createStorageReport(
-        context.configLoader.getProjectHomeDir(),
-        archiveRun && {
-          days: () =>
-            conversationRetentionDays(
-              process.env.STATION_CONVERSATION_RETENTION_DAYS,
-            ),
-          running: () => archiveRun.running,
-        },
-      );
+    : createStorageReport(context.configLoader.getProjectHomeDir());
   if (storageReport && context.timers)
-    scheduleStorageSamples(storageReport, context.timers);
+    scheduleStorageSamples(
+      () =>
+        booleanSettingSwitch(
+          context.configLoader,
+          'storageSizeSamples',
+        ).enabled(),
+      storageReport,
+      context.timers,
+    );
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -5108,20 +5099,7 @@ export function configureRuntimeRoutes(
         ),
       }),
       {
-        ...(storageReport
-          ? {
-              storage: {
-                report: storageReport.report,
-                ...(archiveRun
-                  ? {
-                      archiveConversations: () => {
-                        archiveRun.running = true;
-                      },
-                    }
-                  : {}),
-              },
-            }
-          : {}),
+        ...(storageReport ? { storage: { report: storageReport.report } } : {}),
         agentGrant: (sessionId) =>
           unattendedGrantStore.isGranted(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
@@ -9408,15 +9386,7 @@ export function configureRuntimeRoutes(
   // #5069: Pause and Archive hold a Project's turns (registered as a turn
   // admission here) and its schedules. #5070: a Project job's run is a Task
   // in its Project, queued through the same conversation run.
-  // Held until startup settles the retired `project-schedules` choice (below,
-  // once the scheduler is composed); a failure keeps them held.
-  let projectRunsHeld = true;
-  const projectLifecycle = composeProjectLifecycle({
-    featurePreviews: context.featurePreviews,
-    projectService: context.projectService,
-    orchestrationService: context.orchestrationService,
-    projectRunsHeld: () => projectRunsHeld,
-  });
+  const projectLifecycle = composeProjectLifecycle(context);
   const scheduledProjectRuns =
     scheduledConversationRuns && context.orchestrationEventStore
       ? composeScheduledProjectRuns({
@@ -9522,8 +9492,11 @@ export function configureRuntimeRoutes(
       (await context.agentService.getAgent(agentSlug)).project,
     projectExists: projectLifecycle.projectHold.projectExists,
     principalMayInProject,
-    // #5070: a Project schedule is proposable only where Project runs exist.
-    projectSchedulesEnabled: () => scheduledProjectRuns !== undefined,
+    // #5070: a Project schedule is proposable only where Project runs exist
+    // and the default-off `projectSchedules` setting is on.
+    projectSchedulesEnabled: () =>
+      scheduledProjectRuns !== undefined &&
+      projectLifecycle.schedulesSetting.enabled(),
     // #4830: an agent proposes Automation sources and rules; a person
     // confirms. Not hosted: Automations have no tenant binding.
     ...(hostedTenantRegistry === undefined
@@ -16610,24 +16583,6 @@ export function configureRuntimeRoutes(
         { error },
       ),
   );
-  void settleRetiredProjectSchedules(
-    context.configLoader.getProjectHomeDir(),
-    schedulerService,
-  ).then(
-    (paused) => {
-      if (paused > 0)
-        context.logger.info(
-          'Project schedules graduated: paused the ones that had not run.',
-          { paused },
-        );
-      projectRunsHeld = false;
-    },
-    (error: unknown) =>
-      context.logger.warn(
-        'Project schedules stay held: the retired preview choice could not be settled.',
-        { error },
-      ),
-  );
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
@@ -17044,7 +16999,10 @@ export function configureRuntimeRoutes(
         ? { admitAutomationTarget: agentSchedule.admitAutomationTarget }
         : {}),
       ...(scheduledProjectRuns
-        ? { maySetProjectJob: agentSchedule.maySetProjectJob }
+        ? {
+            maySetProjectJob: agentSchedule.maySetProjectJob,
+            projectJobsSetting: projectLifecycle.schedulesSetting,
+          }
         : {}),
     }),
   );

@@ -60,6 +60,98 @@ function runtimeFor(registry: FeaturePreviewRegistry) {
 }
 
 /**
+ * Fleet consumer probes became the default-off `fleetConsumerProbes` setting.
+ * These run the runtime's own startup lift and its routing consumer over a
+ * real registry and app config store in one Station home; the "older
+ * Station" is the preview's former binding saving the operator's choice.
+ */
+describe('Fleet consumer probes as a setting', () => {
+  async function olderStationSaved(home: string, enabled: boolean) {
+    const older = new FeaturePreviewRegistry(home, logger);
+    older.bind({
+      id: 'fleet-consumer-probes',
+      label: 'Fleet consumer probes',
+      description: 'The binding a Station before the change offered.',
+    });
+    await older.setEnabled('fleet-consumer-probes', enabled);
+  }
+
+  function upgradedRuntime(home: string) {
+    const configLoader = new ConfigLoader({ projectHomeDir: home });
+    const runtime = runtimeFor(new FeaturePreviewRegistry(home, logger));
+    runtime.configLoader = configLoader;
+    runtime.composeFleetConsumerProbesSetting();
+    return { runtime, configLoader };
+  }
+
+  test('is off by default, and turning it on and off follows at the next routing decision', async () => {
+    const home = makeTempDir('station-fleet-probes-default-');
+    const { runtime, configLoader } = upgradedRuntime(home);
+    await liftRetiredPreviewChoices(home, runtime.configLoader, failOnLift);
+    expect(runtime.fleetProbes()).toBeUndefined();
+    await configLoader.updateAppConfig({ fleetConsumerProbes: true });
+    // This invokes StationRuntime.fleetProbes itself: the observed service is
+    // the production object passed to FleetCandidateService.
+    expect(runtime.fleetProbes()).toBeDefined();
+    await configLoader.updateAppConfig({ fleetConsumerProbes: false });
+    expect(runtime.fleetProbes()).toBeUndefined();
+    configLoader.dispose();
+  });
+
+  test('a saved preview choice of on turns the setting on once, and clearing it later keeps it off', async () => {
+    const home = makeTempDir('station-fleet-probes-saved-on-');
+    await olderStationSaved(home, true);
+    const first = upgradedRuntime(home);
+    // Before the lift runs, the setting decides and is still off.
+    expect(first.runtime.fleetProbes()).toBeUndefined();
+    await liftRetiredPreviewChoices(
+      home,
+      first.runtime.configLoader,
+      failOnLift,
+    );
+    expect((await first.configLoader.loadAppConfig()).fleetConsumerProbes).toBe(
+      true,
+    );
+    expect(first.runtime.fleetProbes()).toBeDefined();
+    expect(first.runtime.featurePreviews.graduated()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'fleet-consumer-probes',
+          enabled: true,
+          graduated: true,
+        }),
+      ]),
+    );
+
+    // Reset Station settings clears the key; the next start keeps it off.
+    await first.configLoader.updateAppConfig({
+      fleetConsumerProbes: undefined,
+    });
+    first.configLoader.dispose();
+    const restarted = upgradedRuntime(home);
+    await liftRetiredPreviewChoices(
+      home,
+      restarted.runtime.configLoader,
+      failOnLift,
+    );
+    expect(restarted.runtime.fleetProbes()).toBeUndefined();
+    restarted.configLoader.dispose();
+  });
+
+  test('a saved preview choice of off leaves the setting off', async () => {
+    const home = makeTempDir('station-fleet-probes-saved-off-');
+    await olderStationSaved(home, false);
+    const { runtime, configLoader } = upgradedRuntime(home);
+    await liftRetiredPreviewChoices(home, runtime.configLoader, failOnLift);
+    expect(
+      (await configLoader.loadAppConfig()).fleetConsumerProbes,
+    ).toBeUndefined();
+    expect(runtime.fleetProbes()).toBeUndefined();
+    configLoader.dispose();
+  });
+});
+
+/**
  * Chat images from the host graduated while it was on by default. These run
  * the runtime's own composition and startup migration over a real registry
  * and a real app config store in one Station home; the "older Station" is the

@@ -315,13 +315,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data,
     'project-sharing-setting',
   );
-  // Member passkeys, where this host serves the setting (it lists the
-  // retired preview as graduated). Off by default.
-  const memberPasskeysServed =
-    previews.data?.some(
-      (preview) =>
-        preview.id === 'member-passkeys' && preview.graduated === true,
-    ) === true;
   const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
@@ -1463,21 +1456,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 >
                   <LazyBoundary
                     load={loadLocalAccounts}
-                    componentProps={{
-                      // Member passkeys has no row of its own; it shows
-                      // beside Project sharing once a second person exists.
-                      memberPasskeys: memberPasskeysServed ? (
-                        <StationConfigSection
-                          section="host-runtime"
-                          settingKeys={['memberPasskeys']}
-                          embedded
-                          config={config}
-                          provenance={provenance}
-                          onChange={setConfig}
-                          containerScope="station"
-                        />
-                      ) : undefined,
-                    }}
+                    componentProps={{}}
                     pending={
                       <SkeletonBlock label="Loading accounts and sign-in" />
                     }

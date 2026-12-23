@@ -265,6 +265,7 @@ import type { FeedbackService } from '../../services/feedback/feedback-service.j
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
 import { FleetCandidateService } from '../../services/inference/fleet-candidate-service.js';
+import { FleetProbeService } from '../../services/inference/fleet-probe-service.js';
 import { installSessionTmpDirPolicy } from '../../services/infra/session-tmpdir.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
@@ -1484,6 +1485,8 @@ export class StationRuntime {
    * receipt.
    */
   private stationEnvironmentId: string | null = null;
+  /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
+  private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
   /** Set only on a personal Station without Station accounts. */
   private servesPluginToolGateway = false;
@@ -2308,16 +2311,17 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
-      // Database storage report graduated on 2026-12-21, with its daily
-      // sampler always on. December clients show the Diagnostics report only
-      // while this entry reads as on. Hosted Stations offer no storage
-      // report.
+      // Database storage report graduated on 2026-12-21; its daily sampler
+      // became the default-off `storageSizeSamples` setting. December
+      // clients show the Diagnostics report only while this entry reads as
+      // on, and Settings shows the sampler setting only beside it. Hosted
+      // Stations offer no storage report.
       if (!isHostedTenantExecutionRequired())
         this.featurePreviews.keepGraduated({
           id: 'storage-report',
           label: 'Database storage report',
           description:
-            'Now part of Settings → Diagnostics. This switch can no longer be changed.',
+            'Now part of Settings → Diagnostics. Daily size samples are a setting in Host options. This switch can no longer be changed.',
           enabled: () => true,
         });
       // #6048: the Wi-Fi listener stays closed until a personal Station has
@@ -2410,6 +2414,7 @@ export class StationRuntime {
         this.composePinnedLocalHost();
         this.reviewedTariffsServed = true;
       }
+      this.composeFleetConsumerProbesSetting();
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
@@ -6893,6 +6898,7 @@ export class StationRuntime {
       environmentId,
       resolveCandidates: async () =>
         new FleetCandidateService({
+          ...(this.fleetProbes() ? { probes: this.fleetProbes()! } : {}),
           peers: {
             listFleetPeers: () => {
               const store = new PeerCredentialStore(projectHomeDir);
@@ -6913,6 +6919,47 @@ export class StationRuntime {
       appendReceipt: (envelope) => receiptLog.append(envelope),
       observer: new FleetDispatchActionOperationObserver(this.actionOperations),
     };
+  }
+
+  /**
+   * The one long-lived probe cache (archive#1398).
+   *
+   * `fleetRouting()` rebuilds `FleetCandidateService` on every resolution on
+   * purpose (a revoked peer credential must take effect immediately), so the
+   * probe service CANNOT live there: a per-call cache would be empty on every
+   * look, schedule a probe every window, and never read one back — an
+   * unbounded stream of completions against peers that never upgraded a
+   * single candidate. It is held here, for the life of the runtime, so
+   * `observe()` can actually answer.
+   *
+   * `undefined` — no probing at all — unless the operator turns on the
+   * `fleetConsumerProbes` setting (was the `fleet-consumer-probes` preview),
+   * read at every routing decision.
+   */
+  private fleetProbes(): FleetProbeService | undefined {
+    if (!this.fleetConsumerProbesEnabled()) return undefined;
+    this.fleetProbeService ??= new FleetProbeService({ logger: this.logger });
+    return this.fleetProbeService;
+  }
+
+  private fleetConsumerProbesEnabled(): boolean {
+    return booleanSettingSwitch(
+      this.configLoader,
+      'fleetConsumerProbes',
+    ).enabled();
+  }
+
+  /** The catalog entry clients read for the retired preview. */
+  private composeFleetConsumerProbesSetting(): void {
+    keepRetiredPreviewSetting(
+      this.featurePreviews,
+      {
+        id: 'fleet-consumer-probes',
+        label: 'Fleet consumer probes',
+        settingsPlace: 'Agent runs',
+      },
+      () => this.fleetConsumerProbesEnabled(),
+    );
   }
 
   /**

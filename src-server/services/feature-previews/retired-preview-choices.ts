@@ -68,6 +68,12 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     settingKey: 'coordinatorChat',
     absorbs: ['project-supervision'],
   },
+  { previewId: 'project-schedules', settingKey: 'projectSchedules' },
+  {
+    previewId: 'github-automation-observations',
+    settingKey: 'githubAutomationObservations',
+    absorbs: ['github-automation-new-items'],
+  },
   {
     previewId: 'github-automation-actions',
     settingKey: 'githubAutomationTasks',
@@ -85,6 +91,7 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   { previewId: 'task-tracker-follow-ups', settingKey: 'taskTrackerFollowUps' },
   // 2026-12-21: chat, connections and hosting.
   { previewId: 'pinned-local-host', settingKey: 'pinnedLocalHost' },
+  { previewId: 'conversation-retention', settingKey: 'conversationRetention' },
   { previewId: 'desktop-nearby', settingKey: 'desktopNearbyDiscovery' },
   { previewId: 'station-default-tools', settingKey: 'stationDefaultTools' },
   // 2026-12-21: engines and runtime.
@@ -97,6 +104,7 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     previewId: 'peer-delegation-recovery',
     settingKey: 'peerDelegationRecovery',
   },
+  { previewId: 'fleet-consumer-probes', settingKey: 'fleetConsumerProbes' },
   {
     previewId: 'dynamic-route-publications',
     settingKey: 'dynamicRoutePublications',
@@ -104,6 +112,7 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   { previewId: 'local-v1-gateway', settingKey: 'localV1Gateway' },
   { previewId: 'member-passkeys', settingKey: 'memberPasskeys' },
   { previewId: 'plugin-tool-gateway', settingKey: 'pluginToolGateway' },
+  { previewId: 'storage-report', settingKey: 'storageSizeSamples' },
   // Private memory graduated on, but its brief reaches the model provider: a
   // saved "off" keeps the brief out of new chats until the owner turns it on.
   {

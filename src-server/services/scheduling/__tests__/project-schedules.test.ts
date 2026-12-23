@@ -12,7 +12,6 @@
  * Project membership rule over a real `ProjectMembershipService`; only the
  * Task graph, the dispatcher and the conversation run are recording fakes.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
@@ -23,16 +22,8 @@ import {
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
-import {
-  composeProjectLifecycle,
-  composeScheduledProjectRuns,
-  settleRetiredProjectSchedules,
-} from '../../../runtime/routes/project-lifecycle-composition.js';
+import { composeScheduledProjectRuns } from '../../../runtime/routes/project-lifecycle-composition.js';
 import type { Logger } from '../../../utils/logger.js';
-import {
-  FeaturePreviewRegistry,
-  featurePreviewStatePath,
-} from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { ProjectManifestStore } from '../../projects/project-manifest-store.js';
 import {
@@ -75,7 +66,7 @@ function harness(
   projectExists: (id: string) => boolean = (id) => id === PROJECT,
 ) {
   const held = new Set<string>();
-  const runs = { on: true };
+  const preview = { on: true };
   const invocations: Parameters<ScheduledProjectRunner['invoke']>[0][] = [];
   const turnAdapter = { invoke: vi.fn() };
   const ledger = createSchedulerLedger({ directory: root });
@@ -92,11 +83,11 @@ function harness(
       heldProjectIds: () => held,
       heldProjectSlugs: () => new Set(),
       projectExists,
-      projectRunsEnabled: () => runs.on,
+      projectRunsEnabled: () => preview.on,
     },
   });
   schedulers.push(scheduler);
-  return { scheduler, ledger, held, runs, invocations, turnAdapter };
+  return { scheduler, ledger, held, preview, invocations, turnAdapter };
 }
 
 describe('a Project job', () => {
@@ -193,8 +184,8 @@ describe('a Project job', () => {
     expect(invocations).toHaveLength(1);
   });
 
-  test('while startup holds Project runs, no Project job is claimed or run', async () => {
-    const { scheduler, ledger, runs, invocations } = harness();
+  test('with the Project schedules setting off, no Project job is claimed or run', async () => {
+    const { scheduler, ledger, preview, invocations } = harness();
     await scheduler.addJob({
       name: 'due-now',
       schedule: {
@@ -205,15 +196,15 @@ describe('a Project job', () => {
       prompt: 'x',
       projectId: PROJECT,
     });
-    runs.on = false;
+    preview.on = false;
     scheduler.start();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ledger.logs('due-now')).toEqual({ kind: 'available', value: [] });
     await expect(scheduler.runJob('due-now')).rejects.toThrow(
-      'Project schedules are held while Station starts',
+      'Turn on Project schedules in Settings → Agent runs',
     );
     expect(invocations).toHaveLength(0);
-    runs.on = true;
+    preview.on = true;
     await scheduler.runJob('due-now');
     expect(invocations).toHaveLength(1);
   });
@@ -294,127 +285,6 @@ describe('a Project job', () => {
         projectId: PROJECT,
       }),
     ).rejects.toThrow('unavailable on this Station');
-  });
-});
-
-/**
- * Project schedules graduated on 2026-12-21. A home whose saved preview choice
- * was not "on" never ran its Project jobs, so startup pauses each enabled one
- * once; a saved "on" leaves them running. Real scheduler, ledger and
- * `<home>/config/feature-previews.json`; the scheduler service is the same
- * two calls `SchedulerService` makes on the built-in scheduler.
- */
-describe('the retired project-schedules preview', () => {
-  async function settledHome(saved?: boolean) {
-    const home = makeTempDir('station-project-schedules-home-');
-    if (saved !== undefined) {
-      const olderBuild = new FeaturePreviewRegistry(home, {
-        warn: vi.fn(),
-      } as unknown as Logger);
-      olderBuild.bind({
-        id: 'project-schedules',
-        label: 'Project schedules',
-        description: 'The project-schedules preview.',
-      });
-      await olderBuild.setEnabled('project-schedules', saved);
-    }
-    const { scheduler, runs, invocations } = harness();
-    await scheduler.addJob({
-      name: 'weekly-review',
-      schedule: { kind: 'cron', expr: '0 9 * * 1' },
-      prompt: 'Review the week',
-      projectId: PROJECT,
-    });
-    await scheduler.addJob({
-      name: 'paused-digest',
-      schedule: { kind: 'cron', expr: '0 9 * * 1' },
-      prompt: 'Digest',
-      projectId: PROJECT,
-    });
-    await scheduler.disableJob('paused-digest');
-    await scheduler.addJob({
-      name: 'chat-reminder',
-      schedule: { kind: 'cron', expr: '0 9 * * 1' },
-      prompt: 'Remind me',
-    });
-    const service = {
-      listBuiltinJobs: () => scheduler.listJobs(),
-      disableJob: (
-        target: string,
-        job?: { unattendedPrincipal?: { jobId?: string } },
-      ) => scheduler.disableJob(target, job?.unattendedPrincipal?.jobId),
-    };
-    const enabledJobs = async () =>
-      Object.fromEntries(
-        (await scheduler.listJobs()).map((job) => [job.name, job.enabled]),
-      );
-    return { home, scheduler, service, runs, invocations, enabledJobs };
-  }
-
-  test.each([
-    ['saved off', false],
-    ['never saved', undefined],
-  ] as const)(
-    '%s: each enabled Project schedule is paused once, and only Project ones',
-    async (_label, saved) => {
-      const { home, scheduler, service, enabledJobs } =
-        await settledHome(saved);
-      await expect(settleRetiredProjectSchedules(home, service)).resolves.toBe(
-        1,
-      );
-      expect(await enabledJobs()).toEqual({
-        'weekly-review': false,
-        'paused-digest': false,
-        'chat-reminder': true,
-      });
-      expect(
-        JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))[
-          'project-schedules'
-        ],
-      ).toMatchObject({ migratedTo: 'graduated' });
-
-      // Turn on (Project settings) is kept: the next start pauses nothing.
-      await scheduler.enableJob('weekly-review');
-      await expect(settleRetiredProjectSchedules(home, service)).resolves.toBe(
-        0,
-      );
-      expect((await enabledJobs())['weekly-review']).toBe(true);
-    },
-  );
-
-  test('saved on: Project schedules keep running', async () => {
-    const { home, service, enabledJobs } = await settledHome(true);
-    await expect(settleRetiredProjectSchedules(home, service)).resolves.toBe(0);
-    expect(await enabledJobs()).toEqual({
-      'weekly-review': true,
-      'paused-digest': false,
-      'chat-reminder': true,
-    });
-  });
-
-  test('no Project job is claimed until startup has settled the choice', async () => {
-    let held = true;
-    const { projectHold } = composeProjectLifecycle({
-      featurePreviews: new FeaturePreviewRegistry(
-        makeTempDir('station-project-hold-'),
-        { warn: vi.fn() } as unknown as Logger,
-      ),
-      projectRunsHeld: () => held,
-      projectService: {
-        getProject: vi.fn(),
-        listProjects: () => [],
-        setProjectLifecycle: vi.fn(),
-      } as never,
-      orchestrationService: {
-        listActiveTurnThreadIds: () => [],
-        resolveSessionProjectSlug: () => undefined,
-        interruptTurn: vi.fn(),
-        registerTurnAdmission: vi.fn(),
-      } as never,
-    });
-    expect(projectHold.projectRunsEnabled?.()).toBe(false);
-    held = false;
-    expect(projectHold.projectRunsEnabled?.()).toBe(true);
   });
 });
 

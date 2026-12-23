@@ -683,6 +683,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['attachedSessionsOutsideProjects'],
   },
   {
+    id: 'conversation-retention',
+    title: 'Archive older conversations',
+    section: 'host-runtime',
+    keywords: ['retention database archive sqlite compaction disk'],
+    configKeys: ['conversationRetention'],
+  },
+  {
     id: 'desktop-nearby-discovery',
     title: 'Desktop nearby discovery',
     section: 'host-runtime',
@@ -734,6 +741,20 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     keywords: ['openai', 'anthropic', 'v1', 'inference', 'gateway', 'api'],
     configKeys: ['localV1Gateway'],
+  },
+  {
+    id: 'member-passkeys',
+    title: 'Member passkeys',
+    section: 'host-runtime',
+    keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
+    configKeys: ['memberPasskeys'],
+  },
+  {
+    id: 'storage-size-samples',
+    title: 'Daily database size samples',
+    section: 'host-runtime',
+    keywords: ['storage', 'database', 'size', 'growth', 'diagnostics'],
+    configKeys: ['storageSizeSamples'],
   },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
@@ -1002,6 +1023,27 @@ const SETTINGS_CATALOG_SOURCE = [
     ],
   },
   {
+    id: 'project-schedules',
+    title: 'Project schedules',
+    section: 'agent-runs',
+    configKeys: ['projectSchedules'],
+    keywords: ['schedule', 'cron', 'recurring', 'project', 'run now'],
+  },
+  {
+    id: 'github-automation-observations',
+    title: 'GitHub automation observations',
+    section: 'agent-runs',
+    configKeys: ['githubAutomationObservations'],
+    keywords: [
+      'github',
+      'automation',
+      'workflow',
+      'issue',
+      'pull request',
+      'poll',
+    ],
+  },
+  {
     id: 'github-automation-tasks',
     title: 'GitHub automation Tasks',
     section: 'agent-runs',
@@ -1074,6 +1116,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'agent-runs',
     keywords: ['paired station', 'delegation', 'recover', 'restart'],
     configKeys: ['peerDelegationRecovery'],
+  },
+  {
+    id: 'fleet-consumer-probes',
+    title: 'Check fleet models before use',
+    section: 'agent-runs',
+    keywords: ['fleet', 'probe', 'peer model', 'contributed model'],
+    configKeys: ['fleetConsumerProbes'],
   },
   {
     id: 'plugin-tool-gateway',

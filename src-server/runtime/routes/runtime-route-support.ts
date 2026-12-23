@@ -35,10 +35,7 @@ import {
   SharedAutomationLedger,
 } from '../../services/automation/automation-ledger.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
-import {
-  composeGitHubAutomationObservation,
-  settleRetiredGitHubObservations,
-} from '../../services/automation/github-poll.js';
+import { composeGitHubAutomationObservation } from '../../services/automation/github-poll.js';
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
@@ -912,6 +909,7 @@ export function configureRuntimeSupportServices(
       logger: context.logger,
     });
   const automationObservation = composeGitHubAutomationObservation(
+    context.configLoader,
     isHostedTenantExecutionRequired(),
     {
       store: automationStore,
@@ -921,29 +919,6 @@ export function configureRuntimeSupportServices(
       logger: context.logger,
     },
   );
-  // Nothing is polled until startup settles the retired observations
-  // preview's saved choice (pausing each source once unless it was on); a
-  // failure keeps polling held and repeats at the next start.
-  let observationsHeld = automationObservation.poller !== undefined;
-  if (observationsHeld)
-    void settleRetiredGitHubObservations(
-      context.configLoader.getProjectHomeDir(),
-      automationStore,
-    ).then(
-      (paused) => {
-        if (paused > 0)
-          context.logger.info(
-            'GitHub automation observations graduated: paused the sources that were not observed.',
-            { paused },
-          );
-        observationsHeld = false;
-      },
-      (error: unknown) =>
-        context.logger.warn(
-          'GitHub automation sources stay unpolled: the retired preview choice could not be settled.',
-          { error },
-        ),
-    );
   const automationActions =
     !isHostedTenantExecutionRequired() && context.orchestrationEventStore
       ? createAutomationActionsRuntime({
@@ -1045,8 +1020,7 @@ export function configureRuntimeSupportServices(
           void options.workFollowUp
             ?.tick(input.now, input.signal, notificationService)
             .catch(() => context.logger.warn('Work map notification failed'));
-          if (!observationsHeld)
-            await automationObservation.poller?.poll(input);
+          await automationObservation.poller?.poll(input);
           if (!input.signal.aborted) await automationActions?.tick();
           if (!input.signal.aborted) await isolatedRepairs?.tick();
         },

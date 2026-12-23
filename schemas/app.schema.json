@@ -436,6 +436,11 @@
       "default": false,
       "description": "Track portable requests sent to a paired Station and recover the accepted result after a restart. Default off. Replaced the peer-delegation-recovery Feature Preview."
     },
+    "fleetConsumerProbes": {
+      "type": "boolean",
+      "default": false,
+      "description": "Send a test request to a peer-contributed model before routing work to it. Default off. Replaced the fleet-consumer-probes Feature Preview."
+    },
     "dynamicRoutePublications": {
       "type": "boolean",
       "default": false,
@@ -455,6 +460,11 @@
       "type": "boolean",
       "default": false,
       "description": "Codex, OpenCode, Claude and other compatible engines can call an installed Agent's plugin tools approved for unattended use. Default off. Replaced the plugin-tool-gateway Feature Preview."
+    },
+    "storageSizeSamples": {
+      "type": "boolean",
+      "default": false,
+      "description": "Record database sizes once a day for the storage report's growth figures. Default off. Replaced the storage-report Feature Preview's daily sampler."
     },
     "privateMemoryBrief": {
       "type": "boolean",
@@ -477,6 +487,11 @@
     "attachedSessionsOutsideProjects": {
       "type": "boolean",
       "description": "Follow Claude Code and Codex conversations found on this machine whose folder belongs to no project, listed under No project in Activity. Default on; hosted Stations never follow them."
+    },
+    "conversationRetention": {
+      "type": "boolean",
+      "default": false,
+      "description": "Move older settled runtime conversations into a local SQLite archive while the Station is idle. Default off. Replaced the conversation-retention Feature Preview."
     },
     "desktopNearbyDiscovery": {
       "type": "boolean",
@@ -529,6 +544,16 @@
       "type": "boolean",
       "default": false,
       "description": "Let people make one chat their personal agent, woken when their work needs them. Default off."
+    },
+    "projectSchedules": {
+      "type": "boolean",
+      "default": false,
+      "description": "Run Project schedules; each run starts a new Task in its Project. Default off: every Project schedule is held."
+    },
+    "githubAutomationObservations": {
+      "type": "boolean",
+      "default": false,
+      "description": "Observe configured GitHub automation sources, including new issues and pull requests, without starting agents. Default off."
     },
     "githubAutomationTasks": {
       "type": "boolean",

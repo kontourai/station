@@ -127,6 +127,10 @@ const RETIRED_PREVIEW_SECTIONS: ReadonlySet<string> = new Set([
   'coordinator',
   'schedules',
 ]);
+/** Sections whose retired preview became a Station setting, and where it is. */
+const SETTING_SECTIONS: Readonly<Record<string, string>> = {
+  schedules: '/settings?view=agent-runs&highlight=project-schedules',
+};
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');
 const loadSharedTaskAgent = () =>
@@ -552,16 +556,23 @@ function ProjectSettingsEditor({
       ) : (
         <Empty
           label={`${previewSection[1]} is off`}
-          description={`Turn it on in Settings › Feature previews to use ${title} here.`}
+          description={
+            SETTING_SECTIONS[activeSection]
+              ? `Turn it on in Settings › Agent runs to use ${title} here.`
+              : `Turn it on in Settings › Feature previews to use ${title} here.`
+          }
           action={
             <Button
               onClick={() =>
                 navigate(
-                  '/settings?view=feature-previews&highlight=feature-previews',
+                  SETTING_SECTIONS[activeSection] ??
+                    '/settings?view=feature-previews&highlight=feature-previews',
                 )
               }
             >
-              Enable it in Feature previews
+              {SETTING_SECTIONS[activeSection]
+                ? 'Open Agent runs'
+                : 'Enable it in Feature previews'}
             </Button>
           }
         />

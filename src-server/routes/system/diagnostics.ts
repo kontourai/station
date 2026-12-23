@@ -48,11 +48,6 @@ export function createDiagnosticsRoutes(
   access?: {
     storage?: {
       report: ReturnType<typeof createStorageReport>['report'];
-      /**
-       * "Archive older conversations": starts one archive run. Absent where
-       * this Station cannot archive (its report then has no `archiveOffer`).
-       */
-      archiveConversations?: () => void;
     };
     agentGrant?: (sessionId: string) => boolean;
     requestLogRead?: (
@@ -114,25 +109,6 @@ export function createDiagnosticsRoutes(
           500,
         );
       }
-    });
-  }
-
-  const archiveConversations = storage?.archiveConversations;
-  if (archiveConversations) {
-    // Only the operator in person: archiving moves this Station's
-    // conversations, so no agent or Station Control caller may start it.
-    app.post('/storage/archive-conversations', (c) => {
-      if (!isOperatorInPersonNotAgent(c.req.raw))
-        return c.json(
-          {
-            success: false,
-            error: 'Only the Station operator can archive conversations.',
-          },
-          403,
-        );
-      archiveConversations();
-      c.header('Cache-Control', 'no-store');
-      return c.json({ success: true, data: { running: true } });
     });
   }
 

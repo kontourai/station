@@ -661,7 +661,7 @@ function describeSourceProposal(
       'It may let rules start a bounded Task (dispatch-task) and nothing else: never full access, isolated repair, publishing or merging.',
     startsAs: 'Created disabled: it polls nothing until it is enabled.',
     ifEnabled:
-      'Enabled now: Station polls it for what its rules watch. Its rules act only once they are live.',
+      'Enabled now: Station polls it while GitHub automation observations are on in Feature previews. Its rules act only once they are live.',
     ...untrustedPart(context),
   };
 }
@@ -725,6 +725,9 @@ const NEW_ITEM_WORDS: Readonly<Partial<Record<string, string>>> = {
 function rulePresentation(rule: AutomationRuleProposalInput) {
   const item = NEW_ITEM_WORDS[rule.match.type];
   const noun = item ?? 'run';
+  const previews = item
+    ? 'GitHub automation observations, GitHub automation Tasks and GitHub new issue and pull request triggers'
+    : 'GitHub automation observations and GitHub automation Tasks';
   const outsideAuthors = outsideAuthorsWarning(
     rule.match.type,
     rule.match.where,
@@ -736,7 +739,7 @@ function rulePresentation(rule: AutomationRuleProposalInput) {
       : 'Open a Task when a matching GitHub run arrives',
     ...(outsideAuthors ? { outsideAuthors } : {}),
     startsAs: `Created observing: it records what it would have done for each matching ${noun} but never starts a Task.`,
-    ifEnabled: `Live now: matching ${noun}s open Tasks once its source is enabled and GitHub automation Tasks is on in Settings → Agent runs.`,
+    ifEnabled: `Live now: matching ${noun}s open Tasks once its source is enabled and ${previews} are on in Feature previews.`,
   };
 }
 

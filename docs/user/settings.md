@@ -233,9 +233,8 @@ Your Station stays private until you apply a change.
 If the deployment controls sign-in, open **Configuration** to see which settings
 the operator manages on the server.
 
-**Sign-in methods** shows what the Station offers. Once someone you invited
-has an account, **Member passkeys** appears below **Project sharing with local
-accounts**; turn it on to add passkeys. It is off by default. To offer a work or
+**Sign-in methods** shows what the Station offers. To add passkeys, turn on
+**Member passkeys** in **Advanced → Host options**. To offer a work or
 social account, the operator can [configure an OpenID Connect provider](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
 If a provider shows **Unavailable**, someone who already has a local password
 can still use it. Matching email addresses do not join accounts.
@@ -385,10 +384,11 @@ Stations with Project sharing and separate deployment sign-in disabled.
   on hold. Try **Delete** again when the chat stops. If a schedule remains
   after deletion, [remove it in Automations](automations.md#project-schedules).
 
-**Schedules** lists the Project's own automations. Each run starts an agent
-and can spend model credits. A paused schedule shows **Turn on**. When
-Project schedules stopped being a preview, Station paused each existing one
-once unless the preview was on, so none started because of the update. See
+**Schedules** lists the Project's own automations while **Project schedules**
+is on in **Settings → Agent runs** (off by default; only the Station operator
+can change it). Each run starts an agent and can spend model credits. Turning
+it off holds every Project schedule: none runs and Run now is refused. A saved
+on choice for the former preview turned the setting on. See
 [Project schedules](automations.md#project-schedules).
 
 ### Open Factory
@@ -712,7 +712,8 @@ them, and a hosted Station does not show them. These have their own sections:
 [Task tracker follow-ups](#task-tracker-follow-ups),
 [Private connection for the Station app](#private-connection-for-the-station-app),
 [Continue after restart](#continue-after-restart),
-[GitHub automation settings](#github-automation-settings).
+[GitHub automation settings](#github-automation-settings) and
+[Archive settled conversations](#archive-settled-conversations).
 
 Where graduating would quietly turn back on something a saved "off" was
 holding back, the Station keeps it off once instead: Wi-Fi connections stay
@@ -755,6 +756,10 @@ other setting off until you turn it on.
   Turning it off hides the Task view and stops new tracking; existing
   attempts can still recover. See
   [Delegation attempt claims](https://github.com/kontourai/station/blob/main/docs/guides/delegation-attempt-claims.md#recover-a-paired-delegation-after-restart).
+- **Check fleet models before use** (**Settings → General → Agent runs**):
+  before routing work to a model another Station contributes, Station sends
+  it a test request. Each check can spend a completion on that Station. It
+  replaced the **Fleet consumer probes** preview.
 - **Dynamic HTTPS routes** (**Settings → Advanced → Host options**):
   discovers this Station's existing Tailscale Serve app and separate approval
   origins live, lets you save **Approval HTTPS origin** in Routes settings
@@ -770,10 +775,9 @@ other setting off until you turn it on.
   configured models with text requests in OpenAI or Anthropic format. It needs
   a direct loopback connection, and requests can spend provider credits. See
   [Gateway setup](https://github.com/kontourai/station/blob/main/docs/reference/local-v1-gateway.md#local-api-gateway).
-- **Member passkeys** (**Settings → Advanced → System → Accounts and sign-in**, below **Project
-  sharing with local accounts**, once a second person has an account): invited
-  people with Station accounts can create an account, sign in and recover with
-  a passkey. Passkeys work only at the configured sign-in address, selected in
+- **Member passkeys** (**Settings → Advanced → Host options**): invited people
+  with Station accounts can create an account, sign in and recover with a
+  passkey. Passkeys work only at the configured sign-in address, selected in
   Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its
   hostname orphans them. Turning it off keeps stored passkeys, but they cannot
   sign in. See [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview).
@@ -782,6 +786,11 @@ other setting off until you turn it on.
   unattended use from Codex, OpenCode, Claude and other compatible engines.
   Tools can run plugin code or contact outside services. Only the Station
   Owner in person can change it. See [Plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md).
+- **Daily database size samples** (**Settings → Advanced → Host options**):
+  Station records database sizes once a day so the storage report can show
+  growth. Each sample scans the databases in the background. The storage
+  report itself is always available; see
+  [Inspect database storage](#inspect-database-storage).
 
 ## Orbit
 
@@ -1125,6 +1134,10 @@ home folder would let it change access to everything there.
 off, and only the Station operator can change it. A saved on choice for a
 former preview turned its setting on.
 
+- **GitHub automation observations** watches configured GitHub automation
+  sources for workflow runs, and for new issues and pull requests where a rule
+  watches them. It uses GitHub API requests and starts no agents. Turning it
+  off stops new observations; history stays.
 - **GitHub automation Tasks** lets explicitly granted, live rules start Tasks,
   including rules that run in steps and wait for your answer between them.
   Each start can spend model tokens under the rule's budget. Turning it off
@@ -1302,13 +1315,8 @@ device separately. Relay invitations open a separate setup in **Computers**.
 
 ## GitHub automations
 
-This section lists the Automation sources, rules, open episodes and recent
-deliveries. A paused source shows **Turn on**. Station watches each source
-that is on, for workflow runs and for new issues and pull requests where a
-rule watches them, using GitHub API requests; it starts no agents by itself.
-When observations stopped being a Feature preview, Station paused each
-source once unless the preview had been on, so the update started watching no
-repository. Each count is the number
+With **GitHub automation observations** on, this section lists the Automation
+sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
@@ -1324,7 +1332,8 @@ to create or edit a rule.
 ### Try new-issue triage on Station
 
 To review existing issues, use [Import issue](getting-started.md#bring-an-issue-into-your-backlog).
-For new arrivals, use a GitHub polling source for
+For new arrivals, enable **GitHub automation observations** and **GitHub
+new issue and pull request triggers**. Use a GitHub polling source for
 `kontourai/station` with issue read access. Its grants must allow
 `dispatch-task` for the Project and Agent in the rule.
 
@@ -1559,21 +1568,23 @@ sample. Station continues ordinary work when it shows a warning.
 
 The report shows unavailable details when a store is busy, uses rollback
 journaling, lacks live WAL sidecars, or exceeds the scan budget. Growth needs
-matching samples from one and seven days ago. Station records one sample a
-day by itself: it lists the database files and their sizes, which takes well
-under a second, and keeps the samples on this computer. See the [database storage report
+matching samples from one and seven days ago. Station records those samples
+only while **Daily database size samples** is on, under **Settings → Advanced
+→ Host options**. It is off by default because each sample scans the databases
+in the background, once a day, and can briefly increase disk activity. A
+Station whose operator turned the Database storage report preview on before
+December 21, 2026 starts with it on. See the [database storage report
 reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#database-storage-report) for measurement and
 privacy details.
 
 ### Archive settled conversations
 
-When older conversations take up a lot of room, the storage report in
-**Settings → Diagnostics** offers **Archive older conversations**, with how
-much it could free. It appears only when that is at least 100 MiB. Choose
-**Archive** and Station moves conversations that have been inactive for 30
-days into a local archive, a few at a time while it is idle, until none are
-left; the row shows **Archiving** meanwhile. Their titles stay in history and
-remain searchable. Open a conversation to restore its transcript and continue with
+On a personal Station, turn on **Archive older conversations** in **Settings →
+Host options**. It starts off. A Station that had the **Conversation database
+retention** Feature Preview on before December 21, 2026 starts with it on.
+While it is on, Station checks, while it is idle, for conversations that have
+been inactive for 30 days. Their titles stay in history and remain
+searchable. Open a conversation to restore its transcript and continue with
 the usual message controls. Deleting the conversation uses the usual delete
 action.
 
@@ -1586,10 +1597,10 @@ Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.co
 would compact superseded `tool.progress` rows from settled calls before
 archival. The two changes are compatible and can ship independently.
 
-The storage report shows the archive alongside the hot database. The hot file
-can shrink after compaction, while the archive grows as it takes ownership of
-event and content rows. A restart ends a run; choose **Archive** again to
-continue. You can still open, continue, or delete archived conversations.
+Enable **Database storage report** to see the archive alongside the hot
+database. The hot file can shrink after compaction, while the archive grows as
+it takes ownership of event and content rows. Turning the setting off stops
+new moves. You can still open, continue, or delete archived conversations.
 The [configuration reference](https://github.com/kontourai/station/blob/main/docs/reference/config.md#conversation-database-retention)
 covers the inactivity window and disk budget.
 

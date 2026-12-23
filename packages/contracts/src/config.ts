@@ -240,6 +240,8 @@ export interface AppConfig {
   durableStationAgent?: boolean;
   /** `peer-delegation-recovery`: track portable requests to a paired Station and recover accepted results after restart. */
   peerDelegationRecovery?: boolean;
+  /** `fleet-consumer-probes`: send a test request to a peer-contributed model before routing work to it. */
+  fleetConsumerProbes?: boolean;
   /** `dynamic-route-publications`: discover this Station's Tailscale app and approval origins live and name the app origin in Nearby. */
   dynamicRoutePublications?: boolean;
   /** `local-v1-gateway`: serve configured models to inference-scoped loopback clients in OpenAI or Anthropic format. */
@@ -254,6 +256,8 @@ export interface AppConfig {
    */
   /** `plugin-tool-gateway`: Codex, OpenCode, Claude and ACP engines can call an installed Agent's approved plugin tools. Only the operator in person may change it; hosted Stations ignore it. */
   pluginToolGateway?: boolean;
+  /** `storage-report`: Station keeps one local database size sample per day for the storage report's growth figures. */
+  storageSizeSamples?: boolean;
   /**
    * New chats on a personal Station start with a brief of the Private memory
    * the owner confirmed, which goes to the chat's model provider. **Default
@@ -319,6 +323,14 @@ export interface AppConfig {
    * Read every poll by `AttachedSessionFollowService`.
    */
   attachedSessionsOutsideProjects?: boolean;
+  /**
+   * Whether a personal Station moves older settled runtime conversations and
+   * their event content into a local SQLite archive, in the background while
+   * the Station is idle. **Default off.** Archived conversations stay
+   * readable. Replaced the `conversation-retention` Feature Preview; a home
+   * that had it on starts with this on.
+   */
+  conversationRetention?: boolean;
   /**
    * Whether a connected Windows or macOS desktop app may browse the local
    * network for Station advertisements when its Stations dialog or Connect a
@@ -397,6 +409,25 @@ export interface AppConfig {
    * change it.
    */
   coordinatorChat?: boolean;
+  /**
+   * Project schedules: each run starts a new Task in its Project. **Default
+   * off**: off holds every Project schedule, so none runs and Run now is
+   * refused; the schedules are kept. Replaced the `project-schedules`
+   * Feature Preview; a saved on choice is carried here once at startup. Only
+   * the Station operator can change it.
+   */
+  projectSchedules?: boolean;
+  /**
+   * Observe configured GitHub automation sources (workflow runs, and new
+   * issues and pull requests for rules that watch them) without starting
+   * agents. **Default off**: polling uses GitHub API requests on its own.
+   * Off stops new observation effects and discards in-flight results;
+   * history stays. Replaced the `github-automation-observations` and
+   * `github-automation-new-items` Feature Previews; a saved on choice for
+   * observations is carried here once at startup. Only the Station operator
+   * can change it.
+   */
+  githubAutomationObservations?: boolean;
   /**
    * Let explicitly granted, live GitHub automation rules start Tasks,
    * including rules that run in steps and wait for a person between them.

@@ -291,11 +291,11 @@ describe('conversation database retention', () => {
     },
   );
 
-  test('the timer waits for an archive run and preserves a session with a pinned Board widget', async () => {
+  test('the timer waits for the setting and preserves a session with a pinned Board widget', async () => {
     const { path, store, db } = fixture();
     const home = tempDir('station-retention-setting-');
     const logger = createLogger({ name: 'retention-setting-test' });
-    // "Archive older conversations" as composition reads it: not requested.
+    // The `conversationRetention` setting as composition reads it: default off.
     const config: { conversationRetention?: boolean } = {};
     const boards = new BoardStore(join(home, 'boards'));
     await boards.pin(
@@ -338,7 +338,7 @@ describe('conversation database retention', () => {
     }
   });
 
-  test('ending a run stops new moves and keeps archived conversations readable; a new run resumes', async () => {
+  test('turning the setting off stops new moves and keeps archived conversations readable; turning it on again resumes', async () => {
     const { path, store, db } = fixture();
     const logger = createLogger({ name: 'retention-off-test' });
     const config: { conversationRetention?: boolean } = {};
@@ -383,94 +383,6 @@ describe('conversation database retention', () => {
     } finally {
       stop();
       vi.useRealTimers();
-      db.close();
-      store.close();
-    }
-  });
-
-  test('a run settles once a full walk moves nothing, leaving a conversation in use hot', async () => {
-    const { path, store, db } = fixture();
-    const logger = createLogger({ name: 'retention-settle-test' });
-    seed(store, 'settled');
-    seed(store, 'in-use');
-    let requested = true;
-    const settled = vi.fn(() => {
-      requested = false;
-    });
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    vi.setSystemTime(future());
-    const stop = startConversationRetention({
-      store,
-      path,
-      enabled: () => requested,
-      onSettled: settled,
-      runtimeBlocker: () => (id) => id === 'in-use',
-      idle: () => false,
-      logger,
-    });
-    try {
-      vi.advanceTimersByTime(60_000);
-      expect(hotCount(db, 'settled')).toBe(0);
-      expect(settled).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(60_000);
-      expect(settled).toHaveBeenCalledOnce();
-      expect(requested).toBe(false);
-      expect(hotCount(db, 'in-use')).toBe(3);
-      vi.advanceTimersByTime(60_000);
-      expect(settled).toHaveBeenCalledOnce();
-    } finally {
-      stop();
-      vi.useRealTimers();
-      db.close();
-      store.close();
-    }
-  });
-
-  test('the storage report offers archiving only when it would free enough', async () => {
-    const { path, store, db } = fixture();
-    const home = dirname(path);
-    const offer = async (
-      archive?: Partial<{ running: boolean; minBytes: number }>,
-    ) =>
-      (
-        await createStorageReport(
-          home,
-          archive && {
-            days: () => 30,
-            running: () => archive.running === true,
-            ...(archive.minBytes !== undefined
-              ? { minBytes: archive.minBytes }
-              : {}),
-          },
-        ).report()
-      ).archiveOffer;
-    try {
-      seed(store, 'settled', { large: true });
-      // Nothing is past the retention window yet: nothing to gain.
-      await expect(offer({ minBytes: 1 })).resolves.toBeNull();
-
-      vi.spyOn(Date, 'now').mockReturnValue(future());
-      const found = await offer({ minBytes: 1 });
-      expect(found).toEqual({
-        sessions: 1,
-        estimatedBytes: expect.any(Number),
-        days: 30,
-        running: false,
-      });
-      expect(found!.estimatedBytes).toBeGreaterThan(30_000);
-      // Too little to free is not offered; a run already going still shows.
-      await expect(offer({ minBytes: 64 * 1024 ** 2 })).resolves.toBeNull();
-      await expect(
-        offer({ minBytes: 64 * 1024 ** 2, running: true }),
-      ).resolves.toMatchObject({ sessions: 1, running: true });
-      // A Station that cannot archive says nothing about it.
-      await expect(offer()).resolves.toBeUndefined();
-
-      // Once archived there is nothing left to gain.
-      expect(run(store).moved).toHaveLength(1);
-      await expect(offer({ minBytes: 1 })).resolves.toBeNull();
-    } finally {
-      vi.restoreAllMocks();
       db.close();
       store.close();
     }

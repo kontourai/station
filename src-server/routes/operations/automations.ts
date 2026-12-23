@@ -11,7 +11,8 @@
  * grant repair or publication keep their own surface
  * (`/api/isolated-repairs`), which checks that setting's setup. Disabling
  * and deleting narrow authority, so they need no expected fingerprint and
- * stay available on a Station that does not observe GitHub.
+ * stay available while the default-off `githubAutomationObservations`
+ * setting is off.
  *
  * #5869: a `dispatch-task` rule may declare `steps` only while the
  * default-off `githubAutomationTasks` setting is on; off, the field is
@@ -66,6 +67,7 @@ import {
 } from '../../services/automation/github-poll.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import type { Logger } from '../../utils/logger.js';
 import { mayReviewAutomation } from './automation-operator-proof.js';
 
@@ -89,10 +91,7 @@ export type AutomationOperator = Readonly<{
 type ReviewerSession = Readonly<{ principalId: string; current(): boolean }>;
 
 export interface AutomationRouteDependencies {
-  /**
-   * Whether this Station observes GitHub: on wherever a poller is composed
-   * (observations graduated on 2026-12-21), absent on a hosted Station.
-   */
+  /** The default-off `githubAutomationObservations` setting. */
   preview: FeaturePreviewSelector | undefined;
   listDeliveries(limit: number): AutomationDeliveryRecord[];
   listPolls(): AutomationPollRecord[];
@@ -423,11 +422,15 @@ export function createAutomationRoutes(
     true;
   const previewDisabled = (c: Context) =>
     c.json(
-      {
-        success: false,
-        error: "This Station doesn't observe GitHub.",
-        code: 'automation_observations_unavailable',
-      },
+      settingDisabledRefusal(
+        'githubAutomationObservations',
+        'GitHub automation observations',
+        {
+          section: 'Agent runs',
+          view: 'agent-runs',
+          highlight: 'github-automation-observations',
+        },
+      ),
       404,
     );
   const body = async (request: Request): Promise<unknown> => {

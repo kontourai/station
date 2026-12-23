@@ -4,7 +4,6 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type {
   StorageReport,
-  StorageReportArchiveOffer,
   StorageReportStore,
 } from '@kontourai/station-contracts/system-status';
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
@@ -15,8 +14,6 @@ const DAY_MS = 86_400_000;
 const SCAN_TIMEOUT_MS = 8_000;
 const SIZE_WARNING_BYTES = 2 * 1024 ** 3;
 const GROWTH_WARNING_BYTES = 500 * 1024 ** 2;
-/** Below this, "Archive older conversations" is not offered. */
-export const ARCHIVE_OFFER_MIN_BYTES = 100 * 1024 ** 2;
 type History = Record<string, Record<string, number>>;
 type FileSizes = Pick<StorageReportStore, 'path' | 'fileBytes' | 'walBytes'>;
 type ScanMessage =
@@ -27,23 +24,10 @@ type ScanMessage =
       pages?: StorageReportStore['pages'];
       largestTables?: StorageReportStore['largestTables'];
     }
-  | {
-      largestSessions: StorageReport['largestSessions'];
-      archivable?: Pick<
-        StorageReportArchiveOffer,
-        'sessions' | 'estimatedBytes'
-      >;
-    };
-type Scan = StorageReport & {
-  archivable?: Pick<StorageReportArchiveOffer, 'sessions' | 'estimatedBytes'>;
-};
+  | { largestSessions: StorageReport['largestSessions'] };
 
-function scan(
-  home: string,
-  detailed: boolean,
-  archiveCutoff?: string,
-): Promise<Scan> {
-  const report: Scan = {
+function scan(home: string, detailed: boolean): Promise<StorageReport> {
+  const report: StorageReport = {
     sampledAt: Date.now(),
     inventoryComplete: false,
     stores: [],
@@ -61,7 +45,6 @@ function scan(
         home,
         orchestrationPath: orchestrationStorePath(home),
         detailed,
-        ...(archiveCutoff ? { archiveCutoff } : {}),
       }),
     ],
     {
@@ -90,7 +73,6 @@ function scan(
         report.stores.push(store);
       } else if ('largestSessions' in message) {
         report.largestSessions = message.largestSessions;
-        if (message.archivable) report.archivable = message.archivable;
       } else {
         const store = byPath.get(message.path);
         if (store && message.pages) store.pages = message.pages;
@@ -113,21 +95,7 @@ function scan(
   });
 }
 
-/**
- * "Archive older conversations", where this Station can archive them: the
- * retention window and whether a run the operator started is going.
- */
-export interface StorageArchiveRun {
-  days(): number;
-  running(): boolean;
-  /** Defaults to {@link ARCHIVE_OFFER_MIN_BYTES}. */
-  minBytes?: number;
-}
-
-export function createStorageReport(
-  homeDir: string,
-  archive?: StorageArchiveRun,
-) {
+export function createStorageReport(homeDir: string) {
   const home = resolve(homeDir);
   const sampleDir = join(home, 'data', 'storage-report');
   const samplePath = join(sampleDir, 'daily-sizes.json');
@@ -143,12 +111,14 @@ export function createStorageReport(
     }
   }
 
-  async function sampleDaily() {
+  async function sampleDaily(enabled: () => boolean) {
+    if (!enabled()) return;
     const day = Math.floor(Date.now() / DAY_MS);
     const history = await readHistory();
     if (history[day]) return;
     const report = await scan(home, false);
-    if (!report.inventoryComplete) return;
+    // Turned off while the scan ran: save nothing.
+    if (!report.inventoryComplete || !enabled()) return;
     const reportDay = Math.floor(report.sampledAt / DAY_MS);
     if (history[reportDay]) return;
     const updated = Object.fromEntries(
@@ -175,25 +145,8 @@ export function createStorageReport(
     }
   }
 
-  async function report(): Promise<StorageReport> {
-    const days = archive?.days();
-    const { archivable, ...data } = await scan(
-      home,
-      true,
-      days === undefined
-        ? undefined
-        : new Date(Date.now() - days * DAY_MS).toISOString(),
-    );
-    if (archive && days !== undefined) {
-      const running = archive.running();
-      data.archiveOffer =
-        archivable &&
-        (running ||
-          archivable.estimatedBytes >=
-            (archive.minBytes ?? ARCHIVE_OFFER_MIN_BYTES))
-          ? { ...archivable, days, running }
-          : null;
-    }
+  async function report() {
+    const data = await scan(home, true);
     const day = Math.floor(data.sampledAt / DAY_MS);
     const history = await readHistory();
     for (const store of data.stores) {
@@ -215,9 +168,14 @@ export function createStorageReport(
   }
 
   return {
-    /** Saves today's size sample unless one exists. */
-    sample() {
-      activeSample ??= sampleDaily().finally(() => {
+    /**
+     * Saves today's size sample unless one exists. `enabled` is read before
+     * the scan and again before the write, so a sample started while the
+     * `storageSizeSamples` setting was on saves nothing once it is turned
+     * off.
+     */
+    sample(enabled: () => boolean = () => true) {
+      activeSample ??= sampleDaily(enabled).finally(() => {
         activeSample = undefined;
       });
       return activeSample;
@@ -234,20 +192,18 @@ export function createStorageReport(
 type StorageReportService = ReturnType<typeof createStorageReport>;
 
 /**
- * The daily sampler, always on since 2026-12-21 (it was the
- * `storageSizeSamples` setting): one minute after start, then hourly. A tick
- * reads only the small sample file unless today's sample is missing; then one
- * worker process lists the home's database files and their sizes (no
- * database is opened). Measured on a home with 10,000 entries: about 0.3 s
- * and 60 ms of CPU, once a day. Samples stay in the home. Returns the tick
- * the timers run.
+ * The daily sampler: one minute after start, then hourly. Each tick and each
+ * write reads the `storageSizeSamples` setting, so with it off no scan starts
+ * and no sample is saved, including after a restart. Returns the tick the
+ * timers run.
  */
 export function scheduleStorageSamples(
+  enabled: () => boolean,
   storage: Pick<StorageReportService, 'sample'>,
   timers: NodeJS.Timeout[],
 ): () => void {
   const tick = () => {
-    void storage.sample().catch(() => undefined);
+    if (enabled()) void storage.sample(enabled).catch(() => undefined);
   };
   timers.push(
     setTimeout(tick, 60_000).unref(),

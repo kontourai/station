@@ -35,30 +35,14 @@ box and pushed both down, listed unstarted Tasks as in progress and showed
 short IDs instead of Project names. Release 01's All work page at `/tasks`
 replaces it and retires the preview.
 
-On December 23, 2026 the owner reviewed the new settings:
-
-- **No setting, always available.** Project schedules and GitHub automation
-  observations (with new issue and pull request triggers): creating a
-  schedule or turning a source on is the choice. Unless the old preview was
-  saved on, startup pauses each existing enabled schedule or source once,
-  before any may run, and each shows **Turn on**. The storage report's daily
-  size sample is always on; it lists database files and sizes in about 0.3 s.
-- **Removed.** Fleet consumer probes, and the conversation retention setting.
-  The storage report offers **Archive older conversations** when archiving
-  would free at least 100 MiB; one run uses the existing retention job.
-- **Switches, off.** `durableStationAgent` stays a switch while its cost is
-  measured. Remote delegation recovery and Task tracker follow-ups keep
-  their copy, which names GitHub only.
-- **Moved.** Member passkeys shows below Project sharing with local accounts
-  once a second person has an account.
-
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
-`githubAutomationTasks`, `isolatedGitHubRepairs`, `pullRequestAgentFeedback`,
-`taskTrackerFollowUps`, `pinnedLocalHost`, `desktopNearbyDiscovery`,
+`projectSchedules`, `githubAutomationObservations`, `githubAutomationTasks`,
+`isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
+`pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
-`peerDelegationRecovery`, `dynamicRoutePublications`, `localV1Gateway`,
-`memberPasskeys`, `pluginToolGateway` (all off by default) and
-`privateMemoryBrief` (on by default). See
+`peerDelegationRecovery`, `fleetConsumerProbes`, `dynamicRoutePublications`,
+`localV1Gateway`, `memberPasskeys`, `pluginToolGateway`, `storageSizeSamples`
+(all off by default) and `privateMemoryBrief` (on by default). See
 [the settings reference](../reference/config.md) and
 [Settings that replaced Feature previews](../user/settings.md#settings-that-replaced-feature-previews).
 
@@ -86,7 +70,7 @@ preview" outcomes are superseded.
 | `continue-unattended-after-restart` | Continue unattended work after restart | Projects | Setting `continueUnattendedAfterRestart`, off by default. A saved "on" carries over. |
 | `conversation-mcp` | Station in other apps | Chat | Graduated. |
 | `conversation-resolution` | Open and Settled inbox | Chat | Graduated. |
-| `conversation-retention` | Conversation database retention | Chat | No setting. The storage report offers **Archive older conversations** when archiving would free at least 100 MiB; one run uses the existing retention job. |
+| `conversation-retention` | Conversation database retention | Chat | Setting `conversationRetention`, off by default. A saved "on" carries over. |
 | `coordinator-session` | Coordinator chat | Projects | Setting `coordinatorChat`, off by default. A saved "on" carries over. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Engines | Graduated. |
 | `delegation-grants` | Delegation grants | Engines | Graduated. |
@@ -98,10 +82,10 @@ preview" outcomes are superseded.
 | `durable-station-agent` | Crash-durable Station Agent | Engines | Setting `durableStationAgent`, off by default. A saved "on" carries over. |
 | `dynamic-route-publications` | Dynamic HTTPS routes | Engines | Setting `dynamicRoutePublications`, off by default. A saved "on" carries over. |
 | `engine-launch-settings` | Engine program and environment | Engines | Graduated. |
-| `fleet-consumer-probes` | Fleet consumer probes | Engines | Removed with its setting: each check spent a completion on another Station. Routing keeps the peer's capped claim, as with probes off. |
+| `fleet-consumer-probes` | Fleet consumer probes | Engines | Setting `fleetConsumerProbes`, off by default. A saved "on" carries over. |
 | `github-automation-actions` | GitHub automation Tasks | Projects | Setting `githubAutomationTasks`, off by default. A saved "on" carries over. |
-| `github-automation-new-items` | GitHub new issue and pull request triggers | Projects | Graduated with observations; follows each source. |
-| `github-automation-observations` | GitHub automation observations | Projects | Graduated: turning a source on is the choice. Unless the preview was saved on, startup pauses each enabled source once, before any poll; Turn on in Settings → GitHub automations. |
+| `github-automation-new-items` | GitHub new issue and pull request triggers | Projects | Folded into `githubAutomationObservations`. A saved "off" holds that setting off. |
+| `github-automation-observations` | GitHub automation observations | Projects | Setting `githubAutomationObservations`, off by default. A saved "on" carries over. |
 | `github-issue-import` | GitHub issue import | Projects | Graduated. |
 | `github-task-updates` | GitHub Task updates | December additions | Graduated. |
 | `global-find` | Global find | Chat | Graduated. |
@@ -120,7 +104,7 @@ preview" outcomes are superseded.
 | `local-speech` | Local speech | Chat | Graduated. |
 | `local-v1-gateway` | Local API gateway | Engines | Setting `localV1Gateway`, off by default. A saved "on" carries over. |
 | `lsp-code-intelligence` | LSP code intelligence | Engines | Graduated. |
-| `member-passkeys` | Member passkeys | Engines | Setting `memberPasskeys`, off by default, with no row of its own: it shows below Project sharing with local accounts once a second person has an account. A saved "on" carries over. Release 12 reviews it before it is turned on. |
+| `member-passkeys` | Member passkeys | Engines | Setting `memberPasskeys`, off by default. A saved "on" carries over. |
 | `milestone-feed` | Milestone feed | Projects | Graduated. |
 | `native-attention-badge` | iPhone attention badge | Chat | Graduated. |
 | `native-project-browser` | Native Project browser | Chat | Graduated. |
@@ -142,7 +126,7 @@ preview" outcomes are superseded.
 | `project-coordination` | Project memory, models and usage | Projects | Graduated. |
 | `project-pause-archive` | Pause Projects | Projects | Graduated. |
 | `project-room-coordinator` | Coordinator in #general | Projects | Graduated. |
-| `project-schedules` | Project schedules | Projects | Graduated: creating a schedule is the choice. Unless the preview was saved on, startup pauses each enabled Project schedule once; Turn on in Project settings. |
+| `project-schedules` | Project schedules | Projects | Setting `projectSchedules`, off by default. A saved "on" carries over. |
 | `project-sharing-setting` | Project sharing setting | Projects | Graduated. |
 | `project-supervision` | Project supervision | Projects | Folded into `coordinatorChat`. A saved "off" holds that setting off. |
 | `prompt-links` | Prompt links | Chat | Graduated. |
@@ -171,7 +155,7 @@ preview" outcomes are superseded.
 | `station-default-tools` | Station tools in chats | Chat | Setting `stationDefaultTools`, off by default. A saved "on" carries over. |
 | `station-fleet-dashboard` | Station Fleet | Engines | Graduated. |
 | `station-voice` | Station Voice | Chat | Graduated. |
-| `storage-report` | Database storage report | Engines | Graduated, with one daily size sample always on (about 0.3 s and 60 ms of CPU on a home with 10,000 entries; samples stay local). |
+| `storage-report` | Database storage report | Engines | Setting `storageSizeSamples`, off by default. A saved "on" carries over. |
 | `task-answer-handoff` | Task answer handoff | Projects | Graduated. |
 | `task-capabilities` | Task capabilities | Projects | Graduated. |
 | `task-collaboration` | Task collaboration | Projects | Graduated. |
@@ -196,7 +180,7 @@ Two of the original 14 reviews remain due **January 8, 2027**.
 | Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
 | --- | --- | --- |
 | `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
-| `fleet-consumer-probes` | Removed 2026-12-23. A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-routing-no-probes.test.ts) sees no completion, even for a home that saved the old setting on. | None. |
+| `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
 
 Workload budget settings graduated in #6579. Ten other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention

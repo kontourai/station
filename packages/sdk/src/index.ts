@@ -1113,7 +1113,6 @@ export {
   useDismissTaskLearningMutation,
   useDispatchTaskMutation,
   useEditJob,
-  useEnableAutomationSource,
   useEngineConnectionsQuery,
   useEnrolmentQuery,
   useFeedbackGuidelinesQuery,

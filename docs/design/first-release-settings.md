@@ -175,8 +175,8 @@ On a phone: As the previous screen.
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Content trust settings | Graduated on 2026-12-21 | Customize → Tools shows each server's trust classification and permissions. |
 | Reviewed tariff sources | Graduated 2026-12-21 | Owner decision. Operator-only on personal Stations. |
-| Fleet consumer probes | Removed | Retired 2026-12-21 into a setting, then removed on 2026-12-23 by owner decision: Station routes on the peer's claim and sends no test request. |
-| Member passkeys | Setting, off by default | Retired 2026-12-21 by owner decision into `memberPasskeys`. Since 2026-12-23 it has no row of its own: it shows below Project sharing with local accounts once a second person has an account. A saved preview choice of on carries over. Release 12 reviews it before it is turned on. |
+| Fleet consumer probes | Setting, off by default | Retired 2026-12-21 by owner decision into **Check fleet models before use** (`fleetConsumerProbes`). A saved preview choice of on carries over. |
+| Member passkeys | Setting, off by default | Retired 2026-12-21 by owner decision into `memberPasskeys` under Host options. A saved preview choice of on carries over. |
 | Station orchestration instructions | Graduated in #5703 | The Tools tab on each Agent has the switch. The first turn shows the instructions Station prepared. The retired `station-orchestration-instructions` ID is reserved. |
 | Codex browser and device tools | Setting, off by default | Retired 2026-12-21 by owner decision into `codexBoundTools` under Agent runs. A saved preview choice of on carries over. |
 | Codex tool families | Graduated 2026-12-21 | Owner decision. The Codex version check still decides admission. |

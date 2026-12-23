@@ -1,15 +1,9 @@
-import type { StorageReportArchiveOffer } from '@kontourai/station-contracts/system-status';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import {
-  useArchiveOlderConversationsMutation,
-  useStorageReportQuery,
-} from '@kontourai/station-sdk/storage-report';
+import { useStorageReportQuery } from '@kontourai/station-sdk/storage-report';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
-import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
-import { OutcomeChip } from '../../components/WriteOutcome';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { formatBytes } from '../../utils/formatBytes';
 import { SettingsPageRow } from './SettingsPageRow';
@@ -19,47 +13,6 @@ function formatGrowth(bytes: number | null) {
   if (bytes === null) return 'Waiting for sample';
   if (bytes === 0) return formatBytes(0);
   return `${bytes > 0 ? '+' : '−'}${formatBytes(Math.abs(bytes))}`;
-}
-
-/**
- * "Archive older conversations": offered by the report only when archiving
- * would free a meaningful amount, or while a run is going.
- */
-function ArchiveOffer({
-  apiBase,
-  offer,
-}: {
-  apiBase: string;
-  offer: StorageReportArchiveOffer;
-}) {
-  const archive = useArchiveOlderConversationsMutation(apiBase);
-  const running = offer.running || archive.isPending;
-  return (
-    <SettingsPageRow
-      label="Archive older conversations"
-      description={`Could free up to ${formatBytes(offer.estimatedBytes)} from chats idle ${offer.days}+ days. They stay readable; a new message reopens one.`}
-      outcome={
-        archive.isError ? (
-          <OutcomeChip
-            tone="negative"
-            chip="Not started"
-            hover={`It said: ${userFacingErrorMessage(archive.error)}`}
-          />
-        ) : undefined
-      }
-      control={
-        running ? (
-          <StatusChip tone="active" running>
-            Archiving
-          </StatusChip>
-        ) : (
-          <Button variant="secondary" onClick={() => archive.mutate()}>
-            Archive
-          </Button>
-        )
-      }
-    />
-  );
 }
 
 export function StorageReportPanel({ apiBase }: { apiBase: string }) {
@@ -118,12 +71,6 @@ export function StorageReportPanel({ apiBase }: { apiBase: string }) {
               >
                 Refresh report
               </Button>
-              {report.data.archiveOffer && (
-                <ArchiveOffer
-                  apiBase={apiBase}
-                  offer={report.data.archiveOffer}
-                />
-              )}
               {!report.data.inventoryComplete && (
                 <p>Some database files could not be inspected.</p>
               )}

@@ -472,8 +472,8 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       );
       return previews;
     };
-    // No switch is offered; a personal Station lists a graduated entry,
-    // read as on.
+    // No switch is offered; a personal Station lists a graduated entry
+    // carrying the GitHub automation observations setting.
     const ids = (previews: FeaturePreviewRegistry) => [
       ...previews
         .list()

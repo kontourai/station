@@ -621,6 +621,17 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'fleetConsumerProbes',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Check fleet models before use',
+    help: 'Station sends a test request to a model another Station contributes before routing work to it.',
+    // Read before each fleet routing decision (station-runtime.ts `fleetProbes`).
+    description:
+      'Send a test request to a model another Station contributes before routing work to it. Off by default: each check can spend a completion on that Station.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'dynamicRoutePublications',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -692,6 +703,18 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineSetting({
+    key: 'storageSizeSamples',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Daily database size samples',
+    help: 'Station records database sizes once a day so the storage report can show growth.',
+    // Read at each hourly sampler tick and before each write
+    // (services/infra/storage-report.ts `scheduleStorageSamples`).
+    description:
+      'Record this Station’s database sizes once a day so Diagnostics can show growth. Off by default: each sample scans the databases in the background and can briefly increase disk activity. The storage report itself is always available.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'stationDefaultTools',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -740,6 +763,18 @@ export const APP_SETTINGS_REGISTRY = [
     // Confirmed against attached-session-follow-service.ts:
     // `attachedSessionsOutsideProjectsEnabled` reads `!== false`.
     defaultValue: true,
+  }),
+  defineSetting({
+    key: 'conversationRetention',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Archive older conversations',
+    help: 'Moves older settled conversations into a local archive while Station is idle, where they stay readable.',
+    // Read before every pass of the retention job (runtime-routes.ts
+    // `startConversationRetention`); personal Stations only.
+    description:
+      'Move settled conversations past the retention window (30 days unless the host sets another) into a local archive on this Station while it is idle. Uses disk space; compaction briefly increases disk activity. Off by default.',
+    defaultValue: false,
   }),
   defineSetting({
     key: 'desktopNearbyDiscovery',
@@ -857,6 +892,26 @@ export const APP_SETTINGS_REGISTRY = [
     help: 'Let people make one chat their personal agent, woken when their work needs them.',
     description:
       'Each wake is a model call, and opted-in Task supervision can queue turns. Turning it off keeps each chosen chat and its notes; nothing is woken. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'projectSchedules',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Project schedules',
+    help: 'Run Project schedules, each run starting a new Task in its Project.',
+    description:
+      'Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs and Run now is refused. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'githubAutomationObservations',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'GitHub automation observations',
+    help: 'Watch configured GitHub sources for workflow runs, issues and pull requests.',
+    description:
+      'Uses GitHub API requests and bounded private delivery storage, and starts no agents. Turning it off stops new observations; history stays. Off by default.',
     defaultValue: false,
   }),
   defineSetting({

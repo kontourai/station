@@ -273,7 +273,6 @@ vi.mock('@kontourai/station-sdk', async () => {
     }),
     useAutomationEpisodes: () => ({ data: { episodes: [] } }),
     useAutomationDeliveries: () => ({ data: { deliveries: [], polls: [] } }),
-    useEnableAutomationSource: () => ({ mutate: vi.fn(), isPending: false }),
     // Exercise the catalog with a server that supports staged updates.
     useCoreUpdateStatusQuery: () => ({
       data: {

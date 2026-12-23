@@ -1,22 +1,17 @@
 /**
- * #6294: GitHub automation observations graduated (2026-12-21) through the
- * REAL `configureRuntimeSupportServices`. The scheduler service is replaced
- * only to capture the `automationPoller` the composition hands it; the
- * retired-choice settle, Automation store, shared ledger and observation
- * poller are real. GitHub is a local fixture behind a stubbed global `fetch`
- * (the transport's default), so no request leaves the process.
+ * #6294: the default-off `githubAutomationObservations` setting (which
+ * replaced the `github-automation-observations` preview) through the REAL
+ * `configureRuntimeSupportServices`. The scheduler service is replaced only
+ * to capture the `automationPoller` the composition hands it; the setting
+ * switch, Automation store, shared ledger and observation poller
+ * are real. GitHub is a local fixture behind a stubbed global `fetch` (the
+ * transport's default), so no request leaves the process.
  *
- * A home whose saved preview choice was not "on" never polled, so startup
- * pauses each enabled source once before any tick may ask GitHub; a saved
- * "on" keeps observing. The service suite proves the poller's own decisions.
+ * The service suite proves the poller's decisions with its own selector; this
+ * proves composition hands the scheduler tick that poller, and hands the
+ * routes the same live choice the poller reads.
  */
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AutomationConfiguration } from '@kontourai/station-contracts/automation';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -43,11 +38,8 @@ const { configureRuntimeSupportServices } = await import(
 const { EventBus } = await import(
   '../../../services/orchestration/event-bus.js'
 );
-const { FeaturePreviewRegistry, featurePreviewStatePath } = await import(
+const { FeaturePreviewRegistry } = await import(
   '../../../services/feature-previews/feature-preview-registry.js'
-);
-const { automationConfigurationFingerprint } = await import(
-  '../../../services/automation/automation-intent.js'
 );
 const { QUALIFICATION_RULE, workflowRun } = await import(
   '../../../services/automation/__tests__/fixtures/workflow-run-fixture.js'
@@ -118,6 +110,7 @@ afterEach(async () => {
 });
 
 function compose() {
+  const saved: { githubAutomationObservations?: boolean } = {};
   const featurePreviews = new FeaturePreviewRegistry(home, {
     info: () => undefined,
     error: () => undefined,
@@ -133,7 +126,7 @@ function compose() {
       },
       configLoader: {
         getProjectHomeDir: () => home,
-        readAppConfigSync: () => ({}),
+        readAppConfigSync: () => saved,
       },
       featurePreviews,
       taskFollowUps: undefined,
@@ -156,7 +149,7 @@ function compose() {
   };
   const poller = options.builtin.automationPoller;
   closers.unshift(() => poller.close());
-  return { poller, services };
+  return { poller, saved, services };
 }
 
 const routeChoice = (services: ReturnType<typeof compose>['services']) =>
@@ -165,79 +158,53 @@ const routeChoice = (services: ReturnType<typeof compose>['services']) =>
     disabled: () => 'off',
   });
 
-/** The retired preview's saved entry, once startup has settled it. */
-const settled = () =>
-  vi.waitFor(() =>
-    expect(
-      JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))[
-        'github-automation-observations'
-      ],
-    ).toMatchObject({ migratedTo: 'graduated' }),
-  );
-
-function githubFixture() {
+test('the composed tick observes only while the setting is on, and the routes read the same choice', async () => {
   const runAt = Date.now() - 60_000;
-  const fetcher = vi.fn(async (_url: string | URL | Request) =>
-    Response.json({
+  let disableDuringRequest = false;
+  const { poller, saved, services } = compose();
+  const fetcher = vi.fn(async (_url: string | URL | Request) => {
+    if (disableDuringRequest) saved.githubAutomationObservations = false;
+    return Response.json({
       total_count: 1,
       workflow_runs: [
         workflowRun({ conclusion: 'failure', updatedAt: iso(runAt) }),
       ],
-    }),
-  );
+    });
+  });
   vi.stubGlobal('fetch', fetcher);
-  return fetcher;
-}
-
-test('never saved on: the source is paused once before any tick asks GitHub, and Turn on observes', async () => {
-  const fetcher = githubFixture();
-  const { poller, services } = compose();
+  const ledgerFile = join(home, 'automation', 'automation.sqlite');
+  const deliveries = () =>
+    services.automationLedger.get().listDeliveries(10).length;
   const tick = (now: number) =>
     poller.poll({ now, signal: new AbortController().signal });
   const start = Date.now();
 
-  // Observations need no setting: the routes read them as on.
-  expect(routeChoice(services)).toBe('on');
-  await settled();
-  expect(services.automationStore.read().sources).toEqual([
-    expect.objectContaining({ id: 'source-1', enabled: false }),
-  ]);
+  // Off by default: a tick asks GitHub nothing and opens no ledger.
+  expect(routeChoice(services)).toBe('off');
   await tick(start);
   expect(fetcher).not.toHaveBeenCalled();
-  expect(existsSync(join(home, 'automation', 'automation.sqlite'))).toBe(false);
+  expect(existsSync(ledgerFile)).toBe(false);
 
-  // Turn on (the operator's own choice) observes from the next tick.
-  await services.automationStore.setEnabled({
-    kind: 'source',
-    id: 'source-1',
-    expectedFingerprint: automationConfigurationFingerprint(
-      services.automationStore.read(),
-    ),
-    enabled: true,
-  });
+  // On after composition: the next tick lists the pinned workflow and records
+  // the run; the routes see the change without a restart.
+  saved.githubAutomationObservations = true;
+  expect(routeChoice(services)).toBe('on');
   await tick(start + 60_000);
   expect(fetcher).toHaveBeenCalledOnce();
   expect(String(fetcher.mock.calls[0]?.[0])).toBe(RUNS_URL);
-  expect(services.automationLedger.get().listDeliveries(10)).toHaveLength(1);
-});
+  expect(deliveries()).toBe(1);
 
-test('saved on: the source keeps observing', async () => {
-  const olderBuild = new FeaturePreviewRegistry(home, {
-    info: () => undefined,
-  } as never);
-  olderBuild.bind({
-    id: 'github-automation-observations',
-    label: 'GitHub automation observations',
-    description: 'The observations preview.',
-  });
-  await olderBuild.setEnabled('github-automation-observations', true);
-  const fetcher = githubFixture();
-  const { poller, services } = compose();
-  await settled();
-  expect(services.automationStore.read().sources).toEqual([
-    expect.objectContaining({ id: 'source-1', enabled: true }),
-  ]);
-  await poller.poll({ now: Date.now(), signal: new AbortController().signal });
-  expect(fetcher).toHaveBeenCalledOnce();
-  expect(services.automationLedger.get().listDeliveries(10)).toHaveLength(1);
+  // Turned off while the next due listing is in flight: its response is
+  // discarded, the cursor stays put, and later ticks ask nothing.
+  disableDuringRequest = true;
+  await tick(start + 60_000 + INTERVAL);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(routeChoice(services)).toBe('off');
+  const afterDiscard = services.automationLedger
+    .get()
+    .pollState('source-1')?.lastPolledAt;
+  expect(afterDiscard).toBe(start + 60_000);
+  await tick(start + 60_000 + 2 * INTERVAL);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(deliveries()).toBe(1);
 });

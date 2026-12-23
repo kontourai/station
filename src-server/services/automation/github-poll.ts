@@ -52,7 +52,10 @@ import type {
   FeaturePreviewRegistry,
   FeaturePreviewSelector,
 } from '../feature-previews/feature-preview-registry.js';
-import { settleRetiredPreviewChoice } from '../feature-previews/retired-preview-choices.js';
+import {
+  booleanSettingSwitch,
+  settingDisabledRefusal,
+} from '../feature-previews/retired-preview-choices.js';
 import {
   type GitHubWorkflowRunListing,
   listGitHubWorkflowRuns,
@@ -63,7 +66,6 @@ import {
   recordAutomationEvent,
   recordAutomationRefusal,
 } from './automation-intake.js';
-import { automationConfigurationFingerprint } from './automation-intent.js';
 import type {
   AutomationLedger,
   CreatedPollOutcome,
@@ -227,7 +229,7 @@ export function withNextPollTimes(
  */
 export const FUTURE_ITEM_SKEW_MS = 10 * 60_000;
 
-/** New issue and pull request triggers poll wherever observations run. */
+/** New issue and pull request triggers poll only while observations are on. */
 export function githubNewItemsEnabled(
   setting: FeaturePreviewSelector | undefined,
 ): boolean {
@@ -236,12 +238,15 @@ export function githubNewItemsEnabled(
   );
 }
 
-/** Answered where Station does not observe GitHub (a hosted Station). */
-export const GITHUB_NEW_ITEMS_REFUSAL = {
-  success: false,
-  error: "This Station doesn't offer new issue and pull request triggers.",
-  code: 'github_new_items_unavailable',
-} as const;
+export const GITHUB_NEW_ITEMS_REFUSAL = settingDisabledRefusal(
+  'githubAutomationObservations',
+  'GitHub automation observations',
+  {
+    section: 'Agent runs',
+    view: 'agent-runs',
+    highlight: 'github-automation-observations',
+  },
+);
 
 export class GitHubNewItemsDisabled extends Error {
   constructor() {
@@ -287,79 +292,40 @@ export interface GitHubPollAutomationPollerOptions {
   logger?: Logger;
 }
 
-/** Observation, and its new item triggers, wherever a Station observes. */
-const OBSERVING: FeaturePreviewSelector = {
-  select: (branches) => branches.enabled(),
-};
-
 /**
- * New issue and pull request triggers, composed once at runtime. They
- * graduated with observations on 2026-12-21 and need no setting: a source
- * the operator turns on is the choice. Clients offer the triggers only while
- * the graduated `github-automation-new-items` catalog entry reads as on.
- * Hosted Stations have neither.
+ * New issue and pull request triggers, composed once at runtime: the
+ * default-off `githubAutomationObservations` setting, which replaced the
+ * `github-automation-observations` and `github-automation-new-items`
+ * previews. Clients offer the triggers only while the graduated
+ * `github-automation-new-items` catalog entry reads as on. Hosted Stations
+ * have neither.
  */
 export function composeGitHubNewItemsSetting(
   featurePreviews: FeaturePreviewRegistry,
+  config: Parameters<typeof booleanSettingSwitch>[0],
   hosted: boolean,
 ): FeaturePreviewSelector | undefined {
   if (hosted) return undefined;
+  const setting = booleanSettingSwitch(config, 'githubAutomationObservations');
   featurePreviews.keepGraduated({
     id: 'github-automation-new-items',
     label: 'GitHub new issue and pull request triggers',
     description:
-      'Now part of GitHub automations. This switch can no longer be changed.',
-    enabled: () => true,
+      'Now part of the GitHub automation observations setting in Settings → Agent runs. This switch can no longer be changed.',
+    enabled: () => setting.enabled(),
   });
-  return OBSERVING;
+  return setting;
 }
 
 export function composeGitHubAutomationObservation(
+  config: Parameters<typeof booleanSettingSwitch>[0],
   hosted: boolean,
   options: Omit<GitHubPollAutomationPollerOptions, 'preview'>,
 ) {
   if (hosted) return { preview: undefined, poller: undefined };
-  const poller = new GitHubPollAutomationPoller({
-    ...options,
-    preview: OBSERVING,
-  });
-  return { preview: OBSERVING, poller };
-}
-
-/**
- * GitHub automation observations graduated on 2026-12-21 (with new issue and
- * pull request triggers). While the preview was off, no source was polled,
- * so a home whose saved choice was not "on" pauses each enabled source once,
- * before any poll: the update never starts observing a repository the
- * operator had held back. A paused source shows Turn on in Settings →
- * GitHub automations. A saved "on" leaves them on. The marker in
- * `<home>/config/feature-previews.json` records that this happened.
- * Returns how many it paused (0 when already settled).
- */
-export async function settleRetiredGitHubObservations(
-  homeDir: string,
-  store: Pick<AutomationStore, 'read' | 'setEnabled'>,
-): Promise<number> {
-  let paused = 0;
-  await settleRetiredPreviewChoice(
-    homeDir,
-    'github-automation-observations',
-    'graduated',
-    async (saved) => {
-      if (saved === true) return;
-      for (const source of store.read().sources) {
-        if (!source.enabled || source.revokedAt !== undefined) continue;
-        await store.setEnabled({
-          kind: 'source',
-          id: source.id,
-          expectedFingerprint: automationConfigurationFingerprint(store.read()),
-          enabled: false,
-        });
-        paused += 1;
-      }
-    },
-  );
-  return paused;
+  const preview = booleanSettingSwitch(config, 'githubAutomationObservations');
+  const poller = new GitHubPollAutomationPoller({ ...options, preview });
+  return { preview, poller };
 }
 
 /**

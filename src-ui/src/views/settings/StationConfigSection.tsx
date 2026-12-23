@@ -73,6 +73,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'pinnedLocalHost',
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
+    'conversationRetention',
     'desktopNearbyDiscovery',
     'mobileDeviceHubUrl',
     'androidSdkPath',
@@ -80,6 +81,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     // Retired Feature Previews that became settings (2026-12-21).
     'dynamicRoutePublications',
     'localV1Gateway',
+    'memberPasskeys',
+    'storageSizeSamples',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -117,6 +120,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     // Work Station starts with nobody present; each off by default.
     'continueUnattendedAfterRestart',
     'coordinatorChat',
+    'projectSchedules',
+    'githubAutomationObservations',
     'githubAutomationTasks',
     'isolatedGitHubRepairs',
     // Served on personal Stations only: `servedStationSettingKeys` drops each
@@ -130,6 +135,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'codexBoundTools',
     'durableStationAgent',
     'peerDelegationRecovery',
+    'fleetConsumerProbes',
     'pluginToolGateway',
   ],
   chat: ['defaultChatFontSize', 'titleModel', 'promptSuggestions'],
@@ -150,10 +156,12 @@ export const RETIRED_PREVIEW_SETTINGS = {
   codexBoundTools: 'codex-bound-browser-device-tools',
   durableStationAgent: 'durable-station-agent',
   peerDelegationRecovery: 'peer-delegation-recovery',
+  fleetConsumerProbes: 'fleet-consumer-probes',
   dynamicRoutePublications: 'dynamic-route-publications',
   localV1Gateway: 'local-v1-gateway',
   memberPasskeys: 'member-passkeys',
   pluginToolGateway: 'plugin-tool-gateway',
+  storageSizeSamples: 'storage-report',
   pullRequestAgentFeedback: 'pull-request-agent-feedback',
   taskTrackerFollowUps: 'task-tracker-follow-ups',
   privateMemoryBrief: 'private-memory',

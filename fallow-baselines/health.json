@@ -12322,6 +12322,11 @@
         "count": 1
       }
     },
+    "src-server/services/inference/fleet-probe-service.ts": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
     "src-server/services/infra/__tests__/helpers/workload-resource-server.ts": {
       "complexity_critical": {
         "count": 1

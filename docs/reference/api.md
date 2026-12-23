@@ -8602,11 +8602,14 @@ capability flag. `notifyStart` is accepted and ignored.
 A body may instead name a `projectId` (#5070): each run starts a new Task in
 that Project, and the job may carry no `target` or `monitor` (400). It is set
 at create only. A Station without a Project runner answers 503
-`project_schedule_unavailable` (an older Station answers 404
-`feature_preview_disabled` while its `project-schedules` preview is off).
-Clients gate offering it on the `projectSchedules` capability flag and on the
-catalog's `project-schedules` entry, which a current Station lists as
-graduated and on. The Project must exist and
+`project_schedule_unavailable`; while the default-off `projectSchedules`
+setting is off, the route answers 404 `setting_disabled` naming the setting
+(an older Station answers `feature_preview_disabled` for its
+`project-schedules` preview). Clients gate offering it on the
+`projectSchedules` capability flag, which, like `pullRequestFeedback`, says
+the route exists whatever the setting's state, and on the catalog's
+`project-schedules` entry, which a current Station lists as graduated with the
+setting's value. The Project must exist and
 the recorded creator must hold `execute` there. If either prerequisite is
 missing, the route returns 404 `project_not_found`. The same check applies
 when approving a proposal.
@@ -8930,9 +8933,11 @@ No payload, instructions, secret or delivery GUID is returned. A `limit` outside
 refused with 400 rather than clamped, an unavailable ledger answers 503 with
 `code: "policy_unavailable"`, and hosted mode answers 404. The route
 ([source](../../src-server/routes/operations/automations.ts)) needs the
-`access:manage` pairing scope. An older Station answers 404
-`feature_preview_disabled` while its `github-automation-observations` preview
-is off, before opening the ledger. The `polls` projection
+`access:manage` pairing scope and the default-off `githubAutomationObservations`
+setting. While it is off the route returns 404 with `setting_disabled`,
+`setting` and `settingsPath`, before opening the ledger (an older Station
+answers `feature_preview_disabled` for its `github-automation-observations`
+preview). The `polls` projection
 reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
@@ -8980,8 +8985,8 @@ A missing proof returns 403.
 | `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `githubAutomationObservations` setting; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
 | `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (needs the `githubAutomationTasks` setting); `{runId, waitId, stepIndex, choiceId, next}`. |
 
-On an older Station, everything except disable and delete also needs its
-observations preview (404 `feature_preview_disabled` otherwise). A missing source, rule or episode
+Everything except disable and delete also needs the
+`githubAutomationObservations` setting (404 `setting_disabled` otherwise). A missing source, rule or episode
 answers 404 `automation_not_found`; a stale fingerprint or invalid change 409
 `invalid_automation`; an unreadable policy 503 `policy_unavailable`. A retry
 refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
@@ -9703,8 +9708,8 @@ event examined; when `limit` stops it, the last row returned. `more` is `true`
 while the record has events past the returned cursor: ask again at once.
 
 **Archived events.** The feed covers the events still in the live record.
-Station's retention (an **Archive older conversations** run the operator
-starts from the storage report) moves a conversation's events to an archive only when the whole
+Station's retention (behind the default-off `conversationRetention` setting,
+which replaced the `conversation-retention` Feature Preview) moves a conversation's events to an archive only when the whole
 conversation has had no activity for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, 30 days by default, never less than
 one day). A milestone whose Session was archived before you read it is not
@@ -9835,30 +9840,17 @@ means the estimate is unavailable.
 size with the sample on the UTC date one or seven days earlier. Growth is
 null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
-`data/storage-report/`, with no setting. Station checks for a missing sample
-after startup and hourly thereafter. A check reads only the sample file; a
-missing sample starts one worker process that lists the home's database files
-and their sizes without opening a database. Samples stay in the Station home.
-The only warnings are
+`data/storage-report/` while the `storageSizeSamples` setting is on (off by
+default). Station checks for a missing sample after startup and hourly
+thereafter. Turning the setting off skips future samples and keeps the
+existing history. A sample whose scan is running when the setting is turned
+off is not saved. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
 conversation retention has created it. The largest Sessions estimate covers the
-hot orchestration database.
-
-`archiveOffer` is absent from a Station that cannot archive conversations
-(hosted, or older). It is `null` unless Sessions past the retention window
-that are not archived hold at least 100 MiB of stored event bytes, or an
-archive run is going. Otherwise it carries `sessions`, `estimatedBytes` (an
-upper bound: a conversation still in use is kept), `days` (the retention
-window) and `running`. `POST /api/diagnostics/storage/archive-conversations`
-starts one run and answers `{ success: true, data: { running: true } }`. Only
-the operator in person may start it (403 otherwise; Station Control and
-agents cannot). The run archives in bounded passes once a minute, compacting
-while Station is idle, and ends when a full pass finds nothing more to move.
-It is not kept across a restart. Archived conversations stay readable, and a
-new message restores one. See the
-[retention configuration](config.md#conversation-database-retention).
+hot orchestration database. Archive settings and existing conversation actions
+use the [retention configuration](config.md#conversation-database-retention).
 
 The report and its sample history are excluded from Station telemetry and the
 downloadable diagnostics bundle.

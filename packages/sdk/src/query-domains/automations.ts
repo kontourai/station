@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import {
   answerAutomationStep,
-  enableAutomationSource,
   listAutomationDeliveries,
   listAutomationEpisodes,
   listAutomationRules,
@@ -50,25 +49,6 @@ export function useAutomationDeliveries(limit = 50) {
     async () => listAutomationDeliveries(await _getApiBase(), { limit }),
     { staleTime: 30_000, retry: false },
   );
-}
-
-/**
- * `PUT /automations/sources/:id/enable` at the list's configuration
- * fingerprint (Turn on for a paused source). Refreshes every Automation list
- * when it settles.
- */
-export function useEnableAutomationSource() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (source: { id: string; expectedFingerprint: string }) =>
-      enableAutomationSource(
-        await _getApiBase(),
-        source.id,
-        source.expectedFingerprint,
-      ),
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY }),
-  });
 }
 
 /** `retry-episode`; refreshes every Automation list when it settles. */

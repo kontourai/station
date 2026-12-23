@@ -8669,9 +8669,7 @@ for expiry, source/Device revalidation and remaining qualification limits.
 (#5869; `waitId` is the open question's, from the Task read's
 `automation.steps.question.waitId`; `useAnswerAutomationStep()` is its
 mutation hook and refreshes the Automation lists and Task reads), `listAutomationSources`, `createAutomationSource`,
-`enableAutomationSource(apiBase, id, expectedFingerprint)` (its mutation
-hook, `useEnableAutomationSource()`, takes `{ id, expectedFingerprint }` and
-refreshes the Automation lists),
+`enableAutomationSource(apiBase, id, expectedFingerprint)`,
 `disableAutomationSource`, `deleteAutomationSource`, `listAutomationRules`,
 `createAutomationRule`, `updateAutomationRule(apiBase, id, { ...rule,
 expectedFingerprint })`, `enableAutomationRule(apiBase, id,
@@ -8700,9 +8698,11 @@ The optional `teamRuns` map on the rule list gives current names and limits
 by rule ID. All calls need management access. For a stepped rule with
 `action.responsibility`, only the assigned reviewer can answer from a
 current direct deployment session. The operator must make every other
-change in person.
-A `StationHttpError` preserves the server's code: `feature_preview_disabled`
-from an older Station with its observations preview off, `automation_not_found` for a missing rule, source or
+change in person. Everything except the disable and
+delete functions needs the **GitHub automation observations** setting in
+Settings → Agent runs.
+A `StationHttpError` preserves the server's code: `setting_disabled` (or
+`feature_preview_disabled` from an older Station) with its Settings link, `automation_not_found` for a missing rule, source or
 episode, `operator_required`, or a retry refusal such as `not-exhausted`. Any
 other 404 (an older host) reports the unsupported capability. See
 [Operator surface](../design/automations.md#operator-surface).
@@ -8805,10 +8805,7 @@ The Settings diagnostics client uses `useStorageReportQuery(apiBase, enabled)`
 from `@kontourai/station-sdk/storage-report`. Enable the query only when the
 operator opens the report and the answering Station offers the enabled
 preview. The shared data shape lives in
-`@kontourai/station-contracts/system-status`. When the report carries an
-`archiveOffer`, `useArchiveOlderConversationsMutation(apiBase)` starts the
-archive run and reads the report again. A report without the field comes from
-a Station that cannot archive, so the client offers nothing. See the
+`@kontourai/station-contracts/system-status`. See the
 [API reference](api.md#database-storage-report).
 
 ## Engine account allowance

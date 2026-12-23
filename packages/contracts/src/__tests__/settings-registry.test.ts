@@ -334,6 +334,8 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // through `BooleanSettingSwitch` (`=== true`) — absent is off.
         'continueUnattendedAfterRestart',
         'coordinatorChat',
+        'projectSchedules',
+        'githubAutomationObservations',
         'githubAutomationTasks',
         'isolatedGitHubRepairs',
         // Retired Feature Previews that became settings (2026-12-21): each
@@ -341,6 +343,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'codexBoundTools',
         'durableStationAgent',
         'dynamicRoutePublications',
+        'fleetConsumerProbes',
         'localV1Gateway',
         'memberPasskeys',
         'peerDelegationRecovery',
@@ -350,6 +353,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against `booleanSettingSwitch`, which reads this one
         // default-on setting as `!== false` — absent sends the brief.
         'privateMemoryBrief',
+        'storageSizeSamples',
         // Confirmed against `pullRequestAgentFeedbackOn` in runtime-routes.ts
         // and the poller's `enabled` (`=== true`) — absent is off.
         'pullRequestAgentFeedback',
@@ -359,6 +363,7 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'confinedNetwork',
         // Confirmed against the retention job's `enabled` in runtime-routes.ts
         // (`=== true`) — absent is off.
+        'conversationRetention',
         'defaultChatFontSize',
         'defaultMaxTurns',
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`

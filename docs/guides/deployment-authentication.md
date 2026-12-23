@@ -219,10 +219,9 @@ private directory under the Station home backup/recovery procedure.
 
 Invited people can use passkeys instead of, or as well as, a password
 ([#4303](https://github.com/kontourai/station/issues/4303)). This is the
-**Member passkeys** Station setting (`memberPasskeys`), off by default. It has
-no row of its own: it appears in Settings → Advanced → System → Accounts and sign-in, below
-**Project sharing with local accounts**, once someone you invited has an
-account. Only the operator in person can change it. It replaced a Feature Preview of the same name on 2026-12-21; a
+**Member passkeys** Station setting (`memberPasskeys`), off by default: turn it
+on in Settings → Advanced → Host options. Only the operator in person can
+change it. It replaced a Feature Preview of the same name on 2026-12-21; a
 Station whose saved preview choice was on starts with it on. With it on:
 
 - **Join.** Choose **Create an account**, enter a username and select

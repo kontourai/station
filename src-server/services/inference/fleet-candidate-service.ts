@@ -51,6 +51,7 @@ import type {
 } from '@kontourai/station-contracts/fleet-contribution';
 import { FLEET_INFERENCE_ROUTE_PREFIX } from '@kontourai/station-contracts/fleet-inference';
 import type {
+  ConsumerProbeObservation,
   FleetCandidateEvidence,
   FleetEvidenceLevel,
   FleetRoutingExclusion,
@@ -59,7 +60,12 @@ import {
   canonicalizeForDigest,
   capFleetEvidenceLevel,
   FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
+  fleetEvidenceLevelWithProbe,
 } from '@kontourai/station-contracts/fleet-routing-receipt';
+import type {
+  FleetProbeService,
+  FleetProbeTarget,
+} from './fleet-probe-service.js';
 
 /**
  * Wall-clock ceiling on one peer interaction (handshake or manifest fetch).
@@ -116,6 +122,14 @@ interface FleetCandidateServiceOptions {
   fetchImpl?: typeof fetch;
   now?: () => Date;
   timeoutMs?: number;
+  /**
+   * archive#1398. OPTIONAL, and its absence is the pre-slice-5
+   * behavior exactly: every candidate stays `peer-attested` under the
+   * unchanged cap. A consuming Station that has not opted into probing is
+   * not silently downgraded, and `probe-failed` simply stays unreachable
+   * for it.
+   */
+  probes?: FleetProbeService;
 }
 
 /**
@@ -193,8 +207,8 @@ function peerAttestedEvidence(
     level: capFleetEvidenceLevel(claimed, 'peer-attested'),
     provenance: 'peer-attested',
     label: FLEET_PEER_ATTESTED_EVIDENCE_LABEL,
-    // Station no longer probes peers' models (consumer probes were removed
-    // on 2026-12-23): a candidate routes on the peer's capped claim.
+    // Never probed by construction — this function is the PRE-probe grade,
+    // and `withProbeObservation` below is the only thing that may raise it.
     probe: null,
     peerAttested: {
       availability: model.availability,
@@ -207,17 +221,50 @@ function peerAttestedEvidence(
   };
 }
 
+/**
+ * Folds this Station's own probe observation into a peer-attested grade
+ * (archive#1398).
+ *
+ * The peer's raw claim survives untouched in `peerAttested` — a probe adds a
+ * first-hand observation, it does not replace what the peer said. Both are on
+ * the record because "we verified a machine that claims nothing" and "we
+ * verified a machine that claims the same thing" are different situations,
+ * and a receipt read months later must still be able to tell them apart.
+ */
+function withProbeObservation(
+  evidence: FleetCandidateEvidence,
+  probe: ConsumerProbeObservation | null,
+): FleetCandidateEvidence {
+  const graded = fleetEvidenceLevelWithProbe(
+    // The PRE-cap claim, recovered from the peer's own record: the incoming
+    // `evidence.level` has already been capped, and re-grading from a capped
+    // value would silently lower a candidate whose peer claimed `live`.
+    evidence.peerAttested
+      ? peerAttestedLevelFromManifestModel({
+          availability: evidence.peerAttested
+            .availability as FleetContributedModel['availability'],
+          freshness: evidence.peerAttested
+            .freshness as FleetContributedModel['freshness'],
+        })
+      : evidence.level,
+    probe,
+  );
+  return { ...evidence, ...graded, probe };
+}
+
 export class FleetCandidateService {
   readonly #peers: FleetPeerCredentialSource;
   readonly #fetch: typeof fetch;
   readonly #now: () => Date;
   readonly #timeoutMs: number;
+  readonly #probes: FleetProbeService | undefined;
 
   constructor(options: FleetCandidateServiceOptions) {
     this.#peers = options.peers;
     this.#fetch = options.fetchImpl ?? fetch;
     this.#now = options.now ?? (() => new Date());
     this.#timeoutMs = options.timeoutMs ?? FLEET_PEER_REQUEST_TIMEOUT_MS;
+    this.#probes = options.probes;
   }
 
   /**
@@ -418,6 +465,33 @@ export class FleetCandidateService {
         continue;
       }
 
+      // archive#1398. `observe` NEVER performs I/O: it answers from
+      // the probe cache and schedules a refresh when there is nothing fresh,
+      // so the FIRST resolution behaves exactly as it did before slice 5 and
+      // the upgrade lands on a later window. Ordering matters — the peer's
+      // own claim is evaluated first (above), because a probe of a model the
+      // peer says is unavailable would spend a completion to learn what the
+      // peer already told us.
+      const target: FleetProbeTarget = {
+        environmentId: peer.environmentId,
+        environmentLabel: peer.label,
+        apiBase: peer.apiBase,
+        credential: peer.credential,
+        modelId: model.id,
+        displayName: model.displayName,
+        providerModel: model.providerModel,
+      };
+      const probe = this.#probes?.observe(target) ?? null;
+      const probeExclusion = this.#probes?.exclusionFor(target, probe) ?? null;
+      if (probeExclusion) {
+        // A FRESH failed probe is first-hand evidence about the path this
+        // Station would actually use, which outranks the peer's own claim
+        // that the model is fine. It is withheld from the router AND named,
+        // never dropped (§4.5's first banned behavior).
+        exclusions.push(probeExclusion);
+        continue;
+      }
+
       candidates.push({
         environmentId: peer.environmentId,
         environmentLabel: peer.label,
@@ -425,7 +499,7 @@ export class FleetCandidateService {
         credential: peer.credential,
         modelId: model.id,
         displayName: model.displayName,
-        evidence: attested,
+        evidence: withProbeObservation(attested, probe),
       });
     }
     return { candidates, exclusions };

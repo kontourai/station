@@ -164,7 +164,10 @@ chat automations uses its own engine and saves the output to a file.
 
 ## Project schedules
 
-A schedule can belong to a Project. Create one from Project settings →
+A schedule can belong to a Project. Project schedules run only while
+**Project schedules** is on in **Settings → Agent runs** (off by default;
+only the Station operator can change it). Create one
+from Project settings →
 **Schedules** → **New schedule**, or approve one an agent proposed in a chat
 (`propose_job` with the Project's id). Each run starts a new **Task** in that
 Project for the Agent you pick, on that Agent's engine. The Task's first
@@ -188,12 +191,8 @@ While the Project is paused or archived its schedules wait: Station does not
 start a run, and **Run now** is refused. After **Resume**, a schedule that
 came due while paused runs once, unless it is more than six hours late, in
 which case that occurrence is recorded missed. A schedule's Project is set
-when it is created and cannot change.
-
-When Project schedules stopped being a Feature preview, Station paused each
-existing Project schedule once, unless the preview had been on, so none
-started because of the update. Each shows as **Paused**; choose **Turn on** in
-Project settings → **Schedules** to run it again.
+when it is created and cannot change. Turning the setting off holds every
+Project schedule the same way.
 
 Station removes the Project before cleaning up its schedules. If deletion
 stops because the Project changed, the schedules stay intact. If cleanup
@@ -437,7 +436,7 @@ also propose a rule with steps. Its card shows them.
 
 ### Assign recurring triage to a team
 
-Turn on **GitHub automation Tasks** in **Settings → Agent runs**.
+Turn on **GitHub automation observations** and **GitHub automation Tasks**.
 Pick a shared Project and two different
 people. The accountable owner needs permission to execute work. The reviewer
 needs an account on this deployment and permission to approve work in that
@@ -563,10 +562,10 @@ yet: Station keeps it with the run. It is one of these:
 
 ## Start a Task when an issue or pull request is opened
 
-A personal Station watches new issues and pull requests for each enabled
-source whose rules name them. To start Tasks, turn on **GitHub automation
-Tasks** in **Settings → Agent runs**. Hosted Stations do not offer these
-triggers.
+On a personal Station, open **Settings → Advanced → Feature previews**.
+Enable **GitHub automation observations** and **GitHub new issue and pull
+request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
+The new item preview is unavailable on hosted Stations.
 
 The first poll sets a starting point and skips existing items. Opening a
 draft pull request counts once. Without a stored credential, Station checks
@@ -777,11 +776,12 @@ Delivery reasons in **Recent deliveries** read in words, for example
 An older Station refuses a configuration that names these triggers. Before
 running one:
 
-1. With **GitHub automation Tasks** still on, delete
+1. With **GitHub automation Tasks** and **GitHub automation observations**
+   both still on, delete
    every new issue and new pull request rule.
 2. Let their runs settle. Pending runs are refused on the next scheduler
    tick; finish or stop any Task that is running or waiting.
-3. Then switch.
+3. Then turn the preview off and switch.
 
-Turning **GitHub automation Tasks** off first holds pending runs instead of
-settling them, and the older Station stops at them.
+Turning the preview off first holds pending runs instead of settling them,
+and the older Station stops at them.
