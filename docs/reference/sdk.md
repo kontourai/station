@@ -4828,7 +4828,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 ```
 
 The SDK `Button` keeps its primary default, native submit default and `loading`
-prop. Loading now keeps the action's label visible, marks it busy and disables
+prop. Loading now keeps the action's label visible, marks it busy and refuses
 activation. Shell and SDK buttons share the `@kontourai/station-sdk/action-control`
 entry and its imported stylesheet. This changes SDK button presentation from
 inline per-instance styles to the shared token-based recipe; caller `style`,
@@ -4837,7 +4837,7 @@ inline per-instance styles to the shared token-based recipe; caller `style`,
 `ActionControl` defaults to `variant="secondary"`, `size="md"` and `type="button"`.
 It accepts `primary` (the one filled action in a view), `secondary`, `ghost` and
 `danger` variants; `sm` and `md` sizes; a `tone="link"` that gives a ghost button
-the accent as its text colour; `active`; `pending`; and an optional `pendingLabel`.
+the accent as its text colour; `active`; `pending`; and an optional `pendingLabel` and `outcome`.
 `danger` is the secondary shape in the danger ink; a confirmation dialog fills its
 confirming button. The `danger-outline`, `success` and `link` variants and the `lg`
 size are retired: they still render, as `danger`, `secondary`, `ghost` with
@@ -4848,8 +4848,15 @@ derive from otherwise: the danger ink falls back to the kit's red pulled toward
 the scheme's text colour, and every variant holds 4.5:1 at rest and on hover with
 the kit tokens alone
 ([ActionControl.kitOnly.chromium.test.tsx](../../src-ui/src/components/__tests__/ActionControl.kitOnly.chromium.test.tsx)).
-It owns disabled/busy rendering. It does not dispatch mutations,
-choose authority or retry requests. Consumers need the shared `@kontourai/ui`
+It owns disabled/busy rendering. A browser takes keyboard focus off a disabled
+button, so a control that becomes unavailable while a person is on it stays
+focused with `aria-disabled` and refuses every press. Once they leave, it is
+disabled natively, and it never takes focus back. After a press, `pending` tells
+a screen reader "Save, busy" and then "Save, no longer busy". Set the optional
+`outcome` to `done` or `failed` in the update that clears `pending` to say how it
+ended instead
+([action-control-focus.browser.test.tsx](../../src-ui/src/__tests__/action-control-focus.browser.test.tsx)).
+It does not dispatch mutations, choose authority or retry requests. Consumers need the shared `@kontourai/ui`
 token stylesheet; the imported control CSS handles its own reduced-motion state.
 The `@kontourai/station-sdk/action-control.css` entry exposes the same stylesheet
 for shells that must style legacy class-based actions before any lazy component loads.

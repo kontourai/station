@@ -189,3 +189,21 @@ test.each([
     expect(await focused()).toBe('the action');
   },
 );
+
+test('a message does not outlive the action it was about', async () => {
+  await show('pending');
+  await action().focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(announced).toEqual(['Save, busy']);
+  await show('worked');
+  await expect.poll(announced).toEqual([]);
+
+  await action().focus();
+  await page.keyboard.press('Enter');
+  await finish();
+  await expect.poll(announced).toEqual(['Save, done']);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  expect(await focused()).toBe('the action');
+  expect(await announced()).toEqual([]);
+});
