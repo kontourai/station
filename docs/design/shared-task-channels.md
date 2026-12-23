@@ -130,9 +130,12 @@ and execution authority at send time. A stale or unavailable selection retains
 the draft with a useful recovery action rather than routing to another agent.
 
 Opening a Task joins its presence; closing or leaving it departs. A browser tab
-hidden for about 30 seconds also departs, and joins again when it is shown. It
-stays while it has an upload, dictation, a queued message, or an open Browser or
-Device pane. Chat is the default tab. Brief, Results and Details keep the shared purpose, kept work and
+hidden for about 30 seconds goes quiet, so the person soon stops being shown as
+present, unless another of their tabs still shows the Task. They are shown again
+when they return. The Task history records an absence only after 12 hours. Someone removed
+from the Task, or signed out, stops being shown at once. A tab
+stays present while it has an upload, dictation, a queued message, or an open
+Browser or Device pane. Chat is the default tab. Brief, Results and Details keep the shared purpose, kept work and
 inspection separate. A right rail derives Goal and Done when from the saved
 brief and shows results and published participants; narrow layouts put this
 context behind an About tab.

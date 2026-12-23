@@ -876,7 +876,7 @@ parking or recovery failures do not skip provider cleanup. History paging waits
 for query refreshes rather than canceling them to fetch another page.
 The request journal refreshes before fresh submissions and after acknowledgements.
 Live presence and history use room SSE. A tab hidden for a while closes that
-stream and leaves the room until it is shown
+stream and lapses from the room until it is shown
 ([ADR 0018](../../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
 Publication reconciliation is coalesced
 and scheduled after HTTP responses. A bounded proposal cache and durable lookup

@@ -3524,6 +3524,21 @@ Stations** and the sample workspace
 come from `PAIRING_LABELS` in
 [`pairing-copy.ts`](../../packages/contracts/src/pairing-copy.ts).
 
+## Keep many tabs of one Station open
+
+A browser shares about six connections between all tabs of one Station address,
+and each tab uses at least one for live updates. So Station closes them in a tab
+that has been hidden for 30 seconds. When you return, the tab catches up from
+where it stopped.
+
+| Address | Many tabs |
+| --- | --- |
+| `https://…`, or `localhost` on the same computer | Works. One hidden tab stays connected, so notification sounds still play. |
+| `http://` at another address, such as `http://192.168.1.20:3000` | Six tabs can still use every connection, and pages then stop loading. Keep to five or fewer, or use an HTTPS address. |
+
+On plain HTTP the browser gives tabs no way to agree which one stays connected,
+so each hidden tab keeps one connection. Closing a tab frees it at once.
+
 ## Make this Station reachable from Connect a device
 
 A pairing code needs an address a phone can reach. Because the code carries a

@@ -170,8 +170,10 @@ left a request from any of them with no answer.
 - **Busy tabs keep everything.** That covers a queued follow-up message (the
   page sends it when the stream says the turn ended), dictation, an upload, and
   an open Browser or Device pane. A voice call ends when its tab is hidden.
-- **Presence.** A Task tab that releases its stream also leaves the room, and
-  joins again when it is shown.
+- **Presence.** A Task tab that releases its stream also stops its heartbeats.
+  Its viewer lapses from the room within about 45 seconds, unless another tab
+  still shows the Task, and joins again when it is shown. The server records a
+  lapse in the Task history only after 12 hours, so hiding a tab adds nothing.
 - **Terminals are unaffected.** Browsers count WebSockets apart from the six
   HTTP/1.1 connections.
 - **Evidence.** The
@@ -184,10 +186,13 @@ left a request from any of them with no answer.
   from the first tab and from the tab in use got no answer in 6 seconds before.
   After, every request was answered, usually within 40 ms and at most in 1.7
   seconds on a busy machine, and six Home tabs held two connections. In Chrome
-  on an Android emulator, a Task page sent to the background left the room and
-  closed its room stream after 30 seconds, kept its main stream, and resumed
-  both on return. Not measured: Firefox, Safari on iPhone, the native apps and
-  HTTPS.
+  on an Android emulator, a Task page sent to the background closed its
+  room stream after 30 seconds, kept its main stream, and resumed
+  both on return. In Safari on an iPhone simulator with two tabs, the hidden
+  Task tab released after 30 seconds while the other kept its stream. The
+  person lapsed within 70 seconds and was back within one second of returning,
+  and the Task's stored history did not grow. Not measured: Firefox, the native
+  apps and HTTPS.
 - **Still open.** Web Locks need HTTPS or `localhost`. On another plain HTTP
   address each hidden tab keeps its main stream and releases the rest. Six
   Station windows all visible at once can still fill the pool. A Task's own

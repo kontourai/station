@@ -41,6 +41,7 @@ import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
+import { useChatStreamStatus } from '../../hooks/orchestration/useChatStreamStatus';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -56,6 +57,14 @@ import { TaskOutputRow } from './TaskOutputsSection';
 import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
+
+/** Last in its row, so showing it moves nothing. */
+function TaskStreamStatus() {
+  const scope = useHostRequestAuthorityScope();
+  const status = useChatStreamStatus(scope?.apiBase ?? '');
+  if (!status || status.kind === 'restored') return null;
+  return <span role="status">{status.label}</span>;
+}
 
 export function TaskRoomHeader({
   task,
@@ -256,6 +265,7 @@ export function TaskRoomHeader({
             facts={derivation.evidence.pullRequests}
             onOpen={(fact) => openPr(fact, fact.url)}
           />
+          <TaskStreamStatus />
         </div>
       )}
     </>

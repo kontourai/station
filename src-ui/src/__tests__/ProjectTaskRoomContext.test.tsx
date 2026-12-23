@@ -482,7 +482,7 @@ test('a refused implicit join remains visible and cannot announce membership it 
   ]);
 });
 
-test('a tab hidden for a while leaves the Task, and never looks live before it catches up', async () => {
+test('a tab hidden for a while goes quiet, and never looks live before it catches up', async () => {
   const sent = () => mocks.command.mock.calls.map(([{ command }]) => command);
   render(
     <ProjectTaskRoomProvider taskId="task-1">
@@ -495,7 +495,8 @@ test('a tab hidden for a while leaves the Task, and never looks live before it c
   try {
     mocks.command.mockClear();
     await act(async () => setSseRelease('secondary'));
-    expect(sent()).toEqual(['depart']);
+    // No departure: another tab may still show this Task to the same person.
+    expect(sent()).toEqual([]);
     expect(screen.getByText('connecting')).toBeTruthy();
 
     mocks.command.mockClear();

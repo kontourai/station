@@ -114,8 +114,8 @@ export function ProjectTaskRoomProvider({
   const [live, setLive] = useState<ProjectTaskRoomBrowserLiveSnapshot>();
   const [ownActorId, setOwnActorId] = useState<string>();
   const [presenceError, setPresenceError] = useState<string>();
-  // A tab hidden for a while gives up this stream (#6937). It also leaves the
-  // room, and joins again when it is shown.
+  // A tab hidden for a while gives up this stream (#6937) and goes quiet, so
+  // its viewer lapses from the room unless another tab still shows the Task.
   const released =
     useSyncExternalStore(subscribeSseRelease, getSseRelease) !== 'none';
   const streamRef = useRef(stream);
@@ -268,7 +268,7 @@ export function ProjectTaskRoomProvider({
   useEffect(() => {
     void taskId;
     void presenceAttempt;
-    if (!liveAvailable || released) return;
+    if (!liveAvailable) return;
     let departed = false;
     const inactive = () => departed || streamRef.current === 'terminal';
     let announced:
@@ -313,6 +313,10 @@ export function ProjectTaskRoomProvider({
         });
     };
     connect();
+    // Shown again: the lease has probably lapsed, so assert it afresh.
+    const unsubscribeRelease = subscribeSseRelease(() => {
+      if (getSseRelease() === 'none' && !departed) connect();
+    });
     // A restarted Station restores the Brief but allocates a new live room.
     // Only a viewer who published in the old room owes a fresh join. Consume
     // that publication before queuing so repeated frames cannot start a loop.
@@ -346,12 +350,13 @@ export function ProjectTaskRoomProvider({
     window.addEventListener('pageshow', restore);
     window.addEventListener('pagehide', depart);
     return () => {
+      unsubscribeRelease();
       recoverPresence.current = undefined;
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('pagehide', depart);
       depart();
     };
-  }, [command, liveAvailable, released, taskId, presenceAttempt]);
+  }, [command, liveAvailable, taskId, presenceAttempt]);
   const subscribeDocument = useCallback(
     (listener: (document: AuthoritativeRoomDocument) => void) => {
       documentListeners.current.add(listener);

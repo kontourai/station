@@ -262,6 +262,9 @@ function runtimeComposition(
     >[0]['readAgentRequests'];
     taskRecord?: TaskRecord;
     requestAuthority?: ProjectTaskRoomRequestAuthority;
+    subscribeMembershipChanges?: ConstructorParameters<
+      typeof ProjectTaskRoomRuntime
+    >[0]['subscribeMembershipChanges'];
     maxRetainedOperations?: number;
     maxWorkingSnapshotBytes?: number;
     responseTimeoutMs?: number;
@@ -289,6 +292,9 @@ function runtimeComposition(
       : {}),
   });
   const runtime = new ProjectTaskRoomRuntime({
+    ...(options.subscribeMembershipChanges
+      ? { subscribeMembershipChanges: options.subscribeMembershipChanges }
+      : {}),
     taskGraph: {
       readTaskView: (id) => (id === taskRecord.id ? taskRecord : null),
     },
@@ -2528,24 +2534,261 @@ describe('ProjectTaskRoomRuntime', () => {
       ).size,
     ).toBe(2);
 
-    vi.setSystemTime(new Date('2026-08-20T00:00:41.000Z'));
-    await expect(
-      composed.runtime.subscriptionCadence({ taskId: task.id, request: first }),
-    ).resolves.toBe(true);
-    const history = await composed.runtime.history({
-      taskId: task.id,
-      request: first,
-    });
-    if (history.kind !== 'available') throw new Error('expected history');
-    expect(
-      history.records.some(
+    // The lapse is recorded only once they have stayed away for the whole
+    // absence, with the credential their last join renewed.
+    const expiredAfter = async (at: string) => {
+      vi.setSystemTime(new Date(at));
+      await expect(
+        composed.runtime.subscriptionCadence({
+          taskId: task.id,
+          request: first,
+        }),
+      ).resolves.toBe(true);
+      const history = await composed.runtime.history({
+        taskId: task.id,
+        request: first,
+      });
+      if (history.kind !== 'available') throw new Error('expected history');
+      return history.records.some(
         (record) =>
           record.body.kind === 'live-work-presence-ended' &&
           record.body.reason === 'expired',
-      ),
-    ).toBe(true);
+      );
+    };
+    expect(await expiredAfter('2026-08-20T00:00:41.000Z')).toBe(false);
+    expect(await expiredAfter('2026-08-20T12:00:41.000Z')).toBe(true);
     await composed.runtime.close();
     store.close();
+  });
+
+  describe('people who go quiet (#6937)', () => {
+    const MINUTE = 60_000;
+    function quietRoom() {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-08-20T08:00:00.000Z'));
+      const directory = mkdtempSync(join(tmpdir(), 'station-room-runtime-'));
+      directories.push(directory);
+      const store = new EventStore(join(directory, 'orchestration.sqlite'));
+      const signedOut = new Set<string>();
+      let changed: ((principalId: string) => void) | undefined;
+      const principal = (request: Request) => {
+        const deviceId = request.headers.get('x-room-device')!;
+        return {
+          kind: 'granted' as const,
+          operatorId: `person-${deviceId}`,
+          deviceId,
+          policyRevision: 'credential',
+        };
+      };
+      const start = () =>
+        runtimeComposition(store, {
+          requestAuthority: {
+            resolve: async (request) =>
+              signedOut.has(principal(request).deviceId)
+                ? { kind: 'revoked' as const }
+                : principal(request),
+            isCurrent: (request) => !signedOut.has(principal(request).deviceId),
+          },
+          subscribeMembershipChanges: (listener) => {
+            changed = (principalId) =>
+              listener({ projectId: task.projectId, principalId, revision: 2 });
+            return () => {};
+          },
+        }).runtime;
+      let runtime = start();
+      const as = (device: string) => ({
+        taskId: task.id,
+        request: new Request('http://station', {
+          headers: { 'x-room-device': device },
+        }),
+      });
+      return {
+        signedOut,
+        membershipChanged: (device: string) => changed?.(`person-${device}`),
+        as,
+        runtime: () => runtime,
+        pass: (ms: number) => vi.setSystemTime(Date.now() + ms),
+        async enter(device: string) {
+          await runtime.live({ ...as(device), command: 'join' });
+          await runtime.live({ ...as(device), command: 'announce' });
+        },
+        heartbeat: (device: string) =>
+          runtime.live({ ...as(device), command: 'heartbeat' }),
+        leave: (device: string) =>
+          runtime.live({ ...as(device), command: 'depart' }),
+        /** How many people someone who is only reading is told are here. */
+        async present() {
+          const activity = await runtime.liveActivity(as('reader'));
+          if (activity.kind !== 'available')
+            throw new Error('expected activity');
+          return activity.projection.participants.length;
+        },
+        async recorded() {
+          const history = await runtime.history(as('reader'));
+          if (history.kind !== 'available') throw new Error('expected history');
+          return history.checkpoint.throughSeq;
+        },
+        async restart() {
+          await runtime.close();
+          runtime = start();
+          // The first reader after a restart settles what it interrupted.
+          const subscribed = await runtime.subscribe({
+            ...as('reader'),
+            emit: () => {},
+          });
+          if (subscribed.kind !== 'subscribed')
+            throw new Error('expected a subscription');
+          subscribed.unsubscribe();
+        },
+        async close() {
+          await runtime.close();
+          store.close();
+        },
+      };
+    }
+
+    test('a day of hiding one tab adds nothing to the Task history', async () => {
+      const HIDES = 50;
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('one'));
+        await room.enter('one');
+        const before = await room.recorded();
+        for (let hide = 0; hide < HIDES; hide += 1) {
+          room.pass(10 * MINUTE);
+          expect(await room.present()).toBe(0);
+          await room.enter('one');
+          expect(await room.present()).toBe(1);
+        }
+        expect(await room.recorded()).toBe(before);
+
+        // The cost this avoids: leaving on purpose is still recorded.
+        for (let leave = 0; leave < HIDES; leave += 1) {
+          room.pass(10 * MINUTE);
+          await room.leave('one');
+          await room.enter('one');
+        }
+        expect(await room.recorded()).toBe(before + 2 * HIDES);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('a visible tab keeps the person present while their other tab is hidden', async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('one'));
+        await room.enter('one');
+        const before = await room.recorded();
+        // The hidden tab sends nothing; the visible one keeps its cadence.
+        for (let beat = 0; beat < 30; beat += 1) {
+          room.pass(10_000);
+          await room.heartbeat('one');
+          expect(await room.present()).toBe(1);
+        }
+        expect(await room.recorded()).toBe(before);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('two devices come and go separately', async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('laptop'));
+        await room.enter('laptop');
+        await room.enter('phone');
+        expect(await room.present()).toBe(2);
+        room.pass(20_000);
+        await room.heartbeat('laptop');
+        room.pass(20_000);
+        expect(await room.present()).toBe(1);
+        await room.enter('phone');
+        expect(await room.present()).toBe(2);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('a restart records each absence once, however often it restarts', async () => {
+      const PEOPLE = 5;
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('reader'));
+        for (let person = 0; person < PEOPLE; person += 1)
+          await room.enter(`person-${person}`);
+        const before = await room.recorded();
+        room.pass(MINUTE);
+        expect(await room.present()).toBe(0);
+        await room.restart();
+        expect(await room.present()).toBe(0);
+        expect(await room.recorded()).toBe(before + PEOPLE);
+        for (let again = 0; again < 3; again += 1) await room.restart();
+        expect(await room.recorded()).toBe(before + PEOPLE);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test.each([
+      { state: 'present', quietFor: 0 },
+      { state: 'away', quietFor: 5 * MINUTE },
+    ])(
+      'someone $state who is signed out is gone at once and cannot return',
+      async ({ quietFor }) => {
+        const room = quietRoom();
+        try {
+          await room.runtime().discover(room.as('one'));
+          await room.enter('one');
+          const before = await room.recorded();
+          room.pass(quietFor);
+          await room.present();
+          room.signedOut.add('one');
+          expect(await room.present()).toBe(0);
+          await expect(room.heartbeat('one')).resolves.toMatchObject({
+            kind: 'not-found',
+          });
+          expect(await room.present()).toBe(0);
+          // The end of their access is recorded now, not after an absence.
+          await room
+            .runtime()
+            .subscribe({ ...room.as('reader'), emit: () => {} });
+          await room.runtime().subscriptionCadence(room.as('reader'));
+          expect(await room.recorded()).toBe(before + 1);
+        } finally {
+          await room.close();
+        }
+      },
+    );
+
+    test('everyone watching is told at once when someone is removed', async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('reader'));
+        await room.enter('one');
+        const seen: number[] = [];
+        const subscribed = await room.runtime().subscribe({
+          ...room.as('reader'),
+          emit: (event) => {
+            const live = event as {
+              type?: string;
+              snapshot?: { snapshot?: { participants: unknown[] } };
+            };
+            if (live.type === 'live' && live.snapshot?.snapshot)
+              seen.push(live.snapshot.snapshot.participants.length);
+          },
+        });
+        if (subscribed.kind !== 'subscribed')
+          throw new Error('expected a subscription');
+        subscribed.activate();
+        room.signedOut.add('one');
+        room.membershipChanged('one');
+        await vi.waitFor(() => expect(seen.at(-1)).toBe(0));
+        subscribed.unsubscribe();
+      } finally {
+        await room.close();
+      }
+    });
   });
 
   test('uses one monotonic time for material checkpoints and cadence projections', async () => {

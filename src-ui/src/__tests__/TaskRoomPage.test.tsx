@@ -1,11 +1,19 @@
 /** @vitest-environment jsdom */
 
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
+import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -484,4 +492,33 @@ test('a linked Task renders the imported plan without loading external images', 
   expect((await screen.findByText('safely')).tagName).toBe('STRONG');
   expect(screen.getByText('logs').tagName).toBe('CODE');
   expect(document.querySelector('img')).toBeNull();
+});
+
+test('says it is catching up until the live updates are current again', () => {
+  const longAgo = Date.now() - 60_000;
+  setStreamConnectionState('http://station', 'caught-up', longAgo);
+  mount(
+    <TaskRoomHeader
+      task={task}
+      projectId="project-1"
+      projectSlug="project"
+      derivation={deriveTaskLane({
+        task,
+        session: undefined,
+        pullRequests: undefined,
+      })}
+      onDetails={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText('Catching up…')).toBeNull();
+  // A tab that was hidden for a minute is shown again.
+  act(() => {
+    setStreamConnectionState('http://station', 'interrupted', longAgo);
+    setStreamConnectionState('http://station', 'receiving');
+  });
+  expect(screen.getByText('Catching up…').getAttribute('role')).toBe('status');
+  act(() => {
+    setStreamConnectionState('http://station', 'caught-up');
+  });
+  expect(screen.queryByText('Catching up…')).toBeNull();
 });
