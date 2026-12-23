@@ -506,7 +506,8 @@ test('same-child deliberate model intent waits for capability evidence and survi
     validModelIds: [],
   });
   expect(invalid.requestedModel).toBeNull();
-  expect(invalid.error).toContain("The saved model isn't available");
+  expect(invalid.droppedModel).toBe('chosen-model');
+  expect(invalid.error).toBeUndefined();
 });
 
 test('a changed child from an older server cannot retain writable predecessor identity', () => {
