@@ -88,14 +88,7 @@ export interface DestinationDefinition {
    * under are gone, and with them the section-order table that existed because
    * `localeCompare` had sorted the top-level band into the middle.
    */
-  sidebar?: {
-    order: number;
-    /**
-     * Keeps the row while `previewFlag` is off. The page is not there then, so
-     * the sidebar decides what the row opens.
-     */
-    withoutPreview?: true;
-  };
+  sidebar?: { order: number };
   /** An item in the Customize page's list. Overrides select the destination's entry tab. */
   customizeNav?: {
     group: CustomizeNavGroupId;
@@ -364,14 +357,9 @@ export function createDestinationRegistry(
     getAdvertised: (flags = defaultFlags) => advertised(flags),
     getSidebar: (flags = defaultFlags) =>
       Object.freeze(
-        registered
+        advertised(flags)
           .filter(
-            ({ hiddenFromNav, previewFlag, sidebar }) =>
-              sidebar &&
-              !hiddenFromNav &&
-              (sidebar.withoutPreview ||
-                !previewFlag ||
-                flags.has(previewFlag)),
+            (definition) => definition.sidebar && !definition.hiddenFromNav,
           )
           .sort((left, right) => left.sidebar!.order - right.sidebar!.order),
       ),
@@ -416,9 +404,9 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     route: '/chats',
     label: () => 'Chats',
     icon: 'chats',
-    previewFlag: 'chat-workspace',
-    // Preview off, the row opens the dock's chat list (`ProjectSidebar`).
-    sidebar: { order: 10, withoutPreview: true },
+    // Its page is there only with Chat workspace on; the sidebar's row then
+    // opens it, and otherwise the dock (`ProjectSidebarNav`).
+    sidebar: { order: 10 },
     managementViewTypes: ['chats'],
     view: { type: 'chats' },
   },

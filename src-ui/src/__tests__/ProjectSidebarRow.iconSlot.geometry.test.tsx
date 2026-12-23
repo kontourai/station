@@ -220,6 +220,8 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
           isMobile={false}
           navigate={vi.fn()}
           onOpenDockChats={vi.fn()}
+          chatsNeedYou={0}
+          dockChats="list in the dock"
           activePath="/"
         />,
       );

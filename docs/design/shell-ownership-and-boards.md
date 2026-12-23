@@ -373,7 +373,7 @@ person, not placed for everyone: the band was rejected because it listed the
 same global rows for every person above their work. Customize and Settings
 themselves stay out of the project list, in the footer.
 
-The destination registry owns `sidebar` (its order, and whether the row outlasts its preview) for panel destinations and
+The destination registry owns `sidebar: { order }` for panel destinations and
 `customizeNav: { group, order }`, read by `getCustomizeNav`, for chooser entries.
 Composition refuses a destination claiming both, so no Customize item is a
 sidebar row for everyone. A Customize item is a sidebar row for the person

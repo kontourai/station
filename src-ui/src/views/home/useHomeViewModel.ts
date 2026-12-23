@@ -54,6 +54,7 @@ import {
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { canContinue } from './can-continue';
 import { withConversationInventory } from './conversation-inventory-facts';
 import { useHomeTaskStatus } from './home-task-status-loader';
 import {
@@ -68,7 +69,6 @@ import {
   openRemoteSessionReader,
   resolveWorkItemOpenAction,
 } from './work-item-open-policy';
-import { canContinue } from './work-status';
 
 export type HomeViewNavigation = Extract<
   NavigationView,

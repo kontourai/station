@@ -172,7 +172,12 @@ async function drawerMarkup(): Promise<string> {
   const { container, unmount } = render(
     <QueryClientProvider client={queryClient}>
       <div className="sidebar__body">
-        <ProjectSidebarNav {...props} onOpenDockChats={() => {}} />
+        <ProjectSidebarNav
+          {...props}
+          onOpenDockChats={() => {}}
+          dockChats="list in the dock"
+          chatsNeedYou={0}
+        />
         <AccountPreferencesContext.Provider value={PINS_ACCOUNT}>
           <PinnedRows {...props} />
         </AccountPreferencesContext.Provider>

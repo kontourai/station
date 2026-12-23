@@ -237,14 +237,14 @@ export function HomeStartComposer({
     // The first callback runs before the browser paints the mounted form.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
-        // With the composer in the dock, this is all Home's first view shows:
-        // the rest of the page must not wait for a form that is not coming.
+        // Also with the composer in the dock: the rest of Home must not wait
+        // for a form that is not coming.
         markHomeStartPainted();
-        if (!dockHoldsComposer) setHomePainted(true);
+        setHomePainted(true);
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [projectSlug, dockHoldsComposer]);
+  }, [projectSlug]);
   const previews = useSurfaceVisibilityFlags();
   const startScope = JSON.stringify([namespace, projectSlug]);
   const draftStore = useMemo(() => {

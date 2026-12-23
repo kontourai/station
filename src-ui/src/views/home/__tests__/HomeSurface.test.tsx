@@ -123,8 +123,8 @@ import {
   dismissInboxItem,
   restoreInboxItems,
 } from '../../../utils/inbox-dismissal-store';
+import { canContinue } from '../can-continue';
 import { HomeSurface } from '../HomeSurface';
-import { canContinue } from '../work-status';
 
 // The surface name the Activity rename retired (archive#3280), in the
 // affordance positions it used to occupy.

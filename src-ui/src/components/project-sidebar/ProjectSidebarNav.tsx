@@ -24,11 +24,11 @@ interface ProjectSidebarNavProps {
   currentPin?: boolean;
   onAfterNavigate?: () => void;
   /** Chats with something waiting on the person; 0 while that is not known. */
-  chatsNeedYou?: number;
+  chatsNeedYou: number;
   /** Without the Chats page, the Chats row opens the dock, by this. */
   onOpenDockChats: () => void;
-  /** What that shows: the chat list, or a side dock, which has none. */
-  dockChats?: 'list' | 'dock';
+  /** What that opens, in words. A side dock has no list. */
+  dockChats: 'list in the dock' | 'dock';
 }
 
 /** A pointer or focus arriving on a row starts its page before the press. */
@@ -45,9 +45,9 @@ export function ProjectSidebarNav({
   activePath,
   currentPin,
   onAfterNavigate,
-  chatsNeedYou = 0,
+  chatsNeedYou,
   onOpenDockChats,
-  dockChats = 'list',
+  dockChats,
 }: ProjectSidebarNavProps) {
   const regionModel = useRegionModelOptional();
   const showSurfacePage = useShowSurfacePage();
@@ -63,23 +63,15 @@ export function ProjectSidebarNav({
 
   const renderRow = (destination: DestinationDefinition) => {
     const label = destination.label();
-    const needYou = destination.id === 'chats' ? chatsNeedYou : 0;
+    const isChats = destination.id === 'chats';
+    const needYou = isChats ? chatsNeedYou : 0;
     // Chats keeps its row without its page: it opens the dock instead, and
     // says so, because every other row here opens a page.
-    const opensDock =
-      destination.id === 'chats' &&
-      !!destination.previewFlag &&
-      !flags.has(destination.previewFlag);
-    const accessibleLabel = [
-      label,
-      needYou > 0 && `${needYou} need${needYou === 1 ? 's' : ''} you`,
-      opensDock &&
-        (dockChats === 'list'
-          ? 'opens the list in the dock'
-          : 'opens the dock'),
-    ]
-      .filter(Boolean)
-      .join(', ');
+    const opensDock = isChats && !flags.has('chat-workspace');
+    const accessibleLabel =
+      label +
+      (needYou ? `, ${needYou} need${needYou === 1 ? 's' : ''} you` : '') +
+      (opensDock ? `, opens the ${dockChats}` : '');
     const warm = opensDock ? undefined : () => warmRoute(destination.route);
     // A row backed by a `regionSurface` is a PLACE, like Home: pressing it
     // opens the surface as the page (`useShowSurfacePage` puts it in `main`
@@ -110,7 +102,7 @@ export function ProjectSidebarNav({
         current={isCurrent}
         aria-busy={isPending || undefined}
         attention={collapsed && needYou > 0}
-        count={!collapsed && needYou > 0 ? needYou : null}
+        count={(!collapsed && needYou) || null}
         onPointerEnter={warm}
         onFocus={warm}
         onClick={() => {

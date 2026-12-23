@@ -60,6 +60,7 @@ describe('color theme artifacts', () => {
       metafile: true,
       format: 'esm',
       platform: 'browser',
+      loader: { '.css': 'empty' },
       logLevel: 'silent',
     });
     const inputs = Object.keys(result.metafile.inputs);

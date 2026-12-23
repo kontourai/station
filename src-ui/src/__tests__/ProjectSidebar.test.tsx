@@ -338,7 +338,7 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
 }));
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
-import { subscribeChatListRequests } from '../app-shell/chat-list-request';
+import { subscribeChatListRequests } from '../app-shell/chat-placement';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { HeaderActions } from '../components/header/HeaderActions';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';

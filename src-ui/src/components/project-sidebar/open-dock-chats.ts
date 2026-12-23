@@ -1,3 +1,6 @@
+import { requestChatList } from '../../app-shell/chat-placement';
+import { deviceSettingsStore } from '../../lib/device-settings-store';
+
 const TARGETS = {
   /** The chat list, in whichever form this width shows. */
   list: '.mobile-inbox:not([hidden]), .chat-dock-inbox:not(.chat-dock-inbox--exiting)',
@@ -11,7 +14,7 @@ const GIVE_UP_MS = 5000;
  * load it first, so this waits; a press or a key in the meantime means the
  * person moved on.
  */
-export function focusDockChats(target: keyof typeof TARGETS): void {
+function focusDockChats(target: keyof typeof TARGETS): void {
   const done = new AbortController();
   const focus = () => {
     const found = document.querySelector<HTMLElement>(TARGETS[target]);
@@ -36,4 +39,26 @@ export function focusDockChats(target: keyof typeof TARGETS): void {
     subtree: true,
   });
   focus();
+}
+
+/**
+ * Chats for a Station without the Chats page: the dock at its chat list. A
+ * side dock has none and keeps its place, so focus goes to its More menu.
+ */
+export function openDockChats({
+  isMobile,
+  chatInSideDock,
+  showSurface,
+  setActiveChat,
+}: {
+  isMobile: boolean;
+  chatInSideDock?: boolean;
+  showSurface: (surfaceId: string) => void;
+  setActiveChat: (id: null) => void;
+}): void {
+  if (!isMobile && !chatInSideDock) deviceSettingsStore.set('inboxOpen', true);
+  showSurface('chat');
+  // A phone dock not mounted yet starts at its list when no chat is chosen.
+  if (isMobile && !requestChatList()) setActiveChat(null);
+  focusDockChats(chatInSideDock ? 'more' : 'list');
 }

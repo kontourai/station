@@ -60,6 +60,8 @@ describe('sidebar places after Activity retirement', () => {
         isMobile={false}
         navigate={vi.fn()}
         onOpenDockChats={openDockChats}
+        chatsNeedYou={0}
+        dockChats="list in the dock"
       />,
     );
     expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
@@ -74,9 +76,10 @@ describe('sidebar places after Activity retirement', () => {
       ({ sidebar, hiddenFromNav }) => sidebar && !hiddenFromNav,
     );
     expect(rows.length).toBeGreaterThan(0);
-    flagsState.flags = new Set(
-      rows.flatMap(({ previewFlag }) => previewFlag ?? []),
-    );
+    flagsState.flags = new Set([
+      'chat-workspace',
+      ...rows.flatMap(({ previewFlag }) => previewFlag ?? []),
+    ]);
     try {
       render(
         <ProjectSidebarNav
@@ -84,6 +87,8 @@ describe('sidebar places after Activity retirement', () => {
           isMobile={false}
           navigate={vi.fn()}
           onOpenDockChats={openDockChats}
+          chatsNeedYou={0}
+          dockChats="list in the dock"
         />,
       );
       for (const { label } of rows)
@@ -108,6 +113,8 @@ describe('sidebar place order', () => {
         isMobile={false}
         navigate={vi.fn()}
         onOpenDockChats={openDockChats}
+        chatsNeedYou={0}
+        dockChats="list in the dock"
         activePath="/"
       />,
     );
@@ -150,6 +157,8 @@ describe('sidebar place order', () => {
           isMobile={false}
           navigate={navigate}
           onOpenDockChats={openDockChats}
+          chatsNeedYou={0}
+          dockChats="list in the dock"
         />,
       );
       fireEvent.click(screen.getByRole('button', { name: /^Chats/ }));
@@ -167,6 +176,7 @@ describe('sidebar place order', () => {
           navigate={vi.fn()}
           chatsNeedYou={chatsNeedYou}
           onOpenDockChats={openDockChats}
+          dockChats="list in the dock"
         />,
       );
       const button = screen.getByRole('button', { name: /^Chats/ });
@@ -198,6 +208,8 @@ describe('sidebar place order', () => {
         isMobile={false}
         navigate={vi.fn()}
         onOpenDockChats={openDockChats}
+        chatsNeedYou={0}
+        dockChats="list in the dock"
         activePath="/"
       />,
     );

@@ -21,7 +21,6 @@ import {
   useState,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { requestChatList } from '../../app-shell/chat-list-request';
 import { buildInfo } from '../../build-info';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -46,7 +45,6 @@ import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
-import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -163,16 +161,17 @@ function ProjectSidebarImpl() {
     !oneDock &&
     (regions?.left.panes.includes('chat') ||
       regions?.right.panes.includes('chat'));
-  /** Chats for a Station without the Chats page: the dock at its chat list. */
   const openDockChats = () => {
     if (isMobile) flushSync(closeMobileForChat);
-    else if (!chatInSideDock) deviceSettingsStore.set('inboxOpen', true);
-    showSurface('chat');
-    // A phone dock not mounted yet starts at its list when no chat is chosen.
-    if (isMobile && !requestChatList()) setActiveChat(null);
-    void import('./focus-dock-chats').then(
-      (module) => module.focusDockChats(chatInSideDock ? 'more' : 'list'),
-      () => {},
+    void import('./open-dock-chats').then(
+      (module) =>
+        module.openDockChats({
+          isMobile,
+          chatInSideDock,
+          showSurface,
+          setActiveChat,
+        }),
+      () => showSurface('chat'),
     );
   };
   const mainOccupant = regions?.main.occupant;
@@ -664,7 +663,7 @@ function ProjectSidebarImpl() {
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
                 chatsNeedYou={chatsNeedYou}
-                dockChats={chatInSideDock ? 'dock' : 'list'}
+                dockChats={chatInSideDock ? 'dock' : 'list in the dock'}
                 onOpenDockChats={openDockChats}
               />
               {arrangeSections ? (

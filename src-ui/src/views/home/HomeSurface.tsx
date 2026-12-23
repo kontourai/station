@@ -25,9 +25,9 @@ import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import type { HeatRow } from './blocks/activity-bars';
+import { canContinue } from './can-continue';
 import type { HomeViewNavigation, useHomeViewModel } from './useHomeViewModel';
-import { useHomeWorkLanes } from './useHomeWorkLanes';
-import { canContinue } from './work-status';
+import { type HomeWorkLanes, useHomeWorkLanes } from './useHomeWorkLanes';
 
 export type HomeViewModel = ReturnType<typeof useHomeViewModel>;
 
@@ -62,6 +62,19 @@ export interface HomeSurfaceProps {
   continuation: HomeViewNavigation | null;
   onNavigate: (view: NavigationView) => void;
 }
+
+/** Every list of work Home draws. */
+const WORK_LISTS = [
+  'needsYou',
+  'running',
+  'idle',
+  'external',
+  'drafts',
+  'recentlyFinished',
+  'snoozed',
+  'settled',
+  'done',
+] as const satisfies readonly (keyof HomeWorkLanes)[];
 
 /** The recent-work section's id: the skip target (U2). */
 const RECENT_WORK_SECTION_ID = 'home-recent-work';
@@ -220,16 +233,7 @@ export function HomeSurface({
     model.workDegraded ||
     model.workError ||
     hasRemoteWorkNotice ||
-    [
-      listedLanes.running,
-      listedLanes.idle,
-      listedLanes.external ?? [],
-      listedLanes.drafts ?? [],
-      listedLanes.recentlyFinished,
-      listedLanes.snoozed,
-      listedLanes.settled,
-      listedLanes.done ?? [],
-    ].some((items) => items.length > 0);
+    WORK_LISTS.some((lane) => recentLanes[lane]?.length);
   const continueCard = continueItem ? (
     <HomeContinueCard
       model={model}
@@ -420,31 +424,13 @@ export function HomeSurface({
 }
 
 /** The lanes without one item (by id), every other field as derived. */
-function withoutItem<
-  L extends {
-    needsYou: { id: string }[];
-    running: { id: string }[];
-    idle: { id: string }[];
-    external?: { id: string }[];
-    drafts?: { id: string }[];
-    recentlyFinished: { id: string }[];
-    snoozed: { id: string }[];
-    settled: { id: string }[];
-  },
->(lanes: L, id: string): L {
-  const keep = <T extends { id: string }>(items: T[]) =>
-    items.filter((item) => item.id !== id);
-  return {
-    ...lanes,
-    needsYou: keep(lanes.needsYou),
-    running: keep(lanes.running),
-    idle: keep(lanes.idle),
-    ...(lanes.external ? { external: keep(lanes.external) } : {}),
-    ...(lanes.drafts ? { drafts: keep(lanes.drafts) } : {}),
-    recentlyFinished: keep(lanes.recentlyFinished),
-    snoozed: keep(lanes.snoozed),
-    settled: keep(lanes.settled),
-  };
+function withoutItem(lanes: HomeWorkLanes, id: string): HomeWorkLanes {
+  const kept = { ...lanes };
+  for (const lane of WORK_LISTS) {
+    const items = lanes[lane];
+    if (items) kept[lane] = items.filter((item) => item.id !== id);
+  }
+  return kept;
 }
 
 /**
