@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
@@ -364,23 +364,28 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     const composer = (page: Page) =>
       page.locator('textarea[placeholder*="Type a message"]');
 
-    async function picture(page: Page, name: string) {
+    async function picture(page: Page, testInfo: TestInfo, name: string) {
       const directory = process.env.STATION_UI_EVIDENCE_DIR;
       if (!directory) return;
       mkdirSync(directory, { recursive: true });
       for (const width of [1440, 390])
         for (const theme of ['dark', 'light'] as const) {
-          await page.setViewportSize({ width, height: width < 769 ? 844 : 900 });
+          await page.setViewportSize({
+            width,
+            height: width < 769 ? 844 : 900,
+          });
           await page.emulateMedia({ colorScheme: theme });
           await expect(composer(page)).toBeInViewport();
-          await page.screenshot({
-            path: join(directory, `${name}-${width}-${theme}.png`),
-            animations: 'disabled',
-          });
+          const file = `${name}-${width}-${theme}.png`;
+          const path = testInfo.outputPath(file);
+          await page.screenshot({ path, animations: 'disabled' });
+          copyFileSync(path, join(directory, file));
         }
     }
 
-    test('says once that another model answered', async ({ page }) => {
+    test('says once that another model answered', async ({
+      page,
+    }, testInfo) => {
       test.setTimeout(120_000);
       const shell = await seed(
         page,
@@ -423,18 +428,22 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await expect(said).toHaveText(['Asked for Opus, Sonnet 5.6 answered']);
       await send(3, 'And on Sunday?', SONNET);
       await expect(said).toHaveText(['Asked for Opus, Sonnet 5.6 answered']);
-      await picture(page, 'answered');
+      await picture(page, testInfo, 'answered');
     });
 
     test('keeps the choice when the engine cannot list its models', async ({
       page,
-    }) => {
-      const shell = await seed(page, { catalogSource: 'none', models: [] }, OPUS);
+    }, testInfo) => {
+      const shell = await seed(
+        page,
+        { catalogSource: 'none', models: [] },
+        OPUS,
+      );
       await openChat(page, SWITCH_CONVERSATION);
       await expect(
         page.getByText('Couldn’t check the model list. Your choice is kept.'),
       ).toBeVisible({ timeout: 15_000 });
-      await picture(page, 'unchecked');
+      await picture(page, testInfo, 'unchecked');
       await closeRunSetup(page);
       await composer(page).fill('Which model is this?');
       await composer(page).press('Enter');
@@ -444,7 +453,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
 
     test('says when the chosen model is gone and what is used instead', async ({
       page,
-    }) => {
+    }, testInfo) => {
       await seed(
         page,
         { models: [{ id: SONNET, name: 'Claude Sonnet 5.6' }] },
@@ -455,7 +464,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         'Opus 4.1 is no longer offered. Your next message uses Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
-      await picture(page, 'gone');
+      await picture(page, testInfo, 'gone');
       await page.reload();
       await expect(gone).toBeVisible({ timeout: 15_000 });
     });
