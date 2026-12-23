@@ -3075,6 +3075,7 @@ station service status [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port
 station service stop [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--json]
 station service uninstall [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>]
 station service run [--instance=<name>] [--home=<dir>] [--base=<dir>] [--port=<n>] [--ui-port=<n>] [--host=<address>] [--allowed-origin=<origin>]...
+station service recover [--home=<dir>] [--base=<dir>] [--use=<earlier|current>] [--remove-kept=<id>] [--json]
 ```
 
 `run` is the foreground supervisor used by installed OS units and containers.
@@ -3190,14 +3191,19 @@ not, the launcher restores the backup, including `.station-home-schema.json`,
 and restarts the previous version. A trial gets at most two attempts, and a
 launcher that is killed at any point finishes the same update when it starts
 again. A restore that fails is retried up to three times (each failure
-restarts the unit); after that the update needs an operator: the launcher
-keeps the backup, starts no Station, and logs the error. Fix its cause, then
-run `station service stop --instance=<name> --base="<home>"` and
-`station service start --instance=<name> --base="<home>"`: each start tries
-the restore once more. (The launcher's log line names `--base` only for a
-service installed or reinstalled since #3851, because the launcher file is
-fixed at `station service install`.) That includes any restart of the launcher, a reboot among them: every
-launcher start in this state runs one restore attempt on its own.
+restarts the unit). After that the update needs a decision: the launcher keeps
+the backup, starts no Station, and logs why. See
+[settle a failed update](#settle-a-failed-update). Do not restart the service
+to retry: a launcher installed by an earlier release then puts the backup back
+over whatever is in the home, including work done since.
+
+A restore never deletes the data it replaces. It moves that data beside the
+home, to `.<home name>.kept-data/<update id>/`, before it copies the backup in,
+and moves it back if the copy fails. It refuses, and changes nothing, when the
+backup would not fit or when the home was used after the update failed. The
+backup is kept there too. Once a Station has run for 10 minutes on the restored
+home, Station removes both copies. It never removes on its own the data a
+person chose to replace, or data from a home that was used in between.
 
 On Windows the launcher supervises itself, because Task Scheduler does
 neither of the things the other two managers do for it: it does not run a task
@@ -3218,18 +3224,54 @@ stops anything left by record. For a Windows archive service, `service uninstall
 completes the same stop sequence before removing the task and its wrapper.
 If the launcher process itself is killed, nothing starts it again until the
 next logon or `service start`.
-`station service status` shows the update (`update` in `--json`), and in this
-state names the recovery; it is the place to see it, since no Station runs
-for a client to ask. While the launcher that accepted the update runs, the service's
-registry entry names it, so the desktop app keeps treating the home as owned
-by a live service; a launcher that restarted mid-update does not claim the
-entry again, so from then until a version publishes itself the entry names a
-process that has exited.
+`station service status` shows the update (`update` in `--json`), names
+`station service recover` when a decision is needed, and lists kept copies with
+their size and how to remove them. While an update is unfinished, the service's
+registry entry names the launcher, also after the launcher has restarted, so
+the desktop app keeps treating the home as owned by a live service. If
+something else has the home when a launcher starts again, the launcher waits
+and restores nothing until it is free.
+
 `install.sh` (and so `station upgrade`) does not switch `current` under a
 running launcher service: it stages the version, asks the service to switch,
-and reports the outcome. It refuses to touch an install whose update is
-unfinished until the service has been started to finish it, or one that needs
-an operator until the restore has succeeded.
+and reports the outcome. When that install's last update did not finish, it
+unpacks the new version, switches nothing, and prints that version's own
+`service recover` command, because the installed version may be too old to have
+it. Run this installer again afterwards.
+
+The launcher file is copied at `station service install`, and an update runs
+under the launcher that is there. A version that an update moved to replaces it
+with its own launcher after running for 10 minutes; the next service start uses
+it. So the first update to a release with a launcher fix still runs under the
+old launcher, and a rollback of that update uses the old version's restore.
+
+#### Settle a failed update
+
+When an update failed and the earlier data was not put back, no Station opens
+that home: the server exits with code 78 and `STATION_HOME_UPDATE_UNFINISHED`,
+and the desktop app asks instead of starting. Both offer the same two choices:
+
+- **Restore earlier data** puts back the copy from before the update. What the
+  home held is kept.
+- **Use current data** leaves the home as it is. The earlier copy is kept.
+
+```bash
+station service recover --base="<home>"                  # show both copies; changes nothing
+station service recover --base="<home>" --use=earlier    # or --use=current
+station service recover --base="<home>" --remove-kept=<id>
+```
+
+Without `--use` it prints each copy's date and size, names data that is known
+to be missing, and exits 1. A choice that cannot work is explained and not
+offered: for example, when the update changed the data's format and the version
+the service goes back to cannot read it. With `--use` it stops the service
+through its service manager, applies the choice, says where the other copy is,
+and starts the service again. While the update is still running it only says so.
+`--json` prints the choices as JSON.
+
+An unreadable launcher record holds the home only while a backup is still
+there. The same two choices settle it, and the damaged record is kept beside
+the data.
 
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.
