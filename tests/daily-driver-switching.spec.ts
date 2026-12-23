@@ -410,8 +410,16 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await expect
           .poll(() => shell.executionRequests.length, { timeout: 10_000 })
           .toBe(turn);
+        const threadId = shell.sessionIds(SWITCH_CONVERSATION).at(-1)!;
+        // Each send starts a Session here. Its events reach only a page that
+        // has read the receipt naming it.
+        await expect
+          .poll(() =>
+            page.evaluate(() => sessionStorage.getItem('activeChats') ?? ''),
+          )
+          .toContain(`"currentSessionId":"${threadId}"`);
         await completeDispatchedTurn(page, {
-          threadId: shell.sessionIds(SWITCH_CONVERSATION).at(-1)!,
+          threadId,
           turnId: `dd-answered-${turn}`,
           provider: 'claude',
           userText: text,
