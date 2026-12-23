@@ -515,10 +515,7 @@ export function CoreUpdateCheck({
     status?.serverIdentity?.instanceId ?? context?.identity?.instanceId;
   const statusCommand = `station service status --instance=${serviceInstance ?? '<instance>'}`;
   const serviceProgressLine = serviceProgress
-    ? serviceUpdateProgressLine(
-        serviceProgress,
-        status?.serverIdentity?.instanceId,
-      )
+    ? serviceUpdateProgressLine(serviceProgress)
     : null;
 
   // Apply-offer gating: current scope, successful comparison, explicit

@@ -865,6 +865,7 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       reason: 'candidate-exited:3',
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
+      canRecover: true,
     });
     // The recovery is logged right after the state is written. It names the
     // home, and never a restart: that restores without asking.

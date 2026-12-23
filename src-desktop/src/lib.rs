@@ -100,6 +100,8 @@ mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
 #[cfg(not(mobile))]
+mod unsettled_update;
+#[cfg(not(mobile))]
 mod update_recovery;
 #[cfg(target_os = "windows")]
 mod windows_frame;

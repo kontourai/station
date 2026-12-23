@@ -409,8 +409,6 @@ function stagingLine(
  */
 export function serviceUpdateProgressLine(
   progress: ServiceUpdateProgress,
-  /** The service's instance, for the recovery command; the answering server's. */
-  instance?: string,
 ): { tone: ComparisonTone; text: string } | null {
   switch (progress.state) {
     case 'idle':
@@ -474,13 +472,12 @@ export function serviceUpdateProgressLine(
         tone: 'error',
         text: `The update to ${progress.targetVersion} failed: ${serviceUpdateReason(progress.reason)}. The server runs ${progress.fromVersion} (${finishedTime(progress.finishedAt)}).`,
       };
-    case 'needs-operator': {
-      const name = instance ?? '<instance>';
+    case 'needs-operator':
       return {
         tone: 'error',
-        text: `The update to ${progress.targetVersion} could not be rolled back after ${progress.restoreAttempts} attempts (${serviceUpdateReason(progress.reason)}). Station stays stopped and its backup is kept. Fix the cause in the service log, then run on the computer running Station: station service stop --instance=${name} && station service start --instance=${name}`,
+        // Never a restart: that can put the earlier data back over later work.
+        text: `The update to ${progress.targetVersion} didn’t finish, and the earlier data wasn’t put back (${serviceUpdateReason(progress.reason)}). Station stays closed so nothing gets overwritten. Don’t restart it. ${progress.canRecover ? 'On the computer running Station, run “station service recover” to choose which data to use.' : 'On the computer running Station, run the current installer. It doesn’t switch versions, and it shows how to choose which data to use.'}`,
       };
-    }
     case 'up-to-date':
       return {
         tone: 'success',

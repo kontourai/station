@@ -239,6 +239,11 @@ export type ServiceUpdateProgress =
       reason: string;
       restoreAttempts: number;
       finishedAt: string;
+      /**
+       * The installed Station has `station service recover`. Absent means it
+       * does not, or that it is too old to say so.
+       */
+      canRecover?: true;
     }
   | {
       state: 'up-to-date';

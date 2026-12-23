@@ -320,6 +320,24 @@ export function serviceVersionIsStaged(
   }
 }
 
+/**
+ * Whether the installed version has `station service recover`. Every version
+ * ships the launcher it installs, and the first launcher that names the
+ * command came with it. An older one's advice is to restart the service,
+ * which puts the earlier data back over the home, so nothing may send a
+ * person to its commands.
+ */
+function installedVersionCanRecover(installRoot: string): boolean {
+  try {
+    return readFileSync(
+      join(installRoot, 'current', 'bin', 'station-launcher.mjs'),
+      'utf8',
+    ).includes('station service recover');
+  } catch {
+    return false;
+  }
+}
+
 type ReadResult<T> = { kind: 'absent' } | { kind: 'invalid' } | T;
 
 function readJson(path: string): ReadResult<{ kind: 'ok'; value: unknown }> {
@@ -542,7 +560,10 @@ export function readServiceUpdateProgress(
           ? Date.parse(progress.stagedAt)
           : -1;
   // An update the operator must recover outranks any later request result.
-  if (launcher?.state === 'needs-operator') return launcher;
+  if (launcher?.state === 'needs-operator')
+    return installedVersionCanRecover(installRoot)
+      ? { ...launcher, canRecover: true }
+      : launcher;
   if (launcher && finished(launcher) >= finished(result)) return launcher;
   return result ?? launcher ?? { state: 'idle' };
 }

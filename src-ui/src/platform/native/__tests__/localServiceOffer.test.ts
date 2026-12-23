@@ -78,6 +78,27 @@ describe('the running-Station offer adapter', () => {
       says: 'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”. This stops anything running on that Station.',
     },
     {
+      reason: 'update-running',
+      subject: { folder, services: ['nightly'] },
+      says: 'The Station on this computer is updating. Wait for it to finish, then try again.',
+    },
+    {
+      reason: 'update-unfinished',
+      subject: { folder, services: ['nightly'], settle: 'reopen' },
+      says: 'An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. Quit Station and open it again to choose which data to use.',
+    },
+    {
+      reason: 'update-unfinished',
+      subject: { folder, services: ['nightly'], settle: 'command' },
+      says: `An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. To choose which data to use, run “station service recover --base=${folder}”.`,
+    },
+    {
+      // The installed Station is too old for the command, or nobody can tell.
+      reason: 'update-unfinished',
+      subject: { folder, services: ['nightly'], settle: 'something-new' },
+      says: 'An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. Run the current Station installer. It doesn’t switch versions, and it shows how to choose which data to use.',
+    },
+    {
       // An older shell names nothing.
       reason: 'ambiguous-service',
       subject: undefined,

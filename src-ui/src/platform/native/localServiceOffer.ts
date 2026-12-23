@@ -6,6 +6,8 @@ interface RefusalSubject {
   folder?: string;
   address?: string;
   services: string[];
+  /** How an unfinished update can be settled on this computer. */
+  settle?: 'reopen' | 'command' | 'installer';
 }
 
 /**
@@ -23,13 +25,19 @@ export type LocalServiceOffer =
 
 function parseSubject(value: unknown): RefusalSubject | undefined {
   if (!value || typeof value !== 'object') return undefined;
-  const { folder, address, services } = value as Record<string, unknown>;
+  const { folder, address, services, settle } = value as Record<
+    string,
+    unknown
+  >;
   return {
     ...(typeof folder === 'string' ? { folder } : {}),
     ...(typeof address === 'string' ? { address } : {}),
     services: Array.isArray(services)
       ? services.filter((name) => typeof name === 'string')
       : [],
+    ...(settle === 'reopen' || settle === 'command' || settle === 'installer'
+      ? { settle }
+      : {}),
   };
 }
 
@@ -89,6 +97,14 @@ function serviceCommand(
   const name = services.length === 1 ? services[0] : undefined;
   return `“station service ${action}${serviceFlags(name, folder)}”`;
 }
+/** Never a restart: that can put the earlier data back over later work. */
+function settleUpdate({ settle, folder }: RefusalSubject): string {
+  if (settle === 'reopen')
+    return 'Quit Station and open it again to choose which data to use.';
+  return settle === 'command'
+    ? `To choose which data to use, run “station service recover${serviceFlags(undefined, folder)}”.`
+    : 'Run the current Station installer. It doesn’t switch versions, and it shows how to choose which data to use.';
+}
 const STOPS_WORK = 'This stops anything running on that Station.';
 const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
   {
@@ -100,6 +116,10 @@ const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
       `Station couldn’t confirm the Station on this computer. Run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
     'registry-unavailable':
       'Station couldn’t read which Stations are running on this computer. Wait for any that are starting, then try again.',
+    'update-running':
+      'The Station on this computer is updating. Wait for it to finish, then try again.',
+    'update-unfinished': (subject) =>
+      `An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. ${settleUpdate(subject)}`,
     'host-too-old':
       'The Station on this computer is too old for this. Run “station upgrade” in a terminal, then try again.',
     'home-unsafe': ({ folder }) =>
