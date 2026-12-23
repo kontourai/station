@@ -1,0 +1,31 @@
+{
+  "revision": "87e16623cba91235898c0296250dfe2782da95be",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Reviewed the portable server section against the new native-reservation job, the reservation command and its tests: plan artifact name, source and run binding, no dependence on native build results, and the unchanged run-cancel and security-decision checks. Added a paragraph saying so.","inputs":["docs/guides/nightly.md",".github/workflows/nightly.yml","scripts/__tests__/portable-nightly-publish-workflow.test.ts","scripts/portable-nightly-publication.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Rewrote the sentence that said portable publication needs the staging plan's outputs. The native cohort, CLI, cadence and recovery passages still match their conditions.","inputs":["docs/guides/releasing.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the phase one and phase two descriptions, the reservation ledger and the product-base guard; the native cohort still receives the reserved identity as inputs and still needs phase one to succeed.","inputs":["docs/guides/native-releases.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the Nightly publication section: the portable server still receives the same decision and policy inputs, and its publish job still applies STATION_NIGHTLY_SECURITY_GATE.","inputs":["docs/guides/dependency-security.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the workload identity passage: workflow refs, triggers and the Android path are unchanged.","inputs":["docs/guides/mobile-release.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the portable-nightly pointer, archive target and telemetry rows; version format, callers and pointer are unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the shared day and index build number claim; the reservation itself is unchanged.","inputs":["docs/guides/store-entry.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the Nightly TestFlight statement; the iOS path is unchanged.","inputs":["docs/guides/store-listing.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the qualification paragraph; the source gate Nightly needs is unchanged.","inputs":["docs/contexts/operations/CONTEXT.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the trigger and advisory statements; the station-weight job is unchanged.","inputs":["docs/reference/station-weight.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"portable-nightly-publication.mjs gained a reservation command that reads the version from this run's plan. Checked the Nightly version, publisher, key and pointer statements; the version grammar, signing and pointer code are unchanged.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","scripts/portable-nightly-publication.mjs"]},
+
+    {"path":"README.md","note":"docs/guides/nightly.md gained a paragraph on where the server Nightly reads its version. Checked the README's Nightly install steps and links; commands and anchors are unchanged.","inputs":["README.md","docs/guides/nightly.md"]},
+
+    {"path":"scripts/README.md","note":"nightly.yml now has a native-reservation job that reads the server Nightly's reserved version from the run's plan artifact instead of the native stage's outputs. Checked the release and nightly row; no script was added, renamed or removed.","inputs":["scripts/README.md",".github/workflows/nightly.yml"]}
+  ]
+}

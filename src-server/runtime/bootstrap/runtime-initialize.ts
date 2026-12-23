@@ -159,6 +159,7 @@ import {
   mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
 } from '../mcp/station-control-mcp-token.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import { loadRuntimePluginAssets } from '../plugins/runtime-plugin-assets.js';
 import {
   createRuntimeFrameworkModel,
@@ -333,7 +334,9 @@ export interface InitializeRuntimeDeps {
   agentSpecs: Map<string, AgentSpec>;
   mcpConfigs: Map<string, unknown>;
   mcpCustody: import('@kontourai/station-shared/mcp').MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  /** Start connecting every Agent's tool servers, before any is built. */
+  beginToolServers?: (appConfig: AppConfig) => Promise<unknown>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -1253,6 +1256,7 @@ export async function initializeRuntime(
   // #4521: before the first agent exists, which would otherwise build
   // VoltAgent's remote-exporting default for itself.
   const managedVoltAgentObservability = installManagedVoltAgentObservability();
+  await deps.beginToolServers?.(appConfig);
   const agents = await initializeRuntimeAgents({
     configLoader: deps.configLoader as any,
     logger,

@@ -28,8 +28,13 @@ export type AgentFixRoute = 'models' | 'enable' | 'engines' | 'edit';
 
 export type ReadinessAgent = Pick<
   AgentData,
-  'available' | 'unavailableReason' | 'unavailableFix' | 'enable'
->;
+  | 'available'
+  | 'unavailableReason'
+  | 'unavailableFix'
+  | 'enable'
+  | 'engineDisplayName'
+> &
+  Partial<Pick<AgentData, 'name'>>;
 
 /**
  * The server owns the reason; this maps that reason to its one repair route,

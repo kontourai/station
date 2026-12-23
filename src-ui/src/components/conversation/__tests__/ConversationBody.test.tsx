@@ -325,6 +325,7 @@ function Harness({
     canModelSelect: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    modelNotice: undefined,
     modelQuery: null,
     commandQuery: null,
     slashCommands: [],

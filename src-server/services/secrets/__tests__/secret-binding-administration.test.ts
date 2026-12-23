@@ -907,6 +907,49 @@ describe('FileSecretBindingAdministration', () => {
     );
   });
 
+  test('names the tool servers whose value was replaced, taken back or revoked', async () => {
+    const changed = vi.fn();
+    const service = new FileSecretBindingAdministration(await home(), {
+      environment: { TOKEN: 'fixture' },
+      onIntegrationValuesChanged: changed,
+    });
+    const grant = (integrationId: string) => ({
+      kind: 'mcp-integration-env' as const,
+      integrationId,
+      envName: 'TOKEN',
+    });
+    let { revision } = await service.create({
+      id: 'shared-token',
+      name: 'Shared',
+      authRef: { env: 'TOKEN' },
+    });
+    for (const id of ['github', 'gitlab'])
+      ({ revision } = await service.grant({
+        id: 'shared-token',
+        expectedRevision: revision,
+        grant: grant(id),
+      }));
+    expect(changed).not.toHaveBeenCalled();
+
+    ({ revision } = await service.replace({
+      id: 'shared-token',
+      name: 'Shared',
+      authRef: { env: 'TOKEN' },
+      expectedRevision: revision,
+    }));
+    ({ revision } = await service.ungrant({
+      id: 'shared-token',
+      expectedRevision: revision,
+      grant: grant('github'),
+    }));
+    await service.revoke({ id: 'shared-token', expectedRevision: revision });
+    expect(changed.mock.calls).toEqual([
+      [['github', 'gitlab']],
+      [['github']],
+      [['gitlab']],
+    ]);
+  });
+
   test('audits binding operations and establishment with metadata only', async () => {
     const root = await home();
     const info = vi.fn();

@@ -6,6 +6,7 @@
 // (scripts/lib/portable-publication.mjs) to the nightly ring:
 //
 //   version        --marketing-version X.Y.Z --version-code N
+//   reservation    --cohort-plan P --source-sha S --run-id R  (GITHUB_OUTPUT lines)
 //   locations      --repository owner/name --version V   (GITHUB_OUTPUT lines)
 //   dry-run-keys   --out-dir D                  (ephemeral key + key table)
 //   check-payload  --payload P --version V --source-sha S  (this run's Nightly)
@@ -38,6 +39,7 @@ import {
   verifyPublishedAssets,
 } from './lib/portable-publication.mjs';
 import { PUBLIC_MANIFEST_POINTERS } from './lib/public-release-locations.mjs';
+import { canonicalJson, createCohortPlan } from './release-cohort.mjs';
 
 export {
   checkArchives,
@@ -97,6 +99,36 @@ export function portableNightlyVersion(marketingVersion, versionCode) {
   if (!CHANNEL_VERSION[RING].test(version))
     throw new Error(`${version} is not a ${RING} release version`);
   return version;
+}
+
+/**
+ * The version this run's native plan reserved, read from the plan artifact
+ * rather than from the staging workflow's outputs. The plan must be in its
+ * canonical content-bound form and name this Nightly's own source and run, so
+ * a changed plan, or one from another run, is refused.
+ */
+export function reservedNightlyVersion(plan, { sourceSha, runId }) {
+  if (canonicalJson(plan) !== canonicalJson(createCohortPlan(plan)))
+    throw new Error('cohort plan is not its canonical content-bound form');
+  if (plan.channel !== RING)
+    throw new Error(`cohort plan is for ${plan.channel}, not ${RING}`);
+  if (plan.sourceSha !== sourceSha)
+    throw new Error(
+      `cohort plan names source ${plan.sourceSha}, not ${String(sourceSha)}`,
+    );
+  if (plan.workflowRunId !== runId)
+    throw new Error(
+      `cohort plan belongs to run ${plan.workflowRunId}, not ${String(runId)}`,
+    );
+  const { android, desktop } = plan.versionIdentities;
+  const versionCode = String(android.versionCode);
+  if (desktop.bundleVersion !== versionCode)
+    throw new Error(
+      `cohort plan reserves ${versionCode} for Android but ${desktop.bundleVersion} for desktop`,
+    );
+  const marketingVersion = desktop.version.split('-')[0];
+  portableNightlyVersion(marketingVersion, versionCode);
+  return { marketingVersion, versionCode };
 }
 
 /** Negative, zero or positive as `left` orders before, with or after `right`. */
@@ -172,6 +204,8 @@ async function main(argv) {
       keys: { type: 'string' },
       'candidate-version': { type: 'string' },
       'source-sha': { type: 'string' },
+      'cohort-plan': { type: 'string' },
+      'run-id': { type: 'string' },
       current: { type: 'string' },
     },
     strict: true,
@@ -183,6 +217,16 @@ async function main(argv) {
         `${portableNightlyVersion(values['marketing-version'], values['version-code'])}\n`,
       );
       return;
+    case 'reservation': {
+      const reserved = reservedNightlyVersion(readJson(values['cohort-plan']), {
+        sourceSha: values['source-sha'],
+        runId: values['run-id'],
+      });
+      process.stdout.write(
+        `marketing_version=${reserved.marketingVersion}\nversion_code=${reserved.versionCode}\n`,
+      );
+      return;
+    }
     case 'locations': {
       const l = publicationLocations(values.repository, values.version);
       process.stdout.write(
@@ -260,7 +304,7 @@ async function main(argv) {
     }
     default:
       throw new Error(
-        'Usage: portable-nightly-publication.mjs <version|locations|dry-run-keys|check-payload|check-archives|verify|verify-assets|not-regressing> ...',
+        'Usage: portable-nightly-publication.mjs <version|reservation|locations|dry-run-keys|check-payload|check-archives|verify|verify-assets|not-regressing> ...',
       );
   }
 }

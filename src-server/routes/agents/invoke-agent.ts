@@ -61,6 +61,7 @@ export async function invokeAgent(
   schema: unknown,
 ) {
   const runtimeSlug = runtimeAgentKey(slug);
+  await ctx.waitForAgentTools?.(runtimeSlug);
   const configurationLease = captureRuntimeConfigurationLease(ctx);
   requireCurrentRuntimeConfiguration(ctx, configurationLease);
   const agent = ctx.activeAgents.get(runtimeSlug);

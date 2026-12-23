@@ -39,6 +39,7 @@ import type { VoiceSessionService } from '../../voice/voice-session.js';
 import type { AgentHooksDeps } from '../agents/agent-hooks.js';
 import type { StagedPreToolPolicyEvaluator } from '../agents/pre-tool-policy.js';
 import type { RuntimeEventLog } from '../conversation/runtime-event-log.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import type { IAgentFramework } from '../types.js';
 import type { InitializeRuntimeDeps } from './runtime-initialize.js';
 
@@ -148,7 +149,8 @@ interface RuntimeInitializationContext {
   agentSpecs: Map<string, AgentSpec>;
   mcpConfigs: Map<string, unknown>;
   mcpCustody: import('@kontourai/station-shared/mcp').MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  beginToolServers?: InitializeRuntimeDeps['beginToolServers'];
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: RuntimeIntegrationMetadata;
   toolNameMapping: ToolNameMapping;
   mcpToolProvenanceGeneration: MCPToolProvenanceGeneration;
@@ -262,6 +264,7 @@ export function createRuntimeInitializationDeps(
     agentSpecs: context.agentSpecs,
     mcpConfigs: context.mcpConfigs,
     mcpCustody: context.mcpCustody,
+    beginToolServers: context.beginToolServers,
     mcpConnectionStatus: context.mcpConnectionStatus,
     integrationMetadata: context.integrationMetadata,
     toolNameMapping: context.toolNameMapping,

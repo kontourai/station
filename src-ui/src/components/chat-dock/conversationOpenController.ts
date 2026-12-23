@@ -13,6 +13,7 @@ import { chatBelongsToStation } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
 import type { workObservation } from '../../contexts/work-observation';
 import { newerConversationActivity } from '../../utils/conversation-activity';
+import { currentOptionNames } from '../../utils/modelCapabilities';
 
 export type ConversationOpenRecovery = {
   conversation: Pick<ConversationListItem, 'id' | 'title'>;
@@ -225,7 +226,7 @@ export function conversationOpenPatch(
           ? previous!.requestedModelSource
           : 'runtime',
         requestedProviderOptions: unknownChoice
-          ? (previous?.requestedProviderOptions ?? {})
+          ? currentOptionNames(previous?.requestedProviderOptions ?? {})
           : keepRequested
             ? (choice?.providerOptions ?? {})
             : {},
@@ -285,8 +286,8 @@ export function conversationOpenPatch(
           : {}),
         ...(!changedChild && previous?.requestedModel && !keepRequested
           ? {
-              error:
-                "The saved model isn't available for this chat. Using the engine's current model.",
+              // Said beside the composer until the next turn or pick.
+              droppedModel: previous.requestedModel,
             }
           : {}),
       }

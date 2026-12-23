@@ -150,7 +150,7 @@ export interface ChatDockMobileExtentToggle {
   onToggle: () => void;
 }
 
-interface ChatDockMobileHeaderProps {
+export interface ChatDockMobileHeaderProps {
   inboxToolsHostRef?: (node: HTMLDivElement | null) => void;
   inboxActive?: boolean;
   /**

@@ -1,0 +1,7 @@
+{
+  "revision": "b1e24a857b1479695a6404361397aee7d2389534",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Checked the placed-pane claims: a pane that cannot open still shows its name, reason and next step in place. A pane someone turned off now names the layout that is off.","inputs":["docs/design/placement.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]}
+  ]
+}

@@ -32,6 +32,7 @@ import {
   effortLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
+import { agentUnavailableReason } from '../agent-runnability';
 import { Button } from '../Button';
 import { BrandIcon } from '../icons/BrandIcon';
 import {
@@ -217,6 +218,7 @@ export function AgentModelPicker({
     rail === COLLECTIONS
       ? undefined
       : entries.find((entry) => entry.slug === rail);
+  const viewedReason = viewed && agentUnavailableReason(viewed);
   const candidates = viewed?.models ?? entries.flatMap((entry) => entry.models);
   const hiddenCount = candidates.filter((model) =>
     preferences.hidden.includes(modelChoiceKey(model)),
@@ -580,7 +582,7 @@ export function AgentModelPicker({
           )}
           {viewed?.available === false && (
             <div>
-              {viewed.unavailableReason && <p>{viewed.unavailableReason}</p>}
+              {viewedReason && <p>{viewedReason}</p>}
               {viewed.unavailableFix &&
                 viewed.unavailableFix.kind !== 'none' &&
                 viewed.unavailableFix.kind !== 'policy' && (
@@ -629,7 +631,7 @@ export function AgentModelPicker({
               label={
                 query.trim() ? 'No matching models' : 'No models available'
               }
-              description={query.trim() ? undefined : viewed?.unavailableReason}
+              description={query.trim() ? undefined : viewedReason}
               action={
                 query.trim() ? undefined : (
                   <Button

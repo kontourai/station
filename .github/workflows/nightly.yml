@@ -279,23 +279,76 @@ jobs:
       security_policy: ${{ needs.advisory.outputs.policy_sha }}
     secrets: inherit
 
+  # Reads the version phase one reserved from the plan artifact of this run,
+  # not from `needs.native-stage.outputs`: those can arrive empty although the
+  # plan succeeded. That happens when GitHub cannot start one of the stage's
+  # jobs, and hosted macOS runs out often enough to have held the server back.
+  # The plan uploads the artifact in its last step, so having it means the plan
+  # succeeded; a night with nothing to build has none.
+  native-reservation:
+    name: 3 · Read the reserved Nightly version
+    needs: [test-gate, native-stage]
+    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
+    timeout-minutes: 10
+    permissions: { contents: read, actions: read }
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      marketing_version: ${{ steps.version.outputs.marketing_version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.test-gate.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - id: plan
+        name: Find this run's native plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=nightly-cohort-plan-$GITHUB_RUN_ID" --jq .total_count)
+          [[ "$count" =~ ^[0-9]+$ ]] || { echo "::error::unreadable artifact count '$count'"; exit 1; }
+          if [ "$count" -eq 0 ]; then
+            echo '::notice::This run has no native plan, so there is no server Nightly to build.'
+            echo 'build=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'build=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.plan.outputs.build == 'true'
+        with:
+          name: nightly-cohort-plan-${{ github.run_id }}
+          path: native-plan
+      - id: version
+        name: Read the version the plan reserved for this source and run
+        if: steps.plan.outputs.build == 'true'
+        env:
+          SOURCE_SHA: ${{ needs.test-gate.outputs.source_sha }}
+        run: |
+          set -euo pipefail
+          reserved=$(node scripts/portable-nightly-publication.mjs reservation --cohort-plan native-plan/cohort-plan.json --source-sha "$SOURCE_SHA" --run-id "$GITHUB_RUN_ID")
+          printf '%s\n' "$reserved" >> "$GITHUB_OUTPUT"
+
   # #2675 slice E: the portable server archives under the native Nightly's
   # reserved version (X.Y.Z-nightly.<version code>). It needs the plan's
-  # reservation, not native build health, so a failed native leg does not hold
-  # the server back. The callee is a dry run unless the owner sets the
+  # reservation, not native build health, so a native leg that failed or never
+  # got a runner does not hold the server back. The callee is a dry run unless the owner sets the
   # STATION_PORTABLE_NIGHTLY_PUBLISH repository variable to `enabled`.
   portable-nightly:
     name: 3 · Portable server Nightly (dry run unless enabled)
-    needs: [test-gate, native-stage, advisory, security-exception]
-    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-stage'].outputs.build == 'true' && needs['native-stage'].outputs.bundle_version != '' }}
+    needs: [test-gate, native-reservation, advisory, security-exception]
+    if: ${{ always() && !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs['test-gate'].result == 'success' && needs['test-gate'].outputs.source_sha == github.sha && needs['native-reservation'].result == 'success' && needs['native-reservation'].outputs.build == 'true' && needs['native-reservation'].outputs.version_code != '' }}
     # Reusable workflows can only reduce the caller's token. Only the callee's
     # owner-gated publish job uses the write scope.
     permissions: { contents: write }
     uses: ./.github/workflows/portable-nightly-publish.yml
     with:
       source_sha: ${{ needs.test-gate.outputs.source_sha }}
-      marketing_version: ${{ needs.native-stage.outputs.marketing_version }}
-      version_code: ${{ needs.native-stage.outputs.bundle_version }}
+      marketing_version: ${{ needs.native-reservation.outputs.marketing_version }}
+      version_code: ${{ needs.native-reservation.outputs.version_code }}
       security_decision: ${{ needs.advisory.outputs.decision || needs.security-exception.outputs.decision }}
       security_policy: ${{ needs.advisory.outputs.policy_sha }}
     # Pass caller-available secrets to this reusable workflow. Its publish job

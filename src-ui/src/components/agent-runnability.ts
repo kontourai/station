@@ -66,8 +66,30 @@ const AGENT_NOT_RUNNABLE_FALLBACK = 'Not currently runnable.';
 
 type RunnabilityAgent = Pick<
   AgentData,
-  'available' | 'unavailableReason' | 'enable' | 'execution'
->;
+  | 'available'
+  | 'unavailableReason'
+  | 'unavailableFix'
+  | 'enable'
+  | 'execution'
+  | 'engineDisplayName'
+> &
+  Partial<Pick<AgentData, 'name'>>;
+
+/**
+ * What a screen says about an Agent that can't start. The server's sentence
+ * for an engine without an Agent is written for the API and CLI, so where
+ * Enable is the repair, say what Enable does. The signals decide that, never
+ * the prose. A screen that can show such an engine reads this, not
+ * `unavailableReason`.
+ */
+export function agentUnavailableReason(
+  agent: Omit<RunnabilityAgent, 'execution'>,
+): string | undefined {
+  if (agent.available !== false) return undefined;
+  return agent.enable && agent.unavailableFix?.kind === 'engine-disabled'
+    ? `${agent.engineDisplayName ?? agent.name ?? 'This engine'} isn't turned on for chats yet. Enable it to start chatting.`
+    : agent.unavailableReason;
+}
 
 export function agentRunnability(agent: RunnabilityAgent): AgentRunnability {
   const notRunnable = (reason: string): AgentRunnability => ({
@@ -76,7 +98,9 @@ export function agentRunnability(agent: RunnabilityAgent): AgentRunnability {
     ...(agent.enable ? { enable: agent.enable } : {}),
   });
   if (agent.available === false) {
-    return notRunnable(agent.unavailableReason ?? AGENT_NOT_RUNNABLE_FALLBACK);
+    return notRunnable(
+      agentUnavailableReason(agent) ?? AGENT_NOT_RUNNABLE_FALLBACK,
+    );
   }
   return { runnable: true };
 }

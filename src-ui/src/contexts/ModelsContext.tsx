@@ -1,6 +1,7 @@
 import { useModelsQuery } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
 import { log } from '@/utils/logger';
+import { useReadRecently } from '../hooks/useReadRecently';
 
 interface Model {
   id: string;
@@ -19,9 +20,17 @@ export function useModelsCatalog(): {
   isLiveConfirmed: boolean;
   modelsLoading: boolean;
   modelsFetching: boolean;
+  modelsFailed: boolean;
 } {
-  const { data, error, isFetchedAfterMount, isFetching, isLoading } =
-    useModelsQuery();
+  const {
+    data,
+    dataUpdatedAt,
+    error,
+    isFetchedAfterMount,
+    isFetching,
+    isLoading,
+  } = useModelsQuery();
+  const readRecently = useReadRecently();
 
   const models = useMemo(() => {
     if (!data) return [];
@@ -60,8 +69,10 @@ export function useModelsCatalog(): {
 
   return {
     models,
-    isLiveConfirmed: isFetchedAfterMount && !error,
+    isLiveConfirmed:
+      !error && (isFetchedAfterMount || readRecently(dataUpdatedAt)),
     modelsLoading: isLoading,
     modelsFetching: isFetching,
+    modelsFailed: Boolean(error),
   };
 }

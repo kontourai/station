@@ -24,6 +24,33 @@ vi.mock('../../../src-server/constants.js', async (load) => ({
 }));
 
 /**
+ * The queue drain loads its send code lazily, when a queued message leaves.
+ * By then `vi.resetModules()` has given a later client a new module registry,
+ * so an earlier client's lazy import would resolve to the LATER client's copy
+ * and write its result into that client's store (#6691: B held the refused
+ * follow-up twice and A not at all). Each client registers the copy from its
+ * own registry, and a send runs on the client whose chat it carries.
+ */
+type SendQueued =
+  typeof import('../hooks/orchestration/dispatchQueuedMessage').dispatchQueuedMessage;
+const queuedSenders = vi.hoisted(
+  () =>
+    new Set<{
+      chat: (chatId: string) => unknown;
+      send: (input: never) => Promise<void>;
+    }>(),
+);
+vi.mock('../hooks/orchestration/dispatchQueuedMessage', () => ({
+  dispatchQueuedMessage: (input: Parameters<SendQueued>[0]) => {
+    const owner = [...queuedSenders].find(
+      (client) => client.chat(input.threadId) === input.current,
+    );
+    if (!owner) throw new Error('No client in this test owns the queued send');
+    return owner.send(input as never);
+  },
+}));
+
+/**
  * station#2530 review H1: the transcript comparison needs a real DOM for
  * `renderHook`. This file cannot use the ambient `@vitest-environment
  * jsdom` pragma — vitest's jsdom environment runs the WHOLE file inside a
@@ -248,6 +275,14 @@ async function clientGraph(
   const { backgroundTasksStore } = await import(
     '../contexts/background-tasks-store'
   );
+  const { dispatchQueuedMessage } = await vi.importActual<
+    typeof import('../hooks/orchestration/dispatchQueuedMessage')
+  >('../hooks/orchestration/dispatchQueuedMessage');
+  const queuedSender = {
+    chat: (chatId: string) => activeChatsStore.getSnapshot()[chatId],
+    send: dispatchQueuedMessage as (input: never) => Promise<void>,
+  };
+  queuedSenders.add(queuedSender);
   const { _setOutboundQueueStorage } = await import('../lib/outboundQueue');
   const outboundData = options?.outboundData ?? new Map<string, unknown>();
   _setOutboundQueueStorage({
@@ -309,6 +344,7 @@ async function clientGraph(
   );
   function dispose() {
     liveClients.delete(dispose);
+    queuedSenders.delete(queuedSender);
     transcriptView.unmount();
     for (const release of releases) release();
   }
@@ -1294,6 +1330,24 @@ async function seededConvergence(aAway: boolean) {
       { timeout: 5_000 },
     );
     const seedLabel = `seed=${seed} trace=${trace.join(',')}`;
+    if (seed === 199) {
+      // The drain sends each client's follow-up on its own 100ms timer. Until
+      // both sends have settled the clients are legitimately at different
+      // steps, and a slow runner compared them there (#6691). This harness
+      // registers no engine, so each send is refused, and each client keeps
+      // its own message: once, never lost and never doubled.
+      for (const client of [a, b]) {
+        await vi.waitFor(
+          () => {
+            const chat = client.activeChatsStore.getSnapshot()[conversationId]!;
+            expect(chat.queuedMessageFailure, seedLabel).toBeDefined();
+            expect(chat.queueDrainSettling, seedLabel).toBeFalsy();
+            expect(chat.queuedMessages, seedLabel).toEqual(['follow-up-199']);
+          },
+          { timeout: 5_000 },
+        );
+      }
+    }
     await assertClientsConverged(a, b, conversationId, head, seedLabel);
     // station#2530 review H1: the transcript itself, not only the activity
     // records and store fields above. Turn 50 is deliberately left open

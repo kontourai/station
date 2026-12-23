@@ -292,6 +292,7 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
       }
       let optionsForPreparation = { ...rawOptions, clientTurnId };
       delete optionsForPreparation[WORKSPACE_PANE_HOST_ACTION_METADATA_KEY];
+      await ctx.waitForAgentTools?.(runtimeAgentKey(slug));
       const configurationLease = captureRuntimeConfigurationLease(ctx);
       requireCurrentRuntimeConfiguration(ctx, configurationLease);
       let agentModelConnectionId: string | undefined;

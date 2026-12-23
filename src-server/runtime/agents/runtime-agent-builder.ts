@@ -13,6 +13,7 @@ import type { GuardianConversationReader } from '../../services/approvals/guardi
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import type { IntegrationSecretResolver } from '../../services/secrets/secret-binding-administration.js';
 import type { Logger } from '../../utils/logger.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import type {
   AgentBundle,
   DispatchEvidenceSource,
@@ -50,7 +51,7 @@ interface RuntimeAgentBuilderContext {
   approvalRegistry: ApprovalRegistry;
   mcpConfigs: Map<string, any>;
   mcpCustody: MCPLocalConnectionCustody;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
