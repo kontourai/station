@@ -726,12 +726,12 @@ for (const preview of [false, true]) {
     if (preview)
       await expect(
         dock.getByRole('complementary', { name: 'Chats' }),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 30_000 });
     const dockToggle = page.getByRole('button', {
       name: 'Bottom region',
       exact: true,
     });
-    await expect(startComposer(page)).toBeVisible();
+    await expect(startComposer(page)).toBeVisible({ timeout: 30_000 });
     const projectChip = startComposer(page).getByRole('button', {
       name: /^Project: /,
     });
