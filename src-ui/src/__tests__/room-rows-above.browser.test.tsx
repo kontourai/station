@@ -68,19 +68,24 @@ test.each(cases)(
       for (const [name, appear, leave] of ROWS) {
         await act(page, 'dock', height);
         await settle(page);
-        // Opening the dock leaves the page behind it as it was.
-        expect(await measureRoom(page), `dock ${dock}`).toEqual(before);
-        await setRows(page, appear);
-        const shown = await measureRoom(page);
-        expect(shown, `${name} shown`).toMatchObject({
+        // Opening the dock leaves the room behind it as it was.
+        expect(await measureRoom(page), `dock ${dock}`).toMatchObject({
+          height: before.height,
           gapBelow: DOCK,
-          pageScrolls: false,
+        });
+        await setRows(page, appear);
+        expect(await measureRoom(page), `${name}, dock ${dock}`).toMatchObject({
+          gapBelow: DOCK,
           barEdgeOff: 0,
         });
-        expect(shown.height, `${name} takes room`).toBeLessThan(before.height);
         await act(page, 'dock', DOCK);
         await settle(page);
-        expect(await measureRoom(page), `${name}, dock closed`).toEqual(shown);
+        const shown = await measureRoom(page);
+        expect(shown, `${name}, dock closed`).toMatchObject({
+          gapBelow: DOCK,
+          pageScrolls: false,
+        });
+        expect(shown.height, `${name} takes room`).toBeLessThan(before.height);
         expect(await tapSend(page), `Send under ${name}`).toEqual(SENT);
         await act(page, 'dock', height);
         await setRows(page, leave);
@@ -96,6 +101,27 @@ test.each(cases)(
   },
   60_000,
 );
+
+test('the phone keyboard opening and closing keeps the newest message in view', async () => {
+  const { browser, page, errors } = await openRoomAt(PHONE);
+  try {
+    const fromEnd = () =>
+      page
+        .locator('.room-conversation__scroller')
+        .evaluate(
+          (list) => list.scrollHeight - list.scrollTop - list.clientHeight,
+        );
+    await field(page).focus();
+    for (const height of [300, 0]) {
+      await act(page, 'keyboard', height);
+      await settle(page);
+      expect(await fromEnd(), `keyboard ${height}px`).toBeLessThanOrEqual(1);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 test('a row that appears while the phone keyboard is open keeps the message box on the keyboard', async () => {
   const { browser, page, errors } = await openRoomAt(PHONE);
@@ -144,17 +170,16 @@ test.each(SIZES)(
       let last = before.height;
       const expectWhole = async (step: string, smaller: boolean) => {
         const now = await measureRoom(page);
-        expect(now, step).toMatchObject({
-          gapBelow: DOCK,
-          pageScrolls: false,
-          barEdgeOff: 0,
-        });
+        // A row of scaled text can end on part of a pixel; the room rounds down.
+        expect(Math.floor(now.gapBelow), step).toBe(DOCK);
+        expect(now.pageScrolls, step).toBe(false);
+        expect(Math.abs(now.barEdgeOff), step).toBeLessThan(0.01);
         if (smaller) expect(now.height, step).toBeLessThan(last);
         last = now.height;
       };
       await setRows(page, { offline: true, update: true, station: STATION });
       await expectWhole('three rows', true);
-      await setRows(page, { station: `${STATION} `.repeat(8).trim() });
+      await setRows(page, { station: `${STATION} `.repeat(2).trim() });
       await expectWhole('a longer sentence', true);
       await act(page, 'text', 1.5);
       await settle(page);

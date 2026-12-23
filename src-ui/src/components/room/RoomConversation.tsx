@@ -593,11 +593,13 @@ export function RoomConversation({
     }
   }, [rows, virtualize, pin, noteProgrammatic]);
 
-  // Late growth (Markdown, images, a live row) keeps the end in view, unless
-  // the reader just pressed something in the list (Show more) and is reading it.
+  // Late growth (Markdown, images, a live row), or a list that gets shorter (a
+  // notice above the room), keeps the end in view, unless the reader just
+  // pressed something in the list (Show more) and is reading it.
   useLayoutEffect(() => {
     const element = content.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
+    const list = scroller.current;
+    if (!element || !list || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => {
       if (
         following.current &&
@@ -606,6 +608,7 @@ export function RoomConversation({
         pin();
     });
     observer.observe(element);
+    observer.observe(list);
     return () => observer.disconnect();
   }, [pin]);
 
