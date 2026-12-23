@@ -963,16 +963,20 @@ Until both are recorded, a tagged desktop build stops.
 
 #### Before you approve update signing
 
-Approving lets every Stable app accept these builds. Check:
+Approving signs these builds, so every Stable app would accept them. It does
+not ship them: apps are offered the update only after `Release: Publish`.
+Check:
 
 1. **You expected it.** The run is `Release: Stage`, for a tag you or your
-   release handoff created, and the tag points at the reviewed commit:
-   `git fetch --tags && git rev-parse 'vX.Y.Z-rc.N^{commit}'`.
+   release handoff created, and the tag points at the reviewed and qualified
+   commit: `git fetch --tags && git rev-parse '<tag>^{commit}'`.
 2. **The builds are this run's own.** The macOS, Windows and Linux desktop jobs
    passed in the same run. Find out why before approving if any was rerun.
-3. **Nothing surprising changed in how it is built or signed.** Compare with the
-   last candidate you approved:
-   `git diff <last tag> <this tag> -- .github/workflows scripts ops config/desktop-updater-keys.json pnpm-lock.yaml src-desktop/Cargo.lock`.
+3. **Nothing in it surprises you.** Compare with the last candidate you
+   approved, or with the last tag if this is the first:
+   - what is in it: `git log --oneline <last tag>..<this tag>`;
+   - how it is built and signed:
+     `git diff <last tag> <this tag> -- .github/workflows scripts ops config/desktop-updater-keys.json pnpm-lock.yaml src-desktop`.
 4. **Any doubt means reject.** No desktop update is signed and no release draft
    is assembled. Phone builds from the same run may already be on the stores'
    test tracks.
