@@ -24,6 +24,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { ConfigLoader } from './config-loader.js';
+import { fileContentSignature } from './file-content-signature.js';
 import {
   canonicalStationHome,
   ensureStationHomeSchemaAsync,
@@ -148,16 +149,14 @@ function registryFileSignature(homeDir: string): string | null {
   if (directory === null) return null;
   const path = registryPath(homeDir);
   try {
-    const stats = lstatSync(path, { bigint: true });
+    const stats = lstatSync(path);
     if (!stats.isFile() || stats.isSymbolicLink())
       rejectUnsafeRegistryPath(homeDir);
-    return [
-      stats.dev,
-      stats.ino,
-      stats.size,
-      stats.mtimeNs,
-      stats.ctimeNs,
-    ].join(':');
+    return fileContentSignature(
+      path,
+      REGISTRY_MAX_BYTES,
+      constants.O_NOFOLLOW ?? 0,
+    );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
     if (error instanceof StationHomeResetRequiredError) throw error;
