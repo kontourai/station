@@ -1038,6 +1038,12 @@
     scrollbar-width: none;
   }
 
+  /* Android's WebView (Chrome 145) drops `scrollbar-width` and still draws
+     the bar, so the WebKit pseudo-element hides it there. */
+  .composer-mentions::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Mobile Safari zooms the whole page when an editable control below 16px
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
