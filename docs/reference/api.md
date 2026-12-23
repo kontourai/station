@@ -5237,6 +5237,8 @@ authority-scoped clients and older-host behavior.
 that fails discovery is represented in `failures`; an empty `data` array alone
 does not establish that no providers exist. Provider-reported
 `config.modelOptions` is a discovery projection, not editable connection config.
+A provider that does not answer its check within 3.5 seconds is still in `data`,
+as `degraded` with an `unreachable` check, so it can be edited or turned off.
 
 <a id="list-runtime-connections"></a>
 
@@ -5248,7 +5250,9 @@ does not establish that no providers exist. Provider-reported
 
 The ordinary combined and Agent App listings have a five-second deadline and
 propagate caller cancellation. On deadline they return HTTP 504 with
-`connection_inventory_timed_out` and no inventory payload. Within the
+`connection_inventory_timed_out` and no inventory payload. Readiness checks end
+after 3.5 seconds: a connection that has not answered by then is listed as
+`degraded` with a required prerequisite in `error`, and the others are unaffected. Within the
 deadline, unavailable observations remain distinct from live catalogs. A later
 read reports unavailable evidence for an abandoned adapter operation still
 settling. It neither starts a duplicate nor reuses its result.
