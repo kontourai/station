@@ -84,7 +84,10 @@ function choosing(chatWorkspace: boolean, canPin = false): string {
   localStorage.clear();
   deviceSettingsStore.reloadFromStorage();
   if (canPin)
-    deviceSettingsStore.merge({ experimentalInboxRowActionsEnabled: true });
+    deviceSettingsStore.merge({
+      developerToolsEnabled: true,
+      experimentalInboxRowActionsEnabled: true,
+    });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ChatWorkspacePreviewContext.Provider
