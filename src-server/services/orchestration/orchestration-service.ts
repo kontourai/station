@@ -448,6 +448,7 @@ import {
 } from '../projects/task-brief.js';
 import { readWorkspaceFileCollisions } from '../projects/workspace-file-collisions.js';
 import { WorktreeUnavailableError } from '../projects/worktree-provisioning-service.js';
+import { closeSearchReader } from '../search/owned-search-read-worker.js';
 import type { UsageTelemetryProperties } from '../usage-telemetry-inventory.js';
 import { AdapterRetirement } from './adapter-retirement.js';
 import type { ResolveAdoptedChildExecutionBinding } from './adopted-child-execution-binding.js';
@@ -5853,7 +5854,9 @@ export class OrchestrationService {
     this.finishedSessionParking.dispose();
     this.transcriptSearchStopped = true;
     this.sessionAuthz.stopTranscriptReads();
-    const transcriptRetirement = this.isolatedTranscriptSearch?.close();
+    const transcriptRetirement =
+      this.isolatedTranscriptSearch &&
+      closeSearchReader(this.isolatedTranscriptSearch);
     // Revoke private native-output scopes before any provider cleanup. A
     // stop/retirement rejection must not leave a callback capable of
     // admitting output while this service is already shutting down.

@@ -18,8 +18,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createOwnedSearchReadWorker } from '../owned-search-read-worker.js';
+import {
+  closeSearchReader,
+  createOwnedSearchReadWorker,
+} from '../owned-search-read-worker.js';
 
 const FIXTURE = new URL(
   './fixtures/readiness-worker.fixture.mjs',
@@ -178,5 +182,62 @@ describe('owned search read worker names why a read produced nothing (#2460)', (
 
     expect(await result).toBeNull();
     expect(reported).toEqual([{ kind: 'closed' }]);
+  });
+});
+
+describe('closing a reader at shutdown', () => {
+  async function readerEndingWith(
+    terminate: (worker: Worker) => Promise<number>,
+  ) {
+    const directory = mkdtempSync(join(tmpdir(), 'station-reader-closing-'));
+    directories.push(directory);
+    const inputs = join(directory, 'readiness-inputs.json');
+    writeFileSync(inputs, JSON.stringify({ mode: 'delayed', readyDelayMs: 0 }));
+    const reader = createOwnedSearchReadWorker(
+      { kind: 'transcript', path: inputs },
+      { workerSourceUrl: FIXTURE, terminate },
+    );
+    await reader.whenReady();
+    return reader;
+  }
+
+  test('a thread that takes longer than one answer to end is closed, not a failure', async () => {
+    const reader = await readerEndingWith(async (worker) => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return worker.terminate();
+    });
+    expect(await reader.close()).toEqual({ state: 'winding-down' });
+    expect(await closeSearchReader(reader)).toEqual({ state: 'closed' });
+  });
+
+  test('an ending that failed once is tried again', async () => {
+    let tries = 0;
+    const reader = await readerEndingWith((worker) => {
+      tries += 1;
+      return tries === 1
+        ? Promise.reject(new Error('busy'))
+        : worker.terminate();
+    });
+    expect(await closeSearchReader(reader)).toEqual({ state: 'closed' });
+    expect(tries).toBe(2);
+  });
+
+  test('a thread that never ends is still reported, within the time allowed', async () => {
+    let end = () => {};
+    const reader = await readerEndingWith(
+      (worker) =>
+        new Promise((resolve) => {
+          end = () => resolve(worker.terminate());
+        }),
+    );
+    closers.push(() => {
+      end();
+      return closeSearchReader(reader);
+    });
+    const started = performance.now();
+    expect(await closeSearchReader(reader, 300)).toEqual({
+      state: 'winding-down',
+    });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(299);
   });
 });
