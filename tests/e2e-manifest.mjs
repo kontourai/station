@@ -806,6 +806,7 @@ export const e2eManifest = [
     bucket: 'smoke-live',
     // Disabled in CI until #2318 (scripts/lib/account-requirement.mjs).
     requiresAccount: 'a signed-in Claude Code or Codex CLI',
+    sendsRealTurns: true,
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
@@ -2796,6 +2797,8 @@ export function listE2ESourceFiles(rootDir = process.cwd()) {
 /**
  * `requiresAccount` names the signed-in account a spec needs; CI skips such a
  * spec before it starts (scripts/lib/account-requirement.mjs, until #2318).
+ * `sendsRealTurns` marks one that also spends that account, which waits to be
+ * asked for everywhere.
  * A declaration that names nothing would disable coverage for no stated
  * reason, so it is refused.
  */

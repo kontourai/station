@@ -4,7 +4,9 @@
  * Until #2318 lets CI borrow the owner's Station, CI disables them VISIBLY:
  * they are skipped before they start, listed under one heading in the step
  * summary and the run's report, never counted as PASS, and never allowed to
- * turn the job red on their own. Outside CI they run exactly as before.
+ * turn the job red on their own. Outside CI they run as before, except a spec
+ * that sends real turns: a machine that happens to be signed in is not a
+ * request to use the account, so that one waits to be asked.
  *
  * Each check declares the requirement where its own metadata lives (an E2E
  * manifest entry's `requiresAccount`, a core-loop journey's option, the image
@@ -15,6 +17,8 @@ import { appendFileSync } from 'node:fs';
 export const ACCOUNT_DISABLED_STATUS = 'DISABLED';
 export const ACCOUNT_DISABLED_REASON =
   'requires a signed-in account; disabled in CI until #2318';
+export const REAL_TURNS_NOT_ASKED_REASON =
+  'sends real turns on a signed-in account; set STATION_CI_ACCOUNTS=present to run it';
 export const ACCOUNT_DISABLED_HEADING = 'Disabled in CI (requires account)';
 
 /**
@@ -36,8 +40,9 @@ export function accountsAbsent(env = process.env) {
 
 /**
  * Split E2E spec paths into those to run and those disabled for want of an
- * account. Only a manifest entry that declares `requiresAccount` can land in
- * `disabled`; every other spec runs.
+ * account, or because they would spend one nobody asked them to
+ * (`sendsRealTurns`). Only a manifest entry that declares `requiresAccount`
+ * can land in `disabled`; every other spec runs.
  */
 export function partitionAccountDependentSpecs(
   specs,
@@ -47,15 +52,22 @@ export function partitionAccountDependentSpecs(
   const requirements = new Map(
     manifest
       .filter((entry) => typeof entry.requiresAccount === 'string')
-      .map((entry) => [entry.path, entry.requiresAccount]),
+      .map((entry) => [entry.path, entry]),
   );
-  if (!accountsAbsent(env)) return { runnable: [...specs], disabled: [] };
+  const absent = accountsAbsent(env);
+  const asked = env.STATION_CI_ACCOUNTS === 'present';
   const runnable = [];
   const disabled = [];
   for (const path of specs) {
-    const requires = requirements.get(path);
-    if (requires === undefined) runnable.push(path);
-    else disabled.push({ path, requires, reason: ACCOUNT_DISABLED_REASON });
+    const entry = requirements.get(path);
+    const waits = entry?.sendsRealTurns === true && !asked;
+    if (!entry || (!absent && !waits)) runnable.push(path);
+    else
+      disabled.push({
+        path,
+        requires: entry.requiresAccount,
+        reason: absent ? ACCOUNT_DISABLED_REASON : REAL_TURNS_NOT_ASKED_REASON,
+      });
   }
   return { runnable, disabled };
 }
