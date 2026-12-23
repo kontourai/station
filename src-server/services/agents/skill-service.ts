@@ -546,6 +546,8 @@ export class SkillService {
     };
   }
   private registry = new Map<string, RegisteredSkill>();
+  private discoveriesStarted = 0;
+  private discoveryPublished = 0;
   /** Read-only package-contributed skill roots (e.g. flow-agents, S3). */
   private readonly canonicalSourceProvider: (
     composition?: PluginActivationComposition,
@@ -650,14 +652,18 @@ export class SkillService {
     // Recorded BEFORE the scan, because it describes the arguments this
     // discovery runs with rather than its outcome.
     this.lastDiscoveryScope = { projectHomeDir, projectSlug };
-    this.registry.clear();
-    this.activeCanonicalSources = this.canonicalSourceProvider(composition);
+    // Built apart and published in one step below. The scan reads many files,
+    // and whoever asks meanwhile must get the last whole list: an agent
+    // starting on a half-filled one would miss skills it was given.
+    const discovery = ++this.discoveriesStarted;
+    const found = new Map<string, RegisteredSkill>();
+    const canonicalSources = this.canonicalSourceProvider(composition);
 
     // Canonical package sources scan FIRST so locally installed or
     // project-scoped skills override a canonical skill on name collision
     // (later registrations win in the registry map).
-    for (const source of this.activeCanonicalSources) {
-      const before = this.registry.size;
+    for (const source of canonicalSources) {
+      const before = found.size;
       // Agent Plugin sources also carry package ownership for the legacy-scan
       // exclusion below. A recognized package without a skills directory is
       // a valid empty source, not an unreadable canonical source warning.
@@ -668,7 +674,7 @@ export class SkillService {
         continue;
       }
       try {
-        await this.scanDirectory(source.root, 0, {
+        await this.scanDirectory(found, source.root, 0, {
           maxDepth: source.immediateOnly ? 0 : 4,
           validateAgentSkills: source.validateAgentSkills === true,
           containmentRoot: source.containmentRoot,
@@ -681,7 +687,7 @@ export class SkillService {
           error: e,
         });
       }
-      canonicalSkillsDiscovered.add(this.registry.size - before, {
+      canonicalSkillsDiscovered.add(found.size - before, {
         source: source.label.startsWith('agent-plugin:')
           ? 'agent-plugin'
           : source.label,
@@ -705,11 +711,11 @@ export class SkillService {
 
     for (const dir of dirs) {
       if (!existsSync(dir)) continue;
-      await this.scanDirectory(dir, 0, {
+      await this.scanDirectory(found, dir, 0, {
         excludedRoots: new Set([
           join(projectHomeDir, 'plugins', '.generations'),
           join(projectHomeDir, 'plugins', '.data'),
-          ...this.activeCanonicalSources
+          ...canonicalSources
             .filter((source) => source.origin === 'plugin')
             .map((source) => dirname(source.root)),
         ]),
@@ -728,9 +734,9 @@ export class SkillService {
     // skill already outranks a plugin's.
     for (const skill of this.pluginCommandSource?.(
       projectHomeDir,
-      new Set(this.registry.keys()),
+      new Set(found.keys()),
     ) ?? []) {
-      this.registry.set(skill.name, {
+      found.set(skill.name, {
         name: skill.name,
         description: skill.description,
         body: skill.body,
@@ -745,14 +751,21 @@ export class SkillService {
       });
     }
 
-    this.rebuildLegacyIdIndex();
+    // Discoveries can overlap. One that started later has read everything an
+    // earlier one could have, so an earlier one finishing last changes nothing.
+    if (discovery > this.discoveryPublished) {
+      this.discoveryPublished = discovery;
+      this.registry = found;
+      this.activeCanonicalSources = canonicalSources;
+      this.rebuildLegacyIdIndex();
+    }
 
     this.logger.info('Skills discovered', {
-      count: this.registry.size,
+      count: found.size,
       projectSlug,
     });
     skillDiscoveries.add(1, {
-      count: this.registry.size,
+      count: found.size,
       projectSlug: projectSlug || 'global',
     });
     skillDiscoveryDuration.record(Date.now() - start, {
@@ -761,6 +774,7 @@ export class SkillService {
   }
 
   private async scanDirectory(
+    found: Map<string, RegisteredSkill>,
     dir: string,
     depth = 0,
     options: {
@@ -863,7 +877,7 @@ export class SkillService {
             }
           }
 
-          this.registry.set(properties.name, {
+          found.set(properties.name, {
             name: properties.name,
             description: properties.description,
             body,
@@ -880,7 +894,7 @@ export class SkillService {
           });
         }
       } else {
-        await this.scanDirectory(entryDir, depth + 1, options);
+        await this.scanDirectory(found, entryDir, depth + 1, options);
       }
     }
   }
@@ -2661,7 +2675,7 @@ export class SkillService {
   /**
    * Re-discover after a write, in the scope the registry was BUILT with.
    *
-   * `discoverSkills` clears the registry and re-scans exactly the roots its
+   * `discoverSkills` replaces the registry with exactly the roots its
    * arguments name, so a write that re-discovered with the caller's slug —
    * `undefined` from every route (`routes/agents/skills.ts`) — dropped the
    * project root for everyone. After any skill PUT, workspace skills vanished
