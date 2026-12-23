@@ -10,13 +10,14 @@ type NamedSession = Pick<
   'conversationId' | 'displayTitle' | 'titleSource'
 >;
 
-/** The last name each conversation was seen under, for this device. */
+/** The last name each conversation was seen under, kept as long as the open
+ *  chats it corrects: for this tab. */
 export const CHAT_NAMES_KEY = 'station:chat-names';
 const NAMES_KEPT = 200;
 
 function readNames(): Record<string, string> {
   try {
-    const stored = JSON.parse(localStorage.getItem(CHAT_NAMES_KEY) ?? '{}');
+    const stored = JSON.parse(sessionStorage.getItem(CHAT_NAMES_KEY) ?? '{}');
     return stored && typeof stored === 'object' ? stored : {};
   } catch {
     return {};
@@ -62,7 +63,7 @@ export function applyConversationNames(
   );
   if (named.some(([id, name]) => names[id as string] !== name))
     try {
-      localStorage.setItem(
+      sessionStorage.setItem(
         CHAT_NAMES_KEY,
         JSON.stringify(
           Object.fromEntries(

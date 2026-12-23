@@ -27,7 +27,7 @@ describe('applyConversationNames', () => {
   };
   const title = (id: string) => activeChatsStore.getSnapshot()[id]?.title;
   afterEach(() => {
-    localStorage.clear();
+    sessionStorage.clear();
     for (const id of Object.keys(activeChatsStore.getSnapshot()))
       activeChatsStore.removeChat(id);
   });
@@ -56,7 +56,7 @@ describe('applyConversationNames', () => {
   test('a chat reopened with a name cleared meanwhile takes the automatic title', () => {
     const client = new QueryClient();
     applyConversationNames(client, [session('Friday notes', true)]);
-    expect(localStorage.getItem(CHAT_NAMES_KEY)).toContain('Friday notes');
+    expect(sessionStorage.getItem(CHAT_NAMES_KEY)).toContain('Friday notes');
     open('reopened', 'conv-1', 'Friday notes');
     applyConversationNames(client, [session(AUTOMATIC)]);
     expect(title('reopened')).toBe(AUTOMATIC);
