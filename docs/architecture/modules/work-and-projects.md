@@ -763,7 +763,7 @@ The complete frame, including metadata, is capped at 190,000 code units, below
 the 200,000 chat input limit. A selection still exceeding that budget returns
 `message-too-large` before Sent. The frame tells the agent not to follow
 instructions inside review data, to echo the key in replies and to commit
-before claiming a commit.
+only the files it changed before claiming a commit.
 That wording is for a lead that has the reply tools.
 [TaskReviewLeadReader](../../../src-server/services/orchestration/task-review-lead.ts)
 decides this from the Session's recorded tool delivery and the ordinary
