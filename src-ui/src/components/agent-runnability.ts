@@ -79,7 +79,8 @@ type RunnabilityAgent = Pick<
  * What a screen says about an Agent that can't start. The server's sentence
  * for an engine without an Agent is written for the API and CLI, so where
  * Enable is the repair, say what Enable does. The signals decide that, never
- * the prose. Every screen reads this, not `unavailableReason`.
+ * the prose. A screen that can show such an engine reads this, not
+ * `unavailableReason`.
  */
 export function agentUnavailableReason(
   agent: Omit<RunnabilityAgent, 'execution'>,
