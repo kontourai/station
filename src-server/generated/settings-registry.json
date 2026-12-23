@@ -971,6 +971,13 @@
       "configKey": "ttsProvider"
     },
     {
+      "id": "voice-tests",
+      "label": "Test microphone and transcription",
+      "scope": "informational",
+      "section": "voice",
+      "route": "/settings?view=voice&highlight=voice-tests"
+    },
+    {
       "id": "talk",
       "label": "Talk",
       "scope": "informational",

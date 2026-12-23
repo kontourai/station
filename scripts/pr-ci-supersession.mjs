@@ -220,9 +220,21 @@ function qualifiedOptionalTail(jobs, run) {
     'PR title status publisher',
     'UI entry bundle delta (report only)',
   ];
+  // Arming does not repeat these two; the head's push run already ran them.
+  const armedSkips =
+    run.display_title === 'PR armed'
+      ? ['Repository source scans', 'PR title status publisher']
+      : [];
   if (
     !advisory.every((name) =>
-      jobs.some((job) => job.name === name && successful(job)),
+      jobs.some(
+        (job) =>
+          job.name === name &&
+          (successful(job) ||
+            (armedSkips.includes(name) &&
+              job.status === 'completed' &&
+              job.conclusion === 'skipped')),
+      ),
     )
   )
     return false;
