@@ -93,6 +93,10 @@ import {
   type SecondCaptureRecord,
 } from './helpers/gallery-screen-attempt';
 import {
+  assertScreenTheme,
+  resetScreenMedia,
+} from './helpers/gallery-screen-theme';
+import {
   auditGalleryScreen,
   type GalleryUiAudit,
 } from './helpers/gallery-ui-audit';
@@ -12761,6 +12765,9 @@ test('build gallery — capture key screens', async ({ page }) => {
       `Gallery fault injection is ACTIVE for this targeted capture: ${JSON.stringify(faults)}`,
     );
 
+  // The configured default (playwright.config.ts), for screens that name none.
+  const defaultTheme =
+    test.info().project.use.colorScheme === 'light' ? 'light' : 'dark';
   mkdirSync(join(GALLERY_DIR, GALLERY_DIAGNOSTICS), { recursive: true });
   const checkoutStart = readGalleryCheckout();
   // Every declared screen gets its own bucket, even in a targeted capture.
@@ -13074,7 +13081,8 @@ test('build gallery — capture key screens', async ({ page }) => {
           capture: async (photo) => {
             if (faulted) await evictFaultedChunks();
             await page.setViewportSize(screen.viewport);
-            await page.emulateMedia({
+            await resetScreenMedia(page, {
+              colorScheme: defaultTheme,
               reducedMotion: screen.reducedMotion ? 'reduce' : 'no-preference',
             });
             if (screen.beforeGoto) {
@@ -13222,6 +13230,7 @@ test('build gallery — capture key screens', async ({ page }) => {
                     screen.expectedTheme,
                   );
                 }
+                await assertScreenTheme(page, screen.name, defaultTheme);
                 await photo();
                 if (screen.name === 'overlay-dock-project-mismatch') {
                   const before = await statusRasterState(page);
