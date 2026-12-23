@@ -15,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { build } from 'esbuild';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -47,7 +47,7 @@ let settleScript = '';
 /** The check install.sh makes of the launcher's record, as it ships. */
 const installerCheck = (() => {
   const script = readFileSync(
-    resolve(import.meta.dirname, '../../install.sh'),
+    new URL('../../install.sh', import.meta.url),
     'utf8',
   );
   const [, check] =

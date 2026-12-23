@@ -20,7 +20,6 @@ import {
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
-import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   describeStationHomeUpdateRecovery,
   describeStationHomeUpdateState,
@@ -30,6 +29,7 @@ import {
   finishStationHomeUpdateChoiceWhenReleased,
   updateLauncherIsRunning,
 } from '@kontourai/station-shared/station-home-update-settle';
+import { parseAllowedOriginFlag } from './cli-runtime-state.js';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
