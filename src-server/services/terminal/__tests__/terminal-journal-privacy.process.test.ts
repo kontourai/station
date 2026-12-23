@@ -59,9 +59,7 @@ function powershell(script: string, env: Record<string, string> = {}) {
       encoding: 'utf8',
       windowsHide: true,
       timeout: 60_000,
-      // PowerShell 7 hands down its own module path, and Windows PowerShell
-      // cannot load Get-Acl from there. Empty means its own default.
-      env: { ...process.env, PSModulePath: '', ...env },
+      env: { ...process.env, ...env },
     },
   ).trim();
 }
@@ -69,10 +67,15 @@ function powershell(script: string, env: Record<string, string> = {}) {
 const currentUser = () =>
   powershell('[Security.Principal.WindowsIdentity]::GetCurrent().User.Value');
 
+// Read through .NET, not Get-Acl: a hosted runner's Windows PowerShell cannot
+// load the module that holds it.
+const readAcl =
+  "$ErrorActionPreference = 'Stop'; $path = $env:STATION_ACL_PATH; $folder = [IO.Directory]::Exists($path); $acl = if ($folder) { [IO.Directory]::GetAccessControl($path) } else { [IO.File]::GetAccessControl($path) }; ";
+
 /** The SIDs a path's DACL allows, as the filesystem reports them. */
 function allowedSids(path: string): string[] {
   const out = powershell(
-    "$ErrorActionPreference = 'Stop'; (Get-Acl -LiteralPath $env:STATION_ACL_PATH).Access | Where-Object { $_.AccessControlType -eq 'Allow' } | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value }",
+    `${readAcl}foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) { if ($rule.AccessControlType -eq [Security.AccessControl.AccessControlType]::Allow) { $rule.IdentityReference.Value } }`,
     { STATION_ACL_PATH: path },
   );
   return [...new Set(out.split(/\r?\n/).filter(Boolean))].sort();
@@ -81,7 +84,7 @@ function allowedSids(path: string): string[] {
 /** A folder anyone signed in may modify, inherited by what is made in it. */
 function shareWithAuthenticatedUsers(path: string) {
   powershell(
-    "$ErrorActionPreference = 'Stop'; $acl = Get-Acl -LiteralPath $env:STATION_ACL_PATH; $sid = New-Object Security.Principal.SecurityIdentifier($env:STATION_ACL_SID); $rule = New-Object Security.AccessControl.FileSystemAccessRule($sid, 'Modify', 'ContainerInherit, ObjectInherit', 'None', 'Allow'); $acl.AddAccessRule($rule); Set-Acl -LiteralPath $env:STATION_ACL_PATH -AclObject $acl",
+    `${readAcl}$sid = New-Object Security.Principal.SecurityIdentifier($env:STATION_ACL_SID); $rule = New-Object Security.AccessControl.FileSystemAccessRule($sid, 'Modify', 'ContainerInherit, ObjectInherit', 'None', 'Allow'); $acl.AddAccessRule($rule); [IO.Directory]::SetAccessControl($path, $acl)`,
     { STATION_ACL_PATH: path, STATION_ACL_SID: AUTHENTICATED_USERS },
   );
 }
