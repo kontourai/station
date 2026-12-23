@@ -7,6 +7,10 @@ import {
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  automationNeedsPerson,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
 import { failedTurnPairs } from '../../components/notifications/failed-turn-pairs';
 import {
   type InboxUpdate,
@@ -24,7 +28,8 @@ const FAILED_CATEGORIES: ReadonlySet<string> = new Set([
 
 export type NeedsYouEntry =
   | { kind: 'request'; item: AttentionItem }
-  | { kind: 'update'; update: InboxUpdate };
+  | { kind: 'update'; update: InboxUpdate }
+  | { kind: 'automation'; job: SchedulerJob };
 
 export interface InboxLists {
   needsYou: IncomingRow<NeedsYouEntry>[];
@@ -46,11 +51,18 @@ export function inboxLists(
   items: readonly AttentionItem[],
   notifications: readonly Notification[],
   snoozeEnabled: boolean,
+  /** Absent until the automations have been read. */
+  jobs?: readonly SchedulerJob[],
 ): InboxLists {
   const paired = new Set(
     [...failedTurnPairs(items, notifications).values()].flat(),
   );
-  const stored = notifications.filter((item) => !paired.has(item.id));
+  const stored = notifications.filter(
+    (item) =>
+      !paired.has(item.id) &&
+      // One nameless notice per failed run; the automation itself says more.
+      !(jobs && item.source === 'scheduler' && item.category === 'job-failure'),
+  );
   const deferred = (item: Notification) =>
     snoozeEnabled && isDeferredNotification(item);
   const updates = inboxUpdates(
@@ -78,6 +90,10 @@ export function inboxLists(
       ].map((update) => ({
         key: `${update.kind}:${update.id}`,
         item: { kind: 'update' as const, update },
+      })),
+      ...(jobs ?? []).filter(automationNeedsPerson).map((job) => ({
+        key: `automation:${job.provider}:${job.name}`,
+        item: { kind: 'automation' as const, job },
       })),
     ],
     earlier: items
@@ -108,6 +124,7 @@ const metadataSlug = (item: Notification) => {
 
 export function entryProject(entry: NeedsYouEntry): string | undefined {
   if (entry.kind === 'request') return entry.item.projectSlug;
+  if (entry.kind === 'automation') return undefined;
   return entry.update.kind === 'attention'
     ? entry.update.item.projectSlug
     : metadataSlug(entry.update.item);

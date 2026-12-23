@@ -12,6 +12,7 @@ import type { InboxContextPart } from '../notifications/inboxContext';
 import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { useNotificationOpen } from '../notifications/useNotificationOpen';
 import { finishedResult, isUnreadUpdate } from './finished-result';
+import './needs.css';
 import './FinishedRow.css';
 
 /**
@@ -70,7 +71,7 @@ export function FinishedRow({
   const content = (
     <>
       <span
-        className="need-row__mark"
+        className="finished-row__mark"
         data-unread={unread || undefined}
         aria-hidden="true"
       />

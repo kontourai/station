@@ -65,7 +65,9 @@
   margin-inline-start: auto;
 }
 
+/* Lists fold their rows by their own width (`needs.css`). */
 .inbox-page__card {
+  container-type: inline-size;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -84,6 +86,14 @@
   border-radius: 0;
 }
 
+.inbox-page__trouble,
+.inbox-page__trouble ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-page__trouble > li + li,
 :is(.inbox-page__card--needs, .inbox-page__card--updates) > * + * {
   border-top: 1px solid var(--k-line);
 }
@@ -93,11 +103,11 @@
   min-height: 68px;
   box-sizing: border-box;
   align-items: center;
-  gap: var(--k-space-2);
-  padding: var(--k-space-3);
+  gap: var(--k-space-3);
+  padding: var(--k-space-3) var(--k-space-4);
 }
 
-.inbox-page__calm > .need-row__mark {
+.inbox-page__calm > .finished-row__mark {
   color: var(--k-positive);
 }
 
@@ -109,7 +119,7 @@
   color: var(--k-text);
 }
 
-.inbox-page__calm[data-waiting] > .need-row__mark,
+.inbox-page__calm[data-waiting] > .finished-row__mark,
 .inbox-page__show-new > svg {
   color: var(--k-caution);
 }
@@ -130,8 +140,8 @@
   min-height: 50px;
   box-sizing: border-box;
   align-items: center;
-  gap: var(--k-space-2);
-  padding: var(--k-space-2) var(--k-space-3);
+  gap: var(--k-space-3);
+  padding: var(--k-space-2) var(--k-space-4);
 }
 
 .inbox-page__extra + .inbox-page__extra {
@@ -140,4 +150,18 @@
 
 .inbox-page__standing {
   margin-block-end: var(--k-space-3);
+}
+
+/* The Project filter is a word in the heading's line, not a second button. */
+.inbox-page__actions button.choice-trigger.choice-menu {
+  padding-inline: 0;
+  border-color: transparent;
+  border-radius: var(--k-radius-control);
+  background: transparent;
+  color: var(--k-text-muted);
+}
+
+.inbox-page__actions
+  button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
+  color: var(--k-text);
 }

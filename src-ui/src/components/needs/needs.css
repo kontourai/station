@@ -78,6 +78,10 @@
   min-inline-size: 5rem;
   justify-content: center;
 }
+.need-row__menu {
+  display: inline-flex;
+  flex: none;
+}
 /* A narrow list: two lines of title, and only what fits after the place. */
 @container (inline-size < 30rem) {
   .need-row {

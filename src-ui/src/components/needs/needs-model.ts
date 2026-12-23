@@ -2,7 +2,11 @@ import {
   type AttentionItem,
   isNeedsYouAttentionItem,
 } from '@kontourai/station-contracts/attention';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import {
+  automationNeedsPerson,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
+import { explainSessionFailure } from '../../utils/attention';
 import { messageTime } from '../../utils/relativeTime';
 import type { HomeLaneItem } from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
@@ -112,9 +116,9 @@ export function automationNeeds(
   now: number,
 ): Need[] {
   return jobs.flatMap((job): Need[] => {
+    if (!automationNeedsPerson(job)) return [];
     const failures = job.consecutiveFailures ?? 0;
     const paused = job.pausedItself;
-    if (!paused && !(job.enabled && failures > 0)) return [];
     const at = epoch(paused?.at ?? job.lastRun);
     const times = paused?.failures ?? failures;
     return [
@@ -150,7 +154,13 @@ const ATTENTION_WORDS: Partial<Record<AttentionItem['kind'], string>> = {
   review_pending: 'A review waits for you',
   approval: 'Needs approval',
   needs_input: 'Needs an answer',
-  'session-failed': 'Stopped before it finished',
+  'follow-up-due': 'Follow-up due',
+};
+
+const KIND_OF_ATTENTION: Partial<Record<AttentionItem['kind'], NeedKind>> = {
+  needs_input: 'answer',
+  'session-failed': 'failed',
+  'follow-up-due': 'waiting',
 };
 
 const threadOf = (item: AttentionItem) =>
@@ -177,14 +187,16 @@ export function attentionNeeds(
       (item.kind === 'device-pairing' && item.viewerCanDecide === false)
     )
       return [];
-    const kind =
-      item.kind === 'needs_input'
-        ? 'answer'
-        : item.kind === 'session-failed'
-          ? 'failed'
-          : 'approval';
+    const cutOff = item.kind === 'needs_input' && item.interrupted;
+    const kind = cutOff
+      ? 'failed'
+      : (KIND_OF_ATTENTION[item.kind] ?? 'approval');
     const place = item.projectSlug && projectNames.get(item.projectSlug);
-    const what = ATTENTION_WORDS[item.kind] ?? 'Waiting for you';
+    const what = cutOff
+      ? 'Cut off before it finished'
+      : item.kind === 'session-failed'
+        ? explainSessionFailure(item).cause
+        : (ATTENTION_WORDS[item.kind] ?? 'Waiting for you');
     return [
       {
         key: `attention:${item.id}`,
@@ -192,8 +204,8 @@ export function attentionNeeds(
         title: item.title,
         place: place || what,
         ...(place ? { what } : {}),
-        at: epoch(item.createdAt),
-        action: ACTIONS[kind],
+        at: epoch(item.updatedAt),
+        action: cutOff ? 'Continue' : ACTIONS[kind],
         target: { attention: item },
       },
     ];

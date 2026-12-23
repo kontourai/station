@@ -1,11 +1,15 @@
 import { ConnectionStatusDot } from '@kontourai/station-connect';
-import { ACTIVITY_SURFACE_ID } from '@kontourai/station-contracts/surface-deep-link';
+import {
+  ACTIVITY_SURFACE_ID,
+  INBOX_PATH,
+} from '@kontourai/station-contracts/surface-deep-link';
 import {
   type OrchestrationSessionSummary,
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import type { ComponentProps } from 'react';
 import { useState } from 'react';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { toastStore } from '../../contexts/ToastContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
@@ -14,7 +18,12 @@ import { nativePlatformPromise } from '../../platform/native';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { MonitorGlyph, PeopleGlyph, QuestionGlyph } from '../icons/Glyph';
+import {
+  MonitorGlyph,
+  PeopleGlyph,
+  QuestionGlyph,
+  SettingsGlyph,
+} from '../icons/Glyph';
 import { activeLiveWorkSessions } from '../project-sidebar/liveWork';
 import { AccountRows } from './AccountRows';
 import './HeaderMenu.css';
@@ -166,6 +175,21 @@ export default function OverflowMenu({
       className="menu-surface app-toolbar__overflow-menu"
       onClose={onClose}
     >
+      {window.location.pathname === INBOX_PATH && (
+        <button
+          type="button"
+          className="menu-row"
+          onClick={() => {
+            onClose();
+            navigationStore.navigate('/settings', { view: 'notifications' });
+          }}
+        >
+          <span className="menu-row__glyph" aria-hidden="true">
+            <SettingsGlyph />
+          </span>
+          Notification settings
+        </button>
+      )}
       {preview ? (
         <>
           <AccountRows

@@ -34,7 +34,7 @@ import {
 import { formatNotificationTime } from '../../utils/notifications';
 
 /** A list kept to one line until somebody asks for it. */
-function Folded({
+export function Folded({
   label,
   startOpen = false,
   children,
@@ -65,7 +65,7 @@ function ExtraRow({
 }) {
   return (
     <>
-      <span className="need-row__mark" aria-hidden="true" />
+      <span className="finished-row__mark" aria-hidden="true" />
       <span className="need-row__text">
         <span className="need-row__title">{title}</span>
         <span className="need-row__detail">{detail}</span>
@@ -213,7 +213,7 @@ export function Mentions() {
                   onClick={() => open(item)}
                 >
                   <span
-                    className="need-row__mark"
+                    className="finished-row__mark"
                     data-unread={unread || undefined}
                     aria-hidden="true"
                   />

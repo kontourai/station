@@ -1,4 +1,3 @@
-import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import type { InboxUpdate } from '../notifications/inbox-updates';
 
 export type TroubleGroup =
@@ -60,20 +59,4 @@ export function groupTrouble(rows: readonly InboxUpdate[]): TroubleGroup[] {
     });
   }
   return groups;
-}
-
-/** Where a failed or stopped entry leads and what its one button says. */
-export function troubleStep(item: AttentionItem): {
-  label: string;
-  href?: string;
-} {
-  const href = 'openHref' in item ? item.openHref : undefined;
-  switch (item.kind) {
-    case 'needs_input':
-      return { label: 'Continue', href };
-    case 'session-failed':
-      return { label: 'See why', href };
-    default:
-      return { label: 'Open', href };
-  }
 }

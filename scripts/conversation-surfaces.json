@@ -237,6 +237,11 @@
       "file": "src-ui/src/components/conversation/RecordConversationBody.tsx",
       "requires": ["stop", "failure"],
       "reason": "Activity and imported records compose shared controls."
+    },
+    {
+      "file": "src-ui/src/pages/inbox/WorkingNow.tsx",
+      "requires": ["stop"],
+      "reason": "The Inbox lists running chats, each with the shared Stop."
     }
   ],
   "modules": [

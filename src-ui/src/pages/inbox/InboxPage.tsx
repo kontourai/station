@@ -1,6 +1,7 @@
 import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { useSchedulerJobs } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
@@ -37,7 +38,11 @@ import {
   type AttentionInboxController,
   useAttentionInbox,
 } from '../../hooks/useAttentionInbox';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import type { NavigationView } from '../../types';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
 import { type HeldRow, useHeldRows, useOnList } from './held-rows';
@@ -53,7 +58,9 @@ import {
   inboxLists,
   linkedRequest,
 } from './inbox-page-model';
+import { TroubleEntries } from './TroubleEntries';
 import { useInboxColumns } from './useInboxColumns';
+import { WorkingNow } from './WorkingNow';
 import './InboxPage.css';
 
 type Authority = NonNullable<AttentionInboxController['authority']>;
@@ -75,7 +82,11 @@ function writeProject(project: string) {
   }
 }
 
-export function InboxPage() {
+export function InboxPage({
+  onNavigate,
+}: {
+  onNavigate: (view: NavigationView) => void;
+}) {
   const inbox = useAttentionInbox();
   const { authority } = inbox;
   if (!authority?.isCurrent())
@@ -93,6 +104,7 @@ export function InboxPage() {
       key={JSON.stringify([authority.apiBase, authority.authorityKey])}
       inbox={inbox}
       authority={authority}
+      onNavigate={onNavigate}
     />
   );
 }
@@ -100,12 +112,15 @@ export function InboxPage() {
 function Inbox({
   inbox,
   authority,
+  onNavigate,
 }: {
   inbox: AttentionInboxController;
   authority: Authority;
+  onNavigate: (view: NavigationView) => void;
 }) {
   const { navigate } = useNavigation();
   const { projects } = useProjects();
+  const mobile = useIsMobile();
   const contextFor = useInboxContext();
   const flags = useSurfaceVisibilityFlags();
   const snooze = useInboxSnooze();
@@ -126,13 +141,21 @@ function Inbox({
     setParams(readParams());
   };
 
-  const lists = inboxLists(inbox.items, inbox.notifications, snooze.enabled);
+  const jobs = useSchedulerJobs();
+  useKeepTrying(jobs.isError, () => void jobs.refetch());
+  const now = useCoarseNow();
+  const lists = inboxLists(
+    inbox.items,
+    inbox.notifications,
+    snooze.enabled,
+    jobs.data,
+  );
   const onNeeds = useOnList(columns === 1 ? ref : needsColumn);
   const onFinished = useOnList(columns === 1 ? ref : finishedColumn);
   const nothingShown = useRef(true);
   const needs = useHeldRows(
     lists.needsYou,
-    inbox.attentionComplete,
+    inbox.attentionComplete && !jobs.isPending,
     // An empty column of its own has nothing below it that could move.
     () => !(columns > 1 && nothingShown.current) && onNeeds(),
   );
@@ -160,6 +183,17 @@ function Inbox({
     // An exact link shows its request whatever the filter hides.
     (row) => row.key === linked || inProject(entryProject(row.item)),
   );
+  const trouble = needsRows.flatMap(({ item }) =>
+    item.kind === 'update' && !completion.phase(item.update)
+      ? [item.update]
+      : [],
+  );
+  const failingJobs = needsRows.flatMap(({ item }) =>
+    item.kind === 'automation' ? [item.job] : [],
+  );
+  const projectNames = new Map(
+    projects.map(({ slug, name }) => [slug, name || slug]),
+  );
   // Mark done is the person's own press, so that row leaves at once.
   const finishedRows = done.rows.filter(
     (row) =>
@@ -180,7 +214,10 @@ function Inbox({
     <Section
       name="needs"
       title="Needs you"
-      count={needsRows.length || undefined}
+      count={
+        needsRows.filter(({ gone }) => !gone).length + needs.waiting ||
+        undefined
+      }
       waiting={needs.waiting}
       onShowNew={needs.showNew}
       actions={
@@ -207,12 +244,15 @@ function Inbox({
               onChange={showProject}
             />
           ) : null}
-          <IconButton
-            aria-label="Notification settings"
-            onClick={() => navigate('/settings', { view: 'notifications' })}
-          >
-            <SettingsGlyph />
-          </IconButton>
+          {/* A phone has it in the top bar's "..." menu. */}
+          {!mobile && (
+            <IconButton
+              aria-label="Notification settings"
+              onClick={() => navigate('/settings', { view: 'notifications' })}
+            >
+              <SettingsGlyph />
+            </IconButton>
+          )}
         </>
       }
     >
@@ -234,15 +274,7 @@ function Inbox({
       {needsRows.length > 0 ? (
         <div className="inbox-page__card inbox-page__card--needs">
           {needsRows.map(({ key, item: entry }) => {
-            if (entry.kind === 'update')
-              return (
-                <InboxUpdateRows
-                  key={key}
-                  rows={[entry.update]}
-                  inbox={inbox}
-                  completion={completion}
-                />
-              );
+            if (entry.kind !== 'request') return null;
             const { item } = entry;
             const receipt = inbox.receiptFor(item);
             return (
@@ -264,6 +296,17 @@ function Inbox({
               />
             );
           })}
+          {trouble.length + failingJobs.length > 0 && (
+            <TroubleEntries
+              rows={trouble}
+              jobs={failingJobs}
+              now={now}
+              inbox={inbox}
+              completion={completion}
+              snooze={snooze}
+              projectNames={projectNames}
+            />
+          )}
         </div>
       ) : inbox.attentionQuery.isLoading ? (
         <SkeletonList label="Loading requests" count={3} />
@@ -339,6 +382,11 @@ function Inbox({
     <div className="inbox-page" ref={ref} data-columns={columns}>
       <div className="inbox-page__column" ref={needsColumn}>
         {needsYou}
+        <WorkingNow
+          authority={authority}
+          folded={columns === 1}
+          onNavigate={onNavigate}
+        />
         <Mentions />
       </div>
       <div className="inbox-page__column" ref={finishedColumn}>
@@ -468,7 +516,7 @@ function NothingNeedsYou({
       className="inbox-page__card inbox-page__calm"
       data-waiting={waiting > 0 || undefined}
     >
-      <span className="need-row__mark" aria-hidden="true">
+      <span className="finished-row__mark" aria-hidden="true">
         {waiting === 0 ? <CheckGlyph /> : <BellGlyph />}
       </span>
       <span className="need-row__text">

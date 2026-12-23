@@ -665,3 +665,16 @@ export interface SchedulerEvent {
   monitorOutcome?: import('./external-monitor').ExternalMonitorOutcome;
   monitorState?: import('./external-monitor').ExternalMonitorState;
 }
+
+/**
+ * Whether an automation needs the person: Station paused it after failures,
+ * or it is on and its latest run failed. It no longer does once a run works,
+ * somebody turns it off or, when paused, turns it on again.
+ */
+export function automationNeedsPerson(
+  job: Pick<SchedulerJob, 'enabled' | 'consecutiveFailures' | 'pausedItself'>,
+): boolean {
+  return Boolean(
+    job.pausedItself || (job.enabled && (job.consecutiveFailures ?? 0) > 0),
+  );
+}

@@ -99,7 +99,7 @@ const AppearancePage = lazy(() =>
     default: module.AppearancePage,
   })),
 );
-const NotificationsPage = lazy(() =>
+const InboxPage = lazy(() =>
   import('../pages/inbox/InboxPage').then((module) => ({
     default: module.InboxPage,
   })),
@@ -552,7 +552,7 @@ function AppViewContentBody({
     return <AppearancePage />;
   }
   if (currentView.type === 'notifications') {
-    return <NotificationsPage />;
+    return <InboxPage onNavigate={onNavigate} />;
   }
   if (currentView.type === 'developer') {
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;
