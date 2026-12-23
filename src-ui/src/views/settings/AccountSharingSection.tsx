@@ -100,30 +100,59 @@ function isCommitting(view?: AccountSharingSettingView) {
   );
 }
 
-function reviewNotDecidedMessage(
+interface SharingError {
+  title: string;
+  description?: string;
+}
+
+const CONFIRMATION_EXPIRED: SharingError = {
+  title: 'Confirmation expired',
+  description: 'Review the change again.',
+};
+
+function reviewNotDecidedError(
   refusal: ReviewNotDecided,
   apiBase: string,
   reviewUrl: string,
-) {
+): SharingError {
   switch (refusal.code) {
     case 'consent_review_unreachable':
+      return {
+        title: refusal.message,
+        description: 'Check that Station is running, then try again.',
+      };
     case 'consent_broker_refused':
-      return refusal.message;
+      return { title: refusal.message };
     case 'consent_review_in_progress':
-      return 'Another approval is open. Finish it first.';
+      return {
+        title: 'Another approval is open',
+        description: 'Finish it, then review the change again.',
+      };
     case 'unsupported':
-      return 'Update this app, then review the change again.';
+      return {
+        title: 'This app cannot show the review',
+        description: 'Update it, then review the change again.',
+      };
     case 'requester_session_missing':
       break;
     default:
-      return 'Reconnect this app to Station, then review the change again.';
+      return {
+        title: 'Reconnect this app to Station',
+        description: 'Then review the change again.',
+      };
   }
   // The app holds a review session only for the host it is connected to.
   const review = new URL(reviewUrl);
   return review.hostname !== new URL(apiBase).hostname &&
     !isLoopbackOrigin(review.origin)
-    ? `Connect to this Station at ${review.hostname}, then review the change again.`
-    : 'This review is no longer available. Review the change again.';
+    ? {
+        title: `Connect to this Station at ${review.hostname}`,
+        description: 'Then review the change again.',
+      }
+    : {
+        title: 'This review is no longer available',
+        description: 'Review the change again.',
+      };
 }
 
 function SharingControls({
@@ -178,7 +207,7 @@ function SharingControls({
       }),
   });
   const [draft, setDraft] = useState<AccountSharingChoice>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<SharingError>();
   const [uncertain, setUncertain] = useState(false);
 
   const [needsRecheck, setNeedsRecheck] = useState(false);
@@ -235,7 +264,7 @@ function SharingControls({
             replyLost: true,
           });
         } else {
-          setError('Confirmation expired. Review the change again.');
+          setError(CONFIRMATION_EXPIRED);
         }
       },
       Math.max(0, confirmation.expiresAt - Date.now()),
@@ -268,9 +297,10 @@ function SharingControls({
         setRestarting(undefined);
         setDraft(restarting.choice);
         setNeedsRecheck(true);
-        setError(
-          'The change was not confirmed. Check Station before trying again.',
-        );
+        setError({
+          title: 'The change was not confirmed',
+          description: 'Check Station before trying again.',
+        });
       },
       Math.max(0, restarting.until - Date.now()),
     );
@@ -318,7 +348,7 @@ function SharingControls({
         cause.status >= 400 &&
         cause.status < 500
       ) {
-        setError(userFacingErrorMessage(cause));
+        setError({ title: userFacingErrorMessage(cause) });
         return;
       }
       setRestarting({
@@ -337,7 +367,7 @@ function SharingControls({
     if (!confirmation || reviewing) return;
     const surface = prepareAccountSharingConsentReview();
     if (!surface) {
-      setError('Allow pop-ups to open the confirmation page.');
+      setError({ title: 'Allow pop-ups to open the confirmation page' });
       return;
     }
     setError(undefined);
@@ -356,7 +386,7 @@ function SharingControls({
         if (!active || !sameChoice(active, confirmation.choice)) {
           setDraft(confirmation.choice);
           setError(
-            reviewNotDecidedMessage(
+            reviewNotDecidedError(
               status,
               authority.apiBase,
               confirmation.reviewUrl,
@@ -376,7 +406,7 @@ function SharingControls({
           setRestarting(undefined);
           if (status === 'expired') {
             setDraft(confirmation.choice);
-            setError('Confirmation expired. Review the change again.');
+            setError(CONFIRMATION_EXPIRED);
           } else {
             setError(undefined);
           }
@@ -684,7 +714,7 @@ function SharingControls({
           {view.startupFailure}
         </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorState variant="compact" {...error} />}
     </div>
   );
 }

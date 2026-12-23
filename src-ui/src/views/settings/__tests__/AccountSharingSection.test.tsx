@@ -495,31 +495,34 @@ test.each([
     'another open approval',
     { code: 'consent_review_in_progress', message: 'host copy' },
     undefined,
-    'Another approval is open. Finish it first.',
+    ['Another approval is open', 'Finish it, then review the change again.'],
   ],
   [
     'Station refused it',
     { code: 'consent_broker_refused', message: 'The subject changed.' },
     undefined,
-    'The subject changed.',
+    ['The subject changed.'],
   ],
   [
     'the app lost its credential',
     { code: 'credential_missing', message: 'credential_missing' },
     undefined,
-    'Reconnect this app to Station, then review the change again.',
+    ['Reconnect this app to Station', 'Then review the change again.'],
   ],
   [
     'an approval origin on another host',
     { code: 'requester_session_missing', message: 'host copy' },
     'https://approvals.example.test:8443',
-    'Connect to this Station at approvals.example.test, then review the change again.',
+    [
+      'Connect to this Station at approvals.example.test',
+      'Then review the change again.',
+    ],
   ],
   [
     'a session this app no longer holds',
     { code: 'requester_session_missing', message: 'host copy' },
     undefined,
-    'This review is no longer available. Review the change again.',
+    ['This review is no longer available', 'Review the change again.'],
   ],
 ])(
   'says at once why a native review could not start: %s',
@@ -537,7 +540,7 @@ test.each([
     );
     mount();
     await beginNativeReview();
-    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.getByRole('alert').textContent).toBe(message.join(''));
     expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
     expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
       'true',
@@ -570,7 +573,7 @@ test('keeps the reason and draft on screen while Station cannot be reached', asy
   await beginNativeReview();
   await act(() => vi.advanceTimersByTimeAsync(5_000));
   expect(screen.getByRole('alert').textContent).toBe(
-    'Station is unreachable on the current network.',
+    'Station is unreachable on the current network.Check that Station is running, then try again.',
   );
   expect(screen.queryByText('Project sharing unavailable')).toBeNull();
   expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
