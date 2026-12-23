@@ -19,6 +19,7 @@ import { ErrorState } from './state/ErrorState';
 import './LazyBoundary.css';
 
 type AnyLoad = () => Promise<{ default: ComponentType<any> }>;
+export type LazyBoundaryLoad = AnyLoad;
 type AnyLazy = LazyExoticComponent<ComponentType<any>>;
 
 /**
@@ -34,6 +35,17 @@ type AnyLazy = LazyExoticComponent<ComponentType<any>>;
  * pairing reconciler whose decline no longer withdrew the waiting banner.
  */
 const sharedLazy = new WeakMap<AnyLoad, AnyLazy>();
+
+/**
+ * The boundaries on screen whose code did not arrive. A Station that was down
+ * serves it again once it is back, so `recoverLazyBoundaries` retries these.
+ */
+export const failedLazyBoundaries = new Set<{
+  readonly props: { load: LazyBoundaryLoad; retry: () => void };
+}>();
+
+/** Tells an import that failed from a loaded surface that threw. */
+const importErrors = new WeakSet<object>();
 
 /**
  * React gets the tracing promise, even when a loader reuses its own native
@@ -52,6 +64,7 @@ function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
       },
       (error: unknown) => {
         onReject?.();
+        if (error instanceof Error) importErrors.add(error);
         throw error;
       },
     ),
@@ -186,7 +199,13 @@ export function LazyBoundaryError({
 }
 
 class LazyImportErrorBoundary extends Component<
-  { children: ReactNode; onError: () => void; renderError: () => ReactNode },
+  {
+    children: ReactNode;
+    load: LazyBoundaryLoad;
+    onError: () => void;
+    renderError: () => ReactNode;
+    retry: () => void;
+  },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -195,8 +214,13 @@ class LazyImportErrorBoundary extends Component<
     return { failed: true };
   }
 
-  componentDidCatch() {
+  componentDidCatch(error: Error) {
     this.props.onError();
+    if (importErrors.has(error)) failedLazyBoundaries.add(this);
+  }
+
+  componentWillUnmount() {
+    failedLazyBoundaries.delete(this);
   }
 
   render() {
@@ -253,6 +277,8 @@ export function LazyBoundary<Props extends object>({
   return (
     <LazyImportErrorBoundary
       key={attempt}
+      load={load}
+      retry={retry}
       onError={() => forgetLazy(load, component)}
       renderError={() =>
         unavailable ? (

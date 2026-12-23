@@ -280,6 +280,86 @@ test.describe('compatibility-aware reconnect', () => {
     });
   });
 
+  test('fills in parts that could not load while the Station was away', async ({
+    page,
+  }) => {
+    await seedConnection(page);
+    const state = {
+      healthy: true,
+      bootId: 'boot-1',
+      inFlight: 0,
+      maxInFlight: 0,
+    };
+    await installTransport(page, state);
+    // The Station serves its own code, so an outage takes that away too.
+    let inboxMissing = true;
+    let inboxRequests = 0;
+    await page.route('**/assets/*.js*', (route) => {
+      const inbox = /\/NotificationHistory-/.test(route.request().url());
+      if (inbox) inboxRequests += 1;
+      return !state.healthy || (inbox && inboxMissing)
+        ? route.abort('connectionrefused')
+        : route.continue();
+    });
+    const connection = page.getByTestId('app-toolbar-connection');
+    const setStation = async (healthy: boolean) => {
+      state.healthy = healthy;
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
+      if (healthy)
+        await expect(
+          page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
+        ).toBeVisible();
+      else
+        await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
+    };
+    await page.goto('/');
+    const start = page.getByRole('form', { name: 'Start work' });
+    await expect(start).toBeVisible();
+
+    await setStation(false);
+    const inbox = page.getByRole('button', { name: /^Inbox/ });
+    await inbox.click();
+    const inboxFailure = page.getByText("Couldn't load this part of Station.");
+    const noticesFailure = page.getByText("Couldn't load notifications.");
+    await expect(inboxFailure).toBeVisible();
+    await expect(noticesFailure).toBeVisible();
+    const message = start.getByRole('textbox');
+    await message.click();
+    await message.pressSequentially('Half a thought');
+
+    // One part can load again and the other still cannot: it is asked for
+    // once, and keeps its message and Retry.
+    const before = inboxRequests;
+    await setStation(true);
+    await expect(noticesFailure).toHaveCount(0);
+    await expect.poll(() => inboxRequests).toBe(before + 1);
+    await expect(inboxFailure).toBeVisible();
+    await expect(
+      page
+        .getByRole('alert')
+        .filter({ has: inboxFailure })
+        .getByRole('button', {
+          name: 'Retry',
+        }),
+    ).toBeVisible();
+    await message.pressSequentially(', kept');
+
+    // The next reconnect tries it again, and nothing was pressed.
+    await setStation(false);
+    inboxMissing = false;
+    await setStation(true);
+    await expect(inboxFailure).toHaveCount(0);
+    expect(inboxRequests).toBe(before + 2);
+    await expect(message).toBeFocused();
+    await expect(message).toHaveValue('Half a thought, kept');
+    await inbox.click();
+    await expect(
+      page
+        .getByRole('link', { name: 'Open inbox' })
+        .or(page.getByRole('button', { name: 'Open inbox' })),
+    ).toBeVisible();
+  });
+
   test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
     page,
   }) => {
