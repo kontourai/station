@@ -384,6 +384,8 @@ interface ProjectRouteDeps {
     KnowledgeService,
     'countDocumentsInProject' | 'prepareIndexRemoval'
   >;
+  /** Takes a deleted Project's mentions out of everyone's notifications. */
+  forgetProjectNotifications?: (projectId: string) => Promise<unknown>;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
@@ -1845,6 +1847,13 @@ export function createProjectRoutes(
           error: errorMessage(error),
         }),
       );
+      await deps
+        .forgetProjectNotifications?.(projectId)
+        .catch((error: unknown) =>
+          logger.error("Removing a deleted Project's notifications failed", {
+            error: errorMessage(error),
+          }),
+        );
       // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
       for (const job of schedules ?? []) {
         try {

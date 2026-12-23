@@ -13746,6 +13746,8 @@ export function configureRuntimeRoutes(
           remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
         knowledge: context.knowledgeService,
+        forgetProjectNotifications: async (projectId) =>
+          roomMentionNotifications?.forgetForProject(projectId),
         countProjectTasks: ({ id, slug }) => {
           // A different Project's exact ID takes precedence over this slug.
           const refs =
