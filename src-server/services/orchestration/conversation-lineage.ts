@@ -229,6 +229,22 @@ function sessionTakesNextTurn(
 }
 
 /**
+ * Whether the engine definitively refused this Session's start (a model it
+ * does not offer, say) and the Session ended there. Nothing was ever sent in
+ * it, so whatever it was to carry was not delivered.
+ */
+function startRefusedBeforeAnyTurn(
+  events: OrchestrationSessionDetail['events'],
+): boolean {
+  return (
+    events.some(
+      (event) =>
+        event.method === 'session.exited' && event.reason === 'start-refused',
+    ) && !events.some((event) => event.method === 'turn.started')
+  );
+}
+
+/**
  * A Session whose binding ended (`error`, `dead`, `closed`) while its engine
  * process is still running: a failed stream with the process alive, before
  * the adapter has stopped it. A successor would resume the same native
@@ -769,7 +785,8 @@ export class ConversationLineage {
    * continuation's (no context boundary) seed-bearing turn reached a
    * definitive failure: `turn.aborted` or `runtime.error` for that exact
    * turn, e.g. the user stopped the first turn after an engine switch, or
-   * stopped the redelivery's own first turn too.
+   * stopped the redelivery's own first turn too. Also when the engine refused
+   * the seeded Session's start, so no turn could carry it.
    * The context was provably not acknowledged, and refusing every later send
    * would leave the conversation with no way forward, so the next ordinary
    * turn reconciles it as a fresh handoff to the same target would: it starts
@@ -816,21 +833,27 @@ export class ConversationLineage {
         // is redelivered by a fresh successor exactly as it was pinned. A
         // boundary's policy is the user's choice a plain successor would
         // not reproduce, so a failed boundary seed stays refused.
+        // So is one whose engine refused the start: no turn ever carried it.
         if (
           seedTurn &&
           !store.conversationContextBoundaryForSuccessor(sessionId) &&
-          (
-            await observeConversationSeedTurn({
-              ...seedTurn,
-              ...(this.deps.turnDeduplicator
-                ? { deduplicator: this.deps.turnDeduplicator }
-                : {}),
-            })
-          ).contextStatus === 'failed'
+          (startRefusedBeforeAnyTurn(detail.events) ||
+            (
+              await observeConversationSeedTurn({
+                ...seedTurn,
+                ...(this.deps.turnDeduplicator
+                  ? { deduplicator: this.deps.turnDeduplicator }
+                  : {}),
+              })
+            ).contextStatus === 'failed')
         )
           return 'redeliver';
         return new ConversationStartContextError(
-          'Continuation context delivery has not completed. Reconcile the context before continuing.',
+          // Only a boundary's own choice is left here after a refused start.
+          // The person made it, so they make it again.
+          startRefusedBeforeAnyTurn(detail.events)
+            ? 'The engine refused to start this chat’s reset, so the context you chose was not sent. Open Reset agent context and choose again how to continue.'
+            : 'Continuation context delivery has not completed. Reconcile the context before continuing.',
         );
       }
     }
