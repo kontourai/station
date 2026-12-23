@@ -853,7 +853,7 @@ syncBuiltinESMExports();
       const opensFirstAnswer = async (view: Page) => {
         await view
           .getByRole('article', { name: 'Thread 1', exact: true })
-          .getByRole('button', { name: 'Open Chat' })
+          .getByRole('button', { name: 'Open chat' })
           .click();
         const answer = view
           .getByText('Comment #1: done, and checked at both widths.')

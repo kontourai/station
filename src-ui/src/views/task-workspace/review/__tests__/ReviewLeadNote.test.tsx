@@ -64,7 +64,7 @@ it('opens the chat at the exact answer to this comment', async () => {
   expect(screen.getByRole('status').textContent).toBe(
     'Review lead finished without replying here',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   await waitFor(() => expect(mocks.reveal).toHaveBeenCalledWith('answer-4'));
   expect(mocks.source.mock.calls[0]!.slice(1, 3)).toEqual([
     'lead-session',
@@ -81,7 +81,7 @@ it('still opens the chat when the turn left no answer to land on', async () => {
   expect(screen.getByRole('status').textContent).toBe(
     'Review lead stopped before replying here',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Open Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   await waitFor(() => expect(navigate).toHaveBeenCalled());
   expect(mocks.reveal).not.toHaveBeenCalled();
 });
@@ -94,12 +94,12 @@ it('opens nothing once the Station changed while it looked', async () => {
     }),
   );
   render(<ReviewLeadNote turn={turn} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Open Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   mocks.current = false;
   answer({ messageId: 'answer-4' });
   await waitFor(() =>
     expect(
-      (screen.getByRole('button', { name: 'Open Chat' }) as HTMLButtonElement)
+      (screen.getByRole('button', { name: 'Open chat' }) as HTMLButtonElement)
         .disabled,
     ).toBe(false),
   );
@@ -150,6 +150,14 @@ it('offers Retry only for a lead that can reply in the comment', () => {
   render(<ReviewThreadCard thread={{ ...sent, leadTurn: turn }} {...props} />);
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(props.onSend).toHaveBeenCalledWith(['sent'], 'send');
+});
+
+it('keeps Resolve reachable beside Retry', async () => {
+  const resolve = vi.fn();
+  render(<ReviewLeadNote turn={turn} onRetry={vi.fn()} onResolve={resolve} />);
+  fireEvent.click(screen.getByRole('button', { name: 'More comment actions' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Resolve' }));
+  expect(resolve).toHaveBeenCalled();
 });
 
 it('says where the answer will be before sending, for a lead that cannot reply', () => {

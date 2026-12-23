@@ -1,6 +1,7 @@
 import type { TaskReviewLeadTurn } from '@kontourai/station-contracts/task-review';
 import { getAssistantQuoteSource } from '@kontourai/station-sdk/quote-source';
 import { useState } from 'react';
+import { ActionRow } from '../../../components/ActionRow';
 import { Button } from '../../../components/Button';
 import { useGuardedChatReveal } from '../../../components/chat/useGuardedChatReveal';
 import { useHostRequestAuthorityScope } from '../../../contexts/ApiBaseContext';
@@ -55,29 +56,55 @@ export function ReviewLeadNote({
           ? 'finished without replying here'
           : 'stopped before replying here'}
       </p>
-      <Button
-        size="sm"
-        pending={opening}
-        onClick={() => void openAnswer()}
-        disabled={!scope}
-      >
-        Open Chat
-      </Button>
-      {onRetry && (
-        <Button size="sm" variant="ghost" disabled={disabled} onClick={onRetry}>
-          Retry
-        </Button>
-      )}
-      {onResolve && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={disabled}
-          onClick={onResolve}
-        >
-          Resolve
-        </Button>
-      )}
+      <ActionRow
+        primaryFirst
+        overflowLabel="More comment actions"
+        primary={
+          <Button
+            size="sm"
+            pending={opening}
+            onClick={() => void openAnswer()}
+            disabled={!scope}
+          >
+            Open chat
+          </Button>
+        }
+        secondary={
+          onRetry ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={disabled}
+              onClick={onRetry}
+            >
+              Retry
+            </Button>
+          ) : (
+            onResolve && (
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={disabled}
+                onClick={onResolve}
+              >
+                Resolve
+              </Button>
+            )
+          )
+        }
+        overflow={
+          onRetry && onResolve
+            ? [
+                {
+                  key: 'resolve',
+                  label: 'Resolve',
+                  disabled,
+                  onSelect: onResolve,
+                },
+              ]
+            : []
+        }
+      />
     </div>
   );
 }
