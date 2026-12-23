@@ -112,6 +112,8 @@
     white-space: normal;
   }
   .need-row > .need-row__text .need-row__detail {
+    /* No word alone on the second line. */
+    text-wrap: balance;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;

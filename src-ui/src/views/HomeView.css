@@ -255,6 +255,15 @@
   .home-board > :is(.home-board__finished, .home-board__projects) {
     grid-column: auto;
   }
+  /* Beside the other two its rows are as high as theirs. */
+  .home-board__card[data-list="finished"] {
+    --home-row: 4.125rem;
+    min-block-size: calc(
+      var(--home-rows, 0) *
+      var(--home-row) +
+      var(--home-line)
+    );
+  }
   .home-board > .home-board__stats {
     grid-column: 2 / -1;
   }

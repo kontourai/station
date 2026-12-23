@@ -717,8 +717,8 @@ test.describe('chats stay one step from the sidebar', () => {
           .filter({ hasText: 'Approve the invoice migration' }),
       ).toBeVisible();
       expect(new URL(page.url()).pathname).toBe('/');
-      // Home stays whole behind a dock opened before its figures loaded.
-      await expect(chart(page, 'Tokens by engine')).toBeAttached();
+      // Home stays whole behind a dock opened before its board loaded.
+      await expect(part(page, 'Tokens')).toBeAttached();
 
       // From a chat with an unsent draft: back at the list, the draft kept.
       await pick('Trim the pricing bundle');

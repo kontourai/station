@@ -457,7 +457,7 @@ owner does not restate them.
 | Element | Owner | Type at 100% (desktop, phone) |
 | --- | --- | --- |
 | Page title | `.page__title` in [page-frame.css](../../src-ui/src/components/page-frame/page-frame.css) | `--st-hero` 28px, `--st-title` 20px; strong |
-| Section title | `.page-section__title` in [page-layout.css](../../src-ui/src/views/page-layout.css); Home's "Continue" and "Recent work" take `--st-title` instead, since their rows read 14px | `--st-heading` 15px; strong |
+| Section title | `.page-section__title` in [page-layout.css](../../src-ui/src/views/page-layout.css); the parts of Home take `--st-title` instead, since their rows read 14px | `--st-heading` 15px; strong |
 | Row label, row description | `.page-row__label`, `.page-row__description` in page-layout.css | `--k-text-md` 14px medium; `--k-text-sm` 13px |
 | Dialog and sheet title | `.station-dialog__title`, `.responsive-dialog-header strong` in [index.css](../../src-ui/src/index.css) | `--st-heading` 15px, 22px as a phone sheet; strong |
 | Menu row | `.menu-row` in index.css | 13px, 18px in a phone sheet |

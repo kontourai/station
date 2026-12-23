@@ -1803,22 +1803,21 @@ function projectLayoutsFixture(
 }
 
 /**
- * Home offers "Last project" only once it has resolved the first project from
- * that project's layouts, so the card proves the workspace loaded: a loading,
- * failed or empty Home has none. A phone's full-screen dock hides Home but
- * keeps it mounted, so only a wider screen can show the card.
+ * Home lists its Projects once they have been read, so the row proves the
+ * workspace loaded: a loading, failed or empty Home has none. A phone's
+ * full-screen dock hides Home but keeps it mounted, so only a wider screen can
+ * show the row.
  */
 async function expectGalleryHomeResolved(
   page: Page,
   project: GalleryProjectFixture,
 ): Promise<void> {
-  const lastProject = page
-    .locator('#station-main .home-view__action')
-    .filter({ hasText: 'Last project' })
-    .filter({ hasText: project.name });
-  if ((page.viewportSize()?.width ?? 0) > 600)
-    await expect(lastProject).toBeVisible();
-  else await expect(lastProject).toBeAttached();
+  const row = page
+    .locator('#station-main .home-projects__name')
+    .filter({ hasText: project.name })
+    .first();
+  if ((page.viewportSize()?.width ?? 0) > 600) await expect(row).toBeVisible();
+  else await expect(row).toBeAttached();
   // Absent from the document, not only covered by a dialog or the dock.
   await expect(page.getByText("Couldn't load your workspace")).toHaveCount(0);
 }
@@ -2321,9 +2320,8 @@ async function assertSharingCardChoices(
  * centred in the route scroller (or aligned to its top when it is taller than
  * half of it). The phone layout keeps the framing its controls left.
  *
- * A healthy fresh Station has no Recent work section on first-run Home (it
- * shows one only for a remote-work notice), so there is no Refresh below the
- * card to frame or to test against the dock in these scenes.
+ * A healthy fresh Station has no board on first-run Home, so there is nothing
+ * below the card to frame or to test against the dock in these scenes.
  */
 async function frameSharingCard(card: Locator, desktop: boolean) {
   if (!desktop) return;

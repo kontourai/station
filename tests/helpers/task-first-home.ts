@@ -543,7 +543,7 @@ export async function mockTaskFirstHome(
       const historyRefresh = options.historyRefresh;
       const sessions = historyRefresh
         ? historySessions.map((session, index) =>
-            index === 1
+            index === 0
               ? { ...session, displayTitle: historyRefresh.rowTitle }
               : session,
           )
