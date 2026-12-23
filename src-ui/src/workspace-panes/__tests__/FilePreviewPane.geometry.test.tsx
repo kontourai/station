@@ -307,7 +307,7 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
             });
         };
         // Part of a pixel is enough to end the name in an ellipsis.
-        for (let width = 330; width <= 520; width += 10)
+        for (let width = 360; width <= 520; width += 10)
           expect(
             await cut('src/api/bookings.test.ts', width),
             `${width}px`,

@@ -911,7 +911,16 @@ describe('ProjectPage (#762 query-failure regression)', () => {
       if (!instance) throw new Error(`Expected a ${name} occurrence`);
       sdkMocks.panes = [descriptor];
       sdkMocks.paneInstances = [instance];
-      sdkMocks.paneAvailability = [availableFor(descriptor.id)];
+      const catalog = availableFor(descriptor.id);
+      sdkMocks.paneAvailability = [
+        {
+          ...catalog,
+          input: {
+            ...catalog.input,
+            context: { project: 'present', workspace: 'present' },
+          },
+        },
+      ];
       await renderProjectPage(true, 'files');
       fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
       fireEvent.click(screen.getByRole('button', { name: `${name} Add` }));
