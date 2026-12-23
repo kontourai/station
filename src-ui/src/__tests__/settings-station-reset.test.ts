@@ -176,7 +176,6 @@ describe('buildStationResetPlan', () => {
       'dynamicRoutePublications',
       'localV1Gateway',
       'memberPasskeys',
-      'storageSizeSamples',
       // Sources
       'registryUrl',
       'disableDefaultSkillRegistries',

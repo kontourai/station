@@ -1,12 +1,12 @@
 /**
  * #6294: the Database storage report's two entry points outside Diagnostics,
  * at the REAL composition. `configureRuntimeRoutes` schedules the daily
- * sampler, which reads the `storageSizeSamples` setting (it replaced the
- * `storage-report` preview on 2026-12-21); the test runs the exact tick its
- * timers run. The Station Control `storage_report` tool is called through the
- * real MCP server, the real runtime auth boundary and the real authority
- * guard, with callers resolved from real Session records. A "restart"
- * composes a second runtime over the same home and the same saved settings.
+ * sampler, always on since the `storage-report` preview graduated on
+ * 2026-12-21; the test runs the exact tick its timers run. The Station
+ * Control `storage_report` tool is called through the real MCP server, the
+ * real runtime auth boundary and the real authority guard, with callers
+ * resolved from real Session records. A "restart" composes a second runtime
+ * over the same home.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -51,17 +51,15 @@ vi.mock('../../../services/infra/storage-report.js', async (importOriginal) => {
   return {
     ...actual,
     scheduleStorageSamples: (
-      enabled: Parameters<typeof actual.scheduleStorageSamples>[0],
-      storage: Parameters<typeof actual.scheduleStorageSamples>[1],
+      storage: Parameters<typeof actual.scheduleStorageSamples>[0],
       timers: NodeJS.Timeout[],
     ) => {
       const before = timers.length;
       const tick = actual.scheduleStorageSamples(
-        enabled,
         {
-          sample: (enabled) => {
+          sample: () => {
             sampler.sampleCalls += 1;
-            const pending = storage.sample(enabled);
+            const pending = storage.sample();
             sampler.samples.push(pending);
             return pending;
           },
@@ -123,14 +121,8 @@ describe('Database storage report: daily sampler and Station Control tool', () =
     sampler.sampleCalls = 0;
   });
 
-  /**
-   * One Station start over `home`: a new registry, store and composition.
-   * `settings` stands for the saved app config, which outlives a restart.
-   */
-  async function start(
-    home: string,
-    settings: { storageSizeSamples?: boolean } = {},
-  ) {
+  /** One Station start over `home`: a new registry, store and composition. */
+  async function start(home: string) {
     __resetStationServerSelfAttestationForTests();
     __resetStationControlMcpTokensForTests();
     const logger = createLogger({ name: 'storage-report-preview-test' });
@@ -182,7 +174,7 @@ describe('Database storage report: daily sampler and Station Control tool', () =
       configLoader: {
         getProjectHomeDir: () => home,
         loadAppConfig: () => ({}),
-        readAppConfigSync: () => ({ ...settings }),
+        readAppConfigSync: () => ({}),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -331,27 +323,20 @@ describe('Database storage report: daily sampler and Station Control tool', () =
     };
   }
 
-  test('off, on, off and off again after a restart: the sampler scans and saves only while the setting is on', async () => {
+  test('with no setting, the sampler saves one sample per UTC day, across a restart', async () => {
     const home = makeTempDir('station-storage-report-preview-');
     const samplePath = join(home, 'data', 'storage-report', 'daily-sizes.json');
     const clock = vi.spyOn(Date, 'now');
     let day = Math.floor(Date.UTC(2026, 11, 1) / DAY_MS);
     clock.mockImplementation(() => day * DAY_MS + 3_600_000);
-    const settings: { storageSizeSamples?: boolean } = {};
 
-    const first = await start(home, settings);
+    const first = await start(home);
     // The two timers the runtime stops at shutdown: unreferenced, so a
     // sampler never holds the process open.
     expect(first.scheduled).toHaveLength(2);
     for (const timer of first.scheduled) expect(timer.hasRef()).toBe(false);
 
-    // Off by default: no sample started, nothing saved.
-    await first.tick();
-    expect(sampler.sampleCalls).toBe(0);
-    expect(existsSync(join(home, 'data', 'storage-report'))).toBe(false);
-
-    // On: today's sample is saved, once per UTC day.
-    settings.storageSizeSamples = true;
+    // Today's sample is saved once; a later tick the same day only reads it.
     await first.tick();
     expect(sampler.sampleCalls).toBe(1);
     const saved = JSON.parse(readFileSync(samplePath, 'utf8'));
@@ -359,45 +344,15 @@ describe('Database storage report: daily sampler and Station Control tool', () =
     expect(saved[day]['orchestration.sqlite']).toBeGreaterThan(0);
     await first.tick();
     expect(readFileSync(samplePath, 'utf8')).toBe(JSON.stringify(saved));
-
-    // Off again on the next day: a sample would be due, but none starts.
-    settings.storageSizeSamples = false;
-    day += 1;
-    await first.tick();
-    expect(sampler.sampleCalls).toBe(2);
-    expect(readFileSync(samplePath, 'utf8')).toBe(JSON.stringify(saved));
     await first.stop();
 
-    // Restart with the setting still off: the new composition starts nothing.
-    sampler.sampleCalls = 0;
-    const second = await start(home, settings);
-    await second.tick();
+    // After a restart on the next day, that day's sample is added.
+    const second = await start(home);
     day += 1;
     await second.tick();
-    expect(sampler.sampleCalls).toBe(0);
-    expect(readFileSync(samplePath, 'utf8')).toBe(JSON.stringify(saved));
-
-    // On again after the restart: the next day's sample is added.
-    settings.storageSizeSamples = true;
-    await second.tick();
-    expect(sampler.sampleCalls).toBe(1);
     expect(
       Object.keys(JSON.parse(readFileSync(samplePath, 'utf8'))).sort(),
-    ).toEqual([String(day - 2), String(day)]);
-  }, 60_000);
-
-  test('turning the setting off while a scan runs saves nothing', async () => {
-    const home = makeTempDir('station-storage-report-preview-');
-    const settings = { storageSizeSamples: true };
-    await start(home, settings);
-    const before = sampler.samples.length;
-    // The tick reads "on" synchronously and starts the scan in a worker
-    // process; the setting is turned off while that worker runs.
-    (sampler.ticks.at(-1) as () => void)();
-    expect(sampler.sampleCalls).toBe(1);
-    settings.storageSizeSamples = false;
-    await Promise.all(sampler.samples.slice(before));
-    expect(existsSync(join(home, 'data', 'storage-report'))).toBe(false);
+    ).toEqual([String(day - 1), String(day)]);
   }, 60_000);
 
   test('the Station Control tool reports for the operator, before and after a restart, and refuses members', async () => {

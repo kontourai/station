@@ -9833,11 +9833,11 @@ means the estimate is unavailable.
 size with the sample on the UTC date one or seven days earlier. Growth is
 null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
-`data/storage-report/` while the `storageSizeSamples` setting is on (off by
-default). Station checks for a missing sample after startup and hourly
-thereafter. Turning the setting off skips future samples and keeps the
-existing history. A sample whose scan is running when the setting is turned
-off is not saved. The only warnings are
+`data/storage-report/`, with no setting. Station checks for a missing sample
+after startup and hourly thereafter. A check reads only the sample file; a
+missing sample starts one worker process that lists the home's database files
+and their sizes without opening a database. Samples stay in the Station home.
+The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when

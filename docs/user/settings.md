@@ -785,11 +785,6 @@ other setting off until you turn it on.
   unattended use from Codex, OpenCode, Claude and other compatible engines.
   Tools can run plugin code or contact outside services. Only the Station
   Owner in person can change it. See [Plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md).
-- **Daily database size samples** (**Settings → Advanced → Host options**):
-  Station records database sizes once a day so the storage report can show
-  growth. Each sample scans the databases in the background. The storage
-  report itself is always available; see
-  [Inspect database storage](#inspect-database-storage).
 
 ## Orbit
 
@@ -1564,12 +1559,9 @@ sample. Station continues ordinary work when it shows a warning.
 
 The report shows unavailable details when a store is busy, uses rollback
 journaling, lacks live WAL sidecars, or exceeds the scan budget. Growth needs
-matching samples from one and seven days ago. Station records those samples
-only while **Daily database size samples** is on, under **Settings → Advanced
-→ Host options**. It is off by default because each sample scans the databases
-in the background, once a day, and can briefly increase disk activity. A
-Station whose operator turned the Database storage report preview on before
-December 21, 2026 starts with it on. See the [database storage report
+matching samples from one and seven days ago. Station records one sample a
+day by itself: it lists the database files and their sizes, which takes well
+under a second, and keeps the samples on this computer. See the [database storage report
 reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#database-storage-report) for measurement and
 privacy details.
 

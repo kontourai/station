@@ -496,15 +496,6 @@
       "configKey": "memberPasskeys"
     },
     {
-      "id": "storage-size-samples",
-      "label": "Daily database size samples",
-      "help": "Station records database sizes once a day so the storage report can show growth.",
-      "scope": "station",
-      "section": "host-runtime",
-      "route": "/settings?view=host-runtime&highlight=storage-size-samples",
-      "configKey": "storageSizeSamples"
-    },
-    {
       "id": "registry-url",
       "label": "Registry URL",
       "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",

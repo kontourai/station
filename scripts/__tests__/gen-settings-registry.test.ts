@@ -291,7 +291,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'durable-station-agent': 'station',
   'peer-delegation-recovery': 'station',
   'fleet-consumer-probes': 'station',
-  'storage-size-samples': 'station',
   'plugin-tool-gateway': 'station',
   'private-memory-brief': 'station',
   'default-skill-registries': 'station',

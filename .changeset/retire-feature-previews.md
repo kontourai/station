@@ -13,7 +13,7 @@ and the settings registry, off by default: `continueUnattendedAfterRestart`,
 `desktopNearbyDiscovery`, `stationDefaultTools`, `codexBoundTools`,
 `durableStationAgent`, `peerDelegationRecovery`, `fleetConsumerProbes`,
 `dynamicRoutePublications`, `localV1Gateway`, `memberPasskeys`,
-`pluginToolGateway` and `storageSizeSamples`. A home whose saved preview
+and `pluginToolGateway`. A home whose saved preview
 choice was on starts with its setting on, once. `privateMemoryBrief` is new
 and on by default; a home that had the `private-memory` preview off starts
 with it off, so graduating never sends a brief the owner had kept back.
@@ -25,7 +25,8 @@ never ran; each shows as Paused with Turn on in Project settings. GitHub
 automation observations, with new issue and pull request triggers, likewise
 need no setting: a home whose `github-automation-observations` preview was not
 saved on pauses each enabled source once before any poll, and Settings →
-GitHub automations offers Turn on. The SDK adds `useEnableAutomationSource()`.
+GitHub automations offers Turn on. The SDK adds `useEnableAutomationSource()`. The storage report's daily size
+sample is always on (it lists database files and sizes; no setting).
 
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its

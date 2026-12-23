@@ -749,13 +749,6 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
     configKeys: ['memberPasskeys'],
   },
-  {
-    id: 'storage-size-samples',
-    title: 'Daily database size samples',
-    section: 'host-runtime',
-    keywords: ['storage', 'database', 'size', 'growth', 'diagnostics'],
-    configKeys: ['storageSizeSamples'],
-  },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
   // three were previously scattered through one undifferentiated card, so

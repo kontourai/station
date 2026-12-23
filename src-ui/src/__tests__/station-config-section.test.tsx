@@ -123,7 +123,6 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'pluginToolGateway',
   // Was the private-memory Feature Preview's brief.
   'privateMemoryBrief',
-  'storageSizeSamples',
   // Station tools in each new chat (was a Feature Preview).
   'stationDefaultTools',
 ] as const;

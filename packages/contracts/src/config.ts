@@ -256,8 +256,6 @@ export interface AppConfig {
    */
   /** `plugin-tool-gateway`: Codex, OpenCode, Claude and ACP engines can call an installed Agent's approved plugin tools. Only the operator in person may change it; hosted Stations ignore it. */
   pluginToolGateway?: boolean;
-  /** `storage-report`: Station keeps one local database size sample per day for the storage report's growth figures. */
-  storageSizeSamples?: boolean;
   /**
    * New chats on a personal Station start with a brief of the Private memory
    * the owner confirmed, which goes to the chat's model provider. **Default

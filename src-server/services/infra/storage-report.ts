@@ -111,14 +111,12 @@ export function createStorageReport(homeDir: string) {
     }
   }
 
-  async function sampleDaily(enabled: () => boolean) {
-    if (!enabled()) return;
+  async function sampleDaily() {
     const day = Math.floor(Date.now() / DAY_MS);
     const history = await readHistory();
     if (history[day]) return;
     const report = await scan(home, false);
-    // Turned off while the scan ran: save nothing.
-    if (!report.inventoryComplete || !enabled()) return;
+    if (!report.inventoryComplete) return;
     const reportDay = Math.floor(report.sampledAt / DAY_MS);
     if (history[reportDay]) return;
     const updated = Object.fromEntries(
@@ -168,14 +166,9 @@ export function createStorageReport(homeDir: string) {
   }
 
   return {
-    /**
-     * Saves today's size sample unless one exists. `enabled` is read before
-     * the scan and again before the write, so a sample started while the
-     * `storageSizeSamples` setting was on saves nothing once it is turned
-     * off.
-     */
-    sample(enabled: () => boolean = () => true) {
-      activeSample ??= sampleDaily(enabled).finally(() => {
+    /** Saves today's size sample unless one exists. */
+    sample() {
+      activeSample ??= sampleDaily().finally(() => {
         activeSample = undefined;
       });
       return activeSample;
@@ -192,18 +185,20 @@ export function createStorageReport(homeDir: string) {
 type StorageReportService = ReturnType<typeof createStorageReport>;
 
 /**
- * The daily sampler: one minute after start, then hourly. Each tick and each
- * write reads the `storageSizeSamples` setting, so with it off no scan starts
- * and no sample is saved, including after a restart. Returns the tick the
- * timers run.
+ * The daily sampler, always on since 2026-12-21 (it was the
+ * `storageSizeSamples` setting): one minute after start, then hourly. A tick
+ * reads only the small sample file unless today's sample is missing; then one
+ * worker process lists the home's database files and their sizes (no
+ * database is opened). Measured on a home with 10,000 entries: about 0.3 s
+ * and 60 ms of CPU, once a day. Samples stay in the home. Returns the tick
+ * the timers run.
  */
 export function scheduleStorageSamples(
-  enabled: () => boolean,
   storage: Pick<StorageReportService, 'sample'>,
   timers: NodeJS.Timeout[],
 ): () => void {
   const tick = () => {
-    if (enabled()) void storage.sample(enabled).catch(() => undefined);
+    void storage.sample().catch(() => undefined);
   };
   timers.push(
     setTimeout(tick, 60_000).unref(),

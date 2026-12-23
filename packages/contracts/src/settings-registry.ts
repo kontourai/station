@@ -703,18 +703,6 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineSetting({
-    key: 'storageSizeSamples',
-    scope: 'station',
-    descriptor: { kind: 'boolean' },
-    label: 'Daily database size samples',
-    help: 'Station records database sizes once a day so the storage report can show growth.',
-    // Read at each hourly sampler tick and before each write
-    // (services/infra/storage-report.ts `scheduleStorageSamples`).
-    description:
-      'Record this Station’s database sizes once a day so Diagnostics can show growth. Off by default: each sample scans the databases in the background and can briefly increase disk activity. The storage report itself is always available.',
-    defaultValue: false,
-  }),
-  defineSetting({
     key: 'stationDefaultTools',
     scope: 'station',
     descriptor: { kind: 'boolean' },

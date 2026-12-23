@@ -106,7 +106,6 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   { previewId: 'local-v1-gateway', settingKey: 'localV1Gateway' },
   { previewId: 'member-passkeys', settingKey: 'memberPasskeys' },
   { previewId: 'plugin-tool-gateway', settingKey: 'pluginToolGateway' },
-  { previewId: 'storage-report', settingKey: 'storageSizeSamples' },
   // Private memory graduated on, but its brief reaches the model provider: a
   // saved "off" keeps the brief out of new chats until the owner turns it on.
   {

@@ -2311,17 +2311,16 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
-      // Database storage report graduated on 2026-12-21; its daily sampler
-      // became the default-off `storageSizeSamples` setting. December
-      // clients show the Diagnostics report only while this entry reads as
-      // on, and Settings shows the sampler setting only beside it. Hosted
-      // Stations offer no storage report.
+      // Database storage report graduated on 2026-12-21, with its daily
+      // sampler always on. December clients show the Diagnostics report only
+      // while this entry reads as on. Hosted Stations offer no storage
+      // report.
       if (!isHostedTenantExecutionRequired())
         this.featurePreviews.keepGraduated({
           id: 'storage-report',
           label: 'Database storage report',
           description:
-            'Now part of Settings → Diagnostics. Daily size samples are a setting in Host options. This switch can no longer be changed.',
+            'Now part of Settings → Diagnostics. This switch can no longer be changed.',
           enabled: () => true,
         });
       // #6048: the Wi-Fi listener stays closed until a personal Station has

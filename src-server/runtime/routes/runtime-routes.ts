@@ -5064,21 +5064,12 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  // Hosted Stations offer no storage report. The daily sampler runs only
-  // while the operator turns `storageSizeSamples` on.
+  // Hosted Stations offer no storage report. The daily sampler is always on.
   const storageReport = isHostedTenantExecutionRequired()
     ? undefined
     : createStorageReport(context.configLoader.getProjectHomeDir());
   if (storageReport && context.timers)
-    scheduleStorageSamples(
-      () =>
-        booleanSettingSwitch(
-          context.configLoader,
-          'storageSizeSamples',
-        ).enabled(),
-      storageReport,
-      context.timers,
-    );
+    scheduleStorageSamples(storageReport, context.timers);
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(

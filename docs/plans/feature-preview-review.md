@@ -38,7 +38,7 @@ New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
 `peerDelegationRecovery`, `fleetConsumerProbes`, `dynamicRoutePublications`,
-`localV1Gateway`, `memberPasskeys`, `pluginToolGateway`, `storageSizeSamples`
+`localV1Gateway`, `memberPasskeys`, `pluginToolGateway`
 (all off by default) and `privateMemoryBrief` (on by default). See
 [the settings reference](../reference/config.md) and
 [Settings that replaced Feature previews](../user/settings.md#settings-that-replaced-feature-previews).
@@ -152,7 +152,7 @@ preview" outcomes are superseded.
 | `station-default-tools` | Station tools in chats | Chat | Setting `stationDefaultTools`, off by default. A saved "on" carries over. |
 | `station-fleet-dashboard` | Station Fleet | Engines | Graduated. |
 | `station-voice` | Station Voice | Chat | Graduated. |
-| `storage-report` | Database storage report | Engines | Setting `storageSizeSamples`, off by default. A saved "on" carries over. |
+| `storage-report` | Database storage report | Engines | Graduated, with one daily size sample always on (about 0.3 s and 60 ms of CPU on a home with 10,000 entries; samples stay local). |
 | `task-answer-handoff` | Task answer handoff | Projects | Graduated. |
 | `task-capabilities` | Task capabilities | Projects | Graduated. |
 | `task-collaboration` | Task collaboration | Projects | Graduated. |

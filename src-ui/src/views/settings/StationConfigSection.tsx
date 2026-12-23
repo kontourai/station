@@ -82,7 +82,6 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'dynamicRoutePublications',
     'localV1Gateway',
     'memberPasskeys',
-    'storageSizeSamples',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -159,7 +158,6 @@ export const RETIRED_PREVIEW_SETTINGS = {
   localV1Gateway: 'local-v1-gateway',
   memberPasskeys: 'member-passkeys',
   pluginToolGateway: 'plugin-tool-gateway',
-  storageSizeSamples: 'storage-report',
   pullRequestAgentFeedback: 'pull-request-agent-feedback',
   taskTrackerFollowUps: 'task-tracker-follow-ups',
   privateMemoryBrief: 'private-memory',

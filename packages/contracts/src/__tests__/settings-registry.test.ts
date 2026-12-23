@@ -351,7 +351,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against `booleanSettingSwitch`, which reads this one
         // default-on setting as `!== false` — absent sends the brief.
         'privateMemoryBrief',
-        'storageSizeSamples',
         // Confirmed against `pullRequestAgentFeedbackOn` in runtime-routes.ts
         // and the poller's `enabled` (`=== true`) — absent is off.
         'pullRequestAgentFeedback',
