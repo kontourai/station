@@ -1808,7 +1808,9 @@ durability suite is here because torn-tail repair truncates through a
 non-append descriptor, which Windows requires. The probe test is the one test
 of that PowerShell probe that does not fake it (skipped off Windows). It also
 compiles the archive's process-birth helper and proves the helper prints the
-probe's birth (#2805). The registry suite kills a real owner and proves the
+probe's birth (#2805). The PowerShell module suite starts Station's permission
+program with the module path PowerShell 7 leaves and with broken modules, and
+checks that a real failure is still refused. The registry suite kills a real owner and proves the
 startup sweep reaps its orphaned engine and grandchild (#3873). The
 supervisor's terminal workload tests run there too: the workload host with
 real ConPTY shells, and a journey whose shell keeps its pid and journal across

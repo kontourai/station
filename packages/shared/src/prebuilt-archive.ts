@@ -347,14 +347,17 @@ const BOOTSTRAP_LAUNCH_ENV_KEYS: readonly string[] = [
  * `env` without the bootstrap's launch facts, for an install.sh a Station CLI
  * process runs. A deliberate port change goes through the installer's own
  * STATION_INSTALL_SERVER_PORT / STATION_INSTALL_UI_PORT, which the bootstrap
- * never sets and which pass through.
+ * never sets and which pass through. A PowerShell 7 module path is left out
+ * too: install.ps1 runs in Windows PowerShell, which then uses its own.
  */
 export function installerInheritedEnv(
   env: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([key]) => !BOOTSTRAP_LAUNCH_ENV_KEYS.includes(key),
+      ([key]) =>
+        !BOOTSTRAP_LAUNCH_ENV_KEYS.includes(key) &&
+        key.toUpperCase() !== 'PSMODULEPATH',
     ),
   );
 }
