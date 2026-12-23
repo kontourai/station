@@ -17,6 +17,7 @@ import { useSharedChatUsage } from '../conversation-stats/sharedChatUsage';
 import { InlineLink } from '../InlineLink';
 import { CopyGlyph } from '../icons/Glyph';
 import { PageRow } from '../PageRow';
+import { MANAGED_WORKSPACE_LABEL } from './SessionContextCard';
 
 /** What a reconnect came to, said as the panel's status line. */
 export function engineMcpReconnectNotice(
@@ -53,6 +54,7 @@ export function ChatDetailsSetup({
   stationName,
   workingDir,
   folderName,
+  managedFolder,
   branch,
   sessionId,
   provider,
@@ -74,6 +76,11 @@ export function ChatDetailsSetup({
   stationName?: string;
   workingDir?: string | null;
   folderName?: string | null;
+  /**
+   * A folder Station made for this chat: named "Chat workspace", never by
+   * its hashed path (the path stays behind Copy folder path).
+   */
+  managedFolder?: boolean;
   branch?: string;
   sessionId?: string;
   provider?: string;
@@ -149,8 +156,10 @@ export function ChatDetailsSetup({
           label="Folder"
           description={[
             folderName ??
-              workingDir.split(/[\\/]/u).filter(Boolean).at(-1) ??
-              workingDir,
+              (managedFolder
+                ? MANAGED_WORKSPACE_LABEL
+                : (workingDir.split(/[\\/]/u).filter(Boolean).at(-1) ??
+                  workingDir)),
             branch,
           ]
             .filter(Boolean)

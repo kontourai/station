@@ -676,7 +676,29 @@ const card = () =>
   );
 const chip = () => screen.queryByRole('button', { name: /^Details/ });
 
-async function renderDetailsDock(client?: QueryClient) {
+/**
+ * Details opens short, its sections folded and their blocks unmounted until
+ * opened; a test that checks a section's rows unfolds it first.
+ */
+async function unfoldDetails(
+  sections: readonly ('Setup' | 'Usage' | 'Work')[] = [
+    'Setup',
+    'Usage',
+    'Work',
+  ],
+) {
+  const dialog = await screen.findByRole('dialog', { name: 'Details' });
+  for (const name of sections) {
+    const toggle = within(dialog).getByRole('button', { name, exact: true });
+    if (toggle.getAttribute('aria-expanded') === 'false')
+      fireEvent.click(toggle);
+  }
+}
+
+async function renderDetailsDock(
+  client?: QueryClient,
+  open?: readonly ('Setup' | 'Usage' | 'Work')[],
+) {
   renderDock(client);
   // Chat workspace's header lists Details in its chat menu; main's header
   // has the Details chip.
@@ -687,6 +709,7 @@ async function renderDetailsDock(client?: QueryClient) {
     fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
   }
   await screen.findByRole('dialog', { name: 'Details' });
+  await unfoldDetails(open);
 }
 
 describe('Details opens from the dock', () => {
@@ -699,7 +722,10 @@ describe('Details opens from the dock', () => {
       expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull();
       fireEvent.click(await screen.findByRole('button', { name: /^Details/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Details' });
-      expect(dialog.textContent).toContain('feature/parser');
+      // The top block loads with Details; the rows beside it are its own.
+      await waitFor(() =>
+        expect(dialog.textContent).toContain('feature/parser'),
+      );
       expect(dialog.textContent).toContain('Demo project');
       expect(dialog.textContent).toContain('Background tasks');
       expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(

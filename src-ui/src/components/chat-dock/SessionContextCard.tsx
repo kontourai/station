@@ -123,7 +123,7 @@ export interface SessionContextCardProps {
 }
 
 /** A folder Station made for this chat, named instead of shown as its hash path. */
-const MANAGED_WORKSPACE_LABEL = 'Chat workspace';
+export const MANAGED_WORKSPACE_LABEL = 'Chat workspace';
 
 const directoryName = (path: string) =>
   path

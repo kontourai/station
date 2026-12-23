@@ -113,7 +113,7 @@ function UsageNotes({
       )}
       {!showEstimates && estimated.length > 0 && (
         <UsageNote>
-          Estimated costs are hidden. Change this in Settings › Chat and voice.
+          Estimated costs are hidden. Change this in Settings › Chat.
         </UsageNote>
       )}
       {showEstimates &&

@@ -5852,6 +5852,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               stationName: conversationConnection?.stationName,
               workingDir: sessionContextCardProps?.workspace.directory,
               folderName: sessionContextCardProps?.workspace.projectName,
+              managedFolder: sessionContextCardProps?.workspace.managed,
               branch: visibleSessionGit?.isRepo
                 ? visibleSessionGit.branch
                 : undefined,
