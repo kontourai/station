@@ -82,45 +82,51 @@ test('native sharing uses the shared host adapter and requester-session authorit
 });
 
 test.each([
-  ...[
-    'consent_review_in_progress',
-    'consent_review_unreachable',
-    'consent_broker_refused',
-    'requester_session_missing',
-    'no_active_profile',
-    'credential_not_observed',
-    'credential_missing',
-    'credential_store_unreadable',
-    'request_binding_stale',
-    'credential_binding_changed',
-    'binding_changed',
-    'origin_changed',
-    'mid_authorization',
-    'not_configured',
-    'native_relay_direct_http_refused',
-    'transport_refused',
-    'transport_tls',
-  ].map((code) => [
-    { status: 'error', code, message: 'host copy' },
-    { code, message: 'host copy' },
-  ]),
-  [
-    { status: 'unsupported', reason: 'no broker' },
-    { code: 'unsupported', message: 'no broker' },
-  ],
-])(
-  'returns a refusal that preceded any decision: %o',
-  async (result, refusal) => {
-    host.native = true;
-    host.adapter.reviewConsentNatively.mockResolvedValueOnce(result);
-    await expect(
-      prepareAccountSharingConsentReview()?.show(
-        'txn',
-        'http://a.test/consent/txn',
-      ),
-    ).resolves.toEqual(refusal);
-  },
-);
+  'consent_review_in_progress',
+  'consent_review_unreachable',
+  'consent_broker_refused',
+  'requester_session_missing',
+  'no_active_profile',
+  'credential_not_observed',
+  'credential_missing',
+  'credential_store_unreadable',
+  'request_binding_stale',
+  'credential_binding_changed',
+  'binding_changed',
+  'origin_changed',
+  'mid_authorization',
+  'not_configured',
+  'native_relay_direct_http_refused',
+  'transport_refused',
+  'transport_tls',
+])('returns a refusal that preceded any decision: %s', async (code) => {
+  host.native = true;
+  host.adapter.reviewConsentNatively.mockResolvedValueOnce({
+    status: 'error',
+    code,
+    message: 'host copy',
+  });
+  await expect(
+    prepareAccountSharingConsentReview()?.show(
+      'txn',
+      'http://a.test/consent/txn',
+    ),
+  ).resolves.toEqual({ code, message: 'host copy' });
+});
+
+test('returns an app without native review as unsupported', async () => {
+  host.native = true;
+  host.adapter.reviewConsentNatively.mockResolvedValueOnce({
+    status: 'unsupported',
+    reason: 'no broker',
+  });
+  await expect(
+    prepareAccountSharingConsentReview()?.show(
+      'txn',
+      'http://a.test/consent/txn',
+    ),
+  ).resolves.toEqual({ code: 'unsupported', message: 'no broker' });
+});
 
 test.each([
   { status: 'error', code: 'consent_decision_uncertain', message: 'timed out' },

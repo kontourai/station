@@ -356,9 +356,19 @@ function SharingControls({
     } catch (cause) {
       if (
         cause instanceof StationHttpError &&
-        ((cause.status >= 400 && cause.status < 500) ||
-          // Station answered that it could not open a review.
-          cause.code === 'consent_unavailable')
+        cause.code === 'consent_unavailable'
+      ) {
+        // The shared copy for a 503 would drop the reason Station gave.
+        setError({
+          title: 'Station could not open the review',
+          description: cause.message,
+        });
+        return;
+      }
+      if (
+        cause instanceof StationHttpError &&
+        cause.status >= 400 &&
+        cause.status < 500
       ) {
         setError({ title: userFacingErrorMessage(cause) });
         return;

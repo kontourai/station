@@ -862,8 +862,8 @@ test('says at once that no review could be opened, without watching for an apply
   fireEvent.click(screen.getByRole('switch'));
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   await act(() => vi.advanceTimersByTimeAsync(1));
-  expect(screen.getByRole('alert').textContent).toContain(
-    'The consent page is unavailable.',
+  expect(screen.getByRole('alert').textContent).toBe(
+    'Station could not open the reviewThe consent page is unavailable.',
   );
   expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
   expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
