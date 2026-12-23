@@ -175,12 +175,15 @@ function Evidence({
 export function ReviewThreadCard({
   thread,
   onExpand,
+  openedAt,
   ...actions
 }: ReviewThreadActions & {
   thread:
     | TaskReviewThreadView
     | Extract<TaskReviewThreadSummary, { status: 'available' }>;
   onExpand?: () => void;
+  /** The thread's event count when the person opened it. */
+  openedAt?: number;
 }) {
   const summary = 'events' in thread ? undefined : thread;
   const events =
@@ -280,8 +283,12 @@ export function ReviewThreadCard({
   }
   const sendable = isReviewThreadSendable(thread);
   const first = events.find((event) => 'body' in event);
+  // Resolving folds an open thread. Opening a resolved one must show it.
   const collapsed =
-    !summary && base === 'resolved' && expandedFor !== resolutionKey;
+    !summary &&
+    base === 'resolved' &&
+    openedAt !== events.length &&
+    expandedFor !== resolutionKey;
   return (
     <article
       id={`review-thread-${thread.threadId}`}

@@ -127,6 +127,7 @@ function ThreadDetails({
   onExpand: () => void;
   actions: ReviewThreadActions;
 }) {
+  const [openedAt, setOpenedAt] = useState<number>();
   const detail = useTaskReviewThreadQuery(taskId, summary.threadId, {
     enabled: expanded,
     eventCount: summary.eventCount,
@@ -134,7 +135,14 @@ function ThreadDetails({
   });
   if (!expanded)
     return (
-      <ReviewThreadCard thread={summary} {...actions} onExpand={onExpand} />
+      <ReviewThreadCard
+        thread={summary}
+        {...actions}
+        onExpand={() => {
+          setOpenedAt(summary.eventCount);
+          onExpand();
+        }}
+      />
     );
   if (detail.error)
     return (
@@ -156,6 +164,7 @@ function ThreadDetails({
     <ReviewThreadCard
       thread={{ ...detail.data.thread, deliveryStatus: summary.deliveryStatus }}
       {...actions}
+      openedAt={openedAt}
     />
   );
 }
