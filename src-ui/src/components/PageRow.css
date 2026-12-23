@@ -1,0 +1,15 @@
+/* The row itself is in views/page-layout.css; this is only for a row that can
+   show a notice, so it loads with the row and not with every first page. */
+
+/* A notice may use the row's free width, and the description keeps its place
+   under the label where the line is taller than its text. */
+.page-row--notice > .page-row__content {
+  flex: 1 1 auto;
+}
+.page-row--notice > .page-row__content > .attached-notice {
+  align-items: start;
+  margin-top: var(--k-space-1);
+}
+.page-row--notice .attached-notice .page-row__description {
+  margin-top: 0;
+}

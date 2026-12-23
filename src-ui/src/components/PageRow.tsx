@@ -5,6 +5,7 @@ import {
   AttachedNotice,
   type AttachedNoticeMessage,
 } from './state/AttachedNotice';
+import './PageRow.css';
 
 interface PageRowProps {
   as?: 'li' | 'div';
