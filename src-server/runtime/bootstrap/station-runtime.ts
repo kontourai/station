@@ -282,6 +282,10 @@ import type { MCPService } from '../../services/plugins/mcp-service.js';
 import { FocusPresence } from '../../services/presence/focus-presence.js';
 import type { FileTreeService } from '../../services/projects/file-tree-service.js';
 import type { LayoutService } from '../../services/projects/layout-service.js';
+import {
+  ProjectCreationService,
+  requestedProjectPublisher,
+} from '../../services/projects/project-creation-service.js';
 import { localProjectIdFor } from '../../services/projects/project-local-id.js';
 import { ProjectResourceResolver } from '../../services/projects/project-resource-resolver.js';
 import type { ProjectService } from '../../services/projects/project-service.js';
@@ -5598,6 +5602,16 @@ export class StationRuntime {
           configLoader: this.configLoader,
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
+          finishProjectCreations: () =>
+            new ProjectCreationService(
+              this.configLoader.getProjectHomeDir(),
+              this.storageAdapter,
+            ).finishInterrupted(
+              requestedProjectPublisher(
+                this.projectService,
+                this.repositoryAcquisitions,
+              ),
+            ),
           validateProjectTools: async (slug, spec, input) => {
             this.assertAgentMayWork(slug);
             const policy = new ToolLibraryService(

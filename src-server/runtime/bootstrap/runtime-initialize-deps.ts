@@ -110,6 +110,7 @@ interface RuntimeInitializationContext {
   };
   storageAdapter: FileStorageAdapter;
   repositoryAcquisitions?: InitializeRuntimeDeps['repositoryAcquisitions'];
+  finishProjectCreations?: InitializeRuntimeDeps['finishProjectCreations'];
   skillService: SkillService;
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -229,6 +230,7 @@ export function createRuntimeInitializationDeps(
     configLoader: context.configLoader,
     storageAdapter: context.storageAdapter,
     repositoryAcquisitions: context.repositoryAcquisitions,
+    finishProjectCreations: context.finishProjectCreations,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
     pluginGatewaySource: context.pluginGatewaySource,

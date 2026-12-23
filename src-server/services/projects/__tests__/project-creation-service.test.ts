@@ -1,11 +1,20 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ProjectCreationService } from '../project-creation-service.js';
-import { ProjectService } from '../project-service.js';
+import {
+  defaultedProjectWorkingDirectory,
+  ProjectService,
+} from '../project-service.js';
 
 const makeTempDir = trackTempDirs();
 function fixture() {
@@ -81,34 +90,157 @@ test('publication before a lost response is recovered without recreating, and de
   expect(f.storage.listProjects()).toHaveLength(0);
 });
 
-test('a held attempt without visible Project never silently retries or overwrites a corrupt intent', async () => {
+const files = (f: ReturnType<typeof fixture>, id: string) => {
+  const root = join(f.home, 'project-creation-requests', id);
+  return {
+    receipt: join(root, 'operation.json'),
+    attempt: join(root, 'attempt.json'),
+  };
+};
+
+test('an attempt that failed leaves nothing behind, and the same request can then be sent again', async () => {
   const f = fixture();
   const id = randomUUID();
   await expect(
     f.service.create(id, f.request, async () => {
-      throw new Error('interrupted');
+      throw new Error('disk full');
     }),
-  ).rejects.toThrow('interrupted');
-  expect(f.service.get(id)?.phase).toBe('uncertain');
-  expect(
-    (
-      await f.service.create(id, f.request, async () => {
-        throw new Error('unexpected retry');
-      })
-    ).phase,
-  ).toBe('uncertain');
-  const receipt = join(
-    f.home,
-    'project-creation-requests',
-    id,
-    'operation.json',
+  ).rejects.toThrow('disk full');
+  expect(f.service.get(id)).toBeNull();
+  const again = await f.service.create(id, f.request, (projectId) =>
+    f.projects.createProject(f.request, projectId),
+  );
+  expect(again.phase).toBe('created');
+  expect(f.storage.listProjects()).toHaveLength(1);
+  expect(existsSync(files(f, id).attempt)).toBe(false);
+});
+
+/** What is on disk when Station stops while it makes the Project. */
+async function cutOff(
+  f: ReturnType<typeof fixture>,
+  id: string,
+  request: Record<string, unknown>,
+  before: (projectId: string) => Promise<unknown> = async () => {},
+) {
+  const { receipt, attempt } = files(f, id);
+  let saved: [string, string] | undefined;
+  await f.service
+    .create(id, request, async (projectId) => {
+      await before(projectId);
+      saved = [readFileSync(receipt, 'utf8'), readFileSync(attempt, 'utf8')];
+      throw new Error('Station stopped');
+    })
+    .catch(() => {});
+  writeFileSync(receipt, saved![0]);
+  writeFileSync(attempt, saved![1]);
+  return JSON.parse(saved![0]).projectId as string;
+}
+
+test('the next start finishes an interrupted creation once, without being asked', async () => {
+  const f = fixture();
+  const id = randomUUID();
+  const reserved = await cutOff(f, id, f.request);
+  let published = 0;
+  const publish = async (projectId: string) => {
+    published += 1;
+    return f.projects.createProject(f.request, projectId);
+  };
+  const restarted = new ProjectCreationService(f.home, f.storage);
+  await restarted.finishInterrupted(publish);
+  expect(restarted.get(id)).toMatchObject({
+    phase: 'created',
+    projectId: reserved,
+    project: { id: reserved, slug: 'research' },
+  });
+  // Neither the page's own repeat nor another start makes a second one.
+  expect((await restarted.create(id, f.request, publish)).projectId).toBe(
+    reserved,
+  );
+  await restarted.finishInterrupted(publish);
+  expect(published).toBe(1);
+  expect(f.storage.listProjects()).toHaveLength(1);
+});
+
+test('a Project that was made before Station stopped is found, and deleting it is final', async () => {
+  const f = fixture();
+  const id = randomUUID();
+  await cutOff(f, id, f.request, (projectId) =>
+    f.projects.createProject(f.request, projectId),
+  );
+  const never = async () => {
+    throw new Error('must not make it again');
+  };
+  const restarted = new ProjectCreationService(f.home, f.storage);
+  await restarted.finishInterrupted(never);
+  expect(restarted.get(id)?.phase).toBe('created');
+  await f.projects.deleteProject('research');
+  await restarted.finishInterrupted(never);
+  expect(f.storage.listProjects()).toHaveLength(0);
+  expect((await restarted.create(id, f.request, never)).phase).toBe(
+    'unavailable',
+  );
+});
+
+test('a start that cannot finish removes the empty folder it made, and nothing else', async () => {
+  const f = fixture();
+  vi.stubEnv('STATION_HOME', f.home);
+  try {
+    const refuse = async () => {
+      throw new Error('That name is taken.');
+    };
+    const { workingDirectory: _, ...request } = f.request;
+    const made = defaultedProjectWorkingDirectory('research', f.home);
+    const mkdirMade = async () => void mkdirSync(made, { recursive: true });
+
+    const id = randomUUID();
+    await cutOff(f, id, request, mkdirMade);
+    mkdirSync(made, { recursive: true });
+    await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+      refuse,
+    );
+    expect(existsSync(made)).toBe(false);
+    expect(f.service.get(id)).toBeNull();
+
+    // Somebody put a file in it meanwhile.
+    const used = randomUUID();
+    await cutOff(f, used, request, mkdirMade);
+    mkdirSync(made, { recursive: true });
+    writeFileSync(join(made, 'notes.md'), 'mine');
+    await new ProjectCreationService(f.home, f.storage).finishInterrupted(
+      refuse,
+    );
+    expect(readFileSync(join(made, 'notes.md'), 'utf8')).toBe('mine');
+
+    // It was there before, and empty.
+    rmSync(join(made, 'notes.md'));
+    const older = randomUUID();
+    await expect(f.service.create(older, request, refuse)).rejects.toThrow(
+      'taken',
+    );
+    expect(existsSync(made)).toBe(true);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+test('an unclear request from an older Station is never made by itself, and a broken one is kept', async () => {
+  const f = fixture();
+  const id = randomUUID();
+  await cutOff(f, id, f.request);
+  const { receipt, attempt } = files(f, id);
+  // Older Stations saved the request only. Its Project may have been deleted.
+  rmSync(attempt);
+  const never = async () => {
+    throw new Error('must not make it');
+  };
+  await f.service.finishInterrupted(never);
+  expect((await f.service.create(id, f.request, never)).phase).toBe(
+    'uncertain',
   );
   writeFileSync(receipt, '{broken');
-  await expect(
-    f.service.create(id, f.request, async () => {
-      throw new Error('unexpected retry');
-    }),
-  ).rejects.toThrow();
+  writeFileSync(attempt, '{}');
+  await f.service.finishInterrupted(never);
+  await expect(f.service.create(id, f.request, never)).rejects.toThrow();
   expect(readFileSync(receipt, 'utf8')).toBe('{broken');
 });
 
