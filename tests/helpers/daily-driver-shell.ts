@@ -60,7 +60,7 @@ export interface ShellAgentPath {
   provider: string;
   runtimeName: string;
   connectionId: string;
-  models: Array<{ id: string; name: string }>;
+  models: Array<{ id: string; name: string; resolvedModel?: string }>;
   /** `none`: the engine could not list its models. */
   catalogSource?: 'live' | 'none';
   defaultModel: string;
@@ -238,6 +238,7 @@ export async function seedDailyDriverShell(
         id: model.id,
         name: model.name,
         originalId: model.id,
+        ...(model.resolvedModel ? { resolvedModel: model.resolvedModel } : {}),
       })),
       builtInModels: [],
     },

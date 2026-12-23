@@ -741,7 +741,8 @@ describe('chat-24 transcript markers', () => {
             { asked: OPUS, by: undefined },
             { asked: 'opus', by: SONNET },
           ]),
-        ).toEqual(['Asked for Opus, Sonnet 5.6 answered']);
+          // The first turn shows which Opus this chat was asking for.
+        ).toEqual(['Asked for Opus 5.6, Sonnet 5.6 answered']);
       });
 
       test('says so again when it starts again', () => {
@@ -754,7 +755,7 @@ describe('chat-24 transcript markers', () => {
         ).toEqual([
           'Asked for Opus, Sonnet 5.6 answered',
           'Model: Sonnet 5.6 →  to Opus 5.6Same engine, same memory.',
-          'Asked for Opus, Sonnet 5.6 answered',
+          'Asked for Opus 5.6, Sonnet 5.6 answered',
         ]);
       });
 

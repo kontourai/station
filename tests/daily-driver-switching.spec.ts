@@ -13,6 +13,7 @@ import { createDailyDriverScenarioObservation } from '../scripts/lib/daily-drive
 import {
   completeDispatchedTurn,
   expectSettled,
+  type ShellAgentPath,
   seedDailyDriverChats,
   seedDailyDriverShell,
   transcriptLocator,
@@ -338,9 +339,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     const SONNET = 'claude-sonnet-5-6';
     const seed = async (
       page: Page,
-      claude: Partial<(typeof SHELL_AGENTS)[number]> & {
-        catalogSource?: 'live' | 'none';
-      },
+      claude: Partial<ShellAgentPath>,
       chosen: string,
     ) => {
       const shell = await seedDailyDriverShell(page, {
@@ -394,7 +393,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         {
           models: [
             { id: SONNET, name: 'Claude Sonnet 5.6' },
-            { id: 'opus', name: 'Claude Opus' },
+            { id: 'opus', name: 'Claude Opus', resolvedModel: OPUS },
           ],
         },
         'opus',
@@ -427,9 +426,13 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       await send(1, 'When is high water on Friday?', OPUS);
       await expect(said).toHaveCount(0);
       await send(2, 'And on Saturday?', SONNET);
-      await expect(said).toHaveText(['Asked for Opus, Sonnet 5.6 answered']);
+      await expect(said).toHaveText([
+        'Asked for Opus 5.6, Sonnet 5.6 answered',
+      ]);
       await send(3, 'And on Sunday?', SONNET);
-      await expect(said).toHaveText(['Asked for Opus, Sonnet 5.6 answered']);
+      await expect(said).toHaveText([
+        'Asked for Opus 5.6, Sonnet 5.6 answered',
+      ]);
       await picture(page, testInfo, 'answered');
     });
 
