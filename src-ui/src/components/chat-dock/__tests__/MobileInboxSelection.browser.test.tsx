@@ -19,7 +19,7 @@ import {
   test,
   vi,
 } from 'vitest';
-import { contrastRatio } from '../../../../../tests/helpers/color-contrast';
+import { paintLuminance } from '../../../../../tests/helpers/color-contrast';
 import {
   assertNoImportsSurvive,
   chromiumIsInstalled,
@@ -59,8 +59,8 @@ assertNoImportsSurvive(css);
 
 /** WCAG's floor for the edge that identifies a control. */
 const NON_TEXT_CONTRAST = 3;
-/** The unread dot and its gap sit in this space before the title. */
-const UNREAD_GUTTER_PX = 12;
+/** Closer than this and the box and the unread dot read as one shape. */
+const CLEAR_OF_DOT_PX = 4;
 
 const chats: HomeWorkItem[] = ['first', 'second'].map((id) => ({
   id,
@@ -155,18 +155,36 @@ describe.skipIf(!available)('choosing chats on a phone', () => {
             ).toBe(pressed);
             const mark = row.locator('.inbox-row__selection-mark');
             const box = (await mark.boundingBox())!;
-            const title = (await row
+            // The dot is drawn before the title, from the title's own edge.
+            const dotLeft = await row
               .locator('.inbox-row__title')
-              .boundingBox())!;
-            expect(title.x - (box.x + box.width), at).toBeGreaterThanOrEqual(
-              UNREAD_GUTTER_PX,
+              .evaluate((title) => {
+                const dot = getComputedStyle(title, '::before');
+                if (dot.content === 'none') throw new Error('no unread dot');
+                return (
+                  title.getBoundingClientRect().left +
+                  Number.parseFloat(dot.left)
+                );
+              });
+            expect(dotLeft - (box.x + box.width), at).toBeGreaterThanOrEqual(
+              CLEAR_OF_DOT_PX,
             );
-            // The helper rates `color` on what is behind the element.
-            await mark.evaluate((element: HTMLElement) => {
-              element.style.color = getComputedStyle(element).borderTopColor;
-              element.style.background = 'none';
-            });
-            expect(await contrastRatio(mark), at).toBeGreaterThanOrEqual(
+            // Painted as a background, a see-through edge is blended with the
+            // row behind it, as it is on screen.
+            const edge = await mark.evaluate(
+              (element) => getComputedStyle(element).borderTopColor,
+            );
+            const painted = async (background: string) => {
+              await mark.evaluate((element: HTMLElement, value) => {
+                element.style.background = value;
+              }, background);
+              return paintLuminance(mark);
+            };
+            const [low, high] = [
+              await painted(edge),
+              await painted('none'),
+            ].sort((a, b) => a - b);
+            expect((high! + 0.05) / (low! + 0.05), at).toBeGreaterThanOrEqual(
               NON_TEXT_CONTRAST,
             );
           }
