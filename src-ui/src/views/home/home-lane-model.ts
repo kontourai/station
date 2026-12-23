@@ -366,18 +366,17 @@ export function computeStableActiveOrder(
 ): string[] {
   const byStableId = new Map(activeItems.map((item) => [item.stableId, item]));
   const order = previousOrder.flatMap((id) => byStableId.get(id) ?? []);
-  const keptSet = new Set(order);
+  const kept = new Set(order);
   const incoming = activeItems
-    .filter((item) => !keptSet.has(item))
-    .sort(compareTaskRecency);
-  for (const item of incoming.filter(({ stableId }) => !seen.has(stableId))) {
-    const older = order.findIndex((one) => compareTaskRecency(item, one) < 0);
-    order.splice(older < 0 ? order.length : older, 0, item);
+    .filter((item) => !kept.has(item))
+    .sort((a, b) => compareTaskRecency(b, a));
+  for (const item of incoming) {
+    const at = seen.has(item.stableId)
+      ? 0
+      : order.findIndex((one) => compareTaskRecency(item, one) < 0);
+    order.splice(at < 0 ? order.length : at, 0, item);
   }
-  return [
-    ...incoming.filter(({ stableId }) => seen.has(stableId)),
-    ...order,
-  ].map(({ stableId }) => stableId);
+  return order.map(({ stableId }) => stableId);
 }
 
 export function orderItemsByKeys(

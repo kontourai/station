@@ -50,7 +50,7 @@ export interface HomeWorkLanes {
  * Derives the Home lanes (needs you / running / idle / finished / snoozed /
  * settled) plus a position-stable order for the live lanes.
  *
- * `identityAliasRef`, `orderRef`, `seenRef` and `wokeAtRef` are
+ * `identityAliasRef`, `orderRef`, and `wokeAtRef` are
  * mutated during render rather than via `setState`. That is safe here
  * specifically because each update is a pure, idempotent function of this
  * render's `items`/`now`: with the same inputs it always converges to the
@@ -87,8 +87,6 @@ export function useHomeWorkLanes(
   }, [items, workFacts, now, namespace]);
   const identityAliasRef = useRef(new Map<string, string>());
   const orderRef = useRef<string[]>([]);
-  /** Every row this page has held, so one that returns is not a late load. */
-  const seenRef = useRef(new Set<string>());
   const wokeAtRef = useRef(new Map<string, number>());
   const prevSnoozedIdsRef = useRef(new Set<string>());
   /** Ids an explicit `wake` call is about to remove from the snoozed lane.
@@ -106,6 +104,8 @@ export function useHomeWorkLanes(
   // `laneItems[i].id` may differ from `items[i].id` in a future render even
   // for "the same" row (conversationId promotion, task correlation forming);
   // `.stableId` is what stays constant.
+  // Rows held before this render: one that returns is not a late load.
+  const seen = new Set(identityAliasRef.current.values());
   const laneItems = withStableIds(items, identityAliasRef.current);
   const presentIds = new Set(laneItems.map((item) => item.id));
 
@@ -117,18 +117,19 @@ export function useHomeWorkLanes(
   });
 
   const done: HomeLaneItem[] = [];
-  const notDone = (lane: HomeLaneItem[]) =>
-    lane.filter((item) => {
-      if (!isDone(item)) return true;
-      done.push(item);
-      return false;
-    });
-  const open = {
-    idle: notDone(partition.idle),
-    recentlyFinished: notDone(partition.recentlyFinished),
-    settled: notDone(partition.settled),
-    external: partition.external && notDone(partition.external),
-  };
+  for (const lane of [
+    'idle',
+    'recentlyFinished',
+    'settled',
+    'external',
+  ] as const) {
+    const items = partition[lane] ?? [];
+    const marked = items.filter(isDone);
+    if (marked.length) {
+      done.push(...marked);
+      partition[lane] = items.filter((item) => !isDone(item));
+    }
+  }
 
   // "Woke from snooze" pill: any id that was in the snoozed lane last time
   // this hook ran and is not this time (natural lapse or an explicit
@@ -155,20 +156,19 @@ export function useHomeWorkLanes(
   // Running -> Idle transition does not re-enter it as "new" at the top.
   orderRef.current = computeStableActiveOrder(
     orderRef.current,
-    [...partition.needsYou, ...partition.running, ...open.idle],
-    seenRef.current,
+    [...partition.needsYou, ...partition.running, ...partition.idle],
+    seen,
   );
-  for (const { stableId } of laneItems) seenRef.current.add(stableId);
   const needsYou = orderItemsByKeys(partition.needsYou, orderRef.current);
   const running = orderItemsByKeys(partition.running, orderRef.current);
-  const idle = orderItemsByKeys(open.idle, orderRef.current);
-  const recentlyFinished = sortSettledTail(open.recentlyFinished);
+  const idle = orderItemsByKeys(partition.idle, orderRef.current);
+  const recentlyFinished = sortSettledTail(partition.recentlyFinished);
   const snoozed = sortSnoozedShelf(partition.snoozed, snoozedUntil);
-  const settled = sortSettledTail(open.settled);
+  const settled = sortSettledTail(partition.settled);
 
   return {
     childrenById: partition.childrenById,
-    external: open.external,
+    external: partition.external,
     drafts: partition.drafts,
     needsYou,
     running,

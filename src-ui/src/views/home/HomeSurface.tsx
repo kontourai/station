@@ -197,9 +197,6 @@ export function HomeSurface({
       continuation={continuation}
       model={model}
       onNavigate={onNavigate}
-      // With work on the page Continue leads the work (above Recent work,
-      // which leaves its item out); an empty page has nothing to continue.
-      showPrimary={false}
     />
   );
   // The Continue card shows its item as the full work row; the list beside

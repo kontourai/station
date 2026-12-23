@@ -25,13 +25,6 @@ interface HomeActionSectionProps {
   continuation: HomeViewNavigation | null;
   model: HomeViewModel;
   onNavigate: (view: NavigationView) => void;
-  /**
-   * Whether to render the Continue card. Kept from
-   * archive#3122, where a host offering its own Resume affordance above the
-   * fold would otherwise put the identical item on screen twice. Home passes
-   * nothing and gets the card.
-   */
-  showPrimary?: boolean;
 }
 
 /**
@@ -106,7 +99,6 @@ export function HomeActionSection({
   continuation,
   model,
   onNavigate,
-  showPrimary = true,
 }: HomeActionSectionProps) {
   const profile = usePlatformProfile();
   const canChooseFolder = hasLocalStationForProfile(profile);
@@ -126,9 +118,6 @@ export function HomeActionSection({
       {/* V2: a label, the thing, and a detail only where one says something
           the title does not. The helper lines ("Resume your previous
           workspace", "1 project already available") explained the cards. */}
-      {showPrimary && model.primaryWorkItem && (
-        <HomeContinueCard model={model} primary={model.primaryWorkItem} />
-      )}
       <HomeActionCard
         label="Agents"
         title="Explore agents"
