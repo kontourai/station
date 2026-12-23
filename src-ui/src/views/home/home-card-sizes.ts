@@ -1,0 +1,72 @@
+/** Home's two charts, in their order on the page. */
+export const HOME_CHARTS = ['tokens', 'automations'] as const;
+export type HomeChart = (typeof HOME_CHARTS)[number];
+
+/** Rows a list on Home shows before its "Show all". */
+export const HOME_LIST_ROWS = 5;
+
+/** What Home held last time that it cannot know before its reads answer. */
+export interface HomeCardSizes {
+  /** The charts with figures. */
+  charts: readonly HomeChart[];
+  /** How many things waited: some are only known once every read answers. */
+  needs: number;
+  /** The rows of the other two lists, for when their reads are late. */
+  working: number;
+  projects: number;
+  /** Whether chats of no Project had a row (0 or 1). */
+  loose: number;
+}
+
+const key = (apiBase: string) => `station.home-card-sizes.v1:${apiBase}`;
+
+/**
+ * What the page held last time, on this device and for this Station, so the
+ * first paint gives each part the height it will need. Only a guess at a
+ * size, and it says nothing about the work, so it does not wait for the
+ * Station to say who is asking. With no record, or one that cannot be read,
+ * every part starts short.
+ */
+export function readCardSizes(apiBase: string | undefined): HomeCardSizes {
+  let kept: {
+    charts?: unknown;
+    needs?: unknown;
+    working?: unknown;
+    projects?: unknown;
+    loose?: unknown;
+  } | null = null;
+  try {
+    kept = JSON.parse(localStorage.getItem(key(apiBase ?? '')) ?? 'null');
+  } catch {
+    // Start short.
+  }
+  const { charts, needs, working, projects, loose } = kept ?? {};
+  const count = (value: unknown) =>
+    typeof value === 'number' && value > 0 && value < 1000
+      ? Math.floor(value)
+      : 0;
+  return {
+    charts: HOME_CHARTS.filter(
+      (chart) => Array.isArray(charts) && charts.includes(chart),
+    ),
+    needs: count(needs),
+    working: count(working),
+    projects: count(projects),
+    loose: count(loose),
+  };
+}
+
+/** Keeps what changed beside what was there. */
+export function writeCardSizes(
+  apiBase: string | undefined,
+  sizes: Partial<HomeCardSizes>,
+): void {
+  try {
+    localStorage.setItem(
+      key(apiBase ?? ''),
+      JSON.stringify({ ...readCardSizes(apiBase), ...sizes }),
+    );
+  } catch {
+    // The next visit starts short and grows once.
+  }
+}

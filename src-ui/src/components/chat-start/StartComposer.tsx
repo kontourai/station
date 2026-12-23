@@ -41,6 +41,7 @@ import { LazyBoundary } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
+import { useRestingLine } from './useRestingLine';
 import './StartComposer.css';
 
 const loadVoiceOrb = () =>
@@ -348,6 +349,9 @@ export function StartComposer({
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
+  rest,
+  keepOpen = false,
+  menuOpen = false,
   note,
   files,
   voice,
@@ -430,6 +434,16 @@ export function StartComposer({
    * work" cards stand where they would).
    */
   hideHeading?: boolean;
+  /**
+   * `line`: the box rests as one line (the field, the Project, the Agent and
+   * Start) and opens over what follows it, like a menu, so nothing on the page
+   * moves. Its caller keeps the line's place (`.start-line`).
+   */
+  rest?: 'line';
+  /** Stays open whatever has the focus: it says something. */
+  keepOpen?: boolean;
+  /** One of its pickers is up, so it stays as it is. */
+  menuOpen?: boolean;
   /** One quiet line under the bar: what Start will do when it is unusual. */
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
@@ -585,6 +599,15 @@ export function StartComposer({
   // With no workspace choice between them, the folder's help follows the name.
   const tipBesideModel = Boolean(modelName && folderTip && !workspace);
   const draft = layout === 'draft';
+  const line = rest === 'line';
+  const focused = useRestingLine(rootRef, line, menuOpen);
+  const open =
+    line &&
+    (focused ||
+      keepOpen ||
+      prompt !== '' ||
+      Boolean(files?.list.length || fileError || voiceError) ||
+      drop.isDraggingFiles);
   const Heading = headingLevel === 1 ? 'h1' : 'h2';
   const blockedReasonId = useId();
   const pendingReasonId = useId();
@@ -653,6 +676,8 @@ export function StartComposer({
         if (event.defaultPrevented) event.stopPropagation();
       }}
       className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}${firstRun ? ' start-composer--first-run' : ''}`}
+      data-rest={rest}
+      data-open={open || undefined}
       data-coarse-pointer={coarsePointer || undefined}
       aria-label="Start work"
       onSubmit={(event) => {
@@ -662,7 +687,7 @@ export function StartComposer({
         onStart();
       }}
     >
-      {!hideHeading && (
+      {!hideHeading && !line && (
         <div className="start-composer__destination">
           <Heading>
             {heading ?? 'What would you like to do'}
@@ -870,6 +895,7 @@ export function StartComposer({
                 )}
               {firstRun && projectControl}
             </span>
+            {line && projectControl}
             <StartRunGroup stacked={firstRun}>
               {!startBlockedReason && (
                 <fieldset

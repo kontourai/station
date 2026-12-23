@@ -2626,6 +2626,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/home-dashboard.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Home with work at 390, 768 and 1440 in both themes: figures and charts above the fold, whole names, touch targets, keyboard and table equivalents, partial and failed usage, and no figures or reads on a first-run or empty Home. The sidebar lists places in order and no chats, and the Chats page holds the list with unread, needs you, the status filter and the open-in-dock palette. Every API answer is a fixture; WebKit and native shells are not covered.',
+    exceptions: [],
+  },
+  {
     path: 'tests/home-font-swap.spec.ts',
     bucket: 'extended',
     surface: 'Shell',

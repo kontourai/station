@@ -1,0 +1,96 @@
+/* The rows of what waits and what runs, on Home and in the Inbox. Their list
+   may set `--need-row-height`, so a page can keep room for rows to come. */
+.need-row {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-block-size: 4.125rem;
+  block-size: var(--need-row-height, auto);
+  padding-inline: var(--k-space-4);
+}
+/* Every row's words start at the same place, whatever mark is before them. */
+.need-row > :is(.need-row__mark, .live-status-glyph) {
+  flex: none;
+  inline-size: 2rem;
+}
+.need-row > .live-status-glyph {
+  justify-content: center;
+}
+.need-row + .need-row {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.need-row__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--k-radius-md);
+  background: color-mix(in oklab, var(--k-caution) 16%, transparent);
+  color: var(--k-caution);
+}
+.need-row__mark[data-kind="calm"] {
+  background: color-mix(in oklab, var(--st-accent) 12%, transparent);
+  color: var(--st-accent);
+}
+.need-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--k-space-1) / 2);
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.need-row__text:hover .need-row__title {
+  text-decoration: underline;
+}
+.need-row__title,
+.need-row__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.need-row__title {
+  font-weight: var(--st-w-medium);
+}
+.need-row__detail {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+.need-row__time {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.need-row__do {
+  flex: none;
+  min-inline-size: 5rem;
+  justify-content: center;
+}
+/* A narrow list: two lines of title, and only what fits after the place. */
+@container (inline-size < 30rem) {
+  .need-row {
+    min-block-size: 5.5rem;
+  }
+  .need-row__by,
+  .need-row > .need-row__time {
+    display: none;
+  }
+  .need-row__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+}

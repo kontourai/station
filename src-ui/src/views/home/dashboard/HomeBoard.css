@@ -1,0 +1,290 @@
+/* The rows and charts of Home's board. Its parts, their places and their
+   heights are in `HomeView.css`, where the frames share them. */
+.home-board h2:focus {
+  outline: none;
+}
+.home-board h2:focus-visible {
+  outline: 2px solid var(--k-focus-ring);
+  outline-offset: 2px;
+}
+.home-board__count {
+  color: var(--k-text-muted);
+  font-weight: var(--st-w-medium);
+}
+.home-board__heading > p {
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-board__heading-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-inline-start: auto;
+}
+/* A heading's controls end where its card does: their own padding is outside. */
+.home-board__heading-actions > :is(.home-board__link, .button):last-child {
+  justify-content: flex-end;
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+}
+/* Its line is outside the edge too: only its words are seen. */
+.home-board__heading-actions > .button:last-child {
+  margin-inline-end: calc(var(--k-border-thin) * -1);
+}
+.home-board__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  font-size: var(--st-body);
+  text-decoration: none;
+}
+.home-board__link:hover {
+  text-decoration: underline;
+}
+/* What is wrong takes the line beside a name, which is always there. */
+.home-board .held-read-note {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 1lh;
+  padding: 0;
+  color: var(--st-warning-ink);
+  font-size: var(--st-body);
+  line-height: inherit;
+  white-space: nowrap;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.home-board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-projects__row + .home-projects__row {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+/* Something waits: the one card on the page that is not quiet. */
+.home-board__card[data-waiting] {
+  border-color: color-mix(in oklab, var(--k-caution) 45%, var(--k-line));
+}
+.home-projects__last:hover .home-projects__work > :first-child {
+  text-decoration: underline;
+}
+.home-board__calm {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-block-size: 3.5rem;
+  margin: 0;
+  padding-inline: var(--k-space-4);
+  color: var(--k-text-muted);
+}
+.home-board__calm > .button {
+  margin-inline-start: auto;
+}
+.home-board__calm + ul:not(:empty) {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.home-board__calm:has(> [data-kind="calm"]) {
+  color: var(--k-text);
+}
+.home-board__card > .skeleton-block {
+  box-sizing: border-box;
+  block-size: 3.5rem;
+  padding: var(--k-space-3) var(--k-space-4);
+}
+.home-board__card > .skeleton-block > .skeleton,
+.home-stats__pane > .skeleton-block > .skeleton {
+  flex: 1 1 0;
+  height: auto;
+  min-block-size: 0;
+}
+.home-board__all {
+  inline-size: 100%;
+  block-size: 2.75rem;
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+  border-radius: 0;
+}
+
+/* ── Projects ── */
+
+.home-projects__names {
+  display: none;
+}
+.home-projects__row {
+  display: grid;
+  box-sizing: border-box;
+  grid-template:
+    "name days" auto
+    "tasks tasks" auto
+    "last last" minmax(0, 1fr) / minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  block-size: var(--home-project-row);
+  padding: var(--k-space-2) var(--k-space-4) 0;
+}
+.home-projects__name {
+  grid-area: name;
+  min-inline-size: 0;
+  font-weight: var(--st-w-medium);
+}
+.home-projects__name > * {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-projects__name > a:hover {
+  text-decoration: underline;
+}
+/* As wide as the marks above, so the names start where those titles do. */
+.home-projects__icon {
+  display: flex;
+  flex: none;
+  inline-size: 2rem;
+}
+.home-projects__days {
+  display: flex;
+  grid-area: days;
+  align-items: flex-end;
+  gap: calc(var(--k-space-1) / 2);
+  block-size: 1.625rem;
+}
+.home-projects__days > span:not(.sr-only) {
+  flex: 1;
+  min-block-size: 3px;
+  border-start-start-radius: var(--st-radius-control);
+  border-start-end-radius: var(--st-radius-control);
+  background: var(--st-accent);
+}
+.home-projects__days > [data-none]:not(.sr-only) {
+  background: var(--k-line);
+}
+.home-projects__tasks {
+  display: flex;
+  grid-area: tasks;
+  align-items: center;
+  gap: var(--k-space-2);
+  font-size: var(--st-body);
+}
+.home-projects__tasks > a {
+  color: var(--k-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.home-projects__tasks > a:hover {
+  text-decoration: underline;
+}
+.home-projects__bar {
+  display: flex;
+  flex: none;
+  gap: calc(var(--k-space-1) / 2);
+  inline-size: 5.5rem;
+  block-size: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line);
+}
+.home-projects__bar > span {
+  background: color-mix(in srgb, var(--k-text-muted) 60%, var(--k-panel));
+}
+.home-projects__bar > [data-state="needs_you"] {
+  background: var(--k-caution);
+}
+.home-projects__last {
+  display: flex;
+  grid-area: last;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.home-projects__work {
+  display: flex;
+  flex: 1;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+}
+.home-projects__work > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-projects__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font-size: 0;
+}
+.home-projects__go > svg {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
+  color: var(--k-text-muted);
+  transform: rotate(-90deg);
+}
+.home-projects__none {
+  grid-area: last;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+@container home-board (inline-size >= 46rem) {
+  .home-projects__names,
+  .home-projects__row {
+    display: grid;
+    grid-template: none / minmax(8rem, 1fr) 11rem 9.5rem minmax(0, 2.4fr);
+    align-items: center;
+    gap: var(--k-space-5);
+    padding: 0 var(--k-space-4);
+  }
+  .home-projects__names {
+    block-size: var(--home-names-row);
+    border-block-end: var(--k-border-thin) solid var(--k-line);
+    box-sizing: border-box;
+    color: var(--k-text-muted);
+    font-size: var(--st-body);
+  }
+  .home-projects__row > * {
+    grid-area: auto;
+  }
+  .home-projects__go {
+    justify-content: center;
+    min-inline-size: 5rem;
+    block-size: var(--st-control-h-sm);
+    padding-inline: var(--k-space-3);
+    border: var(--k-border-thin) solid var(--k-line-strong);
+    border-radius: var(--k-radius-sm);
+    font-size: var(--st-body);
+    font-weight: var(--st-w-medium);
+  }
+  .home-projects__go > svg {
+    display: none;
+  }
+}
+@container home-board (inline-size < 30rem) {
+  .home-board__heading > p {
+    display: none;
+  }
+}

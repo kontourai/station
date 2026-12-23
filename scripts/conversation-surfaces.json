@@ -181,7 +181,7 @@
     {
       "file": "src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx",
       "requires": ["inbox"],
-      "reason": "Chat workspace preview desktop list and palette adapter."
+      "reason": "Chat workspace preview chat palette adapter."
     },
     {
       "file": "src-ui/src/components/chat-dock/MobileInboxPanel.tsx",

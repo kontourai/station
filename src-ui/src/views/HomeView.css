@@ -305,6 +305,7 @@
   width: 100%;
   margin-top: 4px;
   color: var(--accent-primary);
+  font-size: var(--st-body);
 }
 .home-view__snoozed-shelf,
 .home-view__settled-tail {
@@ -362,6 +363,9 @@
     grid-template-columns: 1fr;
     margin: 8px 0 32px;
   }
+  .home-view__dash ~ .home-view__actions {
+    margin-top: var(--k-space-4);
+  }
   .home-view .home-view__welcome {
     margin-bottom: var(--k-space-2);
   }
@@ -370,6 +374,11 @@
   }
   .home-view__start .start-composer__destination {
     padding-block: var(--k-space-2);
+  }
+  /* The picker above names the model; repeated here it pushes the folder's
+     help off the line. */
+  .home-view__start .start-composer__model {
+    display: none;
   }
   /* First-run Home: the bar stacks into full-width, 44px rows: the project
      picker, the engine picker, then Start. */
@@ -425,17 +434,139 @@
   }
 }
 
-/* --- Where the work has been (the activity chart's frame) ---------------- */
+/* --- The page under the message box ------------------------------------- */
 
-.home-view__activity {
-  margin: 32px 0 8px;
+/* What waits and what runs, the Projects, then the last days (`HomeBoard`).
+   It answers to the width Home has, and `HomeBoardFrame` draws the same parts
+   at the same heights from the first paint, so nothing moves when the rest
+   arrives: every row has one height, whatever is in it. */
+.home-view__dash {
+  container: home-board / inline-size;
+  margin-block: var(--k-space-5);
 }
-.home-view__activity-heading {
-  margin: 0 0 12px;
-  font-size: var(--k-text-sm);
-  font-weight: 600;
+.home-board {
+  --home-line: calc(var(--k-border-thin) * 2);
+  --home-row: 5.5rem;
+  --home-project-row: 7.25rem;
+  --home-names-row: 0rem;
+  display: grid;
+  gap: var(--k-space-6) var(--k-space-5);
+  color: var(--k-text);
+  font-size: var(--st-prose);
+}
+.home-board > section {
+  align-self: start;
+  min-inline-size: 0;
+}
+.home-board__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  /* A full target's height, so a control in it never makes it taller. */
+  block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  margin-block-end: var(--k-space-2);
+}
+.home-board__heading h2 {
+  flex: none;
+  margin: 0;
+  font-size: var(--st-title);
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
+}
+.home-board__card {
+  --need-row-height: var(--home-row);
+  /* As many rows as it has, or one line; the frame counts the same way. */
+  min-block-size: calc(
+    max(3.5rem, var(--home-rows, 0) * var(--home-row)) +
+    var(--home-names, 0rem) +
+    var(--home-more, 0) *
+    2.75rem +
+    var(--home-line)
+  );
+  box-sizing: border-box;
+  overflow: hidden;
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-lg, var(--k-radius-md));
+  background: var(--k-panel);
+}
+.home-board__card[data-list="projects"] {
+  --home-row: var(--home-project-row);
+  --home-names: var(--home-names-row);
+}
+.home-board__card[data-none] {
+  --home-names: calc(3.5rem + var(--k-border-thin));
+}
+/* A chart with figures has its full height; any other is one row. */
+.home-board__card.home-stats {
+  display: grid;
+  min-block-size: 0;
+}
+.home-stats__pane {
+  box-sizing: border-box;
+  min-block-size: 4.5rem;
+}
+.home-stats__pane[data-chart="tokens"][data-full] {
+  min-block-size: 21rem;
+}
+.home-stats__pane[data-chart="automations"][data-full] {
+  min-block-size: 16rem;
+}
+.home-stats__pane + .home-stats__pane {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+@container home-board (inline-size >= 46rem) {
+  .home-board {
+    --home-row: 4.125rem;
+    --home-project-row: 3.875rem;
+    --home-names-row: 2.25rem;
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  }
+  .home-board > :is(.home-board__projects, .home-board__stats) {
+    grid-column: 1 / -1;
+  }
+  .home-board__card.home-stats:not(:has(> :not([data-full]))) {
+    grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  }
+  .home-stats__pane[data-chart="tokens"][data-full] {
+    min-block-size: 20.5rem;
+  }
+  /* Side by side the line stands between them. */
+  .home-stats:not(:has(> :not([data-full])))
+    > .home-stats__pane
+    + .home-stats__pane {
+    border-block-start: 0;
+    border-inline-start: var(--k-border-thin) solid var(--k-line);
+  }
 }
 
+/* A wide page: how it has been going stands beside where to pick up. */
+@container home-board (inline-size >= 98rem) {
+  .home-board {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  }
+  .home-board > :is(.home-board__projects, .home-board__stats) {
+    grid-column: auto;
+  }
+}
+
+/* Under a board Home takes all the width it has: a wider page shows more side
+   by side, not more margin. */
+@media (min-width: 769px) and (min-height: 541px) {
+  .home-view:has(.home-view__dash) {
+    --home-gutter: clamp(24px, 5vw, 64px);
+    width: 100%;
+    padding-inline: var(--k-space-5);
+  }
+  /* An open dock holds the composer, so the figures lead the page and need
+     only the board's own space above them. */
+  .home-view:has(.home-view__dash):has(.home-view__start > [hidden]) {
+    padding-top: 0;
+  }
+  .home-view__start:has(> [hidden]) {
+    block-size: auto;
+    margin-bottom: 0;
+  }
+}
 /* ── Home role (archive#3122) ─────────────────────────────────── */
 /* The provenance bar above a granted Home Pane: always names who provides
    the route and always offers the way back to the built-in. */

@@ -1,0 +1,409 @@
+/* Home's charts. Every size answers to the width Home has (the container in
+   `HomeView.css`), never the window's, so an open side panel narrows them the
+   way a phone does. Their heights are there too, where the frames share them. */
+.home-stats {
+  /* Engine series, in the order the palette was checked for colour-blind
+     separation. An engine keeps its colour whichever others are drawn. */
+  --series-codex: #257de0;
+  --series-claude: #f47230;
+  --series-station: #00b894;
+  --series-muse: #ee7fac;
+  --series-opencode: #008a17;
+  --series-copilot: #6a4ce2;
+  --series-acp: #ec4647;
+  --mark: var(--k-text-muted);
+}
+
+[data-theme="dark"] .home-stats {
+  --series-codex: #338ced;
+  --series-claude: #e76624;
+  --series-station: #00a888;
+  --series-muse: #e24d8b;
+  --series-opencode: #0aac23;
+  --series-copilot: #9887ef;
+  --series-acp: #eb6263;
+}
+
+.home-stats [data-series="codex"] {
+  --mark: var(--series-codex);
+}
+.home-stats [data-series="claude"] {
+  --mark: var(--series-claude);
+}
+.home-stats [data-series="station"] {
+  --mark: var(--series-station);
+}
+.home-stats [data-series="muse"] {
+  --mark: var(--series-muse);
+}
+.home-stats [data-series="opencode"] {
+  --mark: var(--series-opencode);
+}
+.home-stats [data-series="copilot-sdk"] {
+  --mark: var(--series-copilot);
+}
+.home-stats [data-series="acp"] {
+  --mark: var(--series-acp);
+}
+
+/* Task states mean something, so they take the app's own state colours. */
+.home-stats__pane {
+  container: home-chart / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  padding: var(--k-space-3) var(--k-space-4);
+}
+/* What it says in place of its chart sits in the middle of that place. */
+.home-stats__pane > .error-state {
+  margin: auto;
+}
+.home-stats__pane .empty.empty--compact {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: auto;
+  padding-inline: 0;
+}
+.home-stats__pane > .skeleton-block {
+  flex: 1;
+  padding: 0;
+}
+/* One row: the name, what there is to say, and the next step. */
+.home-stats__pane:not([data-full]) {
+  justify-content: center;
+}
+.home-stats__heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--k-space-3);
+}
+.home-stats__heading > * {
+  grid-column: 1;
+}
+.home-stats__heading h3 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-stats__heading h3:has(> strong) {
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  font-weight: inherit;
+  line-height: 2rem;
+}
+.home-stats__heading strong {
+  margin-inline-end: var(--k-space-1);
+  color: var(--k-text);
+  font-size: var(--st-hero);
+  font-weight: var(--st-w-strong);
+  font-variant-numeric: tabular-nums;
+}
+/* The figure's line is there before the figure is. */
+.home-stats__pane[data-full] h3 {
+  min-block-size: 2rem;
+}
+.home-stats__heading p {
+  margin: 0;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-stats__action {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+.home-stats__bars--runs {
+  /* Beside its name, not across a wide page from it. */
+  max-inline-size: 36rem;
+}
+.home-stats__pane > .home-stats__bars {
+  flex: 1;
+  align-content: start;
+}
+
+.home-stats__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1) var(--k-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.home-stats__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
+.home-stats__swatch {
+  flex: none;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  border-radius: var(--k-radius-sm);
+  background: var(--mark);
+}
+
+/* Bars: a name, the bar and one number, aligned down the list. */
+.home-stats__bars {
+  display: grid;
+  grid-template-columns: minmax(4rem, 34%) minmax(0, 1fr) auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-stats__bars--runs {
+  grid-template-columns: minmax(4rem, 1fr) auto auto;
+}
+
+.home-stats__bars li,
+.home-stats__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.home-stats__row {
+  align-items: center;
+  column-gap: var(--k-space-3);
+  min-block-size: 28px;
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  text-decoration: none;
+}
+
+a.home-stats__row:hover .home-stats__bar-name {
+  text-decoration: underline;
+}
+
+/* A name is always readable whole: touch has no hover to show the rest. */
+.home-stats__bar-name {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.home-stats__bar-value {
+  color: var(--k-text-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.home-stats__row .automations-strip {
+  flex-wrap: nowrap;
+  gap: var(--k-border-thick);
+  overflow: hidden;
+}
+
+.home-stats__row .automations-strip__cell {
+  inline-size: 9px;
+}
+
+.home-stats__table {
+  overflow-x: auto;
+}
+
+.home-stats__table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+}
+
+.home-stats__table :is(th, td) {
+  padding: var(--k-space-1) var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+  font-weight: normal;
+  text-align: start;
+}
+
+.home-stats__table thead th {
+  color: var(--k-text-muted);
+}
+
+.home-stats__table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Columns over days ── */
+
+.day-columns {
+  display: grid;
+  gap: var(--k-space-3);
+}
+
+/* Two lines are held, so choosing a day never moves the plot. */
+.day-columns__readout {
+  min-block-size: 2lh;
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+
+/* The plot takes whatever height the card beside it gives the row. */
+.home-stats__pane > .day-columns {
+  flex: 1;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.day-columns__frame {
+  display: grid;
+  grid-template-rows: minmax(6rem, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--k-space-2);
+}
+
+.day-columns__value-axis,
+.day-columns__day-axis {
+  display: flex;
+  justify-content: space-between;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.day-columns__value-axis {
+  flex-direction: column;
+  align-items: flex-end;
+  margin-block: -0.5lh;
+}
+
+.day-columns__day-axis {
+  grid-column: 2;
+  padding-block-start: var(--k-space-1);
+}
+
+.day-columns__plot {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  min-block-size: 9rem;
+  border-block-end: var(--k-border-thin) solid var(--k-line-strong);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.day-columns__plot::before,
+.day-columns__plot::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
+.day-columns__plot::before {
+  inset-block-start: 0;
+}
+
+.day-columns__plot::after {
+  inset-block-start: 50%;
+}
+
+.day-columns__plot:focus-visible {
+  outline: var(--k-border-thick) solid var(--k-focus);
+  outline-offset: var(--k-border-thick);
+}
+
+/* Above the grid lines. */
+.day-columns__day {
+  z-index: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--k-border-thick);
+}
+
+.day-columns__day[data-chosen] {
+  background: color-mix(in srgb, var(--k-text) 8%, transparent);
+}
+
+.day-columns__part {
+  inline-size: min(70%, 24px);
+  min-block-size: var(--k-border-thick);
+  background: var(--mark);
+}
+
+.day-columns__part:last-child {
+  border-start-start-radius: var(--k-border-thick);
+  border-start-end-radius: var(--k-border-thick);
+}
+
+/* No record is a hole in the baseline; a recorded day keeps it. */
+.day-columns__day[data-unrecorded] {
+  margin-block-end: calc(var(--k-border-thin) * -1);
+  border-block-end: var(--k-border-thin) dashed var(--k-panel);
+}
+
+/* Wide enough for a period and its note to share a line. */
+@container home-board (inline-size >= 60rem) {
+  .home-stats__figure-detail[data-room] {
+    min-block-size: 1lh;
+  }
+  .home-stats__figure-note {
+    display: inline-block;
+  }
+  .home-stats__figure-dot {
+    display: inline;
+  }
+}
+
+/* Narrower than this a name beside its strip is only its first word. */
+@container home-chart (inline-size < 22rem) {
+  .home-stats__bars--runs {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .home-stats__bars--runs .home-stats__bar-name {
+    grid-column: 1 / -1;
+  }
+  /* Its runs stand under its name, not under the mark. */
+  .home-stats__bars--runs .automations-strip {
+    margin-inline-start: calc(2rem + var(--k-space-3));
+  }
+  .home-stats__bars--runs .home-stats__row {
+    row-gap: var(--k-space-1);
+    align-content: center;
+    padding-block: var(--k-space-1);
+  }
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .home-stats__row {
+    min-block-size: var(--st-touch);
+  }
+}
+
+@media (forced-colors: active) {
+  .home-stats
+    :is(.home-stats__swatch, .day-columns__part, .home-stats__bar > span) {
+    forced-color-adjust: none;
+  }
+}
+
+/* The mark's column is as wide as the lists' above, so names line up. */
+.home-stats__icon {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  inline-size: 2rem;
+  color: var(--k-text-muted);
+}
+.home-stats__bar-name:has(> .home-stats__icon) {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+.home-stats__icon + span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

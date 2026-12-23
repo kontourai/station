@@ -26,7 +26,7 @@ import {
   runsSummary,
   skippedReason,
 } from './automationRuns';
-import { OutcomeCells, OutcomeLegend } from './ScheduleAutomationList';
+import { OutcomeCells, OutcomeLegend } from './OutcomeStrip';
 import type { useRunDestinations } from './useAutomationActions';
 
 /** Runs the log shows before "Show more". */

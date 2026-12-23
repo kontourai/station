@@ -442,15 +442,6 @@
     height: 44px;
   }
 
-  .chat-sidebar-toolbar,
-  .chat-sidebar-group__new {
-    --touch-target-min: 44px;
-  }
-
-  .chat-sidebar-toolbar__search kbd {
-    display: none;
-  }
-
   /* Separate flex items keep navigation and reorder targets disjoint. */
   .sidebar:not(.sidebar--collapsed) .sidebar__project-btn,
   .sidebar:not(.sidebar--collapsed) .sidebar__row-placeholder,
@@ -646,6 +637,13 @@
   height: var(--st-icon-lg);
 }
 
+/* The rail has no room beside the icon, which keeps its centre. */
+.sidebar--collapsed .sidebar__nav-btn .nav-row__dot {
+  position: absolute;
+  inset-block-start: var(--k-space-1);
+  inset-inline-end: var(--k-space-2);
+}
+
 .sidebar__nav-icon {
   display: inline-flex;
   width: var(--sidebar-icon-slot);
@@ -653,44 +651,6 @@
   flex: 0 0 var(--sidebar-icon-slot);
   align-items: center;
   justify-content: center;
-}
-
-.sidebar__recent-task {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-  min-height: 44px;
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-primary);
-  text-align: left;
-  cursor: pointer;
-}
-.sidebar__recent-task:hover {
-  background: var(--bg-hover);
-}
-.sidebar__recent-task span,
-.sidebar__recent-task small {
-  width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.sidebar__recent-task span {
-  /* Row size — archive#1300: this had no rule at all and inherited the
-     root default, rendering as the largest text in the sidebar. */
-  font-size: var(--st-body);
-}
-.sidebar__recent-task small {
-  /* Metadata size, matching the status line's session count. */
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-}
-.sidebar--collapsed .sidebar__recent-task {
-  display: none;
 }
 
 .sidebar--collapsed .sidebar__nav-btn .nav-row__label,

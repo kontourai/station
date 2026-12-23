@@ -2,7 +2,6 @@ import type { ConversationListItem } from '@kontourai/station-contracts/orchestr
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
-import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
 import { InboxRow } from './ChatDockInboxRows';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 
@@ -110,9 +109,6 @@ export function WorkspaceChatRow({
   activeChatSessionId,
   onActivate,
   option,
-  projectName,
-  projectAccent,
-  projectIcon,
 }: {
   item: HomeWorkItem;
   snoozed: boolean;
@@ -121,22 +117,10 @@ export function WorkspaceChatRow({
   workFacts?: WorkFactsById;
   activeChatSessionId?: string | null;
   onActivate: (item: HomeWorkItem) => void;
-  projectName?: string;
-  projectAccent?: string;
-  projectIcon?: string;
   option?: NonNullable<
     React.ComponentProps<typeof InboxRow>['chatList']
   >['option'];
 }) {
-  const details = useChatRowDetails();
-  const rowDetails = option ? undefined : details;
-  const facts = workFacts?.get(item.id);
-  const showProjectArtwork =
-    rowDetails &&
-    !item.environmentId &&
-    !facts?.station &&
-    facts?.hostDetails !== false &&
-    item.delegationEnvironmentKind !== 'peer';
   return (
     <InboxRow
       item={item}
@@ -144,13 +128,8 @@ export function WorkspaceChatRow({
       isSnoozed={snoozed}
       now={now}
       onActivate={onActivate}
-      facts={facts}
-      size={rowDetails ? 'card' : 'slim'}
-      compact={!!rowDetails}
-      projectName={projectName}
-      projectAccent={showProjectArtwork ? projectAccent : undefined}
-      projectIcon={showProjectArtwork ? projectIcon : undefined}
-      rowDetails={rowDetails}
+      facts={workFacts?.get(item.id)}
+      size="slim"
       hoverCard={false}
       chatList={{ option, sideChatParent: sideChatParent?.title }}
     />

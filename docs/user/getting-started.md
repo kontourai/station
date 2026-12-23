@@ -1333,8 +1333,8 @@ account limits. A matching connection name here can refer to a different account
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
 ring fills. On Home this refreshes **Continue** and **Recent work** together.
 You can also use **Refresh chats** in **Actions for Chats** or the refresh
-button beside **Recent work** on Home. When Home shows only **Continue**,
-the button appears there.
+button beside **Recent work** on Home. When Home has no **Recent work**
+section, the button is beside **Continue**.
 
 The header shows when a refresh starts and when it succeeds. On a phone and
 in the dock, an icon shows that status. If a refresh fails, saved rows stay
@@ -1347,9 +1347,9 @@ row keeps that status and adds **Last message may not have arrived** with **Chec
 which asks Station once and says what it found. It never sends the message again.
 
 With **Chat workspace** enabled in Settings → Advanced → Feature previews,
-open a project in the desktop sidebar to see its chats and channels. Choose
-**Search chats** to open the chat palette. Use **Filter chats** beside the
-sidebar search to set the scope or status. In the dock, the Chats toggle opens
+open **Chats** in the sidebar to see every chat in a list beside the
+conversation. The menus under its search set the scope and status. Press Ctrl+O
+(Command+O on Mac) to open the chat palette. In the dock, the Chats toggle opens
 a column beside the conversation or a full-height list in narrow spaces. Drag
 the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
@@ -1435,9 +1435,9 @@ finger and snaps open when released. Only one row's actions stay revealed.
 Swiping itself never runs an action. Mark done leaves running work and history intact.
 Choose **Undo** in the toast, or press **⌘Z** / **Ctrl+Z** outside an editor
 while the toast is shown; a **Mark done** on several selected rows has one
-Undo for all of them. After the toast has gone, search the chat list for the
-conversation, find it under **Marked done** in the results, and choose
-**Reopen** from its menu.
+Undo for all of them. After the toast has gone, open **Recent work → Marked
+done** on Home, or search the chat list for the conversation and find it under
+**Marked done** in the results, and choose **Reopen** from its menu.
 Without the Open and Settled inbox preview, Mark done is saved on this
 browser/device, like Snooze. A changed status, a
 changed attention kind, or newer activity outside a running turn brings the
@@ -1498,9 +1498,12 @@ Sessions you dismissed on this browser before move to your hidden list once.
 for the rest. Search always finds everything.
 
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
-dock's own New chat does, and opens Chat when no dock is showing. **Home** and
-**Automations** sit above your Projects, with any item you pin from Customize
-under them. By default, **Apps** follows Projects, with an icon for each
+dock's own New chat does, and opens Chat when no dock is showing. **Home**,
+**Chats** and **Automations** sit above your Projects, with any item you pin from
+Customize under them. **Chats** counts the chats that need you. It opens the Chats
+page when **Chat workspace** is on, and otherwise the chat dock at its list. A
+dock on the left or right has no list: choose **Open chat…** from its **⋯** menu.
+By default, **Apps** follows Projects, with an icon for each
 app and **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs
@@ -2490,9 +2493,35 @@ reported there, with whether the change is still pending.
 Reading a receipt does not satisfy a gate. See
 [how the inspection keeps the exact target](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#inspect-approval-and-review-evidence).
 
-Home keeps unattributed chats visible in its activity chart. Its work counters
-show states such as Running and Needs you; activity groups are not a count of
-configured Projects.
+## Read Home At A Glance
+
+With work on your Station, Home puts four figures under the message box:
+
+- **Needs you** and **Working** count your work now. With paired Stations
+  they say how many Stations they cover, and whether one is missing.
+- **Tokens** and **Reported cost** cover the last 14 days on the Station the
+  heading names. Reported cost is what engines reported. An estimate shows
+  beside it, unless you turned off **Show estimates** in Usage. Different
+  currencies are never added together.
+
+Select a figure to open what it counts. The charts beside them show tokens by
+engine for each day, open Tasks by Project, how each automation's latest runs
+ended, and which Projects your work was in over the last two days. Point at,
+touch or use the arrow keys on the tokens chart to read one day. **Show
+tables** turns every chart into a table. A chart with nothing to show takes one
+row, with **New task** or **New automation** where that starts it.
+
+A figure Station has no answer for says so: **None recorded**, **Not
+reported** or **Unavailable**, never zero. If only some turns reported usage,
+the figure says how many. After a failed refresh, a clock marks each figure
+from the earlier read, and its chart says when that was, beside **Refresh**.
+
+**Needs you** lists the first three; **Show all** opens the rest there.
+**Recent work** shows a few rows of each group. A chat you mark done moves to
+**Marked done** at its end, and a snoozed one to **Snoozed**; **Continue** then
+shows your next newest work. A Station with no work yet has
+none of these. Home keeps unattributed chats visible in its activity chart, so
+its groups are not a count of configured Projects.
 
 ## Run A Scheduled Readiness Check
 

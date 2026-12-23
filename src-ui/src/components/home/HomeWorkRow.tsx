@@ -27,6 +27,8 @@ interface HomeWorkRowProps {
   /** Present on the live lanes: the row's snooze control, which opens the
    *  shared duration choice and reports the chosen wake time. */
   onSnooze?: (task: HomeLaneItem, wakeAt: number) => void;
+  /** Present on rows marked done: their menu's Reopen. */
+  onReopen?: (task: HomeLaneItem) => void;
   /**
    * #2312: offer "Discard draft" (a server delete) when the row is a Draft
    * the server can name. Set by the Drafts section only.
@@ -89,6 +91,7 @@ export function renderHomeWorkRow({
   agents,
   onOpen,
   onSnooze,
+  onReopen,
   discardDraft = false,
   size = 'card',
   headline,
@@ -164,6 +167,12 @@ export function renderHomeWorkRow({
                 context.projectIconBySlug,
               )}
               onActivate={() => onOpen(task)}
+              done={
+                onReopen && {
+                  done: true,
+                  onSelect: () => onReopen(task),
+                }
+              }
               onSnoozeWake={
                 onSnooze
                   ? (_item, wakeAt) => {

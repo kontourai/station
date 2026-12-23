@@ -353,24 +353,30 @@ export function partitionHomeWorkItems<T extends HomeWorkItem>({
  * still present in `activeItems` keep their prior relative position exactly
  * recomputing this every render on the same set of stable ids is a no-op
  * regardless of how many times a row's `lifecycleLabel`, `updatedAt`, or
- * even its raw `id` changed in between. Only stable ids genuinely new to the
- * lane (not in `previousOrder`) are inserted, at the top, ordered by recency
- * among themselves via `compareTaskRecency`. A stable id that leaves the
- * lane (settled or snoozed) is dropped and — if it later returns — re-enters
- * as new.
+ * even its raw `id` changed in between. A stable id not in `previousOrder`
+ * enters by what the page knows of it. One it has shown before (`seen`: woken,
+ * reopened, resumed) goes to the top. One it has not takes its place by
+ * recency (`compareTaskRecency`): Home's reads answer in any order, and older
+ * work that loads last must not land above a chat that is waiting.
  */
 export function computeStableActiveOrder(
   previousOrder: readonly string[],
   activeItems: readonly HomeLaneItem[],
+  seen: ReadonlySet<string> = new Set(),
 ): string[] {
   const byStableId = new Map(activeItems.map((item) => [item.stableId, item]));
-  const kept = previousOrder.filter((id) => byStableId.has(id));
-  const keptSet = new Set(kept);
-  const incoming = [...activeItems]
-    .filter((item) => !keptSet.has(item.stableId))
-    .sort(compareTaskRecency)
-    .map((item) => item.stableId);
-  return [...incoming, ...kept];
+  const order = previousOrder.flatMap((id) => byStableId.get(id) ?? []);
+  const kept = new Set(order);
+  const incoming = activeItems
+    .filter((item) => !kept.has(item))
+    .sort((a, b) => compareTaskRecency(b, a));
+  for (const item of incoming) {
+    const at = seen.has(item.stableId)
+      ? 0
+      : order.findIndex((one) => compareTaskRecency(item, one) < 0);
+    order.splice(at < 0 ? order.length : at, 0, item);
+  }
+  return order.map(({ stableId }) => stableId);
 }
 
 export function orderItemsByKeys(

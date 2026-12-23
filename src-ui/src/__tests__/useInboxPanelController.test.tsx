@@ -16,10 +16,6 @@ import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import { useChatWorkspaceStatus } from '../components/chat-dock/useChatWorkspaceStatus';
 import type { InboxPanelControllerOptions } from '../components/chat-dock/useInboxPanelController';
 import type { WorkspaceSideChatInventory } from '../components/chat-dock/WorkspaceChatRows';
-import {
-  ChatSidebarSlot,
-  ChatSidebarSlotsProvider,
-} from '../components/project-sidebar/chat-sidebar-slots';
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
@@ -205,38 +201,28 @@ function Harness({
           Phone view
         </button>
       )}
-      {layout === 'palette' || (layout === 'shared' && !phone) ? (
-        <>
-          {layout === 'shared' && (
-            <aside aria-label="Sidebar chats">
-              <ChatSidebarSlot name="tools" />
-              <ChatSidebarSlot name="ungrouped" />
-              <ChatSidebarSlot name="start:workshop" />
-            </aside>
-          )}
-          <ChatWorkspaceLists
-            {...common}
-            items={rows}
-            paletteId="test-chat-palette"
-            paletteOpen={layout === 'palette' && open}
-            status={layout === 'shared' ? workspaceStatus : undefined}
-            anchor={() => triggerRef.current}
-            isMobile={false}
-            pending={false}
-            loadError={failed}
-            project={undefined}
-            onShowPalette={() => setOpen(true)}
-            onClosePalette={() => setOpen(false)}
-            onSelectChat={() => {}}
-            onOpenInDock={() => navigationStore.setDockState(true)}
-            onNewChat={paletteActions?.onNewChat ?? (() => {})}
-            onSearchMessages={paletteActions?.onSearchMessages ?? (() => {})}
-          />
-        </>
-      ) : layout === 'desktop' ? (
+      {layout === 'palette' ? (
+        <ChatWorkspaceLists
+          {...common}
+          items={rows}
+          paletteId="test-chat-palette"
+          paletteOpen={open}
+          anchor={() => triggerRef.current}
+          isMobile={false}
+          pending={false}
+          loadError={failed}
+          project={undefined}
+          onClosePalette={() => setOpen(false)}
+          onSelectChat={() => {}}
+          onOpenInDock={() => navigationStore.setDockState(true)}
+          onNewChat={paletteActions?.onNewChat ?? (() => {})}
+          onSearchMessages={paletteActions?.onSearchMessages ?? (() => {})}
+        />
+      ) : layout === 'desktop' || (layout === 'shared' && !phone) ? (
         <ChatDockInboxPanel
           {...common}
           items={rows}
+          status={layout === 'shared' ? workspaceStatus : undefined}
           exiting={!open}
           onCloseChat={() => {}}
           onOpenHistory={() => {}}
@@ -278,18 +264,16 @@ function mount(
       <AuthorityPersistenceContext.Provider
         value={{ status: 'verified', namespace, observation: null }}
       >
-        <ChatSidebarSlotsProvider>
-          <Harness
-            layout={layout}
-            loadError={loadError}
-            openConversation={openConversation}
-            failures={failures}
-            acknowledge={acknowledge}
-            closeDuringOpen={closeDuringOpen}
-            bindDuringOpen={bindDuringOpen}
-            paletteActions={paletteActions}
-          />
-        </ChatSidebarSlotsProvider>
+        <Harness
+          layout={layout}
+          loadError={loadError}
+          openConversation={openConversation}
+          failures={failures}
+          acknowledge={acknowledge}
+          closeDuringOpen={closeDuringOpen}
+          bindDuringOpen={bindDuringOpen}
+          paletteActions={paletteActions}
+        />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
     { wrapper: NavigationProvider },
@@ -405,30 +389,19 @@ test('the palette exposes the saved Station scope and its filtered results', asy
   ).toBeNull();
 });
 
-test('the sidebar search button includes its visible shortcut in its accessible name', async () => {
-  mount('shared', async () => true);
-  const sidebar = within(
-    screen.getByRole('complementary', { name: 'Sidebar chats' }),
-  );
-  const search = await sidebar.findByRole('button', {
-    name: /^Search chats\s*Ctrl\+O$/,
-  });
-  expect(within(search).getByText('Ctrl+O')).toBeTruthy();
-});
-
-test('the sidebar status filter persists into the phone Chats panel', async () => {
+test('the Chats page status filter persists into the phone Chats panel', async () => {
   const user = userEvent.setup();
   mount('shared', async () => true);
-  const sidebar = within(
-    screen.getByRole('complementary', { name: 'Sidebar chats' }),
+  const list = within(screen.getByRole('complementary', { name: 'Chats' }));
+  expect(
+    await list.findByRole('button', { name: /^Second selection\b/ }),
+  ).toBeTruthy();
+  await user.selectOptions(
+    list.getByRole('combobox', { name: 'Status' }),
+    'Working',
   );
   expect(
-    await sidebar.findByRole('button', { name: /second selection/i }),
-  ).toBeTruthy();
-  await user.click(sidebar.getByRole('button', { name: 'Filter chats' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Working' }));
-  expect(
-    sidebar.queryByRole('button', { name: /second selection/i }),
+    list.queryByRole('button', { name: /^Second selection\b/ }),
   ).toBeNull();
   act(() => deviceSettingsStore.reloadFromStorage());
   await user.click(screen.getByRole('button', { name: 'Phone view' }));
@@ -439,28 +412,7 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
 });
 
-test.each(['/chats/second', '/standing-agents', '/standing-agents/second'])(
-  '%s suppresses compact sidebar rows and keeps project New chat',
-  async (route) => {
-    mount('shared', async () => true);
-    const sidebar = within(
-      screen.getByRole('complementary', { name: 'Sidebar chats' }),
-    );
-    expect(
-      await sidebar.findByRole('button', { name: /second selection/i }),
-    ).toBeTruthy();
-    act(() => navigationStore.navigate(route));
-    expect(
-      sidebar.queryByRole('button', { name: /second selection/i }),
-    ).toBeNull();
-    expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
-    expect(
-      sidebar.getByRole('button', { name: /new chat in workshop/i }),
-    ).toBeTruthy();
-  },
-);
-
-test('a resolved side chat follows its parent in the sidebar and palette', async () => {
+test('a resolved side chat follows its parent in the palette', async () => {
   const user = userEvent.setup();
   const client = new QueryClient();
   clients.push(client);
@@ -495,60 +447,43 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
           observation: null,
         }}
       >
-        <ChatSidebarSlotsProvider>
-          <aside aria-label="Project chats">
-            <ChatSidebarSlot name="project:workshop" />
-            <ChatSidebarSlot name="ungrouped" />
-          </aside>
-          <ChatWorkspaceLists
-            items={[
-              child,
-              parent,
-              {
-                ...item('archived', 'Finish archived work'),
-                updatedAt: NOW - 120000,
-                projectSlug: 'archive',
-                projectLabel: 'Archived workshop',
-              },
-            ]}
-            paletteId="test-chat-palette"
-            paletteOpen
-            anchor={() => null}
-            isMobile={false}
-            pending={false}
-            loadError={false}
-            project={undefined}
-            activeChatSessionId={null}
-            sideChatInventory={provenance}
-            now={NOW}
-            onFocusChat={() => {}}
-            onOpenConversation={async () => true}
-            onOpenSession={() => {}}
-            onShowPalette={() => {}}
-            onClosePalette={() => {}}
-            onSelectChat={() => {}}
-            onNewChat={() => {}}
-            onSearchMessages={() => {}}
-          />
-        </ChatSidebarSlotsProvider>
+        <ChatWorkspaceLists
+          items={[
+            child,
+            parent,
+            {
+              ...item('archived', 'Finish archived work'),
+              updatedAt: NOW - 120000,
+              projectSlug: 'archive',
+              projectLabel: 'Archived workshop',
+            },
+          ]}
+          paletteId="test-chat-palette"
+          paletteOpen
+          anchor={() => null}
+          isMobile={false}
+          pending={false}
+          loadError={false}
+          project={undefined}
+          activeChatSessionId={null}
+          sideChatInventory={provenance}
+          now={NOW}
+          onFocusChat={() => {}}
+          onOpenConversation={async () => true}
+          onOpenSession={() => {}}
+          onClosePalette={() => {}}
+          onSelectChat={() => {}}
+          onNewChat={() => {}}
+          onSearchMessages={() => {}}
+        />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>
   );
   const rendered = renderWithIsolatedConnections(view(new Map()), {
     wrapper: NavigationProvider,
   });
-  const sidebar = screen.getByRole('complementary', { name: 'Project chats' });
-  const archive = within(sidebar).getByRole('region', {
-    name: 'Archived workshop',
-  });
-  expect(
-    within(archive).getByRole('button', { name: /Finish archived work/i }),
-  ).toBeTruthy();
   const palette = within(
     await screen.findByRole('dialog', { name: 'Open chat' }),
-  );
-  expect(within(sidebar).getAllByRole('button')[0]).toBe(
-    within(sidebar).getByRole('button', { name: /Side question/i }),
   );
   expect(palette.getAllByRole('option')[0]).toBe(
     palette.getByRole('option', { name: /Side question/i }),
@@ -560,12 +495,6 @@ test('a resolved side chat follows its parent in the sidebar and palette', async
 
   rendered.rerender(view(inventory));
 
-  expect(within(sidebar).getAllByRole('button').slice(0, 2)).toEqual([
-    within(sidebar).getByRole('button', { name: /^Main question/i }),
-    within(sidebar).getByRole('button', {
-      name: /Side question.*side chat of Main question/i,
-    }),
-  ]);
   expect(palette.getAllByRole('option').slice(0, 2)).toEqual([
     palette.getByRole('option', { name: /^Main question/i, selected: true }),
     palette.getByRole('option', {

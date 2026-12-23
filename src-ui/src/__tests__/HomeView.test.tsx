@@ -257,7 +257,15 @@ vi.mock('../contexts/open-chats-store', async () => {
   };
 });
 
+// Home's figures have their own tests; their usage and automation reads have
+// not answered here.
+vi.mock('@kontourai/station-sdk/usage-rollup-query', () => ({
+  fetchUsageRollup: vi.fn(),
+  useUsageRollupQuery: () => ({ fetchStatus: 'idle' }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
+  useApiQuery: () => ({ fetchStatus: 'idle' }),
+  useSchedulerJobs: () => ({ fetchStatus: 'idle' }),
   // The first-run start asks whether Station can record a default for new chats.
   useNewChatDefaultCapability: () => ({ data: false }),
   useGitStatusQuery: () => ({ data: undefined, isLoading: false }),
@@ -433,6 +441,9 @@ vi.mock('../contexts/ConfigContext', () => ({
     recordFirstRunDecision: vi.fn(),
     isSaving: false,
   }),
+}));
+vi.mock('../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => undefined,
 }));
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: { externalEngines: [] }, isLoading: false }),
@@ -2098,14 +2109,14 @@ describe('HomeView lane wiring (review finding: snooze/shelf/settled-tail intera
       const earlier = screen.getByRole('region', {
         name: 'Earlier in Station',
       });
-      for (let index = 1; index <= 5; index += 1) {
+      for (let index = 1; index <= 3; index += 1) {
         expect(within(earlier).getByText(`Completed ${index}`)).toBeTruthy();
       }
-      expect(within(earlier).queryByText('Completed 6')).toBeNull();
+      expect(within(earlier).queryByText('Completed 4')).toBeNull();
       expect(within(earlier).queryByText('Completed 7')).toBeNull();
 
       fireEvent.click(
-        within(earlier).getByRole('button', { name: 'Show more' }),
+        within(earlier).getByRole('button', { name: /^Show \d more$/ }),
       );
 
       for (let index = 1; index <= 7; index += 1) {

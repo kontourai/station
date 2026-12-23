@@ -92,8 +92,38 @@ vi.mock('../../../components/home/HomeCardSlot', () => ({
   ),
 }));
 
+// The figures' own reads are `HomeDashboard.test.tsx`'s; here they have not
+// answered, and the lanes and the activity chart are what Home hands down.
+vi.mock('@kontourai/station-sdk/usage-rollup-query', async (original) => ({
+  ...(await original<
+    typeof import('@kontourai/station-sdk/usage-rollup-query')
+  >()),
+  useUsageRollupQuery: () => ({ fetchStatus: 'idle' }),
+}));
+vi.mock('@kontourai/station-sdk', async (original) => ({
+  ...(await original<typeof import('@kontourai/station-sdk')>()),
+  useApiQuery: () => ({ fetchStatus: 'idle' }),
+  useSchedulerJobs: () => ({ fetchStatus: 'idle' }),
+  useTasksQuery: () => ({ data: [] }),
+  useOrchestrationSessionsQuery: () => ({ data: [] }),
+  useRemoteSessionsQuery: () => ({ data: undefined }),
+}));
+vi.mock('../../../hooks/useActiveStationName', () => ({
+  useActiveStationName: () => undefined,
+}));
+vi.mock('../../../components/InlineLink', () => ({
+  InlineLink: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
+
 import { forgetOpener, peekOpener } from '../../../hooks/sectionFocusIntent';
 import { OVERVIEW_PRODUCT_NAME } from '../../../lib/productNames';
+import {
+  dismissInboxItem,
+  restoreInboxItems,
+} from '../../../utils/inbox-dismissal-store';
+import { canContinue } from '../can-continue';
 import { HomeSurface } from '../HomeSurface';
 
 // The surface name the Activity rename retired (archive#3280), in the
@@ -527,6 +557,67 @@ describe('HomeSurface composition', () => {
     ).toBe(`#${region.id}`);
   });
 
+  test('Continue does not wait for the Agents and Projects to load', async () => {
+    const newest = item('a', 'Tidy the release notes', 'Station', 2);
+    await renderHome({
+      workItems: [
+        newest,
+        item('b', 'Audit the ref translation', 'Station', 30),
+      ],
+      primaryWorkItem: newest,
+      actionsLoading: true,
+    });
+    expect(
+      within(screen.getByRole('region', { name: 'Continue' })).getByText(
+        'Tidy the release notes',
+      ),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Tidy the release notes')).toHaveLength(1);
+  });
+
+  test('Continue is never a Task that is over', () => {
+    const over = item('t', 'Checkout keeps the card', 'Station', 1);
+    expect(canContinue(over)).toBe(true);
+    expect(canContinue({ ...over, kind: 'task' })).toBe(false);
+    expect(
+      canContinue({ ...over, kind: 'task', lifecycleLabel: 'Running' }),
+    ).toBe(true);
+  });
+
+  test('a chat marked done leaves Continue and the lists, and Reopen brings it back', async () => {
+    const done = item('a', 'Tidy the release notes', 'Station', 2);
+    const next = item('b', 'Audit the ref translation', 'Station', 30);
+    dismissInboxItem(done);
+    try {
+      await renderHome({ workItems: [done, next], primaryWorkItem: done });
+      // The next newest leads the page, not an empty place.
+      expect(
+        within(screen.getByRole('region', { name: 'Continue' })).getByText(
+          'Audit the ref translation',
+        ),
+      ).toBeTruthy();
+      const recent = screen.getByRole('region', { name: 'Recent work' });
+      expect(within(recent).queryByText('Tidy the release notes')).toBeNull();
+      fireEvent.click(
+        within(recent).getByRole('button', { name: /^Marked done/ }),
+      );
+      fireEvent.click(
+        within(recent).getByRole('button', {
+          name: 'Actions for Tidy the release notes',
+        }),
+      );
+      fireEvent.click(screen.getByRole('menuitem', { name: /^Reopen/ }));
+      expect(
+        within(screen.getByRole('region', { name: 'Continue' })).getByText(
+          'Tidy the release notes',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^Marked done/ })).toBeNull();
+    } finally {
+      restoreInboxItems([done]);
+    }
+  });
+
   test('several items: Recent work holds the rest and keeps View Activity', async () => {
     const newest = item(
       'a',
@@ -596,6 +687,36 @@ describe('HomeSurface composition', () => {
     ).toHaveLength(1);
   });
 
+  test('Needs you lists three and says how many more; the rest open in place', async () => {
+    await renderHome({
+      workItems: [1, 2, 3, 4, 5].map((n) =>
+        item(`n${n}`, `Decision ${n}`, 'Station', n, 'Needs attention'),
+      ),
+    });
+    expect(screen.getByRole('heading', { name: 'Needs you · 5' })).toBeTruthy();
+    expect(screen.queryByText('Decision 4')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 5' }));
+    const fourth = screen.getByText('Decision 4');
+    expect(screen.getByText('Decision 5')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show all 5' })).toBeNull();
+    // The pressed button is gone, so focus lands on the first row it opened.
+    expect(fourth.closest('li')?.contains(document.activeElement)).toBe(true);
+  });
+
+  test.each([
+    [5, true],
+    [6, false],
+  ])('with %i work items, the action cards show: %s', async (count, shown) => {
+    await renderHome({
+      workItems: Array.from({ length: count }, (_, n) =>
+        item(`w${n}`, `Work ${n}`, 'Station', n + 1, 'Ready'),
+      ),
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Work actions' }) !== null,
+    ).toBe(shown);
+  });
+
   test('keeps unattributed activity visible without calling its groups projects', async () => {
     await renderHome({
       workItems: [
@@ -648,7 +769,12 @@ describe('HomeSurface composition', () => {
         item('elsewhere', 'Other project work', 'Forage', 8, 'Running'),
       ],
     });
-    expect(screen.queryByRole('region', { name: 'Continue' })).toBeNull();
+    // The next newest work leads instead.
+    expect(
+      within(screen.getByRole('region', { name: 'Continue' })).getByText(
+        'Visible work',
+      ),
+    ).toBeTruthy();
     expect(screen.queryByText('Snoozed work')).toBeNull();
     // The shelf's own heading carries the count: no second strip of numbers.
     expect(screen.getByRole('button', { name: 'Snoozed · 1' })).toBeTruthy();
@@ -736,7 +862,8 @@ describe('HomeSurface composition', () => {
         workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
         workHeld: { since: min(5), failed: false },
       });
-      expect(screen.getByRole('status').textContent).toMatch(
+      const recent = screen.getByRole('region', { name: 'Recent work' });
+      expect(within(recent).getByRole('status').textContent).toMatch(
         /^Offline · from /,
       );
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();

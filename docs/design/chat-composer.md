@@ -1028,7 +1028,10 @@ rows continue to use this browser's storage.
 The implementation is shared by both Inbox presentations; Home and
 sidebar hosts retain their own actions.
 Home lists a chat once. A snoozed chat moves out of Continue and into
-**Recent work → Snoozed**. When Continue holds the only item, Home hides
+**Recent work → Snoozed**, and one marked done into **Recent work → Marked
+done**, whose rows offer Reopen; Continue then takes the next newest work, never a Task that is over. Work
+that is running or needs the person stays in its lane. Home files by the same
+records as the Inbox (`useWorkDone`). When Continue holds the only item, Home hides
 Recent work unless it needs to show loading, errors or a remote status.
 Home's Recent work rows use a recorded Directory label when no Project label
 is available and a working folder is known. For a Project, the decorative mark
@@ -2580,14 +2583,15 @@ for actual captures and remaining Terminal and pairing work.
 ## Chat workspace preview
 
 On desktop, the Chats page shows full inbox rows in a column beside the
-reader. The sidebar keeps project navigation and **New chat** on project rows.
+reader, with the scope and status filters under its search. The sidebar has a
+**Chats** row and lists no chats; a Project's **⋯** menu starts a chat in it.
 On phones, pick a chat from the list and use Back to return to it.
 When you scroll back in the transcript, a draft that is out of focus takes
 one line. Focus the draft to expand it and resume editing at your selection.
 The editor and Send stay above the software keyboard as the visible viewport
 shrinks.
 
-Select **Search chats** in the sidebar or press Ctrl+O (Command+O on Mac) to open the chat
+Press Ctrl+O (Command+O on Mac) to open the chat
 palette. Type to filter chats by title, use the arrow keys to move, and press
 Enter to open. Ctrl+Enter (Command+Enter on Mac) opens the selected chat in the
 dock. Choose **Search messages** to search message contents. With **Side

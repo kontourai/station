@@ -1,0 +1,82 @@
+import { describe, expect, test } from 'vitest';
+import type { HomeLaneItem } from '../../home-lane-model';
+import { homeProjects } from '../home-board-model';
+
+const NOW = Date.parse('2026-12-23T12:00:00Z');
+const minutes = (count: number) => NOW - count * 60_000;
+
+const work = (id: string, extra: Partial<HomeLaneItem> = {}): HomeLaneItem =>
+  ({
+    id,
+    stableId: id,
+    kind: 'orchestration',
+    kindLabel: 'Session',
+    title: id,
+    projectLabel: 'Web',
+    projectSlug: 'web',
+    agentLabel: 'Claude Code',
+    modelLabel: '',
+    updatedAt: minutes(10),
+    lifecycleLabel: 'Recent',
+    orchestrationThreadId: id,
+    ...extra,
+  }) as HomeLaneItem;
+const waiting = (id: string, extra: Partial<HomeLaneItem> = {}) =>
+  work(id, { lifecycleLabel: 'Needs attention', ...extra });
+
+describe('the Projects', () => {
+  const all = {
+    needsYou: [waiting('asks', { updatedAt: minutes(1) })],
+    running: [work('runs', { projectSlug: 'app', updatedAt: minutes(2) })],
+    idle: [
+      work('older', { updatedAt: minutes(60) }),
+      work('newer', { updatedAt: minutes(30) }),
+      work('loose', { projectSlug: undefined, updatedAt: minutes(5) }),
+      work('far', { environmentId: 'peer', updatedAt: minutes(3) }),
+    ],
+    recentlyFinished: [],
+    settled: [],
+  };
+  const read = () =>
+    homeProjects({
+      projects: [
+        { slug: 'quiet', name: 'Quiet' },
+        { slug: 'app', name: 'App' },
+        { slug: 'web', name: 'Web' },
+      ],
+      lanes: all,
+      tasks: [],
+      canContinue: () => true,
+    });
+
+  test('come most recently worked in first, then the chats without one', () => {
+    expect(read().map(({ name }) => name)).toEqual([
+      'Web',
+      'App',
+      'Quiet',
+      'No project',
+    ]);
+  });
+
+  test('pick up the newest work that is not already listed above them', () => {
+    const last = Object.fromEntries(
+      read().map(({ name, last: item }) => [name, item?.id]),
+    );
+    expect(last).toEqual({
+      Web: 'newer',
+      App: undefined,
+      Quiet: undefined,
+      'No project': 'loose',
+    });
+  });
+
+  test('have no row for chats without a Project when there are none', () => {
+    const rows = homeProjects({
+      projects: [],
+      lanes: { ...all, idle: [], needsYou: [], running: [] },
+      tasks: [],
+      canContinue: () => true,
+    });
+    expect(rows).toEqual([]);
+  });
+});

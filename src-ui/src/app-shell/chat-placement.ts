@@ -26,28 +26,40 @@ export function useLayoutChatPlacement(): LayoutChatPlacement {
 export const CENTER_OWNED_SURFACES: readonly string[] = ['chat'];
 
 /**
- * "Show the Chat page and focus its composer" — the request the toolbar's Chat
- * chord and `showSurface('chat')` make while the Coding centre owns Chat. The
- * mounted Coding workbench answers it. A request with no workbench mounted
- * returns false so the caller can fall back to its ordinary behaviour.
+ * A request one part of the shell makes of whichever Chat is mounted. Asking
+ * with none mounted returns false, so the caller can do its ordinary thing.
  */
-type CenterChatRequestListener = () => void;
-const centerChatRequestListeners = new Set<CenterChatRequestListener>();
-
-export function requestCenterChatPage(): boolean {
-  if (centerChatRequestListeners.size === 0) return false;
-  for (const listener of [...centerChatRequestListeners]) listener();
-  return true;
-}
-
-export function subscribeCenterChatPageRequests(
-  listener: CenterChatRequestListener,
-): () => void {
-  centerChatRequestListeners.add(listener);
-  return () => {
-    centerChatRequestListeners.delete(listener);
+function requestChannel() {
+  const listeners = new Set<() => void>();
+  return {
+    request: (): boolean => {
+      for (const listener of [...listeners]) listener();
+      return listeners.size > 0;
+    },
+    subscribe: (listener: () => void): (() => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
 }
+
+/**
+ * "Show the Chat page and focus its composer" — the request the toolbar's Chat
+ * chord and `showSurface('chat')` make while the Coding centre owns Chat. The
+ * mounted Coding workbench answers it.
+ */
+export const {
+  request: requestCenterChatPage,
+  subscribe: subscribeCenterChatPageRequests,
+} = requestChannel();
+
+/** "Show your chat list" — the sidebar's Chats row, answered by a phone dock. */
+export const {
+  request: requestChatList,
+  subscribe: subscribeChatListRequests,
+} = requestChannel();
 
 /**
  * "Show Chat" for a writer outside the region model — the command palette,

@@ -10,23 +10,29 @@ import {
 
 describe('DestinationRegistry', () => {
   test('drives the exact panel and command-palette inventories from one authority', () => {
-    // #2059 (design record D3): the left panel lists PLACES only. Activity is
-    // the sole `sidebar` row — Home is `hiddenFromNav` and the panel renders
-    // it directly, Notifications became the header's bell and Settings the
+    // #2059 (design record D3): the left panel lists PLACES only. Chats and
+    // Automations are there whatever the previews — Home is `hiddenFromNav` and the panel
+    // renders it directly, Notifications became the header's bell and Settings the
     // footer account menu's Open settings row, and the configuration
     // destinations moved behind the footer's Customize button.
     expect(
       APP_DESTINATION_REGISTRY.getSidebar().map(
         (destination) => destination.id,
       ),
-    ).toEqual([]);
+    ).toEqual(['chats', 'schedule']);
+    // Chats sits above Automations, and Orbit below it.
+    expect(
+      APP_DESTINATION_REGISTRY.getSidebar(
+        new Set(['chat-workspace', 'standing-agents']),
+      ).map((destination) => destination.id),
+    ).toEqual(['chats', 'schedule', 'standing-agents']);
     // The developer-tools flag must not put a row back in the panel: it
     // gates Developer's SETTINGS entry now.
     expect(
       APP_DESTINATION_REGISTRY.getSidebar(new Set([DEVELOPER_TOOLS_FLAG])).map(
         (destination) => destination.id,
       ),
-    ).toEqual([]);
+    ).toEqual(['chats', 'schedule']);
     expect(
       APP_DESTINATION_REGISTRY.getPalette().map(
         (destination) => destination.id,
@@ -560,7 +566,9 @@ describe('DestinationRegistry', () => {
           'tools',
         ]).map((entry) => entry.id),
       ).toEqual(['providers', 'tools']);
-      expect(APP_DESTINATION_REGISTRY.getSidebar()).toEqual([]);
+      expect(
+        APP_DESTINATION_REGISTRY.getSidebar().map((entry) => entry.id),
+      ).toEqual(['chats', 'schedule']);
     });
   });
 

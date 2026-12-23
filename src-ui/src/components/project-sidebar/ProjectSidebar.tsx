@@ -1,4 +1,7 @@
-import { attentionProjectCounts } from '@kontourai/station-contracts/attention';
+import {
+  attentionProjectCounts,
+  isNeedsYouAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import { useReorderProjectsMutation } from '@kontourai/station-sdk';
 import { formatArtifactBuildTimestamp } from '@kontourai/station-shared/build-provenance';
 import {
@@ -17,6 +20,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { buildInfo } from '../../build-info';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
@@ -32,6 +36,11 @@ import {
   rememberOpener,
 } from '../../hooks/sectionFocusIntent';
 import { useBranding } from '../../hooks/useBranding';
+import {
+  availablePlacements,
+  dockFoldsToOneRegion,
+  useDockSlotDevice,
+} from '../../hooks/useIsMobile';
 import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
@@ -57,7 +66,6 @@ import {
   SkeletonList,
   useRetainedReadFailure,
 } from '../state';
-import { ChatSidebarSlot } from './chat-sidebar-slots';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
 import { ProjectSidebarRow } from './ProjectSidebarRow';
@@ -75,8 +83,8 @@ const SIDEBAR_DEFAULT_WIDTH = 216;
 const SIDEBAR_MIN_WIDTH = 180;
 const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 
-// The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
-// in their own chunk, after the frame, the Home row and the Projects list.
+// The quiet sidebar's rows (New chat, Apps and the footer) load in their own
+// chunk, after the frame, the place rows and the Projects list.
 const loadQuietSidebar = () => import('./QuietSidebar');
 
 // The Customize items a person pinned load only once they have one.
@@ -131,7 +139,7 @@ function ProjectSidebarImpl() {
       pathname: state.pathname,
     }),
   );
-  const { navigate } = useNavigationActions();
+  const { navigate, setActiveChat } = useNavigationActions();
   // #928 C2a: Home is a region surface whose only placement is `main`, so
   // "go Home" REVEALS it — `showSurface('home')` places it in `main` and the
   // model navigates to `/` — rather than navigating to `/` and showing
@@ -142,7 +150,30 @@ function ProjectSidebarImpl() {
     showSurface('home');
     if (isMobile) closeMobile();
   };
-  const mainOccupant = useRegionModelOptional()?.regions.main.occupant;
+  const regions = useRegionModelOptional()?.regions;
+  // Only a bottom dock draws the chat list beside a chat. A side dock keeps
+  // its place, and its More menu is where it switches chats.
+  const oneDock = dockFoldsToOneRegion(
+    availablePlacements(useDockSlotDevice()),
+  );
+  const chatInSideDock =
+    !oneDock &&
+    (regions?.left.panes.includes('chat') ||
+      regions?.right.panes.includes('chat'));
+  const openDockChats = () => {
+    if (isMobile) flushSync(closeMobileForChat);
+    void import('./open-dock-chats').then(
+      (module) =>
+        module.openDockChats({
+          isMobile,
+          chatInSideDock,
+          showSurface,
+          setActiveChat,
+        }),
+      () => showSurface('chat'),
+    );
+  };
+  const mainOccupant = regions?.main.occupant;
   // Active when `/` is showing Home, not merely when the route is `/`: with
   // another surface in `main`, `/` is not Home.
   const isHomeActive =
@@ -203,6 +234,15 @@ function ProjectSidebarImpl() {
         : attentionProjectCounts(attention?.items ?? []),
     [attention],
   );
+  const chatsNeedYou = useMemo(
+    () =>
+      new Set(
+        (attention?.items ?? [])
+          .filter(isNeedsYouAttentionItem)
+          .flatMap(({ sessionId }) => sessionId ?? []),
+      ).size,
+    [attention],
+  );
   const { namespace: durableAuthorityNamespace } = useAuthorityPersistence();
   const reorderProjectsMutation = useReorderProjectsMutation();
   const { rowReorderProps, announcement: reorderAnnouncement } =
@@ -249,12 +289,19 @@ function ProjectSidebarImpl() {
   const [resizing, setResizing] = useState(false);
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
-  const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
+  const resizable = chatWorkspace && !isMobile && !effectiveCollapsed;
   const newProject = () => {
     // The phone drawer leaves before the form returns focus.
     if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
     navigate('/projects/new');
     if (isMobile) closeMobile();
+  };
+  // New chat and Chats close the drawer for the chat dock, which takes focus
+  // itself, so the drawer does not hand it back to its trigger.
+  const keepFocusForChat = useRef(false);
+  const closeMobileForChat = () => {
+    keepFocusForChat.current = true;
+    closeMobile();
   };
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
@@ -263,14 +310,8 @@ function ProjectSidebarImpl() {
     navigate,
     activePath: pathname,
     onAfterNavigate: closeMobile,
-    // The quiet New chat closes the drawer for the chat dock, which takes
-    // focus itself, so the drawer does not hand it back to its trigger.
-    onCloseForChat: () => {
-      keepFocusForChat.current = true;
-      closeMobile();
-    },
+    onCloseForChat: closeMobileForChat,
   } as const;
-  const keepFocusForChat = useRef(false);
   const navigationRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
   const lastNavigationFocus = useRef<Element | null>(null);
@@ -384,7 +425,6 @@ function ProjectSidebarImpl() {
   ) : null;
   const projectRows = (
     <>
-      {showProjectChats && <ChatSidebarSlot name="tools" />}
       {offlineNothingHeld &&
       projectsRead.data === undefined &&
       !effectiveCollapsed ? (
@@ -436,7 +476,6 @@ function ProjectSidebarImpl() {
                 : null
             }
             collapsed={effectiveCollapsed}
-            showProjectChats={showProjectChats}
             onNavigate={isMobile ? closeMobile : undefined}
             accent={accentBySlug.get(project.slug)}
             attentionCount={attentionByProject.get(project.slug) ?? 0}
@@ -461,7 +500,6 @@ function ProjectSidebarImpl() {
           }
         />
       )}
-      {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
       {archivedCount > 0 && !effectiveCollapsed && (
         <DisclosureToggle
           className="sidebar__archived-toggle"
@@ -536,7 +574,7 @@ function ProjectSidebarImpl() {
             onKeyDown={handleNavigationKeyDown}
             data-resizing={resizing || undefined}
             style={
-              showProjectChats && sidebarWidth.width !== null
+              resizable && sidebarWidth.width !== null
                 ? ({
                     '--sidebar-width': `${Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarWidth.width, sidebarMaxWidth()))}px`,
                   } as CSSProperties)
@@ -584,21 +622,8 @@ function ProjectSidebarImpl() {
                 </span>
                 <span className="sidebar__project-name">Home</span>
               </button>
-              <LazyBoundary
-                load={loadQuietSidebar}
-                pending={
-                  <span className="sidebar__row-placeholder" aria-hidden="true">
-                    <span className="sidebar__nav-icon" />
-                  </span>
-                }
-                surface={{ id: 'sidebar-places', label: 'places' }}
-                componentProps={{ part: 'places' as const, ...quietProps }}
-              />
-              {/* #2059 (D3): Activity sits directly under Home as the panel's
-              other place. The destination rows used to be a band at the
-              BOTTOM of the panel, below the projects, because that band was
-              mostly configuration; with the configuration gone the one row
-              left belongs beside the place it is a peer of. */}
+              {/* The other places sit directly under Home, in the
+              destination registry's sidebar order: Chats, then Automations. */}
               <ProjectSidebarNav
                 currentPin={
                   (effectiveCollapsed || !sidebarSections?.orbit) &&
@@ -609,6 +634,9 @@ function ProjectSidebarImpl() {
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={closeMobile}
+                chatsNeedYou={chatsNeedYou}
+                dockChats={chatInSideDock ? 'dock' : 'list in the dock'}
+                onOpenDockChats={openDockChats}
               />
               {arrangeSections ? (
                 <LazyBoundary
@@ -671,7 +699,7 @@ function ProjectSidebarImpl() {
               pending={null}
               surface={{ id: 'sidebar-account', label: 'account' }}
             />
-            {showProjectChats && (
+            {resizable && (
               <ResizeEdge
                 label="Resize sidebar"
                 edge="end"

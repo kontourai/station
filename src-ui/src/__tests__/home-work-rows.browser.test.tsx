@@ -289,7 +289,8 @@ test.each([390, 1440] as const)(
           entry.title?.startsWith('Created '),
         );
         if (phone) {
-          expect(measured.rows.length, theme).toBe(7);
+          // The idle chat is a one-line row, which has no lines to align.
+          expect(measured.rows.length, theme).toBe(6);
           expect(
             Math.abs(measured.fold.caretLeft - row!.titleLeft),
             theme,
