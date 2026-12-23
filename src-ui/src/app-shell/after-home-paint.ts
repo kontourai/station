@@ -1,6 +1,3 @@
-/** Whether the code a first message needs is here (`chat-preload.ts`). */
-export const chatCode = { ready: false };
-
 const homePaint = new EventTarget();
 let painted = false;
 

@@ -241,9 +241,7 @@ outlet already shows a skeleton but the nav said nothing. The sidebar warms
 the Automations, Customize and Settings code in idle time after the first view
 paints, and a row warms its own destination on pointer or focus
 ([route-preload](../../src-ui/src/app-shell/route-preload.ts)), so a warmed
-first visit commits the page without the placeholder. The chat's code follows
-them ([chat-preload](../../src-ui/src/app-shell/chat-preload.ts)), so a message
-started during an outage has a chat to wait in.
+first visit commits the page without the placeholder.
 
 ### Expressive page transitions
 

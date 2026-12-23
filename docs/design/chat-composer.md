@@ -528,9 +528,9 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
   else the chat composer. After Start the new chat's composer takes focus and
   regains it across its loading disables until the chat is writable, unless
   the person moves focus or clicks away (a window switch does not count).
-- **Start during an outage**: the chat opens and its message reads **Sends when
-  connected**. If the chat's code has not loaded, nothing starts: the text stays
-  in the field, a line under it says why, and the person presses Start again.
+- **Start on Home or a Project during an outage**: nothing starts. The text stays in the field, a line
+  under it says why, and the person presses Start again when Station is back. A
+  message sent in an open chat waits there as **Sends when connected**.
 
 The Project page opens on Overview and keeps its shared Project Room separate
 from direct Agent conversations. The shared Agent & model control sits

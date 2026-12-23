@@ -7,10 +7,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import {
-  chatCode,
-  markHomeStartPainted,
-} from '../../app-shell/after-home-paint';
+import { markHomeStartPainted } from '../../app-shell/after-home-paint';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -27,7 +24,7 @@ import {
 } from '../../hooks/startContext';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
-import { useStationReachable } from '../../hooks/useOwnFailure';
+import { recheckStation, useStationReachable } from '../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -746,9 +743,10 @@ export function HomeStartComposer({
       return;
     }
     if (inFlight.current) return;
-    // The chat would show the message as "Sends when connected". Without its
-    // code it could show nothing, so the message stays where it can be read.
-    if (!reachable && !chatCode.ready) {
+    // The chat may not be able to load, which would put the message out of
+    // sight, so it stays here. The answer may be old: ask again.
+    if (!reachable) {
+      recheckStation();
       if (bound) firstRun?.declineDefault();
       setNotice({ text: KEPT_FOR_STATION, tone: 'alert' });
       return;

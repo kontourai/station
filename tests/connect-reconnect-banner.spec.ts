@@ -521,94 +521,65 @@ test.describe('compatibility-aware reconnect', () => {
     });
 
     for (const width of [390, 1280]) {
-      for (const chatHere of [true, false]) {
-        test(`Start during an outage ${chatHere ? 'shows the message in its chat' : 'keeps the message on Home and says why'} at ${width}px`, async ({
-          page,
-        }, testInfo) => {
-          await page.setViewportSize({ width, height: 844 });
-          const commands: Array<Record<string, unknown>> = [];
-          await mockTaskFirstHome(page, { commands });
-          await seedConnection(page);
-          const state = {
-            healthy: true,
-            bootId: 'boot-1',
-            inFlight: 0,
-            maxInFlight: 0,
-          };
-          await installTransport(page, state);
-          await page.route('**/api/**', (route) =>
+      test(`Start during an outage keeps the message and says why at ${width}px`, async ({
+        page,
+      }, testInfo) => {
+        await page.setViewportSize({ width, height: 844 });
+        const commands: Array<Record<string, unknown>> = [];
+        await mockTaskFirstHome(page, { commands });
+        await seedConnection(page);
+        const state = {
+          healthy: true,
+          bootId: 'boot-1',
+          inFlight: 0,
+          maxInFlight: 0,
+        };
+        await installTransport(page, state);
+        for (const part of ['**/api/**', '**/assets/**'])
+          await page.route(part, (route) =>
             state.healthy ? route.fallback() : route.abort('connectionrefused'),
           );
-          const sends = () =>
-            commands.filter((one) => one.type === 'sendExecutionMessage')
-              .length;
-          // The chat's code, last fetched while Home sat idle.
-          let fetchedAt = 0;
-          await page.route('**/assets/**', (route) => {
-            const chat = /\/ChatDockBody-/.test(route.request().url());
-            if (!state.healthy || (chat && !chatHere))
-              return route.abort('connectionrefused');
-            if (chat || fetchedAt) fetchedAt = Date.now();
-            return route.continue();
-          });
-          await page.goto('/');
-          const home = page.getByRole('form', { name: 'Start work' });
-          const field = home.getByRole('textbox', {
-            name: 'What would you like done?',
-          });
-          await field.fill('Summarise the release notes');
-          const start = home.getByRole('button', {
-            name: 'Start',
-            exact: true,
-          });
-          await expect(start).toBeEnabled();
-          if (chatHere)
-            await expect
-              .poll(() => fetchedAt > 0 && Date.now() - fetchedAt > 2_000, {
-                timeout: 30_000,
-              })
-              .toBe(true);
-
-          state.healthy = false;
-          const check = () =>
-            page.evaluate(() => window.dispatchEvent(new Event('online')));
-          await check();
-          await expect(
-            page.getByTestId('app-toolbar-connection'),
-          ).toHaveAttribute('aria-label', /Can't connect/);
-          await start.click();
-          const kept = home.getByText(
-            /^Can't connect to Station\. Your message/,
-          );
-          if (chatHere) {
-            await expect(page.getByText('Sends when connected')).toBeVisible();
-            await expect(
-              page.getByText('Summarise the release notes').last(),
-            ).toBeVisible();
-            await expect(kept).toHaveCount(0);
-          } else {
-            await expect(kept).toBeVisible();
-            await expect(field).toHaveValue('Summarise the release notes');
-          }
-          await expect(
-            page.getByText("Couldn't load this part of Station"),
-          ).toHaveCount(0);
-          await page.screenshot({
-            path: testInfo.outputPath(`start-${width}-${chatHere}.png`),
-          });
-          expect(sends()).toBe(0);
-
-          state.healthy = true;
-          await check();
-          if (chatHere) {
-            await expect.poll(sends, { timeout: 30_000 }).toBe(1);
-          } else {
-            await expect(kept).toHaveCount(0);
-            await expect(field).toHaveValue('Summarise the release notes');
-            expect(sends()).toBe(0);
-          }
+        const sent = () =>
+          commands
+            .filter((one) => one.type === 'sendExecutionMessage')
+            .map((one) => (one.input as { message?: string }).message);
+        const message = 'Summarise the release notes';
+        await page.goto('/');
+        const home = page.getByRole('form', { name: 'Start work' });
+        const field = home.getByRole('textbox', {
+          name: 'What would you like done?',
         });
-      }
+        await field.fill(message);
+        const start = home.getByRole('button', { name: 'Start', exact: true });
+        await expect(start).toBeEnabled();
+
+        state.healthy = false;
+        const check = () =>
+          page.evaluate(() => window.dispatchEvent(new Event('online')));
+        await check();
+        await expect(
+          page.getByTestId('app-toolbar-connection'),
+        ).toHaveAttribute('aria-label', /Can't connect/);
+        await start.click();
+        const kept = home.getByText(/^Can't connect to Station\. Your message/);
+        await expect(kept).toHaveCount(1);
+        await expect(field).toHaveValue(message);
+        await expect(
+          page.getByText("Couldn't load this part of Station"),
+        ).toHaveCount(0);
+        await page.screenshot({
+          path: testInfo.outputPath(`start-in-outage-${width}.png`),
+        });
+
+        // Back: nothing starts by itself, and one press sends it once.
+        state.healthy = true;
+        await check();
+        await expect(kept).toHaveCount(0);
+        await expect(field).toHaveValue(message);
+        expect(sent()).toEqual([]);
+        await start.click();
+        await expect.poll(sent).toEqual([message]);
+      });
     }
 
     test('opens a page that could not load once the Station is back', async ({

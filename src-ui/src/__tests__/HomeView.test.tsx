@@ -23,7 +23,6 @@ import {
   test,
   vi,
 } from 'vitest';
-import { chatCode } from '../app-shell/after-home-paint';
 import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
 import { foundEnginesLede } from '../components/home/found-engines';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -825,18 +824,19 @@ describe('HomeView', () => {
   describe('while the Station cannot be reached', () => {
     const KEPT = /^Can't connect to Station\. Your message is kept here/;
     const opened = vi.fn((event: Event) => event.preventDefault());
+    const recheck = vi.fn();
     beforeEach(() => {
       opened.mockClear();
+      recheck.mockClear();
       window.addEventListener('station:open-new-chat', opened);
     });
     afterEach(() => {
       window.removeEventListener('station:open-new-chat', opened);
-      chatCode.ready = false;
       act(() => publishStationReachability(true));
     });
     const press = async () => {
       await renderHomeView({ continuation: null, onNavigate: vi.fn() });
-      act(() => publishStationReachability(false));
+      act(() => publishStationReachability(false, recheck));
       const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
         name: 'What would you like done?',
       });
@@ -846,8 +846,9 @@ describe('HomeView', () => {
       return field;
     };
 
-    test('Start keeps the message and says why when the chat cannot be shown', async () => {
+    test('Start keeps the message, says why once and asks for the Station again', async () => {
       const field = await press();
+      expect(recheck).toHaveBeenCalledTimes(1);
       expect(opened).not.toHaveBeenCalled();
       expect(field.value).toBe('Help me plan my day');
       // Once, however often it is pressed.
@@ -861,13 +862,6 @@ describe('HomeView', () => {
       expect(opened).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Start' }));
       expect(opened).toHaveBeenCalledTimes(1);
-    });
-
-    test('Start opens the chat, which holds the message, when its code is here', async () => {
-      chatCode.ready = true;
-      await press();
-      expect(opened).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText(KEPT)).toBeNull();
     });
   });
 

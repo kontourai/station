@@ -28,6 +28,9 @@ export function useStationReachable(): boolean {
   return useSyncExternalStore(subscribe, read, read);
 }
 
+/** Asks whether the Station can be reached now. */
+export const recheckStation = () => current.recheck?.();
+
 /** Time for a check to answer, and for a returning Station to serve the part. */
 const SETTLE_MS = 3_000;
 
