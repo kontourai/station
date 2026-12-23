@@ -63,11 +63,7 @@
 }
 
 .finished-row[data-selected] > .finished-row__open {
-  background: linear-gradient(
-    to right,
-    var(--k-brand) 3px,
-    var(--k-active-soft) 3px
-  );
+  background: var(--k-active-soft);
 }
 
 /* The menu stands where the time is, so showing it moves nothing. */
@@ -116,4 +112,14 @@
   );
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+}
+
+/* Which entry stands beside the list, said by more than its colour. */
+.finished-row[data-selected]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--k-space-1);
+  background: var(--k-brand);
+  content: "";
 }

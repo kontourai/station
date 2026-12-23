@@ -21,11 +21,8 @@
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
 .need-row[data-selected] {
-  background: linear-gradient(
-    to right,
-    var(--k-brand) 3px,
-    var(--k-active-soft) 3px
-  );
+  position: relative;
+  background: var(--k-active-soft);
 }
 .need-row__mark {
   display: grid;
@@ -124,4 +121,14 @@
     -webkit-box-orient: vertical;
     white-space: normal;
   }
+}
+
+/* Which entry stands beside the list, said by more than its colour. */
+.need-row[data-selected]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--k-space-1);
+  background: var(--k-brand);
+  content: "";
 }
