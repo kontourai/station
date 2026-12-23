@@ -10,20 +10,21 @@ export function composeLocalMedia(home: string) {
 }
 
 /**
- * Walkthroughs and Local speech graduated on 2026-12-21. Clients read each
- * catalog entry as "this Station serves it" (an older host still lists its
- * preview the same way), so only a personal host, where the media routes are
- * mounted, keeps the entries.
+ * Local speech graduated on 2026-12-21; Walkthroughs stays a Feature Preview
+ * (owner decision 2026-12-23: with Visual assistance it becomes one feature,
+ * "Show it", after the first Stable). Bound only on a personal host, where
+ * the media routes are mounted. Clients read the local-speech entry as "this
+ * Station serves it". The media-tool download both share stays open: it
+ * served Walkthroughs or Local speech, and Local speech is always on.
  */
-export function keepLocalMediaCatalogEntries(
-  featurePreviews: Pick<FeaturePreviewRegistry, 'keepGraduated'>,
-): void {
-  featurePreviews.keepGraduated({
+export function bindLocalMediaPreviews(
+  featurePreviews: FeaturePreviewRegistry,
+) {
+  const walkthroughsPreview = featurePreviews.bind({
     id: 'walkthroughs',
     label: 'Walkthroughs',
     description:
-      'Now part of Station on this computer. This switch can no longer be changed.',
-    enabled: () => true,
+      'Import narrated screen recordings into Walkthroughs that agents can read. Processing stays on this Station; missing media and speech tools need a one-time consented download.',
   });
   featurePreviews.keepGraduated({
     id: 'local-speech',
@@ -32,4 +33,5 @@ export function keepLocalMediaCatalogEntries(
       'Now part of Settings › Chat and voice. This switch can no longer be changed.',
     enabled: () => true,
   });
+  return { walkthroughsPreview };
 }

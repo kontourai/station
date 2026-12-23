@@ -404,7 +404,7 @@ and accounts for the 120-frame cap. Bounds refuse without truncation.
 in [runtime-routes.ts](../../../src-server/runtime/routes/runtime-routes.ts) is the
 composition point supplied by [bootstrap](../../../src-server/runtime/bootstrap/station-runtime.ts)
 with the same acquisition and recognizer used by speech routes and decoding.
-Walkthrough routes are mounted only on a personal host;
+Personal-host routes select the live Walkthroughs preview before every operation;
 MCP uses these routes and preserves typed refusals while keeping tool discovery stable. [Routes](../../../src-server/routes/walkthroughs.ts)
 resolve the canonical Project and authorize view/drive with Browser's Project
 authorizer. Project revision and drive standing are rechecked under the Project

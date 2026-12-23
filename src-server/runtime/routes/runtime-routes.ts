@@ -355,7 +355,7 @@ import { WalkthroughService } from '../../services/walkthroughs/walkthrough-serv
 import { errorMessage } from '../../utils/error-message.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import { RouteError } from '../../utils/route-error.js';
-import { keepLocalMediaCatalogEntries } from '../bootstrap/local-media-runtime.js';
+import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
 import type { StationHttpApp } from '../bootstrap/station-http-app.js';
@@ -5898,7 +5898,11 @@ export function configureRuntimeRoutes(
   // wherever the Browser pane is, on a personal host.
   const browserExperienceEnabled = () => isPersonalHost;
   const mediaTools = context.mediaTools;
-  if (isPersonalHost) keepLocalMediaCatalogEntries(context.featurePreviews);
+  // Walkthroughs stays a preview; Local speech is a graduated entry. Both
+  // only on a personal host, where the media routes are mounted.
+  const localMediaPreviews = isPersonalHost
+    ? bindLocalMediaPreviews(context.featurePreviews)
+    : undefined;
   // Who may use which device (D5/D12): bound in the mobile-device block
   // below (`deviceAccessFromShares`); read at request time, so every request
   // sees the bound implementation and one with none bound is refused.
@@ -10743,19 +10747,15 @@ export function configureRuntimeRoutes(
   });
   for (const path of REQUEST_STATION_CONTROL_PATHS)
     context.app.use(path, requestStationControl);
-  // Visual assistance graduated on 2026-12-21. Clients read this entry from
-  // the Station that answers, so an older Station that can still refuse a
-  // visual question answers with its own preview choice instead.
-  context.featurePreviews.keepGraduated({
-    id: 'visual-assistance',
-    label: 'Visual assistance',
-    description:
-      'Now part of the Browser and Device panes. This switch can no longer be changed.',
-    enabled: () => true,
-  });
   context.app.route(
     '/',
     createInvokeRoutes(runtimeContext, {
+      visualAssistance: context.featurePreviews.bind({
+        id: 'visual-assistance',
+        label: 'Visual assistance',
+        description:
+          'Ask about a screen, get a visual guide or draft work for an agent. Sharing images can use model credits.',
+      }),
       readAuthorityForRequest: conversationReadAuthorityForRequest,
     }),
   );
@@ -11497,7 +11497,7 @@ export function configureRuntimeRoutes(
     ];
     const taskCaptures = taskCaptureService;
     const taskWalkthroughs =
-      taskCaptures && liveSurfaceRegistry
+      taskCaptures && liveSurfaceRegistry && localMediaPreviews
         ? new TaskWalkthroughStore({
             files: () =>
               new ProjectFileTransactions(
@@ -11512,23 +11512,33 @@ export function configureRuntimeRoutes(
             forbiddenRoots: captureForbiddenRoots,
           })
         : undefined;
-    if (taskCaptures && taskWalkthroughs && captureRuntime) {
+    if (
+      taskCaptures &&
+      taskWalkthroughs &&
+      captureRuntime &&
+      localMediaPreviews
+    ) {
       humanTaskClip = new BrowserHumanTaskClip({
         runtime: captureRuntime,
         captures: taskCaptures,
         store: taskWalkthroughs,
+        preview: localMediaPreviews.walkthroughsPreview,
         localProjectIdFor: captureProjectIdFor,
         isCurrent: isRequestPrincipalCurrent,
       });
     }
     taskRecordings =
-      taskCaptures && taskWalkthroughs && liveSurfaceRegistry
+      taskCaptures &&
+      taskWalkthroughs &&
+      liveSurfaceRegistry &&
+      localMediaPreviews
         ? new TaskBrowserRecording({
             captures: taskCaptures,
             registry: captureRegistry,
             surfaces: liveSurfaceRegistry,
             surfaceIdFor: browserService.surfaceIdFor,
             resolver: context.walkthroughImportDependencies.resolver,
+            preview: localMediaPreviews.walkthroughsPreview,
             store: taskWalkthroughs,
             limiter: recordingLimiter,
           })
@@ -11547,12 +11557,13 @@ export function configureRuntimeRoutes(
           logger: context.logger,
           runtime: captureRuntime,
           captures: taskCaptures,
-          ...(deviceRecordings && liveSurfaceRegistry
+          ...(deviceRecordings && liveSurfaceRegistry && localMediaPreviews
             ? {
                 deviceRecordings: {
                   manager: deviceRecordings,
                   surfaces: liveSurfaceRegistry,
                   enabled: deviceLoopEnabled,
+                  walkthroughPreview: localMediaPreviews.walkthroughsPreview,
                 },
               }
             : {}),
@@ -11611,7 +11622,14 @@ export function configureRuntimeRoutes(
                 }),
               }
             : {}),
-          ...(taskWalkthroughs ? { walkthroughs: taskWalkthroughs } : {}),
+          ...(taskWalkthroughs && localMediaPreviews
+            ? {
+                walkthroughs: {
+                  store: taskWalkthroughs,
+                  preview: localMediaPreviews.walkthroughsPreview,
+                },
+              }
+            : {}),
           registry: captureRegistry,
           authorizeProject: authorizeBrowserProject,
           isStationInternalRequest,
@@ -14274,7 +14292,7 @@ export function configureRuntimeRoutes(
       code: 'project_conversations_unavailable',
     });
   });
-  if (isPersonalHost) {
+  if (localMediaPreviews) {
     const walkthroughs = new WalkthroughService({
       ...context.walkthroughImportDependencies,
       files: new ProjectFileTransactions(
@@ -14288,6 +14306,7 @@ export function configureRuntimeRoutes(
       '/api/projects/:projectSlug/walkthroughs',
       createWalkthroughRoutes({
         service: walkthroughs,
+        preview: localMediaPreviews.walkthroughsPreview,
         project: (slug) => context.projectService.getProject(slug),
         authorize: createBrowserProjectAuthorizer({
           operator: (request) => projectMembershipAuthority(request).operator(),

@@ -79,13 +79,17 @@ Use `station walkthrough import <file> --project <slug>`, then list/show, or
 `list_walkthroughs` and `get_walkthrough` on station-control. Reads need Project
 view authority; imports need drive. MCP returns images in pages of at most four.
 Missing media tools or speech models refuse the import and list the consented
-downloads. Consent with `station media-tools download --yes`. MCP tools call
-the live server routes at call time. Walkthroughs are served on a personal
-Station, whose runtime shares one downloader and recognizer; a hosted Station
-does not serve them. See [Walkthrough imports](../guides/walkthroughs.md).
+downloads. Walkthroughs is a default-off Feature Preview: enable it in
+Settings → Advanced → Feature previews, then consent with
+`station media-tools download --yes`. CLI and MCP calls preserve the typed
+`feature_preview_disabled` refusal while off. MCP tools remain advertised and
+recheck through the live server routes at call time. Walkthroughs are served
+on a personal Station, whose runtime shares one downloader and recognizer; a
+hosted Station does not serve them. See [Walkthrough imports](../guides/walkthroughs.md).
 
 The sensitive `browser_record_to_task` tool can also save a silent Browser clip
-to the bound lead Session's Task. Open it under Review's Screens.
+to the bound lead Session's Task. With the Walkthroughs preview on, open it
+under Review's Screens.
 Cancelling the call, closing the Browser, or
 stopping Station cancels an in-progress recording and removes its staging.
 This path uses Task-scoped reads, separate from Project imports; see

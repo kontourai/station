@@ -20,6 +20,11 @@ import {
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { getAgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { runtimeAgentKey } from '../../services/agents/runtime-agent-identity.js';
+import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { chatRequests } from '../../telemetry/metrics.js';
 import {
   errorMessage,
@@ -94,6 +99,7 @@ function nativeInvocationErrorResponse(
 export function createInvokeRoutes(
   ctx: RuntimeContext,
   options: {
+    visualAssistance?: FeaturePreviewSelector;
     /** Runtime composition mints this from immutable request ingress. */
     readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
   } = {},
@@ -411,6 +417,19 @@ export function createInvokeRoutes(
           system,
         } = getBody(c);
         if (visual) {
+          const preview = options.visualAssistance;
+          if (!preview)
+            throw new FeaturePreviewDisabledError(
+              'visual-assistance',
+              'Visual assistance',
+            );
+          const check = () =>
+            requireFeaturePreview(
+              preview,
+              'visual-assistance',
+              'Visual assistance',
+            );
+          check();
           if (
             toolIds.length ||
             schema !== undefined ||
@@ -438,7 +457,7 @@ export function createInvokeRoutes(
               (visual.mode === 'guide'
                 ? 'Answer briefly. Only when suggesting a visible target, put POINT x y on its own final line. Use percentages from 0 to 100 measured from the top left of the last image. Omit the line if unsure.'
                 : 'Answer the question concisely based on the images.'),
-            visual: { frames: visual.frames, signal: c.req.raw.signal },
+            visual: { frames: visual.frames, check, signal: c.req.raw.signal },
           });
           return c.json(response);
         }
@@ -454,6 +473,8 @@ export function createInvokeRoutes(
         });
         return c.json(response);
       } catch (error: unknown) {
+        if (error instanceof FeaturePreviewDisabledError)
+          return c.json(error.refusal, 404);
         return nativeInvocationErrorResponse(ctx, 'Failed to invoke', error);
       }
     },

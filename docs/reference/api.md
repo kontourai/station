@@ -427,9 +427,10 @@ and [SDK helpers](sdk.md#personal-conversation-resolution-and-turn-directory).
 Personal hosts mount these Project-independent routes; hosted deployments do
 not. All requests require current authentication. See [local speech](../guides/local-speech.md)
 for limits and the implementation/evidence owners. A personal host also lists
-`local-speech` and `walkthroughs` in `GET /api/feature-previews` as read-only
-graduated entries that read on; clients use them to tell that this Station
-serves these routes.
+`local-speech` in `GET /api/feature-previews` as a read-only graduated entry
+that reads on; clients use it to tell that this Station serves these routes.
+The media-tools routes serve both Local speech and Walkthroughs and need no
+switch.
 
 | Route | Authority | Response |
 | --- | --- | --- |
@@ -9369,13 +9370,14 @@ selection is `model` → configured `invokeModel` → `defaultModel`; structured
 formatting uses `structureModel` → configured `structureModel` → resolved invoke
 model. Both are resolved through Station's model-selection path.
 
-For [Visual assistance](../guides/visual-assistance.md), a nonblank `prompt`
-can include `visual` alongside it. Set `visual.mode` to `ask` or
+With [Visual assistance](../guides/visual-assistance.md) enabled, a nonblank
+`prompt` can include `visual` alongside it. Set `visual.mode` to `ask` or
 `guide` and `visual.frames` to one through four JPEG data URLs in time order
 (`data:image/jpeg;base64,` prefix, at most 700,000 characters each).
 The [route](../../src-server/routes/agents/invoke.ts) requires Station Agent
 access and uses only the configured invoke or default model, one step and
-no tools. Omit schema, tools, model selectors, system and maxSteps. Guide may end
+no tools. Omit schema, tools, model selectors, system and maxSteps. A disabled
+preview returns 404 with `code: "feature_preview_disabled"`. Guide may end
 the response with `POINT x y` in percentages from the last image's top left.
 A point is advisory. Draft uses chat attachment intake separately.
 
@@ -11490,7 +11492,9 @@ source contracts.
 
 The personal-host [Walkthrough routes](../../src-server/routes/walkthroughs.ts)
 mount at `/api/projects/:projectSlug/walkthroughs` with the shared runtime
-media resolution and transcription. `POST /import?filename=<plain-name>`
+media resolution and transcription. All leaves require the default-off
+**Walkthroughs** Feature Preview. Off returns the typed HTTP 404 refusal
+`feature_preview_disabled`; enable it in Settings → Advanced → Feature previews. `POST /import?filename=<plain-name>`
 accepts raw video bytes with UUID header `x-walkthrough-request-id`, returning
 202 with an `ActionOperation` and optional typed terminal outcome. Read status
 at `GET /imports/:requestId`, list at `GET /`, read a manifest at `GET /:id`,
@@ -11567,7 +11571,8 @@ Task room request authority. Reads require `orchestration:read`; comment
 mutations and persisting Browser captures require `orchestration:operate`.
 Comment mutations require a stable `operationId`.
 
-The Task clip read leaves use the Task's current person-review authority and `orchestration:read`; internal
+The Task clip read leaves also require the **Walkthroughs** preview. They use
+the Task's current person-review authority and `orchestration:read`; internal
 Station requests are refused. The responses are `Cache-Control: no-store`.
 Clips are scoped to Project, Task and creation time:
 

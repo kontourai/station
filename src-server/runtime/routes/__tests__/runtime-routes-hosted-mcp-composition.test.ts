@@ -357,10 +357,11 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     );
   });
 
-  // Walkthroughs and Local speech graduated on 2026-12-21. Clients read
-  // their catalog entries as "this Station serves it", so a hosted Station,
-  // which mounts no media routes, must not list them.
-  test('only a personal runtime lists Walkthroughs and Local speech, read-only and on', async () => {
+  // Local speech graduated on 2026-12-21; Walkthroughs stays a preview
+  // (owner decision 2026-12-23). Clients read both entries as "this Station
+  // serves it", so a hosted Station, which mounts no media routes, must not
+  // list either.
+  test('only a personal runtime lists Walkthroughs (a switch) and Local speech (read-only and on)', async () => {
     const catalog = async (hosted: boolean) => {
       const home = makeTempDir('station-local-media-catalog-');
       if (hosted) {
@@ -404,9 +405,10 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       };
       const before = await read();
       if (hosted) return before;
-      // Not a switch any more: the update is refused and nothing changes.
+      // Local speech is not a switch any more: the update is refused and
+      // nothing changes.
       const toggled = await app.request(
-        '/api/feature-previews/walkthroughs',
+        '/api/feature-previews/local-speech',
         {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -419,18 +421,23 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       return before;
     };
     expect(await catalog(true)).toEqual([]);
-    expect(await catalog(false)).toEqual([
-      expect.objectContaining({
-        id: 'walkthroughs',
-        enabled: true,
-        graduated: true,
-      }),
-      expect.objectContaining({
-        id: 'local-speech',
-        enabled: true,
-        graduated: true,
-      }),
-    ]);
+    const personal = await catalog(false);
+    expect(personal).toHaveLength(2);
+    expect(personal).toContainEqual(
+      expect.objectContaining({ id: 'walkthroughs', enabled: false }),
+    );
+    expect(
+      personal.find(({ id }) => id === 'walkthroughs')?.graduated,
+    ).not.toBe(true);
+    expect(personal).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'local-speech',
+          enabled: true,
+          graduated: true,
+        }),
+      ]),
+    );
   });
 
   // #5869: the real runtime composition binds the GitHub new item triggers
@@ -1731,6 +1738,7 @@ test('personal Walkthrough imports bind canonical request authority before creat
       },
     }),
   );
+  await previews.setEnabled('walkthroughs', true);
   const id = randomUUID();
   const response = await app.request(
     '/api/projects/alpha/walkthroughs/import?filename=screen.mp4',

@@ -322,6 +322,7 @@ async function harness(
         manager: recordingManager,
         surfaces,
         enabled: () => true,
+        walkthroughPreview: { select: ({ enabled }) => enabled() },
       },
       devices: new TaskDeviceCapture({
         captures,

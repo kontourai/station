@@ -8,7 +8,7 @@ the desktop installer have separate controls.
 ## December 21 retirement
 
 On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**. Seven lanes removed 122 switches, their lifecycle records and
+workspace**. Seven lanes removed 120 switches, their lifecycle records and
 their settings rows. Previews whose behavior can spend credits, share data,
 widen access or start work by itself became Station settings, off by default
 and carried over once from a saved "on". The rest graduated into ordinary
@@ -19,6 +19,9 @@ data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
 `chat-workspace` is still offered, by the owner's decision.
+
+Postponed: Visual assistance and Walkthroughs stay previews; they become one
+feature, "Show it", after the first Stable.
 
 Postponed: Context compaction stays a preview; Station's own automatic
 shortening replaces it (always on, no setting).
@@ -180,8 +183,6 @@ preview" outcomes are superseded.
 | `usage-by-agent` | Usage by agent | Engines | Graduated. |
 | `usage-status-capsule` | Usage status in the header | Engines | Graduated. |
 | `usage-views` | Usage views | Engines | Graduated. |
-| `visual-assistance` | Visual assistance | Chat | Graduated. |
-| `walkthroughs` | Walkthroughs | Chat | Graduated. |
 | `notification-inbox` | Notification inbox | Chat | Graduated. |
 | `paired-station-chats` | Paired Station chats | Chat | Graduated. |
 | `settings-overview` | Settings overview | Chat | Graduated. |

@@ -40,9 +40,11 @@ both imports and transcription requests: one runs, four wait FIFO with queued
 cancellation, and overflow returns `busy`. The 15-minute deadline includes waiting.
 [Runtime composition](../../../src-server/runtime/bootstrap/local-media-runtime.ts)
 composes them on a personal host, which alone mounts the media-tools,
-transcription and Walkthrough routes and lists Walkthroughs and Local speech
-in the preview catalog as graduated entries. Existing device decoding uses
-already-present tools. Device setup is a second consent path for ffmpeg alone: the operator-only, person-only `POST
+transcription and Walkthrough routes. It binds the default-off Walkthroughs
+preview, which every Walkthrough route and Task clip checks, and lists Local
+speech as a graduated entry. The media-tools routes need neither switch,
+since Local speech is always on there; transcription needs none. Existing
+device decoding uses already-present tools. Device setup is a second consent path for ffmpeg alone: the operator-only, person-only `POST
 /api/mobile-devices/toolchain/ffmpeg` passes the literal consent to the same
 acquisition's download operation with only the ffmpeg component
 ([device toolchain service](../../../src-server/services/devices/toolchain/device-toolchain-service.ts)). The

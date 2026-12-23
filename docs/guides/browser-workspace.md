@@ -132,8 +132,8 @@ for the shared owners and promotion evidence.
 
 ## Capture and inspect a page
 
-Choose [**Ask → Share live view**](visual-assistance.md) to talk while using
-the page.
+With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask →
+Share live view** to talk while using the page.
 Use the microphone for dictation or the waveform for hands-free questions.
 Each question includes up to four recent pictures. Use **Pause** before
 entering private information. For a picture you can inspect before sending,
@@ -200,7 +200,7 @@ cover storage and limits.
 Choose **Capture → Record**, then **Stop recording**. If the chat is a Task's lead
 Session and the Task workspace was clean when you started, **Add to Task
 clips** saves the clip to the Task. An Agent can call
-`browser_record_to_task`. Both need FFmpeg.
+`browser_record_to_task`. Both need FFmpeg and the **Walkthroughs** preview.
 See [Task clips](walkthroughs.md#record-a-task-clip).
 
 ## Profiles and network reach

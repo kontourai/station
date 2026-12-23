@@ -1,14 +1,15 @@
 # Local speech and media tools
 
 **Local speech** (`POST /api/transcription` and the **Station (local)**
-speech-to-text provider) and **Walkthroughs** (recording imports and reads; see
-the [import guide](walkthroughs.md)) work on a personal Station. A hosted Station
-does not serve them. Their shared services are composed in
-[local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts).
-Both were Feature Previews until 2026-12-21. A personal host still lists
-`local-speech` and `walkthroughs` in the preview catalog as read-only graduated
-entries that read on; the app registers **Station (local)** only for a Station
-that lists Local speech.
+speech-to-text provider) works on a personal Station; it was a Feature Preview
+until 2026-12-21. **Walkthroughs** (recording imports and reads; see the
+[import guide](walkthroughs.md)) is still a Station-wide **Feature Preview, off
+by default**: the operator enables it in **Settings → Advanced → Feature
+previews**. A hosted Station serves neither. Their shared services are composed
+in [local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts).
+A personal host lists `local-speech` in the preview catalog as a read-only
+graduated entry that reads on; the app registers **Station (local)** only for a
+Station that lists Local speech.
 
 The operator-only `/api/media-tools/status` and `/api/media-tools/download`
 routes serve both. Neither grants operator authority or download consent. No

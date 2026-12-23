@@ -1,6 +1,7 @@
 # Ask about a screen
 
-Ask and Guide need an image-capable
+Turn on **Settings → Advanced → Feature previews → Visual assistance** for
+this Station. The preview starts off. Ask and Guide need an image-capable
 [invoke model](../reference/api.md#global-invoke-no-agent-context) on Station.
 The model can differ from the Agent in your chat.
 

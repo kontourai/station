@@ -241,7 +241,8 @@ any Android foldable emulator have only fixture evidence.
 
 ## Screenshots, recordings and logs
 
-Choose [**Ask**](visual-assistance.md) on an interactive device view. **Share live view** lets you keep tapping and
+With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask** on
+an interactive device view. **Share live view** lets you keep tapping and
 swiping while asking questions about recent pictures. **Pause** clears
 those pictures. Tap **You** beside the device name to hand control back
 to the Agent or **Agent** to take it back. Use **⋯ → Review a snapshot**
@@ -250,7 +251,7 @@ Start outside immersive mode on a full device display.
 
 - **Capture → Save screenshot** downloads a PNG.
 - **Capture → Record to Task** saves a clip of up to 30 seconds to a Task on a
-  personal Station.
+  personal Station. It needs the **Walkthroughs** preview.
 - **⋯ → Logs** samples recent logs for one running app.
 
 ## Install and inspect an app

@@ -697,12 +697,12 @@ records the bound lead Session's Browser screencast, pins and rechecks a clean
 workspace, encodes a silent bounded WebM, and publishes a validated Walkthrough
 through [TaskWalkthroughStore](../../../src-server/services/walkthroughs/task-walkthrough-store.ts).
 The private scope includes Project, Task and Task creation time. The person
-routes recheck Task authority on each list,
+routes recheck the Walkthroughs preview and Task authority on each list,
 manifest, frame and digest-verified video read. These clips do not join the
 Project import list. The [Review clip list and player](../../../src-ui/src/views/task-workspace/review/TaskReviewClips.tsx)
 page metadata in fives and request a video only for an open player; unmount
 cancels the read, drops cached media and revokes its object URL. Review itself
-is served on personal hosts.
+is served on personal hosts, and clip access also requires `walkthroughs`.
 
 The [SDK hooks](../../../packages/sdk/src/query-domains/taskReview.ts) invalidate
 review reads after person mutations and support opt-in polling every three

@@ -9,6 +9,11 @@ import {
   actorOwnsSessionProfile,
   redactBrowserUrl,
 } from '../../services/browser/browser-session-registry.js';
+import {
+  FeaturePreviewDisabledError,
+  requireFeaturePreview,
+} from '../../services/feature-previews/feature-preview-refusal.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { LiveSurfaceRegistry } from '../../services/live-surface/registry.js';
 import type {
   ProjectTaskRoomRuntime,
@@ -37,8 +42,12 @@ export function createTaskReviewCaptureRoutes(deps: {
     manager: TaskDeviceRecording;
     surfaces: Pick<LiveSurfaceRegistry, 'get'>;
     enabled(): boolean;
+    walkthroughPreview: FeaturePreviewSelector;
   };
-  walkthroughs?: TaskWalkthroughStore;
+  walkthroughs?: {
+    store: TaskWalkthroughStore;
+    preview: FeaturePreviewSelector;
+  };
   registry: TaskCaptureBrowserRegistry;
   localProjectIdFor(identity: string): string | undefined;
   authorizeProject: BrowserProjectAuthorizer;
@@ -74,6 +83,8 @@ export function createTaskReviewCaptureRoutes(deps: {
   app.use('/:taskId/review/walkthroughs', captureBoundary);
   app.use('/:taskId/review/walkthroughs/*', captureBoundary);
   app.onError((error, c) => {
+    if (error instanceof FeaturePreviewDisabledError)
+      return c.json(error.refusal, 404);
     if (
       error instanceof TaskBrowserRecordingError &&
       error.code === 'recording-unavailable'
@@ -359,6 +370,11 @@ export function createTaskReviewCaptureRoutes(deps: {
         'capture-unavailable',
         'Device recording is unavailable.',
       );
+    requireFeaturePreview(
+      recording.walkthroughPreview,
+      'walkthroughs',
+      'Walkthroughs',
+    );
     if (!recording.enabled())
       return c.json(
         {
@@ -466,7 +482,12 @@ export function createTaskReviewCaptureRoutes(deps: {
         'not-found',
         'Task Walkthroughs unavailable.',
       );
-    return deps.walkthroughs;
+    requireFeaturePreview(
+      deps.walkthroughs.preview,
+      'walkthroughs',
+      'Walkthroughs',
+    );
+    return deps.walkthroughs.store;
   };
   app.get('/:taskId/review/walkthroughs', async (c) => {
     const store = walkthroughs();

@@ -904,7 +904,7 @@ Task capability and incarnation; a paired route-family grant alone is insufficie
 
 Task Review Walkthrough list, manifest, frame and video reads inherit the Task
 family's `orchestration:read` tier and independently recheck person-review
-authority and the Task incarnation. They refuse
+authority, the Task incarnation and the live Walkthroughs preview. They refuse
 Station-internal requests and use `no-store`; video reads verify the retained
 length and digest. The sensitive Browser recording tool requires a bound lead
 Session and publishes only after authority and clean-workspace rechecks. A clip

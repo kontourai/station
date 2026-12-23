@@ -1,13 +1,13 @@
 /**
  * Walkthroughs and local speech exist only on personal (non-hosted) Station
- * hosts. Their catalog entries, which clients read as "this Station serves
- * it", are kept only there, and so are the media routes and the Walkthrough
- * service.
+ * hosts. Their previews are bound only there, so the media routes and the
+ * Walkthrough service are reachable only through that binding.
  *
  * A STRUCTURAL rule, proven structurally like the Browser pane's gate beside
- * this file: the catalog entries are kept once, inside `if (isPersonalHost)`,
- * and every media mount and the Walkthrough service sit inside that gate.
- * Making either unconditional or moving a mount out turns this red.
+ * this file: `localMediaPreviews` must be derived from exactly
+ * `isPersonalHost`, bound once, and every media mount and the Walkthrough
+ * service must sit inside `if (localMediaPreviews)` or `if (isPersonalHost)`.
+ * Making the binding unconditional or moving a mount out turns this red.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,7 +47,9 @@ function isInsideMediaGate(node: ts.Node): boolean {
     if (
       ts.isIfStatement(parent) &&
       parent.thenStatement === child &&
-      parent.expression.getText(source) === 'isPersonalHost'
+      ['localMediaPreviews', 'isPersonalHost'].includes(
+        parent.expression.getText(source),
+      )
     )
       return true;
     child = parent;
@@ -56,10 +58,22 @@ function isInsideMediaGate(node: ts.Node): boolean {
 }
 
 describe('runtime routes: local media personal-host gate', () => {
-  test('the catalog entries are kept once, inside the personal-host gate', () => {
-    const kept = callsWith('keepLocalMediaCatalogEntries');
-    expect(kept).toHaveLength(1);
-    expect(kept.filter((node) => !isInsideMediaGate(node))).toEqual([]);
+  test('the preview binding is derived from exactly the personal-host gate, once', () => {
+    const declarations: ts.VariableDeclaration[] = [];
+    walk(source, (node) => {
+      if (
+        ts.isVariableDeclaration(node) &&
+        node.name.getText(source) === 'localMediaPreviews'
+      )
+        declarations.push(node);
+    });
+    expect(declarations).toHaveLength(1);
+    expect(
+      declarations[0]?.initializer?.getText(source).replace(/\s+/g, ' '),
+    ).toBe(
+      'isPersonalHost ? bindLocalMediaPreviews(context.featurePreviews) : undefined',
+    );
+    expect(callsWith('bindLocalMediaPreviews')).toHaveLength(1);
   });
 
   test('every media mount and the Walkthrough service are inside the gate', () => {

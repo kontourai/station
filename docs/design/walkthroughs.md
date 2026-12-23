@@ -1,12 +1,14 @@
 # Walkthroughs
 
-**Status (2026-10-25, Feature Preview integration; graduated 2026-12-21):** The
-branch combines the Walkthrough contract, video importer, local acquisition and
-transcription, CLI, and MCP reading path. **Walkthroughs** and **Local speech**
-were Station-wide Feature Previews until 2026-12-21; both now work on every
-personal Station with the shared downloader/recognizer. See
-[Walkthrough imports](../guides/walkthroughs.md) and
-[local speech](../guides/local-speech.md) for costs and recovery.
+**Status (2026-10-25, Feature Preview integration):** The branch combines the
+Walkthrough contract, video importer, local acquisition and transcription, CLI,
+and MCP reading path. **Walkthroughs** is a Station-wide Feature Preview,
+**off by default**: enable it in **Settings → Advanced → Feature previews**.
+After the first Stable it joins Visual assistance in one feature, "Show it".
+**Local speech** was a preview until 2026-12-21 and now works on every
+personal Station. The owning runtime binds the Walkthroughs selector beside
+the shared downloader/recognizer; see [Walkthrough imports](../guides/walkthroughs.md)
+and [local speech](../guides/local-speech.md) for gating, costs and recovery.
 Publication and unsynthesized human-speech accuracy remain unverified.
 Later Device Task clips extend the source identity and use the shared recorder;
 see the [current guide](../guides/walkthroughs.md#record-a-task-clip).
