@@ -30,6 +30,7 @@ import {
 import { useSurfaceVisibility } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeToDismiss } from '../../hooks/useSwipeToDismiss';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { notificationOpenTarget } from '../../lib/notificationStationOpen';
 import { prefersReducedMotion } from '../../lib/reduced-motion';
 import { requestTroubleshoot } from '../../lib/troubleshootEvents';
@@ -44,12 +45,15 @@ import {
   getApprovalClaims,
   subscribeApprovalClaims,
 } from '../status/approvalReveal';
+import notificationStyles from './NotificationContainer.css?inline';
 import { useStackClearance, useToastActivity } from './ToastActivity';
+import stackStyles from './ToastStack.css?inline';
 import { ToastSummary } from './ToastSummary';
 import { planToasts, type ToastPreferences, toastTarget } from './toast-plan';
-import './NotificationContainer.css';
-import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
-import './ToastStack.css';
+
+// Recover styles with the lazy module. Vite can remember a failed CSS
+// preload and otherwise leave a retried stack unstyled below the workspace.
+const styles = notificationStyles + stackStyles;
 
 type Notification = ReturnType<typeof useNotificationHistory>[number];
 
@@ -630,7 +634,7 @@ function ToastCard({
   );
 }
 
-export function ConnectedNotificationContainer({
+export default function ConnectedNotificationContainer({
   openRequest,
 }: {
   openRequest: number;
@@ -895,6 +899,7 @@ export function NotificationContainer({
       data-toast-motion={(preview && !prefersReducedMotion()) || undefined}
       aria-live="polite"
     >
+      <style>{styles}</style>
       {approvals.length > 0 && (
         <div className="notification-approval-queue" ref={approvalQueueRef}>
           <button

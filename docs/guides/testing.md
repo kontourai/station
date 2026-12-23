@@ -1357,7 +1357,9 @@ still fails verification. Independent workflows keep their own verdicts.
 On a merge group, `Merge-queue regression` checks the diff, integration plan
 and aggregate, then uses the trusted queue base to publish source status on
 the same runner. The separate workflow-run reconciler can recover a missed
-publication. Landing still requires both contexts.
+publication after the run ends; it does not run when a merge group starts, because
+it shares that job's lock and could hold a finished merge while waiting for a
+runner. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
