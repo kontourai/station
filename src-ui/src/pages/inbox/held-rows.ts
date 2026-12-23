@@ -35,6 +35,25 @@ export function holdRows<T>(
   return { rows, waiting: next.size };
 }
 
+/**
+ * The same rows with the new ones in their places. A row its source dropped,
+ * such as an answered request, still follows the row it stood under.
+ */
+export function admitRows<T>(
+  shown: readonly HeldRow<T>[],
+  incoming: readonly IncomingRow<T>[],
+): HeldRow<T>[] {
+  const rows: HeldRow<T>[] = incoming.map((row) => ({ ...row, gone: false }));
+  const listed = new Set(incoming.map(({ key }) => key));
+  shown.forEach((row, index) => {
+    if (listed.has(row.key)) return;
+    const above = shown[index - 1]?.key;
+    const at = rows.findIndex(({ key }) => key === above) + 1;
+    rows.splice(at, 0, { ...row, gone: true });
+  });
+  return rows;
+}
+
 const pageHidden = () => document.visibilityState === 'hidden';
 
 /** How long after a touch or a scroll a finger is still likely to come back. */
@@ -87,6 +106,7 @@ export function useHeldRows<T>(
 ) {
   const shown = useRef<{ rows: HeldRow<T>[]; release: number } | null>(null);
   const [release, setRelease] = useState(0);
+  const [, recheck] = useState(0);
   const showNew = useCallback(() => setRelease((count) => count + 1), []);
 
   const all = {
@@ -99,7 +119,10 @@ export function useHeldRows<T>(
       : all;
   // Asked only when something new is there: a row that merely left its source
   // keeps its place either way.
-  const held = kept.waiting > 0 && !onList() ? all : kept;
+  const held =
+    kept.waiting > 0 && shown.current && !onList()
+      ? { rows: admitRows(shown.current.rows, incoming), waiting: 0 }
+      : kept;
 
   useEffect(() => {
     shown.current = settled ? { rows: held.rows, release } : null;
@@ -108,10 +131,10 @@ export function useHeldRows<T>(
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => {
-      if (pageHidden() || !onList()) showNew();
+      if (!onList()) recheck((count) => count + 1);
     }, RECHECK_MS);
     return () => window.clearInterval(timer);
-  }, [waiting, onList, showNew]);
+  }, [waiting, onList]);
   useEffect(() => {
     const onChange = () => {
       if (pageHidden()) showNew();

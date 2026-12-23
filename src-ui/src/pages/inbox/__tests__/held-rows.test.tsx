@@ -74,6 +74,35 @@ test('rows of the first reads all show, however they arrive', () => {
   expect(keys(view)).toEqual(['a', 'b']);
 });
 
+test('a new row simply appears when nobody is on the list; an answered one stays', () => {
+  const view = mount([row('a'), row('b'), row('c')]);
+  view.rerender({ rows: [row('a'), row('c')], settled: true });
+  onList = false;
+  view.rerender({ rows: [row('new'), row('a'), row('c')], settled: true });
+  expect(view.result.current.rows).toEqual([
+    { key: 'new', item: 'new', gone: false },
+    { key: 'a', item: 'a', gone: false },
+    { key: 'b', item: 'b', gone: true },
+    { key: 'c', item: 'c', gone: false },
+  ]);
+  expect(view.result.current.waiting).toBe(0);
+});
+
+test('a waiting row comes in by itself once the person has left the list', () => {
+  vi.useFakeTimers();
+  try {
+    const view = mount([row('a')]);
+    view.rerender({ rows: [row('new'), row('a')], settled: true });
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(keys(view)).toEqual(['a']);
+    onList = false;
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(keys(view)).toEqual(['new', 'a']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('a page out of sight takes in everything', () => {
   const view = mount([row('a'), row('b')]);
   view.rerender({ rows: [row('new'), row('b')], settled: true });
