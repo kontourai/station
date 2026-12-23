@@ -503,7 +503,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await expect(bar.locator('.chat-dock__mobile-title-text')).toHaveText(
           'Chats',
         );
-        await expect(page.getByText('Agent handoff chat')).toBeVisible();
+        await expect(
+          page.locator('.chat-dock').getByText('Agent handoff chat'),
+        ).toBeVisible();
       } finally {
         release();
       }
