@@ -774,7 +774,7 @@ for (const preview of [false, true]) {
   });
 }
 
-test('Escape folds a dock that New chat opened and leaves an open one open', async ({
+test('Escape or Back folds a dock that New chat opened and leaves an open one open', async ({
   page,
 }) => {
   await seedRoutes(page);
@@ -794,6 +794,13 @@ test('Escape folds a dock that New chat opened and leaves an open one open', asy
   await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
   await text.fill('Compare the two layouts');
   await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  // Back leaves the draft the same way.
+  await openNewChatForViewport(page);
+  await expect(text).toHaveValue('Compare the two layouts');
+  await page.goBack();
   await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
   await expect(startComposer(page)).toHaveCount(0);
 

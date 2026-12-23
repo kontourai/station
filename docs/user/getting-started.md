@@ -1270,8 +1270,8 @@ On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.
 In the dock, Escape folds the empty dock back to its toolbar.
 
-If you opened a draft yourself, Escape or Back closes it. Opening another
-chat leaves the draft, and collapsing the dock keeps it. On a phone the
+If you opened a draft yourself, Escape or Back closes it. On a computer, the
+dock folds again if New chat opened it. Opening another chat leaves the draft, and collapsing the dock keeps it. On a phone the
 draft opens full screen. Closing it restores the previous dock size.
 Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
