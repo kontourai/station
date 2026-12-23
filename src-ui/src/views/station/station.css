@@ -86,7 +86,7 @@
   gap: var(--k-space-2);
 }
 
-/* Devices with access. */
+/* Your devices. */
 .page__header:has(.station-devices__connect) {
   container-type: inline-size;
   display: grid;
@@ -123,6 +123,11 @@
 .station-device-card {
   font-size: var(--k-text-md);
   overflow-wrap: anywhere;
+}
+
+.station-devices__group {
+  margin: var(--k-space-6) 0 0;
+  font-size: var(--k-text-lg);
 }
 
 .station-devices__table {

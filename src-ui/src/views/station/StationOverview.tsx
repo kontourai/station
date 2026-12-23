@@ -1,6 +1,7 @@
 import {
   describeDeviceActivity,
   describeDeviceScope,
+  listDevicePowers,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
@@ -46,7 +47,7 @@ function DeviceSummaryRow({
     <PageRow
       label={device.name}
       tag={thisDevice ? <Tag>This device</Tag> : undefined}
-      description={`${activity.lastUsedLabel} · ${describeDeviceScope(device.effectiveScope ?? device.scope)}`}
+      description={`${activity.lastUsedLabel} · ${listDevicePowers(device.effectiveScope ?? device.scope, device.ownerStanding === true) ?? describeDeviceScope(device.effectiveScope ?? device.scope)}`}
       to={stationSectionPath('devices')}
     />
   );
@@ -60,7 +61,7 @@ function sectionDescription(
   switch (section) {
     case 'devices':
       return counts.devices === null
-        ? 'Choose Connect a device to add a phone or computer.'
+        ? 'Add your phone, a tablet or another browser.'
         : `${counts.devices} with access`;
     case 'people':
       return 'A person’s role caps what their devices can do.';
@@ -195,15 +196,15 @@ export function StationOverview({
                     ))}
                     {devices.length > OVERVIEW_DEVICE_LIMIT ? (
                       <PageRow
-                        label={`All ${devices.length} devices with access`}
+                        label={`All ${devices.length} devices`}
                         to={stationSectionPath('devices')}
                       />
                     ) : null}
                   </>
                 ) : (
                   <PageRow
-                    label="Devices with access"
-                    description="Choose Connect a device to add a phone or computer."
+                    label="Your devices"
+                    description="Add your phone, a tablet or another browser."
                     to={stationSectionPath('devices')}
                   />
                 )}

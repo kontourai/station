@@ -254,7 +254,7 @@ vi.mock('../StationIdentityLine', () => ({ StationIdentityLine: () => null }));
 vi.mock('../StationSaved', () => ({ StationSaved: () => null }));
 vi.mock('../StationDevices', () => ({
   StationDevices: () => (
-    <section aria-label="Devices with access">Paired phone</section>
+    <section aria-label="Your devices">Paired phone</section>
   ),
 }));
 
@@ -626,7 +626,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
   expect(
     screen.getByRole('status', { name: 'Loading Station Fleet' }),
   ).toBeTruthy();
-  expect(screen.queryByText('Connect a device')).toBeNull();
+  expect(screen.queryByText('Add your phone')).toBeNull();
   expect(state.navigate).not.toHaveBeenCalled();
   expect(state.posture).not.toHaveBeenCalled();
   expect(
@@ -647,7 +647,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
   expect(
     within(screen.getByRole('navigation', { name: 'Station' })).getByRole(
       'link',
-      { name: /Devices with access/ },
+      { name: /Your devices/ },
     ),
   ).toBeTruthy();
   expect(state.posture).not.toHaveBeenCalled();
@@ -660,9 +660,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
   state.phone = true;
   view.go('/station');
   expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
-  expect(
-    screen.getByRole('link', { name: /Devices with access/ }),
-  ).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Your devices/ })).toBeTruthy();
 });
 
 test.each(['/station/other-stations', '/station/fleet'])(
@@ -1056,7 +1054,7 @@ test('Fleet separates model access from reported activity and drops stale readin
   expect(within(runner).queryByText('Active sessions')).toBeNull();
   view.go('/station/devices');
   expect(
-    screen.getByRole('region', { name: 'Devices with access' }).textContent,
+    screen.getByRole('region', { name: 'Your devices' }).textContent,
   ).toContain('Paired phone');
   expect(screen.queryByRole('article', { name: 'Linux Studio' })).toBeNull();
 });
@@ -1637,9 +1635,7 @@ test.skipIf(!browserAvailable)(
     const fleetLink = screen.getByRole('link', {
       name: 'Fleet',
     });
-    expect(
-      screen.getByRole('link', { name: /Devices with access/ }),
-    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Your devices/ })).toBeTruthy();
     view.go(fleetLink.getAttribute('href')!);
     const fleet = await screen.findByRole('region', {
       name: 'Execution hosts',

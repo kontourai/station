@@ -1,6 +1,7 @@
 import {
   describeDeviceGrant,
   describeDeviceScope,
+  describeRequestedPowers,
   requestedScopeTokens,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
@@ -165,7 +166,15 @@ export function PendingAccessRequests({
             ? null
             : describeDeviceScope(requestedScope) === 'Delegation'
               ? 'It could view this Station and start, continue and steer its chats and Agent work.'
-              : `Asks for ${askedFor(requestedScope)}.`;
+              : (describeRequestedPowers(
+                  requestedScope,
+                  request.unchosenScope ??
+                    unchosenApprovalScope({ scope: requestedScope }),
+                  {
+                    managesDevices: request.managesDevices,
+                    subject: 'If you approve, it',
+                  },
+                ) ?? `Asks for ${askedFor(requestedScope)}.`);
           return (
             <li
               key={requestId}

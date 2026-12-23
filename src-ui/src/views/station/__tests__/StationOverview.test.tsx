@@ -184,9 +184,7 @@ describe('the Station page overview', () => {
       );
       const updates = renderHook(useOpenUpdatesRequest);
       consumePendingConnectionsModal();
-      fireEvent.click(
-        controls.getByRole('button', { name: 'Connect a device' }),
-      );
+      fireEvent.click(controls.getByRole('button', { name: 'Add your phone' }));
       expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
       fireEvent.click(controls.getByRole('button', { name: 'Server updates' }));
       expect(updates.result.current).toMatchObject({
@@ -243,9 +241,7 @@ describe('the Station page overview', () => {
     expect(screen.getByText('Device 1')).toBeTruthy();
     expect(screen.getByText('Device 3')).toBeTruthy();
     expect(screen.queryByText('Device 4')).toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'All 4 devices with access' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All 4 devices' })).toBeTruthy();
     // No row repeats a bare "Manage": the row itself is the way in.
     expect(screen.queryByRole('link', { name: /^Manage/ })).toBeNull();
     expect(
