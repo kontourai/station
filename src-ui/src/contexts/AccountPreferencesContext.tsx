@@ -25,11 +25,13 @@ interface PreferenceState {
    * caller that says something about it (an announcement) says it only when it
    * is true. It is told `false` for a write that was refused, failed, or never
    * started.
+   * A caller that shows a failure itself, where the choice was made, returns
+   * `'shown'`; otherwise a toast says it.
    */
   save: (
     patch: AccountPreferencesPatch,
     onlyMissing?: boolean,
-    onResult?: (saved: boolean) => undefined | 'shown',
+    onResult?: (saved: boolean) => unknown,
   ) => void;
   retry: () => void;
   /**

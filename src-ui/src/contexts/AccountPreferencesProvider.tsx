@@ -92,7 +92,7 @@ export function AccountPreferencesProvider({
     pending: PendingWrites;
     id: number;
     picker?: { revision?: string };
-    onResult?: (saved: boolean) => undefined | 'shown';
+    onResult?: (saved: boolean) => unknown;
   };
   const query = useQuery({
     queryKey,
@@ -210,7 +210,7 @@ export function AccountPreferencesProvider({
     (
       patch: AccountPreferencesPatch,
       onlyMissing = false,
-      onResult?: (saved: boolean) => undefined | 'shown',
+      onResult?: (saved: boolean) => unknown,
     ) => {
       if (!eligible || !scope?.isCurrent()) {
         onResult?.(false);
