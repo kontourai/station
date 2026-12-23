@@ -1167,7 +1167,14 @@ export function createCodingRoutes(
                 })
               ).stdout,
           );
-          return { diff: await readWorkspaceDiff(repository), ...shown };
+          // Only a caller that can say what is missing gets a partial patch.
+          const nameUndrawn = c.req.query('undrawn') === 'named';
+          const { diff, undrawn } = await readWorkspaceDiff(
+            repository,
+            undefined,
+            { nameUndrawn },
+          );
+          return { diff, ...(nameUndrawn && { undrawn }), ...shown };
         },
       );
     } catch (e: unknown) {

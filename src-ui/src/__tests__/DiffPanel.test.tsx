@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   cleanup,
   fireEvent,
@@ -15,6 +16,7 @@ import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 beforeAll(installCodeViewViewport);
 
+let undrawnFiles: string[] = [];
 let diffQueryResult: {
   data?: string;
   isLoading: boolean;
@@ -64,6 +66,7 @@ vi.mock('../contexts/DeviceSettingsContext', () => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useCodingChangesQuery: () => ({ data: { undrawn: undrawnFiles } }),
   useCodingDiffQuery: () => ({
     ...diffQueryResult,
     refetch: () => {
@@ -200,6 +203,7 @@ afterEach(() => {
   refetchCalls = 0;
   deviceSettingCalls = [];
   diffQueryResult = { data: '', isLoading: false, error: null };
+  undrawnFiles = [];
   commentsQueryData = [];
   createCommentCalls = [];
   deleteCommentCalls = [];
@@ -310,6 +314,30 @@ describe('DiffPanel', () => {
     diffQueryResult = { data: '', isLoading: true, error: null };
     render(<DiffPanel workingDir="/repo" projectSlug="project" />);
     expect(screen.getByLabelText('Loading diff')).toBeTruthy();
+  });
+
+  test('new files the patch leaves out are named, never read as no changes', () => {
+    undrawnFiles = ['.env.local', 'a', 'b', 'c', 'd', 'e'];
+    render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+    expect(
+      screen.getByText(
+        /^New but not shown here .*: \.env\.local, a, b, c, d and 1 more$/,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('No changes')).toBeNull();
+  });
+
+  test('a patch that cannot be drawn offers no Retry, which would meet the same limit', () => {
+    diffQueryResult = {
+      data: '',
+      isLoading: false,
+      error: new StationHttpError(400, 'more than 4 MiB', {
+        code: 'patch-unavailable',
+      }),
+    };
+    render(<DiffPanel projectSlug="p" workingDir="/tmp/repo" />);
+    expect(screen.getByText(/^There is too much here to draw/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /retry/i })).toBeNull();
   });
 
   test('shows query errors', () => {

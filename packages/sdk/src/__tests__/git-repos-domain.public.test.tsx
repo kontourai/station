@@ -13,6 +13,8 @@
 import {
   _setApiBase,
   type DiscoveredRepo,
+  fetchCodingChanges,
+  fetchCodingDiff,
   type GitBranch,
   type GitCheckoutResult,
   type GitCommitResult,
@@ -545,6 +547,21 @@ describe('git writes', () => {
       ).toHaveLength(2);
     },
   );
+
+  test('only a reader that can name missing files accepts a partial patch', async () => {
+    const location = { projectSlug: 'acme', workingDir: API_REPO.root };
+    const fetchMock = stubFetch(() =>
+      json(200, { success: true, data: { diff: '+a', undrawn: ['.env'] } }),
+    );
+    expect(await fetchCodingDiff(location, ORIGIN)).toBe('+a');
+    expect(await fetchCodingChanges(location, ORIGIN)).toMatchObject({
+      diff: '+a',
+      undrawn: ['.env'],
+    });
+    expect(
+      urls(fetchMock).map((url) => new URL(url).searchParams.get('undrawn')),
+    ).toEqual([null, 'named']);
+  });
 
   test("a refused commit rejects with the server's sentence, naming the files", async () => {
     const error =

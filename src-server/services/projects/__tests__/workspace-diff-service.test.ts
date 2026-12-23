@@ -34,11 +34,11 @@ const fsPort: WorkspaceFilePreviewFsPort = {
   read: readSync,
   close: closeSync,
 };
-async function patch(f: ReturnType<typeof fixture>) {
-  const response = await f.request();
+async function patch(f: ReturnType<typeof fixture>, query = '') {
+  const response = await f.request(query);
   const body = (await response.json()) as {
     success: boolean;
-    data?: { diff: string };
+    data?: { diff: string; undrawn?: string[]; nested?: string[] };
     error?: string;
   };
   return { response, body };
@@ -195,6 +195,34 @@ describe('bounded worktree additions', () => {
       expect(f.state()).toEqual(before);
     },
   );
+
+  test('a caller that names what is missing gets the rest of the patch, without a credential or a large file', async () => {
+    const f = fixture();
+    f.put('fine.txt', 'drawn\n');
+    f.put('.env.local', 'credential secret\n');
+    f.put('large.txt', Buffer.alloc(256 * 1024 + 1, 65));
+    const before = f.state();
+    const { response, body } = await patch(f, '&undrawn=named');
+    expect(response.status).toBe(200);
+    expect(body.data!.diff).toContain('+drawn');
+    expect(body.data!.diff).not.toContain('credential secret');
+    expect(body.data).toMatchObject({ undrawn: ['.env.local', 'large.txt'] });
+    expect(f.state()).toEqual(before);
+  });
+
+  test('an untracked repository git recognizes does not hide the other changes', async () => {
+    const f = fixture();
+    f.put('fine.txt', 'drawn\n');
+    f.put('vendor/map/tiles.txt', 'its own\n');
+    execFileSync('git', ['init', '-q', join(f.root, 'vendor/map')], {
+      windowsHide: true,
+    });
+    const { response, body } = await patch(f);
+    expect(response.status).toBe(200);
+    expect(body.data!.diff).toContain('+drawn');
+    expect(body.data!.diff).not.toContain('its own');
+    expect(body.data).toMatchObject({ nested: ['vendor/map'] });
+  });
 
   test('indexed submodule contents are never entered even with an invalid marker', async () => {
     const f = fixture();

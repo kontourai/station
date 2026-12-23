@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { StationHttpError } from '../client/api-error-message';
 import {
   type QueryConfig,
   resolveApiBase,
@@ -185,17 +186,27 @@ export interface CodingChanges {
   /** Repositories of their own inside this one, which a commit leaves out. */
   nested?: string[];
   revision: string | null;
+  /** New files the patch leaves out: a credential, a link, one too large. */
+  undrawn?: string[];
   /** Why there is no patch, when the files are known but it cannot be drawn. */
   patchError?: string;
 }
 
-export async function fetchCodingChanges(
+export function fetchCodingChanges(
   location: CodingLocation,
   apiBase?: string,
 ): Promise<CodingChanges> {
+  return readCodingChanges(location, apiBase, '&undrawn=named');
+}
+
+async function readCodingChanges(
+  location: CodingLocation,
+  apiBase: string | undefined,
+  partial: '' | '&undrawn=named',
+): Promise<CodingChanges> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
-    `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}`,
+    `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}${partial}`,
   );
   const result = (await response.json()) as {
     success: boolean;
@@ -222,21 +233,26 @@ export async function fetchCodingChanges(
     diff: result.data?.diff ?? '',
     files: result.data?.files ?? [],
     nested: result.data?.nested ?? [],
+    undrawn: result.data?.undrawn ?? [],
     revision: result.data?.revision ?? null,
   };
 }
 
 /** The patch, or the reason there is none: never an empty patch for both. */
 function patchOf(changes: CodingChanges): string {
-  if (changes.patchError !== undefined) throw new Error(changes.patchError);
+  if (changes.patchError !== undefined)
+    throw new StationHttpError(400, changes.patchError, {
+      code: 'patch-unavailable',
+    });
   return changes.diff;
 }
 
+/** The whole patch or an error: a bare string cannot say what it leaves out. */
 export async function fetchCodingDiff(
   location: CodingLocation,
   apiBase?: string,
 ): Promise<string> {
-  return patchOf(await fetchCodingChanges(location, apiBase));
+  return patchOf(await readCodingChanges(location, apiBase, ''));
 }
 
 export async function fetchCodingFileContent(

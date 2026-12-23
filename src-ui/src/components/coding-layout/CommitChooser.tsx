@@ -73,6 +73,7 @@ export function CommitChooser({
 
   const all = changes.data?.files ?? [];
   const nested = changes.data?.nested ?? [];
+  const undrawn = new Set(changes.data?.undrawn);
   const revision = changes.data?.revision ?? null;
   const isChosen = (file: CodingChangedFile) =>
     choices[file.path] ?? !file.concern;
@@ -271,6 +272,11 @@ export function CommitChooser({
                   </span>
                   {file.staged && (
                     <span className="commit-chooser__tag">Staged</span>
+                  )}
+                  {undrawn.has(file.path) && isChosen(file) && (
+                    <span className="commit-chooser__tag">
+                      Contents not shown below
+                    </span>
                   )}
                   {file.concern && (
                     <span className="commit-chooser__tag commit-chooser__tag--look">

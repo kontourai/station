@@ -3489,8 +3489,10 @@ creates the branch from HEAD.
 `mutate({ message, revision, paths })` commits the chosen files as the folder
 holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
 from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
-nested?, revision, patchError? }` compared with the last commit. `nested` lists
-repositories a commit leaves out. When Station knows the files but cannot draw
+nested?, undrawn?, revision, patchError? }` compared with the last commit. `nested` lists
+repositories a commit leaves out. `undrawn` lists new files the patch does not
+contain: a possible secret, a link, or one that is too large. Say so beside the
+patch. `fetchCodingDiff` returns only a string, so it fails instead. When Station knows the files but cannot draw
 the patch, `patchError` says why, and the files can still be committed. Each file has its `path`, `change`
 (`new`, `changed` or `deleted`), whether any of it is `staged`, and a `concern`
 when a new file looks like a secret.
