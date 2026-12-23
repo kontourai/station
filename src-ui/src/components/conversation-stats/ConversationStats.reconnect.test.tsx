@@ -29,6 +29,12 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
 vi.mock('../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
 }));
+// A reconnect's outcome is a toast, not a line in Details.
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('../../contexts/ToastContext', () => ({
+  useToast: () => ({ showToast }),
+}));
+const toastText = () => showToast.mock.calls.at(-1)?.[0];
 
 const SERVERS = [
   {
@@ -73,11 +79,11 @@ describe('Chat Details tool servers', () => {
       serverName: 'docs',
       startOAuth: true,
     });
-    expect(
-      await screen.findByText(
+    await waitFor(() =>
+      expect(toastText()).toBe(
         'Asked the engine to sign in to docs. Its sign-in link appears in the chat.',
       ),
-    ).toBeTruthy();
+    );
     view.unmount();
     render(panel('thread-live'));
     expect(screen.queryByText(/Its sign-in link appears/)).toBeNull();
@@ -130,9 +136,9 @@ describe('Chat Details tool servers', () => {
       serverName: 'tracker',
       startOAuth: false,
     });
-    expect(
-      await screen.findByText('Server tracker is not configured'),
-    ).toBeTruthy();
+    await waitFor(() =>
+      expect(toastText()).toBe('Server tracker is not configured'),
+    );
   });
 
   test('a failed request is said, not swallowed', async () => {
@@ -141,12 +147,9 @@ describe('Chat Details tool servers', () => {
     fireEvent.click(
       await screen.findByRole('button', { name: 'Sign in: docs' }),
     );
-    await waitFor(() =>
-      expect(
-        // The dialog is portalled out of the render container.
-        document.querySelector('.engine-mcp-status__notice')?.textContent,
-      ).toBe('Couldn’t reconnect docs.'),
-    );
+    await waitFor(() => expect(toastText()).toBe('Couldn’t reconnect docs.'));
+    // A refusal offers the next step beside it, in the notice.
+    expect(showToast.mock.calls.at(-1)?.[3]?.[0]?.label).toBe('Try again');
     // The button is usable again once the request settled.
     expect(
       (

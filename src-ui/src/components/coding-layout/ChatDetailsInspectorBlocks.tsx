@@ -1,6 +1,7 @@
 import { linkedPullRequestChecks } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import { reportsEngineTokens } from '@kontourai/station-contracts/runtime';
+import type { ReactNode } from 'react';
 import { useAccessManagement } from '../../hooks/useCanManageAccess';
 import { formatTokenCount } from '../../utils/formatTokenCount';
 import { Button } from '../Button';
@@ -10,7 +11,9 @@ import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { useChatAccountUsage } from '../conversation-stats/ChatUsageAccount';
 import { useSharedChatUsage } from '../conversation-stats/sharedChatUsage';
+import { WarningGlyph } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
+import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import {
   ChatInspectorCustomization,
@@ -183,6 +186,24 @@ export function ChatDetailsCustomize() {
  * reads nothing twice. A figure still loading keeps its space; one that
  * cannot be read leaves the line bare, and the section carries the error.
  */
+/**
+ * A folded figure that needs the reader: the notice colour and icon, on the
+ * section's own line, so it moves nothing and reads as more than a fact.
+ */
+function SummaryAlert({
+  tone,
+  children,
+}: {
+  tone: 'negative' | 'caution';
+  children: ReactNode;
+}) {
+  return (
+    <StatusChip tone={tone}>
+      <WarningGlyph /> {children}
+    </StatusChip>
+  );
+}
+
 export function SummaryPending() {
   return (
     <span
@@ -230,7 +251,13 @@ export function ChatDetailsUsageSummary() {
     const name =
       (provider && engineDisplayLabel(provider)) || subscription.name;
     const left = Math.max(0, Math.round(100 - week.usedPercent));
-    return <>{`${name} · ${left}% weekly left`}</>;
+    const text = `${name} · ${left}% weekly left`;
+    // Close to the limit, the figure reads as a notice, not a fact.
+    return left <= 10 ? (
+      <SummaryAlert tone="caution">{text}</SummaryAlert>
+    ) : (
+      <>{text}</>
+    );
   }
   const stats = usage?.meter.stats;
   const tokens =
@@ -251,7 +278,8 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
   );
   if (data.accountScope && links.isLoading) return <SummaryPending />;
   // A failed read says so on the folded line, as the section does inside.
-  if (links.isError) return <>Couldn’t read checks</>;
+  if (links.isError)
+    return <SummaryAlert tone="caution">Couldn’t read checks</SummaryAlert>;
   const rows = links.data?.links ?? [];
   const failing = rows.filter(
     (link) => linkedPullRequestChecks(link) === 'failing',
@@ -260,12 +288,12 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
   const pulls = `${rows.length} ${rows.length === 1 ? 'pull request' : 'pull requests'}`;
   if (failing)
     return (
-      <>
+      <SummaryAlert tone="negative">
         {pulls} ·{' '}
         {failing === rows.length || failing === 1
           ? 'Checks failing'
           : `Checks failing on ${failing}`}
-      </>
+      </SummaryAlert>
     );
   const running = details.backgroundTasksRunning;
   if (running > 0)

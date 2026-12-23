@@ -3,7 +3,8 @@ import { foldEngineMcpStatus } from '@kontourai/station-contracts/runtime';
 import { reconnectOrchestrationEngineMcpServer } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { copyToClipboard } from '../../lib/clipboard';
+import { useToast } from '../../contexts/ToastContext';
+import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import type { ChatSession } from '../../types';
 import { settingsPageForSection } from '../../views/settings/settings-pages';
 import { Button } from '../Button';
@@ -83,7 +84,9 @@ export function ChatDetailsSetup({
   onSettingsNavigate?: () => void;
 }) {
   const caption = useId();
-  const [copyStatus, setCopyStatus] = useState('');
+  // A copy reports through the app's toast, like the chat's other copy
+  // actions: nothing appears between the rows.
+  const copy = useCopyToClipboardToast(true);
   const page = settingsPageForSection('chat');
   const modelHint = showNewSession
     ? 'Applies from your next message, in a new session.'
@@ -156,20 +159,13 @@ export function ChatDetailsSetup({
             <Button
               variant="ghost"
               aria-label="Copy folder path"
-              onClick={async () =>
-                setCopyStatus(
-                  (await copyToClipboard(workingDir))
-                    ? 'Folder path copied'
-                    : 'Couldn’t copy folder path',
-                )
-              }
+              onClick={() => void copy(workingDir)}
             >
               <CopyGlyph />
             </Button>
           }
         >
           <p>Set when the chat started</p>
-          {copyStatus && <p role="status">{copyStatus}</p>}
         </PageRow>
       )}
       <ChatDetailsToolServers
@@ -224,14 +220,26 @@ export function ChatDetailsToolServers({
     ? foldEngineMcpStatus(complete ? undefined : stored, { servers }).servers
     : stored?.servers;
   const reconnectable = servers ? canReconnect : stored?.reconnect;
-  const [{ pendingServer, notice }, setReconnect] = useState<{
-    pendingServer?: string;
-    notice?: string;
-  }>({});
+  const [pendingServer, setPendingServer] = useState<string>();
+  // What a reconnect came to is a notice in the app's toast: it moves
+  // nothing in Details, and a refusal offers Try again beside it.
+  const toast = useToast(true);
   const reconnect: EngineMcpReconnect = (name, options) => {
     if (!canMutate || !sessionId || !authority?.isCurrent() || pendingServer)
       return;
-    setReconnect({ pendingServer: name });
+    setPendingServer(name);
+    const report = (text: string, failed: boolean) => {
+      setPendingServer(undefined);
+      toast?.showToast(
+        text,
+        undefined,
+        undefined,
+        failed
+          ? [{ label: 'Try again', onClick: () => reconnect(name, options) }]
+          : undefined,
+        failed ? 'error' : 'success',
+      );
+    };
     void reconnectOrchestrationEngineMcpServer({
       apiBase: authority.apiBase,
       requestScope: authority,
@@ -240,14 +248,15 @@ export function ChatDetailsToolServers({
       startOAuth: options.startOAuth,
     }).then(
       (outcome) => {
-        if (!authority.isCurrent()) return;
-        setReconnect({
-          notice: engineMcpReconnectNotice(name, options.startOAuth, outcome),
-        });
+        if (!authority.isCurrent()) return setPendingServer(undefined);
+        report(
+          engineMcpReconnectNotice(name, options.startOAuth, outcome),
+          outcome.kind !== 'answered' || outcome.success === false,
+        );
       },
       () => {
-        if (authority.isCurrent())
-          setReconnect({ notice: `Couldn’t reconnect ${name}.` });
+        if (authority.isCurrent()) report(`Couldn’t reconnect ${name}.`, true);
+        else setPendingServer(undefined);
       },
     );
   };
@@ -261,7 +270,6 @@ export function ChatDetailsToolServers({
             : undefined
         }
         pendingServer={pendingServer}
-        notice={canMutate && authority?.isCurrent() ? notice : undefined}
         inDetails
       />
     </div>
