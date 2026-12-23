@@ -84,7 +84,10 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
-import { leaveForEmptyPage } from './helpers/gallery-leave-page';
+import {
+  cleanUpWithoutApp,
+  leaveForEmptyPage,
+} from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   captureScreens,
@@ -6661,10 +6664,22 @@ function channelNavigationScreens(): Screen[] {
                 const expand = page.getByRole('button', {
                   name: 'Expand workspace map',
                 });
-                if (await collapse.isVisible()) {
-                  await collapse.click();
-                  cleanups.push(() => expand.click());
-                }
+                // Open, so an earlier rail screen put its own state back.
+                await expect(collapse).toBeVisible();
+                await collapse.click();
+                // The map's state is stored on the device, for every later
+                // screen. The app is gone by cleanup, so put that value back.
+                cleanups.push(() =>
+                  page.evaluate(() => {
+                    const key = 'station-device-settings-v1';
+                    const envelope = JSON.parse(
+                      localStorage.getItem(key) ?? '{}',
+                    );
+                    if (envelope.values)
+                      delete envelope.values.projectSidebarCollapsed;
+                    localStorage.setItem(key, JSON.stringify(envelope));
+                  }),
+                );
                 await expect(expand).toBeVisible();
                 const project = page.getByRole('button', {
                   name: /^Onboarding revamp views/,
@@ -13396,7 +13411,9 @@ test('build gallery — capture key screens', async ({ page }) => {
             faultAttempt?.release();
             faultAttempt = null;
             try {
-              await screen.cleanup?.();
+              await cleanUpWithoutApp(page, screen.name, async () => {
+                await screen.cleanup?.();
+              });
             } finally {
               if (faulted) await evictFaultedChunks();
             }

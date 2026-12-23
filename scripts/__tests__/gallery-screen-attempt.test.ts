@@ -186,6 +186,27 @@ describe('one attempt', () => {
     expect(calls.at(-1)).toBe('cleanup');
   });
 
+  it('fails a screen whose cleanup fails, and keeps what went wrong before it', async () => {
+    const { ports, calls } = fakePorts({ cleanupError: 'room still there' });
+    expect(await attemptScreen(ports)).toEqual({
+      ok: false,
+      message: 'cleanup failed: room still there',
+      appError: null,
+      photoTaken: true,
+      cleanupError: 'cleanup failed: room still there',
+    });
+    expect(calls.slice(-2)).toEqual(['leave-page', 'cleanup']);
+    const both = fakePorts({
+      stepError: 'no Send button',
+      cleanupError: 'room still there',
+    });
+    expect(await attemptScreen(both.ports)).toMatchObject({
+      ok: false,
+      message: 'no Send button',
+      cleanupError: 'cleanup failed: room still there',
+    });
+  });
+
   it('fails a surface that appeared after the photo and keeps the photo', async () => {
     const { ports, calls } = fakePorts({
       surfaces: [{}, row],
@@ -363,9 +384,25 @@ describe('the second capture', () => {
     ]);
   });
 
-  it('lets a first attempt that throws propagate, as before', async () => {
-    await expect(run([new Error('cleanup failed')])).rejects.toThrow(
-      'cleanup failed',
+  it('reports a failed cleanup after the failure before it, and does not capture that screen again', async () => {
+    const { result, attempts } = await run([
+      {
+        ...surfaceFailure([chunkFailure]),
+        cleanupError: 'cleanup failed: room still there',
+      },
+      passed,
+    ]);
+    expect(attempts).toEqual([1]);
+    expect(result.final.ok).toBe(false);
+    expect(result.errorLines).toEqual([
+      'identity',
+      'cleanup failed: room still there',
+    ]);
+  });
+
+  it('lets a first attempt that throws propagate: its page could not be left', async () => {
+    await expect(run([new Error('page crashed')])).rejects.toThrow(
+      'page crashed',
     );
   });
 });
@@ -377,7 +414,11 @@ describe('every screen of a run', () => {
       name: string;
       afterAudit?: (page: string) => Promise<void>;
     }>,
-    options: { firstFails?: boolean; captureThrows?: string } = {},
+    options: {
+      firstFails?: boolean;
+      cleanupFails?: string;
+      pageStuck?: string;
+    } = {},
   ) {
     const events: string[] = [];
     const results = new Map<
@@ -397,12 +438,15 @@ describe('every screen of a run', () => {
           ...rest,
           capture: async (photo) => {
             events.push(`${screen.name} attempt ${attempt}`);
-            if (options.captureThrows === screen.name) throw new Error('boom');
             await photo();
           },
+          leavePage: async () => {
+            if (options.pageStuck === screen.name)
+              throw new Error('page crashed');
+          },
           cleanup: async () => {
-            if (options.captureThrows === screen.name)
-              throw new Error('cleanup failed');
+            if (options.cleanupFails === screen.name)
+              throw new Error('room still there');
           },
         };
       },
@@ -461,12 +505,29 @@ describe('every screen of a run', () => {
     });
   });
 
-  it('finishes a screen whose first attempt throws, and stops there', async () => {
+  it('keeps every other result when one cleanup fails', async () => {
+    const { run, events, results } = await runScreens(
+      [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+      { cleanupFails: 'b' },
+    );
+    await run;
+    expect([...results].map(([name, { final }]) => [name, final.ok])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['c', true],
+    ]);
+    expect(results.get('b')?.errorLines).toEqual([
+      'cleanup failed: room still there',
+    ]);
+    expect(events.at(-1)).toBe('finish c');
+  });
+
+  it('finishes a screen whose page cannot be left, and stops there', async () => {
     const { run, events } = await runScreens(
       [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
-      { captureThrows: 'b' },
+      { pageStuck: 'b' },
     );
-    await expect(run).rejects.toThrow('cleanup failed');
+    await expect(run).rejects.toThrow('page crashed');
     expect(events).toEqual([
       'start a',
       'a attempt 1',

@@ -2663,12 +2663,18 @@ identity and record; the first attempt's image (the full-page photo when one
 was taken) is kept as `gallery/transients/<screen>.attempt-1.png`. A second
 capture that fails, fails the screen as before, so a pull request that breaks a
 chunk fails twice and attribution proceeds unchanged. A second capture that
-throws (a screen's `cleanup`, say) fails that one screen with both errors and the
-capture goes on. A screen whose fixture keeps state across `beforeGoto` calls
-can behave differently the second time. The flip side: a pull request that makes
+throws fails that one screen with both errors and the capture goes on.
+A screen whose fixture keeps state across `beforeGoto` calls can behave differently the second time. The flip side: a pull request that makes
 chunk delivery fail intermittently, or only on a screen's first visit, passes
 each such screen as a transient with a warning, and fails only once more than
 five screens in one run need a second capture.
+
+Each screen's page is replaced with an empty one before its `cleanup` runs, so a
+cleanup puts back stored values, routes and server data and never uses the app.
+A click, key press or wait there fails at once and names the screen
+([`gallery-leave-page.ts`](../../tests/helpers/gallery-leave-page.ts)). A cleanup
+that fails, fails its own screen without a second capture. The other screens keep
+their results, but what it left behind may show in later ones.
 
 Not verified: none of the four hosted runs this was built from (43751068714,
 43739274329, 43704347024, 43769487439) has been shown to have had a failed

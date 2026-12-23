@@ -80,6 +80,8 @@ export type AttemptOutcome<Audit> =
       appError: AppErrorObservation | null;
       /** Whether the photo was taken (and is the file on disk). */
       photoTaken: boolean;
+      /** Why the screen's cleanup failed, beside whatever else went wrong. */
+      cleanupError?: string;
     };
 
 /**
@@ -107,7 +109,43 @@ export function readSettleWindow(
   return Number(raw);
 }
 
+/**
+ * One attempt at a screen, then its page left and its cleanup run. A cleanup
+ * that fails fails this screen: what it left behind can disturb later ones, so
+ * the run must not pass, but their results are kept. A page that cannot be left
+ * still throws, because no later screen could open in it.
+ */
 export async function attemptScreen<Audit>(
+  ports: ScreenAttemptPorts<Audit>,
+): Promise<AttemptOutcome<Audit>> {
+  let outcome: AttemptOutcome<Audit>;
+  let cleanupError: string | undefined;
+  try {
+    outcome = await attemptOnPage(ports);
+  } finally {
+    try {
+      await ports.leavePage();
+    } finally {
+      try {
+        await ports.cleanup();
+      } catch (error) {
+        cleanupError = `cleanup failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+  }
+  if (cleanupError === undefined) return outcome;
+  return outcome.ok
+    ? {
+        ok: false,
+        message: cleanupError,
+        appError: null,
+        photoTaken: true,
+        cleanupError,
+      }
+    : { ...outcome, cleanupError };
+}
+
+async function attemptOnPage<Audit>(
   ports: ScreenAttemptPorts<Audit>,
 ): Promise<AttemptOutcome<Audit>> {
   let photoTaken = false;
@@ -129,78 +167,70 @@ export async function attemptScreen<Audit>(
     };
   };
   try {
-    try {
-      await ports.capture(async () => {
-        // An error surface is not a state to photograph or audit.
-        const before = await ports.readSurfaces();
-        if (hasAppErrorSurface(before))
-          throw new AppErrorSurfaceFailure(observe(before, 'before capture'));
-        // Read as close to the photo as possible: the baseline for what moves.
-        atPhoto = await ports.readControls();
-        photoAt = ports.now();
-        await ports.screenshot();
-        photoTaken = true;
-      });
-      const audit = await ports.audit();
-      // By default the second read follows the audit directly, so a change
-      // that lands after the audit ends is not seen; an investigation can
-      // widen the window (readSettleWindow).
-      const elapsed = ports.now() - photoAt;
-      if (elapsed < ports.settleWindowMs)
-        await ports.wait(ports.settleWindowMs - elapsed);
-      const atAudit = await ports.readControls();
-      const windowMs = Math.round(ports.now() - photoAt);
-      const controlsAfterPhoto = diffControlNames(
-        atPhoto.map(({ label }) => label),
-        atAudit.map(({ label }) => label),
+    await ports.capture(async () => {
+      // An error surface is not a state to photograph or audit.
+      const before = await ports.readSurfaces();
+      if (hasAppErrorSurface(before))
+        throw new AppErrorSurfaceFailure(observe(before, 'before capture'));
+      // Read as close to the photo as possible: the baseline for what moves.
+      atPhoto = await ports.readControls();
+      photoAt = ports.now();
+      await ports.screenshot();
+      photoTaken = true;
+    });
+    const audit = await ports.audit();
+    // By default the second read follows the audit directly, so a change
+    // that lands after the audit ends is not seen; an investigation can
+    // widen the window (readSettleWindow).
+    const elapsed = ports.now() - photoAt;
+    if (elapsed < ports.settleWindowMs)
+      await ports.wait(ports.settleWindowMs - elapsed);
+    const atAudit = await ports.readControls();
+    const windowMs = Math.round(ports.now() - photoAt);
+    const controlsAfterPhoto = diffControlNames(
+      atPhoto.map(({ label }) => label),
+      atAudit.map(({ label }) => label),
+    );
+    const controlMovement = {
+      ...measureControlMovement(atPhoto, atAudit),
+      windowMs,
+    };
+    // A surface that appeared after the photo means the audit judged a page
+    // that was never photographed (run 43704347024).
+    const after = await ports.readSurfaces();
+    if (hasAppErrorSurface(after))
+      throw new AppErrorSurfaceFailure(
+        observe(after, 'after capture', {
+          controlsAfterPhoto,
+          controlMovement,
+        }),
       );
-      const controlMovement = {
-        ...measureControlMovement(atPhoto, atAudit),
-        windowMs,
-      };
-      // A surface that appeared after the photo means the audit judged a page
-      // that was never photographed (run 43704347024).
-      const after = await ports.readSurfaces();
-      if (hasAppErrorSurface(after))
-        throw new AppErrorSurfaceFailure(
-          observe(after, 'after capture', {
-            controlsAfterPhoto,
-            controlMovement,
-          }),
-        );
-      await ports.afterAudit();
-      return { ok: true, audit, atPhoto, controlsAfterPhoto, controlMovement };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      let appError =
-        error instanceof AppErrorSurfaceFailure ? error.observation : null;
-      if (!appError) {
-        // A step that threw with a surface on the page is named by it.
-        try {
-          const surfaces = await ports.readSurfaces();
-          if (hasAppErrorSurface(surfaces))
-            appError = observe(surfaces, 'during capture', {
-              stepError: message.split('\n')[0],
-            });
-        } catch {
-          /* nothing readable: an ordinary failure */
-        }
+    await ports.afterAudit();
+    return { ok: true, audit, atPhoto, controlsAfterPhoto, controlMovement };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    let appError =
+      error instanceof AppErrorSurfaceFailure ? error.observation : null;
+    if (!appError) {
+      // A step that threw with a surface on the page is named by it.
+      try {
+        const surfaces = await ports.readSurfaces();
+        if (hasAppErrorSurface(surfaces))
+          appError = observe(surfaces, 'during capture', {
+            stepError: message.split('\n')[0],
+          });
+      } catch {
+        /* nothing readable: an ordinary failure */
       }
-      // Keep the photo when one was taken; otherwise show what rendered.
-      if (!photoTaken) await ports.fallbackScreenshot().catch(() => {});
-      return {
-        ok: false,
-        message: appError ? formatAppErrorIdentity(appError) : message,
-        appError,
-        photoTaken,
-      };
     }
-  } finally {
-    try {
-      await ports.leavePage();
-    } finally {
-      await ports.cleanup();
-    }
+    // Keep the photo when one was taken; otherwise show what rendered.
+    if (!photoTaken) await ports.fallbackScreenshot().catch(() => {});
+    return {
+      ok: false,
+      message: appError ? formatAppErrorIdentity(appError) : message,
+      appError,
+      photoTaken,
+    };
   }
 }
 
@@ -247,8 +277,16 @@ export type RetryBudget = ReturnType<typeof createRetryBudget>;
 function secondCaptureRefusal(
   outcome: AttemptOutcome<unknown>,
   screen: string,
-): 'passed' | 'no-surface' | 'exempt' | 'no-failed-chunk-request' | null {
+):
+  | 'passed'
+  | 'cleanup-failed'
+  | 'no-surface'
+  | 'exempt'
+  | 'no-failed-chunk-request'
+  | null {
   if (outcome.ok) return 'passed';
+  // What the first attempt left behind would be in the second one's way.
+  if (outcome.cleanupError !== undefined) return 'cleanup-failed';
   if (!outcome.appError) return 'no-surface';
   if (APP_ERROR_SURFACE_EXEMPT_SCREENS.has(screen)) return 'exempt';
   if (!chunkLoadFailed(outcome.appError)) return 'no-failed-chunk-request';
@@ -285,7 +323,7 @@ export type ScreenResult<Audit> = {
 /**
  * A screen's capture: the first attempt, and a second only when
  * `secondCaptureRefusal` allows it and the budget has room. A first attempt
- * that throws (its cleanup, say) propagates as it always did. A second that
+ * that throws (its page could not be left, say) propagates. A second that
  * throws fails this one screen with both errors, so the capture goes on.
  */
 export async function captureScreen<Audit>(
@@ -299,8 +337,13 @@ export async function captureScreen<Audit>(
   },
 ): Promise<ScreenResult<Audit>> {
   const first = await attempt(1);
-  const linesOf = (outcome: AttemptOutcome<Audit>) =>
-    outcome.ok ? [] : [outcome.message];
+  const linesOf = (outcome: AttemptOutcome<Audit>) => {
+    if (outcome.ok) return [];
+    const { message, cleanupError } = outcome;
+    return cleanupError === undefined || cleanupError === message
+      ? [message]
+      : [message, cleanupError];
+  };
   if (secondCaptureRefusal(first, screen) !== null || first.ok)
     return {
       final: first,
@@ -407,8 +450,8 @@ export interface CapturedScreen<P> {
  * Every selected screen, in order, under one second-capture budget for the
  * run. `ports` builds an attempt's page operations; the screen's own
  * `afterAudit` is added here, and the failed-request log is emptied before
- * each attempt. A first attempt that throws stops the capture,
- * as it always did, after `screenFinished` has run for that screen.
+ * each attempt. A first attempt that throws stops the capture, after
+ * `screenFinished` has run for that screen; a failed cleanup does not throw.
  */
 export async function captureScreens<P, S extends CapturedScreen<P>, Audit>(
   page: P,
