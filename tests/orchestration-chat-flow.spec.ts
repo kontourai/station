@@ -81,6 +81,48 @@ async function serveDevConversation(page: Page) {
   });
 }
 
+/** The dev conversation open and caught up, with a sender of live events. */
+async function openLiveConversation(page: Page) {
+  await serveDevConversation(page);
+  await enableChatWorkspacePreview(page);
+  await page.goto('/projects/dev/layouts/code?chat=conv-1');
+  await expect(page).toHaveURL(isDevConversationRoute, {
+    timeout: FIRST_RENDER_TIMEOUT_MS,
+  });
+  await waitForMockOrchestrationSse(page);
+  await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
+  await emitMockOrchestrationEvent(
+    page,
+    ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
+    {},
+  );
+  let sent = 0;
+  const emit = (event: Record<string, unknown>) =>
+    emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        event: {
+          provider: 'codex',
+          threadId: 'session-1',
+          createdAt: `2026-04-05T12:00:0${sent++}.000Z`,
+          ...event,
+        },
+      },
+      // As the server numbers them: past the two events already stored.
+      // A late end re-reads the window, and later text joins it by number.
+      { sequence: 2 + sent },
+    );
+  const say = (turnId: string, delta: string) =>
+    emit({
+      method: 'content.text-delta',
+      turnId,
+      itemId: `text-${turnId}`,
+      delta,
+    });
+  return { emit, say };
+}
+
 const answerBasisProjection = {
   version: 'surface.basis-projection/v1',
   answer: {
@@ -640,46 +682,10 @@ test.describe('Orchestration Chat Flow', () => {
     test(`an earlier turn's late ${late.name} leaves the streaming answer whole, live and after a reload`, async ({
       page,
     }, testInfo) => {
-      await serveDevConversation(page);
-      await enableChatWorkspacePreview(page);
-      await page.goto('/projects/dev/layouts/code?chat=conv-1');
-      await expect(page).toHaveURL(isDevConversationRoute, {
-        timeout: FIRST_RENDER_TIMEOUT_MS,
-      });
-      await waitForMockOrchestrationSse(page);
-      await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
-      await emitMockOrchestrationEvent(
-        page,
-        ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
-        {},
-      );
-      let sent = 0;
-      const emit = (event: Record<string, unknown>) =>
-        emitMockOrchestrationEvent(
-          page,
-          'orchestration:event',
-          {
-            event: {
-              provider: 'codex',
-              threadId: 'session-1',
-              createdAt: `2026-04-05T12:00:0${sent++}.000Z`,
-              ...event,
-            },
-          },
-          // As the server numbers them: past the two events already stored.
-          // A late end re-reads the window, and later text joins it by number.
-          { sequence: 2 + sent },
-        );
+      const { emit, say } = await openLiveConversation(page);
       const capture = (stage: string) =>
         page.screenshot({
           path: testInfo.outputPath(`late-${late.name}-${stage}.png`),
-        });
-      const say = (turnId: string, delta: string) =>
-        emit({
-          method: 'content.text-delta',
-          turnId,
-          itemId: `text-${turnId}`,
-          delta,
         });
       const answer = page.getByText('Second answer, still whole.', {
         exact: true,
@@ -739,6 +745,40 @@ test.describe('Orchestration Chat Flow', () => {
       await capture('reloaded');
     });
   }
+
+  test('a reply that is cut off is explained once, live and after a reload', async ({
+    page,
+  }, testInfo) => {
+    const { emit, say } = await openLiveConversation(page);
+    const explanation = page.getByText(
+      'The response ended early. Check the work before continuing.',
+    );
+    await emit({ method: 'turn.started', turnId: 'a', prompt: 'First ask' });
+    await say('a', 'Half an answer');
+    await expect(page.getByText('Half an answer')).toBeVisible();
+    await emit({
+      method: 'turn.aborted',
+      turnId: 'a',
+      reason: 'stream_ended_without_finish',
+    });
+    await expect(explanation).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Stop the current turn' }),
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: testInfo.outputPath('late-cutoff-live.png'),
+    });
+    await expect(explanation).toHaveCount(1);
+
+    await page.reload();
+    await waitForMockOrchestrationSse(page);
+    await expect(page.getByText('Half an answer')).toBeVisible();
+    await page.screenshot({
+      path: testInfo.outputPath('late-cutoff-reloaded.png'),
+    });
+    await expect(explanation).toHaveCount(1);
+    await expect(page.getByText('stream_ended_without_finish')).toHaveCount(0);
+  });
 
   test('keeps the approval card label visible and its glyphs clear of its controls at 360px and 720px (decisions in the #3331 request sheet) and in a narrow desktop dock, with legible buttons in both themes (#2917)', async ({
     page,
