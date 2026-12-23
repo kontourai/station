@@ -13,6 +13,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   e2eManifest,
   getSpecsForSuite,
+  PR_BROWSER_SMOKE_CONTRACT,
+  prSmokeAccountErrors,
   requiresAccountErrors,
 } from '../../tests/e2e-manifest.mjs';
 import {
@@ -161,6 +163,28 @@ describe('E2E declarations', () => {
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('STATION_CI_ACCOUNTS=present');
     expect(run.stdout).not.toContain('started on');
+  });
+
+  test('the PR lane can never start one by itself', () => {
+    expect(prSmokeAccountErrors()).toEqual([]);
+    const spec = {
+      path: 'tests/agents-new-cli-turn.spec.ts',
+      journey: 'A real turn',
+    };
+    const refused = [
+      `${spec.path} needs a signed-in account, so the PR browser smoke cannot start it.`,
+    ];
+    const { journeys, whenChanged } = PR_BROWSER_SMOKE_CONTRACT;
+    expect(
+      prSmokeAccountErrors({ journeys: [...journeys, spec], whenChanged }),
+    ).toEqual(refused);
+    // Its own file, or the page it covers, changed.
+    expect(
+      prSmokeAccountErrors({
+        journeys,
+        whenChanged: [...whenChanged, { ...spec, inputs: [spec.path] }],
+      }),
+    ).toEqual(refused);
   });
 
   test('an undeclared spec is never disabled, even with accounts absent', () => {

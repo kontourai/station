@@ -2812,6 +2812,28 @@ export function requiresAccountErrors(entry) {
       ];
 }
 
+/**
+ * The PR lane picks its specs by itself, some of them because a file changed.
+ * One that needs a real account must never be picked that way: a person asks
+ * for it. CI has no account either, so there it would be listed and skipped.
+ */
+export function prSmokeAccountErrors(
+  contract = PR_BROWSER_SMOKE_CONTRACT,
+  manifest = e2eManifest,
+) {
+  const needsAccount = new Set(
+    manifest
+      .filter((entry) => 'requiresAccount' in entry)
+      .map((entry) => entry.path),
+  );
+  return [...contract.journeys, ...contract.whenChanged]
+    .filter(({ path }) => needsAccount.has(path))
+    .map(
+      ({ path }) =>
+        `${path} needs a signed-in account, so the PR browser smoke cannot start it.`,
+    );
+}
+
 export function validateE2EManifest({
   rootDir = process.cwd(),
   readFile,
@@ -2906,6 +2928,7 @@ export function validateE2EManifest({
     }
   }
 
+  errors.push(...prSmokeAccountErrors());
   for (const journey of [
     ...PR_BROWSER_SMOKE_CONTRACT.journeys,
     ...PR_BROWSER_SMOKE_CONTRACT.whenChanged,
