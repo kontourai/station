@@ -772,12 +772,8 @@ describe('ChatMessageList', () => {
     const row = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: HTMLElement) {
-        return new DOMRect(
-          0,
-          0,
-          300,
-          this.hasAttribute('data-chat-message-key') ? height : 0,
-        );
+        const size = this.hasAttribute('data-chat-message-key') ? height : 0;
+        return { top: 0, bottom: size, height: size } as DOMRect;
       });
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
