@@ -78,10 +78,6 @@ export function StationSaved() {
       <ConnectionManagerPage
         connectionLabel={connectionLabel}
         peerSetup={peerSetup}
-        // The packaged app may ask any Station for access; a page may not.
-        hostAppName={
-          profile.isTauri ? profile.productName || 'Station' : undefined
-        }
         checkHealth={checkServerHealthDetailed}
         activeHealth={
           activeConnection
