@@ -4505,6 +4505,6 @@ describe('a late terminal for an earlier turn', () => {
         say('b', 'Sec'),
         ev({ method: 'turn.aborted', reason: 'stopped' }),
       ]),
-    ).toEqual([['b', ['Sec', '_stopped_'], undefined, 'aborted']]);
+    ).toEqual([['b', ['Sec', '_Canceled_'], undefined, 'aborted']]);
   });
 });
