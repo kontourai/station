@@ -17,6 +17,7 @@ import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/worksp
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
