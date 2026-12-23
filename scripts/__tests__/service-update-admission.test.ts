@@ -238,7 +238,7 @@ describe("Station's own server, while an update is unfinished", () => {
     await waitFor(
       'listening, or an exit',
       () => output().includes('"event":"listening"') || child.exitCode !== null,
-      60_000,
+      150_000,
       output,
     );
     expect(child.exitCode, output()).toBeNull();

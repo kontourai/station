@@ -30,7 +30,11 @@ import {
 } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isObjectRecord } from './object-record.js';
-import { lookupProcessBirthFingerprint } from './process-identity.mjs';
+import {
+  resolveOwnProcessIdentity,
+  WINDOWS_OWN_PROCESS_BIRTH_FIRST_TIMEOUT_MS,
+  WINDOWS_OWN_PROCESS_BIRTH_RETRY_TIMEOUT_MS,
+} from './process-identity.mjs';
 import {
   installedVersionCanRecover,
   readServiceLauncherContext,
@@ -240,20 +244,36 @@ function parentOfProcess(pid: number): number | null {
             '-NonInteractive',
             '-Command',
             windowsPowerShellProgram(
-              `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`,
+              // Needs no module, whose first load can take longer than the rest.
+              `([wmi]"Win32_Process.Handle='${pid}'").ParentProcessId`,
             ),
           ],
         ]
       : [systemProgram('/bin/ps', 'ps'), ['-o', 'ppid=', '-p', String(pid)]];
-  const probe = spawnSync(program, args, {
-    encoding: 'utf8',
-    timeout: 10_000,
-    windowsHide: true,
-  });
-  const parent = Number(probe.stdout?.trim());
-  return probe.status === 0 && Number.isInteger(parent) && parent > 0
-    ? parent
-    : null;
+  // Not finding out refuses a good update, and PowerShell's first start on a
+  // slow computer can take longer than the first limit.
+  for (const timeout of [
+    WINDOWS_OWN_PROCESS_BIRTH_FIRST_TIMEOUT_MS,
+    WINDOWS_OWN_PROCESS_BIRTH_RETRY_TIMEOUT_MS,
+  ]) {
+    const probe = spawnSync(program, args, {
+      encoding: 'utf8',
+      timeout,
+      windowsHide: true,
+    });
+    const parent = Number(probe.stdout?.trim());
+    if (probe.status === 0 && Number.isInteger(parent) && parent > 0)
+      return parent;
+    // It answered, so asking again would not change it.
+    if (probe.status !== null) return null;
+  }
+  return null;
+}
+
+/** When a process started, with the patience a process has for its own. */
+function birthOfProcess(pid: number): string | null {
+  const probe = resolveOwnProcessIdentity(pid);
+  return probe.state === 'exact' ? probe.identity.start : null;
 }
 
 /**
@@ -287,8 +307,8 @@ export function startedByHoldingLauncher(
   if (ancestor !== lock.pid && ancestor !== null && dependencies.supervised)
     ancestor = parentOf(ancestor);
   if (ancestor !== lock.pid) return false;
-  const birthOf = dependencies.birthOf ?? lookupProcessBirthFingerprint;
-  return birthOf(lock.pid) === lock.birth;
+  const birthOf = dependencies.birthOf ?? birthOfProcess;
+  return typeof lock.birth === 'string' && birthOf(lock.pid) === lock.birth;
 }
 
 export class StationHomeUpdateUnfinishedError extends Error {

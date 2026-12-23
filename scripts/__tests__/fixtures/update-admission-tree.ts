@@ -10,7 +10,7 @@
 import { type SpawnOptions, spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { lookupProcessBirthFingerprint } from '../../../packages/shared/src/process-identity.mjs';
+import { resolveOwnProcessIdentity } from '../../../packages/shared/src/process-identity.mjs';
 import { assertStationHomeUpdateSettled } from '../../../packages/shared/src/station-home-update-hold.js';
 import { parkUnderSupervisor } from '../../../src-server/runtime/bootstrap/supervisor-link.js';
 
@@ -63,11 +63,13 @@ async function server(label: string): Promise<void> {
 
 const role = process.argv[2];
 if (role === 'launcher') {
+  const own = resolveOwnProcessIdentity(process.pid);
+  if (own.state !== 'exact') throw new Error('its own start time is unknown');
   writeFileSync(
     spec.lock,
     JSON.stringify({
       pid: process.pid,
-      birth: lookupProcessBirthFingerprint(process.pid),
+      birth: own.identity.start,
       token: 'test',
     }),
   );
