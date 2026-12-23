@@ -61,7 +61,7 @@ Saving an available Detailed choice acknowledges each selected destination separ
 before storing `full` for both. Kontour's acknowledgement is bound to its
 build-provided address as well as the displayed definition revision. Without a
 Kontour address, its stored choice cannot produce traffic; a newly configured
-or changed address requires review again. An additional configured endpoint is introduced as **Also shared with:
+or changed address requires review again. An additional configured endpoint is introduced as **Additional destination:
 &lt;host&gt;**, without its path, credentials or query. The disclosure projects only the additional host for environment-configured addresses too; full addresses stay out of that response. Third-party destinations
 are excluded from first run. Their separate controls, existing built-in choices,
 connection details and local history live in the collapsed **Advanced** section.

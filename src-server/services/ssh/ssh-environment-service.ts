@@ -118,8 +118,6 @@ interface SshEnvironmentServiceDependencies {
   adapter?: OpenSshEnvironmentAdapter;
   store?: SshEnvironmentProfileStore;
   discoverHosts?: typeof discoverOpenSshHosts;
-  // archive#1144: injectable so `add()`'s known-alias gate is testable
-  // without touching the real machine's ~/.ssh/config.
   counter?: MetricsCounter;
   duration?: MetricsHistogram;
   now?: () => number;
@@ -128,6 +126,7 @@ interface SshEnvironmentServiceDependencies {
 }
 
 interface ActiveEnvironment {
+  controller: AbortController;
   tunnel: OpenSshTunnel;
   connectPromise: Promise<SshEnvironmentView> | null;
 }
@@ -256,6 +255,7 @@ export class SshEnvironmentService {
   readonly #now: () => number;
   readonly #probeReachability: typeof probeSshReachability;
   readonly #states = new Map<string, SshEnvironmentState>();
+  readonly #removing = new Set<string>();
   readonly #active = new Map<string, ActiveEnvironment>();
 
   constructor(
@@ -332,69 +332,108 @@ export class SshEnvironmentService {
 
   async connect(id: string): Promise<SshEnvironmentView> {
     const profile = this.#requireProfile(id);
+    if (this.#removing.has(id)) throw new Error('SSH environment not found');
     const current = this.#active.get(id);
-    if (current?.connectPromise) return current.connectPromise;
-    if (this.#states.get(id)?.phase === 'connected') return this.#view(profile);
-    if (current) await current.tunnel.stop();
+    if (current) return current.connectPromise ?? this.#view(profile);
 
+    const controller = new AbortController();
     const tunnel = this.#adapter.createTunnel({
       alias: profile.hostAlias,
       remotePort: profile.remotePort,
-      onStateChange: (state) => this.#states.set(id, mapTunnelState(state)),
+      onStateChange: (state) => {
+        if (this.#active.get(id)?.controller !== controller) return;
+        this.#states.set(id, mapTunnelState(state));
+        if (state.phase === 'disconnected') {
+          this.#active.delete(id);
+          controller.abort(state);
+        }
+      },
     });
-    const active: ActiveEnvironment = { tunnel, connectPromise: null };
-    const promise = this.#connect(profile, tunnel).finally(() => {
-      if (active.connectPromise === promise) active.connectPromise = null;
-    });
-    active.connectPromise = promise;
+    const active: ActiveEnvironment = {
+      tunnel,
+      controller,
+      connectPromise: null,
+    };
     this.#active.set(id, active);
-    return promise;
+    active.connectPromise = this.#connect(
+      profile,
+      tunnel,
+      controller.signal,
+    ).finally(() => {
+      active.connectPromise = null;
+      if (
+        this.#active.get(id) === active &&
+        this.#states.get(id)?.phase !== 'connected'
+      ) {
+        this.#active.delete(id);
+      }
+    });
+    return active.connectPromise;
+  }
+
+  async #stop(id: string) {
+    const active = this.#active.get(id);
+    this.#active.delete(id);
+    const state = { phase: 'disconnected', reason: 'stopped' } as const;
+    this.#states.set(id, state);
+    active?.controller.abort(state);
+    await active?.tunnel.stop();
+    return state;
   }
 
   async disconnect(id: string): Promise<SshEnvironmentView> {
     const profile = this.#requireProfile(id);
-    const active = this.#active.get(id);
-    if (active) await active.tunnel.stop();
-    this.#active.delete(id);
-    this.#states.set(id, { phase: 'disconnected', reason: 'stopped' });
+    const state = await this.#stop(id);
     this.#record('disconnect', 'success');
-    return this.#view(profile);
+    return { profile, state };
   }
 
   async remove(id: string): Promise<boolean> {
-    const active = this.#active.get(id);
-    if (active) await active.tunnel.stop();
-    this.#active.delete(id);
-    this.#states.delete(id);
-    const removed = await this.#store.remove(id);
-    this.#record('remove', removed ? 'success' : 'not_found');
-    return removed;
+    if (this.#removing.has(id)) return false;
+    this.#removing.add(id);
+    try {
+      await this.#stop(id);
+      const removed = await this.#store.remove(id);
+      this.#states.delete(id);
+      this.#record('remove', removed ? 'success' : 'not_found');
+      return removed;
+    } finally {
+      this.#removing.delete(id);
+    }
   }
 
   async shutdown(): Promise<void> {
-    const active = [...this.#active.values()];
-    this.#active.clear();
-    await Promise.allSettled(active.map(({ tunnel }) => tunnel.stop()));
+    await Promise.allSettled(
+      [...this.#active.keys()].map((id) => this.#stop(id)),
+    );
   }
 
   async #connect(
     profile: SshEnvironmentProfile,
     tunnel: OpenSshTunnel,
+    signal: AbortSignal,
   ): Promise<SshEnvironmentView> {
     const started = this.#now();
     try {
       let tunnelState = await tunnel.start();
+      signal.throwIfAborted();
       if (tunnelState.phase !== 'connected') {
         this.#record('connect', tunnelState.phase);
         return this.#view(profile);
       }
       this.#states.set(profile.id, { phase: 'verifying' });
+      // The probe and managed launch both run commands on the resolved host.
+      const hostIdentity = deriveHostIdentity(tunnelState.host);
+      if (profile.hostIdentity && profile.hostIdentity !== hostIdentity) {
+        throw new Error('host-mismatch');
+      }
       let serverKind: 'managed' | 'external' | undefined;
       let worker: Awaited<ReturnType<OpenSshTunnel['probeWorker']>>;
       try {
         worker = await tunnel.probeWorker(profile.remoteProjectPath);
         if (profile.launchMode === 'managed') serverKind = 'external';
       } catch (probeError) {
+        signal.throwIfAborted();
         if (
           profile.launchMode !== 'managed' ||
           classifyWorkerFailure(probeError) !== 'station-unavailable'
@@ -411,9 +450,11 @@ export class SshEnvironmentService {
           remoteProjectPath: profile.remoteProjectPath,
           launchKey: profile.id,
         });
+        signal.throwIfAborted();
         serverKind = launch.serverKind;
         if (launch.remotePort !== profile.remotePort) {
           const retargeted = await tunnel.retarget(launch.remotePort);
+          signal.throwIfAborted();
           if (retargeted.phase !== 'connected') {
             throw new Error('SSH environment disconnected while re-forwarding');
           }
@@ -422,17 +463,25 @@ export class SshEnvironmentService {
         this.#states.set(profile.id, { phase: 'verifying' });
         worker = await tunnel.probeWorker(profile.remoteProjectPath);
       }
-      if (tunnelState.phase !== 'connected') {
-        throw new Error('SSH environment disconnected before verification');
+      if (
+        worker.protocolVersion !== SSH_WORKER_PROTOCOL_VERSION ||
+        nodeMajor(worker.nodeVersion) < 24
+      ) {
+        throw new Error('worker-incompatible');
       }
-      this.#assertCompatible(profile, tunnelState.host, worker);
-      const verified = await this.#store.recordVerified(profile.id, {
-        environmentId: worker.environmentId,
-        hostIdentity: deriveHostIdentity(tunnelState.host),
-        remoteHome: worker.remoteHome,
-        verifiedProjectPath: worker.remoteProjectPath,
-        workerProtocolVersion: worker.protocolVersion,
-      });
+      signal.throwIfAborted();
+      const verified = await this.#store.recordVerified(
+        profile.id,
+        {
+          environmentId: worker.environmentId,
+          hostIdentity,
+          remoteHome: worker.remoteHome,
+          verifiedProjectPath: worker.remoteProjectPath,
+          workerProtocolVersion: worker.protocolVersion,
+        },
+        signal,
+      );
+      signal.throwIfAborted();
       const machine = parseStationMachineFacts({
         platform: worker.platform,
         arch: worker.arch,
@@ -454,11 +503,15 @@ export class SshEnvironmentService {
       });
       return this.#view(verified);
     } catch (error) {
+      // A stopped attempt must never return a newer tunnel to its caller.
+      if (signal.aborted) return { profile, state: signal.reason };
       const reason =
         error instanceof OpenSshLaunchError
           ? classifyLaunchFailure(error)
           : classifyWorkerFailure(error);
-      this.#states.set(profile.id, errorState(reason));
+      this.#active.delete(profile.id);
+      const state = errorState(reason);
+      this.#states.set(profile.id, state);
       this.#record('connect', 'error', reason);
       this.#duration.record(this.#now() - started, {
         operation: 'connect',
@@ -466,39 +519,7 @@ export class SshEnvironmentService {
         reason,
       });
       await tunnel.stop();
-      this.#states.set(profile.id, errorState(reason));
-      return this.#view(profile);
-    }
-  }
-
-  #assertCompatible(
-    profile: SshEnvironmentProfile,
-    host: ResolvedOpenSshHost,
-    worker: Awaited<ReturnType<OpenSshTunnel['probeWorker']>>,
-  ): void {
-    if (
-      worker.protocolVersion !== SSH_WORKER_PROTOCOL_VERSION ||
-      nodeMajor(worker.nodeVersion) < 24
-    ) {
-      throw new Error('worker-incompatible');
-    }
-    if (
-      profile.environmentId &&
-      profile.environmentId !== worker.environmentId
-    ) {
-      throw new Error('identity-mismatch');
-    }
-    if (
-      profile.hostIdentity &&
-      profile.hostIdentity !== deriveHostIdentity(host)
-    ) {
-      throw new Error('host-mismatch');
-    }
-    if (
-      profile.verifiedProjectPath &&
-      profile.verifiedProjectPath !== worker.remoteProjectPath
-    ) {
-      throw new Error('project-mismatch');
+      return { profile, state };
     }
   }
 

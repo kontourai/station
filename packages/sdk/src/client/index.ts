@@ -170,6 +170,7 @@ export * from './unified-search';
 export * from './usage-export';
 export * from './walkthroughs';
 export * from './work-claims';
+export * from './workspace-file-preview';
 export {
   executeWorkspacePaneHostAction,
   getWorkspacePaneHostActions,
