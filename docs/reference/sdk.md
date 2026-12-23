@@ -6949,6 +6949,7 @@ When the person chooses to continue, send the same input and `clientTurnId`
 again with `startAgain: true`; see
 [Start a blocked chat again](session-api.md#start-a-blocked-chat-again).
 Never set it automatically.
+
 `listConversationInbox(apiBase, conversationId)` lists the held messages and
 `cancelConversationInboxEntry(apiBase, conversationId, clientTurnId)` withdraws
 one, or dismisses one that is `unconfirmed` or `refused`.
