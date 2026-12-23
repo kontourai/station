@@ -2010,7 +2010,12 @@ invocation that bypasses the runner entirely (no `run-e2e-suite.mjs` process
 in between to clear it) — e.g.
 `STATION_E2E_SCREENS=home,agents npx playwright test tests/screenshots.spec.ts`.
 An unknown screen name fails the run loudly rather than silently capturing
-nothing. `gallery/capture.json` always records the requested subset under
+nothing. Every screen is photographed in the theme its name states (`-dark-` or
+`-light-`), or in the configured dark default when it states none. All screens
+share one browser page, so the capture sets that default before each screen and
+refuses a photograph in another theme: a picture must not depend on which screens
+ran before it. A scene that changes the theme or another page-wide setting must
+still restore it. `gallery/capture.json` always records the requested subset under
 `selection` (`null` for a full run), so a partial gallery can never be read
 as full coverage downstream.
 
