@@ -37,10 +37,28 @@ export function initializeProjectTaskRoomSourceSeals(db: SealDatabase): void {
   initializeSharedTaskRoomTurns(db);
 }
 
-/** Server-only immutable association; metadata and slugs never create it. */
+export interface ProjectTaskRoomExecutionBind {
+  readonly projectId: string;
+  readonly taskId: string;
+  readonly sessionId: string;
+  /**
+   * The lifecycle claim the caller holds on this Session. Its row is the only
+   * one that does not count as work under way.
+   */
+  readonly heldLifecycleBoundaryId?: string;
+}
+
+/**
+ * Server-only immutable association; metadata and slugs never create it.
+ *
+ * Refused while the Session has any other boundary row: a turn or start that
+ * began before the binding would escape the check that keeps a room from being
+ * sealed while its work runs (`hasPendingProjectTaskRoomExecution`). A turn
+ * that ended leaves no row, so an existing chat can be bound between turns.
+ */
 function bindProjectTaskRoomExecution(
   db: SealDatabase,
-  input: { projectId: string; taskId: string; sessionId: string },
+  { heldLifecycleBoundaryId = '', ...input }: ProjectTaskRoomExecutionBind,
   shared?: SharedTaskRoomTurn,
 ): { kind: 'bound' | 'conflict' | 'unavailable' | 'busy' } {
   if (
@@ -87,9 +105,10 @@ function bindProjectTaskRoomExecution(
       readProjectTaskRoomSourceSeal(db, input) ||
       db
         .prepare(
-          'SELECT 1 FROM orchestration_turn_boundaries WHERE thread_id=? LIMIT 1',
+          `SELECT 1 FROM orchestration_turn_boundaries
+            WHERE thread_id=? AND NOT (boundary_id=? AND state='lifecycle') LIMIT 1`,
         )
-        .get(input.sessionId)
+        .get(input.sessionId, heldLifecycleBoundaryId)
     ) {
       db.exec('ROLLBACK');
       return { kind: 'unavailable' };
@@ -208,7 +227,7 @@ export function persistProjectTaskRoomSourceSeal(
 export async function bindRoomWithContentionRetry(
   db: SealDatabase,
   timeout: number,
-  input: { projectId: string; taskId: string; sessionId: string },
+  input: ProjectTaskRoomExecutionBind,
   admission?: { turn: SharedTaskRoomTurn; current: () => boolean },
 ): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
   const deadline = performance.now() + timeout;

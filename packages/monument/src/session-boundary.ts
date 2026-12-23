@@ -332,7 +332,12 @@ export interface SessionTurnBoundaryAuthority<C extends BoundaryCapture, T, E> {
     threadId: string,
     now: string,
   ):
-    | { kind: 'owner'; release(): SessionTurnBoundaryTransition }
+    | {
+        kind: 'owner';
+        /** This claim's own row, for a check that must not count it. */
+        boundaryId: string;
+        release(): SessionTurnBoundaryTransition;
+      }
     | { kind: 'active-turn' }
     | { kind: 'busy' }
     | { kind: 'unavailable' };
@@ -1078,6 +1083,7 @@ export function createSessionTurnBoundaryAuthority<
       let released = false;
       return {
         kind: 'owner',
+        boundaryId,
         release() {
           if (released) return { kind: 'applied' };
           const result = options.coordinator.remove({

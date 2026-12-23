@@ -450,6 +450,8 @@ import {
   bindRoomWithContentionRetry,
   initializeProjectTaskRoomSourceSeals,
   isSharedTaskRoomSession,
+  type ProjectTaskRoomExecutionBind,
+  readProjectTaskRoomSourceSeal,
 } from './project-task-room-source-seal.js';
 import {
   createProjectTaskRoomWorkingState,
@@ -4488,12 +4490,23 @@ export class EventStore extends SessionListingReader {
       : undefined;
   }
 
-  async bindProjectTaskRoomExecution(input: {
+  async bindProjectTaskRoomExecution(
+    input: ProjectTaskRoomExecutionBind,
+  ): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
+    return bindRoomWithContentionRetry(this.db, SQLITE_BUSY_TIMEOUT_MS, input);
+  }
+
+  /** The Session belongs to a shared Task room, which binds it per turn. */
+  isSharedTaskRoomSession(sessionId: string): boolean {
+    return isSharedTaskRoomSession(this.db, sessionId);
+  }
+
+  /** The Task's room is closed for its move to another Station. */
+  isProjectTaskRoomSealed(scope: {
     projectId: string;
     taskId: string;
-    sessionId: string;
-  }): Promise<{ kind: 'bound' | 'conflict' | 'unavailable' }> {
-    return bindRoomWithContentionRetry(this.db, SQLITE_BUSY_TIMEOUT_MS, input);
+  }): boolean {
+    return Boolean(readProjectTaskRoomSourceSeal(this.db, scope));
   }
 
   async bindSharedTaskRoomTurn(

@@ -185,6 +185,7 @@ import type {
 } from '@kontourai/station-contracts/runtime-events';
 import {
   isProviderTriggeredTurn,
+  turnDispatchOrigin as recordedTurnDispatchOrigin,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
 import type { SessionLifecycleState } from '@kontourai/station-contracts/session-lifecycle';
@@ -756,6 +757,13 @@ import {
   type StationControlPullRequestIdentity,
   StationControlPullRequestUnavailableError,
 } from './station-control-pull-request-declarations.js';
+import {
+  bindConversationAsTaskLead,
+  type TaskLeadBindInput,
+  type TaskLeadBindResult,
+  TaskLeadWishes,
+  type TaskLeadWishPorts,
+} from './task-lead-binding.js';
 import {
   readThreadUsageTree,
   type ThreadUsageTreeReadOutcome,
@@ -7450,6 +7458,109 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * A chat a person started becomes the lead of a Task: its current Session
+   * is bound to the Task, between two turns (`task-lead-binding.ts`). Starts
+   * and stops nothing, and may be asked again: a chat bound to this Task
+   * answers `bound`.
+   */
+  async bindConversationAsTaskLead(
+    input: TaskLeadBindInput,
+  ): Promise<TaskLeadBindResult> {
+    this.initialize();
+    const store = this.options.eventStore;
+    if (!store) return { kind: 'refused', reason: 'chat-unavailable' };
+    const boundaries = store.sessionTurnBoundaryAuthority();
+    return bindConversationAsTaskLead(
+      {
+        hosted: () => this.options.requireTenantExecutionContext?.() === true,
+        currentSessionId: (id) => this.currentConversationSessionId(id),
+        sessionIds: (id) => store.conversationSessionIds(id),
+        stationOwned: (id) => {
+          const session = store.readSessionByThread(id);
+          return (
+            session &&
+            (session.controlMode ?? 'station-owned') === 'station-owned'
+          );
+        },
+        personsOwn: (id) => {
+          const facts = this.sessionDispatchFacts(id);
+          return (
+            !facts.delegatedChild &&
+            this.firstStartedMetadataOfThread(id)?.delegation === undefined &&
+            !store
+              .conversationSessionIds(id)
+              .some((member) => store.readAutomationRuleSessionStart(member)) &&
+            recordedTurnDispatchOrigin(
+              (store.firstEventByMethod(id, 'turn.started')?.payload ?? {}) as {
+                dispatchOrigin?: unknown;
+              },
+            ) !== 'automation' &&
+            this.readConversationForkProvenance(id).forkedFrom?.relation !==
+              'side-chat'
+          );
+        },
+        binding: (id) => store.readProjectTaskRoomExecutionBinding(id),
+        sharedRoom: (id) => store.isSharedTaskRoomSession(id),
+        taskMoving: (scope) => store.isProjectTaskRoomSealed(scope),
+        starting: (id) => this.isSessionStartUnderway(id),
+        startHeld: (id) => {
+          const start = boundaries.heldSessionStart?.(id);
+          return start?.kind === 'available' && start.held;
+        },
+        turnUnconfirmed: (id) => {
+          const turns = boundaries.heldTurnStarts?.(id);
+          return turns?.kind === 'available' && turns.records.length > 0;
+        },
+        whenIdle: async (id, operation) => {
+          try {
+            return {
+              value:
+                await this.sessionExecutionCoordinator.runLifecycleTransition(
+                  id,
+                  operation,
+                ),
+            };
+          } catch (error) {
+            if (error instanceof SessionLifecycleClaimRefusedError)
+              return undefined;
+            throw error;
+          }
+        },
+        bind: (bind) => store.bindProjectTaskRoomExecution(bind),
+      },
+      input,
+    );
+  }
+
+  private taskLeadWishes?: TaskLeadWishes;
+
+  /**
+   * Connects the Task store's wishes ("this chat will lead"). Each is tried
+   * when its chat's reply ends, before the chat's next turn, and once this
+   * Station has settled the turns a restart interrupted.
+   */
+  bindTaskLeadWishes(ports: TaskLeadWishPorts): void {
+    const wishes = new TaskLeadWishes(
+      ports,
+      (input) => this.bindConversationAsTaskLead(input),
+      this.options.logger,
+    );
+    this.taskLeadWishes = wishes;
+    void this.whenInterruptedTurnsRecovered()
+      .then(() => wishes.start())
+      .catch((error: unknown) =>
+        this.options.logger.warn('Waiting Task leads could not be read', {
+          error: errorMessage(error),
+        }),
+      );
+  }
+
+  /** Try the chat's wish to lead a Task now, if it has one. */
+  settleTaskLeadWish(conversationId: string): Promise<void> {
+    return this.taskLeadWishes?.attempt(conversationId) ?? Promise.resolve();
+  }
+
   readDelegatedStallEpisode(threadId: string): string | undefined {
     const progress = this.turnProgress.read(threadId);
     return progress?.progressSilence
@@ -12611,6 +12722,14 @@ export class OrchestrationService {
                 await adapter.whenSessionReady?.(turnInput.threadId, {
                   signal: turnInput.signal,
                 });
+                // A chat with messages waiting is never idle for long: this is
+                // the one moment it surely has no turn.
+                if (this.taskLeadWishes)
+                  await this.settleTaskLeadWish(
+                    this.options.eventStore?.conversationForSession(
+                      turnInput.threadId,
+                    )?.conversationId ?? turnInput.threadId,
+                  );
                 throwIfAborted(turnInput.signal);
                 return this.sessionExecutionCoordinator.runTurnStart(
                   turnInput.threadId,
@@ -20542,6 +20661,14 @@ export class OrchestrationService {
     if (projectedEvent.method === 'turn.started')
       setWorkloadTurnActive(projectedEvent.threadId, true);
     else if (turnSettled) setWorkloadTurnActive(projectedEvent.threadId, false);
+    if (
+      this.taskLeadWishes &&
+      (turnSettled || projectedEvent.method === 'session.exited')
+    )
+      void this.settleTaskLeadWish(
+        this.options.eventStore?.conversationForSession(projectedEvent.threadId)
+          ?.conversationId ?? projectedEvent.threadId,
+      );
     // The event-store append is the retirement boundary. Do not use an
     // adapter's cleared activeTurnId or a queue-drain edge: a bound native
     // scope remains valid until its ordered durable terminal is committed.
