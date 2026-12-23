@@ -82,10 +82,28 @@ test('native sharing uses the shared host adapter and requester-session authorit
 });
 
 test.each([
-  [
-    { status: 'error', code: 'requester_session_missing', message: 'gone' },
-    { code: 'requester_session_missing', message: 'gone' },
-  ],
+  ...[
+    'consent_review_in_progress',
+    'consent_review_unreachable',
+    'consent_broker_refused',
+    'requester_session_missing',
+    'no_active_profile',
+    'credential_not_observed',
+    'credential_missing',
+    'credential_store_unreadable',
+    'request_binding_stale',
+    'credential_binding_changed',
+    'binding_changed',
+    'origin_changed',
+    'mid_authorization',
+    'not_configured',
+    'native_relay_direct_http_refused',
+    'transport_refused',
+    'transport_tls',
+  ].map((code) => [
+    { status: 'error', code, message: 'host copy' },
+    { code, message: 'host copy' },
+  ]),
   [
     { status: 'unsupported', reason: 'no broker' },
     { code: 'unsupported', message: 'no broker' },

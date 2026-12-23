@@ -122,7 +122,6 @@ function reviewNotDecidedError(
         description: 'Check that Station is running, then try again.',
       };
     case 'transport_refused':
-    case 'transport_tls':
       return {
         title: 'Could not reach Station',
         description: 'Check that Station is running, then try again.',
@@ -176,7 +175,8 @@ function SharingControls({
   ];
   const [restarting, setRestarting] = useState<{
     choice: AccountSharingChoice;
-    since: string;
+    /** The outcome Station already reported before this change, if any. */
+    previousApplyAt: string | undefined;
     until: number;
     replyLost?: boolean;
   }>();
@@ -185,6 +185,7 @@ function SharingControls({
     reviewUrl: string;
     expiresAt: number;
     opened?: boolean;
+    previousApplyAt?: string;
     choice: AccountSharingChoice;
   }>();
   const [reviewing, setReviewing] = useState(false);
@@ -265,7 +266,7 @@ function SharingControls({
         if (confirmation.opened) {
           setRestarting({
             choice: confirmation.choice,
-            since: new Date().toISOString(),
+            previousApplyAt: confirmation.previousApplyAt,
             until: Date.now() + RECONCILE_MAX_MS,
             replyLost: true,
           });
@@ -287,9 +288,12 @@ function SharingControls({
         setError(undefined);
         return;
       }
+      // Compare Station's own times: this device's clock may differ. A change
+      // that is still pending has no outcome, whatever the last one was.
       if (
+        !view.pending &&
         view.lastApply &&
-        view.lastApply.at >= restarting.since &&
+        view.lastApply.at !== restarting.previousApplyAt &&
         sameChoice(view.lastApply.choice, restarting.choice) &&
         view.lastApply.outcome !== 'applied'
       ) {
@@ -316,11 +320,12 @@ function SharingControls({
   async function apply() {
     if (!draft) return;
     setError(undefined);
-    const since = new Date().toISOString();
+    let previousApplyAt = view?.lastApply?.at;
     try {
       if (needsRecheck) {
         const checked = await query.refetch();
         if (!checked.isSuccess) return;
+        previousApplyAt = checked.data.lastApply?.at;
         if (sameChoice(activeChoice(checked.data), draft)) {
           setDraft(undefined);
           setNeedsRecheck(false);
@@ -342,7 +347,7 @@ function SharingControls({
         if (result.changed)
           setRestarting({
             choice: draft,
-            since,
+            previousApplyAt,
             until: Date.now() + RECONCILE_MAX_MS,
           });
       }
@@ -351,15 +356,16 @@ function SharingControls({
     } catch (cause) {
       if (
         cause instanceof StationHttpError &&
-        cause.status >= 400 &&
-        cause.status < 500
+        ((cause.status >= 400 && cause.status < 500) ||
+          // Station answered that it could not open a review.
+          cause.code === 'consent_unavailable')
       ) {
         setError({ title: userFacingErrorMessage(cause) });
         return;
       }
       setRestarting({
         choice: draft,
-        since,
+        previousApplyAt,
         until: Date.now() + RECONCILE_MAX_MS,
         replyLost: true,
       });
@@ -370,9 +376,12 @@ function SharingControls({
   }
 
   async function recheck() {
-    const { isSuccess } = await query.refetch();
-    // An unconfirmed change keeps its warning until it is applied or retried.
-    if (isSuccess && !needsRecheck) setError(undefined);
+    const shown = error;
+    const { isSuccess, data } = await query.refetch();
+    // An armed change can still take effect, so its warning stays.
+    if (!isSuccess || (needsRecheck && data.pending?.ready)) return;
+    setNeedsRecheck(false);
+    setError((current) => (current === shown ? undefined : current));
   }
 
   async function reviewConfirmation() {
@@ -384,8 +393,10 @@ function SharingControls({
     }
     setError(undefined);
     setReviewing(true);
-    setConfirmation({ ...confirmation, opened: true });
-    const since = new Date().toISOString();
+    const previousApplyAt = confirmation.opened
+      ? confirmation.previousApplyAt
+      : view?.lastApply?.at;
+    setConfirmation({ ...confirmation, opened: true, previousApplyAt });
     try {
       const status = await surface.show(
         confirmation.id,
@@ -411,7 +422,7 @@ function SharingControls({
         if (status === 'approved') {
           setRestarting({
             choice: confirmation.choice,
-            since,
+            previousApplyAt,
             until: Date.now() + RECONCILE_MAX_MS,
           });
         } else {
@@ -431,7 +442,7 @@ function SharingControls({
       setConfirmation(undefined);
       setRestarting({
         choice: confirmation.choice,
-        since,
+        previousApplyAt,
         until: Date.now() + RECONCILE_MAX_MS,
         replyLost: true,
       });
@@ -628,7 +639,8 @@ function SharingControls({
                   disabled={mutation.isPending}
                   onClick={() => {
                     setDraft(undefined);
-                    if (!needsRecheck) setError(undefined);
+                    if (needsRecheck) void recheck();
+                    else setError(undefined);
                   }}
                 >
                   Cancel
@@ -732,14 +744,13 @@ function SharingControls({
           {view.startupFailure}
         </p>
       )}
-      {!restarting && unreachable ? (
+      {!restarting && (unreachable || (needsRecheck && error)) ? (
         <ErrorState
           variant="compact"
-          title={error?.title ?? 'Could not reach Station'}
-          description={
-            error?.description ??
-            'Check that Station is running, then try again.'
-          }
+          {...(error ?? {
+            title: 'Could not reach Station',
+            description: 'Check that Station is running, then try again.',
+          })}
           retrying={query.isFetching}
           onRetry={() => void recheck()}
         />

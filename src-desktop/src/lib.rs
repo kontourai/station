@@ -5788,9 +5788,17 @@ fn consent_refusal(
     }
 }
 
+/// Whether Station itself wrote this answer, rather than a gateway before it.
+fn is_station_refusal(body: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| {
+        value.get("success") == Some(&serde_json::Value::Bool(false))
+            && value.get("error").is_some_and(|error| error.is_string())
+    })
+}
+
 /// A gateway answers 5xx for a Station that is stopped or restarting.
 fn consent_review_error(status: u16, body: &str, requester_only: bool) -> NativeCommandError {
-    if status >= 500 {
+    if status >= 500 && !is_station_refusal(body) {
         NativeCommandError::new("consent_review_unreachable", "Station is not responding.")
     } else {
         consent_refusal(
@@ -5811,11 +5819,7 @@ fn consent_decision_uncertain(detail: impl Into<String>) -> NativeCommandError {
 /// Only Station's own refusal settles a sent decision. A gateway error while
 /// Station restarts says nothing about whether the approval was committed.
 fn consent_decision_error(status: u16, body: &str, requester_only: bool) -> NativeCommandError {
-    let refused = (400..500).contains(&status)
-        && serde_json::from_str::<serde_json::Value>(body).is_ok_and(|value| {
-            value.get("success") == Some(&serde_json::Value::Bool(false))
-                && value.get("error").is_some_and(|error| error.is_string())
-        });
+    let refused = (400..500).contains(&status) && is_station_refusal(body);
     let error = consent_refusal(
         status,
         body,
@@ -20422,12 +20426,6 @@ mod tests {
                 "requester_session_missing"
             );
         }
-        for status in [500, 502, 503] {
-            assert_eq!(
-                consent_review_error(status, body, true).code,
-                "consent_review_unreachable"
-            );
-        }
         assert_eq!(
             consent_review_error(404, body, true).code,
             "requester_session_missing"
@@ -20442,6 +20440,25 @@ mod tests {
             consent_refusal(409, body, true, "fallback").code,
             "consent_broker_refused"
         );
+    }
+
+    #[test]
+    fn a_failed_consent_review_keeps_stations_reason_but_not_a_gateways() {
+        for body in [
+            "",
+            "<html>Bad Gateway</html>",
+            r#"{"ready":false,"status":"unavailable"}"#,
+        ] {
+            for requester_only in [true, false] {
+                let error = consent_review_error(503, body, requester_only);
+                assert_eq!(error.code, "consent_review_unreachable");
+                assert_eq!(error.message, "Station is not responding.");
+            }
+        }
+        let own = r#"{"success":false,"error":"The consent page is not configured."}"#;
+        let error = consent_review_error(503, own, false);
+        assert_eq!(error.code, "consent_broker_refused");
+        assert_eq!(error.message, "The consent page is not configured.");
     }
 
     #[test]

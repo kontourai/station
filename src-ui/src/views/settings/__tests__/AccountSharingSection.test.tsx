@@ -510,6 +510,12 @@ test.each([
     ['Reconnect this app to Station', 'Then review the change again.'],
   ],
   [
+    'the local Station does not match its pinned identity',
+    { code: 'transport_tls', message: 'transport_tls' },
+    undefined,
+    ['Reconnect this app to Station', 'Then review the change again.'],
+  ],
+  [
     'an approval origin on another host',
     { code: 'requester_session_missing', message: 'host copy' },
     'https://approvals.example.test:8443',
@@ -834,6 +840,82 @@ test('a refused creation preserves draft and retry without watching for an apply
   expect(fetch).toHaveBeenCalledTimes(reads);
 });
 
+test('says at once that no review could be opened, without watching for an apply', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? Response.json(
+            {
+              success: false,
+              code: 'consent_unavailable',
+              error: 'The consent page is unavailable.',
+            },
+            { status: 503 },
+          )
+        : reply(off),
+    ),
+  );
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  fireEvent.click(screen.getByRole('switch'));
+  fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByRole('alert').textContent).toContain(
+    'The consent page is unavailable.',
+  );
+  expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+});
+
+test.each([
+  ['settled by Retry', 'Retry', false],
+  ['settled by Cancel', 'Cancel', false],
+  ['kept while the change can still apply', 'Retry', true],
+])(
+  'an unconfirmed change has its warning %s',
+  async (_label, button, armed) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockRejectedValue(new Error('lost reply'));
+    let current = off;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PUT' ? confirmationReply() : reply(current),
+      ),
+    );
+    mount();
+    await beginNativeReview();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+    const choice = { enabled: true as const, publicOrigin: OFFERED };
+    current = armed
+      ? { ...off, pending: { choice, ready: true } }
+      : {
+          ...off,
+          lastApply: {
+            at: new Date().toISOString(),
+            choice,
+            outcome: 'rolled-back',
+            reason: 'Station did not start with this setting.',
+          },
+        };
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    if (armed) {
+      expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+      return;
+    }
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(/last change was rolled back/)).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      String(button === 'Retry'),
+    );
+  },
+);
+
 test('a retry rechecks server state and does not resubmit a change applied after the watch cutoff', async () => {
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
@@ -881,7 +963,8 @@ test.each(['withdrawn', 'rolled-back'] as const)(
     current = {
       ...off,
       lastApply: {
-        at: new Date().toISOString(),
+        // Station's clock can be behind this device's.
+        at: new Date(Date.now() - 600_000).toISOString(),
         choice: { enabled: true, publicOrigin: OFFERED },
         outcome,
         reason: 'The supervisor did not apply this change.',
@@ -898,6 +981,49 @@ test.each(['withdrawn', 'rolled-back'] as const)(
       screen.getByRole('button', { name: 'Review change' }),
     ).toHaveProperty('disabled', false);
     expect(screen.queryByText(/Checking whether/)).toBeNull();
+  },
+);
+
+test.each([
+  ['already reported before the review', true, undefined],
+  ['kept beside a newer pending change', false, { ready: true }],
+])(
+  'keeps watching past an outcome %s, whatever the device clock says',
+  async (_label, before, pending) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockRejectedValue(new Error('lost reply'));
+    const choice = { enabled: true as const, publicOrigin: OFFERED };
+    const earlier: AccountSharingSettingView = {
+      ...off,
+      lastApply: {
+        // Station's clock is ahead of this device's.
+        at: new Date(Date.now() + 600_000).toISOString(),
+        choice,
+        outcome: 'withdrawn',
+        reason: 'The earlier attempt was withdrawn.',
+      },
+    };
+    let current = before ? earlier : off;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PUT' ? confirmationReply() : reply(current),
+      ),
+    );
+    mount();
+    await beginNativeReview();
+    current = {
+      ...earlier,
+      ...(pending ? { pending: { choice, ...pending } } : {}),
+    };
+    await act(() => vi.advanceTimersByTimeAsync(4_500));
+    expect(screen.getByText(/Checking whether Station applied/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+    current = on;
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
   },
 );
 
