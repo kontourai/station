@@ -1446,14 +1446,14 @@ exec /bin/ps "$@"
         if (windows) {
           // ConPTY renders the newline-free 8 MiB as ~105k screen rows,
           // each ending in a line break, so the 5000-line retention keeps
-          // only the newest rows.
+          // only the newest rows: that many, and less than two segments over.
           expect(snapshot.journal.reset).toBe(true);
-          expect(
-            snapshot.journal.records
-              .map((record) => record.data)
-              .join('')
-              .split('\n').length,
-          ).toBeLessThanOrEqual(5001);
+          const rows = snapshot.journal.records
+            .map((record) => record.data)
+            .join('')
+            .split('\n').length;
+          expect(rows).toBeGreaterThanOrEqual(5_000);
+          expect(rows).toBeLessThanOrEqual(5_700);
           expect(bytes).toBeGreaterThan(256 * 1024);
         } else expect(bytes).toBeGreaterThanOrEqual(8 * 1024 * 1024);
         const directory = join(home, 'terminal-journals', opened.terminalId);
