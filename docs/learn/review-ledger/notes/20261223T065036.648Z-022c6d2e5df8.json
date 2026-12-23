@@ -1,7 +1,0 @@
-{
-  "revision": "048ba1ea60fb70450b40585f79e00e387fbf1b33",
-
-  "notes": [
-    {"path":"docs/reference/station-docs.md","note":"The shipped bundle was regenerated from the edited page with docs:mcp:generate. Topic ids, tools and the described digest behaviour are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
-  ]
-}
