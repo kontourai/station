@@ -2,6 +2,8 @@ export const PLUGIN_NAME = 'fieldwork-review';
 
 export interface RunSummary {
   id: string;
+  /** Absent on a review created before Station kept one. */
+  name?: string;
   proposalCount: number;
   createdAt: string;
   open: boolean;

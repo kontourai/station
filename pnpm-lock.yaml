@@ -185,8 +185,8 @@ importers:
         specifier: 0.8.0
         version: 0.8.0
       '@kontourai/fieldwork':
-        specifier: 0.15.1
-        version: 0.15.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
+        specifier: 0.15.2
+        version: 0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/flow':
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
@@ -652,8 +652,8 @@ importers:
   examples/fieldwork-review:
     dependencies:
       '@kontourai/fieldwork':
-        specifier: 0.15.1
-        version: 0.15.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
+        specifier: 0.15.2
+        version: 0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/station-sdk':
         specifier: ^0.15.0
         version: link:../../packages/sdk
@@ -2444,8 +2444,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/fieldwork@0.15.1':
-    resolution: {integrity: sha512-bUTqkrPVikEyN8l+Xclta1R8gS8OYV0TbhTqJ0RIVoqC25k7BRjNHbnRgi4tEUFNQkN8d8iMX2cCMvWY1+dWMQ==}
+  '@kontourai/fieldwork@0.15.2':
+    resolution: {integrity: sha512-dMTHoXRLbIJ0b43cj9HkgxUXVHqfmWuKUsmQeils/cVJf26L11ql9+R3nhp6Z3lpk0pof9YZAil0tjW4pHKAhA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -9989,7 +9989,7 @@ snapshots:
       commander: 15.0.0
       zod: 4.6.7
 
-  '@kontourai/fieldwork@0.15.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)':
+  '@kontourai/fieldwork@0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
       '@kontourai/datum': 0.8.0(playwright@1.66.0)
       '@kontourai/dispatch': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.0(playwright@1.66.0))
