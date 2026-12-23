@@ -30,6 +30,14 @@ commit is needed.
 gh variable set STATION_CI_RUNNERS --repo kontourai/station --body depot-queue
 ```
 
+The Windows PR check is one exception: it runs on GitHub for pull requests and on
+the provider only in the merge queue, because a provider bills a Windows minute
+as four.
+
+PR checks normally share three static-check slots and five test-shard slots,
+sized for GitHub's pool. With `depot` or `blacksmith` each PR run gets its own,
+so PRs do not wait for each other and use more paid minutes at once.
+
 To go back to GitHub's runners, which are free for this public repository:
 
 ```bash
@@ -37,11 +45,12 @@ gh variable set STATION_CI_RUNNERS --repo kontourai/station --body github
 ```
 
 Check which runner a job got by the runner name at the top of its log. The
-choice is read when a job is created, so queued and running jobs keep the runner
-they have. GitHub documents that a rerun keeps the original event's commit, so
-start a new run instead: push, turn auto-merge off and on, or let the merge queue
-build a new group. A provider that runs out of paid or free minutes may fail jobs
-instead of passing them to GitHub, so switch back before that happens.
+switch affects new workflow runs. On 2026-12-23 a merge run that started before
+a switch kept GitHub's runners even for the jobs it created afterwards. GitHub
+documents that a rerun keeps the original event's commit, so start a new run
+instead: push, turn auto-merge off and on, or let the merge queue build a new
+group. A provider that runs out of paid or free minutes may fail jobs instead of
+passing them to GitHub, so switch back before that happens.
 
 A provider's image is not GitHub's. A job must install what it uses, such as a
 default Rust toolchain. Depot's machines also carry an AWS identity, so the
