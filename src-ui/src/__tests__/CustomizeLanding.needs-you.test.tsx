@@ -184,6 +184,11 @@ vi.mock('../views/providers/useSubscriptionProviders', async () => {
 });
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+    isCurrent: () => true,
+  }),
 }));
 vi.mock('../contexts/AuthorityPersistenceContext', () => ({
   useAuthorityPersistence: () => ({ namespace: 'ns-landing' }),
@@ -1600,6 +1605,22 @@ describe.skipIf(!chromiumAvailable)(
   () => {
     test('the landing card, callout, banner and foot-note actions are each tappable at 44px with every tested point reaching them (rounded cut-outs not checked, an edge strip of up to 0.55px not seen), and Change is hit at 44px', async () => {
       freshStation();
+      state.engines?.push(
+        engine('station', 'Station', {
+          type: 'station-agent',
+          status: 'missing_prerequisites',
+          setup: { state: 'configured', detected: true, configured: true },
+          prerequisites: [
+            {
+              id: 'station-provider',
+              name: 'Provider',
+              category: 'required',
+              status: 'missing',
+              description: 'Choose a provider.',
+            },
+          ],
+        }),
+      );
       state.tools = [
         {
           id: 'example-tools',
@@ -1694,6 +1715,19 @@ describe.skipIf(!chromiumAvailable)(
         expect(tapAreaProblems(taps)).toEqual([]);
         expect(measured.changeHeight).toBeGreaterThanOrEqual(44);
         expect(measured.sameLine).toBe(true);
+
+        // At desktop width both actions fit on the same line. The gap
+        // between them must not let Turn off intercept a setup click.
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const fixes = await measureTapAreas(
+          page,
+          '.customize-card__problem [aria-label$=", Station needs setup"]',
+        );
+        expect(fixes.targets.map(({ name }) => name)).toEqual([
+          'Set up',
+          'Turn off',
+        ]);
+        expect(tapAreaProblems(fixes, 0)).toEqual([]);
       } finally {
         await browser.close();
       }

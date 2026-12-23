@@ -1,0 +1,35 @@
+{
+  "revision": "478b85427ef43a7b074874078272a1fb203a4d0b",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Added a paragraph on how a Station-engine turn is stored per step and merged when read for a model, what counts as a message, and that stored files and the visible transcript stay as they are. Read it against memory-adapter-prompt-view.ts, native-memory-history.ts and the Strands read. The rest of the page makes no other claim this changes.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The prompt read of native memory segments now merges step records before its history limit; steer ids only moved to a shared constant. The steer order it promises (after the tool-result boundary, before the response) is what the read keeps, and lineage authorization is unchanged. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/reference/session-api.md","src-server/runtime/conversation/inbox-model-step.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The conversation list's messageCount now counts one response once, however many steps stored it; the messages route, its shape and its stored parts are unchanged, and the page does not define the count more narrowly. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/reference/api.md","src-server/routes/chat/conversations.ts","src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Agent message totals read from the file store now count one response once. The page describes where the totals are shown, not that they count step records. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/guides/monitoring.md","src-server/routes/chat/chat-lifecycle.ts","src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Monitoring totals count one response once; no CLI command, flag or output shape changes. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/reference/cli.md","src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The visible transcript, forks, copied text and reading history are unchanged; only what a model is sent, and the conversation list's count, differ. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/user/getting-started.md","src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Its table names createPromptOnlyMemoryView and durableAgentMemory, which keep those roles; the durable authored-message id has the same value, now from a shared constant. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/agents/durable-agent-memory.ts","src-server/runtime/conversation/inbox-model-step.ts","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"It links other sections of agent-configuration.md, which gained only a paragraph on stored turns. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"inbox-model-step.ts takes its steer id prefix from a shared constant, with the same value; steering behavior is unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/architecture/module-map.md","src-server/runtime/conversation/inbox-model-step.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"inbox-model-step.ts takes its steer id prefix from a shared constant, with the same value; steering behavior is unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/runtime/conversation/inbox-model-step.ts"]},
+
+    {"path":"docs/decisions/pull-request-guide-generation.md","note":"strands-adapter.ts reads each stored message once when it loads earlier history; its hooks, tools, settings and stored records are unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/decisions/pull-request-guide-generation.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"strands-adapter.ts reads each stored message once when it loads earlier history; its hooks, tools, settings and stored records are unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"strands-adapter.ts reads each stored message once when it loads earlier history; its hooks, tools, settings and stored records are unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/design/conduit-runtime-integration.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"strands-adapter.ts reads each stored message once when it loads earlier history; its hooks, tools, settings and stored records are unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/design/strands-migration.md","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/reference/config.md","note":"strands-adapter.ts reads each stored message once when it loads earlier history; its hooks, tools, settings and stored records are unchanged. No claim here depends on either. No change needed. Checked this page's claims about stored history, message counts and steering.","inputs":["docs/reference/config.md","src-server/runtime/frameworks/strands-adapter.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "71ae0d84b7805618236afcf514d5e46823bfabd2",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked the one changed line in the cited UI instructions: the first-paint limits. This page only links to that file and makes no first-paint claim.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked the one changed line in the imported AGENTS.md: the first-paint limits. This file only imports it.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]}
+  ]
+}

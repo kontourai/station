@@ -442,7 +442,12 @@ store.
   answer (10 s) is reused; a refusal always comes from a fresh probe. The same
   store backs `GET /api/environments/peers` for pickers and
   `list_delegation_environments`, which answer from it without waiting and
-  refresh stale entries in the background. Other server-side peer clients
+  refresh stale entries in the background. The same list carries `machine`, the
+  stable facts a peer reports about its computer
+  ([peer machine facts](../../src-server/services/peers/peer-machine-facts-service.ts)).
+  That read does present the bearer, so it runs only for an
+  `orchestration:read` grant and only after the handshake answered as the
+  expected Station. Other server-side peer clients
   (session analytics, remote message search, home-authority room binding,
   the fleet probe) still read the peer store in-process for their own calls;
   they are not routed through this seam. `GET /api/environments/peers/:id/credential`, the

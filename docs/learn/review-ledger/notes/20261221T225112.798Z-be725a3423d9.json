@@ -1,0 +1,13 @@
+{
+  "revision": "d3670195f1359d1ccac5f50702d825068b263a91",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Traced the done Task benchmark comparison through the replay runner, saved observations, device cost preference and comparison cells. The guide describes marked estimates, independent token fields and missing values. Focused tests cover hiding estimates while preserving reported zero and sub-cent amounts. The comparison keeps its preview and operator checks. No live engine was run.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/TaskBenchmarkReplay.css","src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx","src-ui/src/views/task-workspace/__tests__/TaskBenchmarkReplay.test.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the links from shared Task channels, agent efficiency and the preview guide. The Coordinator and Feature previews anchors still resolve. The benchmark comparison wording changes no preview IDs, visibility defaults, shared Task access or grants.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the links from shared Task channels, agent efficiency and the preview guide. The Coordinator and Feature previews anchors still resolve. The benchmark comparison wording changes no preview IDs, visibility defaults, shared Task access or grants.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the links from shared Task channels, agent efficiency and the preview guide. The Coordinator and Feature previews anchors still resolve. The benchmark comparison wording changes no preview IDs, visibility defaults, shared Task access or grants.","inputs":["docs/user/settings.md"]}
+  ]
+}

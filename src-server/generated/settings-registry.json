@@ -954,7 +954,7 @@
     },
     {
       "id": "speech-to-text",
-      "label": "Speech-to-text (microphone input)",
+      "label": "Dictation",
       "help": "Speech you dictate on this device is transcribed by the service named here.",
       "scope": "device",
       "section": "voice",
@@ -963,7 +963,7 @@
     },
     {
       "id": "text-to-speech",
-      "label": "Text-to-speech service",
+      "label": "Read aloud",
       "help": "Replies read aloud on this device are spoken by the service named here.",
       "scope": "device",
       "section": "voice",
@@ -971,15 +971,29 @@
       "configKey": "ttsProvider"
     },
     {
+      "id": "voice-tests",
+      "label": "Test microphone and transcription",
+      "scope": "informational",
+      "section": "voice",
+      "route": "/settings?view=voice&highlight=voice-tests"
+    },
+    {
+      "id": "talk",
+      "label": "Talk",
+      "scope": "informational",
+      "section": "voice",
+      "route": "/settings?view=voice&highlight=talk"
+    },
+    {
       "id": "message-context",
       "label": "Message context",
       "scope": "temporary",
-      "section": "voice",
-      "route": "/settings?view=voice&highlight=message-context"
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=message-context"
     },
     {
       "id": "voice-pill",
-      "label": "Voice pill (speech-to-speech)",
+      "label": "Voice pill",
       "help": "Only the optional features turned on here are active on this device, and this is where each notification category’s sound is kept.",
       "scope": "device",
       "section": "voice",

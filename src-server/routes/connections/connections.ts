@@ -50,6 +50,11 @@ import {
 } from './provider-secrets.js';
 
 const CONNECTION_INVENTORY_DEADLINE_MS = 5_000;
+/**
+ * Less than the whole read has, so a connection that does not answer is listed
+ * as not checked, where a person can turn it off, instead of ending the list.
+ */
+const CONNECTION_INVENTORY_CHECK_TIMEOUT_MS = 3_500;
 
 async function readEngineInventory<T extends object>(
   c: Context,
@@ -248,9 +253,12 @@ export function createConnectionRoutes(
 
   app.get('/', (c) =>
     readEngineInventory(c, async (signal) => ({
-      data: (await connectionService.listConnections({ signal })).map(
-        redactConnectionSecrets,
-      ),
+      data: (
+        await connectionService.listConnections({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+        })
+      ).map(redactConnectionSecrets),
     })),
   );
 
@@ -263,7 +271,10 @@ export function createConnectionRoutes(
   app.get('/models', async (c) => {
     try {
       const { connections, failures } =
-        await connectionService.listModelConnectionInventory();
+        await connectionService.listModelConnectionInventory(
+          undefined,
+          AbortSignal.timeout(CONNECTION_INVENTORY_CHECK_TIMEOUT_MS),
+        );
       return c.json({
         success: true,
         data: connections.map(redactConnectionSecrets),
@@ -277,7 +288,10 @@ export function createConnectionRoutes(
   app.get('/agents', (c) =>
     readEngineInventory(c, async (signal) => {
       const { connections, failures } =
-        await connectionService.listRuntimeConnectionInventory({ signal });
+        await connectionService.listRuntimeConnectionInventory({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+        });
       return { data: connections.map(redactConnectionSecrets), failures };
     }),
   );
@@ -285,7 +299,10 @@ export function createConnectionRoutes(
   app.get('/agents/catalog', (c) =>
     readEngineInventory(c, async (signal) => ({
       data: (
-        await connectionService.listRuntimeConnectionCatalog({ signal })
+        await connectionService.listRuntimeConnectionCatalog({
+          signal,
+          checkTimeoutMs: CONNECTION_INVENTORY_CHECK_TIMEOUT_MS,
+        })
       ).map(redactConnectionSecrets),
     })),
   );

@@ -582,6 +582,36 @@ test('opening directly into a chat leaves no pending Home mic and closing the do
   }
 });
 
+test('words dictated on Home join what was typed there, even once a chat covers it', async () => {
+  const heard = {
+    supported: true,
+    state: 'listening' as const,
+    transcript: '',
+    startListening: vi.fn(),
+    stopListening: vi.fn(),
+    cancelListening: vi.fn(),
+  };
+  const mic = vi
+    .spyOn(speech, 'useOptionalSTT')
+    .mockImplementation(() => ({ ...heard }));
+  try {
+    state.activeChat = 'chat-1';
+    render(<HomeWithDockToggle />);
+    await screen.findByRole('button', { name: 'Discard recording' });
+    fireEvent.change(
+      screen.getByRole('textbox', { name: 'What would you like done?' }),
+      { target: { value: 'Review' } },
+    );
+    Object.assign(heard, { state: 'idle', transcript: 'the release notes' });
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+    expect(screen.queryByTestId('voice-orb')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+    expect(screen.getByDisplayValue('Review the release notes')).toBeTruthy();
+  } finally {
+    mic.mockRestore();
+  }
+});
+
 test('Home yields its start surface to an open dock showing a chat and restores the held draft', () => {
   state.activeChat = 'chat-1';
   render(<HomeWithDockToggle />);

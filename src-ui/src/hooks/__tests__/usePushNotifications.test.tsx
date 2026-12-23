@@ -316,6 +316,25 @@ describe('usePushNotifications', () => {
     expect(mocks.subscribePushNotifications).not.toHaveBeenCalled();
   });
 
+  test.each(['default', 'denied'] as const)(
+    'leaves registration untouched when the prompt returns %s',
+    async (permission) => {
+      vi.stubGlobal('Notification', {
+        permission: 'default',
+        requestPermission: vi.fn().mockResolvedValue(permission),
+      });
+      const { result } = mount();
+      await act(async () => result.current.subscribe());
+      expect(Notification.requestPermission).toHaveBeenCalledOnce();
+      expect(result.current.permission).toBe(permission);
+      expect(result.current.subscribed).toBe(false);
+      expect(result.current.error).toBeNull();
+      expect(mocks.fetchWebPushRegistration).not.toHaveBeenCalled();
+      expect(register).not.toHaveBeenCalled();
+      expect(mocks.subscribePushNotifications).not.toHaveBeenCalled();
+    },
+  );
+
   test('registers a browser subscription only after permission and successful POST', async () => {
     const subscription = browserSubscription('new');
     pushManagerSubscribe.mockResolvedValue(subscription);

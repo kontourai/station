@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/station-groups';
 import {
   StationHttpError,
+  useAttentionQuery,
   useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
@@ -40,6 +41,7 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { BrowserSessionRemoved } from '../../contexts/BrowserSessionContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -376,6 +378,7 @@ function DeviceEntry({
   onSave,
   onRename,
   onRemove,
+  onShareLoad,
 }: {
   device: PairedDevice;
   person: StationPerson | undefined;
@@ -397,6 +400,7 @@ function DeviceEntry({
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
+  onShareLoad: (shared: boolean) => void;
 }) {
   const activity = describeDeviceActivity(device, now);
   const lastUsed = activity.lastUsedLabel.replace(/^Last used /, '');
@@ -442,10 +446,25 @@ function DeviceEntry({
       onRename={onRename}
     />
   );
+  const shareLoad = device.sharesMachineLoad !== undefined && (
+    <Toggle
+      size="sm"
+      checked={device.sharesMachineLoad}
+      disabled={busy || device.viewerCanShareLoad !== true}
+      label={`Share machine load with ${device.name}`}
+      onChange={onShareLoad}
+    />
+  );
   const accessText = (
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
       {accessLabel(device, effective ?? device.scope)}
+      {!mobile && shareLoad && (
+        <div className="station-devices__share">
+          <span aria-hidden="true">Share machine load</span>
+          {shareLoad}
+        </div>
+      )}
       {!mayChange && (
         <div className="station-devices__note">
           Ask the operator to revoke this Station’s access.
@@ -541,6 +560,12 @@ function DeviceEntry({
             <dt>{editing ? 'Current access' : 'Access'}</dt>
             <dd>{accessText}</dd>
           </div>
+          {shareLoad && (
+            <div>
+              <dt aria-hidden="true">Share machine load</dt>
+              <dd>{shareLoad}</dd>
+            </div>
+          )}
         </dl>
         {capNote && !editing ? (
           <p className="station-devices__note">{capNote}</p>
@@ -604,6 +629,11 @@ export function StationDevices() {
   );
 }
 
+/** A first answer still on its way. A failed or paused read holds nothing. */
+function arriving(read: { isLoading: boolean; failureCount: number }) {
+  return read.isLoading && read.failureCount === 0;
+}
+
 function DeviceInventory({
   scope,
 }: {
@@ -630,6 +660,10 @@ function DeviceInventory({
   const cards = isMobile || narrow;
   const { query, devices } = useDevicesWithAccess(scope);
   const people = useStationPeopleQuery();
+  // Requests sit above the devices and people add a line to each. Wait for
+  // both, so neither moves a device's buttons as someone reaches for them.
+  const attention = useAttentionQuery(scope.apiBase);
+  const loading = query.isPending || arriving(attention) || arriving(people);
   const admin = useDeviceAdmin(scope);
   const stationName = useThisStationName() ?? 'This Station';
   const thisDeviceId = useThisDeviceId();
@@ -667,7 +701,7 @@ function DeviceInventory({
   async function act(
     device: PairedDevice,
     work: () => Promise<Response>,
-    what: 'rename' | 'access' | 'remove',
+    what: 'rename' | 'access' | 'remove' | 'share',
     attemptedName = '',
   ): Promise<boolean> {
     setProblem(device.id, null);
@@ -749,6 +783,18 @@ function DeviceInventory({
       name,
     );
 
+  const shareLoad = (device: PairedDevice, shared: boolean) =>
+    act(
+      device,
+      () =>
+        admin.request(`/api/pairing/devices/${device.id}/machine-load`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shared }),
+        }),
+      'share',
+    );
+
   const remove = (device: PairedDevice) =>
     act(
       device,
@@ -764,8 +810,7 @@ function DeviceInventory({
     });
 
   let body: React.ReactNode;
-  if (query.isPending)
-    body = <SkeletonList count={3} label="Loading devices" />;
+  if (loading) body = <SkeletonList count={3} label="Loading devices" />;
   else if (
     query.error instanceof StationHttpError &&
     query.error.status === 403
@@ -840,6 +885,7 @@ function DeviceInventory({
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
         onRemove={() => setConfirmRemove(device)}
+        onShareLoad={(shared) => void shareLoad(device, shared)}
       />
     ));
     body = cards ? (
@@ -883,11 +929,8 @@ function DeviceInventory({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
-      {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
-      ) : null}
       {body}
-      {!query.isError && devices && devices.length > 0 ? (
+      {!loading && !query.isError && devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
           If prompted, confirm the access change with your passkey.
         </p>
@@ -895,6 +938,10 @@ function DeviceInventory({
       <AllowedAddresses stationName={stationName} admin={admin} />
       {nearbyDiscoveryOffered ? (
         <NearbyDiscovery stationName={stationName} />
+      ) : null}
+      {/* Loads late, so it stays last: nothing below it can move. */}
+      {!managedRemoteClientsLimit && devices && !query.isError ? (
+        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
       ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}

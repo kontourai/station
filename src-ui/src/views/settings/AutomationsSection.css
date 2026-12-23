@@ -43,6 +43,11 @@ details.automations__note[open] {
   cursor: pointer;
 }
 
+/* Room for the focus ring above the first step. */
+.automations__note[open] > summary {
+  margin-block-end: var(--k-space-2);
+}
+
 .automations__team {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));

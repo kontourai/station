@@ -64,7 +64,13 @@
 
     "src-server/services/outside-agent/catalog.ts",
 
-    "src-server/routes/outside-agent/__tests__/outside-catalog.test.ts"
+    "src-server/routes/outside-agent/__tests__/outside-catalog.test.ts",
+
+    "src-ui/src/views/CustomizeSectionFrame.tsx",
+
+    "src-ui/src/views/connections-hub/OutsideClientsSection.tsx",
+
+    "src-server/runtime/bootstrap/__tests__/outside-agent-release-guard.test.ts"
   ],
 
   "checks": [

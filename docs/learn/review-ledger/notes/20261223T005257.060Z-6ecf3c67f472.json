@@ -1,0 +1,21 @@
+{
+  "revision": "4c43b61a564b1aeb2439c1b3ecaeeaa4e669f67a",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide gained one row naming the repo guardrail proof in the policy gate. The headings and sections this page links to, and what it says about them, are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

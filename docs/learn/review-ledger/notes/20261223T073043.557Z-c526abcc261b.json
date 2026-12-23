@@ -1,0 +1,25 @@
+{
+  "revision": "b211026ed66430a0c3782a525df1371499b5edec",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page cites the guide for promotion lanes and verification selection, so nothing here changes.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page links to its Gallery, transfer, heavy-check, host-pressure and what-counts sections, so nothing here changes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page cites it for the verification schedule and the fixture commands, so nothing here changes.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page cites it for what runs and when, so nothing here changes.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page cites it for test effectiveness, so nothing here changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page links to its test-effectiveness, combined-preview and Gallery measurement sections, so nothing here changes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read every reference this page makes to the testing guide earlier today and compared the guide's edit since then: one sentence saying a retry first fetches the stylesheets that failed. This page cites it for general guidance and fixture fidelity, so nothing here changes.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the lazy-surface section against LazyBoundary.tsx and recoverLazyBoundaries.ts. Added that every retry first fetches the stylesheets that failed, which loadSurface does for both the Retry button and a reconnect.","inputs":["docs/guides/testing.md","src-ui/src/components/LazyBoundary.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Connections row with connect-reconnect-banner.spec.ts. The outage case now also checks that the recovered Inbox has its styles, still within 'connection repair'.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The command still runs connect-reconnect-banner.spec.ts under the same name and suite. Only the new outage case changed, and the testing guide's edit does not touch the qualification steps.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md","tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

@@ -348,3 +348,82 @@ test.each([
     }
   },
 );
+
+test('Restart monitor names the job the page is showing on the wire', async () => {
+  const authority = {
+    apiBase: 'https://station.test',
+    authorityKey: 'monitor-restart:1',
+    isCurrent: () => true,
+  };
+  const writes: string[] = [];
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+  });
+  _setApiBase(authority.apiBase);
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if ((init?.method ?? 'GET') === 'GET')
+        return response({ success: true, data: [] });
+      writes.push(`${init?.method} ${url}`);
+      return response({ success: false, error: 'Job not found' }, 404);
+    }),
+  );
+  try {
+    render(
+      <QueryClientProvider client={client}>
+        <NavigationProvider>
+          <Harness
+            automation={
+              {
+                ...job,
+                target: undefined,
+                unattendedPrincipal: {
+                  kind: 'scheduled-job',
+                  jobId: 'observed-job',
+                },
+                monitor: {
+                  kind: 'github-pull-request',
+                  objective: 'review-ready',
+                  target: 'https://github.com/example/repository/pull/1',
+                  projectId: 'project-1',
+                  agentId: 'reviewer',
+                },
+                monitorState: { lastOutcome: 'terminal', usageKnown: true },
+              } as unknown as SchedulerJob
+            }
+          />
+        </NavigationProvider>
+      </QueryClientProvider>,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Restart monitor' }));
+    expect(
+      await screen.findByText('Couldn’t restart the monitor'),
+    ).toBeTruthy();
+    expect(writes).toEqual([
+      'POST https://station.test/scheduler/jobs/daily-repo-digest/monitor/restart?jobId=observed-job',
+    ]);
+  } finally {
+    cleanup();
+    await client.cancelQueries();
+    client.clear();
+    setClientCredentialResolver(undefined);
+    _setApiBase('');
+    vi.unstubAllGlobals();
+  }
+});

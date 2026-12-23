@@ -23,6 +23,17 @@ export function connectionQueryKey(
     : [root, ...parameters];
 }
 
+/** Ends a key whose engine-wide prefix must keep matching for invalidation. */
+export function connectionReadTargetKey(target?: ConnectionReadTarget) {
+  return target
+    ? [
+        target.targetApiBase,
+        target.requestScope.authorityKey,
+        target.runtimeKey ?? null,
+      ]
+    : [];
+}
+
 export function captureConnectionReadTarget(
   target?: ConnectionReadTarget,
 ): ConnectionReadTarget | undefined {
@@ -33,4 +44,10 @@ export function captureConnectionReadTarget(
         requestScope: Object.freeze({ ...target.requestScope }),
       })
     : undefined;
+}
+
+// A new mutation key detaches the observer instead of replacing a queued
+// write's options when the selected Station or account changes.
+export function captureConnectionWriteScope(scope?: ApiRequestScope) {
+  return scope && { apiBase: scope.apiBase, authorityKey: scope.authorityKey };
 }

@@ -399,7 +399,9 @@ export function isOperatorSessionLeaf(method: string, path: string): boolean {
     // Changing a device's access and renaming it are the same class of
     // change: an operator session confirms either with a passkey.
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name)$/.test(path)) ||
+      /^\/api\/pairing\/devices\/[^/]+\/(?:scope|name|machine-load)$/.test(
+        path,
+      )) ||
     // Adding an allowed address asks for a passkey; removing one only narrows
     // who may call this Station, so like a denial it asks for none.
     (method === 'POST' &&

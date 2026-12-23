@@ -23,6 +23,15 @@ describe('the one unreported-measurement representation (station#3201)', () => {
     expect(formatMeasuredCostUsd(0.0125)).toBe('$0.0125');
   });
 
+  it('keeps sub-cent charges and tiny credit adjustments distinct from zero', () => {
+    expect(formatMeasuredCostUsd(0, 2)).toBe('$0.00');
+    expect(formatMeasuredCostUsd(0.0012, 2)).toBe('$0.0012');
+    expect(formatMeasuredCostUsd(0.0051, 2)).toBe('$0.0051');
+    expect(formatMeasuredCostUsd(0.000001)).toBe('$0.000001');
+    expect(formatMeasuredCostUsd(1.2e-10)).toBe('$1.2e-10');
+    expect(formatMeasuredCostUsd(-0.000002)).toBe('$-0.000002');
+  });
+
   it("names only token counts for Station's own accounting, and only when none were reported (#5390)", () => {
     // Station prices cost itself and estimates context itself, so neither is
     // something the model failed to report.

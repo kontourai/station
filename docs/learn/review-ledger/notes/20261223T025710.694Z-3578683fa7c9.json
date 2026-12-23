@@ -1,0 +1,7 @@
+{
+  "revision": "f682757f76a11cface0a3a0bf1fc1964a819b8ad",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The Station in other apps row on Devices with access now has a card surface; its name, setup steps and preview are unchanged. Read this page's conversation-mcp row: it says the preview adds local MCP setup under Station, Devices with access, which is still true. No prose change.","inputs":["docs/user/settings.md","src-ui/src/views/station/ConversationMcpAccess.tsx"]}
+  ]
+}

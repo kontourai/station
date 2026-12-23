@@ -352,7 +352,7 @@ test('a run in steps that was not started because too many are waiting says so, 
   ).toHaveLength(1);
 });
 
-test('each rule shows its effective approval posture', () => {
+test('each rule shows its action in words, its effective approval posture and its mode', () => {
   rules.mockReturnValue(
     ok({
       configurationFingerprint: 'f'.repeat(64),
@@ -364,16 +364,29 @@ test('each rule shows its effective approval posture', () => {
           name: 'Two',
           action: { kind: 'dispatch-task', approvalMode: 'connection-default' },
         },
+        { ...RULE, id: 'r3', name: 'Three', mode: 'observe' },
+        {
+          ...RULE,
+          id: 'r4',
+          name: 'Four',
+          mode: 'observe',
+          action: { kind: 'isolated-repair' },
+        },
       ],
     }),
   );
   render(<AutomationsSection />);
+  const list = screen.getByRole('region', { name: /^Rules/ });
   expect(
-    screen.getByText('One · dispatch-task · Asks before acting'),
-  ).toBeTruthy();
-  expect(
-    screen.getByText("Two · dispatch-task · Agent's own approval settings"),
-  ).toBeTruthy();
+    within(list)
+      .getAllByRole('listitem')
+      .map((row) => [...row.children].map((part) => part.textContent)),
+  ).toEqual([
+    ['One · Start a Task · Asks before acting', 'live'],
+    ["Two · Start a Task · Agent's own approval settings", 'live'],
+    ['Three · Start a Task · Asks before acting', 'observe'],
+    ['Four · Isolated repair', 'observe'],
+  ]);
 });
 
 test('paused automation Tasks are shown while Station cannot read its Projects', () => {
@@ -450,7 +463,7 @@ test('a rule with steps lists them read-only, and a rule without shows no steps'
   const [plain, stepped] = within(list).getAllByRole('listitem');
   expect(plain?.textContent).not.toContain('steps');
   expect(within(plain!).queryByTestId('automation-step-list')).toBeNull();
-  expect(stepped?.textContent).toContain('Fix red main · dispatch-task');
+  expect(stepped?.textContent).toContain('Fix red main · Start a Task');
   expect(stepped?.textContent).toContain('2 steps');
   fireEvent.click(within(stepped!).getByText('Team and steps'));
   expect(within(stepped!).getByText('Mira')).toBeTruthy();

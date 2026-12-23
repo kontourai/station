@@ -130,7 +130,7 @@
 
     "src-ui/public/startup-theme.js",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1",
 
     "src-ui/src/lib/reduced-motion.ts",
 

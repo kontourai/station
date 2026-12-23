@@ -10,11 +10,18 @@ import {
   useCustomAppearanceLibraryMutation,
   useCustomAppearanceLibraryQuery,
 } from '@kontourai/station-sdk';
-import { Field, Select } from '@kontourai/ui/react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Field } from '@kontourai/ui/react';
+import {
+  type CSSProperties,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { CheckGlyph, PlusGlyph } from '../components/icons/Glyph';
+import { SegmentedChoice } from '../components/SegmentedChoice';
 import { StationLandscape } from '../components/StationLandscape';
 import {
   Empty,
@@ -22,6 +29,7 @@ import {
   FilteredEmpty,
   SkeletonBlock,
 } from '../components/state';
+import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useResolvedThemeMode } from '../hooks/useResolvedThemeMode';
 import { SCENE_NAMES } from '../lib/appearance-scenes';
@@ -106,21 +114,33 @@ function RangeField({
   onChange(value: number): void;
 }) {
   const id = useId();
+  const display = `${Math.round(value * (unit === '%' ? 100 : 1))}${unit}`;
   return (
     <Field
-      label={`${label} · ${Math.round(value * (unit === '%' ? 100 : 1))}${unit}`}
+      className="appearance-studio__slider"
+      label={`${label} · ${display}`}
       htmlFor={id}
     >
-      <input
-        id={id}
-        className="appearance-studio__range"
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
+      <span
+        className="appearance-studio__track"
+        style={
+          {
+            '--fill': `${((value - min) / (max - min)) * 100}%`,
+          } as CSSProperties
+        }
+      >
+        <input
+          id={id}
+          className="appearance-studio__range"
+          type="range"
+          aria-valuetext={display}
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+      </span>
     </Field>
   );
 }
@@ -312,48 +332,69 @@ export function BackgroundControls({
       )}
       {!quick && background && (
         <div className="appearance-studio__fields">
-          <Field label="Image size" htmlFor={fitId}>
-            <Select
-              id={fitId}
-              value={background.size}
-              onChange={(event) => {
-                const size = event.target.value;
-                if (size === 'cover' || size === 'contain' || size === 'tile')
-                  onChange({ ...visual, background: { ...background, size } });
-              }}
+          <div className="appearance-studio__image-choice">
+            Image size
+            <SegmentedChoice<typeof background.size>
+              label="Image size"
+              name={fitId}
               options={[
                 { value: 'cover', label: 'Fill' },
                 { value: 'contain', label: 'Fit' },
                 { value: 'tile', label: 'Tile' },
               ]}
-            />
-          </Field>
-          <Field label="Image position" htmlFor={positionId}>
-            <Select
-              id={positionId}
-              value={background.position}
-              onChange={(event) => {
-                const position = event.target.value;
-                if (
-                  position === 'center' ||
-                  position === 'top' ||
-                  position === 'bottom' ||
-                  position === 'left' ||
-                  position === 'right'
-                )
-                  onChange({
-                    ...visual,
-                    background: { ...background, position },
-                  });
-              }}
-              options={['center', 'top', 'bottom', 'left', 'right'].map(
-                (value) => ({
-                  value,
-                  label: value[0]!.toUpperCase() + value.slice(1),
-                }),
+              preview={(size) => (
+                <span
+                  aria-hidden="true"
+                  className="appearance-studio__crop"
+                  style={{
+                    backgroundImage: `url("${background.dataUrl}")`,
+                    backgroundSize: size === 'tile' ? '40% auto' : size,
+                    backgroundPosition: background.position,
+                    backgroundRepeat: size === 'tile' ? 'repeat' : 'no-repeat',
+                  }}
+                />
               )}
+              value={background.size}
+              onChange={(size) =>
+                onChange({ ...visual, background: { ...background, size } })
+              }
             />
-          </Field>
+          </div>
+          <div className="appearance-studio__image-choice">
+            Image position
+            <SegmentedChoice<typeof background.position>
+              label="Image position"
+              name={positionId}
+              options={(
+                ['left', 'top', 'center', 'bottom', 'right'] as const
+              ).map((value) => ({
+                value,
+                label: value[0]!.toUpperCase() + value.slice(1),
+              }))}
+              preview={(position) => (
+                <svg
+                  aria-hidden="true"
+                  className="appearance-studio__anchor"
+                  viewBox="0 0 32 24"
+                >
+                  <circle
+                    fill="currentColor"
+                    r="3"
+                    cx={
+                      position === 'left' ? 6 : position === 'right' ? 26 : 16
+                    }
+                    cy={
+                      position === 'top' ? 6 : position === 'bottom' ? 18 : 12
+                    }
+                  />
+                </svg>
+              )}
+              value={background.position}
+              onChange={(position) =>
+                onChange({ ...visual, background: { ...background, position } })
+              }
+            />
+          </div>
           <RangeField
             label="Image dimming"
             value={background.dim}
@@ -547,14 +588,9 @@ export function AppearanceLibrary({
       {query.data && (
         <>
           {!!query.data.themes.length && (
-            <label className="appearance-studio__filter">
-              <input
-                type="checkbox"
-                checked={favoritesOnly}
-                onChange={(event) => setFavoritesOnly(event.target.checked)}
-              />
+            <Toggle checked={favoritesOnly} onChange={setFavoritesOnly}>
               Favorites only
-            </label>
+            </Toggle>
           )}
           {themes.length === 0 ? (
             favoritesOnly ? (

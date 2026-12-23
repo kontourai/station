@@ -24,7 +24,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { REVIEWED_RUNNER_PAIRS } from './lib/ci-runners.mjs';
+import { REVIEWED_RUNNERS } from './lib/ci-runners.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { github, listGithub } from './qualification-evidence.mjs';
 
@@ -958,7 +958,7 @@ async function requeueIosFailure({
   const repository = env.GITHUB_REPOSITORY;
   requireRetry(
     ios.job.labels?.length === 1 &&
-      ['macos-26', REVIEWED_RUNNER_PAIRS['macos-26']].includes(
+      ['macos-26', ...Object.values(REVIEWED_RUNNERS['macos-26'])].includes(
         ios.job.labels[0],
       ),
     'runner-label',

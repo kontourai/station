@@ -47,8 +47,14 @@ class FakeSTT implements STTProvider {
 
 const provider = vi.hoisted(() => ({ current: null as STTProvider | null }));
 vi.mock('../../contexts/VoiceProviderContext', () => ({
-  useVoiceProviderContext: () => ({ activeSTT: provider.current }),
-  useOptionalVoiceProviderContext: () => ({ activeSTT: provider.current }),
+  useVoiceProviderContext: () => ({
+    activeSTT: provider.current,
+    dictationStatus: 'ready',
+  }),
+  useOptionalVoiceProviderContext: () => ({
+    activeSTT: provider.current,
+    dictationStatus: 'ready',
+  }),
 }));
 
 afterEach(cleanup);

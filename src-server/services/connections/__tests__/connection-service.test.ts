@@ -5757,7 +5757,7 @@ describe('ordinary engine inventory and dispatch admission', () => {
         }),
         expect.objectContaining({
           id: 'codex',
-          status: 'missing_prerequisites',
+          status: 'degraded',
           config: expect.objectContaining({ inspectionPartial: true }),
           runtimeCatalog: expect.objectContaining({
             source: 'none',

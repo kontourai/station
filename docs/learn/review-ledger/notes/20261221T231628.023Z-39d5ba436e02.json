@@ -1,0 +1,41 @@
+{
+  "revision": "0001f0cddc614402f6d377b09e55f84209dc834c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Verified that provider setup and saved connection cards use their own controls. The changed page-layout rules apply only to UsageTable column headings and cells. No connection path or access description changes.","inputs":["docs/guides/connections.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the knowledge and retrieval guide against the table selectors. Search filtering and Knowledge Library use separate views. The new sizing rules are scoped to the UsageTable wrapper.","inputs":["docs/guides/knowledge.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed Usage across Stations, the operator overview and Tokens & costs. The message for an empty comparison now says token counts are unavailable for the selected period. The detail rows still distinguish measured zero from missing values. The filters wrap to available space without changing their behavior.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the Starter Work journey and its entry controls to the page layout change. Only data cells within the Usage table receive the width rules. Starter actions and Task creation are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the walkthrough screens against the page-data-table selectors and the saved Task, request and provider images. Those paths do not render UsageTable. The historical walkthrough still describes the captured revision.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the smoke scope and native limitations. The shared stylesheet change is confined to usage table cells. Browser measurements of those cells add no evidence about live engine credentials or device journeys.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the phone action inset, shared Task and Commenter acceptance criteria. The selectors all require a page-data-table ancestor used only by UsageTable. The collaboration controls remain outside that layout.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the Project, chat and connection entry points with the shared layout rules. Only descendants of the Usage data table are affected. The setup order, controls and resulting Project remain the same.","inputs":["docs/user/getting-started.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the library example and narrow graph layout against the changed CSS. The example does not render a page-data-table. Its graph, metadata and root filters retain their existing layout.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Compared the Project board and Task card with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Compared the shared Brief editor with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Compared the provider and model details with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Compared the expanded Inbox request with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Compared the sampled Inbox request frame with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Compared the sampled provider setup frame with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Compared the wide Knowledge Library graph with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Compared the phone Knowledge Library graph with the changed page layout rules. The rules only style UsageTable headings and values. This scene has no such table. The original capture and date remain unchanged.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the dated partial-coverage example with its Task outcome and original billing placeholders. It remains historical evidence. The new comparison message is specific to missing token counts. The current Monitoring guide describes Tokens & costs, estimate visibility and where to check actual charges.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

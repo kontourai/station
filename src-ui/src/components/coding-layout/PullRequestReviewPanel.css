@@ -2,26 +2,46 @@
 .pull-request-review {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  max-inline-size: 60rem;
+  margin-inline: auto;
   min-width: 0;
+  min-block-size: 0;
   height: 100%;
+  box-sizing: border-box;
   overflow: auto;
+  overscroll-behavior: contain;
   font-size: var(--st-body);
+  overflow-wrap: anywhere;
 }
-/* Section labels at the pane's text size, bold: headings, not titles. */
-.pull-request-review h3 {
-  margin: var(--space-2) 0 0;
-  font-size: var(--st-prose);
-  font-weight: 600;
+
+.pull-request-review > * {
+  flex-shrink: 0;
+  min-inline-size: 0;
 }
+
+.pull-request-review > [role="tabpanel"] {
+  padding-block: var(--k-space-1);
+}
+
 .pull-request-review p {
   margin: 0;
 }
 .pull-request-review__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.pull-request-review__decision {
+  border-block-start: 1px solid var(--k-line);
+  padding-block-start: var(--k-space-4);
+}
+.pull-request-review__actions:empty,
+.pull-request-review__discussion:empty {
+  display: none;
 }
 .pull-request-review__actions button {
   min-height: 44px;
@@ -29,20 +49,20 @@
 .pull-request-review__body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  line-height: 1.55;
+  max-inline-size: 76ch;
 }
 .pull-request-review code {
   overflow-wrap: anywhere;
 }
-.pull-request-review__diff {
-  height: 480px;
-  min-height: 240px;
-}
 .pull-request-review__comment {
   display: grid;
-  gap: 8px;
+  gap: var(--k-space-2);
+  font-weight: var(--st-w-medium);
 }
 .pull-request-review__comment textarea {
   min-height: 96px;
+  font-weight: normal;
   width: 100%;
 }
 
@@ -56,13 +76,19 @@
   display: none;
 }
 .pull-request-review__discussion {
-  padding-left: 20px;
+  list-style: none;
+  padding: 0;
+}
+.pull-request-review__discussion li {
+  padding: var(--k-space-3);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
 }
 .pull-request-review__discussion li + li {
-  margin-top: 12px;
+  margin-block-start: var(--k-space-2);
 }
-.pull-request-review__diff {
-  flex-shrink: 0;
+.pull-request-review__discussion .pull-request-review__body {
+  margin-block-start: var(--k-space-1);
 }
 .pull-request-review__muted {
   color: var(--text-muted);
@@ -74,57 +100,37 @@
   display: grid;
   gap: 0;
 }
-/* Each row is as tall as its icon's 44px hit area, so the areas of
-   neighbouring rows' links do not overlap. */
 .pull-request-review__checks li {
-  min-height: 44px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  min-block-size: 44px;
+  gap: 0 var(--k-space-3);
+  padding-block: var(--k-space-2);
+  min-inline-size: 0;
+}
+.pull-request-review__checks li + li,
+.pull-request-review__settled {
+  border-block-start: 1px solid var(--k-line);
 }
 .pull-request-review__check-name {
-  flex: 1 1 12ch;
+  flex: 1 1 10ch;
   min-width: 0;
   overflow-wrap: anywhere;
+  font-weight: var(--st-w-medium);
 }
-/* A row's two icons (add to chat, open details): dim at rest, full on the
-   row's hover or focus. Dim rather than hidden, so a finger — which has no
-   hover — still sees them, without a pointer media query of this sheet's
-   own. */
+.pull-request-review__check-name .pull-request-review__muted {
+  font-weight: normal;
+}
 .pull-request-review__check-tools {
   display: inline-flex;
   align-items: center;
-  /* 30px icons with 44px hit areas: 14px keeps the areas apart. */
-  gap: 14px;
-  flex: none;
-  margin-left: auto;
+  flex-wrap: wrap;
+  min-block-size: 44px;
+  margin-inline-start: auto;
 }
-.pull-request-review__checks li .pull-request-review__check-tool {
-  opacity: 0.45;
-}
-.pull-request-review__checks li:hover .pull-request-review__check-tool,
-.pull-request-review__checks li:focus-within .pull-request-review__check-tool,
-.pull-request-review__checks li .pull-request-review__check-tool:hover,
-.pull-request-review__checks li .pull-request-review__check-tool:focus-visible {
-  opacity: 1;
-}
-/* The state word carries the meaning; the tone only reinforces it. */
-.pull-request-review__check-state {
-  flex: 0 0 auto;
-  min-width: 9ch;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-.pull-request-review__check-state--failure {
-  color: var(--error-text);
-}
-.pull-request-review__check-state--success {
-  color: var(--success-text);
-}
-.pull-request-review__check-state--pending {
-  color: var(--warning-text);
+.pull-request-review__check-tools:empty {
+  display: none;
 }
 .pull-request-review__mergeability[data-mergeability="conflicting"] {
   color: var(--error-text);
@@ -161,10 +167,10 @@
 details[open] > .pull-request-review__summary .pull-request-review__caret {
   transform: rotate(90deg);
 }
-/* The head: chips, branches, author, then the quieter identity line. */
+/* The head: state and branches, then author and revision. */
 .pull-request-review__head {
   display: grid;
-  gap: 6px;
+  gap: var(--k-space-2);
 }
 .pull-request-review__meta {
   display: flex;
@@ -177,7 +183,7 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   color: var(--text-secondary);
 }
 .pull-request-review__meta--secondary {
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
 }
 .pull-request-review__meta code {
   font-family: var(--font-mono);
@@ -190,9 +196,16 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
 .pull-request-review__branches {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--k-space-1);
   min-width: 0;
+  max-inline-size: 100%;
   overflow-wrap: anywhere;
+}
+.pull-request-review__branches code {
+  min-width: 0;
+  background: var(--k-bg);
+  padding: var(--k-space-1) var(--k-space-2);
+  border-radius: var(--k-radius-sm);
 }
 /* Check counts: small, toned, failures first by source order. */
 .pull-request-review__checks-summary {
@@ -249,26 +262,20 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   margin-top: 4px;
   font-size: var(--k-text-sm);
 }
-/* One row at every width: back, the title (wrapping its words), and the
-   icons — nothing wraps under anything. */
 .pull-request-review__bar {
+  border: 0;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  /* 14px keeps neighbouring 44px hit areas apart: 30px icon + 14px = 44. */
-  gap: 14px;
   min-width: 0;
 }
-/* The title keeps at least this much line before the actions wrap under
-   it as one unit (right-aligned), so a phone-width bar is not a one-word
-   column beside a button. */
 .pull-request-review__title {
-  flex: 1 1 0;
-  min-width: 0;
   margin: 0;
-  font-size: var(--st-prose);
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: var(--st-lead);
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
   overflow-wrap: anywhere;
 }
 .pull-request-review__title:focus-visible {
@@ -280,38 +287,11 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 14px;
   margin-left: auto;
 }
-/* 30px icons with a 44px hit area at every width, without a page-local
-   breakpoint (mobile-css-ratchet). */
 .pull-request-review__icon {
-  position: relative;
-  flex-shrink: 0;
+  --icon-button-size: 44px;
 }
-.pull-request-review__icon::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  transform: translate(-50%, -50%);
-}
-.pull-request-review__check-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.pull-request-review__check-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-}
-/* When agent feedback sent a failing check to the agent: muted, beside
-   the row's own tools, always shown (not dimmed with them). */
 .pull-request-review__sent-time {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -321,22 +301,17 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   font-variant-numeric: tabular-nums;
 }
 
-.pull-request-review--preview .pull-request-review__title {
-  flex: none;
-  font-size: var(--k-text-lg);
-}
-
 .pull-request-review__crumb {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
-.pull-request-review--preview [role="tablist"] {
+.pull-request-review > [role="tablist"] {
+  margin-block-end: 0;
   flex-wrap: wrap;
-  gap: var(--k-space-1);
+  gap: 0;
   overflow: visible;
 }
 
@@ -345,11 +320,6 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   white-space: nowrap;
 }
 
-.pull-request-review--preview {
-  min-block-size: 0;
-  box-sizing: border-box;
-  overscroll-behavior: contain;
-}
 .pull-request-review__readiness {
   display: flex;
   align-items: center;
@@ -360,12 +330,18 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
-  padding-block: var(--k-space-2);
+  padding: var(--k-space-3);
+  border-radius: var(--k-radius-md);
   background: var(--k-bg);
   overflow-wrap: anywhere;
 }
-.pull-request-review--preview .pull-request-review__discussion li,
-.pull-request-review--preview .pull-request-review__checks li {
+/* Paint containment would clip the shared keyboard outline. */
+.pull-request-review--preview
+  .pull-request-review__discussion
+  li:not(:focus-within),
+.pull-request-review--preview
+  .pull-request-review__checks
+  li:not(:focus-within) {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 44px;
 }
@@ -373,6 +349,12 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   flex: 1 0 100%;
   min-inline-size: 0;
   overflow-wrap: anywhere;
+}
+.pull-request-review__evidence {
+  padding: var(--k-space-3);
+  background: var(--k-bg);
+  border-radius: var(--k-radius-md);
+  line-height: 1.5;
   white-space: pre-wrap;
 }
 .pull-request-review__job pre {
@@ -380,32 +362,37 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  padding: var(--k-space-2);
+  padding: var(--k-space-3);
   background: var(--k-panel);
-}
-.pull-request-review__job button {
-  min-block-size: 44px;
-}
-.pull-request-review__check-state--approval,
-.pull-request-review__check-state--blocked {
-  color: var(--st-warning-ink);
+  border-radius: var(--k-radius-sm);
+  font: var(--k-text-sm) / 1.55 var(--k-font-mono);
 }
 .pull-request-review--preview [role="tab"],
 .pull-request-review__readiness button {
   min-block-size: 44px;
 }
 .pull-request-review--preview [role="tab"] {
-  padding-inline: var(--k-space-2);
+  padding-inline: clamp(var(--k-space-1), 1.75%, var(--k-space-3));
+  min-inline-size: 44px;
 }
-.pull-request-review--preview .pull-request-review__check-tools {
-  gap: var(--k-space-4);
+
+/* The confirmation is portalled outside the pane. Repository names and
+   full commit IDs must remain readable at larger text sizes. */
+.pull-request-review-confirmation {
+  overflow-wrap: anywhere;
 }
-.pull-request-review--preview .pull-request-review__check-state {
-  min-width: 0;
+.pull-request-review__revision {
+  display: grid;
+  gap: var(--k-space-1);
+  margin-block-start: var(--k-space-4);
+  padding: var(--k-space-3);
+  background: var(--k-bg);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
 }
-.pull-request-review--preview
-  .pull-request-review__checks
-  li
-  .pull-request-review__check-tool {
-  opacity: 1;
+.pull-request-review__revision code {
+  min-inline-size: 0;
+  color: var(--k-text);
+  user-select: all;
 }

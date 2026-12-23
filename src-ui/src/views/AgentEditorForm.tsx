@@ -14,7 +14,7 @@ import { useId, useState } from 'react';
 import type { AgentPageTab } from '../app-shell/agent-routes';
 import { DisclosureToggle } from '../components/DisclosureToggle';
 import { PageRow } from '../components/PageRow';
-import { PageSectionGroup } from '../components/PageSection';
+import { PageSection, PageSectionGroup } from '../components/PageSection';
 import type { AgentData } from '../contexts/AgentsContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { runtimeCatalogVisibleModels } from '../utils/execution';
@@ -93,10 +93,7 @@ export function AgentEditorForm(
         ?.provideSkills?.length ?? undefined)
     : undefined;
 
-  // `engineKind` remains authoritative during creation when a person has
-  // chosen the external-engine path but has not yet named a connection. An
-  // absent binding resolves to Station everywhere else by contract.
-  const stationEngine = engineKind === 'model' && matrix.engineId === 'station';
+  const stationEngine = engineKind === 'model';
   const cliModels = runtimeCatalogVisibleModels(boundConnection);
   const skillsTab = (
     <AgentEditorSkillsTab
@@ -142,7 +139,11 @@ export function AgentEditorForm(
       case 'tools':
         return toolsTab;
       case 'runs-on':
-        return <AgentRunsOnFields {...props} />;
+        return (
+          <PageSection>
+            <AgentRunsOnFields {...props} />
+          </PageSection>
+        );
       case 'permissions':
         return (
           props.agent && <AgentPermissions agent={props.agent} {...props} />

@@ -571,6 +571,307 @@ test.describe('Agents pane child work (#2459)', () => {
     }
   });
 
+  /**
+   * #5780 and the rollup: delegates name their parent CONVERSATION while the
+   * dock keeps the chat under its session key, so "This chat" must resolve
+   * the one to the other. Many delegates back at once: the one waiting on the
+   * reader leads, and each says what it brought back.
+   */
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 1440, height: 900 },
+  ]) {
+    for (const theme of ['dark', 'light'] as const) {
+      test.describe(`delegate rollup ${width} ${theme}`, () => {
+        test.use({ viewport: { width, height }, hasTouch: width === 390 });
+        test('counts a chat’s delegates by state and leads with what needs the reader', async ({
+          page,
+        }, testInfo) => {
+          const start = Date.now() - 35 * 60_000;
+          const at = (minute: number) =>
+            new Date(start + minute * 60_000).toISOString();
+          const delegates = [
+            {
+              id: 'del-run-1',
+              title: 'Port the settings parser to the shared contract',
+              agent: 'dev-agent',
+            },
+            { id: 'del-run-2', title: 'Profile cold start', agent: 'owl' },
+            {
+              id: 'del-ask',
+              title: 'Publish the release candidate',
+              agent: 'owl',
+              facts: { lifecycleState: 'review_pending', pendingReview: true },
+              pullRequest: { ref: '6120', checks: 'passing' },
+            },
+            {
+              id: 'del-fail',
+              title: 'Migrate the event store schema',
+              agent: 'dev-agent',
+              end: 'runtime.error',
+              facts: {
+                lifecycleState: 'failed',
+                blockedReason: 'The sandbox refused to write the backup.',
+              },
+              pullRequest: { ref: '6118', checks: 'failing' },
+            },
+            ...[
+              'Audit the dependency licenses across every published package',
+              'Review the retry policy',
+              'Write the upgrade notes',
+              'Remove the retired adapters',
+              'Tighten the import boundaries',
+              'Check the Windows launcher',
+            ].map((title, index) => ({
+              id: `del-done-${index}`,
+              title,
+              agent: index % 2 ? 'owl' : 'dev-agent',
+              end: 'turn.completed',
+              facts: { lifecycleState: 'idle' },
+              reply:
+                index === 0
+                  ? '**All 212 packages** carry an approved license; two need their notice files updated before the next publish.'
+                  : `Finished: ${title.toLowerCase()}.`,
+              ...(index < 2
+                ? { pullRequest: { ref: `611${index}`, checks: 'pending' } }
+                : {}),
+            })),
+          ] as {
+            id: string;
+            title: string;
+            agent: string;
+            end?: string;
+            reply?: string;
+            facts?: Record<string, unknown>;
+            pullRequest?: { ref: string; checks: string };
+          }[];
+          await page.route(
+            '**/api/orchestration/sessions/read-model',
+            (route) =>
+              route.fulfill({
+                json: {
+                  success: true,
+                  data: [
+                    summary(SESSION_ID, { conversationId: CONVERSATION_ID }),
+                    ...delegates.map(({ id, title, agent, end, facts }) =>
+                      summary(id, {
+                        provider: 'codex',
+                        conversationId: id,
+                        assignedAgentSlug: agent,
+                        displayTitle: title,
+                        hasActiveTurn: !end,
+                        lastEventAt: at(30),
+                        ...facts,
+                      }),
+                    ),
+                  ],
+                },
+              }),
+          );
+          await page.route(/\/api\/conversations(?:\?[^/]*)?$/, (route) =>
+            route.fulfill({
+              json: {
+                success: true,
+                data: {
+                  hasMore: false,
+                  items: [
+                    { id: CONVERSATION_ID, title: 'Release work' },
+                    ...delegates.map(({ id, title, pullRequest }) => ({
+                      id,
+                      title,
+                      ...(pullRequest
+                        ? {
+                            pullRequests: [
+                              {
+                                provider: 'github',
+                                host: 'github.com',
+                                repository: { owner: 'acme', name: 'widgets' },
+                                ref: pullRequest.ref,
+                                source: 'explicit',
+                                observedAt: at(30),
+                                status: {
+                                  state: 'current',
+                                  title,
+                                  pullRequestState: 'OPEN',
+                                  checks: pullRequest.checks,
+                                },
+                              },
+                            ],
+                          }
+                        : {}),
+                    })),
+                  ].map((item) => ({
+                    source: 'runtime',
+                    agentSlug: 'dev-agent',
+                    createdAt: at(0),
+                    updatedAt: at(30),
+                    messageCount: 2,
+                    mutable: false,
+                    answerability: { answerable: true },
+                    ...item,
+                  })),
+                },
+              },
+            }),
+          );
+          for (const { id, end, reply } of delegates)
+            await page.route(
+              `**/api/orchestration/sessions/${id}/event-window**`,
+              (route) =>
+                route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      protocolVersion: 1,
+                      session: summary(id),
+                      hasMore: false,
+                      watermark: 2,
+                      latestTool: end
+                        ? null
+                        : { turnId: `${id}-turn`, name: 'Bash' },
+                      events: reply
+                        ? [
+                            {
+                              sequence: 1,
+                              event: {
+                                eventId: `${id}-text`,
+                                provider: 'codex',
+                                threadId: id,
+                                createdAt: at(20),
+                                method: 'content.text-delta',
+                                itemId: 'reply',
+                                delta: reply,
+                              },
+                            },
+                          ]
+                        : [],
+                    },
+                  },
+                }),
+            );
+
+          await page.emulateMedia({ colorScheme: theme });
+          const phone = width === 390;
+          await page.goto(
+            `${phone ? '/projects/dev/layouts/code' : '/'}?chat=${encodeURIComponent(CONVERSATION_ID)}`,
+          );
+          if (!phone) await openChatRegion(page);
+          await waitForMockOrchestrationSse(page);
+          for (const { id, title, end } of delegates) {
+            await emit(page, {
+              provider: 'codex',
+              threadId: id,
+              createdAt: at(1),
+              method: 'session.started',
+              sessionId: id,
+              metadata: {
+                taskId: id,
+                parentTaskId: CONVERSATION_ID,
+                delegationTitle: title,
+              },
+            });
+            if (end)
+              await emit(page, {
+                provider: 'codex',
+                threadId: id,
+                createdAt: at(20),
+                method: end,
+                turnId: `${id}-turn`,
+                ...(end === 'runtime.error' ? { message: 'refused' } : {}),
+              });
+          }
+
+          if (phone) {
+            await page
+              .getByRole('button', { name: 'Chat actions', exact: true })
+              .click();
+            // The dock's own count agrees with the list it opens.
+            await page
+              .getByRole('menuitem', {
+                name: 'Background tasks — 3 running',
+                exact: true,
+              })
+              .click();
+          } else await openDesktopBackgroundTasks(page);
+          const pane = page.locator('.agents-pane');
+          await expect(pane).toBeVisible();
+          await expect(pane.locator('.agents-pane__summary > span')).toHaveText(
+            ['1 needs you', '2 running', '1 failed', '6 finished'],
+          );
+          const rows = pane.getByRole('listitem');
+          await expect(rows).toHaveCount(delegates.length);
+          await expect(rows.first()).toContainText('Publish the release');
+          await expect(rows.first()).toContainText('Needs approval');
+          await expect(rows.first()).toContainText('Checks passing');
+          await expect(
+            rows.filter({ hasText: 'Migrate the event store' }),
+          ).toContainText('Checks failing');
+          await expect(pane.getByText(/^All 212 packages carry/)).toBeVisible();
+          for (const title of [
+            'Publish the release candidate',
+            'Port the settings parser',
+            'Audit the dependency licenses',
+          ])
+            await expectActionsClearOfText(rows.filter({ hasText: title }));
+          // Nothing runs past the list's right edge, and it does not scroll
+          // sideways.
+          expect(
+            await pane.locator('.agents-pane__body').evaluate((node) => {
+              const edge = node.getBoundingClientRect().right + 1;
+              return [node, ...node.querySelectorAll('*')]
+                .filter(
+                  (box) =>
+                    box.getBoundingClientRect().right > edge ||
+                    (getComputedStyle(box).overflowX === 'auto' &&
+                      box.scrollWidth > box.clientWidth + 1),
+                )
+                .map(
+                  (box) =>
+                    `${box.tagName}.${box.getAttribute('class')} ${box.scrollWidth}/${box.clientWidth}`,
+                );
+            }),
+          ).toEqual([]);
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            theme,
+          );
+          await page.screenshot({
+            path: testInfo.outputPath(`agents-rollup-${width}-${theme}.png`),
+            animations: 'disabled',
+          });
+          // Scroll the list itself: scrollIntoView also moves the boxes
+          // around it.
+          await page
+            .locator(
+              phone
+                ? '.chat-agents-sheet__body'
+                : '.agents-pane .background-tasks-sheet__body',
+            )
+            .evaluate((node) => {
+              node.scrollTop = node.scrollHeight / 3;
+            });
+          await page.screenshot({
+            path: testInfo.outputPath(
+              `agents-rollup-results-${width}-${theme}.png`,
+            ),
+            animations: 'disabled',
+          });
+
+          await rows
+            .first()
+            .getByRole('button', { name: 'Open Publish the release candidate' })
+            .click();
+          // The child opens over the chat that started it.
+          await expect(
+            page.locator('[aria-current="page"]', {
+              hasText: 'Publish the release candidate',
+            }),
+          ).toBeVisible();
+        });
+      });
+    }
+  }
+
   /** #2510: the real Chat action opens the retained-work sheet on a
    * bottom-only device, including a wide coarse-pointer device. */
   for (const { width, height } of [

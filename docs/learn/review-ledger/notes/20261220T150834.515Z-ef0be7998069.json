@@ -1,0 +1,17 @@
+{
+  "revision": "13b58acf6d55d3b987adc46e889d1ed5af4cdfd3",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed Return to a decision against the Inbox routes and controlled approval owner. The browser now waits for the projected result after the receipt, distinguishes Project names from the actions buttons, and checks phone tab targets in both themes. Inspection, approval semantics and the user steps are unchanged.","inputs":["tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the exact input request, selected Station scope, send and retained retry against the SDK answer contract. Pending sends now say Sending and show no retry. An uncertain result still retries the same payload and client turn. The focused composer verifies one pending send followed by the bound retry. No change to SDK, transport, or integration permissions.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Traced the private mention scene through PersonMentionsSection and the notification envelope parser. The read record now supplies a local surface and is asserted alongside the unread one. The screen selection, capture mechanism, themes, motion, telemetry, plugin and qualification contracts are unchanged. These are controlled UI records and do not establish live receipt.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced the private mention scene through PersonMentionsSection and the notification envelope parser. The read record now supplies a local surface and is asserted alongside the unread one. The screen selection, capture mechanism, themes, motion, telemetry, plugin and qualification contracts are unchanged. These are controlled UI records and do not establish live receipt.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Traced the private mention scene through PersonMentionsSection and the notification envelope parser. The read record now supplies a local surface and is asserted alongside the unread one. The screen selection, capture mechanism, themes, motion, telemetry, plugin and qualification contracts are unchanged. These are controlled UI records and do not establish live receipt.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the private mention scene through PersonMentionsSection and the notification envelope parser. The read record now supplies a local surface and is asserted alongside the unread one. The screen selection, capture mechanism, themes, motion, telemetry, plugin and qualification contracts are unchanged. These are controlled UI records and do not establish live receipt.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

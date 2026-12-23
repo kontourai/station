@@ -21,6 +21,8 @@ import {
   StationHttpError,
   setClientCredentialResolver,
   useCodingDiffQuery,
+  useCodingFileContentQuery,
+  useCodingFilesQuery,
   useGitBranchesQuery,
   useGitCheckoutMutation,
   useGitCommitMutation,
@@ -354,6 +356,50 @@ describe('useGitBranchesQuery', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+test('changing Project or Station refreshes checkout reads at the same path', async () => {
+  const fetchMock = stubFetch((url) => {
+    const { origin, pathname, searchParams } = new URL(url);
+    const label = `${origin}/${searchParams.get('projectSlug')}`;
+    switch (pathname) {
+      case '/api/coding/files':
+        return json(200, {
+          success: true,
+          data: [{ name: label, path: 'app.ts', type: 'file' }],
+        });
+      case '/api/coding/files/content':
+        return json(200, { success: true, data: { content: label } });
+      case '/api/coding/git/diff':
+        return json(200, { success: true, data: { diff: label } });
+      default:
+        throw new Error('Unexpected read');
+    }
+  });
+  const first = { projectSlug: 'acme', apiBase: ORIGIN };
+  const { result, rerender } = renderHook(
+    ({ projectSlug, apiBase }) => {
+      const location = { projectSlug, workingDir: API_REPO.root };
+      return [
+        useCodingFilesQuery(location, apiBase).data?.[0]?.name,
+        useCodingFileContentQuery(location, 'app.ts', apiBase).data,
+        useCodingDiffQuery(location, apiBase).data,
+      ];
+    },
+    { wrapper: wrapperFor(client()), initialProps: first },
+  );
+  const expectRead = async (label: string) => {
+    expect(result.current).toEqual([undefined, undefined, undefined]);
+    await waitFor(() => expect(result.current).toEqual([label, label, label]));
+  };
+  await expectRead(`${ORIGIN}/acme`);
+  rerender({ projectSlug: 'notes', apiBase: ORIGIN });
+  await expectRead(`${ORIGIN}/notes`);
+  rerender({ projectSlug: 'notes', apiBase: 'https://other.example.test' });
+  await expectRead('https://other.example.test/notes');
+  rerender(first);
+  expect(result.current).toEqual(Array(3).fill(`${ORIGIN}/acme`));
+  expect(fetchMock).toHaveBeenCalledTimes(9);
 });
 
 describe('git writes', () => {

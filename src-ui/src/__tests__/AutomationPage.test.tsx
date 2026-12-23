@@ -11,6 +11,7 @@ import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contrac
 import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -25,6 +26,7 @@ const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
   runs: [] as Array<Record<string, unknown>>,
   jobsError: false,
+  running: false,
   preview: undefined as string[] | undefined,
   agents: [] as Array<Record<string, unknown>>,
   scope: null as { apiBase: string; authorityKey: string } | null,
@@ -51,6 +53,7 @@ const providers = vi.hoisted(() => ({
   /** How long the Station says it answers a run key with its run. */
   requestKeyReplayMs: (7 * 24 * 60 * 60 * 1000) as number | undefined,
 }));
+const resolveMonitor = vi.hoisted(() => vi.fn());
 const refetchJobs = vi.hoisted(() => vi.fn());
 const refetchRuns = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
@@ -86,7 +89,8 @@ vi.mock('../contexts/ProjectsContext', () => ({
     projects: [{ id: 'project-1', slug: 'notes', name: 'Notes API' }],
   }),
 }));
-vi.mock('../contexts/NavigationContext', () => ({
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   useNavigation: () => ({ navigate, updateParams: vi.fn() }),
   useNavigationOptional: () => ({ navigate }),
 }));
@@ -115,7 +119,7 @@ vi.mock('../hooks/useScheduler', () => ({
   }),
   usePreviewSchedule: () => ({ data: state.preview }),
   useSchedulerEvents: () => ({
-    isRunning: () => false,
+    isRunning: () => state.running,
     markErrorShown: vi.fn(),
     getMissedCount: () => 0,
   }),
@@ -136,7 +140,7 @@ vi.mock('../hooks/useScheduler', () => ({
   useFetchRunOutputRef: () => fetchOutput,
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
-    mutate: vi.fn(),
+    mutate: resolveMonitor,
     mutateAsync: vi.fn(),
     isPending: false,
   }),
@@ -207,6 +211,7 @@ beforeEach(() => {
   state.jobs = [job()];
   state.runs = [];
   state.jobsError = false;
+  state.running = false;
   state.scope = null;
   state.fetched = true;
   state.accounts = undefined;
@@ -247,6 +252,24 @@ beforeEach(() => {
 
 describe('what the page says about the automation', () => {
   afterEach(() => vi.unstubAllEnvs());
+
+  test('a held Project keeps its rule without a forecast or an enabled Run now', () => {
+    state.jobs = [
+      job({
+        target: undefined,
+        projectId: 'retired',
+        projectHold: 'unavailable',
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(screen.getByText(/^Weekdays at/)).toBeTruthy();
+    expect(screen.getByText('Project unavailable')).toBeTruthy();
+    expect(screen.queryByText(/^Next:/)).toBeNull();
+    expect(
+      (screen.getByRole('button', { name: 'Run now' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
 
   test('says when, the next three runs, the prompt verbatim and who runs it', () => {
     vi.stubEnv('TZ', 'UTC');
@@ -293,6 +316,146 @@ describe('what the page says about the automation', () => {
       screen.getByRole('button', { name: 'Back to Automations' }),
     );
     expect(navigate).toHaveBeenCalledWith('/automations');
+  });
+});
+
+describe('Monitor accounting', () => {
+  function showMonitor(monitorState?: Record<string, unknown>) {
+    state.jobs = [
+      job({
+        target: undefined,
+        monitor: {
+          kind: 'github-pull-request',
+          objective: 'review-ready',
+          target: 'https://github.com/example/repository/pull/1',
+          projectId: 'project-1',
+          agentId: 'reviewer',
+          budget: { maxTokens: 40000 },
+        },
+        monitorState,
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    return within(screen.getByRole('region', { name: 'Monitor' }));
+  }
+
+  test.each([false, true])(
+    'opens the monitor Task with canonical navigation only for a plain click (metaKey=%s)',
+    (metaKey) => {
+      const monitor = showMonitor({ triggeredTaskId: 'task with space' });
+      const link = monitor.getByRole('link', { name: 'task with space' });
+      expect(link.getAttribute('href')).toBe('/tasks/task%20with%20space');
+      fireEvent.click(link, { metaKey });
+      if (metaKey) expect(navigate).not.toHaveBeenCalled();
+      else
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(
+          '/tasks/task%20with%20space',
+        );
+    },
+  );
+
+  test('a monitor missing usage keeps its recovery action even without retained runs', () => {
+    const monitor = showMonitor({ usageKnown: false, triggerId: 'trigger-1' });
+    expect(screen.getByText('A review Task in Notes API')).toBeTruthy();
+    expect(screen.getByText('reviewer')).toBeTruthy();
+    expect(monitor.getByRole('status').textContent).toContain(
+      'the monitor is paused',
+    );
+    expect(
+      monitor.getByRole('button', { name: 'Resolve from Task evidence' }),
+    ).toBeTruthy();
+    expect(
+      monitor.queryByRole('button', { name: 'Restart monitor' }),
+    ).toBeNull();
+  });
+
+  test('a limit stop with known usage offers resolution, not restart, until it clears', () => {
+    const reported = {
+      lastOutcome: 'terminal',
+      triggerId: 'trigger-1',
+      usageKnown: true,
+      completedTurns: 1,
+      consumedTokens: 12345,
+      consumedRuntimeMs: 750,
+    };
+    const actions = (monitor: ReturnType<typeof showMonitor>) =>
+      monitor
+        .getAllByRole('button')
+        .map((button) => button.textContent)
+        .filter((label) => label !== 'Probe details');
+    const totals = (monitor: ReturnType<typeof showMonitor>) =>
+      ['Turns', 'Tokens', 'Run time'].map(
+        (label) => monitor.getByText(label).nextElementSibling?.textContent,
+      );
+    const known = [
+      '1',
+      `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
+      '750 ms',
+    ];
+
+    const waiting = showMonitor({ ...reported, needsResolution: true });
+    expect(totals(waiting)).toEqual(known);
+    expect(waiting.getByRole('status').textContent).toBe(
+      'Station couldn’t confirm how this Task ended, so the monitor is paused. Resolve it from Task evidence to continue.',
+    );
+    expect(actions(waiting)).toEqual(['Resolve from Task evidence']);
+    fireEvent.click(
+      waiting.getByRole('button', { name: 'Resolve from Task evidence' }),
+    );
+    expect(resolveMonitor).toHaveBeenCalledExactlyOnceWith({
+      target: 'digest',
+      triggerId: 'trigger-1',
+    });
+
+    cleanup();
+    const resolved = showMonitor(reported);
+    expect(totals(resolved)).toEqual(known);
+    expect(actions(resolved)).toEqual(['Restart monitor']);
+  });
+
+  test.each([
+    ['absent', undefined],
+    ['unconfirmed', { consumedTokens: 0 }],
+    [
+      'incomplete',
+      {
+        usageKnown: false,
+        completedTurns: 2,
+        consumedTokens: 0,
+        consumedRuntimeMs: 750,
+      },
+    ],
+  ] as const)(
+    'keeps %s usage distinct from zero and the configured limit',
+    (_, report) => {
+      state.runs = [logRun('r1', '2026-11-20T15:00:00.000Z')];
+      const monitor = showMonitor(report);
+      expect(monitor.getByText('Usage').nextElementSibling?.textContent).toBe(
+        'Not reported',
+      );
+      expect(monitor.getByText('Budget').nextElementSibling?.textContent).toBe(
+        `${(40000).toLocaleString()} tokens`,
+      );
+      expect(monitor.queryByText('Turns')).toBeNull();
+      expect(monitor.queryByText('Run time')).toBeNull();
+    },
+  );
+
+  test('reports measured zero and keeps an absent run time unknown', () => {
+    const monitor = showMonitor({
+      usageKnown: true,
+      completedTurns: 0,
+      consumedTokens: 12345,
+    });
+    expect(monitor.getByText('Turns').nextElementSibling?.textContent).toBe(
+      '0',
+    );
+    expect(monitor.getByText('Tokens').nextElementSibling?.textContent).toBe(
+      `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
+    );
+    expect(monitor.getByText('Run time').nextElementSibling?.textContent).toBe(
+      'Not reported',
+    );
   });
 });
 
@@ -721,8 +884,8 @@ describe('the log and the strip', () => {
     );
   });
 
-  test('a link to a run the short log hides opens the whole log at that run', async () => {
-    state.runs = manyRuns(9);
+  test('a link beyond the strip opens the whole log at that run and keeps the last 16 outcomes', async () => {
+    state.runs = manyRuns(19);
     window.history.replaceState({}, '', '/automations/digest?run=m0-1');
     render(<AutomationPage name="digest" />);
     await waitFor(() =>
@@ -734,7 +897,10 @@ describe('the log and the strip', () => {
       within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
         'listitem',
       ),
-    ).toHaveLength(9);
+    ).toHaveLength(19);
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
   });
 
   test('a file-output automation’s run link focuses the run in its table, by either id', async () => {
@@ -865,6 +1031,17 @@ describe('the log and the strip', () => {
         '',
       );
     });
+
+    test.each(['schedule:built-in:other:f1-1', 'schedule:other:digest:f1-1'])(
+      'a qualified link for another automation cannot select a local log by suffix (%s)',
+      (link) => {
+        fileOutput();
+        window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+        render(<AutomationPage name="digest" />);
+        expect(screen.getByText(gone)).toBeTruthy();
+        expect(document.activeElement?.hasAttribute('data-run-id')).toBe(false);
+      },
+    );
 
     test('a file-output automation says so beside its table', async () => {
       fileOutput();
@@ -1530,6 +1707,16 @@ describe('when Station paused the automation itself', () => {
   });
 });
 
+test('pausing an active automation explains that its current run continues', () => {
+  state.running = true;
+  render(<AutomationPage name="digest" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText(/current run will continue/i)).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(toggle.mutate).not.toHaveBeenCalled();
+});
+
 describe('Delete', () => {
   function openDelete() {
     fireEvent.click(
@@ -1541,6 +1728,9 @@ describe('Delete', () => {
   }
 
   test('says what happens and offers Pause instead, which pauses and deletes nothing', () => {
+    state.jobs = [
+      job({ unattendedPrincipal: { kind: 'scheduled-job', jobId: 'first' } }),
+    ];
     render(<AutomationPage name="digest" />);
     openDelete();
     expect(
@@ -1553,10 +1743,29 @@ describe('Delete', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pause instead' }));
     expect(toggle.mutate).toHaveBeenCalledWith(
-      { target: 'digest', enabled: false },
+      { target: 'digest', enabled: false, jobId: 'first' },
       expect.any(Object),
     );
     expect(remove.mutate).not.toHaveBeenCalled();
+  });
+
+  test('a replacement under the same name needs a new delete confirmation', () => {
+    const named = (jobId: string) =>
+      job({ unattendedPrincipal: { kind: 'scheduled-job', jobId } });
+    state.jobs = [named('first')];
+    const page = render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    state.jobs = [named('replacement')];
+    page.rerender(<AutomationPage name="digest" />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(remove.mutate).not.toHaveBeenCalled();
+    openDelete();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(remove.mutate).toHaveBeenCalledWith(
+      { target: 'digest', jobId: 'replacement' },
+      expect.any(Object),
+    );
   });
 
   test('the footer holds Cancel and Delete, Cancel has focus, and Pause instead is a link under the hint', () => {
@@ -2148,6 +2357,7 @@ describe('the header actions', () => {
 describe('the page’s status pill', () => {
   test.each([
     ['Active', 'Active'],
+    ['Held', 'Held'],
     ['Paused', 'Paused'],
     ['Running', 'Running'],
     ['Done', 'Done'],

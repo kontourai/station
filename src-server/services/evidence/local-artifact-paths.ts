@@ -250,16 +250,6 @@ export function remapGeneratedArtifactReference(reference: string): string {
   return reference;
 }
 
-export function resolveGeneratedArtifactReference(
-  cwd: string,
-  reference: string,
-): string {
-  const nextReference = remapGeneratedArtifactReference(reference);
-  const nextPath = join(cwd, nextReference);
-  if (existsSync(nextPath)) return nextPath;
-  return join(cwd, reference);
-}
-
 export function workspaceRelativePath(cwd: string, path: string): string {
   const rel = relative(cwd, path).split(sep).join('/');
   return rel.startsWith('..') ? path : rel;

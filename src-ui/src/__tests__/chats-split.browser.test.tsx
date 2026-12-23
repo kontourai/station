@@ -229,11 +229,14 @@ test('the 340px Chats column answers its own approval beside the current reader'
       content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
     });
     const list = page.getByRole('complementary', { name: 'Chats' });
-    const allow = list.getByRole('button', { name: 'Allow once', exact: true });
+    // #6710: an answerable approval folds its row to one line; Review
+    // unfolds the decision in place.
     const review = list.getByRole('button', { name: 'Review', exact: true });
+    const allow = list.getByRole('button', { name: 'Allow once', exact: true });
     await expectBrowser(review).toHaveAttribute('aria-expanded', 'false');
     await expectBrowser(allow).toHaveCount(0);
     await review.click();
+    await expectBrowser(review).toHaveAttribute('aria-expanded', 'true');
     await expectBrowser(allow).toBeEnabled();
     expect(writes).toEqual([]);
     const bounds = await list.boundingBox();

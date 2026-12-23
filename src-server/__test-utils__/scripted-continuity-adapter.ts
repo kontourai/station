@@ -2,12 +2,14 @@ import type {
   ProviderSendTurnInput,
   ProviderSessionStartInput,
 } from '@kontourai/station-contracts/provider';
+import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import type {
   ProviderAdapterMetadata,
   ProviderAdapterShape,
   ProviderSession,
 } from '../providers/adapter-shape.js';
+import { SessionStartRefusedError } from '../providers/adapter-shape.js';
 import {
   NATIVE_TURN_IDENTITY_METADATA_KEY,
   nativeSessionIdentityKey,
@@ -80,8 +82,53 @@ export class TerminalHandoffAdapter implements ProviderAdapterShape {
     };
   }
 
+  /** Refuse the next start as the ACP adapter does a model it cannot offer. */
+  refuseNextStart = false;
+
+  private refuseStart(input: ProviderSessionStartInput): never {
+    const refused = new SessionStartRefusedError(
+      'The engine does not offer that model.',
+      MODEL_NOT_ADVERTISED_CODE,
+    );
+    const event = {
+      provider: this.provider,
+      threadId: input.threadId,
+      createdAt: new Date().toISOString(),
+    };
+    this.events.push({
+      ...event,
+      eventId: `${input.threadId}:started`,
+      method: 'session.started',
+      sessionId: input.threadId,
+      metadata: input.metadata,
+    });
+    this.events.push({
+      ...event,
+      eventId: `${input.threadId}:refused`,
+      method: 'runtime.error',
+      kind: refused.kind,
+      retryable: refused.retryable,
+      failurePhase: refused.failurePhase,
+      severity: 'error',
+      code: refused.code,
+      message: refused.message,
+    });
+    this.events.push({
+      ...event,
+      eventId: `${input.threadId}:exited`,
+      method: 'session.exited',
+      sessionId: input.threadId,
+      reason: 'start-refused',
+    });
+    throw refused;
+  }
+
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
+    if (this.refuseNextStart) {
+      this.refuseNextStart = false;
+      this.refuseStart(input);
+    }
     const cursor = input.resumeCursor;
     const nativeId =
       cursor &&
@@ -348,13 +395,16 @@ export function continuityBinding(
   const bindingSessionId = materialized
     ? current.sessionId
     : (current.predecessorSessionId ?? current.sessionId);
-  const configured = store.latestEventByMethod(
-    bindingSessionId,
-    'session.configured',
+  // A Session its engine refused was announced and never configured; its
+  // start still names the binding, as production's read has it.
+  const bound = (
+    store.latestEventByMethod(bindingSessionId, 'session.configured') ??
+    store.latestEventByMethod(bindingSessionId, 'session.started')
   )?.payload;
   const metadata =
-    configured?.method === 'session.configured'
-      ? configured.metadata
+    bound?.method === 'session.configured' ||
+    bound?.method === 'session.started'
+      ? bound.metadata
       : undefined;
   const boundAgent =
     reservation?.targetAgentId ??

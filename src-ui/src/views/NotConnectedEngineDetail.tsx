@@ -20,6 +20,7 @@ import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { StatusChip } from '../components/StatusChip';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   describeEngineProbeFailure,
   describeStationFailure,
@@ -94,7 +95,8 @@ export function NotConnectedEngineDetail({
   const slow = connection.status === 'slow';
   const owner = useACPConnectionSetupOwner();
   const startChat = useStartChatWithEngine();
-  const remove = useDeleteACPConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const remove = useDeleteACPConnectionMutation({ requestScope });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -142,6 +144,7 @@ export function NotConnectedEngineDetail({
               key: 'remove',
               label: 'Remove engine',
               tone: 'danger',
+              disabled: !requestScope || remove.isPending,
               onSelect: () => setConfirmRemove(true),
             },
           ]}
@@ -217,12 +220,17 @@ export function NotConnectedEngineDetail({
         variant="danger"
         onConfirm={() => {
           setConfirmRemove(false);
+          if (!requestScope?.isCurrent() || remove.isPending) return;
           setRemoveError(null);
-          remove
-            .mutateAsync(connection.id)
-            .then(onRemoved, (error: unknown) =>
-              setRemoveError(describeStationFailure(error).body),
-            );
+          remove.mutateAsync(connection.id).then(
+            () => {
+              if (requestScope.isCurrent()) onRemoved();
+            },
+            (error: unknown) => {
+              if (requestScope.isCurrent())
+                setRemoveError(describeStationFailure(error).body);
+            },
+          );
         }}
         onCancel={() => setConfirmRemove(false)}
       />

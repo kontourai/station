@@ -1,0 +1,23 @@
+{
+  "revision": "8c23927b0db1e9263f1b9987e31c5af385a99779",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the real persisted source and copy, phone Cancel focus and removal of only the copy. The existing authenticated product journey uses a temporary model provider. No native or physical phone coverage is claimed.","inputs":["tests/agents-copy-existing.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The existing phone save journey now also requires Discard and checks that the overflow is absent while editing. This does not change the selection or setup costs of the product lane.","inputs":["tests/agents-editor-roundtrip.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Updated the copy journey rationale for the phone confirmation and source readback. Scheduling, multiplayer setup, layout fixture ownership and browser smoke remain unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Updated the copy journey rationale for the phone confirmation and source readback. Scheduling, multiplayer setup, layout fixture ownership and browser smoke remain unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Updated the copy journey rationale for the phone confirmation and source readback. Scheduling, multiplayer setup, layout fixture ownership and browser smoke remain unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Updated the copy journey rationale for the phone confirmation and source readback. Scheduling, multiplayer setup, layout fixture ownership and browser smoke remain unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Updated the copy journey rationale for the phone confirmation and source readback. Scheduling, multiplayer setup, layout fixture ownership and browser smoke remain unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed desktop and phone action labels and the existing delete confirmation. This is the same authored record and permission check on either screen. The engine-managed definition remains read-only.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the phone cancel, focus and confirmation steps against the existing copy journey. This changes only the Agent evidence description. The shared campaign and preview boundaries stay unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

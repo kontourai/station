@@ -1,0 +1,19 @@
+{
+  "revision": "31cbbb766b34b24a17ae6305582c0f4afb4a6c1b",
+
+  "notes": [
+    {"path":".github/codex/qualification-repair.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Searched this page for the number of groups; no statement on it is made wrong.","inputs":[".github/codex/qualification-repair.md","scripts/__tests__/qualification-repair.test.ts"]},
+
+    {"path":".veritas/README.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Searched this page for the number of groups; no statement on it is made wrong.","inputs":[".veritas/README.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Searched this page for the number of groups; no statement on it is made wrong.","inputs":["docs/guides/code-quality.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Searched this page for the number of groups; no statement on it is made wrong.","inputs":["docs/guides/development.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Searched this page for the number of groups; no statement on it is made wrong.","inputs":["docs/guides/release-rings.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Updated the job count and the paragraph on slices, with the measured times.","inputs":["docs/guides/releasing.md",".github/workflows/full-regression.yml","scripts/__tests__/qualification-evidence.test.ts","scripts/__tests__/qualification-repair.test.ts","scripts/qualification-evidence.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The full run's process-heavy corpus is split into five groups instead of three; the files, phases and deadline are unchanged. Searched this page for the number of groups; no statement on it is made wrong.","inputs":["docs/guides/testing.md",".github/workflows/full-regression.yml"]}
+  ]
+}

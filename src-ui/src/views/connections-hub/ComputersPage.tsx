@@ -17,18 +17,19 @@ const COMPUTERS_HEADER = {
 };
 
 export function ComputersPage() {
-  const [chooserOpen, setChooserOpen] = useState(false);
+  const [opener, setOpener] = useState<HTMLButtonElement | null>(null);
   usePageHeader(COMPUTERS_HEADER);
   return (
     <div className="pane-host">
       <PageCreateAction
         label="Add computer"
-        onClick={() => setChooserOpen(true)}
+        onClick={(event) => setOpener(event.currentTarget)}
       />
       <ComputersSection />
       <AddMachineModal
-        isOpen={chooserOpen}
-        onClose={() => setChooserOpen(false)}
+        isOpen={opener !== null}
+        returnFocusTarget={opener}
+        onClose={() => setOpener(null)}
       />
     </div>
   );

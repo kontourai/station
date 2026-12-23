@@ -1,0 +1,11 @@
+{
+  "revision": "df527428bbe161ff6c2e9e04e3742f937f1a20cd",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects coverage entry and review journey against the declared stack. The test now awaits the selected layout, cancels setup, observes one denied write and confirms a retry. The 320px case measures the action below the explanation. The test still uses a fixture and stays in its existing suite.","inputs":["tests/coding-layout-plan-panel.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced Flow and Veritas setup, gate evaluation and exception acceptance from their callers through the shared SDK envelope reader. The reference now describes failures on non-2xx responses or missing data. The integration guide and SDK contributor instructions still point to this reference. No package exports, plugin imports or host permissions changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Traced Flow and Veritas setup, gate evaluation and exception acceptance from their callers through the shared SDK envelope reader. The reference now describes failures on non-2xx responses or missing data. The integration guide and SDK contributor instructions still point to this reference. No package exports, plugin imports or host permissions changed.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

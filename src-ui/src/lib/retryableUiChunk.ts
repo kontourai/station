@@ -30,14 +30,20 @@ export function retryableUiChunk<Module extends object>(
 
   const start = async () => {
     try {
-      if (!failedUrl) return await load();
-      const retry = new URL(failedUrl);
-      retry.searchParams.set('station-retry', String(++retries));
-      const module: Module = await import(/* @vite-ignore */ retry.href);
+      let module: Module;
+      if (failedUrl) {
+        const retry = new URL(failedUrl);
+        retry.searchParams.set('station-retry', String(++retries));
+        module = await import(/* @vite-ignore */ retry.href);
+      } else module = await load();
+      // Loaded: a later reset must not fetch a second copy.
+      failedWhileClosed = undefined;
       return module;
     } catch (error) {
       failedWhileClosed = !hasRetried && !isOpen();
       failedUrl ??= failedChunkUrl(error, chunk);
+      // The next load asks again, so a reconnect can recover this chunk too.
+      attempt = undefined;
       throw error;
     }
   };
@@ -48,7 +54,6 @@ export function retryableUiChunk<Module extends object>(
       if (failedWhileClosed !== undefined) {
         hasRetried = true;
         failedWhileClosed = undefined;
-        attempt = undefined;
       }
     },
   };

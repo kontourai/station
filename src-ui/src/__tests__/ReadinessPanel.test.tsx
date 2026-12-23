@@ -164,12 +164,11 @@ describe('ReadinessPanel', () => {
     expect(screen.getByText('policy-changes-require-attestation')).toBeTruthy();
     expect(screen.getByText('Governance attestation')).toBeTruthy();
 
-    // Expand "why is this allowed to merge?" on the evidence-check row.
-    const whyButtons = screen.getAllByRole('button', {
-      name: 'Why is this allowed to merge?',
+    const details = screen.getByRole('button', {
+      name: 'Details for npm test',
     });
-    expect(whyButtons).toHaveLength(5);
-    fireEvent.click(whyButtons[0]);
+    fireEvent.click(details);
+    expect(details.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('software-evidence-check')).toBeTruthy();
     expect(screen.getByText('npm test exited 0')).toBeTruthy();
     expect(screen.getByText('Transparency gaps')).toBeTruthy();
@@ -210,6 +209,24 @@ describe('ReadinessPanel', () => {
     render(<ReadinessPanel projectSlug="dev" />);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(mutateMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('a held setup suggestion cannot initialize a different Project', () => {
+    queryState.data = { configured: false, reason: 'no-veritas-dir' };
+    queryState.isPlaceholderData = true;
+    render(
+      <ReadinessPanel
+        projectSlug="new"
+        renderSetup={() => <button type="button">Set up readiness</button>}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).toMatch(/previous project/i);
+    expect(
+      screen.queryByRole('button', { name: 'Set up readiness' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Refresh' }).hasAttribute('disabled'),
+    ).toBe(true);
   });
 
   // archive#3092 — a project switch must not blank a populated panel, and

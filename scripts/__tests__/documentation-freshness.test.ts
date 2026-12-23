@@ -1,5 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,13 +24,17 @@ import {
   freshnessRequirement,
   resolveDocumentationFreshness,
 } from '../lib/documentation-freshness.mjs';
+import { compileDocumentationReviews } from '../lib/documentation-review.mjs';
 import {
   captureReviewFile,
+  createReviewBlobCache,
   LEGACY_REVIEW_LEDGER,
+  noteArchiveFile,
   REVIEW_LEDGER_DIR,
   readReviewState,
   readReviewStateAt,
   recordFile,
+  serializeNoteArchive,
   serializeRecordFile,
 } from '../lib/review-ledger-store.mjs';
 import {
@@ -88,6 +98,112 @@ describe('scoped documentation freshness (#2923)', () => {
     rmSync(join(f.root, REVIEW_LEDGER_DIR, 'notes', note));
     expect(readReviewStateAt(f.root, revision)).toEqual(expected);
     expect(readReviewState(f.root, { history: false })).not.toEqual(expected);
+  });
+
+  it('reuses blob-verified ledger entries while catching archive edits, note edits, and missing or symlinked v3 sources', async () => {
+    const f = fixture();
+    expect(
+      run(f.root, 'migrate-review-ledger.mjs', ['--path-only']).status,
+    ).toBe(0);
+    const baseRevision = commit(f.root, 'migrate review ledger');
+    expect(
+      record_(f.root, [
+        'docs/a.md',
+        '--note',
+        'Archive baseline.',
+        '--rereview',
+      ]).status,
+    ).toBe(0);
+    const [noteName] = notesFiles(f.root);
+    const notePath = join(f.root, REVIEW_LEDGER_DIR, 'notes', noteName);
+    const noteText = readFileSync(notePath, 'utf8');
+    const archiveRel = noteArchiveFile(baseRevision);
+    f.write(
+      archiveRel,
+      serializeNoteArchive(
+        new Map([[`${REVIEW_LEDGER_DIR}/notes/${noteName}`, noteText]]),
+      ),
+    );
+    rmSync(notePath);
+    commit(f.root, 'archive note');
+    git(f.root, ['switch', '-qc', 'feature']);
+
+    // Blob-OID reuse populates byOid and matches an uncached historical read,
+    // including when working-tree notes later diverge from HEAD.
+    const revision = git(f.root, ['rev-parse', 'HEAD']);
+    const blobCache = createReviewBlobCache();
+    const current = readReviewState(f.root, { history: false, blobCache });
+    const cachedAt = readReviewStateAt(f.root, revision, { blobCache });
+    expect(cachedAt).toEqual(current);
+    expect(blobCache.byOid.size).toBeGreaterThan(0);
+
+    // A 1-byte archive edit is refused by the archived note's content hash,
+    // in the working tree and once committed.
+    const archivePath = join(f.root, archiveRel);
+    writeFileSync(
+      archivePath,
+      readFileSync(archivePath, 'utf8').replace(
+        'Archive baseline.',
+        'Archive baselinE.',
+      ),
+    );
+    const check = () =>
+      checkDocumentationFreshness({ root: f.root, env: scoped });
+    await expect(check()).rejects.toThrow(/no longer matches its content hash/);
+    commit(f.root, 'tamper archive on head');
+    await expect(check()).rejects.toThrow(/no longer matches its content hash/);
+    git(f.root, ['reset', '--hard', revision]);
+
+    // v3 review compilation verifies sources via checkSource without reading
+    // their bytes, while still surfacing ENOENT as a missing/stale input.
+    const readCalls: string[] = [];
+    const checkCalls: string[] = [];
+    const tracked = new Set(['docs/a.md', 'src/a.ts']);
+    const documents = new Map([['docs/a.md', hash('doc')]]);
+    const compiledReviews = await compileDocumentationReviews(
+      {
+        version: 2,
+        records: [
+          current.ledger.records.find(
+            (record: { path: string }) => record.path === 'docs/a.md',
+          ),
+        ],
+      },
+      documents,
+      tracked,
+      (file: string) => {
+        readCalls.push(file);
+        return Buffer.from('');
+      },
+      {
+        reportMissing: true,
+        checkSource: (file: string) => {
+          checkCalls.push(file);
+        },
+      },
+    );
+    expect(checkCalls).toContain('src/a.ts');
+    expect(readCalls).not.toContain('src/a.ts');
+    expect(compiledReviews.get('docs/a.md')?.changed).toEqual([]);
+
+    // Replacing a tracked v3 source with a symlink is refused by checkFile,
+    // and deleting it marks the review stale.
+    const srcPath = join(f.root, 'src/a.ts');
+    const originalSrc = readFileSync(srcPath, 'utf8');
+    rmSync(srcPath);
+    const missingResult = await checkDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+    });
+    expect(missingResult.reviews.get('docs/a.md')?.changed).toContain(
+      'src/a.ts',
+    );
+    symlinkSync(join(f.root, 'docs/a.md'), srcPath);
+    await expect(
+      checkDocumentationFreshness({ root: f.root, env: scoped }),
+    ).rejects.toThrow(/symlink is not allowed/i);
+    rmSync(srcPath);
+    writeFileSync(srcPath, originalSrc);
   });
   it('reuses an equal base state but rereads the mutable base when it advances', () => {
     const f = fixture();

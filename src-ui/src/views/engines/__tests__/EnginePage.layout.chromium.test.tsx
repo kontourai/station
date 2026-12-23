@@ -27,6 +27,7 @@ const CSS = [
   '../../page-layout.css',
   '../EngineRunsThrough.css',
   '../EnginePage.css',
+  '../EnginesPage.css',
   '../EngineAbout.css',
   '../../../components/DisclosureToggle.css',
   '../../../components/engine-sign-in/EngineSignInPanel.css',
@@ -71,7 +72,8 @@ const MARKUP = `
       <section class="page-section" id="accounts-run-out"><h2>When an account runs out</h2></section>
     </aside>
   </div>
-</div>`;
+</div>
+<span class="engines-page__fixes"><a class="inline-link engines-page__why" href="#details">See why</a></span>`;
 
 async function measure(width: number, height: number) {
   assertNoImportsSurvive(CSS);
@@ -93,7 +95,11 @@ async function measure(width: number, height: number) {
       const controls = Array.from(
         document.querySelectorAll('#controls > div'),
       ).map((element) => element.getBoundingClientRect());
+      document.documentElement.style.setProperty('--st-font-scale', '0.9');
+      const why = box('.engines-page__why');
+      document.documentElement.style.removeProperty('--st-font-scale');
       return {
+        repairTarget: Math.min(why.width, why.height),
         sideBySide: aside.left >= main.right - 1 && aside.top < main.bottom,
         stacked: aside.top >= main.bottom - 1,
         asideWidth: aside.width,
@@ -221,6 +227,7 @@ describe.skipIf(!chromiumAvailable)(
       expect(phone.selectsStack).toBe(true);
       expect(phone.sidewaysScroll).toBe(false);
       expect(phone.summaryHeight).toBeGreaterThanOrEqual(44);
+      expect(phone.repairTarget).toBeGreaterThanOrEqual(44);
       // "What the installer printed" is a page disclosure too: 44px, not 17.
       expect(phone.installerToggleHeight).toBeGreaterThanOrEqual(44);
       // The cards start at the header's own edge, not 40px in.

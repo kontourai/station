@@ -1,0 +1,25 @@
+{
+  "revision": "281cbb693792224892b1356a0c4acfe492780b11",
+
+  "notes": [
+    {"path":"docs/learn/media/inspect-request.png","note":"Viewed the capture. It shows a tool request in the Inbox. The attention change adds an optional hint to device requests from another Station only, so tool requests keep this content and these actions.","inputs":["docs/learn/media/inspect-request.png","src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Viewed the capture. It shows a tool request in the Inbox. The attention change adds an optional hint to device requests from another Station only, so tool requests keep this content and these actions.","inputs":["docs/learn/media/inspect-request.webm","src-server/routes/orchestration/attention.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Viewed the image. It shows two ordinary browsers and the operator sign-in, with no incoming Station, so the new load-sharing switch would not appear. operator-sessions.ts only adds one passkey-confirmed device route. Sign-in, idle limits and refusal are unchanged.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Viewed the image. It shows two ordinary browsers and the operator sign-in, with no incoming Station, so the new load-sharing switch would not appear. operator-sessions.ts only adds one passkey-confirmed device route. Sign-in, idle limits and refusal are unchanged.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Viewed the image. It shows two ordinary browsers and the operator sign-in, with no incoming Station, so the new load-sharing switch would not appear. operator-sessions.ts only adds one passkey-confirmed device route. Sign-in, idle limits and refusal are unchanged.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Viewed the image. It shows two ordinary browsers and the operator sign-in, with no incoming Station, so the new load-sharing switch would not appear. operator-sessions.ts only adds one passkey-confirmed device route. Sign-in, idle limits and refusal are unchanged.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Viewed the image. It shows a permission change between ordinary browsers and its passkey review. The new load-sharing change uses the same review with its own Before and After text. The scope review wording and result are unchanged.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","src-server/runtime/routes/runtime-routes.ts","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Viewed the image. It shows a permission change between ordinary browsers and its passkey review. The new load-sharing change uses the same review with its own Before and After text. The scope review wording and result are unchanged.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","src-server/runtime/routes/runtime-routes.ts","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Viewed the image. It shows a permission change between ordinary browsers and its passkey review. The new load-sharing change uses the same review with its own Before and After text. The scope review wording and result are unchanged.","inputs":["docs/learn/media/operator-s4-step-up-review.png","src-server/runtime/routes/runtime-routes.ts","src-server/services/identity/operator-sessions.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Viewed the image. It shows a permission change between ordinary browsers and its passkey review. The new load-sharing change uses the same review with its own Before and After text. The scope review wording and result are unchanged.","inputs":["docs/learn/media/operator-s4-after-step-up.png","src-server/runtime/routes/runtime-routes.ts","src-server/services/identity/operator-sessions.ts"]}
+  ]
+}

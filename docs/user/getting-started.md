@@ -146,7 +146,8 @@ without adding a model API key:
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
-   Then add documents or connected tools in **Files**. See
+   The new Project opens with its message box ready to type in. Add documents
+   or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
@@ -1015,6 +1016,10 @@ rest under **Agent**, **Continue elsewhere** and **View**. On a phone each
 group opens from its own row. **Continue elsewhere** offers **New chat from
 here** once the chat has an answer, and Project chats can offer **Turn into
 Task** there.
+**Rename** gives the chat a name of your own, up to 80 characters. It stays
+through later turns and shows on your other devices. Clear the name and save to
+go back to the automatic title. **Rename** is missing when the chat runs in
+another app or on another Station. You can also rename a chat in Chat history.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
 Settled and **Reopen** brings it back. **Mark done** is not offered while the
 chat is working or waiting on you.
@@ -1041,12 +1046,28 @@ On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Project remote base** shows how many commits the
+and linked changes. **Checks** shows GitHub pull requests and GitLab merge
+requests with their reported CI status. Open a title to visit the change.
+Empty Checks and Lineage sections stay out of the way. **Customize** lets
+you hide or reorder these sections on this device. Drag a section by its grip, tap the grip and choose a
+position, or focus the grip and use the arrow keys.
+
+**Context** shows the current engine’s window. **Usage** keeps turns and tokens
+by engine across the chat, including when you return to an earlier engine.
+A missing reading means the engine hasn’t reported it. In **Engine history**,
+use the session range to revisit older sessions, three at a time. Model changes
+within a session and subagent activity cover recent turns.
+
+Use **Open files** to browse the chat’s checkout. In the desktop app, when
+this Station runs locally, **Open in** also offers the system file manager
+and supported editors found in standard install locations. Confirm the
+folder in the desktop prompt. Remote Stations keep file browsing in Station.
+
+**Project remote base** shows how many commits the
 checkout is ahead of and behind the repository's locally recorded `origin`
 default branch. The comparison is unavailable when Station cannot resolve that
 branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat and voice settings**. The inspector also
+its folder and tool servers, and links to **Chat settings**. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
@@ -1209,8 +1230,9 @@ Where a Station's own engine already runs chats, Home keeps its usual
 arrangement instead.
 
 With engines installed but none signed in, **Start** reads **Sign in and start**.
-It opens that engine's sign-in, keeps your message in the field while you sign
-in, and sends it on that engine once it can run. That engine also becomes the
+You can cancel while the sign-in window loads. Switching Stations during that
+step closes the window and keeps your draft. If you finish signing in, Station
+sends your message on the selected engine once it can run. That engine also becomes the
 default for new chats, as the line under the message says, unless Station
 already has one. The message is sent only to what you asked for: if, once you are
 signed in, that engine is on a different connection or Station, the page is now
@@ -1269,8 +1291,8 @@ On a computer, an empty chat pane opens straight to **New chat**. In a
 full-screen layout such as Coding, Escape keeps that starting draft in place.
 In the dock, Escape folds the empty dock back to its toolbar.
 
-If you opened a draft yourself, Escape or Back closes it. Opening another
-chat leaves the draft, and collapsing the dock keeps it. On a phone the
+If you opened a draft yourself, Escape or Back closes it. On a computer, the
+dock folds again if New chat opened it. Opening another chat leaves the draft, and collapsing the dock keeps it. On a phone the
 draft opens full screen. Closing it restores the previous dock size.
 Starting the chat keeps it full screen. Drop files anywhere on the draft to attach them. **New chat**
 while a draft is open returns you to it. To resume earlier work, choose it in
@@ -1288,10 +1310,20 @@ The chat bar’s **Chats** button returns to the work list. Search opens from th
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
 the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. On a computer, a wide dock
+linked pull requests, each opening its own view. In the coding inspector,
+use the section picker beside the close button to switch between **Details**, **Usage** and
+the available workspace views. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
+
+In **Details**, **This chat and delegated work** combines recorded tokens and
+costs for the conversation and its children. The weekly limit belongs to the
+engine account shown above the bar. It covers that account across chats.
+If the provider supplies a reset time, it appears below the bar. Switching
+engines can change that allowance while earlier work stays in the chat totals.
+For a chat on another Station, open **Usage** on that Station to check its
+account limits. A matching connection name here can refer to a different account.
 
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
 ring fills. On Home this refreshes **Continue** and **Recent work** together.
@@ -1848,8 +1880,10 @@ chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
-that chat, or its × to remove it. You can also drag a conversation's row from
-the inbox into the composer. The Chats list covers the 100 most recent chats
+that chat, or its × to remove it. With a mouse, you can also drag a
+conversation's row from the inbox into the composer. By touch, type `@` or
+choose **Mention a file or chat** from the **+** menu instead: holding a row
+selects it or opens its Details. The Chats list covers the 100 most recent chats
 returned for your access. A message can
 contain at most eight conversation references. Station
 sends a link to the selected conversation, plus one line naming its id and

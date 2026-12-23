@@ -356,6 +356,10 @@ until the checks pass.
 
 ## Publish a release candidate
 
+**Never promote `v0.2.0-rc.4` or an earlier candidate to Stable.** Those
+candidates were built before Stable had its own updater key. Cut a new candidate
+instead.
+
 Release actions require an authorized release handoff. Use a clean sibling
 worktree and an exact reviewed main source with successful full qualification.
 Choose an unused base from current repository/provider state; these tags are
@@ -365,6 +369,24 @@ base, not evidence of an existing public release.
 ```sh
 git status --short
 reviewed_sha=<exact-reviewed-qualified-main-commit>
+git checkout --detach "$reviewed_sha"
+npm run dependencies:ci
+```
+
+Whoever holds the release handoff then runs both
+[advisory scans](dependency-security.md#before-tagging-a-release) on that commit.
+The tagged workflow repeats them, but a finding after the tag is pushed costs a
+release candidate number and another full qualification.
+
+```sh
+npm run audit:policy
+node scripts/native-advisory-gate.mjs "$PWD" "$reviewed_sha" "$reviewed_sha" "$(mktemp -d)/native-advisory.json"
+```
+
+**Tag only if both commands exit 0.** `FINDINGS` and `NOT_VERIFIED` both mean do
+not tag.
+
+```sh
 git tag -s v0.2.0-rc.1 "$reviewed_sha" -m 'Station v0.2.0-rc.1'
 git push origin v0.2.0-rc.1
 ```

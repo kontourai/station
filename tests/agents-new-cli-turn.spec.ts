@@ -5,6 +5,7 @@ import {
   deleteAgent,
   openAgentCreationEngine,
   openChatWithAgent,
+  pressAgentChat,
   readyAgentConnections,
   seedAgent,
   sendComposerTurn,
@@ -246,10 +247,7 @@ for (const cli of proxyEngines) {
     createdSlugs.push(agent.slug);
     await waitForSeededAgent(authenticatedRequest, agent.slug);
     await page.goto(`/agents/${agent.slug}`);
-    await page
-      .locator('.agent-inline-editor')
-      .getByRole('button', { name: 'Chat', exact: true })
-      .click();
+    await pressAgentChat(page);
     const initial = page.getByRole('region', { name: 'New chat', exact: true });
     await expect(
       initial.getByRole('button', { name: new RegExp(name) }),

@@ -347,6 +347,11 @@ const { pluginAuthoringComposerDraft } = await import(
 );
 
 beforeEach(() => {
+  hostScope.current = {
+    apiBase: 'http://station.test',
+    authorityKey: 'test',
+    isCurrent: () => true,
+  };
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -562,6 +567,20 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     expect(
       document.querySelector('.new-chat-modal__model-picker-backdrop'),
     ).toBeNull();
+  });
+
+  test('Enable refuses a missing Station account before creating an Agent', () => {
+    hostScope.current = undefined;
+    selectionModelState.agents = [ENABLEABLE_ALIAS];
+    const select = renderModal();
+    fireEvent.click(
+      document.querySelector(
+        'button[data-agent-action="enable"]',
+      ) as HTMLButtonElement,
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/access changed/i);
+    expect(materializeMock).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
   });
 
   test('Enable materializes the engine Agent, announces progress, and selects off the response (#3027)', async () => {

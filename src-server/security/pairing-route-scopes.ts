@@ -151,7 +151,7 @@ export function isDeviceAccessManagementLeaf(request: {
     // Reading the allowed addresses only: changing them stays with the operator.
     (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name|machine-load)$/u.test(
         path,
       )) ||
     (method === 'DELETE' &&
@@ -4799,6 +4799,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'POST', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'PUT', path: '/api/tool-library/projects/:slug/agents/:agent' },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/stewardship' },
+    {
+      method: 'POST',
+      path: '/api/tool-library/projects/:slug/agents/:agent/stewardship',
+    },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'POST', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'DELETE', path: '/api/tool-library/projects/:slug/teams/:team' },
     { method: 'GET', path: '/agents' },
     { method: 'POST', path: '/agents' },
     // Find-or-create the ONE Agent definition bound to a locally-detected
@@ -6171,6 +6179,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // data, no mutation — no more sensitive than the surrounding `/api/system`
     // reads it inherits the family tier from.
     { method: 'GET', path: '/api/system/resource-posture' },
+    // How this machine is coping, for a connected Station. The read tier
+    // admits it; the owner's own choice for that connection decides.
+    { method: 'GET', path: '/api/system/machine-load' },
+    // Stable OS, architecture, total memory and CPU count of this Station's
+    // own computer: less than the resource-posture read above reports.
+    { method: 'GET', path: '/api/system/machine' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

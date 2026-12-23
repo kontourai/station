@@ -1,0 +1,21 @@
+{
+  "revision": "dd4fe6dc7381e5cb5d428dbac2e2e0dcc6eaac98",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["docs/guides/mobile-release.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["docs/guides/native-releases.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["docs/guides/nightly.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Updated the paragraph on the two exceptions to the switch.","inputs":["docs/guides/private-runner-partition.md"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["docs/guides/release-rings.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["docs/guides/store-entry.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["docs/guides/store-listing.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Scoped review, not a full reread. The iOS build of a commit that already landed on main now always runs on GitHub's Mac; before landing the runner switch still applies. Searched this page for where that build runs; no statement on it is made wrong.","inputs":["src-desktop/icons/README.md",".github/workflows/build-ios.yml"]}
+  ]
+}

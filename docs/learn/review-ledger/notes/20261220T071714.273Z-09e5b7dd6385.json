@@ -1,0 +1,11 @@
+{
+  "revision": "0589bc18b9fadf5d5c58987bd2018c2752338c8c",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Traced the first notice from ToastContext through LazyNotificationContainer, the shared module retry helper and the stack rendering its own CSS. Added recovery guidance for a failed download. Retry keeps the document and waiting items. Reload replaces the page. No native delivery guarantees changed.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/components/notifications/LazyNotificationContainer.tsx","src-ui/src/components/notifications/LazyNotificationContainer.css"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the webhook Session visibility and notification delivery references against the revised load recovery path. The loading error moves clear of framed Automation actions. Scheduling, webhook suppression, targeting and durable receipts are unchanged.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Rechecked the shared notification renderer and error action menu. Loading styles with the stack changes no Troubleshoot eligibility, exclusion of self-reports, seed text or action ordering.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/notifications/NotificationContainer.tsx"]}
+  ]
+}

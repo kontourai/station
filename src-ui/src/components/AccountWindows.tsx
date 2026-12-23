@@ -1,42 +1,60 @@
 import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
-import { resetWords } from '../views/providers/provider-rows';
+import { allowancePercent, percentLeft } from '../lib/accountAllowance';
+import { formatDateTime, formatDuration } from '../utils/relativeTime';
 import { AllowanceMeter } from './AllowanceMeter';
+import { TimeGlyph } from './icons/Glyph';
 import './AccountWindows.css';
 
-/** "38" left in a window, as the provider reported it. */
-function leftOf(usedPercent: number): number {
-  return Math.min(100, Math.max(0, Math.round(100 - usedPercent)));
+function resetIn(ms: number) {
+  if (ms < 60_000) return 'under a minute';
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours < 24) return formatDuration(ms, 'compact');
+  const days = Math.floor(hours / 24);
+  return hours % 24 ? `${days}d ${hours % 24}h` : `${days}d`;
 }
 
-/**
- * Every window an account reports ("5-hour limit", "Weekly limit"), each as its
- * label, how much is left, one bar and when it resets. Two to a row while they
- * fit, one on a phone. It states each window and never a total, so the account
- * card on an engine's page and an account on a subscription's page read alike.
- */
+/** Keep each provider window separate, including limits specific to a model. */
 export function AccountWindows({
   windows,
   now,
 }: {
   windows: readonly EngineAccountUsageWindow[];
-  /** The coarse clock the reset times are read against. */
   now: number;
 }) {
   return (
     <ul className="account-windows">
       {windows.map((window) => {
-        const left = leftOf(window.usedPercent);
-        const reset = resetWords(window.resetsAt, now);
+        const left = percentLeft(window.usedPercent);
+        const leftText = `${allowancePercent(left)} left`;
+        const reset = window.resetsAt ? Date.parse(window.resetsAt) : NaN;
         return (
           <li key={window.id}>
-            <span className="account-windows__label">{window.label}</span>
-            <span className="account-windows__left">{left}% left</span>
-            <AllowanceMeter left={left} label={window.label} />
-            <span className="account-windows__reset">
-              {reset
-                ? reset.charAt(0).toUpperCase() + reset.slice(1)
-                : 'No reset time reported'}
-            </span>
+            <div className="account-windows__summary">
+              <span className="account-windows__label">{window.label}</span>
+              <strong className="account-windows__left">{leftText}</strong>
+            </div>
+            <div className="account-windows__allowance">
+              <AllowanceMeter
+                left={left}
+                leftText={leftText}
+                label={window.label}
+              />
+              <span className="account-windows__reset">
+                {reset > now ? (
+                  <time
+                    dateTime={window.resetsAt}
+                    title={formatDateTime(reset)}
+                  >
+                    <TimeGlyph />
+                    Resets in {resetIn(reset - now)}
+                  </time>
+                ) : Number.isFinite(reset) ? (
+                  'Reset time passed'
+                ) : (
+                  'No reset time reported'
+                )}
+              </span>
+            </div>
           </li>
         );
       })}

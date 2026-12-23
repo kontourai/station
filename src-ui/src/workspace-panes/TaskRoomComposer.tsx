@@ -62,6 +62,12 @@ const TaskReferenceMenu = lazy(
   () => import('../components/task-references/TaskReferenceMenu'),
 );
 
+export interface TaskAgentIntent {
+  kind: 'invite' | 'assign';
+  id: string;
+  name: string;
+}
+
 /** What a recorded saved request means for retrying it, in the user's words. */
 export function savedRequestStateNotice(
   state: TaskRoomWorkRecord['state'],
@@ -105,12 +111,17 @@ export function TaskRoomComposer({
   projectSlug,
   writable,
   readable,
+  agentIntent,
+  onAgentIntentHandled,
 }: {
   taskId: string;
   taskCreatedAt: string;
   projectSlug: string;
   writable: boolean;
   readable: boolean;
+  /** An Agent profile asked to invite or address its Agent here. */
+  agentIntent?: TaskAgentIntent;
+  onAgentIntentHandled?(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
   const compact = useIsMobile();
@@ -338,6 +349,7 @@ export function TaskRoomComposer({
     !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
   const locked = pending || checkingBrief || recoveryLocked;
   const [teamOwner, setTeamOwner] = useState<string>();
+  const [invitee, setInvitee] = useState<string>();
   const canInvite =
     flags.has('task-collaboration') &&
     readable &&
@@ -350,6 +362,26 @@ export function TaskRoomComposer({
   useEffect(() => {
     if (!canInvite || teamOwner !== owner) setTeamOwner(undefined);
   }, [canInvite, teamOwner, owner]);
+  useEffect(() => {
+    if (!agentIntent) return;
+    onAgentIntentHandled?.();
+    if (!writable || locked || recipient) {
+      setNotice('Finish or remove the current request first.');
+      return;
+    }
+    if (agentIntent.kind === 'invite') {
+      setInvitee(agentIntent.id);
+      setTeamOwner(owner);
+      return;
+    }
+    // Sending checks the Agent and this person's access again.
+    briefSelection.current += 1;
+    setDraftOwner(owner);
+    setLeadingPerson(undefined);
+    setReviewedBriefDigest(undefined);
+    setRecipient({ id: agentIntent.id, name: agentIntent.name });
+    textarea.current?.focus();
+  }, [agentIntent, onAgentIntentHandled, writable, locked, recipient, owner]);
   const showReferences =
     flags.has('draft-references') &&
     readable &&
@@ -1045,7 +1077,10 @@ export function TaskRoomComposer({
                 size="sm"
                 variant="ghost"
                 aria-haspopup="dialog"
-                onClick={() => setTeamOwner(owner)}
+                onClick={() => {
+                  setInvitee(undefined);
+                  setTeamOwner(owner);
+                }}
               >
                 Invite team
               </Button>
@@ -1184,6 +1219,7 @@ export function TaskRoomComposer({
             projectSlug={projectSlug}
             taskId={taskId}
             taskCreatedAt={taskCreatedAt}
+            invitee={invitee}
             onClose={() => setTeamOwner(undefined)}
             onPosted={() => {
               setTeamOwner(undefined);

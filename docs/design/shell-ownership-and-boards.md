@@ -166,10 +166,12 @@ does the same for the Board templates and editor.
 Layouts appear beneath it, as a vertical list. Up/Down/Home/End move within
 that list's single tab stop. The disclosure folds the selected project's
 views; project selection and Layout selection still use canonical guarded
-navigation. Below its Layouts the selected project lists its channels and Task
-rooms (#4794): another vertical list with one tab stop, read only while the
-project is expanded, unread and counts from the server's read markers, and a
-quiet **New channel**. Opening one navigates to the room's address.
+navigation. Below its Layouts the selected project lists its channels (#4794):
+another vertical list with one tab stop, read only while the project is
+expanded, with unread marks and counts from the server's read markers. Task
+rooms open from Tasks. A quiet **New channel** appears for the operator and for
+members whose role can edit the Project; other members can still open every
+listed channel. Opening one navigates to the room's address.
 
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
@@ -395,9 +397,8 @@ current workspace-map refinement in D3 keeps the bell and its single projected
 count in the header; the original footer placement below remains design history.
 The Project row counts pending items that the same server projection
 assigns to that Project. A live orchestration approval takes its Project
-from its authorized Session. The collapsed map opens the same channel and
-Task room list as an expanded Project and keeps one tab stop across its
-conversation rows.
+from its authorized Session. The collapsed map opens the same channel list as
+an expanded Project and keeps one tab stop across its rows.
 
 Local connection and recovery facts are owned by the Station control and remain
 readable offline. Short client outcomes use toasts and local recent-message recall;

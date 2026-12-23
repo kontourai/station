@@ -1,0 +1,23 @@
+{
+  "revision": "0d4f87cf73b26f6b1994c47f20aadb563680b0fd",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. Rechecked the Project queries link, the Workspace visual files section and the public barrel claims. A before and after comparison of the root, client, workspace-pane and workspace-file-preview exports is identical, and the barrel test now covers the client copies.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/client/projects.ts","packages/sdk/src/query-domains/workspaceProjects.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. Rechecked the statements on preview reads through the SDK and on the Changes read's repository-busy answer. Both reads still use mutateJson, so protocol headers, authority and the path in the body are as described.","inputs":["docs/security/remote-access-threat-model.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. The client barrel gained one internal re-export. The routes and the SDK helpers this page links are unaffected.","inputs":["docs/reference/api.md","packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. Rechecked the listProjectViews and getProjectView passage; both remain in client/projects.ts with the same typed results.","inputs":["docs/guides/deployment-authentication.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. The layout catalog queries and retry policy this guide relies on stay in workspaceProjects.ts and were not edited.","inputs":["docs/guides/distribution-profiles.md","packages/sdk/src/query-domains/workspaceProjects.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. The lab's SDK claims cover sign-in, transport and shared Project calls, none of which moved.","inputs":["docs/guides/local-collaboration-lab.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. The Project reads behind this guide's authority distinctions stay in client/projects.ts and were not edited.","inputs":["docs/guides/machine-relationships.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The File Preview and Changes reads, their busy check and both hooks moved out of client/projects.ts and workspaceProjects.ts into the preview's own files. The request code and all SDK exports are unchanged. The guide's Project client dependency is unchanged; no package boundary or export map entry changed.","inputs":["docs/guides/workspace-packages.md","packages/sdk/src/client/projects.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The test-impact manifest gained an entry for the preview client, and the Changes query test is now mapped. Rechecked the test:changed description: selection still combines related imports with the manifest, and the moved paths keep their related selection.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]}
+  ]
+}

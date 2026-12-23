@@ -81,7 +81,7 @@ const MARKUP = `
   <svg class="choice-caret" id="caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8"></path></svg>
   <span id="faint" style="color: var(--st-text-faint)">faint</span>
   <div class="schedule__field"><input id="sched-input" value="Daily briefing" /><textarea id="sched-text">x</textarea><select id="sched-select"><option>Its own chat</option></select></div>
-  <div class="cron-editor__fields" id="cron-fields"><span>0</span></div>
+  <div class="schedule__field"><div class="cron-editor__fields"><label class="cron-editor__field"><input id="cron-value" value="0" /><span class="cron-editor__label" id="cron-label">minute</span></label></div></div>
   <select class="editor-select" id="editor-select"><option>One</option></select>
   <div class="composer-choices">
     <button class="choice-trigger choice-trigger--chip composer-choice" id="chip-caption" aria-label="Agent: Claude Code"><span class="chat-input__chip-stack" aria-hidden="true"><span class="chat-input__chip-caption">Agent</span> <span class="composer-choice__value">Claude Code</span></span><svg class="choice-caret" width="14" height="14"></svg></button>
@@ -243,7 +243,8 @@ describe.skipIf(!chromiumAvailable)(
             fieldFont: get('#sched-input').fontFamily,
             textareaFont: get('#sched-text').fontFamily,
             selectFont: get('#sched-select').fontFamily,
-            cronFont: get('#cron-fields').fontFamily,
+            cronFont: get('#cron-value').fontFamily,
+            cronLabelFont: get('#cron-label').fontFamily,
             kitBorderRight: get('#kit-chevron').borderRightColor,
             kitBorderBottom: get('#kit-chevron').borderBottomColor,
             kitBorderWidth: get('#kit-chevron').borderRightWidth,
@@ -323,6 +324,7 @@ describe.skipIf(!chromiumAvailable)(
           expect(m.selectFont).toBe(m.uiFont);
           expect(m.cronFont).not.toBe(m.uiFont);
           expect(m.cronFont).toMatch(/mono/i);
+          expect(m.cronLabelFont).toBe(m.uiFont);
         },
       'the selected schedule mode is lighter than its track inside a dialog': (
         m,

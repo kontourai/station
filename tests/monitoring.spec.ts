@@ -73,7 +73,31 @@ const BASE_EVENTS = [
   },
 ];
 
-async function seedMonitoringRoutes(page: Page) {
+const NORMAL_BADGE = 'codex-acp (8 tools)';
+const LONG_INTEGRATION_ID = `mcp__${'release_evidence_registry_'.repeat(6)}`;
+const LONG_BADGE = `${LONG_INTEGRATION_ID} (24 tools)`;
+const LONG_INTEGRATION_EVENT = {
+  timestamp: '2026-04-26T16:00:05.600Z',
+  'timestamp.ms': 600,
+  'trace.id': 'trace-health-0006',
+  'gen_ai.operation.name': 'invoke_agent',
+  'span.kind': 'log',
+  'station.agent.slug': 'review-agent',
+  'station.health.healthy': true,
+  'station.health.integrations': [
+    {
+      id: LONG_INTEGRATION_ID,
+      type: 'mcp',
+      connected: true,
+      metadata: { transport: 'stdio', toolCount: 24 },
+    },
+  ],
+};
+
+async function seedMonitoringRoutes(
+  page: Page,
+  events: Record<string, unknown>[] = BASE_EVENTS,
+) {
   const historyRequests: string[] = [];
   await page.route('**/api/orchestration/sessions/read-model', (route) =>
     route.fulfill({ json: { success: true, data: [] } }),
@@ -185,7 +209,7 @@ async function seedMonitoringRoutes(page: Page) {
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
-        data: isClearAllRange ? [] : BASE_EVENTS,
+        data: isClearAllRange ? [] : events,
       }),
     });
   });
@@ -257,6 +281,103 @@ test.describe('Monitoring', () => {
         });
       });
     }
+  }
+
+  for (const width of [1440, 430]) {
+    test(`keeps the search prompt, log actions and integration badges usable at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await seedMonitoringRoutes(page, [
+        ...BASE_EVENTS,
+        LONG_INTEGRATION_EVENT,
+      ]);
+      await page.goto('/developer/telemetry');
+      await expect(page.locator('.log-entry')).toHaveCount(6, {
+        timeout: FIRST_RENDER_TIMEOUT_MS,
+      });
+      await page.evaluate(() => document.fonts.ready);
+
+      // Measure the rendered text lines, not only the pill's own box.
+      const readBadge = (text: string) =>
+        page.getByText(text, { exact: true }).evaluate((pill) => {
+          const range = document.createRange();
+          range.selectNodeContents(pill);
+          const glyphs = [...range.getClientRects()];
+          const box = pill.getBoundingClientRect();
+          const row = pill.closest('.log-data')!.getBoundingClientRect();
+          return {
+            lines: new Set(glyphs.map((line) => Math.round(line.top))).size,
+            textInsidePill: glyphs.every(
+              (line) => line.left >= box.left && line.right <= box.right,
+            ),
+            // One pixel absorbs fractional layout, not a clipped character.
+            pillInsideRow:
+              box.left >= row.left - 1 && box.right <= row.right + 1,
+            shareOfRow: box.width / row.width,
+          };
+        });
+
+      expect(await readBadge(NORMAL_BADGE)).toMatchObject({
+        lines: 1,
+        textInsidePill: true,
+        pillInsideRow: true,
+      });
+      const long = await readBadge(LONG_BADGE);
+      expect(long).toMatchObject({ textInsidePill: true, pillInsideRow: true });
+      // The long id must really wrap, and use the row's width while it does.
+      expect(long.lines).toBeGreaterThan(1);
+      expect(long.shareOfRow).toBeGreaterThan(0.5);
+      expect(
+        await page
+          .locator('.log-stream')
+          .evaluate((stream) => stream.scrollWidth - stream.clientWidth),
+      ).toBeLessThanOrEqual(0);
+
+      // A placeholder exposes no text box, so lay the same string out as the
+      // field's value and restore it before the page can react.
+      const search = page.getByRole('textbox', { name: 'Search logs' });
+      const hiddenPrompt = await search.evaluate((element) => {
+        const input = element as HTMLInputElement;
+        input.value = input.placeholder;
+        const hidden = input.scrollWidth - input.clientWidth;
+        input.value = '';
+        return hidden;
+      });
+      expect(hiddenPrompt).toBeLessThanOrEqual(0);
+
+      const tool = page.getByRole('button', { name: 'TOOL', exact: true });
+      await expect(tool).toHaveAttribute('aria-pressed', 'true');
+      await tool.click();
+      await expect(tool).toHaveAttribute('aria-pressed', 'false');
+
+      const follow = page.getByRole('button', {
+        name: 'Auto Follow',
+        exact: true,
+      });
+      await follow.click();
+      await expect(follow).toHaveAttribute('aria-pressed', 'false');
+      await follow.press('Space');
+      await expect(follow).toHaveAttribute('aria-pressed', 'true');
+
+      const longQuery = 'release evidence registry '.repeat(12).trim();
+      const clear = page.getByRole('button', {
+        name: 'Clear search',
+        exact: true,
+      });
+      await search.fill(longQuery);
+      await clear.click();
+      await expect(search).toHaveValue('');
+      await search.fill(longQuery);
+      await search.press('Tab');
+      await expect(clear).toBeFocused();
+      await clear.press('Enter');
+      await expect(search).toHaveValue('');
+
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+    });
   }
 
   test('monitoring covers history, filters, search, sidebar counts, and time ranges', async ({

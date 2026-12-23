@@ -13,6 +13,15 @@ export function BrowserPushStatus() {
     ) : null;
   }
 
+  if (notifications.permission === 'denied') {
+    return (
+      <div className="settings__notif-subscribe" role="status">
+        <strong>Notifications blocked.</strong> Allow notifications in your
+        browser’s site settings, then return here.
+      </div>
+    );
+  }
+
   return (
     <div className="settings__notif-subscribe">
       {notifications.subscribed ? (
@@ -25,15 +34,8 @@ export function BrowserPushStatus() {
           </Button>
         </div>
       ) : (
-        <Button
-          type="button"
-          size="sm"
-          onClick={notifications.subscribe}
-          disabled={notifications.permission === 'denied'}
-        >
-          {notifications.permission === 'denied'
-            ? 'Notifications blocked by browser'
-            : 'Enable push notifications'}
+        <Button type="button" size="sm" onClick={notifications.subscribe}>
+          Enable push notifications
         </Button>
       )}
       {notifications.error && (

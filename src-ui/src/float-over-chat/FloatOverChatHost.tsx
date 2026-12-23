@@ -859,6 +859,7 @@ interface Gesture {
   pointerY: number;
   frame: FloatFrame;
   direction: FloatResizeDirection | null;
+  fromDetails?: boolean;
 }
 
 /** What "Open in right panel" returns: the region model's own outcome. */
@@ -1435,6 +1436,14 @@ function FloatPlayer({
     container,
     obstacles,
   });
+  // A placed player always belongs to the transcript coordinate system.
+  const besideDetails =
+    !browser &&
+    sourceSize.height > sourceSize.width &&
+    !placement.position &&
+    !placement.width &&
+    !control?.immersive &&
+    container.height >= 540;
   const gestureRef = useRef<Gesture | null>(null);
   const bodyRef = useRef<BodyPress | null>(null);
   const pillId = useId();
@@ -1470,6 +1479,27 @@ function FloatPlayer({
     if (immersive) setPillOpen(false);
   }, [immersive]);
 
+  // The automatic preview occupies the column outside the transcript.
+  // Keep it there until the pointer enters the transcript. Translate the
+  // grab point to the normal player size before persisting a placement.
+  function grab(target: HTMLElement, x: number, y: number) {
+    const player = besideDetails
+      ? target.closest('.float-over-chat__player')
+      : null;
+    if (!player?.parentElement || getComputedStyle(player).position !== 'fixed')
+      return { frame };
+    const bounds = player.getBoundingClientRect();
+    const area = player.parentElement.getBoundingClientRect();
+    return {
+      fromDetails: true,
+      frame: {
+        ...frame,
+        x: x - area.left - ((x - bounds.left) * frame.width) / bounds.width,
+        y: y - area.top - ((y - bounds.top) * frame.height) / bounds.height,
+      },
+    };
+  }
+
   const beginGesture = (
     event: ReactPointerEvent<HTMLElement>,
     direction: FloatResizeDirection | null,
@@ -1479,7 +1509,7 @@ function FloatPlayer({
       pointerId: event.pointerId,
       pointerX: event.clientX,
       pointerY: event.clientY,
-      frame,
+      ...grab(event.currentTarget, event.clientX, event.clientY),
       direction,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1495,6 +1525,11 @@ function FloatPlayer({
       y: event.clientY - gesture.pointerY,
     };
     if (gesture.direction === null) {
+      if (gesture.fromDetails) {
+        const center = gesture.frame.x + delta.x + gesture.frame.width / 2;
+        if (center > container.width || center < 0) return;
+        gesture.fromDetails = false;
+      }
       setTuckHint(floatTuckSide(gesture.frame, delta.x, container));
       setFloatPlacement(
         {
@@ -1531,6 +1566,7 @@ function FloatPlayer({
     setTuckHint(null);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
+    if (gesture.fromDetails && gesture.direction === null) return;
     // Carried past a side: put away into a tab there.
     const side =
       gesture.direction === null
@@ -1586,7 +1622,7 @@ function FloatPlayer({
         pointerId: event.pointerId,
         pointerX: body.x,
         pointerY: body.y,
-        frame,
+        ...grab(event.currentTarget, body.x, body.y),
         direction: null,
       };
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1716,12 +1752,20 @@ function FloatPlayer({
       aria-label={label}
       data-float-source={sourceKey}
       data-tone={tone}
+      data-auto-device={besideDetails ? '' : undefined}
       data-tuck-hint={tuckHint ?? undefined}
       style={{
-        left: frame.x,
-        top: frame.y,
-        width: frame.width,
-        height: frame.height,
+        left: besideDetails ? `var(--device-left, ${frame.x}px)` : frame.x,
+        top: besideDetails ? `var(--device-top, ${frame.y}px)` : frame.y,
+        width: besideDetails
+          ? `var(--device-width, ${frame.width}px)`
+          : frame.width,
+        height: besideDetails
+          ? `var(--device-height, ${frame.height}px)`
+          : frame.height,
+        aspectRatio: besideDetails
+          ? `${sourceSize.width} / ${sourceSize.height}`
+          : undefined,
       }}
       onPointerDown={onBodyPointerDown}
       onPointerMove={onBodyPointerMove}

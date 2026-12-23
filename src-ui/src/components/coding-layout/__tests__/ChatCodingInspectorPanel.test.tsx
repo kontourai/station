@@ -23,8 +23,33 @@ const scope = {
   authorityKey: 'owner',
   isCurrent: () => true,
 } satisfies ApiRequestScope & { isCurrent: () => boolean };
-const account = vi.hoisted((): { windows: EngineAccountUsageWindow[] } => ({
-  windows: [],
+const account = vi.hoisted(
+  (): {
+    windows: EngineAccountUsageWindow[];
+    failed?: boolean;
+    signedOut?: boolean;
+    treeFailed?: boolean;
+  } => ({
+    windows: [],
+  }),
+);
+const desktop = vi.hoisted(() => ({ enabled: false, invoke: vi.fn() }));
+vi.mock('../../../platform/PlatformProfileContext', async (original) => ({
+  ...(await original<
+    typeof import('../../../platform/PlatformProfileContext')
+  >()),
+  usePlatformProfile: () => ({
+    isDesktop: desktop.enabled,
+    isTauri: desktop.enabled,
+  }),
+}));
+vi.mock('../../../platform/native/tauriInvoke', () => ({
+  invokeTauri: desktop.invoke,
+}));
+vi.mock('../FileTreePanel', () => ({
+  FileTreePanel: ({ workingDir }: { workingDir: string }) => (
+    <p>Browsing {workingDir}</p>
+  ),
 }));
 const onOpen = vi.fn();
 const onOpenModel = vi.fn();
@@ -92,11 +117,19 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
     data: {
+      engine: 'codex',
       activeProfileRef: 'personal',
-      accounts: [{ ref: 'personal', label: 'Personal Max' }],
+      accounts: [
+        {
+          ref: 'personal',
+          label: 'Personal Max',
+          authState: account.signedOut ? 'unauthenticated' : 'authenticated',
+        },
+      ],
     },
   }),
   useEngineAccountUsageQuery: () => ({
+    isError: account.failed,
     data: {
       status: 'ok',
       windows: account.windows,
@@ -122,6 +155,32 @@ vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
           deletions: 3,
         },
       },
+      {
+        provider: 'gitlab',
+        host: 'gitlab.com',
+        repository: { owner: 'org', name: 'project' },
+        ref: '42',
+        status: {
+          state: 'current',
+          pullRequestState: 'OPEN',
+          checks: 'pending',
+          title: 'Update docs',
+          url: 'https://gitlab.com/org/project/-/merge_requests/42',
+        },
+      },
+      {
+        provider: 'gitlab',
+        host: 'gitlab.example',
+        repository: { owner: 'org', name: 'infra' },
+        ref: '43',
+        status: {
+          state: 'current',
+          pullRequestState: 'MERGED',
+          checks: 'failing',
+          title: 'Deploy',
+          url: 'https://gitlab.example/org/infra/-/merge_requests/43',
+        },
+      },
     ],
   }),
 }));
@@ -145,6 +204,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
         : undefined,
   }),
   useConversationUsageTreeQuery: () => ({
+    isError: account.treeFailed,
     data: {
       total: {
         tokens: { totalTokens: 1590, complete: true },
@@ -200,9 +260,16 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     ].filter(
       ({ event }) => id !== 'empty' || event.method !== 'child-work.updated',
     ),
+    currentSessionId: 'current',
     sessionLineage: [
-      { sessionId: 'old' },
-      { sessionId: 'current', agentDisplayName: 'Release agent' },
+      { sessionId: 'old', provider: 'codex', agentDisplayName: 'Original' },
+      { sessionId: 'unknown' },
+      { sessionId: 'middle', provider: 'claude', agentDisplayName: 'Reviewer' },
+      {
+        sessionId: 'current',
+        provider: 'codex',
+        agentDisplayName: 'Release agent',
+      },
     ],
     handoffs: [
       {
@@ -326,6 +393,11 @@ function mount(
 }
 
 beforeEach(() => {
+  desktop.enabled = false;
+  desktop.invoke.mockReset();
+  account.failed = false;
+  account.signedOut = false;
+  account.treeFailed = false;
   account.windows = [
     {
       id: 'five-hour',
@@ -385,9 +457,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBeTruthy();
   const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
-  expect(
-    lineage.getByText('Release agent · GPT-5 · Model or agent switched'),
-  ).toBeTruthy();
+  expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
   expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
   fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
   fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));
@@ -402,37 +472,72 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   } finally {
     act(() => setShowEstimatedCosts(true));
   }
-  expect(usage.getByText('62% week left')).toBeTruthy();
-  expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
-  const checks = within(screen.getByRole('region', { name: 'Checks' }));
+  expect(usage.getByText('Codex · Personal Max')).toBeTruthy();
+  expect(usage.getByText('62% left')).toBeTruthy();
   expect(
-    await checks.findByText(
-      '#57 Build docs · org/project · Open, checks failing',
-    ),
-  ).toBeTruthy();
+    usage
+      .getByRole('meter', {
+        name: 'Weekly limit: 62% left',
+      })
+      .getAttribute('value'),
+  ).toBe('62');
+  const checks = within(await screen.findByRole('region', { name: 'Checks' }));
+  expect(await checks.findByText('Build docs')).toBeTruthy();
+  expect(checks.getByText('Open · CI failing')).toBeTruthy();
+  expect(checks.getByText('Open · CI pending')).toBeTruthy();
+  expect(
+    checks
+      .getByRole('link', { name: /^Open merge request !42/ })
+      .getAttribute('href'),
+  ).toBe('https://gitlab.com/org/project/-/merge_requests/42');
+  expect(checks.getByText('!42')).toBeTruthy();
+  expect(checks.queryByText('Deploy')).toBeNull();
+  fireEvent.click(checks.getByRole('button', { name: 'Show 1 more' }));
+  expect(checks.getByText('Merged')).toBeTruthy();
+  fireEvent.click(checks.getByRole('button', { name: 'Show fewer' }));
+  expect(checks.queryByText('Deploy')).toBeNull();
   expect(checks.getByText(/2 files \+59 −3/)).toBeTruthy();
   expect(
     checks
-      .getByRole('link', { name: 'Open pull request #57' })
+      .getByRole('link', { name: /^Open pull request #57/ })
       .getAttribute('href'),
   ).toBe('https://github.com/org/project/pull/57');
 });
 
-test('the inspector switches between chat-owned tabs, including Setup and Delegated', async () => {
-  mount('conv', 'claude');
-  const primary = within(
-    screen.getByRole('tablist', { name: 'Chat inspector' }),
+function openSections() {
+  fireEvent.click(screen.getByRole('button', { name: /^Chat inspector, / }));
+  return within(screen.getByRole('menu', { name: /^Chat inspector/ }));
+}
+
+function selectSection(value: string) {
+  const picker = openSections();
+  fireEvent.click(
+    picker.getByRole('menuitemradio', {
+      name: new RegExp(`^${value}\\b`, 'i'),
+    }),
   );
+}
+
+test('one inspector picker switches between chat sections, including Setup and Delegated', async () => {
+  mount('conv', 'claude');
+  const picker = openSections();
   expect(
-    primary.getAllByRole('tab').map((tab) => tab.textContent?.trim()),
-  ).toEqual(['Details', 'Files', 'Changes 2', 'Terminal']);
+    picker.getAllByRole('menuitemradio').map((item) => item.textContent),
+  ).toEqual([
+    'Details',
+    'Setup',
+    'Usage',
+    'Delegated',
+    'Files',
+    'Changes (2)',
+    'Terminal',
+  ]);
+  expect(screen.queryByRole('tablist')).toBeNull();
   expect(
-    primary.getByRole('tab', { name: 'Details' }).getAttribute('aria-selected'),
-  ).toBe('true');
-  fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
-  const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
+    picker.getByRole('menuitemradio', { name: 'Details', checked: true }),
+  ).toBeTruthy();
+  fireEvent.click(picker.getByRole('menuitemradio', { name: 'Setup' }));
+  const setup = within(screen.getByRole('region', { name: 'Setup' }));
   expect(setup.getByText('Personal Max')).toBeTruthy();
   expect(setup.getByText('Linear')).toBeTruthy();
   expect(setup.getByText('Station · release')).toBeTruthy();
@@ -440,46 +545,47 @@ test('the inspector switches between chat-owned tabs, including Setup and Delega
   expect(setup.queryByRole('region', { name: 'Session goal' })).toBeNull();
   fireEvent.click(setup.getByRole('button', { name: 'Change model' }));
   expect(onOpenModel).toHaveBeenCalledOnce();
-  for (const tab of [/^Changes/, 'Files', 'Terminal']) {
-    fireEvent.click(screen.getByRole('tab', { name: tab }));
-    const panel = within(screen.getByRole('tabpanel', { name: tab }));
+  for (const tab of ['Changes', 'Files', 'Terminal']) {
+    selectSection(tab.toLowerCase());
+    const panel = within(screen.getByRole('region', { name: tab }));
     expect(panel.getByText('This chat has no project folder')).toBeTruthy();
   }
-  fireEvent.click(primary.getByRole('tab', { name: 'Details' }));
-  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
+  selectSection('details');
+  selectSection('delegated');
   expect(
-    await within(
-      screen.getByRole('tabpanel', { name: 'Delegated' }),
-    ).findByText('Reviewer'),
+    await within(screen.getByRole('region', { name: 'Delegated' })).findByText(
+      'Reviewer',
+    ),
   ).toBeTruthy();
 });
 
 test('section visibility and order survive closing and reopening the inspector', () => {
   const first = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Lineage' }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Move Checks up' }));
+  fireEvent.click(screen.getByRole('switch', { name: 'Lineage' }));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Checks' }), {
+    key: 'ArrowUp',
+  });
   first.unmount();
   mount();
   expect(
     screen
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label')),
-  ).toEqual(['Now running', 'Checks', 'Usage']);
+  ).toEqual(['Details', 'Checks', 'Now running', 'Usage']);
 });
 
-test('the empty Delegated tab explains which work will appear', async () => {
+test('the empty Delegated section explains which work will appear', async () => {
   mount('empty');
-  fireEvent.click(screen.getByRole('tab', { name: 'Delegated' }));
-  const panel = within(screen.getByRole('tabpanel', { name: 'Delegated' }));
+  selectSection('delegated');
+  const panel = within(screen.getByRole('region', { name: 'Delegated' }));
   expect(await panel.findByText('Nothing here yet')).toBeTruthy();
   expect(
     panel.getByText('Work this chat delegates to other agents appears here.'),
   ).toBeTruthy();
 });
 
-test('a transcript link opens the selected turn patch in the Changes tab', async () => {
+test('a transcript link opens the selected turn patch in Changes', async () => {
   mount();
   for (const [answer, patch] of [
     ['First answer', '+First patch'],
@@ -491,9 +597,38 @@ test('a transcript link opens the selected turn patch in the Changes tab', async
         { name: 'Open turn patch' },
       ),
     );
-    const changes = within(screen.getByRole('tabpanel', { name: /^Changes/ }));
+    const changes = within(screen.getByRole('region', { name: /^Changes/ }));
     expect(await changes.findByText(patch)).toBeTruthy();
   }
+});
+
+test('Details hides stale limits after sign-out even with a cached account response', () => {
+  account.signedOut = true;
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.queryByRole('meter')).toBeNull();
+  expect(usage.getByText('1,590')).toBeTruthy();
+});
+
+test('Details keeps measured chat totals when only the weekly allowance fails', () => {
+  account.failed = true;
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.getByText('Couldn’t read weekly limit')).toBeTruthy();
+  expect(usage.queryByRole('meter')).toBeNull();
+  expect(usage.getByText('1,590')).toBeTruthy();
+});
+
+test('Details hides cached amounts and allowance after failed refreshes', () => {
+  account.failed = true;
+  account.treeFailed = true;
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.getByText('Couldn’t read weekly limit')).toBeTruthy();
+  expect(usage.getByText('Couldn’t read usage with children')).toBeTruthy();
+  expect(usage.queryByRole('meter')).toBeNull();
+  expect(usage.queryByText('1,590')).toBeNull();
+  expect(usage.queryByText(/0.25 reported/)).toBeNull();
 });
 
 test('Details omits the weekly row for five-hour and Opus-only limits', () => {
@@ -508,14 +643,15 @@ test('Details omits the weekly row for five-hour and Opus-only limits', () => {
   ];
   mount();
   const usage = within(screen.getByRole('region', { name: 'Usage' }));
-  expect(usage.getByText('Tokens with children')).toBeTruthy();
+  expect(usage.getByText('This chat and delegated work')).toBeTruthy();
   expect(usage.queryByText('Weekly limit')).toBeNull();
+  expect(usage.queryByRole('meter', { name: /Weekly limit/ })).toBeNull();
 });
 
 test('Setup shows the engine-reported Codex goal and token budget', () => {
   mount();
-  fireEvent.click(screen.getByRole('tab', { name: 'Setup' }));
-  const setup = within(screen.getByRole('tabpanel', { name: 'Setup' }));
+  selectSection('setup');
+  const setup = within(screen.getByRole('region', { name: 'Setup' }));
   expect(setup.getByText('Same for every Codex chat.')).toBeTruthy();
   expect(setup.getByText('Budget reached')).toBeTruthy();
   expect(setup.getByText('Ship the release')).toBeTruthy();
@@ -544,8 +680,80 @@ test.each([
   expect(running.getByRole('button', { name: '1 changed file' })).toBeTruthy();
 });
 
-test('the Changes tab has no count when the checkout is clean', () => {
+test('the Changes option has no count when the checkout is clean', () => {
   mount('conv', 'codex', true, []);
-  const tabs = within(screen.getByRole('tablist', { name: 'Chat inspector' }));
-  expect(tabs.getByRole('tab', { name: /^Changes$/ })).toBeTruthy();
+  const picker = openSections();
+  expect(picker.getByRole('menuitemradio', { name: 'Changes' })).toBeTruthy();
+});
+
+test('engine history preserves returns, unknown sessions and earlier pages in Details and Usage', async () => {
+  mount('conv', 'codex');
+  for (const tab of ['details', 'usage']) {
+    if (tab === 'usage') {
+      fireEvent.click(screen.getByRole('button', { name: 'View usage' }));
+      expect(screen.queryByRole('region', { name: 'Now running' })).toBeNull();
+    } else selectSection(tab);
+    const history = within(
+      await screen.findByRole('region', { name: 'Engine history' }),
+    );
+    expect(history.getAllByRole('listitem')).toHaveLength(3);
+    expect(
+      history.getByRole('listitem', { current: 'step' }).textContent,
+    ).toContain('Codex');
+    expect(history.getByText('Unknown engine')).toBeTruthy();
+    expect(history.getByText('Claude Code')).toBeTruthy();
+    const picker = history.getByRole('button', { name: 'Sessions, 2–4 of 4' });
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '1 of 4' }));
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
+    expect(history.getByText('Original')).toBeTruthy();
+    expect(history.getByText('Codex')).toBeTruthy();
+    expect(history.queryByRole('listitem', { current: 'step' })).toBeNull();
+    fireEvent.click(picker);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
+    expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
+  }
+});
+
+test('a web checkout opens Station Files without querying native applications', async () => {
+  mount('conv', 'codex', true);
+  fireEvent.click(screen.getByRole('button', { name: 'Open files' }));
+  expect(await screen.findByText('Browsing /repo/station')).toBeTruthy();
+  expect(desktop.invoke).not.toHaveBeenCalled();
+});
+
+test('desktop offers only installed destinations and opens the current checkout after selection', async () => {
+  desktop.enabled = true;
+  desktop.invoke
+    .mockResolvedValueOnce([
+      { id: 'files', label: 'Finder' },
+      { id: 'code', label: 'Visual Studio Code' },
+    ])
+    .mockResolvedValueOnce(false);
+  mount('conv', 'codex', true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open in' }));
+  expect(screen.getByRole('menuitem', { name: 'Finder' })).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: 'Cursor' })).toBeNull();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Visual Studio Code' }));
+  expect(desktop.invoke).toHaveBeenLastCalledWith('station_checkout_open', {
+    request: {
+      action: 'open',
+      station: scope.apiBase,
+      folder: '/repo/station',
+      target: 'code',
+    },
+  });
+  await act(async () => {});
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a remote Station or older desktop keeps Files usable when discovery refuses', async () => {
+  desktop.enabled = true;
+  desktop.invoke.mockRejectedValueOnce(new Error('Local Station required'));
+  mount('conv', 'codex', true);
+  await act(async () => {});
+  expect(desktop.invoke).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Open in' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open files' }));
+  expect(await screen.findByText('Browsing /repo/station')).toBeTruthy();
 });

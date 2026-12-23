@@ -177,6 +177,7 @@ describe('StrandsFramework.createTempAgent tool gate (station#1834)', () => {
       ledger: createSchedulerLedger({ directory }),
       turnAdapter: createScheduledTurnAdapter(
         new Map([['default', tempAgent]]),
+        () => {},
       ),
     });
     try {

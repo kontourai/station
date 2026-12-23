@@ -204,7 +204,7 @@ describe('Session inventory view model', () => {
     for (const label of ['Foundation', 'Work', 'Results', 'Continuity']) {
       expect(screen.getByRole('region', { name: label })).toBeTruthy();
     }
-    const selector = screen.getByLabelText('Browse session context');
+    const selector = screen.getByLabelText('Group');
     expect(selector.tagName).toBe('SELECT');
     fireEvent.change(selector, { target: { value: 'sources' } });
     expect(onSelect).toHaveBeenCalledWith({
@@ -384,6 +384,9 @@ describe('Session inventory view model', () => {
         'button',
         { name: /^Work items 1 Available$/ },
       ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('What you can access for this answer'),
     ).toBeTruthy();
     rendered.unmount();
     const withoutCount = buildSessionInventoryViewModel(

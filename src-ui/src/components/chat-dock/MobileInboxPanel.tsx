@@ -24,6 +24,7 @@ import {
 } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, SkeletonList } from '../state';
+import { dockMayClaimPageFocus } from './dockFocus';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import {
@@ -284,7 +285,7 @@ function MobileInboxPanelImpl({
     );
     if (
       document.activeElement === triggerRef.current ||
-      document.activeElement === document.body
+      (document.activeElement === document.body && dockMayClaimPageFocus())
     )
       panelRef.current?.focus({ preventScroll: true });
   }, [open, triggerRef]);

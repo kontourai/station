@@ -1,0 +1,33 @@
+{
+  "revision": "cb87050fab6677683f8716567cc4c93132c8cc78",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed Project defaults against the shared destination rules. Multiple SSH entries remain visible as a preserved default with repair guidance. No new peer selection, SDK method or query shape was added.","inputs":["src-ui/src/components/EnvironmentPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Project and unlinked Task paths after combining SSH conflict detection with peer filtering. A failed inventory still withholds peer choices. The launch-time check, permission checks, pinned destination and draft retention are unchanged.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Project and unlinked Task paths after combining SSH conflict detection with peer filtering. A failed inventory still withholds peer choices. The launch-time check, permission checks, pinned destination and draft retention are unchanged.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked Project and unlinked Task paths after combining SSH conflict detection with peer filtering. A failed inventory still withholds peer choices. The launch-time check, permission checks, pinned destination and draft retention are unchanged.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked Project and unlinked Task paths after combining SSH conflict detection with peer filtering. A failed inventory still withholds peer choices. The launch-time check, permission checks, pinned destination and draft retention are unchanged.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked Project and unlinked Task paths after combining SSH conflict detection with peer filtering. A failed inventory still withholds peer choices. The launch-time check, permission checks, pinned destination and draft retention are unchanged.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the comparison labels and operate-scope check. The import is now shared with the destination selector. The comparison still launches no work, and requires explicit choice and submission.","inputs":["src-ui/src/components/chat-dock/FleetPlacement.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Start against the single SSH and peer pass. A Station already known through SSH is never offered as a paired choice. The authority observation and Project restrictions remain in place. The current Station remains the fallback only when no destination was chosen.","inputs":["src-ui/src/hooks/useExecutionStationCatalog.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the shared SSH identity set with the former peer filter. The same pass finds conflicting folders, excludes directly paired entries for every saved SSH Station and reserves the current Station choice. Peer labels still fall back to the saved address. Server authority and Project identity remain independent checks.","inputs":["src-ui/src/utils/executionPlacement.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Computers after consolidating placement rules. Each conflicting SSH profile still has its own removal action. The ready state, host-key advice and verified reconnect wording are unchanged.","inputs":["src-ui/src/views/connections-hub/computer-rows.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Flow assignments with the shared SSH-first peer filter. A chosen destination must still match the reviewed revision and allow operation. Failed and pending discovery block sending. No Flow provider was contacted.","inputs":["src-ui/src/views/project-page/FlowFleetDispatch.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the consolidated peer label and permission imports. Graph destination selection, live checks, model visibility, capacity and Station Fleet preview controls are unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the consolidated peer label and permission imports. Graph destination selection, live checks, model visibility, capacity and Station Fleet preview controls are unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the saved peer label import and display fallback. This change leaves enrollment approval, removal review and the terminal disclosure in Other Stations unchanged.","inputs":["src-ui/src/views/station/StationOtherStations.tsx"]}
+  ]
+}

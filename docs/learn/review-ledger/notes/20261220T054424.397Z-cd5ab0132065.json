@@ -1,0 +1,9 @@
+{
+  "revision": "91129fd5216f3b2b7bff0b3ce8eb4520f5e2c999",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the pending approvals section against the legacy redirect cases, AttentionCard, InboxApprovalDecision and the per-request receipt lookup. Documented /inbox, available decisions after inspection, the Chat fallback and receipt controls. Restricting direct textarea styles keeps the nested composer’s phone text-size floor without changing routing or authority.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/attention/AttentionCard.css"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed the completed archive#1417 identity removal inventory against the updated Inbox section and the card stylesheet. The guide now names the canonical Inbox route and exact request inspection. No Agent identifier, persisted identity, adapter selector or fixture identity changes.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]}
+  ]
+}

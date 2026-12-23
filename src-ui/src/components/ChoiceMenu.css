@@ -1,0 +1,39 @@
+button.choice-trigger.choice-menu {
+  min-block-size: 44px;
+  block-size: auto;
+  padding-inline: var(--k-space-3);
+  max-inline-size: 100%;
+  gap: var(--k-space-2);
+  border-color: transparent;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-hover);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
+  text-align: start;
+}
+button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
+  border-color: var(--st-line-strong);
+}
+.choice-menu > svg {
+  flex: none;
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+  color: var(--st-link);
+}
+button.choice-menu > .choice-menu__value {
+  color: inherit;
+  font: inherit;
+  margin-inline-end: auto;
+}
+button.choice-menu > .choice-menu__label {
+  color: var(--st-text-muted);
+  font-weight: var(--st-w-regular);
+  flex-shrink: 0;
+}
+button.choice-menu > .choice-menu__label + .choice-menu__value {
+  margin-inline: auto 0;
+}
+.choice-menu > span:last-child {
+  flex: none;
+}

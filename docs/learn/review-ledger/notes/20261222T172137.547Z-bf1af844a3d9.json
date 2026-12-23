@@ -1,0 +1,7 @@
+{
+  "revision": "61ca0c79c439d19e7b84d4c52a89c74ec5c39422",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"A long reply is quoted from its beginning, using the output reported at the turn's end. The page still describes one short result per delegate, its last reply or its failure.","inputs":["src-ui/src/workspace-panes/agents/chatRollup.ts"]}
+  ]
+}

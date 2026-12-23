@@ -577,6 +577,19 @@ describe('drag passthrough (data-dock-drag-passthrough)', () => {
     expect(onSnap).not.toHaveBeenCalled();
   });
 
+  test('a delayed capture loss from a previous touch cannot cancel the current drag', () => {
+    const { onDragStateChange, onSnap } = renderPassthroughSurface();
+    const bar = screen.getByTestId('bar');
+    fireEvent.pointerDown(bar, { pointerId: 1, clientY: 500 });
+    fireEvent.pointerDown(bar, { pointerId: 2, clientY: 400 });
+    fireEvent.lostPointerCapture(bar, { pointerId: 1 });
+    expect(onDragStateChange).toHaveBeenLastCalledWith(true);
+    fireEvent.pointerMove(window, { pointerId: 2, clientY: 200 });
+    fireEvent.pointerUp(window, { pointerId: 2, clientY: 200 });
+    expect(onSnap).toHaveBeenCalledOnce();
+    expect(onDragStateChange).toHaveBeenLastCalledWith(false);
+  });
+
   test('a cancelled passthrough drag reports false exactly once and never snaps', () => {
     const { onDragStateChange, onSnap } = renderPassthroughSurface();
     const identity = screen.getByTestId('identity');

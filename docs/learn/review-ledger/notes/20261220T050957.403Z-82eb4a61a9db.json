@@ -1,0 +1,11 @@
+{
+  "revision": "9070e2860ed6a27663d7e2d2308e423853095984",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked readiness, Retry and Chat against the editor and its activation, failed catalog, unavailable row and missing row regressions. Agent identity and materialization remain unchanged.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the list and slug response envelopes in enriched-agents.ts and in Chromium traffic after Create. Reconciliation can return current saved fields before launch readiness. The clarified API text changes no shared Task, socket or pairing contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Agents row against the model-turn and readiness specs. The assertions concern a local fixture and an unavailable engine. They establish no hosted, account, native or physical-device result.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

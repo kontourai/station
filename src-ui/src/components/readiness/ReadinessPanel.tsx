@@ -20,10 +20,7 @@ import { StatusChip } from '../StatusChip';
 // ─── ReadinessPanel ───────────────────────────────────────────────────────────
 // Veritas merge readiness for the project workspace (roadmap). Renders the
 // requirement list + status chips from `veritas readiness` and a per-item
-// "Why is this allowed to merge?" evidence detail from the Surface trust
-// report. Bespoke Station rendering — the <surface-trust-panel> web component
-// only styles against Console Kit --k-* tokens and has no hooks into
-// Station tokens, so we render from the JSON trust report instead.
+// evidence detail from the Surface trust report.
 //
 // Styled on the Console Kit contract: `.panel`/`.panel-head`
 // chrome, `StatusBadge` for the overall verdict, `Badge` + tone classes for
@@ -152,10 +149,11 @@ function RequirementRow({
         <button
           type="button"
           className="readiness-panel__why"
+          aria-label={`Details for ${requirement.label}`}
           aria-expanded={expanded}
           onClick={() => setExpanded((open) => !open)}
         >
-          Why is this allowed to merge?
+          Details
         </button>
       </div>
       {expanded && (
@@ -187,7 +185,7 @@ function ReadinessBody({
     }
     return (
       <Empty
-        variant="compact"
+        variant={renderSetup ? 'prominent' : 'compact'}
         label="Veritas not configured"
         description="Track evidence checks and policy for merging."
         action={renderSetup?.(data.reason)}
@@ -254,9 +252,6 @@ export function ReadinessPanel({
   const { data, isLoading, isPlaceholderData, error } =
     useReadinessQuery(projectSlug);
   const refresh = useRefreshReadinessMutation(projectSlug);
-  const refreshError = refresh.error
-    ? describeStationFailure(refresh.error).body
-    : null;
   // `isPlaceholderData` is true only for the held render of the OUTGOING
   // project's data while the new project's readiness is in flight — it is
   // false for a same-project background refetch. This is the signal that
@@ -278,7 +273,7 @@ export function ReadinessPanel({
         <button
           type="button"
           className="readiness-panel__refresh"
-          disabled={isLoading || refresh.isPending}
+          disabled={isLoading || showingPreviousProject || refresh.isPending}
           onClick={() => refresh.mutate()}
         >
           {refresh.isPending ? 'Refreshing…' : 'Refresh'}
@@ -295,16 +290,19 @@ export function ReadinessPanel({
       )}
       {!isLoading && error && (
         <p className="readiness-panel__error" role="alert">
-          Readiness unavailable: {describeStationFailure(error).body}
-        </p>
-      )}
-      {!isLoading && !error && refreshError && (
-        <p className="readiness-panel__error" role="alert">
-          Refresh failed: {refreshError}
+          Readiness unavailable:{' '}
+          {
+            describeStationFailure(error, undefined, undefined, undefined, {
+              kind: 'read',
+            }).body
+          }
         </p>
       )}
       {!isLoading && !error && data && (
-        <ReadinessBody data={data} renderSetup={renderSetup} />
+        <ReadinessBody
+          data={data}
+          renderSetup={showingPreviousProject ? undefined : renderSetup}
+        />
       )}
     </section>
   );

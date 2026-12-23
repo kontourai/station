@@ -344,7 +344,7 @@ describe('pull request status', () => {
     await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
   });
 
-  test('reports approval while the Checks tab is selected', async () => {
+  test('a refused approval on Checks requires a fresh review before another attempt', async () => {
     snapshot.workspacePreview = true;
     snapshot.canApprove = true;
     snapshot.current = base();
@@ -376,6 +376,11 @@ describe('pull request status', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('tabpanel', { name: 'Checks' })).toBeTruthy();
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh review' }));
+    await waitFor(() => expect(approve.hasAttribute('disabled')).toBe(false));
+    expect(submitPullRequestReview).toHaveBeenCalledTimes(1);
   });
 
   test.each([
@@ -609,13 +614,15 @@ describe('pull request status', () => {
       pullRequest: { ...base().pullRequest, body: 'Keeps the last error.' },
     });
     mount();
-    const heading = await screen.findByRole('heading', {
+    await screen.findByRole('heading', {
       level: 3,
       name: 'Description',
     });
-    expect(heading.nextElementSibling?.textContent).toBe(
-      'Keeps the last error.',
-    );
+    expect(
+      within(screen.getByRole('region', { name: 'Description' })).getByText(
+        'Keeps the last error.',
+      ),
+    ).toBeTruthy();
     cleanup();
     snapshot.current = base({
       pullRequest: { ...base().pullRequest, body: '  ' },
@@ -988,7 +995,7 @@ diff --git a/src/inc.ts b/src/inc.ts
     expect(screen.getByText('Merging is not permitted here.')).toBeTruthy();
   });
 
-  test('one quiet row: icon back, the title, icon refresh and forge link', async () => {
+  test('the repository and four named tools share a row above the full review title', async () => {
     snapshot.current = base();
     const onBack = vi.fn();
     mount(onBack);
@@ -996,7 +1003,9 @@ diff --git a/src/inc.ts b/src/inc.ts
       level: 2,
       name: 'Open panes over Chat',
     });
-    const bar = title.parentElement as HTMLElement;
+    const bar = screen.getByRole('group', { name: 'Pull request tools' });
+    expect(bar.contains(title)).toBe(false);
+    expect(within(bar).getByText('kontourai/station #2049')).toBeTruthy();
     const controls = within(bar).getAllByRole('button');
     expect(
       controls.map((b) => b.getAttribute('aria-label') ?? b.textContent),

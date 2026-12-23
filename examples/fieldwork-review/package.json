@@ -17,7 +17,7 @@
     "test": "vitest --root ../.. run examples/fieldwork-review/server/__tests__/plugin-server.test.ts"
   },
   "dependencies": {
-    "@kontourai/fieldwork": "0.15.0"
+    "@kontourai/fieldwork": "0.15.1"
   },
   "peerDependencies": {
     "@kontourai/station-sdk": "^0.15.0",

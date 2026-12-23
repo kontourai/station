@@ -31,6 +31,35 @@ function turns(count: number, repliesPerTurn = 1): ChatMessage[] {
 }
 
 describe('transcriptTurnLandmarks', () => {
+  test('only the matching turn owns the unknown outcome marker', () => {
+    const prompt: ChatMessage = {
+      role: 'user',
+      sessionId: SESSION,
+      turnId: 'turn',
+      content: 'Review',
+    };
+    const receipt: ChatMessage = {
+      role: 'system',
+      sessionId: SESSION,
+      turnId: 'turn',
+      content: '',
+      turnObservationLost: true,
+    };
+    expect(transcriptTurnLandmarks(rows([prompt, receipt]))).toMatchObject([
+      { marker: 'unknown' },
+    ]);
+    for (const stale of [
+      { turnId: 'earlier' },
+      { sessionId: 'predecessor' },
+      { turnObservationLost: undefined },
+    ]) {
+      expect(
+        transcriptTurnLandmarks(rows([prompt, { ...receipt, ...stale }]))[0]
+          ?.marker,
+      ).toBeUndefined();
+    }
+  });
+
   test('one landmark per user row, located in the full row model', () => {
     // 150 rows: far more than a virtualized transcript mounts at once. The
     // derivation reads the row model only, so every turn is placed.

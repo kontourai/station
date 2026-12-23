@@ -158,7 +158,7 @@ export function ChatInspectorSetup({
             size="sm"
             onClick={configuration.onOpenSettings}
           >
-            Chat and voice settings
+            Chat settings
           </Button>
         </section>
       )}

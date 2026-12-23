@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 
-import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import {
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { ChatDockHeaderMoreMenu } from '../ChatDockHeaderMoreMenu';
@@ -393,6 +399,68 @@ describe('ChatDockHeaderMoreMenu', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('menuitem', { name: 'Copy thread ID' }),
     );
+  });
+
+  /**
+   * The dock's rows change under an open menu: the This chat card takes some
+   * once its chunk loads, and the working chats come and go. Closing then took
+   * the row away from the press already aimed at it.
+   */
+  test('stays open while its rows change, and the rows left still act', () => {
+    const onSelect = vi.fn();
+    const inventory = { key: 'i', label: 'Chat inventory', onSelect };
+    const working = {
+      key: 'w',
+      label: 'Another chat',
+      group: 'switch' as const,
+      onSelect: vi.fn(),
+    };
+    const { rerender } = render(
+      <ChatDockHeaderMoreMenu actions={[COMMAND, inventory, SECOND]} />,
+    );
+    fireEvent.click(screen.getByLabelText('More dock actions'));
+    const row = screen.getByRole('menuitem', { name: 'Chat inventory' });
+
+    rerender(<ChatDockHeaderMoreMenu actions={[COMMAND, inventory]} />);
+    expect(screen.queryByRole('menuitem', { name: SECOND.label })).toBeNull();
+    rerender(
+      <ChatDockHeaderMoreMenu actions={[working, COMMAND, inventory]} />,
+    );
+    expect(screen.getByRole('menuitem', { name: working.label })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'Chat inventory' })).toBe(row);
+
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('keeps the keyboard in the menu when the focused row leaves', async () => {
+    const third = { key: 'c', label: 'Copy chat ID', onSelect: vi.fn() };
+    const { rerender } = render(
+      <ChatDockHeaderMoreMenu actions={[...TWO, third]} />,
+    );
+    fireEvent.click(screen.getByLabelText('More dock actions'));
+    const menu = screen.getByRole('menu', { name: 'More dock actions' });
+    fireEvent.keyDown(menu, { key: 'End' });
+    expect(document.activeElement?.textContent).toBe(third.label);
+
+    rerender(<ChatDockHeaderMoreMenu actions={TWO} />);
+    await waitFor(() => expect(document.activeElement).toBe(menu));
+    fireEvent.keyDown(menu, { key: 'ArrowDown' });
+    expect(document.activeElement?.textContent).toBe(COMMAND.label);
+  });
+
+  test.each([
+    { left: 'one row, drawn inline', actions: [COMMAND] },
+    { left: 'no rows', actions: [] },
+  ])('closes at $left, and does not reopen by itself', ({ actions }) => {
+    const { rerender } = render(<ChatDockHeaderMoreMenu actions={TWO} />);
+    fireEvent.click(screen.getByLabelText('More dock actions'));
+
+    rerender(<ChatDockHeaderMoreMenu actions={actions} />);
+    expect(screen.queryByRole('menu')).toBeNull();
+    rerender(<ChatDockHeaderMoreMenu actions={TWO} />);
+    expect(screen.queryByRole('menu')).toBeNull();
   });
 
   test('a pointerdown on the backdrop does not dismiss before the click lands', () => {

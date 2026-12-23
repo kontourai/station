@@ -113,7 +113,8 @@ in the panel that reported the error.
 | --- | --- |
 | **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
-| **Couldn't load project knowledge**, **Couldn't load project rules**, **Couldn't load libraries**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
+| **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
+| **Couldn't load knowledge libraries** | Select **Retry libraries** in the same section. |
 | **Couldn't load document categories** | Select **Retry categories**. |
 | **Couldn't load indexing status** | Select **Retry indexing status**. |
 | **Couldn't load this document** | Choose **Retry** in the open document. |

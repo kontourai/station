@@ -1,0 +1,7 @@
+{
+  "revision": "2e3c53c642fb820169a2d05ac96c12e904587b92",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Delta review for #5780. The only change to tests/e2e-manifest.mjs is added rationale text on the existing tests/agents-pane.spec.ts entry; ownership, buckets, suites and the smoke contract are unchanged, so the manifest claims here stay accurate. No prose change. Other sections were not re-read.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]}
+  ]
+}

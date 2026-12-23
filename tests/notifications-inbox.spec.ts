@@ -6,6 +6,7 @@ import {
 } from '@kontourai/station-contracts/attention';
 import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { Notification } from '@kontourai/station-contracts/notification';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   expect,
   type Locator,
@@ -14,6 +15,7 @@ import {
 } from '@playwright/test';
 import { buildAuthorityNamespace } from '../src-ui/src/lib/authorityNamespace';
 import type { OutboundDispatchTurn } from '../src-ui/src/lib/outboundQueue';
+import { seedDeveloperPreview } from './helpers/developer-previews';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -76,6 +78,7 @@ async function fixture(
     command?: string;
     longFailure?: boolean;
     settleApproval?: boolean;
+    splitInbox?: boolean;
     additionalItems?: AttentionItem[];
     additionalNotifications?: Notification[];
   } = {},
@@ -153,7 +156,10 @@ async function fixture(
     return route.fulfill({
       json: {
         success: true,
-        data: [{ id: 'attention-snooze', label: 'Snooze', enabled: true }],
+        data: [
+          { id: 'attention-snooze', label: 'Snooze', enabled: true },
+          { id: 'notification-inbox', enabled: !!options.splitInbox },
+        ],
       },
     });
   });
@@ -214,6 +220,9 @@ async function fixture(
                 title: 'Check the report changes',
                 openedAt: stamp,
                 decisionBody: options.command ?? command,
+                allowedDecisions: approvalDecisions({
+                  sessionGrantLabel: 'Allow for this session',
+                }),
                 canRespond: true,
                 answerability: { answerable: true },
               },
@@ -453,7 +462,22 @@ for (const width of [1440, 390]) {
         await expect(inbox.getByRole('tab', { name: 'Snoozed' })).toBeVisible();
         const replyInput = inbox.getByRole('textbox', { name: 'Message' });
         await expect(replyInput).toBeEnabled();
+        await expect(
+          inbox.getByRole('button', { name: /^Agent & model/ }),
+        ).toHaveCount(0);
         expect((await replyInput.boundingBox())!.width).toBeGreaterThan(180);
+        if (width === 390) {
+          await page.evaluate(() =>
+            document.documentElement.style.setProperty(
+              '--st-font-scale',
+              '0.9',
+            ),
+          );
+          await expect(replyInput).toHaveCSS('font-size', '16px');
+          await page.evaluate(() =>
+            document.documentElement.style.removeProperty('--st-font-scale'),
+          );
+        }
         await expect(
           inbox.getByText('Check the report changes', { exact: true }),
         ).toHaveCount(1);
@@ -583,6 +607,7 @@ for (const width of [1440, 390]) {
           }),
         ]);
         await bell.getByRole('textbox').fill('Compare the weekly report.');
+        expect((await bellReply.boundingBox())!.width).toBeGreaterThan(180);
         await bell.getByRole('button', { name: 'Send answer' }).click();
         await expect(bell.getByText('Answer sent.')).toBeVisible();
         expect(replies).toEqual([
@@ -946,6 +971,92 @@ for (const width of [1440, 390]) {
   }
 }
 
+test.describe('phone Inbox swipe actions', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('Snooze and Mark done stay separated inside a short update', async ({
+    page,
+  }) => {
+    const title = 'Weekly report available';
+    await seedDeveloperPreview(page, 'experimentalSheetGesturesEnabled');
+    await fixture(page, {
+      empty: true,
+      splitInbox: true,
+      additionalNotifications: [
+        {
+          id: 'report-ready',
+          title,
+          category: 'info',
+          source: 'reports',
+          priority: 'normal',
+          status: 'delivered',
+          completionRevision: 1,
+          createdAt: stamp,
+          updatedAt: stamp,
+        },
+      ],
+    });
+    await page.goto('/inbox');
+    await page.getByRole('tab', { name: /^Activity/ }).tap();
+    await page.getByRole('button', { name: title }).tap();
+    const detail = page.getByRole('region', { name: 'Notification details' });
+    const heading = detail.getByText(title);
+    await heading.tap({ trial: true });
+    const box = await heading.boundingBox();
+    if (!box) throw new Error('Missing update title');
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const touch = await page.context().newCDPSession(page);
+    try {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      for (const dx of [20, 60, 100, 140]) {
+        await touch.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: x - dx, y }],
+        });
+      }
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    } finally {
+      await touch.detach();
+    }
+    const snooze = detail.getByRole('button', { name: 'Snooze', exact: true });
+    const done = detail.getByRole('button', { name: 'Mark done', exact: true });
+    await done.tap({ trial: true });
+    await detail.evaluate(async (node) => {
+      await Promise.all(
+        node
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished),
+      );
+    });
+    const row = await detail
+      .locator('.notification-history__row')
+      .boundingBox();
+    const first = await snooze.boundingBox();
+    const second = await done.boundingBox();
+    if (!row || !first || !second) throw new Error('Missing swipe controls');
+    for (const target of [first, second]) {
+      expect(target.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(target.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(target.x).toBeGreaterThanOrEqual(row.x);
+      expect(target.y).toBeGreaterThanOrEqual(row.y);
+      expect(target.y + target.height).toBeLessThanOrEqual(row.y + row.height);
+      expect(target.x + target.width).toBeLessThanOrEqual(row.x + row.width);
+    }
+    expect(first.x + first.width).toBeLessThan(second.x);
+    await snooze.tap();
+    await expect(
+      page.getByRole('menuitem', { name: /^In 1 hour/ }),
+    ).toBeVisible();
+  });
+});
+
 test('phone: a snoozed approval link focuses its row, wakes the request and keeps its copy out of Updates', async ({
   page,
 }) => {
@@ -1258,6 +1369,32 @@ test('the Inbox question row sends one exact answer and stays on the page', asyn
   await expect(page).toHaveURL(/\/inbox$/);
 });
 
+test('a split Inbox answer replaces Snooze and Send with the receipt while the read is stale', async ({
+  page,
+}) => {
+  const { replies } = await fixture(page, { splitInbox: true });
+  await page.goto('/inbox');
+  await page
+    .getByRole('button', { name: 'Which report should I compare?' })
+    .click();
+  const detail = page.getByRole('region', { name: 'Notification details' });
+  const more = detail.getByRole('button', { name: 'More actions' });
+  await more.click();
+  await expect(
+    page.getByRole('menuitem', { name: /^In 1 hour/ }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(more).toBeFocused();
+  await detail.getByRole('textbox', { name: 'Message' }).fill('Weekly report');
+  const send = detail.getByRole('button', { name: 'Send answer' });
+  await send.click();
+  await expect(detail.getByText('Answer sent.')).toBeVisible();
+  await expect(more).toHaveCount(0);
+  await expect(send).toHaveCount(0);
+  await expect(detail.getByRole('link', { name: 'Open chat' })).toBeVisible();
+  expect(replies).toHaveLength(1);
+});
+
 test('phone: a long failure title and cause stay inside the Inbox and bell', async ({
   page,
 }) => {
@@ -1363,9 +1500,23 @@ for (const width of [1440, 390]) {
           'Details and Open chat share a row',
         )
         .toBeLessThan(6);
+      const denyBox = (await deny.boundingBox())!;
+      const bar = (await approval
+        .locator('.exact-request__bar')
+        .boundingBox())!;
+      const actions = (await approval
+        .locator('.exact-request__actions')
+        .boundingBox())!;
       expect
-        .soft(openBox.x, 'decision buttons sit to the right of the links')
-        .toBeLessThan((await deny.boundingBox())!.x);
+        .soft(actions.x + actions.width, 'decisions align with the right edge')
+        .toBeCloseTo(bar.x + bar.width, 0);
+      expect
+        .soft(
+          denyBox.x >= openBox.x + openBox.width ||
+            denyBox.y >= openBox.y + openBox.height,
+          'decisions follow the links without overlapping when they wrap',
+        )
+        .toBe(true);
       const questionLink = (await question
         .getByRole('link', { name: 'Open chat' })
         .boundingBox())!;
@@ -1418,6 +1569,8 @@ for (const width of [1440, 390]) {
         .toBeLessThanOrEqual(2);
     }
     const openInbox = bell.getByRole('link', { name: 'Open inbox' });
+    // On a phone the sheet puts this link under the pointer that opened it.
+    await bell.getByRole('heading', { name: 'Needs you · 2' }).hover();
     expect
       .soft(
         await openInbox.evaluate(

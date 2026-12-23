@@ -1,0 +1,7 @@
+{
+  "revision": "077826e932d30fcda9af124e936a0b951f570067",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Read the kit token and control claims against ui 1.21.1. It changes only the light status color values, not token names, motion, contrast exports or controls, so the guidance stays accurate.","inputs":["docs/reference/sdk.md","packages/sdk/package.json"]}
+  ]
+}

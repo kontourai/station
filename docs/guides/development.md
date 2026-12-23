@@ -1190,8 +1190,13 @@ gh api repos/kontourai/station/rules/branches/main
   conflict, check the current main again before resolving it. For a failed
   test, reproduce the named case with the relevant changes together.
   Do not re-arm an unchanged failing candidate on speculation.
-- **Move CI off Blacksmith if its runners fail.** Set one repository variable;
-  see [the switch back to GitHub](private-runner-partition.md#blacksmith-and-the-switch-back-to-github).
+- **Move CI back to GitHub if a paid provider's runners fail.** Set one
+  repository variable; see [choosing who runs CI](private-runner-partition.md#choosing-who-runs-ci).
+- **Repair main when the queue cannot.** Merges go through the queue for
+  everyone, admins included. If main is broken in a way no queued PR can pass, an
+  owner can add the admin role to the bypass list of the `main requires green
+  checks` ruleset, merge the repair after running its checks, then remove the
+  bypass at once.
 - **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
@@ -1425,9 +1430,10 @@ the queue. Leave headroom on both budgets where possible. Chunk boundaries
 and compressed sizes can shift as other work lands or joins the group.
 
 The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
-base and composed candidate. Against the base, the candidate may start zero
-extra JavaScript requests and zero extra normalized encoded JavaScript bytes
-before the Home composer paints. The probe runs seven cold Chromium pairs
+base and composed candidate. Before the Home composer paints, the candidate may
+start no extra JavaScript request. It may add up to 1,024 normalized encoded
+JavaScript bytes while the total stays within 780,000; above that total it may
+add none. The probe runs seven cold Chromium pairs
 with throttled network and CPU. For each asset and repeat request, including
 modulepreloads and prefetches, the probe compares how often it starts before
 the marker on each side. Two to five early starts on either side make the

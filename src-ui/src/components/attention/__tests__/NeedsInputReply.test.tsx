@@ -102,16 +102,26 @@ test('an inline reply composer can grow inside an attention card', () => {
 });
 
 test('real shared composer locks an uncertain draft and retries the identical bound answer', async () => {
-  api.send
-    .mockRejectedValueOnce(new TypeError('private_machine_connection_reset'))
-    .mockResolvedValueOnce({});
+  let rejectSend!: (error: Error) => void;
+  const first = new Promise<void>((_, reject) => {
+    rejectSend = reject;
+  });
+  api.send.mockReturnValueOnce(first).mockResolvedValueOnce({});
   mount();
   const draft = screen.getByRole('textbox');
   await waitFor(() => expect(draft.hasAttribute('disabled')).toBe(false));
+  expect(screen.queryByRole('button', { name: /^Agent & model/ })).toBeNull();
   fireEvent.change(draft, { target: { value: 'Use staging' } });
   // Custom CSS is held off while this decision is on screen.
   expect(mountedDecisionSurfaces()).toContain('needs-input-reply');
   fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
+  const sending = await screen.findByRole('button', { name: 'Sending…' });
+  expect(sending.hasAttribute('disabled')).toBe(true);
+  expect(
+    screen.queryByRole('button', { name: 'Retry same answer' }),
+  ).toBeNull();
+  expect(api.send).toHaveBeenCalledTimes(1);
+  rejectSend(new TypeError('private_machine_connection_reset'));
   const retry = await screen.findByRole('button', {
     name: 'Retry same answer',
   });
@@ -136,6 +146,27 @@ test('real shared composer locks an uncertain draft and retries the identical bo
     { requestScope: scope },
   ]);
 });
+test('an input request can show a fixed model without offering a picker', async () => {
+  api.context.mockResolvedValueOnce({
+    state: 'open',
+    reference,
+    agentId: 'reviewer',
+    conversationId: 'conversation',
+    engineId: 'claude',
+    modelId: 'review-model',
+    capabilities: [],
+  });
+  mount();
+  const identity = await screen.findByRole('button', {
+    name: /Agent & model: Review Model/,
+  });
+  expect(identity.hasAttribute('disabled')).toBe(true);
+  expect(identity.getAttribute('aria-description')).toContain(
+    'can’t change the model',
+  );
+  expect(screen.getByRole('textbox').hasAttribute('disabled')).toBe(false);
+});
+
 test('a refused request read renders safe refusal copy and a real retry action', async () => {
   api.context.mockRejectedValueOnce(
     Object.assign(new Error('private_machine_scope'), {

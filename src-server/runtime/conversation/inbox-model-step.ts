@@ -6,6 +6,7 @@ import {
   wrapLanguageModel,
 } from 'ai';
 import { z } from 'zod';
+import { INBOX_STEER_ID_PREFIX } from '../../domain/station-message-ids.js';
 import {
   deliverPostToolInbox,
   type PostToolSteerInput,
@@ -169,7 +170,7 @@ export function createInboxStepPreparation(
         await context.memory.addMessages(
           [
             {
-              id: `inbox-steer:${correlation.sessionId}:${key}`,
+              id: `${INBOX_STEER_ID_PREFIX}${correlation.sessionId}:${key}`,
               role: 'user',
               parts: [{ type: 'text', text }],
             },

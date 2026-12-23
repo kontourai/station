@@ -1,0 +1,7 @@
+{
+  "revision": "077826e932d30fcda9af124e936a0b951f570067",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Checked the lock diff for ui 1.21.1, survey 9.2.1 and fieldwork 0.15.1. Survey and Fieldwork still resolve Zod 4.6.7, only these first-party packages moved, and npm run audit:policy passes.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

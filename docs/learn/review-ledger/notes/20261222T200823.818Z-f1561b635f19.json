@@ -1,0 +1,7 @@
+{
+  "revision": "d1af8cfdd840f11c1be4d68e4d35b9484e2cfd70",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Corrected the HTTP lifecycle paragraph: the lockfile now holds one Express line, 5.2.1, and no A2A server SDK, so the crash check covers that line only. The parser test reads the installed domutils manifest for both linkedom callers.","inputs":["docs/guides/dependency-security.md","scripts/__tests__/dependency-availability.test.ts","scripts/__tests__/dependency-http-availability.process.test.ts","scripts/__tests__/fixtures/dependency-http-availability.mjs"]}
+  ]
+}

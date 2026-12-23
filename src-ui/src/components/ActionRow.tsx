@@ -32,6 +32,7 @@ export function ActionRow({
   label,
   className,
   primaryFirst = false,
+  align,
   status,
 }: {
   /** The action this row exists for. One element. */
@@ -58,6 +59,7 @@ export function ActionRow({
   className?: string;
   /** Primary, then secondary: the order of a page's own steps. */
   primaryFirst?: boolean;
+  align?: 'end';
   /**
    * How the last action ended (a `WriteOutcome` chip). It is the row's first
    * item, beside the control that was used; where the header stacks it takes
@@ -68,6 +70,7 @@ export function ActionRow({
   if (!primary && !secondary && overflow.length === 0) return null;
   return (
     <div
+      data-align={align}
       className={className ? `action-row ${className}` : 'action-row'}
       {...(label ? { role: 'group', 'aria-label': label } : {})}
     >

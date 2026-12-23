@@ -15,7 +15,7 @@ import {
 } from '../client/http';
 import { TaskRoomWorkNotSentError } from '../client/task-room-work';
 import { useAppendProjectTaskRoomHumanMessageMutation } from '../query-domains/projectTaskRooms';
-import { useTasksQuery } from '../query-domains/taskGraph';
+import { useTaskGraphQuery, useTasksQuery } from '../query-domains/taskGraph';
 import { useSetTaskWorkChatMutation } from '../query-domains/taskRelationships';
 import {
   useSharedTaskRoomCapabilitiesQuery,
@@ -78,16 +78,26 @@ function messageReceipt() {
 }
 afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
+  _setApiBase('');
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
 
 test('the real request mutation refreshes readiness and refuses another create when the agent becomes unavailable', async () => {
+  _setApiBase(apiBase);
   const scope = { apiBase, authorityKey: 'room-a', isCurrent: () => true };
   setClientCredentialResolver(() => credential(scope.isCurrent));
   let ready = true;
   let dispatched = false;
   const fetcher = vi.fn<typeof fetch>(async (url) => {
+    if (String(url).endsWith('/api/tasks/task-1/graph'))
+      return response({
+        task: {
+          id: 'task-1',
+          ...(dispatched ? { hasDispatchedRoomRequest: true } : {}),
+        },
+        links: [],
+      });
     if (String(url).endsWith('/api/tasks'))
       return response([
         {
@@ -145,6 +155,7 @@ test('the real request mutation refreshes readiness and refuses another create w
   const { result } = renderHook(
     () => ({
       tasks: useTasksQuery(undefined, { requestScope: scope }),
+      graph: useTaskGraphQuery('task-1'),
       mutation: useSubmitTaskRoomAgentRequestMutation(
         'task-1',
         incarnation,
@@ -157,6 +168,9 @@ test('the real request mutation refreshes readiness and refuses another create w
   await waitFor(() =>
     expect(result.current.tasks.data?.[0].workChatConversationIds).toEqual([]),
   );
+  await waitFor(() =>
+    expect(result.current.graph.data?.task).toEqual({ id: 'task-1' }),
+  );
   await act(async () => {
     await expect(
       result.current.mutation.mutateAsync(input),
@@ -168,6 +182,11 @@ test('the real request mutation refreshes readiness and refuses another create w
     expect(result.current.tasks.data?.[0].workChatConversationIds).toEqual([
       'task:123',
     ]),
+  );
+  await waitFor(() =>
+    expect(result.current.graph.data?.task).toMatchObject({
+      hasDispatchedRoomRequest: true,
+    }),
   );
   ready = false;
   await act(async () => {

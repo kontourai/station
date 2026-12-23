@@ -1,0 +1,15 @@
+{
+  "revision": "5e295d4d2153fa572f4aa5da344ce5248bde0820",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"The desktop draft paging step now presses Page Up and Page Down a bounded number of times and requires the first line to come into view, because one press on Linux can move only the caret. The load stability purpose, the command and the standalone selection the guides describe are unchanged.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The desktop draft paging step now presses Page Up and Page Down a bounded number of times and requires the first line to come into view, because one press on Linux can move only the caret. The load stability purpose, the command and the standalone selection the guides describe are unchanged.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Two fixture changes: the landscape typing case now has a live stream, with the outage still covered by the next case, and the right dock case presses the platform's own shortcut key. The task switcher, reader intent, send recovery and visual assistance journeys the guides describe are unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Two fixture changes: the landscape typing case now has a live stream, with the outage still covered by the next case, and the right dock case presses the platform's own shortcut key. The task switcher, reader intent, send recovery and visual assistance journeys the guides describe are unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Two fixture changes: the landscape typing case now has a live stream, with the outage still covered by the next case, and the right dock case presses the platform's own shortcut key. The task switcher, reader intent, send recovery and visual assistance journeys the guides describe are unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

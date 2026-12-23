@@ -1,5 +1,6 @@
 import { useUpdateACPConnectionMutation } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ACPConnectionInfo } from '../../hooks/useACPConnections';
 import type { AgentSummary } from '../../types';
 import { ACPConnectionDetailModal } from './ACPConnectionDetailModal';
@@ -16,7 +17,8 @@ export function ACPConnectionDetailsField({
   agents: AgentSummary[];
 }) {
   const [open, setOpen] = useState(false);
-  const update = useUpdateACPConnectionMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const update = useUpdateACPConnectionMutation({ requestScope });
   return (
     <div className="editor-field">
       <span className="editor-label">Connection</span>
@@ -38,9 +40,13 @@ export function ACPConnectionDetailsField({
             agent.slug.startsWith(`${connection.id}-`),
           )}
           onClose={() => setOpen(false)}
-          {...(connection.source !== 'plugin'
+          {...(requestScope && connection.source !== 'plugin'
             ? {
                 onUpdateToolServers: async (ids: string[]) => {
+                  if (!requestScope.isCurrent())
+                    throw new Error(
+                      'Your access changed. Reopen the engine list.',
+                    );
                   await update.mutateAsync({
                     id: connection.id,
                     updates: { provideToolServers: ids },

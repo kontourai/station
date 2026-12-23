@@ -1,0 +1,7 @@
+{
+  "revision": "8db995c7c0b94a3488f4fd429180f360aa106317",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked FileTreePanel and the shared ContextMenu. Both file and folder rows use their existing actions for Shift+F10, while pointer and hold gestures retain the common handler. Chromium on macOS previously produced no menu at 390 and 1440. Verified file and menu component suites. Native WebViews and physical devices remain outside this evidence.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

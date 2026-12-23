@@ -11,7 +11,13 @@ import {
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 /** Rows revealed per step when reading back through loaded history. */
 const HISTORY_WINDOW = 50;
@@ -40,16 +46,17 @@ import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
 import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
-import { Empty, SkeletonBlock } from '../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { messageProjectAgent } from '../lib/messageProjectAgent';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { TaskRoomAttachmentImages } from './TaskRoomAttachmentImages';
-import { TaskRoomComposer } from './TaskRoomComposer';
+import { type TaskAgentIntent, TaskRoomComposer } from './TaskRoomComposer';
 
 function RoomAnswer({
   text,
@@ -141,6 +148,42 @@ function systemText(record: ProjectTaskRoomBrowserRecord) {
   return `${record.actor.label} shared ${body.link.kind}`;
 }
 
+/** Discovery opens the room; no history read goes out before it grants one. */
+function useTaskRoomHistory(
+  taskId: string,
+  scope: ReturnType<typeof useHostRequestAuthorityScope>,
+) {
+  const discover = useProjectTaskRoomDiscoveryQuery(taskId);
+  const room = useProjectTaskRoomContext(taskId)?.discovery ?? discover;
+  const capabilities =
+    room.data?.kind === 'opened' || room.data?.kind === 'existing'
+      ? room.data.capabilities
+      : undefined;
+  const current = scope?.isCurrent() === true;
+  const granted = current && capabilities?.historyRead === true;
+  const history = useProjectTaskRoomHistoryQuery(taskId, { enabled: granted });
+  const readable = granted && !taskHistoryReadDenied(history.error);
+  // Discovery failed without an answer about access.
+  const unavailable =
+    current &&
+    !capabilities &&
+    room.isError &&
+    !taskHistoryReadDenied(room.error);
+  return {
+    capabilities,
+    history,
+    readable,
+    connecting: current && room.isPending,
+    unavailable,
+    // A manual refetch ignores `enabled`.
+    refresh() {
+      if (!scope?.isCurrent()) return;
+      if (unavailable) void room.refetch();
+      else if (readable) void history.refetch();
+    },
+  };
+}
+
 export function ProjectTaskRoomConversation({
   taskId,
   projectSlug,
@@ -160,21 +203,12 @@ export function ProjectTaskRoomConversation({
   const scope = useHostRequestAuthorityScope();
   const collaborationEnabled =
     useSurfaceVisibilityFlags().has('task-collaboration');
-  const discover = useProjectTaskRoomDiscoveryQuery(taskId);
   const shared = useProjectTaskRoomContext(taskId);
-  const history = useProjectTaskRoomHistoryQuery(taskId);
-  const room = shared?.discovery ?? discover;
-  const capabilities =
-    room.data?.kind === 'opened' || room.data?.kind === 'existing'
-      ? room.data.capabilities
-      : undefined;
-  const readable =
-    scope?.isCurrent() === true &&
-    capabilities?.historyRead === true &&
-    !taskHistoryReadDenied(history.error);
-  const pages = history.data?.pages ?? [];
+  const { capabilities, history, readable, connecting, unavailable, refresh } =
+    useTaskRoomHistory(taskId, scope);
+  const pages = (readable && history.data?.pages) || [];
   const historyProjection = projectTaskHistory(pages);
-  const records = readable ? historyProjection.records : [];
+  const { records } = historyProjection;
   const writable =
     capabilities?.messageWrite === true && shared?.stream !== 'terminal';
   const requests = useTaskRoomAgentRequestsQuery(
@@ -214,6 +248,8 @@ export function ProjectTaskRoomConversation({
   );
   const [attachBrief, setAttachBrief] = useState(true);
   const [notice, setNotice] = useState('');
+  const [agentIntent, setAgentIntent] = useState<TaskAgentIntent>();
+  const clearAgentIntent = useCallback(() => setAgentIntent(undefined), []);
   useEffect(() => {
     if (!notice || notice.startsWith('Not delivered')) return;
     const timer = window.setTimeout(() => setNotice(''), 5000);
@@ -343,7 +379,7 @@ export function ProjectTaskRoomConversation({
       replyOperation.current = undefined;
       setUncertain(false);
       setNotice('Reply sent to the same agent session.');
-      void history.refetch();
+      refresh();
       void requests.refetch();
     },
     onError: (error) => {
@@ -405,7 +441,7 @@ export function ProjectTaskRoomConversation({
       );
     },
     onSuccess: () => {
-      void history.refetch();
+      refresh();
       void requests.refetch();
     },
     onError: (error) => setNotice(describeStationFailure(error).body),
@@ -550,6 +586,27 @@ export function ProjectTaskRoomConversation({
               projectSlug={projectSlug}
               agentId={agentId}
               startedBy={record.startedBy?.label}
+              onMessage={() =>
+                void messageProjectAgent(projectSlug, agentId, () =>
+                  scope.isCurrent(),
+                )
+              }
+              {...(canCompose
+                ? {
+                    onInvite: () =>
+                      setAgentIntent({
+                        kind: 'invite',
+                        id: agentId,
+                        name: authorLabel,
+                      }),
+                    onAssign: () =>
+                      setAgentIntent({
+                        kind: 'assign',
+                        id: agentId,
+                        name: authorLabel,
+                      }),
+                  }
+                : {})}
               onViewWork={
                 execution && (() => void openRun(execution.sessionId))
               }
@@ -839,11 +896,14 @@ export function ProjectTaskRoomConversation({
       >
         <SharedTaskHistoryList
           records={visible}
-          readable={readable}
-          pending={history.isLoading}
-          failed={history.isError}
+          readable={readable || connecting || unavailable}
+          pending={connecting || history.isLoading}
+          failed={unavailable || (readable && history.isError)}
           outcome={historyProjection.outcome}
-          hasEarlier={allVisible.length > historyWindow || history.hasNextPage}
+          hasEarlier={
+            allVisible.length > historyWindow ||
+            (readable && history.hasNextPage)
+          }
           loadingEarlier={history.isFetchingNextPage}
           onLoadEarlier={() =>
             allVisible.length > historyWindow
@@ -851,9 +911,9 @@ export function ProjectTaskRoomConversation({
               : void history.fetchNextPage()
           }
           onRetry={() =>
-            void (history.isFetchNextPageError
+            void (readable && history.isFetchNextPageError
               ? history.fetchNextPage()
-              : history.refetch())
+              : refresh())
           }
           label="Task room history"
           emptyLabel="No messages yet"
@@ -896,6 +956,8 @@ export function ProjectTaskRoomConversation({
           taskCreatedAt={taskCreatedAt ?? ''}
           writable={canCompose}
           readable={capabilities?.historyRead === true}
+          agentIntent={agentIntent}
+          onAgentIntentHandled={clearAgentIntent}
         />
       </SplitPaneCompanion>
       <DiscardModal />
@@ -910,22 +972,27 @@ export function TaskRoomHistoryDetails({
   taskId: string;
   requestScope: ReturnType<typeof useHostRequestAuthorityScope>;
 }) {
-  const history = useProjectTaskRoomHistoryQuery(taskId);
-  const readable =
-    requestScope?.isCurrent() === true && !taskHistoryReadDenied(history.error);
+  const { history, readable, connecting, unavailable, refresh } =
+    useTaskRoomHistory(taskId, requestScope);
   return (
     <details
       className="task-workspace__record-details"
       aria-busy={history.isFetching}
       onToggle={(event) => {
-        if (readable && event.currentTarget.open) void history.refetch();
+        if (readable && event.currentTarget.open) refresh();
       }}
     >
       <summary>Raw room history</summary>
-      {!readable ? (
+      {connecting || (readable && history.isLoading) ? (
+        <SkeletonBlock count={1} label="Loading room history" />
+      ) : !readable && !unavailable ? (
         <p role="status">History is not shared with this connection.</p>
-      ) : history.isError ? (
-        <p role="alert">Room history unavailable.</p>
+      ) : unavailable || history.isError ? (
+        <ErrorState
+          variant="compact"
+          title="Room history unavailable."
+          onRetry={refresh}
+        />
       ) : (
         <pre>{JSON.stringify(history.data?.pages ?? [], null, 2)}</pre>
       )}

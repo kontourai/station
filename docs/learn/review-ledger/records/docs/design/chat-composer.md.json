@@ -10,6 +10,16 @@
   "limits": "Current HTTP schemas and send/per-Agent caller boundaries were checked. Dated UI observations and mobile policy are preserved; no exhaustive composer, approval, accessibility, or physical-device certification.",
 
   "sources": [
+    "packages/shared/src/runtime-event-projection.ts",
+
+    "src-ui/src/components/chat/transcriptTurnLandmarks.ts",
+
+    "src-ui/src/hooks/orchestration/useActiveChatTranscript.ts",
+
+    "src-ui/src/hooks/orchestration/sessionHandlers.ts",
+
+    "tests/native-conversation-restart.spec.ts",
+
     "packages/contracts/src/orchestration.ts",
 
     "src-server/routes/chat/chat.ts",
@@ -457,6 +467,12 @@
     "src-ui/src/components/chat-start/StartStationMenu.css",
 
     "src-ui/src/components/chat-start/StartFileThumbnail.tsx",
+
+    "src-ui/src/components/chat-dock/dockFocus.ts",
+
+    "tests/schedule-runs.spec.ts",
+
+    "src-ui/src/components/chat-start/StartDictation.tsx",
 
     "src-ui/src/hooks/orchestration/promptSuggestions.ts"
   ],

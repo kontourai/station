@@ -204,6 +204,8 @@ interface SessionConversationQuerySource<Session> {
     events: readonly CanonicalRuntimeEvent[],
   ): {
     assignedAgentSlug?: string;
+    /** The name a person gave the conversation: it outranks every other title. */
+    personTitle?: string;
     delegationTitle?: string;
     /** The conversation's durable history title (#4266). */
     historyTitle?: string;
@@ -318,7 +320,7 @@ export interface SessionQueryModule {
 }
 
 /** The title a conversation shows before anything renames it. */
-const UNTITLED_CONVERSATION_TITLE = 'New chat';
+export const UNTITLED_CONVERSATION_TITLE = 'New chat';
 
 /**
  * A conversation's derived title: the first thing its user wrote, from
@@ -539,6 +541,7 @@ export function createSessionQueryModule<Session>(
               ? { projectSlug: conversationSession.projectSlug }
               : {}),
             title:
+              conversationSession.personTitle ??
               derivedConversationTitle(conversationSession.delegationTitle) ??
               (conversationSession.historyTitle &&
               !isLowContentPrompt(conversationSession.historyTitle)

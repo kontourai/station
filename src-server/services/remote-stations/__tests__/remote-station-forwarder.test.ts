@@ -147,6 +147,7 @@ const SECRET = ['peer', 'forwarder', 'fixture', '0123456789'].join('-');
 
 function sshView(
   overrides: {
+    profileId?: string;
     environmentId?: string;
     verifiedProjectPath?: string | null;
     phase?: string;
@@ -156,7 +157,7 @@ function sshView(
 ) {
   return {
     profile: {
-      id: 'ssh-profile-1',
+      id: overrides.profileId ?? 'ssh-profile-1',
       name: 'Box B',
       environmentId: overrides.environmentId ?? ENV,
       verifiedProjectPath:
@@ -356,6 +357,37 @@ describe('RemoteStationForwarder (#2377 C2b)', () => {
       expect(get.mock.calls.length).toBeLessThanOrEqual(1);
     },
   );
+
+  test('two saved SSH folders on one Station cannot silently select the first folder or fall back to a peer', async () => {
+    const connect = vi.fn(async () => sshView());
+    const forwarder = createRemoteStationForwarder({
+      ssh: {
+        list: () => [
+          sshView(),
+          sshView({ profileId: 'other', verifiedProjectPath: '/srv/other' }),
+        ],
+        connect,
+      },
+      peers: await realPeerStore(true),
+    });
+    await expect(forwarder.resolve(ENV)).rejects.toThrow(/multiple SSH/i);
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  test('removing an SSH profile while reconnecting invalidates the returned tunnel', async () => {
+    const saved = [sshView()];
+    const forwarder = createRemoteStationForwarder({
+      ssh: {
+        list: () => saved,
+        connect: async () => {
+          saved.pop();
+          return sshView();
+        },
+      },
+      peers: await realPeerStore(true),
+    });
+    await expect(forwarder.resolve(ENV)).rejects.toThrow(/binding changed/);
+  });
 
   test('a binding that changes while connecting is refused', async () => {
     const forwarder = createRemoteStationForwarder({

@@ -218,8 +218,7 @@ async function seedConnectionsRoutes(page: Page) {
     const method = route.request().method();
     const auxiliaryToolsRead =
       method === 'GET' &&
-      (path === '/api/outside-agent/clients' ||
-        path === '/api/registry/integrations' ||
+      (path === '/api/registry/integrations' ||
         path === '/api/registry/sources');
     if (auxiliaryToolsRead) {
       await route.fulfill(json({ success: true, data: [] }));
@@ -1673,6 +1672,20 @@ test.describe('Connections CRUD', () => {
     await expect(
       page.getByRole('heading', { name: 'Tool servers', level: 1 }),
     ).toBeVisible();
+    // The page also reads who may reach this Station over MCP. The dialog
+    // shows the address that read returned, with nobody waiting or let in.
+    await page
+      .getByRole('region', { name: 'MCP access', exact: true })
+      .getByRole('button', { name: 'Review access', exact: true })
+      .click();
+    const access = page.getByRole('dialog', { name: 'MCP access' });
+    await expect(
+      access.getByText(new URL('/mcp', page.url()).href, { exact: true }),
+    ).toBeVisible();
+    await expect(access.getByText('No pending requests')).toBeVisible();
+    await expect(access.getByText('No authorized clients')).toBeVisible();
+    await access.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(access).toBeHidden();
     await page.getByRole('button', { name: 'Add tool server' }).click();
     await page.getByRole('tab', { name: 'Your own' }).click();
     const config = page.getByRole('textbox', { name: 'Config' });

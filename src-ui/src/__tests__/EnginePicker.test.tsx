@@ -13,6 +13,15 @@ let connectionsData: any[] = [];
 let configData: any;
 const mutate = vi.fn();
 
+const scope = {
+  apiBase: 'https://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
+}));
+
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData }),
 }));
@@ -25,7 +34,6 @@ vi.mock('../hooks/useSystemStatus', () => ({
  * is already known.
  */
 const reconnectMutate = vi.fn();
-const invalidateQueries = vi.fn();
 
 vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: connectionsData }),
@@ -35,7 +43,6 @@ vi.mock('@kontourai/station-sdk', () => ({
     isPending: false,
   }),
   useReconnectACPConnectionMutation: () => ({ mutateAsync: reconnectMutate }),
-  useQueryClient: () => ({ invalidateQueries }),
 }));
 
 function claudeConnection(overrides: Record<string, unknown> = {}): any {

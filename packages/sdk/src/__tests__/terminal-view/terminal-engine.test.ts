@@ -54,6 +54,30 @@ function lines(frame: Frame): string[] {
 }
 
 describe('TerminalEngine over libghostty-vt', () => {
+  // The engine's own default follows its memory pages: 449 rows at 200 columns.
+  it.each([20, 45, 80, 200])(
+    'scrolls back at least the 5,000 lines Station keeps at %i columns',
+    async (cols) => {
+      const { e } = await engine(cols, 30);
+      // Freeing a page drops many rows at once, so look at every step.
+      const range = () => {
+        const kept: number[] = [];
+        for (let printed = 0; printed < 14_000; printed += 200) {
+          e.write(text('a line of output\r\n'.repeat(200)));
+          const { total, length } = e.frame()!.scrollbar;
+          if (printed >= 8_000) kept.push(total - length);
+        }
+        return { least: Math.min(...kept), most: Math.max(...kept) };
+      };
+      const full = range();
+      expect(full.least).toBeGreaterThanOrEqual(5_000);
+      expect(full.most).toBeLessThanOrEqual(8_000);
+      // A session reset clears the screen, not the limit.
+      e.reset();
+      expect(range().least).toBeGreaterThanOrEqual(5_000);
+    },
+  );
+
   it('snapshots rows with text and styles', async () => {
     const { e } = await engine();
     e.write(text('plain \x1b[1;31mbold red\x1b[0m\r\n\x1b[4;44munder\x1b[0m'));

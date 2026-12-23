@@ -17,30 +17,40 @@ export function useDeleteAutomation(
 ) {
   const { showToast } = useToast();
   const jobs = useSchedulerJobs();
-  const remove = useConfirmedWrite<void, void>({
-    write: () =>
+  const remove = useConfirmedWrite<SchedulerJob, void>({
+    write: ({ name, unattendedPrincipal }) =>
       new Promise<void>((resolve, reject) =>
-        deleteJob.mutate(job.name, {
-          onSuccess: () => resolve(),
-          onError: (error: Error) => reject(error),
-        }),
+        deleteJob.mutate(
+          unattendedPrincipal
+            ? { target: name, jobId: unattendedPrincipal.jobId }
+            : name,
+          {
+            onSuccess: () => resolve(),
+            onError: (error: Error) => reject(error),
+          },
+        ),
       ),
-    readBack: async () => {
+    readBack: async ({ name, unattendedPrincipal }) => {
       const answer = await jobs.refetch();
       if (answer.isError || !answer.data) return 'unknown';
-      return answer.data.some((current) => current.name === job.name)
+      return answer.data.some(
+        (current) =>
+          current.name === name &&
+          (!unattendedPrincipal ||
+            current.unattendedPrincipal?.jobId === unattendedPrincipal.jobId),
+      )
         ? 'absent'
         : 'applied';
     },
-    onSaved: () => {
-      showToast(`Deleted '${jobLabel(job)}'.`);
+    onSaved: (_, deleted) => {
+      showToast(`Deleted '${jobLabel(deleted)}'.`);
       onDeleted();
     },
   });
   return {
     outcome: remove.state,
     pending: deleteJob.isPending,
-    remove: () => void remove.run(),
+    remove: () => void remove.run(job),
     check: () => void remove.check(),
     reset: remove.reset,
   };

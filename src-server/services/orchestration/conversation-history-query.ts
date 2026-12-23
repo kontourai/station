@@ -41,7 +41,10 @@ export function registerHistoryTitle(connection: {
 export function conversationHistoryTitleSource(
   value: unknown,
 ): ConversationHistoryTitleSource | undefined {
-  return value === 'prompt' || value === 'provider' || value === 'generated'
+  return value === 'prompt' ||
+    value === 'provider' ||
+    value === 'generated' ||
+    value === 'user'
     ? value
     : undefined;
 }
@@ -215,15 +218,17 @@ export abstract class ConversationHistoryQuery extends SessionProjectionReader {
                         h.created_at ASC, h.thread_id ASC
              )
            )
-           SELECT thread_id, conversation_id,
+           SELECT thread_id, ranked.conversation_id,
                   NULLIF(environment_id, '') AS environment_id,
                   owner_user_id, tenant_id, agent_slug,
                   CASE
+                    WHEN n.name IS NOT NULL THEN n.name
                     WHEN ${MEANINGFUL_TITLE_SQL_FUNCTION}(meaningful_title) IS NOT NULL
                       THEN meaningful_title
                     ELSE COALESCE(root_title, title)
                   END AS title,
                   CASE
+                    WHEN n.name IS NOT NULL THEN 'user'
                     WHEN ${MEANINGFUL_TITLE_SQL_FUNCTION}(meaningful_title) IS NOT NULL
                       THEN meaningful_title_source
                     WHEN root_title IS NOT NULL THEN root_title_source
@@ -232,6 +237,8 @@ export abstract class ConversationHistoryQuery extends SessionProjectionReader {
                   message_count, conversation_created_at AS created_at,
                   updated_at
            FROM ranked
+           LEFT JOIN orchestration_conversation_names n
+             ON n.conversation_id = ranked.conversation_id
            WHERE ${conversationPredicates.join(' AND ')}
            ORDER BY updated_at DESC, thread_id DESC
            LIMIT ?`,

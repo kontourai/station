@@ -1,0 +1,27 @@
+{
+  "revision": "bee84d29619effa83af90dd6eac101b8a2a425ec",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked Settings page grouping, the operator-only action and its recovery route. On 3465d102e2 an operator opened Advanced, entered Safe mode with the keyboard and left it at both widths in both themes. A refused visibility lookup hid the action. Traced the Overview Views card and Library actions, including the sole-Project label. Checked personal Board creation and removal. A layout Board stays until the person removes it. The unchanged pane Board cleanup has a separate route.","inputs":["docs/guides/plugins.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-pages.ts","src-ui/src/views/plugin-management/PluginDetailPanel.tsx","src-ui/src/views/project-page/ProjectViewsCard.tsx","src-ui/src/components/app-views/AddViewMenu.tsx","src-server/routes/me/personal-layouts.ts","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Matched the installed manifest name with the Project Overview Views card and Add view picker. With the example installed, Work lanes was restored after reload. The preview gate still hid the inventory until enabled.","inputs":["examples/ops-cockpit/README.md","src-ui/src/views/project-page/ProjectViewsCard.tsx","src-ui/src/components/app-views/AddViewMenu.tsx","src-ui/src/components/app-views/app-view-model.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Matched the installed app display name to the shared Overview picker and Add action. The tab still takes its name from the layout. Reviewed the navigation path only, without running the server module or a Survey session.","inputs":["examples/survey-review-workbench/README.md","src-ui/src/views/project-page/ProjectViewsCard.tsx","src-ui/src/components/app-views/AddViewMenu.tsx","src-ui/src/components/app-views/app-view-model.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The browser fixture checks the released outbound Tools list and the corrected configuration review at desktop and phone widths. The field shows the sanitized server definition before Add. Rechecked the distinction between this step and contacting or authorizing a server.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/first-release-s2.browser.test.tsx","src-ui/src/views/integrations/AddToolServerDialog.tsx"]},
+
+    {"path":"README.md","note":"Checked the guide links against the Setup and Library directions. The Advanced menu location, operator requirement, Views card and named sole Project action leave the cited imports, SDK support, catalog and recovery contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the guide links against the Setup and Library directions. The Advanced menu location, operator requirement, Views card and named sole Project action leave the cited imports, SDK support, catalog and recovery contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the guide links against the Setup and Library directions. The Advanced menu location, operator requirement, Views card and named sole Project action leave the cited imports, SDK support, catalog and recovery contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the guide links against the Setup and Library directions. The Advanced menu location, operator requirement, Views card and named sole Project action leave the cited imports, SDK support, catalog and recovery contracts intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The updated navigation opens the same installed legacy layout. The public read hooks, preview and primary Chat grant in the extensibility audit are unchanged.","inputs":["examples/ops-cockpit/README.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Config field before submission. The extra review space exposes the cleaned definition without changing validation, secret handling, command execution or the manual form used by Freefall.","inputs":["src-ui/src/views/integrations/AddToolServerDialog.tsx"]},
+
+    {"path":"examples/freefall/README.md","note":"Reviewed the Config field before submission. The extra review space exposes the cleaned definition without changing validation, secret handling, command execution or the manual form used by Freefall.","inputs":["src-ui/src/views/integrations/AddToolServerDialog.tsx"]}
+  ]
+}

@@ -23,7 +23,6 @@ import type {
   ProjectMetadata,
 } from '@kontourai/station-contracts/project';
 import {
-  PROJECT_LIFECYCLE_STOP_WAIT_MS,
   type ProjectLifecycle,
   type ProjectLifecycleAction,
   type ProjectLifecycleResult,
@@ -32,8 +31,13 @@ import {
   projectLifecycleHoldsWork,
   projectLifecycleStateAfter,
 } from '@kontourai/station-contracts/project-lifecycle';
+import {
+  type StopTurnsOptions,
+  stopTurns,
+  type TurnStop,
+} from '../orchestration/stop-turns.js';
 
-export interface ProjectLifecycleDeps {
+export interface ProjectLifecycleDeps extends StopTurnsOptions {
   /** The Project as stored; throws when it does not exist. */
   readProject(slug: string): ProjectConfig;
   listProjects(): ProjectMetadata[];
@@ -48,26 +52,11 @@ export interface ProjectLifecycleDeps {
   resolveSessionProjectSlug(threadId: string): string | undefined;
   /** The orchestration's own server-owned turn interrupt. */
   interruptTurn(threadId: string): Promise<void>;
-  now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
-  /** Defaults to `PROJECT_LIFECYCLE_STOP_WAIT_MS`. */
-  stopWaitMs?: number;
-  /** How often the sweep looks again. */
-  pollMs?: number;
 }
 
 export type ProjectTurnAdmission =
   | { allowed: true }
   | { allowed: false; reason: string };
-
-export interface ProjectTurnStop {
-  interrupted: number;
-  stillRunning: number;
-  failed: number;
-}
-
-const defaultSleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export class ProjectLifecycleService {
   /**
@@ -116,9 +105,11 @@ export class ProjectLifecycleService {
   }
 
   /** Ids of Projects whose schedules the scheduler must not claim. */
-  heldProjectIds(): Set<string> {
+  heldProjectIds(
+    projects: readonly ProjectMetadata[] = this.deps.listProjects(),
+  ): Set<string> {
     const ids = new Set<string>();
-    for (const project of this.deps.listProjects())
+    for (const project of projects)
       if (projectLifecycleHoldsWork(project.lifecycle)) ids.add(project.id);
     return ids;
   }
@@ -136,34 +127,12 @@ export class ProjectLifecycleService {
    * Interrupts every running turn in the Project until none is running or
    * the wait ends. Callers hold the Project first, so no new turn can start.
    */
-  async stopProjectTurns(slug: string): Promise<ProjectTurnStop> {
-    const now = this.deps.now ?? Date.now;
-    const sleep = this.deps.sleep ?? defaultSleep;
-    const deadline =
-      now() + (this.deps.stopWaitMs ?? PROJECT_LIFECYCLE_STOP_WAIT_MS);
-    const pollMs = this.deps.pollMs ?? 100;
-    const asked = new Set<string>();
-    let failed = 0;
-    for (;;) {
-      const running = this.runningThreadIds(slug);
-      for (const threadId of running) {
-        if (asked.has(threadId)) continue;
-        asked.add(threadId);
-        // An engine can leave its interrupt pending even after the turn ends.
-        // The active turn list owns completion and the deadline bounds polling.
-        void this.deps.interruptTurn(threadId).catch(() => {
-          failed += 1;
-        });
-      }
-      const remaining = deadline - now();
-      if (running.length === 0 || remaining <= 0)
-        return {
-          interrupted: asked.size,
-          stillRunning: running.length,
-          failed,
-        };
-      await sleep(Math.min(pollMs, remaining));
-    }
+  stopProjectTurns(slug: string): Promise<TurnStop> {
+    return stopTurns(
+      () => this.runningThreadIds(slug),
+      (threadId) => this.deps.interruptTurn(threadId),
+      this.deps,
+    );
   }
 
   /** Delete needs the stored hold before waiting for chats to stop. */

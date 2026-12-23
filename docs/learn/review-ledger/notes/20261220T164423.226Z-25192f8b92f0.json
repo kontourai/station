@@ -1,0 +1,21 @@
+{
+  "revision": "b77427af31bb651c0e400b4b250b2e824d93c32c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced TaskWorkspaceView, ReviewItemList and TaskReviewClips. Phone list children share a non-shrinking width bound. The empty Walkthroughs label and its layout check leave Review selection, clip reads, authorization and storage in their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/views/task-workspace/review/TaskReviewLayout.css","tests/task-review.spec.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Settings reference and Task tab registration. Naming Review directly leaves the separate shared answer revision and acceptance permissions unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Task Review navigation correction leaves the linked preview list, default states, working configuration and tool permissions unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Screens and clip steps against the isolated Task fixture. The comment case now enables Walkthroughs and checks the empty hint before the seeded clip. Capture, recording, Project access and FFmpeg requirements are unchanged.","inputs":["docs/guides/browser-workspace.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The same Task review spec still covers comment relocation, resolve, reopen and refused Send. Walkthroughs is enabled earlier for a phone layout check. The extended lane and capture requirements remain unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Review tab registration and preview catalog. The Settings wording removes a stale tab position. Task review still requires its preview and enabling it grants no additional access.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The phone check uses the existing isolated Task review fixture with Walkthroughs on before a clip is seeded. Clip list, player and Timeline screenshot names, viewports, themes and weekly qualification requirements are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked TaskWorkspaceView and the isolated Task Review journey. The guide now names the Review tab without relying on an obsolete position. The test enables both previews to reach empty clip guidance. This review covers Review navigation and the clip hint only. The separate move of Code review and Verification evidence to Details is tracked with the Development changes.","inputs":["docs/user/settings.md","tests/task-review.spec.ts"]}
+  ]
+}

@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import {
   fulfillStationShellRead,
   mockShellRecoveryStatus,
@@ -169,6 +169,41 @@ async function seedProjectFormRoutes(page: Page) {
       return;
     }
 
+    if (/^\/api\/projects\/[^/]+\/worktrees$/.test(path) && method === 'GET') {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            kept: [],
+            unrecorded: [],
+            repositories: [],
+            inventoryLimited: false,
+          },
+        }),
+      );
+      return;
+    }
+
+    // Project settings counts what Delete would remove, and keep.
+    if (/^\/api\/projects\/[^/]+\/deletion-preview$/.test(path)) {
+      await route.fulfill(
+        json({
+          success: true,
+          data: {
+            removes: {
+              layouts: 0,
+              knowledgeDocuments: 0,
+              libraryFiles: 0,
+              schedules: 0,
+            },
+            stops: { runningSessions: 0 },
+            keeps: { tasks: 0, sessions: 0 },
+          },
+        }),
+      );
+      return;
+    }
+
     if (path === '/api/attention' && (await fulfillStationShellRead(route)))
       return;
     await route.fulfill(json({ success: true, data: [] }));
@@ -226,93 +261,6 @@ async function routeLongPathProject(page: Page) {
     );
   });
   return project;
-}
-
-async function expectPathReadsWhole(
-  line: Locator,
-  value: string,
-  context: string,
-) {
-  const path = await line.evaluate((node) => {
-    const selection = window.getSelection()!;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    selection.removeAllRanges();
-    selection.addRange(range);
-    const selected = selection.toString();
-    selection.removeAllRanges();
-
-    const segments = Array.from(node.querySelector('span')!.childNodes).filter(
-      (part) => part.nodeType === Node.TEXT_NODE,
-    );
-    const textRows = segments.flatMap((part) => {
-      range.selectNodeContents(part);
-      return Array.from(range.getClientRects(), (rect) => rect.top);
-    });
-    const leaf = segments.at(-1)!;
-    range.selectNodeContents(leaf);
-    const leafBox = range.getBoundingClientRect();
-    const parent = segments.at(-2)!;
-    const end = parent.textContent!.length;
-    range.setStart(parent, end - 1);
-    range.setEnd(parent, end);
-    const lineBox = node.getBoundingClientRect();
-    return {
-      innerText: (node as HTMLElement).innerText,
-      selected,
-      textRows,
-      line: { left: lineBox.left, right: lineBox.right, width: lineBox.width },
-      leaf: {
-        left: leafBox.left,
-        right: leafBox.right,
-        width: leafBox.width,
-      },
-      separator: {
-        right: range.getBoundingClientRect().right,
-      },
-    };
-  });
-  expect(path.innerText, `${context}: rendered text`).toBe(value);
-  expect(path.selected, `${context}: copied text`).toBe(value);
-  expect(
-    path.leaf.right,
-    `${context}: leaf ends inside the preview`,
-  ).toBeLessThanOrEqual(path.line.right + 1);
-  if (path.leaf.width > path.line.width) {
-    expect(
-      Math.abs(path.leaf.right - path.line.right),
-      `${context}: the clipped leaf keeps its end`,
-    ).toBeLessThanOrEqual(1);
-  } else {
-    expect(
-      path.leaf.left,
-      `${context}: a leaf that fits stays whole`,
-    ).toBeGreaterThanOrEqual(path.line.left - 0.5);
-  }
-  expect(
-    Math.max(...path.textRows) - Math.min(...path.textRows),
-    `${context}: path stays on one line`,
-  ).toBeLessThanOrEqual(1);
-  expect(
-    Math.abs(path.separator.right - path.leaf.left),
-    `${context}: separator adjoins the leaf`,
-  ).toBeLessThanOrEqual(1);
-}
-
-/** A path that fits is not pushed right by the rtl line: it starts at the left. */
-async function expectShortPathStartsLeft(line: Locator, context: string) {
-  const { start, left } = await line.evaluate((node) => {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    return {
-      start: range.getClientRects()[0]!.left,
-      left: node.getBoundingClientRect().left,
-    };
-  });
-  expect(
-    Math.abs(start - left),
-    `${context}: short path starts at the left`,
-  ).toBeLessThanOrEqual(1);
 }
 
 test.describe('Project forms', () => {
@@ -375,155 +323,47 @@ test.describe('Project forms', () => {
     expect(projectRequests.length).toBeGreaterThanOrEqual(2);
   });
 
-  /**
-   * #2799, in a real browser: jsdom has no layout, so only Chromium can say
-   * whether a long working directory leaves the Workspace section intact. On
-   * main the header's identity preview never shrank, so an unbreakable path
-   * took the whole row: the description collapsed to a one-word column, the
-   * avatar landed on the heading, and the "saved as" pill ran out of the card.
-   */
-  test('a long working directory leaves the Workspace section header, description and controls intact at 360px, 768px and 1280px (#2799)', async ({
+  // #2799: a long folder must not push anything out of the Workspace section.
+  test('a long folder leaves the Workspace settings intact at 360px, 768px and 1280px (#2799)', async ({
     page,
   }) => {
-    // Three paths at three widths, every measurement a browser round trip:
-    // about 10s on a quiet host, past the 30s default on a loaded one.
     test.setTimeout(90_000);
     const project = await routeLongPathProject(page);
-
-    const section = page.locator('#section-workspace');
-    const box = async (selector: string, context: string) => {
-      const rect = await section.locator(selector).boundingBox();
-      expect(rect, `${context}: ${selector} box`).not.toBeNull();
-      return rect!;
-    };
-    const intersects = (
-      a: { x: number; y: number; width: number; height: number },
-      b: { x: number; y: number; width: number; height: number },
-    ) =>
-      a.x < b.x + b.width &&
-      b.x < a.x + a.width &&
-      a.y < b.y + b.height &&
-      b.y < a.y + a.height;
-
-    // The one-line treatment is for a path. With no directory the preview
-    // prints a sentence, which has to wrap rather than be cut at 320px.
-    await page.setViewportSize({ width: 320, height: 900 });
-    await page.goto('/projects/demo/edit');
-    const unset = section.locator('.project-settings__identity-path');
-    await expect(unset).toHaveText('No working directory configured');
-    expect(
-      await unset.evaluate((node) => node.scrollWidth <= node.clientWidth),
-      'unset preview text shown whole at 320px',
-    ).toBe(true);
-
+    const field = page.locator('#project-working-directory');
+    const browse = page.getByRole('button', { name: 'Browse', exact: true });
     for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
       expect(value.length, `${label}: fixture length`).toBeGreaterThan(200);
       project.workingDirectory = value;
-      await page.goto('/projects/long-path/edit');
-      await expect(section.locator('#project-working-directory')).toHaveValue(
-        value,
-      );
+      await page.goto('/projects/long-path/settings?section=workspace');
       for (const width of [360, 768, 1280]) {
         const context = `${label} at ${width}px`;
         await page.setViewportSize({ width, height: 900 });
-
-        const card = await box(':scope', context);
-        const inside = async (selector: string) => {
-          const rect = await box(selector, context);
-          expect(
-            rect.x,
-            `${context}: ${selector} left edge`,
-          ).toBeGreaterThanOrEqual(card.x - 0.5);
-          expect(
-            rect.x + rect.width,
-            `${context}: ${selector} right edge`,
-          ).toBeLessThanOrEqual(card.x + card.width + 0.5);
-          return rect;
-        };
-
-        // The description keeps a readable measure: on main it was squeezed
-        // to the width of its longest word (about 60px) at every width where
-        // the header is a row.
-        const description = await inside('.page-section__description');
+        await expect(field, context).toHaveValue(value);
+        const input = (await field.boundingBox())!;
+        const button = (await browse.boundingBox())!;
+        expect(input.width, `${context}: field width`).toBeGreaterThan(180);
         expect(
-          description.width,
-          `${context}: description width`,
-        ).toBeGreaterThanOrEqual(240);
-
-        // Nothing in the header sits on anything else.
-        await expect(
-          section.getByRole('heading', { name: 'Workspace', exact: true }),
-        ).toBeVisible();
-        const title = await inside('.page-section__title');
-        const preview = await inside('.project-settings__identity-preview');
-        for (const [name, rect] of [
-          ['title', title],
-          ['description', description],
-        ] as const) {
-          expect(
-            intersects(rect, preview),
-            `${context}: identity preview over the ${name}`,
-          ).toBe(false);
-        }
-
-        const previewPath = section.locator('.project-settings__identity-path');
-        await inside('.project-settings__identity-path');
-        await expect(previewPath).toHaveAttribute('title', `Kontour: ${value}`);
-        await expect(previewPath.locator('.station-path__host')).toHaveText(
-          'Kontour',
-        );
-        const rawPath = previewPath.locator('.station-path__value');
-        await expect(rawPath).toHaveText(value);
+          input.x + input.width,
+          `${context}: field ends before Browse`,
+        ).toBeLessThanOrEqual(button.x);
         expect(
-          await rawPath.evaluate((node) => {
-            const selection = window.getSelection()!;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            selection.removeAllRanges();
-            selection.addRange(range);
-            const text = selection.toString();
-            selection.removeAllRanges();
-            return text;
-          }),
-          `${context}: raw path stays copyable`,
-        ).toBe(value);
-        const pathBox = (await rawPath.boundingBox())!;
+          button.x + button.width,
+          `${context}: Browse stays on screen`,
+        ).toBeLessThanOrEqual(width);
+        if (width === 360)
+          for (const [name, box] of [
+            ['field', input],
+            ['Browse', button],
+          ] as const)
+            expect(
+              box.height,
+              `${context}: ${name} touch target`,
+            ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
         expect(
-          pathBox.x + pathBox.width,
-          `${context}: path stays inside card`,
-        ).toBeLessThanOrEqual(card.x + card.width + 0.5);
-
-        const field = await inside('#project-working-directory');
-        expect(field.width, `${context}: input width`).toBeGreaterThan(200);
-        if (width === 360) {
-          expect(
-            field.height,
-            `${context}: input touch target`,
-          ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-        }
-
-        expect(
-          await page.evaluate(() => {
-            const body = document.querySelector('.project-settings__body');
-            return (
-              document.documentElement.scrollWidth <= window.innerWidth &&
-              body !== null &&
-              body.scrollWidth <= body.clientWidth
-            );
-          }),
+          await page.evaluate(() => document.documentElement.scrollWidth),
           `${context}: no horizontal overflow`,
-        ).toBe(true);
+        ).toBeLessThanOrEqual(width);
       }
-    }
-    project.workingDirectory = '/srv/demo';
-    await page.goto('/projects/long-path/edit');
-    const short = section.locator(
-      '.project-settings__identity-path .station-path__value',
-    );
-    await expect(short).toHaveText('/srv/demo');
-    for (const width of [360, 1280]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expectShortPathStartsLeft(short, `short path at ${width}px`);
     }
   });
 
@@ -548,39 +388,6 @@ test.describe('Project forms', () => {
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width);
       }
-    }
-  });
-
-  test('the Project working directory keeps its complete text and visible leaf at 360px, 768px and 1280px (#2799)', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    const project = await routeLongPathProject(page);
-    const line = page.locator(
-      '#section-workspace .project-settings__identity-path .station-path__value',
-    );
-    for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
-      project.workingDirectory = value;
-      await page.goto('/projects/long-path/settings?section=workspace');
-      await expect(line).toHaveText(value);
-      for (const width of [360, 768, 1280]) {
-        const context = `${label} at ${width}px`;
-        await page.setViewportSize({ width, height: 900 });
-        await expectPathReadsWhole(line, value, context);
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= window.innerWidth,
-          ),
-          `${context}: no horizontal overflow`,
-        ).toBe(true);
-      }
-    }
-    project.workingDirectory = '/srv/demo';
-    await page.goto('/projects/long-path/settings?section=workspace');
-    await expect(line).toHaveText('/srv/demo');
-    for (const width of [360, 1280]) {
-      await page.setViewportSize({ width, height: 900 });
-      await expectShortPathStartsLeft(line, `short path at ${width}px`);
     }
   });
 

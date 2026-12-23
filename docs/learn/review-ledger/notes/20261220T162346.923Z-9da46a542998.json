@@ -1,0 +1,13 @@
+{
+  "revision": "5e5ae9351de8796aec62bdc42696fd0eb0d7494c",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the stored history query and non-replayed general events. An Inbox reader fetching before the live connection catches up now refreshes that successful read once within the same authority. The refresh reuses the list query and does not dispatch actions, toast or sound.","inputs":["docs/design/notification-delivery.md","src-ui/src/hooks/useAttentionInbox.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the automation guide’s reference to notification delivery. One history refresh after startup reads stored updates and neither changes the ephemeral webhook exclusion nor authorizes a Task answer or automation action.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked both reader layouts and the registered Inbox route against Getting started. The split view now matches the default Inbox heading and search hint. The existing filters, keyboard return, exact requests, room mentions and Project organization remain available.","inputs":["src-ui/src/pages/NotificationInbox.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the split Inbox steps at desktop and phone sizes in both themes against Getting started. The test now checks the same Inbox heading and search hint in the split view. The new startup case holds the stream while a real local update reaches delivered state, then checks the row appears without replaying a toast.","inputs":["tests/notifications-attention.spec.ts"]}
+  ]
+}

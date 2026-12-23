@@ -1180,6 +1180,25 @@ test('under a title that names the engine, the offer is the primary "Install on 
   expect(screen.queryByText(/Review and run this installer/)).toBeNull();
 });
 
+test('Add engine offers one recovery action after install, including when the next check fails', async () => {
+  serve({ endsWith: 0 });
+  status.data = missingEngine();
+  mount(
+    <NativeEngineInstall addStep engineId="antigravity" onChecked={vi.fn()} />,
+  );
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Install on Studio Mac' }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Install' }));
+  await screen.findByText(/The installer finished, but/);
+  expect(screen.queryByText(/Installed it another way/)).toBeNull();
+  status.recheck.mockResolvedValueOnce({ observed: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
+  expect(status.recheck).toHaveBeenCalledTimes(2);
+});
+
 test('on the engine page, an install that ends well says Station is looking, then that it did not find the engine; Check again looks once more', async () => {
   vi.stubGlobal('crypto', {
     getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto),

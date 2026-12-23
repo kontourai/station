@@ -123,8 +123,6 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     onDuplicate: vi.fn(),
     onFixAgent: vi.fn(),
     engineKind: 'model' as const,
-    onEngineKindChange: vi.fn(),
-    stationConnectionId: '',
     createBlocked: false,
     promptIsRequired: false,
     createdNotice: null,
@@ -132,7 +130,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     agents: [agent],
     selectedSlug: 'station',
     selectedAgent: agent,
-    isAcp: false,
+    isAcpManaged: false,
     isPlugin: false,
     locked: false,
     isLocked: false,
@@ -147,7 +145,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     availableSkills: [],
     integrationTools: {},
     appConfig: {},
-    enrich: vi.fn(),
+    draftInstructions: vi.fn(),
     isEnriching: false,
     onNavigate: vi.fn(),
     onDeselect: vi.fn(),
@@ -157,14 +155,10 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     onUnlockPlugin: vi.fn(),
     form: { ...createEmptyAgentForm(''), slug: 'station', name: 'Station' },
     setForm: vi.fn(),
-    selectedRunnability: {
-      runnable: false,
-      reason: 'No enabled LLM provider connection is configured.',
-    },
+    readinessAgent: agent,
     selectedIsUnmaterializedEngine: false,
     onEnable: vi.fn(),
     enableInFlight: false,
-    enableError: null,
     onConfigureConnection: vi.fn(),
     toolsActivating: false,
     toolsActivationTimedOut: false,
@@ -196,7 +190,7 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
       <AgentsViewEditorPane
         {...(baseProps({
           selectedAgent: agent,
-          selectedRunnability: { runnable: true },
+          readinessAgent: agent,
         }) as any)}
       />,
     );
@@ -255,10 +249,7 @@ describe('AgentsViewEditorPane — readiness notice (station#4521 items 1/2)', (
           selectedAgent: agent,
           onConfigureConnection,
           onFixAgent,
-          selectedRunnability: {
-            runnable: false,
-            reason: 'The engine this agent runs on is no longer connected.',
-          },
+          readinessAgent: agent,
           // A CLI-bound agent, truthfully — matches `execution` above and
           // (archive#4521) keeps §3.3's Model section off the page,
           // which otherwise shares this same wording for its own unrelated

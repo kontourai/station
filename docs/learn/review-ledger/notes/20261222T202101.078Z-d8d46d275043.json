@@ -1,0 +1,7 @@
+{
+  "revision": "d545313449e3d21d9334ca084d35cc5f7b73b60a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the changed citation: the contract test now pins the Gallery verdict's deferred input. The Gallery section already says a change that maps to no screens captures nothing on the PR.","inputs":["docs/guides/testing.md","scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

@@ -595,9 +595,19 @@ describe('publication graph cannot borrow feature/advisory silence as a pass', (
         job.uses?.includes('release-advisory'),
       ),
     ).toBe(false);
-    expect(
-      readFileSync(join(root, '.github/workflows/nightly.yml'), 'utf8'),
-    ).not.toMatch(/audit:policy|release-advisory/);
+    // Nightly records a decision (#6485); its publishers decide what to do
+    // with it, so a finding never fails the source gate or staging.
+    const nightly = workflow('nightly.yml').jobs;
+    expect(nightly.advisory.uses).toBe(
+      './.github/workflows/release-advisory.yml',
+    );
+    expect(nightly.advisory.with).toEqual({
+      audit_id: 'nightly',
+      source_sha: `\${{ needs.test-gate.outputs.source_sha }}`,
+      decision_only: true,
+    });
+    for (const name of ['test-gate', 'native-stage', 'fleet-staging'])
+      expect([nightly[name].needs].flat()).not.toContain('advisory');
     expect(
       workflow('dependency-advisory.yml').jobs.audit.steps?.some(
         (step) => step.run === 'npm run audit:policy',
@@ -663,7 +673,7 @@ describe('publication graph cannot borrow feature/advisory silence as a pass', (
     context.github.event_name = 'push';
     expect(condition(jobs.publish.if!, context)).toBe(true);
   });
-  it('gates Beta/Stable TestFlight upload and adds zero Nightly audit executions', () => {
+  it('gates Beta/Stable TestFlight upload and scans Nightly once per run', () => {
     const jobs = workflow('testflight-delivery.yml').jobs;
     expect(jobs.advisory.uses).toBe('./.github/workflows/release-advisory.yml');
     for (const channel of ['stable', 'beta']) {
@@ -680,7 +690,11 @@ describe('publication graph cannot borrow feature/advisory silence as a pass', (
       expect(condition(jobs.upload.if!, context)).toBe(true);
     }
     const nightly = {
-      inputs: { channel: 'nightly', delivery: 'upload' },
+      inputs: {
+        channel: 'nightly',
+        delivery: 'upload',
+        nightly_decision_from_caller: true,
+      },
       needs: {
         deliver: { result: 'skipped' },
         advisory: { result: 'skipped' },
@@ -688,5 +702,16 @@ describe('publication graph cannot borrow feature/advisory silence as a pass', (
     };
     expect(condition(jobs.advisory.if!, nightly)).toBe(false);
     expect(condition(jobs.upload.if!, nightly)).toBe(true);
+    // The internal cohort has no caller decision, so it scans for itself.
+    nightly.inputs.nightly_decision_from_caller = false;
+    nightly.inputs.delivery = 'build-and-upload';
+    nightly.needs.deliver.result = 'success';
+    expect(condition(jobs.advisory.if!, nightly)).toBe(true);
+    nightly.inputs.delivery = 'build';
+    expect(condition(jobs.advisory.if!, nightly)).toBe(false);
+    expect(condition(jobs.upload.if!, nightly)).toBe(false);
+    expect(jobs.advisory.with?.decision_only).toBe(
+      `\${{ inputs.channel == 'nightly' }}`,
+    );
   });
 });

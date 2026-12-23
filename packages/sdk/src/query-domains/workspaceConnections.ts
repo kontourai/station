@@ -20,7 +20,9 @@ import { _getApiBase } from '../api';
 import { envelopeError, StationHttpError } from '../client/api-error-message';
 import {
   captureConnectionReadTarget,
+  captureConnectionWriteScope,
   connectionQueryKey,
+  connectionReadTargetKey,
 } from '../connection-read-target';
 import {
   type MutationOptions,
@@ -681,16 +683,22 @@ export function useSaveModelConnectionMutation(
 }
 
 export function useSaveAgentConnectionMutation(
-  options?: MutationOptions<AgentConnectionView, AgentConnectionMutationInput>,
+  options?: MutationOptions<
+    AgentConnectionView,
+    AgentConnectionMutationInput
+  > & { requestScope?: ApiRequestScope },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-save', requestScope],
     mutationFn: async ({ connection }: AgentConnectionMutationInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(connection.id)}`,
         {
           method: 'PUT',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(connection),
         },
@@ -779,15 +787,19 @@ export function useDeleteModelConnectionMutation(
 }
 
 export function useDeleteAgentConnectionMutation(
-  options?: MutationOptions<void, EngineConnectionId>,
+  options?: MutationOptions<void, EngineConnectionId> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-remove', requestScope],
     mutationFn: async (id: EngineConnectionId) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}`,
-        { method: 'DELETE' },
+        { method: 'DELETE', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1037,15 +1049,19 @@ export function useCheckProviderFormatsMutation(
 }
 
 export function useTestAgentConnectionMutation(
-  options?: MutationOptions<ConnectionTestResult, EngineConnectionId>,
+  options?: MutationOptions<ConnectionTestResult, EngineConnectionId> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['engine-check', requestScope],
     mutationFn: async (id: EngineConnectionId) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/test`,
-        { method: 'POST' },
+        { method: 'POST', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1079,16 +1095,23 @@ export interface AgentConnectionSmokeInput {
 
 function useSmokeConnectionMutation<
   TInput extends ModelConnectionSmokeInput | AgentConnectionSmokeInput,
->(options?: MutationOptions<ConnectionReadinessEvidence, TInput>) {
+>(
+  options?: MutationOptions<ConnectionReadinessEvidence, TInput> & {
+    requestScope?: ApiRequestScope;
+  },
+) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
 
   return useMutation({
+    mutationKey: ['connection-smoke', requestScope],
     mutationFn: async ({ id, confirmed, timeoutMs }: TInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/${encodeURIComponent(id)}/smoke`,
         {
           method: 'POST',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ confirmed, timeoutMs }),
         },
@@ -1129,7 +1152,7 @@ export function useSmokeAgentConnectionMutation(
   options?: MutationOptions<
     ConnectionReadinessEvidence,
     AgentConnectionSmokeInput
-  >,
+  > & { requestScope?: ApiRequestScope },
 ) {
   return useSmokeConnectionMutation(options);
 }
@@ -1274,13 +1297,22 @@ export function useEnrolmentQuery(
   profileRef: string | undefined,
   config?: QueryConfig<EnrolmentStatus | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['connections', 'agent', connectionId ?? '', 'enrolment', profileRef ?? ''],
-    async () => {
+    [
+      'connections',
+      'agent',
+      connectionId ?? '',
+      'enrolment',
+      profileRef ?? '',
+      ...connectionReadTargetKey(target),
+    ],
+    async (signal) => {
       if (!connectionId || !profileRef) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(connectionId)}/enrolment/${encodeURIComponent(profileRef)}`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1307,13 +1339,21 @@ export function useAppHomeProfileQuery(
   id: string | undefined,
   config?: QueryConfig<AppHomeProfileStatus | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['connections', 'agent', id ?? '', 'app-home'],
-    async () => {
+    [
+      'connections',
+      'agent',
+      id ?? '',
+      'app-home',
+      ...connectionReadTargetKey(target),
+    ],
+    async (signal) => {
       if (!id) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/app-home`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1366,13 +1406,21 @@ export function useCredentialUsageQuery(
   id: string | undefined,
   config?: QueryConfig<CredentialUsageEntry[] | null>,
 ) {
+  const target = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['connections', 'agent', id ?? '', 'credential-usage'],
-    async () => {
+    [
+      'connections',
+      'agent',
+      id ?? '',
+      'credential-usage',
+      ...connectionReadTargetKey(target),
+    ],
+    async (signal) => {
       if (!id) return null;
-      const apiBase = await _getApiBase();
+      const apiBase = target?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/credential-usage`,
+        { requestScope: target?.requestScope, signal },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1417,20 +1465,22 @@ export function useImportAppHomeSnapshotMutation(
   options?: MutationOptions<
     ImportAppHomeSnapshotResult,
     ImportAppHomeSnapshotInput
-  >,
+  > & { requestScope?: ApiRequestScope },
 ) {
   const queryClient = useQueryClient();
-
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['app-home-import', requestScope],
     mutationFn: async ({
       id,
       includeCredentials,
     }: ImportAppHomeSnapshotInput) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/app-home/import`,
         {
           method: 'POST',
+          requestScope,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             includeCredentials: includeCredentials === true,
@@ -1469,16 +1519,19 @@ export interface ClearAppHomeProfileResult {
  * silently ignores it).
  */
 export function useClearAppHomeProfileMutation(
-  options?: MutationOptions<ClearAppHomeProfileResult, string>,
+  options?: MutationOptions<ClearAppHomeProfileResult, string> & {
+    requestScope?: ApiRequestScope;
+  },
 ) {
   const queryClient = useQueryClient();
-
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['app-home-clear', requestScope],
     mutationFn: async (id: string) => {
-      const apiBase = await _getApiBase();
+      const apiBase = requestScope?.apiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
         `${apiBase}/api/connections/agent/${encodeURIComponent(id)}/app-home`,
-        { method: 'DELETE' },
+        { method: 'DELETE', requestScope },
       );
       const result = await response.json();
       if (!result.success) {
@@ -1502,6 +1555,7 @@ export function useClearAppHomeProfileMutation(
 
 import { apiErrorMessage } from '../api-core';
 import {
+  type ApiRequestScope,
   authenticatedFetch,
   mutateJson,
   readJsonBody,

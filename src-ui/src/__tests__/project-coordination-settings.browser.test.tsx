@@ -179,7 +179,24 @@ async function routeApi(page: Page) {
                   ),
                   usageRow(
                     'model:sonnet',
-                    { model: 'claude-sonnet-5-5' },
+                    {
+                      model:
+                        'us.anthropic.claude-sonnet-5-5-20260915-extended-context-v1:0',
+                      // One currency under two price snapshots, not two currencies.
+                      estimatedCost: undefined,
+                      estimatedCostBuckets: [
+                        {
+                          amount: 3.25,
+                          currency: 'USD',
+                          pricingSnapshotId: 'september',
+                        },
+                        {
+                          amount: 2.228,
+                          currency: 'USD',
+                          pricingSnapshotId: 'november',
+                        },
+                      ],
+                    },
                     [508_800, 39_000],
                   ),
                 ],
@@ -269,6 +286,27 @@ test('the Project instructions, memory and usage render at 390 and 1440 in both 
             path: `${out}/${section}-${theme}-${width}.png`,
             fullPage: true,
           });
+          if (section === 'usage') {
+            const byModel = page.getByRole('table', { name: 'By model' });
+            expect(await byModel.textContent()).not.toContain('Mixed');
+            // A long name wraps; no single token count or amount splits.
+            expect(
+              await byModel.locator('tbody td').evaluateAll((cells) =>
+                cells.flatMap((cell) => {
+                  const text = cell.firstChild;
+                  if (!text) return [];
+                  return [...(text.textContent ?? '').matchAll(/[$\d.,]+/g)]
+                    .filter((figure) => {
+                      const range = document.createRange();
+                      range.setStart(text, figure.index);
+                      range.setEnd(text, figure.index + figure[0].length);
+                      return range.getClientRects().length > 1;
+                    })
+                    .map((figure) => figure[0]);
+                }),
+              ),
+            ).toEqual([]);
+          }
           if (section === 'memory') {
             const title = (await page
               .getByRole('heading', { name: 'Memory' })

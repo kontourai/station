@@ -1,0 +1,37 @@
+{
+  "revision": "9e2e0fcaaa372a9f270f05cc2b76de53a8fd33e4",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Rewrote the paused-monitor paragraph for a Task a limit stopped with its usage already reported. AutomationMonitor shows Resolve from Task evidence instead of Restart monitor while needsResolution is set and keeps the reported totals. resolveIndeterminateMonitor only writes usage that was missing. Mounted, ledger and HTTP tests cover this; no browser was run in this review.","inputs":["docs/user/automations.md","packages/contracts/src/external-monitor.ts","src-server/services/scheduling/scheduler-ledger.ts","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/AutomationMonitor.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Added monitorState.needsResolution to the job list and named the unresolved Task among the states that refuse a restart. Checked listJobs, monitorMutationBlocked and resolveIndeterminateMonitor. The HTTP suite lists the flag with known totals, gets 409 for restart and for missing evidence, resolves without changing the totals, then restarts to zero.","inputs":["docs/reference/api.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added ExternalMonitorState.needsResolution as a read-only flag that is independent of usageKnown and absent when nothing waits. BuiltinScheduler.listJobs sets it from the ledger's trigger state on every read, over any stored value.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Added the limit stop that settles a Task as indeterminate with known usage. Read enforce, settleMonitorTriggerUnsafe and readMonitorAccounting: the trigger that blocks a reset is named ahead of a newer one. The settlement exclusion still holds; a settled trigger no longer takes another trigger's live receipt, and an unreadable settlement time yields none.","inputs":["docs/architecture/modules/background-services.md","src-server/services/scheduling/monitor-task-supervisor.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the regenerated topic bundle. Only the scheduler architecture topic changed, matching the edited background services page. The scheduled job summary on this page does not describe monitor recovery.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler link against the ledger and scheduler edits. The map only points SchedulerLedger and BuiltinScheduler at the background services page, which was updated. No module or owner was added.","inputs":["docs/architecture/module-map.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the SchedulerLedger integrity statements. The edit changes which trigger the monitor accounting read returns and adds one field; integrity checks and the corrupt and unavailable outcomes are untouched.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Checked the no-replay and notification rules against the ledger edit. It changes a monitor accounting read only. A target still refuses a monitor, and run claims and notices are unchanged.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the external monitor references against the contract edit. The added read-only field does not change the monitor kind, its Task path or the supervisor role the proposal builds on.","inputs":["docs/design/automations.md","packages/contracts/src/external-monitor.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the API reference edit against this page's link to shared Task Agent requests. The edit is confined to the scheduler job list and monitor recovery.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edit against this page's link to the terminal socket transport. The edit is confined to the scheduler job list and monitor recovery.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Automation terms against the contracts edit. The glossary defines no monitor accounting term, and the added flag does not change a user-facing state label.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and contracts edits against this page's routing table. Both add one optional monitor field; the integration requirements and linked sections are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the readiness check section against the scheduler and ledger edits. Starter jobs have no monitor, so the changed accounting projection does not reach them.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the scheduler correlation keys against the scheduler edit. Attempt log fields and turn identities are unchanged; the edit adds one field to the listed monitor state.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the contracts scope against the edited reference. The new field is an optional addition to an existing domain shape, documented as the scope asks, with no new helper or subpath.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

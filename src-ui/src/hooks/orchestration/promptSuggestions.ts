@@ -8,7 +8,12 @@ function replySuggestion(reply: string) {
   const end = reply.trimEnd();
   const lastLine = end.slice(end.lastIndexOf('\n') + 1);
   const step = /^(?:\*\*)?Next step:(?:\*\*)? (.+)$/i.exec(lastLine);
-  if (step) return normalizePromptSuggestion(step[1]);
+  // "I can add a test" is the assistant's voice. Sent as is, it would speak for
+  // the person, so leave the turn to the engine's own prediction.
+  if (step)
+    return /^(?:I|we|you|let me)\b/i.test(step[1])
+      ? undefined
+      : normalizePromptSuggestion(step[1]);
   const offer =
     /^(?:Would you like me to|Do you want me to|Shall I) (.+)\?$/i.exec(
       lastLine,

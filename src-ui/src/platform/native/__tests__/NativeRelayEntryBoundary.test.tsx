@@ -270,7 +270,6 @@ vi.mock('../../androidSafeArea', async (importOriginal) => ({
   installAndroidSafeArea: () => {},
 }));
 vi.mock('../../../providers/context/index', () => ({}));
-vi.mock('../../../providers/voice/index', () => ({}));
 vi.mock('../../../views/native-relay/NativeRelayMemberShell', () => ({
   NativeRelayMemberShell: () => {
     useEffect(() => () => entry.retired(), []);

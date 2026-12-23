@@ -298,6 +298,9 @@ function namesRouteErrorModule(rootDir, fromFile, specifier) {
   );
 }
 
+/** Results of {@link routeErrorExportsOf}, valid while the text matches. */
+const routeErrorExports = new Map();
+
 /**
  * The names `file` exports that ARE the `RouteError` class, following
  * `export { RouteError } from`, `export { RouteError as X } from`, and
@@ -310,14 +313,20 @@ function namesRouteErrorModule(rootDir, fromFile, specifier) {
  * boundary fail loudly instead: it reports any re-export this cannot follow.
  */
 function routeErrorExportsOf(rootDir, absoluteFile) {
+  const text = readFileSync(absoluteFile, 'utf8');
+  // Common modules are imported by hundreds of routes; parse each text once.
+  const key = `${rootDir}\0${absoluteFile}`;
+  const known = routeErrorExports.get(key);
+  if (known?.text === text) return known.names;
   const relativeFile = toPosixPath(relative(rootDir, absoluteFile));
   const sourceFile = ts.createSourceFile(
     relativeFile,
-    readFileSync(absoluteFile, 'utf8'),
+    text,
     ts.ScriptTarget.Latest,
     true,
   );
   const names = new Set();
+  routeErrorExports.set(key, { text, names });
   for (const statement of sourceFile.statements) {
     if (!ts.isExportDeclaration(statement)) continue;
     const specifier = statement.moduleSpecifier;

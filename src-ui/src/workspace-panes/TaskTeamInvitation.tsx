@@ -7,8 +7,10 @@ import { Button } from '../components/Button';
 import { Checkbox } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
 import { RoomAgentProfile } from '../components/room/RoomAgentProfile';
+import { useAgentStewardship } from '../components/room/useAgentStewardship';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { SavedAgentTeams } from './SavedAgentTeams';
 import {
   readMembers,
   readTeam,
@@ -23,6 +25,7 @@ export default function TaskTeamInvitation({
   projectSlug,
   taskId,
   taskCreatedAt,
+  invitee,
   onClose,
   onPosted,
 }: {
@@ -30,6 +33,8 @@ export default function TaskTeamInvitation({
   projectSlug: string;
   taskId: string;
   taskCreatedAt: string;
+  /** The Agent a profile asked to invite. Chosen once its setup is read. */
+  invitee?: string;
   onClose(): void;
   onPosted(): void;
 }) {
@@ -42,6 +47,8 @@ export default function TaskTeamInvitation({
   ]);
   const [saved, setSaved] = useState(() => readTeam(key));
   const [picks, setPicks] = useState(saved ?? []);
+  const steward = useAgentStewardship(scope, projectSlug);
+  const [invited, setInvited] = useState(false);
   const [budget, setBudget] = useState('');
   const validBudget = !budget || /^\d+(?:\.\d{1,2})?$/.test(budget);
   const [deliverable, setDeliverable] = useState('');
@@ -79,6 +86,11 @@ export default function TaskTeamInvitation({
     roster.isSuccess && roster.isFetchedAfterMount && scope.isCurrent()
       ? roster.data
       : undefined;
+  const asked = members?.find((member) => member.id === invitee);
+  if (asked && !invited) {
+    setInvited(true);
+    setPicks([{ id: asked.id, revision: asked.revision }]);
+  }
   const selected = selection(members ?? [], picks);
   const missing = picks.filter(
     (pick) => !members?.some((member) => member.id === pick.id),
@@ -87,9 +99,11 @@ export default function TaskTeamInvitation({
     (pick, i) => !selected[i] && !missing.includes(pick),
   );
   const ready = selected.filter((member) => member?.ready);
+  // This tab keeps the team when the Station can't, or can't say.
+  const tabTeams = steward.supported === false || steward.unread;
   const changed = JSON.stringify(picks) !== JSON.stringify(saved ?? []);
   const { guard, DiscardModal } = useUnsavedGuard(
-    changed || !!deliverable || !!signOff || !!budget,
+    (tabTeams && changed) || !!deliverable || !!signOff || !!budget,
     () => !busy,
   );
   const canReview =
@@ -202,20 +216,22 @@ export default function TaskTeamInvitation({
             </>
           ) : (
             <>
-              <Button
-                disabled={
-                  !changed ||
-                  !!missing.length ||
-                  !!replaced.length ||
-                  !members ||
-                  roster.isFetching
-                }
-                onClick={save}
-              >
-                {picks.length || !saved?.length
-                  ? 'Save team'
-                  : 'Remove saved team'}
-              </Button>
+              {tabTeams && (
+                <Button
+                  disabled={
+                    !changed ||
+                    !!missing.length ||
+                    !!replaced.length ||
+                    !members ||
+                    roster.isFetching
+                  }
+                  onClick={save}
+                >
+                  {picks.length || !saved?.length
+                    ? 'Save team'
+                    : 'Remove saved team'}
+                </Button>
+              )}
               <Button variant="primary" disabled={!canReview} onClick={preview}>
                 Review invitation
               </Button>
@@ -273,9 +289,22 @@ export default function TaskTeamInvitation({
               )}
               {members.length ? (
                 <>
+                  {steward.supported && (
+                    <SavedAgentTeams
+                      client={steward.client}
+                      projectSlug={projectSlug}
+                      identity={steward.identity}
+                      picks={picks}
+                      valid={!missing.length && !replaced.length}
+                      onChoose={(next) => {
+                        setNotice('');
+                        setPicks(next.map((member) => ({ ...member })));
+                      }}
+                    />
+                  )}
                   <p>
-                    Choose up to {teamLimit} Project agents. Save the team to
-                    reuse it in this tab.
+                    Choose up to {teamLimit} Project agents.
+                    {tabTeams && ' Save the team to reuse it in this tab.'}
                   </p>
                   <div>
                     {members.map((member) => {

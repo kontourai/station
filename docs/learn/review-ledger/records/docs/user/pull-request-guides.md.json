@@ -36,7 +36,9 @@
 
     "src-ui/src/components/coding-layout/PullRequestChecks.tsx",
 
-    "tests/conversation-pull-request-links.spec.ts"
+    "tests/conversation-pull-request-links.spec.ts",
+
+    "tests/pull-request-review.spec.ts"
   ],
 
   "checks": [

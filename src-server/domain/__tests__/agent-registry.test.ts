@@ -21,6 +21,7 @@ import {
   ReservedStationIdentityError,
 } from '@kontourai/station-contracts/agent-identity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { waitForNextFileTime } from '../../__test-utils__/file-clock.js';
 import {
   AgentRegistryConflictError,
   acquireAgentIdentityMutationLockAtHome,
@@ -877,6 +878,8 @@ describe('agent registry', () => {
     await expect(
       updateAgentRegistry(loader, 0, (current) => {
         concurrent = JSON.stringify({ ...current, revision: 7 }, null, 2);
+        // The signature is size and file times, and this edit keeps the size.
+        waitForNextFileTime(path, join(home, 'clock-probe'));
         writeFileSync(path, concurrent);
         return current;
       }),

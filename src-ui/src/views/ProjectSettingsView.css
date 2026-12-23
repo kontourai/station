@@ -160,11 +160,6 @@
 }
 
 /* #5068 Project usage. */
-.project-settings__usage--stale dl,
-.project-settings__usage--stale table {
-  opacity: 0.6;
-}
-
 .project-settings__usage-totals {
   display: flex;
   flex-wrap: wrap;
@@ -200,7 +195,26 @@
   padding: var(--k-space-2);
   border-bottom: var(--k-border-thin) solid var(--k-line);
   text-align: start;
+  vertical-align: top;
+}
+
+/* Names give way so a figure never splits: only a name may break mid-word. */
+.project-settings__usage-table th:first-child {
+  inline-size: 40%;
+  padding-inline-start: 0;
+}
+
+.project-settings__usage-table tbody th {
   overflow-wrap: anywhere;
+}
+
+.project-settings__usage-table td {
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-settings__usage-table :is(th, td):last-child {
+  padding-inline-end: 0;
 }
 
 .project-settings__editor {
@@ -279,9 +293,15 @@
   min-block-size: 44px;
 }
 
-.project-views__row-title {
-  min-block-size: 44px;
-  text-align: start;
+/* The reorder wrapper makes each row an only child, which would otherwise drop
+   the shared row's padding and divider. */
+.project-views__row > .page-row.page-row--control-inline {
+  padding-block: var(--k-space-2);
+  border-block-end: 1px solid var(--border-primary);
+}
+
+.project-views__add {
+  margin-block-start: var(--k-space-4);
 }
 
 .project-settings__scroll {

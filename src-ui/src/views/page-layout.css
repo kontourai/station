@@ -344,11 +344,27 @@
 }
 
 /* A row with an icon, a tag or a link keeps them on the title's line. */
-.page-row__label--rich {
+.page-row__label--rich,
+.page-row__title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
+}
+/* A long title wraps beside its icon, never under it, and the icon stays on
+   the title's first line. An icon taller than the title centres the title. */
+.page-row__label--rich:has(> .page-row__icon) {
+  flex-wrap: nowrap;
+}
+.page-row__icon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 1lh;
+}
+.page-row__title {
+  min-width: 0;
 }
 
 /* A linked row: the title's link is stretched over the whole row, the aside
@@ -1231,5 +1247,114 @@
   :root:root:root select:not([multiple]):not([size]):not(.control--select) {
     appearance: auto;
     background-image: none;
+  }
+}
+
+/* Keep one table and its column headers across pane sizes. Narrow cells
+   repeat their column label visually, with wide values on their own line. */
+.page-data-table {
+  container: page-data-table / inline-size;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.page-data-table__pages {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+  font-variant-numeric: tabular-nums;
+}
+.page-data-table__pages button {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+.page-data-table table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--st-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text);
+}
+.page-data-table caption {
+  margin-block-end: var(--k-space-2);
+  font-weight: var(--st-w-strong);
+  text-align: start;
+}
+.page-data-table :is(th, td) {
+  padding: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+  text-align: end;
+  vertical-align: top;
+}
+.page-data-table th:first-child {
+  text-align: start;
+}
+.page-data-table thead,
+.page-data-table [data-label] {
+  color: var(--k-text-muted);
+}
+.page-data-table [data-label] {
+  display: none;
+}
+
+/* Keep column headings and numeric values intact before wrapping the row name. */
+.page-data-table thead th {
+  overflow-wrap: normal;
+}
+.page-data-table tbody th {
+  inline-size: 24%;
+}
+.page-data-table td:not([data-wide]) > div {
+  inline-size: max-content;
+  max-inline-size: 14ch;
+  margin-inline-start: auto;
+}
+
+@container page-data-table (max-width: 48rem) {
+  .page-data-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .page-data-table :is(table, caption, tbody) {
+    display: block;
+  }
+  .page-data-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--k-space-3) var(--k-space-4);
+    padding-block: var(--k-space-4);
+    border-block-end: var(--k-border-thin) solid var(--k-line);
+  }
+  .page-data-table :is(th, td) {
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+  .page-data-table tbody th,
+  .page-data-table td[data-wide] {
+    grid-column: 1 / -1;
+  }
+  .page-data-table tbody th,
+  .page-data-table td:not([data-wide]) > div {
+    inline-size: auto;
+    max-inline-size: none;
+    margin-inline-start: 0;
+  }
+  .page-data-table tbody th {
+    font-size: var(--st-prose);
+  }
+  .page-data-table td {
+    display: grid;
+    align-content: start;
+    gap: var(--k-space-1);
+  }
+  .page-data-table [data-label] {
+    display: block;
+  }
+  .page-data-table [data-label]::before {
+    content: attr(data-label);
   }
 }

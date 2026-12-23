@@ -309,7 +309,10 @@ export class ConversationHistoryReadService {
         summary.controlMode !== (session.controlMode ?? 'station-owned')
       )
         return undefined;
-      const delegationTitle = derivedConversationTitle(summary.delegationTitle);
+      const delegationTitle =
+        record.titleSource === 'user'
+          ? undefined
+          : derivedConversationTitle(summary.delegationTitle);
       const owned = ownedWorkByThread.get(record.threadId);
       const item: ConversationListItem = {
         id: record.conversationId,

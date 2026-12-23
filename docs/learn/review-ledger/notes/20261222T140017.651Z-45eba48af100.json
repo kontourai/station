@@ -1,0 +1,9 @@
+{
+  "revision": "c880fd799dcfe64a2eec91216339a7fcf038bc21",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Setup only: the journey asks again when Station refuses a delegation because its Agent list is still refreshing, after checking that no model request started. The unknown outcome, restart, blocked state and settlement assertions the guides describe are unchanged.","inputs":["tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Setup only: the journey asks again when Station refuses a delegation because its Agent list is still refreshing, after checking that no model request started. The unknown outcome, restart, blocked state and settlement assertions the guides describe are unchanged.","inputs":["tests/native-conversation-restart.spec.ts"]}
+  ]
+}

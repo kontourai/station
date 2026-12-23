@@ -74,13 +74,13 @@ jobs:
           - runner: ubuntu-22.04-arm
             target: linux-arm64
             format: tar.gz
-          - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'macos-15' || 'blacksmith-6vcpu-macos-15' }}
+          - runner: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-15' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
             target: darwin-arm64
             format: tar.gz
           - runner: macos-15-intel
             target: darwin-x64
             format: tar.gz
-          - runner: ${{ vars.STATION_CI_RUNNERS == 'github' && 'windows-latest' || 'blacksmith-4vcpu-windows-2025' }}
+          - runner: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
             target: win32-x64
             format: zip
     runs-on: ${{ matrix.runner }}

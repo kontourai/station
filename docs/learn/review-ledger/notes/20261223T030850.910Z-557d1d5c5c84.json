@@ -1,0 +1,7 @@
+{
+  "revision": "82bdbc5bdb04b4092a9bd3fae78fdfc7c75721f2",
+
+  "notes": [
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Checked the one changed paragraph: Nightly still has its own app identity and version sequence today, and the pointer says the identity is due to end but has not. The RC provenance rules are unchanged.","inputs":["docs/decisions/rc-promotion-provenance.md"]}
+  ]
+}

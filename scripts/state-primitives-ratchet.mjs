@@ -481,9 +481,24 @@ function canonicalPendingLabelSpans(file, content) {
     }
   }
   if (!imports.length) return [];
-  const options = { noResolve: true, noLib: true, jsx: ts.JsxEmit.Preserve };
-  const host = ts.createCompilerHost(options);
-  host.getSourceFile = (name) => (name === file ? source : undefined);
+  const options = {
+    noResolve: true,
+    noLib: true,
+    types: [],
+    jsx: ts.JsxEmit.Preserve,
+  };
+  const host = {
+    getSourceFile: (name) => (name === file ? source : undefined),
+    getDefaultLibFileName: () => '',
+    writeFile: () => {},
+    getCurrentDirectory: () => process.cwd(),
+    getDirectories: () => [],
+    fileExists: (name) => name === file,
+    readFile: (name) => (name === file ? content : undefined),
+    getCanonicalFileName: (name) => name,
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => '\n',
+  };
   const checker = ts.createProgram([file], options, host).getTypeChecker();
   const symbols = new Set(
     imports
@@ -966,7 +981,15 @@ function main() {
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
 
   const files = listTrackedTsxFiles();
-  const readFile = (file) => readFileSync(file, 'utf8');
+  const fileContents = new Map();
+  const readFile = (file) => {
+    let text = fileContents.get(file);
+    if (text === undefined) {
+      text = readFileSync(file, 'utf8');
+      fileContents.set(file, text);
+    }
+    return text;
+  };
 
   // Fail closed BEFORE counting: a ratchet whose enumeration is short of its
   // declared scope reports "count N <= ceiling" over a tree it never walked

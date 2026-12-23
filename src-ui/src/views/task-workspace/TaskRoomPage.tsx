@@ -45,6 +45,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
+import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
 import { TaskAgentLine } from '../project-page/TaskAgentLine';
@@ -231,16 +232,25 @@ export function TaskRoomHeader({
               },
             ]}
           />
-          {notice && (
-            <p className="task-room-inline-status" role="alert">
-              {notice}
-            </p>
-          )}
         </div>
       </PageFrameActions>
+      {/* Below the controls, so a message never moves them. */}
+      <div className="task-room-header-notices">
+        <ProjectTaskRoomPresenceNotice taskId={task.id} />
+        {notice && (
+          <p className="task-room-inline-status" role="alert">
+            {notice}
+          </p>
+        )}
+      </div>
       {derivation && (
         <div className="task-room-attention">
-          <TaskAgentLine derivation={derivation} presentation={presentation} />
+          {derivation.rung !== 'roomRequest' && (
+            <TaskAgentLine
+              derivation={derivation}
+              presentation={presentation}
+            />
+          )}
           {engine && <span>{engine}</span>}
           {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
             <Tag className="tag--wrap">

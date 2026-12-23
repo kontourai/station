@@ -110,6 +110,7 @@ describe('registry', () => {
     expect([...namedTools(text)].sort()).toEqual(
       [
         'delegate_task',
+        'list_delegation_environments',
         'list_delegation_targets',
         'list_engine_setup',
         'open_engine_setup',
@@ -323,6 +324,39 @@ describe('composition', () => {
         tool,
       );
     }
+  });
+
+  test('says when to delegate only as far as the offered tools allow', () => {
+    const text = (names: string[], delegated = false) =>
+      composeStationInstructions(
+        caps({
+          controlTools: new Set(names),
+          delegated,
+          canDelegateFromChild: delegated,
+        }),
+      )?.text ?? '';
+    const SPLIT = 'Split only independent work. Name the proof';
+    const DEVICE = 'If work needs an OS, choose a Station';
+    const REVIEW = 'For a review, prefer a ready model family other than';
+    const every = [
+      'delegate_task',
+      'list_delegation_targets',
+      'list_delegation_environments',
+    ];
+    for (const line of [SPLIT, DEVICE, REVIEW])
+      expect(text(every)).toContain(line);
+    // The rules the guidance must not loosen are still said beside it.
+    expect(text(every)).toContain('Native subagents only on request.');
+    expect(text(every)).toContain('Get approval to switch Agent or model.');
+
+    expect(text(['delegate_task'])).toContain(SPLIT);
+    expect(text(['delegate_task'])).not.toContain(DEVICE);
+    // Without the target list a ready model is not knowable.
+    expect(text(['delegate_task'])).not.toContain(REVIEW);
+    // A delegated child stays on this Station, so it is not told to choose one.
+    expect(text(every, true)).toContain(SPLIT);
+    expect(text(every, true)).not.toContain(DEVICE);
+    expect(text(every.slice(1))).not.toMatch(/Split only|choose a Station/);
   });
 
   test('omits whole sections when their tools are not offered', () => {
@@ -597,12 +631,23 @@ describe('digest and wrapper', () => {
 // below are the base commit's own output: `composeStationInstructions` of
 // `54be624b39` (`git show 54be624b39:` this module, run on 2026-12-18 against
 // these exact inputs), recorded as `sha256[0..16]:bytes` of the text. They
-// are not this tree's output read back.
+// are not this tree's output read back. The guidance on when to delegate came
+// later and is said to every session that can delegate, so it is set aside
+// here, by its exact lines; anything else that changes still fails.
 describe('a session without the default set is told what the base commit told it', () => {
   const digest = (text: string | undefined) =>
     text === undefined
       ? 'none'
       : `${createHash('sha256').update(text).digest('hex').slice(0, 16)}:${Buffer.byteLength(text)}`;
+  const WHEN_TO_DELEGATE = [
+    '- Split only independent work. Name the proof each child must return.\n',
+    '- If work needs an OS, choose a Station that has it with `list_delegation_environments`. An unlisted fact is unknown.\n',
+    '- For a review, prefer a ready model family other than the author’s unless the user named one.\n',
+    // The ToolSearch line loads the tool the guidance names.
+    'mcp__station-control__list_delegation_environments,',
+  ];
+  const withoutWhenToDelegate = (text: string | undefined) =>
+    WHEN_TO_DELEGATE.reduce((rest, added) => rest?.replace(added, ''), text);
   const shape = {
     browser: false,
     devices: false,
@@ -647,7 +692,9 @@ describe('a session without the default set is told what the base commit told it
   };
 
   test.each(Object.entries(INPUTS))('%s', (_label, [input, recorded]) => {
-    expect(digest(composeStationInstructions(input)?.text)).toBe(recorded);
+    expect(
+      digest(withoutWhenToDelegate(composeStationInstructions(input)?.text)),
+    ).toBe(recorded);
   });
 
   test('only the default set, which cannot wait on a Session, is told a result arrives and not to poll', () => {

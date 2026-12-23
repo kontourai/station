@@ -12,7 +12,7 @@ import { AppViewPickerSurface } from '../../components/app-views/AppViewPickerSu
 import { projectViewRows } from '../../components/app-views/app-view-model';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { glyph } from '../../components/icons/Glyph';
+import { GripGlyph } from '../../components/icons/GripGlyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
@@ -29,7 +29,6 @@ import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
 const loadAddViewMenu = () => import('../../components/app-views/AddViewMenu');
-const GripGlyph = glyph('M6 3h.1M10 3h.1M6 8h.1M10 8h.1M6 13h.1M10 13h.1');
 type View = ReturnType<typeof projectViewRows>[number];
 
 export default function ViewsSection({
@@ -121,38 +120,26 @@ export default function ViewsSection({
         <SkeletonBlock count={2} label="Loading views" />
       ) : (
         <>
-          <PageRow label="Overview">
-            <Tag>Always shown</Tag>
-          </PageRow>
+          <PageRow
+            className="page-row--control-inline"
+            title="Overview"
+            control={<Tag>Always shown</Tag>}
+          />
           {rows.map((row, index) => {
             const reorder = rowReorderProps(index);
             return (
-              <div key={row.slug} ref={reorder.registerRow}>
+              <div
+                key={row.slug}
+                ref={reorder.registerRow}
+                className="project-views__row"
+              >
                 <PageRow
                   className="page-row--control-inline"
-                  title={
-                    mobile && canUpdateViews ? (
-                      <Button
-                        className="project-views__row-title"
-                        variant="ghost"
-                        onClick={() => setSelected(row.slug)}
-                      >
-                        {row.label}
-                      </Button>
-                    ) : (
-                      row.label
-                    )
-                  }
-                  icon={
-                    !mobile && canUpdateViews ? (
-                      <Button
-                        variant="ghost"
-                        aria-label={`Move ${row.label}`}
-                        {...reorder.handleProps}
-                      >
-                        <GripGlyph />
-                      </Button>
-                    ) : undefined
+                  title={row.label}
+                  onSelect={
+                    mobile && canUpdateViews
+                      ? () => setSelected(row.slug)
+                      : undefined
                   }
                   description={
                     row.appId
@@ -181,15 +168,26 @@ export default function ViewsSection({
                           Remove
                         </Button>
                       )}
+                      {!mobile && canUpdateViews && (
+                        <Button
+                          variant="ghost"
+                          aria-label={`Move ${row.label}`}
+                          {...reorder.handleProps}
+                        >
+                          <GripGlyph />
+                        </Button>
+                      )}
                     </ResponsiveSurfaceActions>
                   }
                 />
               </div>
             );
           })}
-          <PageRow label="Files">
-            <Tag>Always shown</Tag>
-          </PageRow>
+          <PageRow
+            className="page-row--control-inline"
+            title="Files"
+            control={<Tag>Always shown</Tag>}
+          />
         </>
       )}
       <span className="sr-only" aria-live="polite">
@@ -198,7 +196,11 @@ export default function ViewsSection({
       {!canUpdateViews && (
         <p className="editor-hint">Update Station to reorder or hide views.</p>
       )}
-      <Button ref={addAnchor} onClick={() => setAdding(true)}>
+      <Button
+        ref={addAnchor}
+        className="project-views__add"
+        onClick={() => setAdding(true)}
+      >
         Add one of your apps
       </Button>
       {adding && (

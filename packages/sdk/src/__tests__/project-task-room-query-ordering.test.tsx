@@ -202,6 +202,46 @@ test.each(['in-flight', 'failed'] as const)(
   },
 );
 
+test('a disabled history read ignores stream progress, reads once when enabled, and is not retried after a refusal', async () => {
+  const refusal = Object.assign(new Error('Room not found'), { status: 404 });
+  historyRead.mockReset().mockRejectedValue(refusal);
+  const client = new QueryClient();
+  const view = renderHook(
+    ({ enabled }) => {
+      useProjectTaskRoomStream('held-task');
+      return useProjectTaskRoomHistoryQuery('held-task', { enabled });
+    },
+    {
+      initialProps: { enabled: false },
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  try {
+    const progress = () =>
+      act(async () => {
+        callbacks!.onEvent({ kind: 'room', value: {} });
+        callbacks!.onEvent({ kind: 'snapshot', value: {} });
+      });
+    await waitFor(() => expect(callbacks).toBeDefined());
+    await progress();
+    expect(historyRead).not.toHaveBeenCalled();
+
+    view.rerender({ enabled: true });
+    await waitFor(() => expect(view.result.current.error).toBe(refusal));
+    await progress();
+    expect(historyRead).toHaveBeenCalledTimes(1);
+    expect(
+      client.getQueryState(projectTaskRoomQueries.history('held-task').queryKey)
+        ?.error,
+    ).toBe(refusal);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
+
 test('committed settlement replaces only its exact observed document object', () => {
   const client = new QueryClient();
   const observed = { kind: 'snapshot' as const, revision: 'rev1', text: 'one' };

@@ -418,7 +418,7 @@ function PatchDisclosure({
     <>
       <Button
         size="sm"
-        variant="secondary"
+        variant="ghost"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >

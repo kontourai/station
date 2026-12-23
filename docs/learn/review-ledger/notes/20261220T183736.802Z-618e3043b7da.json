@@ -1,0 +1,9 @@
+{
+  "revision": "c6aceb3c388ff38fcb2fd622595b47c7e9303d2f",
+
+  "notes": [
+    {"path":"docs/design/plugin-authority-model.md","note":"Compared the Chromium harness with the ready installation response, browser registry and scoped Desktop asset protocol. The browser now selects its own adapter and requests the exact installed stylesheet and script paths. The same-origin nonce and cross-origin refusal assertions are unchanged. The correction leaves native capabilities, host enrollment, supervisor listener ownership and process handoff unchanged. No native execution is claimed.","inputs":["tests/plugin-bundle-csp.spec.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared the Chromium harness with the ready installation response, browser registry and scoped Desktop asset protocol. The browser now selects its own adapter and requests the exact installed stylesheet and script paths. The same-origin nonce and cross-origin refusal assertions are unchanged. The correction leaves native capabilities, host enrollment, supervisor listener ownership and process handoff unchanged. No native execution is claimed.","inputs":["tests/plugin-bundle-csp.spec.ts"]}
+  ]
+}

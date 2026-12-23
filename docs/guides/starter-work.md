@@ -78,8 +78,13 @@ Activity, Linked chats and any subtasks. **Chat** opens the shared discussion.
 **Linked chats** opens Agent conversations with their own access rules.
 **Plan** also shows the linked tracker item, Task memory and, for a done Task,
 lessons for the Project. **Details** contains identity, workspace metadata,
-Basis, references and inspection. Subtask completion leaves the parent's
-status for its owner to decide.
+Basis, references and inspection.
+
+To add a subtask, enter a title under **Details → Subtasks** and select
+**Add subtask**. You can switch Task views while you write. **Overview** and
+**Details** share the draft until you submit it or discard it. If Station
+cannot confirm creation, use **Retry creation** to repeat the same request.
+Completing a subtask leaves the parent's status for its owner to decide.
 
 With **Task capabilities** enabled in **Settings → Advanced → Feature previews**,
 Details includes the capability and evidence path. Open **Inspect Project
@@ -117,11 +122,13 @@ visible. Run `station doctor` for a local diagnosis.
 Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
 Open **Conversation → Invite team** in a Task you can read and write. Select
 the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
-Choose up to 12 Agents. **Save team** keeps their IDs and setup fingerprints
-for other Tasks in this Project in the same tab. If an Agent's definition or
-engine changes, inspect the Agent and select it again or remove it. **Refresh
-availability** rechecks an unavailable Agent. Clear the selection and choose
-**Remove saved team** to forget it.
+Choose up to 12 Agents, or start from a **Saved team**. An Admin, Owner or the
+Station operator can open **Save as a team**, name the selection and keep it for
+the whole Project. A saved team grants no access and starts nothing. If an
+Agent's definition or engine changed since, inspect the Agent and select it
+again or remove it. Members you can't see are counted, not named. **Refresh
+availability** rechecks an unavailable Agent. A Station without saved teams
+keeps one team in this browser tab instead.
 
 Enter the expected deliverable and proposed sign-off. You can include a
 proposed spending limit in US dollars. These details apply to this invitation

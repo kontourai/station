@@ -218,7 +218,13 @@
 
     "src-ui/src/__tests__/dialog-history.browser.test.tsx",
 
-    "src-ui/src/components/chat/transcriptChildProjection.ts"
+    "src-ui/src/components/chat/transcriptChildProjection.ts",
+
+    "src-ui/src/hooks/useBackgroundTasks.ts",
+
+    "src-ui/src/workspace-panes/agents/chatRollup.ts",
+
+    "src-ui/src/workspace-panes/agents/DelegateOutcome.tsx"
   ],
 
   "checks": [

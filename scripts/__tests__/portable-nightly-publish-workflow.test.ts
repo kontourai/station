@@ -615,8 +615,17 @@ describe('Nightly caller', () => {
       source_sha: expr('needs.test-gate.outputs.source_sha'),
       marketing_version: expr('needs.native-stage.outputs.marketing_version'),
       version_code: expr('needs.native-stage.outputs.bundle_version'),
+      security_decision: expr(
+        'needs.advisory.outputs.decision || needs.security-exception.outputs.decision',
+      ),
+      security_policy: expr('needs.advisory.outputs.policy_sha'),
     });
-    expect(caller.needs).toEqual(['test-gate', 'native-stage']);
+    expect(caller.needs).toEqual([
+      'test-gate',
+      'native-stage',
+      'advisory',
+      'security-exception',
+    ]);
     const parts = conjuncts(caller.if ?? '');
     for (const required of [
       "needs['test-gate'].result == 'success'",

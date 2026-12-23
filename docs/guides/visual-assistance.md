@@ -14,6 +14,8 @@ Try “What changed when I saved?” or “Where do I go next?”
 
 - Type and press the up arrow to send. For dictation, tap the microphone,
   then the check mark to review your words. **⋯ → Recent questions** shows earlier replies.
+  The microphone appears once you choose a dictation service in **Settings →
+  Voice**.
 - With browser WebSpeech input and playback available, tap the waveform
   (**Hands-free**), then **Start listening**.
   Each pause in speech can send a question automatically. Station reads the start

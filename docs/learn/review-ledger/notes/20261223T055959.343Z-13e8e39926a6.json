@@ -1,0 +1,11 @@
+{
+  "revision": "123a14b05838446e8a67fa58173ae2b4b3c461f1",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"One test file was added to the test:windows:portable script. Searched each page for the Windows floor: only the testing guide lists its files, and it was updated. The other pages cite package.json for different scripts, dependencies or workspace rules, which did not change.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"One test file was added to the test:windows:portable script. Searched each page for the Windows floor: only the testing guide lists its files, and it was updated. The other pages cite package.json for different scripts, dependencies or workspace rules, which did not change.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"One test file was added to the test:windows:portable script. Searched each page for the Windows floor: only the testing guide lists its files, and it was updated. The other pages cite package.json for different scripts, dependencies or workspace rules, which did not change.","inputs":["package.json"]}
+  ]
+}

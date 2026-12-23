@@ -214,6 +214,37 @@ export abstract class SessionListingReader extends ConversationHistoryQuery {
   }
 
   /**
+   * The name a person gave each thread's conversation; a thread whose
+   * conversation has none is absent. One chunked query for the whole set, like
+   * the reads around it.
+   */
+  conversationNamesForThreads(
+    threadIds: readonly string[],
+  ): Map<string, string> {
+    const result = new Map<string, string>();
+    for (const chunk of this.chunkArray(
+      [...new Set(threadIds)],
+      EVENT_STORE_BATCH_CHUNK_SIZE,
+    )) {
+      const rows = this.db
+        .prepare(
+          `SELECT ids.value AS thread_id, n.name
+           FROM json_each(?) ids
+           LEFT JOIN orchestration_conversation_sessions s
+             ON s.session_id = ids.value
+           JOIN orchestration_conversation_names n
+             ON n.conversation_id = COALESCE(s.conversation_id, ids.value)`,
+        )
+        .all(JSON.stringify(chunk)) as Array<{
+        thread_id: string;
+        name: string;
+      }>;
+      for (const row of rows) result.set(row.thread_id, row.name);
+    }
+    return result;
+  }
+
+  /**
    * #2310: what the store knows about each thread's whole CONVERSATION that
    * the thread's own events cannot say — the lineage half of the Draft
    * derivation (`deriveSessionDraft`). Over every Session of the conversation

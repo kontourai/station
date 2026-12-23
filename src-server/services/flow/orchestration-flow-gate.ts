@@ -35,6 +35,7 @@ import {
   type FlowEvaluationResult,
   FlowRunInvalidError,
   type FlowRunService,
+  type FlowRunStatus,
 } from './flow-run-service.js';
 import {
   describeUnreachableGateClaims,
@@ -78,15 +79,6 @@ function readStringMetadata(
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
-/**
- * Create (or idempotently re-attach) the Flow run for a starting session.
- * Returns null when the workspace has no valid Flow definitions — sessions in
- * non-Flow workspaces are untouched.
- *
- * Definition choice: explicit `metadata.flowDefinition` wins; otherwise the
- * single valid definition; otherwise the first by stable id order. The choice
- * is recorded in the run params (`definition_selection`).
- */
 /** A warning raised while attaching, for the caller to publish and log. */
 export interface FlowAttachWarning {
   code: string;
@@ -142,7 +134,7 @@ export async function attachFlowRunForSessionStart(options: {
 
   const runId = flowSessionRunId(input.threadId);
   let definitionId: string;
-  let resumed: boolean;
+  let existing: FlowRunStatus | undefined;
   try {
     const result = await flowRunService.startRun(input.cwd, {
       definition: selected.path,
@@ -154,7 +146,6 @@ export async function attachFlowRunForSessionStart(options: {
       },
     });
     definitionId = result.state.definition_id;
-    resumed = false;
   } catch (error: unknown) {
     // Resume ONLY on the run-already-exists case. This is matched on Flow's
     // stable error CODE, not its message: the message changed under Flow 3
@@ -167,16 +158,29 @@ export async function attachFlowRunForSessionStart(options: {
     ) {
       throw error;
     }
-    const existing = await flowRunService.getRun(input.cwd, runId);
+    // Different thread IDs can collapse to the same directory name.
+    existing = await flowRunService.getRun(input.cwd, runId);
+    if (
+      existing.state.params?.session_thread_id !== input.threadId ||
+      existing.state.subject !== `session:${input.threadId}` ||
+      existing.state.definition_id !== selected.id
+    ) {
+      options.emitWarning?.({
+        code: 'flow.run-binding-conflict',
+        message:
+          'Could not attach the requested Flow. The saved run belongs to a different session or definition.',
+        details: { runId, definitionId: selected.id },
+      });
+      return null;
+    }
     definitionId = existing.state.definition_id;
-    resumed = true;
   }
 
   const event = buildFlowRunAttachedEvent({
     input,
     runId,
     definitionId,
-    resumed,
+    resumed: existing !== undefined,
   });
 
   // Enrichment is fail-soft: the binding itself is already durable, and a
@@ -184,7 +188,7 @@ export async function attachFlowRunForSessionStart(options: {
   // then simply carries no freshness, which surfaces render as "unknown"
   // rather than as progress.
   try {
-    const run = await flowRunService.getRun(input.cwd, runId);
+    const run = existing ?? (await flowRunService.getRun(input.cwd, runId));
     event.currentStep = run.state.current_step;
     event.freshness = deriveFlowRunFreshness({
       state: run.state,
@@ -194,7 +198,7 @@ export async function attachFlowRunForSessionStart(options: {
     // Once per run, not once per attach: the diagnostic describes the
     // definition, which cannot change under a deterministic run id, so a
     // resumed attach would only repeat a warning already in history.
-    if (!resumed && options.emitWarning) {
+    if (!existing && options.emitWarning) {
       const diagnostic = detectUnreachableGateClaims(
         run.definition,
         options.routingPolicy,

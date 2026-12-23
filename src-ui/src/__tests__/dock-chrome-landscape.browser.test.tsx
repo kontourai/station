@@ -1397,7 +1397,7 @@ function edge(page: Page) {
       backTop: back.top - dock.top,
       backHeight: back.height,
       backTakesItsTopEdge: hit?.getAttribute('data-testid') === 'back',
-      // The strip takes a press on the band and just above the dock.
+      // Check the strip and the page immediately above it separately.
       stripTakesBand:
         document.elementFromPoint(centre, dock.top + band.height / 2) ===
         handle,
@@ -1451,9 +1451,10 @@ test.each(THEMES)(
         expect(measured.backHeight, `${name}: control height`).toBe(44);
         expect(measured.backTakesItsTopEdge, `${name}: control hit`).toBe(true);
         expect(measured.stripTakesBand, `${name}: strip hit`).toBe(true);
-        // Under the toolbar a full-screen dock has no page above it to reach.
-        if (name !== 'full')
-          expect(measured.stripTakesAbove, `${name}: reach above`).toBe(true);
+        // A resting bar must leave visible page controls tappable right to its edge.
+        expect(measured.stripTakesAbove, `${name}: reach above`).toBe(
+          name !== 'full' && name !== 'collapsed',
+        );
         // The band is a surface of its own, and the grip reads on it.
         expect(measured.bandFill, `${name}: band fill`).not.toBe(
           measured.rowFill,
@@ -1638,6 +1639,35 @@ test('at 390x844 the page scrolls its last row clear of the collapsed bar, home 
     expect(found.scrollerBottom).toBeLessThanOrEqual(found.dockTop);
     expect(found.lastRowBottom).toBeLessThanOrEqual(found.dockTop);
     await shot(page, 'collapsed-last-row-390-dark');
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('centering a desktop row uses the visible space above the inline chat', async () => {
+  const { browser, page, errors } = await open(1440, 844, 'light');
+  try {
+    await setDock(page, { state: 'half', height: 380 });
+    const row = page.getByTestId('row-7');
+    await row.evaluate((node) =>
+      node.scrollIntoView({ block: 'center', behavior: 'instant' }),
+    );
+    const bounds = await row.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const top = document
+        .querySelector('.app-toolbar')!
+        .getBoundingClientRect().bottom;
+      const bottom = document
+        .querySelector('#chat-dock')!
+        .getBoundingClientRect().top;
+      return {
+        above: rect.top - top,
+        below: bottom - rect.bottom,
+      };
+    });
+    expect(bounds.above).toBeGreaterThan(0);
+    expect(Math.abs(bounds.above - bounds.below)).toBeLessThanOrEqual(2);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

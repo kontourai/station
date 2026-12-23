@@ -38,11 +38,13 @@ export function useEndFarBelowView(
   openedAtEnd: () => number,
 ) {
   const [far, setFar] = useState(false);
-  const measureRef = useRef<(() => void) | null>(null);
   const openedAtEndRef = useRef(openedAtEnd);
   openedAtEndRef.current = openedAtEnd;
   useLayoutEffect(() => {
     void chatId;
+    // The button only appears away from the end. While following a reply,
+    // avoid a second layout read on every streaming row resize.
+    if (!away) return;
     const element = scrollElement.current;
     if (!element) return;
     const measure = () => {
@@ -59,11 +61,9 @@ export function useEndFarBelowView(
     };
     setFar(false);
     measure();
-    measureRef.current = measure;
     element.addEventListener('scroll', measure, { passive: true });
     if (typeof ResizeObserver === 'undefined')
       return () => {
-        measureRef.current = null;
         element.removeEventListener('scroll', measure);
       };
     // The view resizing (a keyboard) and content growing below a reader who
@@ -88,16 +88,12 @@ export function useEndFarBelowView(
     });
     children.observe(element, { childList: true });
     return () => {
-      measureRef.current = null;
       element.removeEventListener('scroll', measure);
       sizes.disconnect();
       children.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
-  }, [scrollElement, chatId]);
-  useLayoutEffect(() => {
-    if (away) measureRef.current?.();
-  }, [away]);
+  }, [scrollElement, chatId, away]);
   return far;
 }
 

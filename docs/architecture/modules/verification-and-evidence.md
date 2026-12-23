@@ -322,7 +322,9 @@ requires a clean committed baseline, owns child processes through the shared
 process helper, records exact replacement bytes, and verifies baseline,
 intended caught failure and restored pass. Restoration refuses to overwrite
 intervening edits. A nonzero exit from missing prerequisites or empty selection
-is not a caught behavioral defect. The mutation runner starts only the case's
+is not a caught behavioral defect. Ordinary focused tests apply every
+registered edit in memory and look up its named test, so a stale case fails
+without injecting anything. The mutation runner starts only the case's
 focused test run, not a Station app. The default profiling lane runs each journey
 through the canonical E2E runner (`scripts/run-e2e-suite.mjs`), which keeps
 ownership of the Station app, home and ports. The opt-in UI-only

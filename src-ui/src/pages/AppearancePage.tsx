@@ -10,6 +10,7 @@ import { CheckGlyph } from '../components/icons/Glyph';
 import { PageCallout } from '../components/PageCallout';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
+import { SectionPreview } from '../components/SectionPreview';
 import { SegmentedChoice } from '../components/SegmentedChoice';
 import { TextSizeControl } from '../components/TextSizeControl';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
@@ -595,6 +596,7 @@ export function AppearancePage() {
               name="appearance-density"
               label="Density"
               options={DENSITY_OPTIONS}
+              preview={(density) => <SectionPreview preview={density} />}
               value={resolveDensity(settings.density)}
               onChange={(next) => setDeviceSetting('density', next)}
             />
@@ -626,6 +628,17 @@ export function AppearancePage() {
               name="appearance-answer-width"
               label="Answer width"
               options={ANSWER_WIDTH_OPTIONS}
+              preview={(width) => (
+                <SectionPreview
+                  preview={
+                    width === 'comfortable'
+                      ? 'narrow'
+                      : width === 'full'
+                        ? 'edge'
+                        : 'wide'
+                  }
+                />
+              )}
               value={settings.chatAnswerWidth}
               onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
             />

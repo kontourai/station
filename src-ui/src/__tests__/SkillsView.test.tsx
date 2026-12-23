@@ -679,6 +679,11 @@ describe('SkillsView', () => {
         { name: 'Remove', danger: true },
       ]);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+      expect(uninstallSkillMock).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(uninstallSkillMock).not.toHaveBeenCalled();
+      chooseOverflow('More skill actions', 'Remove');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
       expect(uninstallSkillMock).toHaveBeenCalledWith(
         'release-check',
         expect.anything(),

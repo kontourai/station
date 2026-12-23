@@ -7,6 +7,7 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   agentSaveErrorMessage,
   buildAgentPayload,
+  buildAgentUpdatePayload,
   cloneableAgentFields,
   createEmptyAgentForm,
   createNewAgentForm,
@@ -233,7 +234,7 @@ describe('agents view utils', () => {
     }
   });
 
-  test('validates whole-number step caps and clears an authored cap explicitly', () => {
+  test('validates whole-number step caps and sends explicit clears only for saved overrides', () => {
     const form = { ...createEmptyAgentForm(), slug: 'writer' };
     for (const maxSteps of ['0', '1.5', '101']) {
       expect(validateAgentForm({ ...form, maxSteps }, false).maxSteps).toBe(
@@ -241,9 +242,18 @@ describe('agents view utils', () => {
       );
     }
     expect(buildAgentPayload({ ...form, maxSteps: '8' }).maxSteps).toBe(8);
-    expect(
-      buildAgentPayload(form, { previousMaxSteps: '8' }).maxSteps,
-    ).toBeNull();
+    const saved = {
+      ...form,
+      maxSteps: '8',
+      region: 'us-east-1',
+      guardrails: { temperature: 0.3 },
+    };
+    expect(buildAgentUpdatePayload(form, saved)).toEqual({
+      maxSteps: null,
+      region: '',
+      guardrails: null,
+    });
+    expect(buildAgentUpdatePayload(form, form)).toEqual({});
     expect(buildAgentPayload(form).maxSteps).toBeUndefined();
   });
 

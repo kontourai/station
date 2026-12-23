@@ -181,6 +181,7 @@ Use this route for weak-test cleanup, fixture repairs, and performance work. The
 | Restored conversation fixtures | `tests/helpers/runtime-conversation-fixture.ts` | An explicit backend `/open` result and canonical conversation event window, independently of client storage seeds. The caller declares continuation authority. |
 | Unknown API reads | `tests/helpers/fixture-audit.ts`, `station-shell-fixtures.ts` | Explicit method/response shapes; omitted requests fail the audited test instead of returning false empty inventories. |
 | User interaction policy | `npm run test:fixtures:check` | Detects known source patterns that bypass Playwright actionability. The `test:fixtures:guard` command runs this check plus its known-bad, fixture, recovery, and profile-schema tests inside `verification:policy:gate` and therefore `ci:fast`. |
+| Repo guardrail proof | `npm run proof:repo-guardrails` | Checks that guarded files still hold the shapes their rules look for. It runs on every pull request inside `verification:policy:gate`, because editing a guarded file can break the proof without touching its script. |
 | Test temp directories | `src-server/__test-utils__/temp-dirs.ts`, `npm run test-temp-dir:ratchet` | `trackTempDirs()` removes each directory in an after-hook, so a failing test does not leak it into the shared temp dir. The ratchet holds raw `mkdtemp` calls per test file at its baseline inside `verification:policy:gate`; lower a row with `--update` after migrating a file. |
 | Critical assertion strength | `npm run test:mutation:smoke` | Baseline green, known injected defect caught by the named assertion, source restored, restored green. |
 | Journey diagnosis | `npm run test:journeys:profile -- --samples=3` | Raw browser CPU/heap profiles, React commit counts, DOM mutations, storage calls, long tasks, and timings on registered user-journey phases. No uncalibrated latency threshold. |
@@ -508,12 +509,13 @@ owns its metrics, budgets, baseline recording and gaps.
 
 The runner requires a clean linked worktree, takes an exclusive lock, owns the test process tree, and retains baseline/injected/restored logs and recovery bytes under `.kontourai/test-mutations/`. An import error, missing test, wrong root, timeout, truncated output, or unrelated failure is not catch evidence. Restoration only replaces the exact injected bytes; intervening edits are preserved. After an abnormal interruption, inspect the record and run `npm run test:mutation:smoke -- --recover=<path/to/recovery.json>` on the same revision. Recovery refuses a live owner and verifies original bytes against git. Run the case again after recovery.
 
-The mutation suite is deliberately focused and opt-in. Its runner safety and policy catch tests run in ordinary focused verification; the application mutations themselves are not injected during general CI or while another process owns the worktree.
+The mutation suite is deliberately focused and opt-in. Its runner safety and policy catch tests run in ordinary focused verification; the application mutations themselves are not injected during general CI or while another process owns the worktree. Those catch tests also apply every registered edit in memory and check that its named test still exists, so a case that no longer matches the source fails on the change that moved it. That does not show the assertion still catches the defect: after repairing a case, run it.
 
 ## Actions workflow inventory
 
 Dependency advisory scans are not part of PR, merge-queue or Nightly feature
-verification. The central scheduled scan retains one assigned actionable tracker;
+verification. Nightly publishers check a
+[separate decision](dependency-security.md#nightly-publication). The central scheduled scan retains one assigned actionable tracker;
 Stable RC/final publication runs a fresh exact-source audit using trusted policy.
 This does not remove secret scanning, dependency review, signatures, integrity or
 functional checks. See [dependency security](dependency-security.md#where-the-scan-runs).
@@ -803,7 +805,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`qualification-after-repair.yml`](../../.github/workflows/qualification-after-repair.yml) | Qualify landed repair | **Main: Qualify landed repair** | after `PR: CI` runs on `main`. |
 | [`qualification-repair.yml`](../../.github/workflows/qualification-repair.yml) | Qualification repair | **Main: Qualification repair** | after `Main: Qualification`; manual dispatch. |
 | [`recover-terminal-capacity-owner.yml`](../../.github/workflows/recover-terminal-capacity-owner.yml) | Recover terminal physical-host capacity owner | **Tool: Recover terminal capacity owner** | manual dispatch. |
-| [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
+| [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by `Nightly`, tagged staging, protected release publication, manual npm publication and TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
 | [`secret-scan-controls.yml`](../../.github/workflows/secret-scan-controls.yml) | — | **Tool: Secret scan controls** | manual dispatch. |
@@ -856,8 +858,9 @@ separate identities.
 ### Investigate repeated CI failures
 
 When several unrelated PRs fail the same source scan, compare the offending
-file on the PR head and current main. The advisory `Repository source scans`
-job reads the PR head. Reproduce the named test on the composed candidate
+file on the PR head and current main. On a PR the `Repository source scans`
+job reads the PR head and is advisory; the merge queue runs it on the queued
+candidate and requires it. Reproduce the named test on the composed candidate
 in an isolated worktree. If main already contains the fix and the composed
 test passes, avoid pushing a main-only refresh that restarts every PR check.
 Keep genuine regressions and required failures blocking.
@@ -1297,6 +1300,7 @@ and prints its reason; anything it cannot read decides heavy.
 Arming (`auto_merge_enabled`, run name `PR armed`) starts a run that spends
 the heavy part on the current head, and a push to an armed pull request runs
 heavy. Re-arming a head that already reads verified runs only the cheap part.
+A new `PR armed` run cancels an older one still live on the same head.
 Under `when-armed` a head whose newest run deferred the heavy part reads
 `Source verification policy` pending ("heavy checks run once armed"), never
 success, so arming cannot enqueue it before the armed run passes; a head
@@ -1348,16 +1352,18 @@ On merge groups alone, a failed shard stops its matrix siblings.
 The shards and statics check the public jobs API with
 `scripts/check-queue-failure.mjs` before setup and again before their main
 work. Statics also checks before browser smoke. A completed failure of first paint, the
-diff, the plan or statics on this run, attempt and commit stops the job
+source scans, the diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
 Only shards that started upload receipts. Any missing required receipt
 still fails verification. Independent workflows keep their own verdicts.
 
-On a merge group, `Merge-queue regression` checks the diff, integration plan
-and aggregate, then uses the trusted queue base to publish source status on
+On a merge group, `Merge-queue regression` checks the diff, integration plan,
+source scans and aggregate, then uses the trusted queue base to publish source status on
 the same runner. The separate workflow-run reconciler can recover a missed
-publication. Landing still requires both contexts.
+publication after the run ends; it does not run when a merge group starts, because
+it shares that job's lock and could hold a finished merge while waiting for a
+runner. Landing still requires both contexts.
 
 Source execution and admission are separate: the `fast-checks` aggregate validates
 the actual plan, statics and shard receipts. The trusted source-policy publisher
@@ -1369,7 +1375,10 @@ producer is skipped. Ambiguous metadata remains non-passing. Missing or incomple
 source proof remains pending; failed or cancelled source proof remains non-passing. The required-context
 rollout is described in [releasing](releasing.md#qualification-cadence-and-evidence-reuse).
 
-PR source computation has repository-wide FIFO ceilings: at most three statics
+While PR checks run on GitHub's runners, PR source computation has
+repository-wide FIFO ceilings (a
+[paid provider](private-runner-partition.md#choosing-who-runs-ci) has none; each
+run there has its own groups): at most three statics
 jobs and five affected-test shard jobs run across all PRs. Statics use three
 buckets by the PR number's last digit (0, 2, 4 and 6 `even`; 1, 3 and 5 `odd`;
 7, 8 and 9 `third`), so every run of one PR waits in the same bucket. Shards use five shared buckets: the PR number's
@@ -1807,7 +1816,8 @@ a handoff of built supervisor and workload host bundles. The command-session
 suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
-built on POSIX job control POSIX-only; and the agent-run and script-runner
+built on POSIX job control POSIX-only; the history file privacy suite, which
+reads the permissions Windows reports; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
 (#3994). The floor also runs `release.yml`'s Windows Authenticode observation
@@ -2214,7 +2224,8 @@ select only the application source being qualified.
 on admitted ready pull requests, in the same container (#2428, #3342).
 Four FIFO groups, assigned by PR number modulo four, limit PR captures
 to four runners. Another PR in that group waits. Newer events on the same
-PR still supersede obsolete work. An explicit rerun captures all screens.
+PR still supersede obsolete work. Only the `full-checks` label captures all
+screens here.
 Nightly uses its own workflow. The PR job
 captures the pinned PR head merged into the base tip the event fired against
 (`github.sha` under `pull_request_target`; the event's `base.sha` is the head's
@@ -2263,7 +2274,8 @@ So a break already on `main` does not turn unrelated
 PRs red, while breaking the same screen another way stays red. A crash or
 test-level assertion with no failing screen, a failing screen `main` lacks,
 more than 40 failing screens, an incomplete capture, or an attribution that
-cannot run also stays red. A PR failure hidden behind an earlier failing
+cannot run also stays red; when a tool failed, the verdict says the failure was
+not compared with `main` instead of naming the PR. A PR failure hidden behind an earlier failing
 assertion in the same test is not seen until `main` is fixed, a different
 console error on an otherwise identical failure is not distinguished, and the
 excused screens get no pixel report. The base judge is authoritative for honest
@@ -2312,8 +2324,14 @@ fork PR the artifact is produced by the fork's code. A capture that did not
 complete is reported separately and must not be re-baselined. On a composed PR, `scripts/gallery-pr-selection.mjs` selects the union
 of screens loading the changed UI components, runtime TypeScript helpers and styles using the
 `gate:for` import graph. Capture, comparison and product assertions share
-the selection. Shell, unmapped, deleted or other Gallery inputs, an empty
-selection, a failed selector and the `full-checks` label use all screens.
+the selection. A PR that also changes other Gallery inputs, such as contracts
+or server code, captures only the screens its UI files load, and the job says
+so; Nightly covers what the other inputs reach. A shell, unmapped or deleted UI
+file, no changed UI file, or a selection over 500 screens captures nothing on
+the PR; Nightly covers it. The `full-checks` label, or a selector that fails,
+uses all screens.
+When none of the selected screens has a reference picture, the comparison passes
+and names them for inspection; an empty baseline still fails.
 Attribution requires the exact requested set of screens and their capture
 records, including on a targeted run. Nightly captures all screens. A computed
 import the graph cannot follow can leave an affected screen out until Nightly.
@@ -2537,6 +2555,16 @@ loader's original promise separate from the tracing promise React receives.
 This lets a caller reuse its settled promise across mounts. A rejected import
 can be retried through the boundary, which creates a fresh lazy attempt.
 
+When the Station answers again after an outage or a restart, each failed import
+is requested once more, one at a time
+([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
+The failure row stays until its import succeeds, and one that fails again keeps
+Retry. A surface that loaded and then threw is not retried. The build asks for
+a stylesheet only once, so every retry, by hand or automatic, first fetches the
+ones that failed. The
+[reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
+text half typed in another field.
+
 The live first-run journey observes **Chat actions** and **Chats** by their
 stable `data-lazy-surface` IDs on visible failure rows. An unrelated failure
 can appear, clear, or coexist without changing that observation. The displayed
@@ -2553,7 +2581,7 @@ cover those contracts with controlled loaders and saved failure markup.
 #### Gallery app error states and the after-photo control record
 
 When a lazily loaded part of the product fails, it shows an error surface and
-does not retry on its own. Photographed and audited, that state produced
+does not retry on its own unless the Station connection drops and returns. Photographed and audited, that state produced
 hit-target findings that attribution, which re-captures only on `main`, blamed
 on the pull request: 7 certain and 3 probable of 312 finished runs between
 2026-11-13 and 2026-11-15. `tests/screenshots.spec.ts` therefore checks every
@@ -3074,6 +3102,11 @@ whole test run.
 - Waiters are admitted in arrival order. Each waiter writes a ticket under the
   pool's `queue/` directory, and only the earliest N live tickets may claim a
   slot. A ticket whose waiter died is removed by the next reader.
+- A push keeps its place. The pre-push hook gives all its slotted checks one
+  arrival, `STATION_HEAVY_CHECK_QUEUED_AT`, set ten minutes before the hook
+  started. A push therefore goes ahead of checks that arrived in those minutes,
+  and a check that has waited longer stays ahead of every new push. No slot is
+  held between a push's checks.
 - The wait is bounded. After `STATION_HEAVY_CHECK_SLOT_WAIT_MS` (default 30
   minutes) the slot runner exits with status 1 and names the holders. For a
   slotted pre-push step, the hook reports an infrastructure failure, prints
@@ -3399,8 +3432,8 @@ was checked on one such macOS profile. Other developer, Windows and macOS
 profiles are unverified without those prerequisites. There is no automatic
 installer, profile-wide bootstrap change, silent skip or portability claim.
 
-Ordinary CI runs on Blacksmith's runners, with
-[one setting to return to GitHub's](private-runner-partition.md#blacksmith-and-the-switch-back-to-github).
+Ordinary CI runs on GitHub's runners, with
+[one setting to use a paid provider](private-runner-partition.md#choosing-who-runs-ci).
 npm publishing, attestation and the secret scan stay on GitHub-hosted images. A
 private native Windows host remains for the hardware-reference
 performance lane, the Windows Vitest
@@ -3419,7 +3452,8 @@ changing fleet labels or adding a capacity-leased workflow.
 
 The `PR: CI` workflow owns the legacy required context
 `Merge-queue regression` for ruleset compatibility. It checks the combined
-candidate diff (`git diff --check`) and the incident-owner integration pause.
+candidate diff (`git diff --check`), the repository source scans and the
+incident-owner integration pause.
 `ci:fast` runs the same whitespace check on a pull request through
 [`diff-whitespace-gate.mjs`](../../scripts/diff-whitespace-gate.mjs), judging
 only the lines the change adds since `STATION_CI_FAST_BASE`, so whitespace
@@ -3736,7 +3770,9 @@ even when the invoking shell configured endpoints, does not seed an
 established-user profile, and pins its resource observation healthy so
 unrelated host load cannot replace the intended product journey with an honest
 deferral. Resource-posture fault tests separately own degraded and critical
-admission proof. Use these scripts for verification claims instead of ad hoc
+admission proof. The first-run, Starter clean-install and screenshot suites also
+ignore coding engines installed on the host, so a fresh Station looks the same
+on every machine. Use these scripts for verification claims instead of ad hoc
 default-port runs.
 For focused verification, pass one or more exact `--spec=tests/...spec.ts`
 arguments and an optional `--grep=pattern` after `--`. The runner rejects specs
@@ -4172,7 +4208,8 @@ six overruns had more than 40 process-heavy files a shard, and none of the 895
 at 40 or fewer overran. That plan now takes six shards; on that sample the term
 adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
 still leave one overrunning plan at 49 process-heavy files a shard.
-Every shard of an ordinary PR still takes one of the five shared PR slots, and
+On GitHub's runners every shard of an ordinary PR still takes one of the five
+shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
 twenty-minute budget plus setup. Four waves are estimated to fit the merge

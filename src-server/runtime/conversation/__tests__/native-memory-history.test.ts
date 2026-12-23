@@ -273,6 +273,96 @@ test('one history limit applies after composition and filtering, not independent
   ).toEqual(['first-answer', 'second-answer']);
 });
 
+test('#6883: step records of one message are merged before the cross-session limit counts them', async () => {
+  const f = await fixture();
+  // Later step records of an answer already stored, as an engine writes them:
+  // each is the whole response so far.
+  const parts: UIMessage['parts'] = [{ type: 'text', text: 'Second response' }];
+  for (const step of ['step 2', 'step 3', 'final step']) {
+    parts.push({ type: 'text', text: step });
+    await f.adapter.addMessage(
+      { id: 'second-answer', role: 'assistant', parts: [...parts] },
+      'owner',
+      'b',
+    );
+  }
+  const history = await f.companion();
+  const read = await history.read(f.adapter, 'owner', 'c', { limit: 3 });
+  expect(read.map((message) => message.id)).toEqual([
+    'first-answer',
+    'second-user',
+    'second-answer',
+  ]);
+  expect(read[0]?.parts).toEqual(f.structured.parts);
+  expect(read[2]?.parts).toEqual(parts);
+});
+
+test('#6883: a limit or time filter that cuts a steered response in two still sends its first half', async () => {
+  const f = await fixture();
+  const at = (message: UIMessage, timestamp: number): UIMessage => ({
+    ...message,
+    metadata: { timestamp },
+  });
+  await f.adapter.addMessage(
+    at(text('steered', 'assistant', 'before the steer'), 1_000),
+    'owner',
+    'b',
+  );
+  await f.adapter.addMessage(
+    at(text('steer', 'user', 'steer'), 2_000),
+    'owner',
+    'b',
+  );
+  await f.adapter.addMessage(
+    at(
+      {
+        id: 'steered',
+        role: 'assistant',
+        parts: [
+          { type: 'text', text: 'before the steer' },
+          { type: 'text', text: 'after the steer' },
+        ],
+      },
+      3_000,
+    ),
+    'owner',
+    'b',
+  );
+  const history = await f.companion();
+  for (const options of [
+    { limit: 2 },
+    { after: new Date(1_500), before: new Date(4_000) },
+  ]) {
+    const read = await history.read(f.adapter, 'owner', 'c', options);
+    expect(read.map((message) => message.id)).toEqual(['steer', 'steered']);
+    expect(JSON.stringify(read)).toContain('before the steer');
+  }
+});
+
+test('#6883: a time filter that excludes a response’s last step keeps its earlier ones', async () => {
+  const f = await fixture();
+  for (const [timestamp, parts] of [
+    [2_000, ['step one finding']],
+    [4_000, ['step one finding', 'done']],
+  ] as const)
+    await f.adapter.addMessage(
+      {
+        id: 'stepped',
+        role: 'assistant',
+        parts: parts.map((value) => ({ type: 'text', text: value })),
+        metadata: { timestamp },
+      },
+      'owner',
+      'b',
+    );
+  const history = await f.companion();
+  const read = await history.read(f.adapter, 'owner', 'c', {
+    before: new Date(3_000),
+  });
+  expect(JSON.stringify(read)).toContain('step one finding');
+  expect(JSON.stringify(read)).not.toContain('done');
+});
+
 test('the same ALS turn cannot lend inherited history to another Agent view', async () => {
   const f = await fixture();
   const history = await f.companion();

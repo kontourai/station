@@ -1,0 +1,33 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Read the storage, retention and turn claims on the citing pages. The change adds one read of the turn a send key started. It changes no schema, retention, replay or listing behavior.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

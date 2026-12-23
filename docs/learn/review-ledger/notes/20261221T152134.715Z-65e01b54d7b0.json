@@ -1,0 +1,7 @@
+{
+  "revision": "7dce6f1d68b6db167c95a80f61c84c673cd1b424",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced ChatDock’s This chat entry to ChatInspectorPanel in the inline and overlay layouts. The section picker now shares the close row. Checked Details, Usage, Terminal and saved Customize order in a touch browser on Ubuntu and Windows. Model and branch presentation changed without changing the available sections or persistence.","inputs":["docs/user/getting-started.md","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]}
+  ]
+}

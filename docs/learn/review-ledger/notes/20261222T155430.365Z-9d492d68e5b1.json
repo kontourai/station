@@ -1,0 +1,7 @@
+{
+  "revision": "5464a3881a965ba8a57054c15515bd8018bd77e2",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Followed the page's generate and check steps after editing the verification module page: docs:mcp:generate and docs:mcp:check passed with 142 topics. The bundle changed only that module's text; topic IDs, tools and digest behavior are as described.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

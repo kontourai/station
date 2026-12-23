@@ -17,6 +17,7 @@
 /* Rows in one bordered panel: the panel, border and radius a card uses. */
 .page-group__list {
   min-width: 0;
+  margin: 0;
   padding: var(--k-space-4);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);

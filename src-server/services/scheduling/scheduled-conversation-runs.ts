@@ -87,9 +87,13 @@ export interface ScheduledConversationRunner {
   ): Promise<ScheduledConversationRunOutcome>;
 }
 
-/** How a turn ended, read from its terminal event. */
+/**
+ * How a turn ended, read from its terminal event. `unknown` is a turn that
+ * ended without Station being able to store how: not a success or a failure.
+ */
 export type ScheduledTurnTerminal =
   | { kind: 'completed'; summary?: string }
+  | { kind: 'unknown' }
   | {
       kind: 'failed';
       reason: string;
@@ -431,6 +435,13 @@ export class ScheduledConversationRuns implements ScheduledConversationRunner {
           conversationId,
           failureCode: terminal.failureCode,
         };
+      if (terminal?.kind === 'unknown')
+        return {
+          kind: 'indeterminate',
+          error:
+            'Station could not record how the run’s turn ended; open the conversation to check.',
+          conversationId,
+        };
       const waited = await this.wait(input.signal, deadline);
       if (waited !== 'again')
         return {
@@ -480,21 +491,26 @@ function errorText(error: unknown): string {
 }
 
 /**
- * The events that can end a turn, as the lifecycle fold reads them
- * (`ACTIVE_TURN_FOLD_METHODS`): a completion, an abort, or the
- * `runtime.error` a failed turn ends with (Codex and Claude Code emit one
- * for a failed turn and no completion).
+ * Station records a settled Stop against the exact turn. An engine can
+ * acknowledge it without emitting a separate abort. A request to stop
+ * alone is not a terminal event. A state change counts only when it carries
+ * Station's receipt for an ending it could not store.
  */
 export const SCHEDULED_TURN_TERMINAL_METHODS: readonly string[] = [
   'turn.completed',
   'turn.aborted',
+  'session.stop-settled',
   'runtime.error',
+  'session.state-changed',
 ];
 
 /** How many of a turn's terminal-method events `turnTerminal` reads. */
 export const SCHEDULED_TURN_TERMINAL_READ_LIMIT = 50;
 
-/** Scan the turn in bounded pages until a terminal or the current end. */
+/**
+ * Scan the turn in bounded pages until a terminal or the current end. A lost
+ * ending decides only at the end, since a later terminal supersedes it.
+ */
 export function readStoredScheduledTurnTerminal(
   store: Pick<
     import('../orchestration/event-store.js').EventStore,
@@ -504,6 +520,7 @@ export function readStoredScheduledTurnTerminal(
   turnId: string,
 ): ScheduledTurnTerminal | undefined {
   let cursor = 0;
+  let lost = false;
   while (true) {
     const rows = store.listTurnEventsByMethods(
       sessionId,
@@ -514,8 +531,10 @@ export function readStoredScheduledTurnTerminal(
       cursor,
     );
     const terminal = readScheduledTurnTerminal(rows.map((row) => row.payload));
-    if (terminal) return terminal;
-    if (rows.length < SCHEDULED_TURN_TERMINAL_READ_LIMIT) return undefined;
+    if (terminal && terminal.kind !== 'unknown') return terminal;
+    lost ||= terminal !== undefined;
+    if (rows.length < SCHEDULED_TURN_TERMINAL_READ_LIMIT)
+      return lost ? { kind: 'unknown' } : undefined;
     cursor = rows[rows.length - 1]!.sequence;
   }
 }
@@ -528,13 +547,15 @@ type TurnTerminalEvent = {
   provider?: string;
   retriable?: boolean;
   code?: string;
+  turnObservationLost?: unknown;
 };
 
 /**
  * A turn's outcome from its terminal-method events, oldest first: the first
  * one that decides it. A completion the engine cancelled is not a success; an
- * abort or an engine error is a failure. A Codex error the engine will retry
- * within the same turn (`isDeferredRetriableTurnError`) decides nothing.
+ * abort, settled Stop or engine error is a failure. A Codex error the engine will retry
+ * within the same turn (`isDeferredRetriableTurnError`) decides nothing. With
+ * no such event, a lost ending leaves the outcome unknown.
  */
 export function readScheduledTurnTerminal(
   events: readonly TurnTerminalEvent[],
@@ -549,6 +570,8 @@ export function readScheduledTurnTerminal(
         kind: 'failed',
         reason: `The run’s turn stopped: ${event.reason ?? 'aborted'}.`,
       };
+    if (event.method === 'session.stop-settled')
+      return { kind: 'failed', reason: 'The run’s turn was stopped.' };
     if (
       event.method === 'runtime.error' &&
       !isDeferredRetriableTurnError(
@@ -563,7 +586,9 @@ export function readScheduledTurnTerminal(
           : {}),
       };
   }
-  return undefined;
+  return events.some((event) => event.turnObservationLost)
+    ? { kind: 'unknown' }
+    : undefined;
 }
 
 /**

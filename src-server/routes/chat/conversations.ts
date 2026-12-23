@@ -42,7 +42,11 @@ import type { LineageUsageAggregate } from '@kontourai/station-shared/usage-line
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
-import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import {
+  excludeChatErrorMarkers,
+  latestMessageVersions,
+  storedMessageCount,
+} from '../../adapters/file/memory-adapter-prompt-view.js';
 import { ReservedAgentIdentityError } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { ConversationRecord } from '../../domain/storage-adapter.js';
@@ -150,6 +154,10 @@ import {
   createConversationMessageReader,
 } from './conversation-message-reader.js';
 import { conversationOpenCallerAccess } from './conversation-open-caller-access.js';
+import {
+  mayReachRenameRoute,
+  requestedConversationName,
+} from './conversation-rename.js';
 import { gateSideChatMarker } from './side-chat-marker-gate.js';
 
 export { CONVERSATION_READ_MAX_SESSIONS } from './conversation-message-reader.js';
@@ -373,6 +381,21 @@ interface SessionMessageReader {
     id: string,
     authority: SessionReadAuthority,
   ): Promise<ConversationOpenResolution | null>;
+  canUserRenameConversation?(
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): boolean;
+  nameUnstartedFork?(
+    conversationId: string,
+    name: string,
+    authority: SessionReadAuthority,
+  ): void;
+  /** Name a conversation an engine runs, or clear the name (`undefined`). */
+  renameConversation?(
+    conversationId: string,
+    name: string | undefined,
+    authority: SessionReadAuthority,
+  ): { title: string } | undefined;
   readForkConversationTranscript?(
     id: string,
     scope: SessionReadAuthority,
@@ -620,7 +643,8 @@ async function _listPersonalFileConversationItems(
               title: conversation.title,
               createdAt: conversation.createdAt,
               updatedAt: conversation.updatedAt,
-              messageCount: messages.length,
+              // #6883: messages, not step records of one message.
+              messageCount: storedMessageCount(messages),
               mutable: true,
               ...(titleSource ? { titleSource } : {}),
               answerability: { answerable: true as const },
@@ -2126,9 +2150,20 @@ export function createConversationRoutes(
           conversation,
         ]),
       );
+      const mayRename = mayReachRenameRoute(c);
       const items = [...byId.values()]
         .sort(compareConversationRecency)
-        .slice(0, pageQuery.data.limit);
+        .slice(0, pageQuery.data.limit)
+        .map((item) => ({
+          ...item,
+          canRename:
+            mayRename &&
+            (item.source === 'store' ||
+              sessionMessageReader?.canUserRenameConversation?.(
+                item.id,
+                authority,
+              ) === true),
+        }));
       return c.json({
         success: true,
         data: {
@@ -2175,24 +2210,49 @@ export function createConversationRoutes(
             404,
           );
         }
+        // An engine's chat: Station keeps the person's name beside the
+        // automatic title. Decided before the Agent's file store, which a chat
+        // outlives and does not hold.
+        const runtime = await sessionMessageReader?.readSessionConversation(
+          conversationId,
+          authority,
+        );
+        if (runtime) {
+          const { title } = getBody(c) as { title?: string };
+          if (title === undefined)
+            return c.json(
+              {
+                success: false,
+                error: 'Only the name of this chat can be changed.',
+              },
+              409,
+            );
+          const requested = requestedConversationName(title);
+          if ('error' in requested)
+            return c.json({ success: false, error: requested.error }, 400);
+          const renamed = sessionMessageReader?.renameConversation?.(
+            runtime.id,
+            requested.name,
+            authority,
+          );
+          if (!renamed)
+            return c.json(
+              { success: false, error: "This chat can't be renamed here." },
+              403,
+            );
+          return c.json({
+            success: true,
+            data: {
+              ...runtime,
+              title: renamed.title,
+              ...(requested.name ? { titleSource: 'user' as const } : {}),
+            },
+          });
+        }
         const adapter = getAdapter(runtimeAgentKey(slug));
 
         if (!adapter) {
           return c.json({ success: false, error: 'Agent not found' }, 404);
-        }
-        if (
-          await sessionMessageReader?.readSessionConversation(
-            conversationId,
-            authority,
-          )
-        ) {
-          return c.json(
-            {
-              success: false,
-              error: 'Runtime conversation titles are managed by the runtime.',
-            },
-            409,
-          );
         }
 
         const body = await sanitizePublicConversationUpdate(
@@ -2201,6 +2261,13 @@ export function createConversationRoutes(
           conversationId,
         );
         const updated = await adapter.updateConversation(conversationId, body);
+        const { title } = getBody(c) as { title?: string };
+        if (title?.trim())
+          sessionMessageReader?.nameUnstartedFork?.(
+            conversationId,
+            title.trim(),
+            authority,
+          );
 
         return c.json({ success: true, data: updated });
       } catch (error: unknown) {
@@ -2258,7 +2325,9 @@ export function createConversationRoutes(
         // Model-bound: the title prompt quotes every user message, so the
         // failed-turn marker (a UI record) is excluded, not just scrubbed.
         const messages = excludeChatErrorMarkers(
-          await adapter.getMessages(getUserId(), conversationId),
+          latestMessageVersions(
+            await adapter.getMessages(getUserId(), conversationId),
+          ),
         );
         const textFor = (role: string) =>
           messages
@@ -3498,6 +3567,10 @@ export function createGlobalConversationRoutes(
       authority: SessionReadAuthority,
     ): Promise<ConversationOpenResolution | null>;
     isRuntimeConversation?(conversationId: string): boolean;
+    canUserRenameConversation?(
+      conversationId: string,
+      authority: SessionReadAuthority,
+    ): boolean;
   },
   getUserId: () => string = () => getCachedUser().alias,
   acknowledgementStore?: ConversationAcknowledgementStore,
@@ -3697,6 +3770,17 @@ export function createGlobalConversationRoutes(
     });
   });
 
+  // A file-store chat is the caller's own; an engine's chat has its own rule.
+  const mayRenameItem = (
+    item: ConversationListItem,
+    authority: SessionReadAuthority,
+  ) =>
+    item.source === 'store' ||
+    sessionConversationReader.canUserRenameConversation?.(
+      item.id,
+      authority,
+    ) === true;
+
   // Global conversation-inventory endpoint. Hosted requests read only the
   // cursor-paged, authority-scoped runtime index. Personal requests also
   // expose one bounded, stable compatibility page that combines local file
@@ -3795,6 +3879,7 @@ export function createGlobalConversationRoutes(
           error: error instanceof Error ? error.name : 'unknown',
         });
       }
+      const mayRename = mayReachRenameRoute(c);
       const data = page.items.map((item) => {
         const acknowledgedAt = acknowledgements?.get(item.id);
         const readState = readStates?.get(item.id);
@@ -3811,6 +3896,7 @@ export function createGlobalConversationRoutes(
           ...(automation ? { automation } : {}),
           ...(acknowledgedAt ? { acknowledgedAt } : {}),
           ...(readState ? { readState } : {}),
+          canRename: mayRename && mayRenameItem(item, authority),
         };
       });
 

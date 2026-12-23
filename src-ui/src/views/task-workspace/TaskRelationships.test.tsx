@@ -36,7 +36,7 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
   },
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate: state.navigate }),
+  useNavigationActions: () => ({ navigate: state.navigate }),
 }));
 vi.mock('../../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation: state.open },
@@ -56,14 +56,17 @@ vi.mock('@kontourai/station-sdk/task-relationships', async (importOriginal) => {
     >();
   return {
     ...original,
-    useTaskChildrenQuery: () => ({ data: { children: [] } }),
+    useTaskChildrenQuery: () => ({ isSuccess: true, data: { children: [] } }),
     useCreateTaskChildMutation: () => useMutation({ mutationFn: state.create }),
     useSetTaskWorkChatMutation: () => useMutation({ mutationFn: state.update }),
   };
 });
 
 import { navigationStore } from '../../contexts/navigation-store';
-import { TaskRelationships } from './TaskRelationships';
+import {
+  TaskRelationships,
+  TaskRelationshipsProvider,
+} from './TaskRelationships';
 
 const task: TaskRecord = {
   id: 'parent',
@@ -83,7 +86,9 @@ function view(
 ) {
   return (
     <QueryClientProvider client={client}>
-      <TaskRelationships task={record} kind={kind} />
+      <TaskRelationshipsProvider task={record}>
+        <TaskRelationships kind={kind} />
+      </TaskRelationshipsProvider>
     </QueryClientProvider>
   );
 }

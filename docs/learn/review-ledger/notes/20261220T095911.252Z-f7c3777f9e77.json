@@ -1,0 +1,135 @@
+{
+  "revision": "a1447917257a7aa2419421f9451ba679f406534c",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the short touch rule in index.css with the full and half dock and the lazy notification fallback. Documented the covered toolbar, the bar edge and the distinction between mounted and visible page actions.","inputs":["docs/guides/responsive-ui.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the bottom dock against the short coarse-pointer rule. Clarified the toolbar exception at Half and Full. Region ownership and restore behavior are unchanged.","inputs":["docs/design/placement.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed Retry against the fallback layout and maximized Chat. The error clears the visible bar and uses its own row on a visible framed page. Retry still preserves the current document and waiting notices, while Reload replaces the page.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/LazyNotificationContainer.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked the cited shell rules and capture scenarios. The two notice variables apply only over an open bottom dock on a short coarse-pointer screen. No cited capture depicts notification recovery over that dock. The dock size, composer, motion, theme and other controls are unchanged.","inputs":["src-ui/src/index.css"]}
+  ]
+}

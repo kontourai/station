@@ -1,0 +1,7 @@
+{
+  "revision": "02cd66ec987b790187b45cb6cbbb1cf6f47cea40",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Reviewed the automation guide’s webhook and Task question paths. The new Inbox answer paragraph concerns an inspected chat request only. Ephemeral webhook chats still raise no card alerts, and an automation wait still checks the recorded Task, reviewer and active wait before accepting a choice.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}

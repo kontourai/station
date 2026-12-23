@@ -1,0 +1,9 @@
+{
+  "revision": "3c2a17b3abeb14a4df64e145066366517adaa368",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the transcript list change against the reader-position rules here. The page already says that loading earlier history does not end a held row, that a reader who scrolled away stays where they are, and that a reader away from the end keeps their rows through whatever arrives. The change makes the list meet those rules when rows are measured, swapped or turned into the virtualized list. No rule, control or limit on the page changes. transcript-row-paint covers it in Chromium and WebKit.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TranscriptVirtualizer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the merged mobile composer spec against the chat, draft and room passages. Main's new cases cover saved prompts and drafts across two tabs, which its own change documents. This branch's edits to the spec cover phone message actions, headers and composer geometry already described here. The room passages on earlier messages describe rooms, not the chat transcript list, and still hold.","inputs":["docs/user/getting-started.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

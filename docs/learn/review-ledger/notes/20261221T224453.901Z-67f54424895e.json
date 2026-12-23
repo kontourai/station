@@ -1,0 +1,13 @@
+{
+  "revision": "fb50b49de2425763ad979433fa2b4809b0bbd294",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the conversation and lineage routes. The hydration assertion follows the shared allowance label in the inspector. It leaves chat ownership, start and lineage behavior unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the ambient chat dock and chat interop sections. The test now checks the percentage from the account window in Details. The shell still owns dock layout and plugin entry points.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed chat opening and setDockState examples. The changed assertion is inside an already open inspector. It does not change plugin grants, commands, navigation or dock methods.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the inspector overview, weekly window and fallback connection paths against ChatInspectorDetails and ChatInspectorUsage. The guide separates child-inclusive chat totals from the named account and optional reset time. The 37 Windows cases include stale usage, sign-out, the connection fallback, system bars and desktop device placement. Chromium and WebKit renders covered short and long labels in both themes.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

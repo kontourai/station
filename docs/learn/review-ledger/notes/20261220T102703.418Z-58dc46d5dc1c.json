@@ -1,0 +1,9 @@
+{
+  "revision": "43b128c835337b051186974d70da3b24fba718d9",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Reviewed the editor’s only create, update and delete callers after removing the shared read-context wrapper. They use the same SDK mutations and error reporting. A scoped update still supplies the original authority, tools and policy review, and clear signals. No change to the API, managed policy, shared Task eligibility, machine relationship, adapter or terminal security boundaries.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the editor’s only create, update and delete callers after removing the shared read-context wrapper. They use the same SDK mutations and error reporting. A scoped update still supplies the original authority, tools and policy review, and clear signals. No change to the API, managed policy, shared Task eligibility, machine relationship, adapter or terminal security boundaries.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]}
+  ]
+}

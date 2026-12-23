@@ -1,0 +1,7 @@
+{
+  "revision": "2837ec5c84b1cccdea52169c9cfbcc3ebbc06195",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The repo guardrail proof row still holds. The Agent write rule moved from AgentsContext to the Agent editor and now requires a real call to the SDK hook, with a failing case for each bypass; the command and where it runs are unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts","scripts/proof-repo-guardrails.mjs"]}
+  ]
+}

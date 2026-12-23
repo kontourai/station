@@ -141,6 +141,7 @@ function makeService(overrides?: {
   correlatedTurns?: boolean;
   correlatedProviderId?: string;
   voiceTurnRuns?: VoiceTurnRuns;
+  agentHoldReason?: (agentSlug: string) => string | undefined;
 }) {
   let provider: MockS2SProvider;
   const factory = () => {
@@ -173,6 +174,7 @@ function makeService(overrides?: {
     voiceAgentSlug: overrides?.voiceAgentSlug,
     onFirstSession: overrides?.onFirstSession,
     voiceTurnRuns: overrides?.voiceTurnRuns,
+    agentHoldReason: overrides?.agentHoldReason,
   });
   return { service, getProvider: () => provider! };
 }
@@ -1906,5 +1908,50 @@ describe('VoiceSession wiring', () => {
     expect(JSON.stringify(ws3.sentMessages)).not.toContain('token=secret');
     expect(JSON.stringify(ws3.sentMessages)).not.toContain('/Users/operator');
     expect(failService.getActiveCount()).toBe(0);
+  });
+});
+
+describe('#6397: a held Agent has no voice', () => {
+  test('a suspended Agent never opens a provider, and the person is told why', async () => {
+    const built = makeService({
+      agentHoldReason: () => 'This agent is suspended.',
+    });
+    const ws = new MockWebSocket();
+    built.service.createSession(ws as any);
+    await tick();
+    expect(built.getProvider()).toBeUndefined();
+    expect(built.service.getActiveCount()).toBe(0);
+    expect(ws.sentMessages).toContainEqual(
+      expect.objectContaining({
+        type: 'error',
+        message: 'This agent is suspended.',
+      }),
+    );
+  });
+
+  test('a hold that cannot be read refuses without exposing why', async () => {
+    const built = makeService({
+      agentHoldReason: () => {
+        throw new Error('/private/home/security is unreadable');
+      },
+    });
+    const ws = new MockWebSocket();
+    built.service.createSession(ws as any);
+    await tick();
+    expect(built.getProvider()).toBeUndefined();
+    expect(ws.sentMessages).toHaveLength(1);
+    expect(JSON.stringify(ws.sentMessages)).not.toContain('private');
+  });
+
+  test('suspending ends that Agent’s open conversations and leaves others', async () => {
+    const built = makeService();
+    built.service.createSession(new MockWebSocket() as any);
+    built.service.createSession(new MockWebSocket() as any, {
+      agentSlug: 'other',
+    });
+    await tick();
+    expect(built.service.getActiveCount()).toBe(2);
+    expect(await built.service.endAgentSessions(VOICE_SLUG)).toBe(1);
+    expect(built.service.getActiveCount()).toBe(1);
   });
 });

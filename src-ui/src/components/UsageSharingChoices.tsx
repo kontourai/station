@@ -193,8 +193,8 @@ export function UsageSharingIncluded(
     >
       {!props.bare && <h3>{heading}</h3>}
       {!daily && props.data.authorDisclosure && (
-        <p>
-          Shared with Kontour at:{' '}
+        <p className="usage-telemetry-disclosure__destination">
+          Kontour destination:{' '}
           {new URL(props.data.authorDisclosure.destination).host}
         </p>
       )}
@@ -209,8 +209,8 @@ export function UsageSharingIncluded(
         <>
           <ul>
             <li>
-              App build and device information, feature use, and setup or
-              connection outcomes.
+              App build and device information, feature use, setup or connection
+              outcomes, and the anonymous daily counts.
             </li>
             <li>
               A random installation code changes monthly and is different for
@@ -221,16 +221,14 @@ export function UsageSharingIncluded(
               repository names, hostnames or branches.
             </li>
           </ul>
-          {props.dnt ? (
-            props.confirmation !== 'none' && (
-              <p>{`Select ${props.saveLabel ?? 'Save'} to keep this choice for when Do Not Track is off.`}</p>
-            )
-          ) : props.confirmation === 'host' ? (
-            <p>Detailed sharing is confirmed on the host computer.</p>
-          ) : (
-            props.confirmation !== 'none' && (
-              <p>{`Review what's included, then select ${props.saveLabel ?? 'Save'} to confirm detailed sharing.`}</p>
-            )
+          {props.confirmation !== 'none' && (
+            <p>
+              {props.dnt
+                ? `Select ${props.saveLabel ?? 'Save'} to keep this choice for when Do Not Track is off.`
+                : props.confirmation === 'host'
+                  ? 'Detailed sharing is confirmed on the host computer.'
+                  : `Review what's included, then select ${props.saveLabel ?? 'Save'} to confirm detailed sharing.`}
+            </p>
           )}
         </>
       )}
@@ -350,7 +348,11 @@ export function UsageSharingChoices({
         </p>
       )}
       {!firstRun && <p>Changes wait until you select Save.</p>}
-      {host && <p>Also shared with: {host}</p>}
+      {host && (
+        <p className="usage-telemetry-disclosure__destination">
+          Additional destination: {host}
+        </p>
+      )}
       {dnt && !card && (
         <PageCallout
           calloutId="usage-sharing-dnt"

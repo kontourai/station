@@ -81,12 +81,31 @@ _Avoid_: compliance folder
 - [Flow policy](../../../src-server/services/orchestration/flow-policy-sidecar.ts)
   attempts a Session binding only for an explicitly selected, non-retired
   `metadata.flowDefinition`; a workspace definition alone is insufficient.
-  [Flow completion](../../../src-server/services/flow/orchestration-flow-gate.ts)
-  evaluates the resulting binding's gates.
+  [Session attachment](../../../src-server/services/flow/orchestration-flow-gate.ts)
+  resumes a saved run only when its Session ID, subject and definition ID
+  match. A conflict emits a warning and leaves the saved run and its exceptions
+  untouched. The Session can still start. Completion evaluates gates only for
+  a binding recorded in Session history.
 - [Readiness bridge](../../../src-server/services/flow/flow-readiness-bridge.ts)
   attaches the Veritas record using the claim semantics above.
 - [Readiness service](../../../src-server/services/evidence/veritas-readiness-service.ts)
-  runs or reads the configured CLI evidence.
+  shares a cached or running result only for the same workspace and check.
+  A request for one check cannot supply full merge readiness to Flow.
+  Refresh joins a matching run or starts a new one. Different checks run
+  in sequence within a workspace. Full readiness requires a readable
+  evidence record whose run ID matches the CLI summary. If the record is
+  missing or mismatched, automatic attachment leaves the gate's missing
+  evidence verdict in place and reports the error.
+- [Merge readiness](../../../src-ui/src/components/readiness/ReadinessPanel.tsx)
+  marks a previous Project's result during a switch and disables setup and
+  refresh on that result. After a failed refresh, retry before relying on a
+  verdict. [Trust bundles](../../../src-ui/src/components/trust/TrustPanel.tsx)
+  show claims for a selected artifact. A verified claim alone does not
+  authorize an action or satisfy a gate.
+- The [Flow console](../../../src-ui/src/components/flow/FlowRunConsole.tsx)
+  separates the original gate verdict from its current standing. Keeping
+  an evaluation in a Task retains that specific run, gate and evaluation.
+  Changing the Project, evaluation or authority closes an open Task picker.
 - [Independent review](../../../src-server/services/evidence/review-evidence-module.ts)
   validates finding structure and exact Git locations. Reviewer confidence and
   reproduction labels remain declarations unless separate execution evidence
@@ -105,6 +124,12 @@ the actual receipt and its source revision before interpreting a summary badge.
 
 **Approval / review / gate**:
 Approval authorizes an action. Independent review supplies attributable findings or assessments. A gate evaluates evidence under its policy; the review receipt itself has no gate verdict.
+
+The [gate card](../../../src-ui/src/components/flow/FlowGateVerdictCard.tsx)
+lists missing expectations reported with a wait, block or route-back. A
+retained Task evaluation shows the original decision and any recorded
+exception. Only a Session block that explicitly requires an exception
+prompts for one.
 
 **Done**:
 For a gated completion claim, name the pass verdict, explicit exception or NOT_VERIFIED state and its receipt. A completed review request can contain failed reviewers, and a completed invocation is not proof a work gate passed.

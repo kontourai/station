@@ -4,6 +4,7 @@ import {
   assertClientRawEgressAllowed,
 } from '@kontourai/station-sdk/client';
 import { LocalSpeechSTTProvider } from './LocalSpeechSTTProvider';
+import { markBuiltInSpeech } from './speechChoice';
 
 export type SpeechModel = {
   id: string;
@@ -88,7 +89,7 @@ export class SpeechEndpoint {
   }
 
   input(model: string, id: string) {
-    return new LocalSpeechSTTProvider({
+    const provider = new LocalSpeechSTTProvider({
       id,
       name: `${model} · ${this.origin}`,
       transcribe: async (audio, signal) => {
@@ -108,10 +109,11 @@ export class SpeechEndpoint {
         return text;
       },
     });
+    return markBuiltInSpeech(provider);
   }
 
   output(model: string, voice: string, id: string) {
-    return new EndpointPlayback(
+    const playback = new EndpointPlayback(
       id,
       `${model} · ${this.origin}`,
       async (input, signal) => {
@@ -123,6 +125,7 @@ export class SpeechEndpoint {
         return response.blob();
       },
     );
+    return markBuiltInSpeech(playback);
   }
 }
 

@@ -1,0 +1,9 @@
+{
+  "revision": "9f1c2dbb240c256075a642dfb5df17f15c42d99f",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked BrowserPushStatus and the prompt result in enableBrowserPushSubscription against both hook and Settings browser tests. Dismissal keeps Enable available. Denial points to site settings and focus rechecks permission. Neither outcome starts registration. The device preference can remain enabled. The controlled APIs do not establish physical delivery.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/__tests__/browser-push-settings.browser.test.tsx","src-ui/src/hooks/__tests__/usePushNotifications.test.tsx","src-ui/src/hooks/web-push-browser-registration.ts","src-ui/src/views/settings/BrowserPushStatus.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Compared the Web Push guide and historical findings to syncBrowserPushSubscription, confirmBrowserPushRegistration and the generation check in clearPushSubscription. The UI now confirms the Station registration. A gone response from WebPushChannel can only clear the observed generation. Physical delivery still requires a real paired browser.","inputs":["docs/architecture/abstraction-review.md","docs/guides/web-push-notifications.md"]}
+  ]
+}

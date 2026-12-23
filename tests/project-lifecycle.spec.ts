@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   enableChatWorkspacePreview,
   fulfillStationShellRead,
@@ -672,6 +672,13 @@ test.describe('Project lifecycle', () => {
     await expect(
       page.getByRole('heading', { name: 'Git Project is ready' }),
     ).toBeVisible();
+    // The next thing to do is write, so the message box is ready to type in.
+    const message = page.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await expect(message).toBeFocused();
+    await page.keyboard.type('Plan the release');
+    await expect(message).toHaveValue('Plan the release');
     await expect(
       page.getByText('Project created', { exact: true }),
     ).toHaveCount(0);
@@ -826,6 +833,17 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
   expect(state.projects[0].defaultEnvironment).toEqual({ kind: 'current' });
 });
 
+/**
+ * Presses a tile where its words are. Its radio covers them, so the press lands
+ * on the radio, and `click()` on the words would refuse that.
+ */
+async function pressWords(words: Locator) {
+  await words.scrollIntoViewIfNeeded();
+  const box = await words.boundingBox();
+  if (!box) throw new Error('The words are not on screen');
+  await words.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 test('Workspace resolves the Station mode and disables worktrees for a non-Git folder', async ({
   page,
 }) => {
@@ -854,7 +872,7 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
   const shared = modes.getByText('Work in the folder', { exact: true });
   const target = await shared.locator('xpath=ancestor::label').boundingBox();
   expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  await shared.click();
+  await pressWords(shared);
   await expect(
     modes.getByRole('radio', { name: 'Work in the folder' }),
   ).toBeChecked();
@@ -948,7 +966,7 @@ for (const width of [390, 1440]) {
       (await folderOption.locator('xpath=ancestor::label').boundingBox())
         ?.height,
     ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    await folderOption.click();
+    await pressWords(folderOption);
     await expect(
       workspace.getByRole('radio', { name: 'Work in the folder' }),
     ).toBeChecked();

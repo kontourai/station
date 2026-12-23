@@ -321,9 +321,10 @@ files; neither rewrites shared derived data. Real concurrent edits to the same
 human decision or additions at the same place in a dependency list can still
 conflict and need a human resolution. The loader requires canonical bytes and
 rejects edited notes or unexpected files. The name hash detects accidental
-changes; it is not protection against forgery. Every reader (compiled checks,
-impact and catch-up, the learning reader) loads archived and loose notes as one
-store in file-name order, so compaction changes no compiled output; a note
+changes; it is not protection against forgery. Every reader of notes (compiled
+checks, catch-up, the learning reader) loads archived and loose notes as one
+store in file-name order, so compaction changes no compiled output. The impact
+report that `gate:for` prints reads only the index and records. A note
 stored both loose and archived is refused with `duplicate-note`, and an archive
 whose bytes are not the serializer's with `not-canonical`.
 

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openHeaderSettings } from './helpers/orchestration';
 
 /**
@@ -49,11 +50,6 @@ test.describe('Web Push subscribe/unsubscribe', () => {
     const origin = new URL(baseURL).origin;
 
     await page.addInitScript(() => {
-      localStorage.setItem(
-        'station-feature-settings',
-        JSON.stringify({ pushNotificationsEnabled: true }),
-      );
-
       let currentSubscription: unknown = null;
       const fakeSubscription = {
         endpoint: 'https://push.example.test/fake-subscription-endpoint',
@@ -74,6 +70,7 @@ test.describe('Web Push subscribe/unsubscribe', () => {
         },
       };
       const fakeRegistration = {
+        update: async () => {},
         pushManager: {
           getSubscription: async () => currentSubscription,
           subscribe: async (options: PushSubscriptionOptionsInit) => {
@@ -115,6 +112,7 @@ test.describe('Web Push subscribe/unsubscribe', () => {
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
         value: Object.assign(new EventTarget(), {
+          ready: Promise.resolve(fakeRegistration),
           register: async () => fakeRegistration,
           getRegistration: async () => fakeRegistration,
         }),
@@ -130,9 +128,11 @@ test.describe('Web Push subscribe/unsubscribe', () => {
         body: JSON.stringify({ publicKey: FAKE_VAPID_PUBLIC_KEY }),
       }),
     );
-    await page.route('**/api/system/push-subscribe', (route) => {
+    await page.route('**/api/system/push-subscribe', async (route) => {
+      if (route.request().method() !== 'POST')
+        return rejectUnexpectedFixtureRequest(route);
       subscribeCalls += 1;
-      subscribeRequestCookie = route.request().headers().cookie ?? null;
+      subscribeRequestCookie = await route.request().headerValue('cookie');
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -141,6 +141,8 @@ test.describe('Web Push subscribe/unsubscribe', () => {
     });
     let unsubscribeCalls = 0;
     await page.route('**/api/system/push-unsubscribe', (route) => {
+      if (route.request().method() !== 'POST')
+        return rejectUnexpectedFixtureRequest(route);
       unsubscribeCalls += 1;
       return route.fulfill({
         status: 200,
@@ -172,6 +174,13 @@ test.describe('Web Push subscribe/unsubscribe', () => {
     );
 
     await goToNotificationsSettings(page);
+    const pushSwitch = page.getByRole('switch', {
+      name: 'Push notifications',
+      exact: true,
+    });
+    await expect(pushSwitch).toHaveAttribute('aria-checked', 'false');
+    await pushSwitch.click();
+    await expect(pushSwitch).toHaveAttribute('aria-checked', 'true');
 
     // Install the simulated credential only for the operation under test.
     // Sending an intentionally fake credential during app bootstrap correctly
@@ -209,10 +218,6 @@ test.describe('Web Push subscribe/unsubscribe', () => {
       `station-device=${FAKE_DEVICE_CREDENTIAL}`,
     );
 
-    const pushSwitch = page.getByRole('switch', {
-      name: 'Push notifications',
-      exact: true,
-    });
     await pushSwitch.click();
     await expect(pushSwitch).toHaveAttribute('aria-checked', 'false');
     await expect.poll(() => unsubscribeCalls).toBe(1);

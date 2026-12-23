@@ -30,7 +30,10 @@ import {
   Message,
   Agent as StrandsAgent,
 } from '@strands-agents/sdk';
-import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import {
+  excludeChatErrorMarkers,
+  latestMessageVersions,
+} from '../../adapters/file/memory-adapter-prompt-view.js';
 import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import { createLogger } from '../../utils/logger.js';
@@ -301,7 +304,9 @@ class StrandsAgentWrapper implements IAgent {
       // (it is a UI record, and a pre-fix one may hold provider text).
       messages = original
         ? excludeChatErrorMarkers(
-            await adapter.getMessages(userId, conversationId),
+            latestMessageVersions(
+              await adapter.getMessages(userId, conversationId),
+            ),
           )
         : [];
       if (!(await isCurrent()))

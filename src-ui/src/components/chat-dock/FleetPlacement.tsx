@@ -13,8 +13,10 @@ import {
 } from '@kontourai/station-sdk';
 import { useTaskConnectionOwner } from '@kontourai/station-sdk/project-task-connections';
 import { useEffect, useId, useRef, useState } from 'react';
-import { peerPlacementRefusals } from '../../utils/executionPlacement';
-import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
+import {
+  peerPlacementRefusals,
+  peerStationLabel,
+} from '../../utils/executionPlacement';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';

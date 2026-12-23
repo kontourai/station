@@ -1,0 +1,33 @@
+{
+  "revision": "b83dad2b76cfe3dbd6bb6e54b7c0fc7a79294905",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added when a reopened chat keeps its chosen model and checked it against the open revalidator, the open patch and the Send block at b83dad2b76. The other cited dock, Fork and Switch agent claims are unchanged: the dialogs only wait for a loading list.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ConversationHandoffDialog.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts","src-ui/src/components/chat-dock/useChatDockViewModel.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Corrected the paragraph on an unsent model choice after reading the open patch and its revalidation caller at b83dad2b76: a loading list waits, a confirmed list decides, a failed or ambiguous one keeps the choice. The SDK exports and the server resolver are unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat-dock/ConversationOpenRevalidator.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the Agent change passage that cites the Switch agent dialog at b83dad2b76. Request retention, background status checks and retry are unchanged; the dialog only delays storing a model until its list has loaded.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about pane ownership and relationships; none change.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about dock placement, regions and overlays; none change.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about dock ownership in the shell plan. The audit table's dated useChatDockViewModel line number was already out of date on main and is left as recorded; none change.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about dock shortcuts; none change.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about file preview callers and dock defaults; none change.","inputs":["docs/guides/plugins.md","src-ui/src/components/app-views/AddViewMenu.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about dock layout and the model picker at narrow widths; none change.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about the dock as an orchestration consumer; none change.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about settings the dock reads; none change.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about chat, Agent and Task meanings; the page makes no claim about when a chosen model is kept; none change.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ConversationOpenRevalidator.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about starting a chat, Agent & model, Fork and Switch agent steps; none change.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"At b83dad2b76 the dock only passes one more flag, whether a model list read is under way, to the chat-open check. Compared this page's claims about boards beside the dock; none change.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

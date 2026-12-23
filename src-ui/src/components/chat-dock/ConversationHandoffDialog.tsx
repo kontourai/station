@@ -259,6 +259,8 @@ export function ConversationHandoffDialog({
   );
   useEffect(() => {
     if (mutationLocked || inheritsAgentDefaults) return;
+    // A list still loading says nothing about the model already chosen.
+    if (selection.modelsLoading) return;
     if (!target) {
       setModelId(undefined);
       return;
@@ -270,6 +272,7 @@ export function ConversationHandoffDialog({
     defaultModel,
     inheritsAgentDefaults,
     mutationLocked,
+    selection.modelsLoading,
     target,
     targetModels,
   ]);

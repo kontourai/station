@@ -142,6 +142,8 @@ describe('color theme cascade', () => {
       stdin: { contents: HARNESS, resolveDir: REPO_ROOT, loader: 'ts' },
       bundle: true,
       write: false,
+      // Component styles are not under test; the theme CSS is served itself.
+      loader: { '.css': 'empty' },
       format: 'iife',
       platform: 'browser',
       logLevel: 'silent',

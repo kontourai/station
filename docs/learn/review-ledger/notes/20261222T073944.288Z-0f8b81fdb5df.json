@@ -1,0 +1,29 @@
+{
+  "revision": "68731df0a1a6275b9db579cecd10d3ab0d86ae13",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Read section 1.1 profile GC and section 1.2 credential profiles against AgentConnectionView. App home status, import and clear now name the signed-in Station account and are disabled without one. Routes, containment, the 409 while the toggle is on, configHome precedence and explicit import are unchanged. The accounts groups lost the browser fieldset borders and sign-in is shown in words. No design claim needed changing.","inputs":["docs/design/connections-onboarding.md","src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the engine page, Advanced app-home, configHome and saved environment passages against AgentConnectionView, and the tool server passages against the extended Customize case. A configured home still disables the toggle and import and still allows clearing a leftover home. Account scoping and account group layout change none of the described steps.","inputs":["docs/guides/connections.md","src-ui/src/views/AgentConnectionView.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read both rows that name connections-crud. The tool server case now also opens MCP access and checks the address with no pending or authorized clients, and its fixture answers that read in the real shape. The rows describe model, runtime and tool-server setup and stay accurate as written.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The guide only links the SDK reference from its application row. The reference gained the account options for the App home, sign-in and usage hooks. The link target and the row's requirements are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Read the Providers and Connections scenes and their captions. They show a provider's details and end on the empty Engines view. Neither opens an engine's Advanced section, where the App home and account changes are.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/AgentConnectionView.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read the SDK boundary guidance and the select passage that link the SDK reference. The hooks keep their exports, result types and default behavior without a read target. No pattern claim changed.","inputs":["docs/patterns/frontend.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Compared the smoke admission and check precedence claims with the changed view and Customize test. Neither change touches the smoke mutation, its confirmation, cleanup or redaction. No live smoke was run.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/AgentConnectionView.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the inventory failure passage that cites workspaceConnections and the App home and credential usage routes. The inventory reader is unchanged and the scoped hooks call the same routes with the same bodies and responses.","inputs":["docs/reference/api.md","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the readTarget and requestScope options for the App home, sign-in and account usage hooks beside the existing engine account passage, and checked them against the hook signatures, captured scopes and the refusal raised when the account changes before dispatch. Invalidation keeps matching by the engine prefix.","inputs":["docs/reference/sdk.md","packages/sdk/src/connection-read-target.ts","packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The scope file points to the SDK reference as the owner of public behavior. The new options are documented there. No export was added or removed from the package map.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Viewed the capture. It shows a provider's detail page with Models, Usage and Connection. The changed code is in an engine's Advanced section, which this capture does not show.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/AgentConnectionView.tsx","tests/connections-crud.spec.ts"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The recorded path browses Providers, opens the example provider and ends on the empty Engines view. It opens no engine, so none of the changed App home or account controls appear.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/AgentConnectionView.tsx","tests/connections-crud.spec.ts"]}
+  ]
+}

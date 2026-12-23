@@ -308,3 +308,174 @@ it.each(callers)(
       expect(run(mismatch)).toEqual(refused);
   },
 );
+
+const nightlyDecision = expr(
+  'needs.advisory.outputs.decision || needs.security-exception.outputs.decision',
+);
+const nightlyCallee = {
+  DECISION: expr('inputs.security_decision'),
+  SOURCE: expr('inputs.source_sha'),
+  POLICY: expr('inputs.security_policy'),
+  BOUNDARY: 'nightly',
+};
+const fromCaller = (yes: string, no: string) =>
+  expr(`inputs.nightly_decision_from_caller && ${yes} || ${no}`);
+// Every job that distributes a Nightly, and the step that performs its first
+// external write. A new publisher belongs in this table.
+const nightlyPublishers = [
+  ['nightly-native-cohort', 'admit-cohort', nightlyCallee, 30],
+  ['nightly-native-cohort', 'promote-android', nightlyCallee, 90],
+  ['nightly-native-cohort', 'promote-macos', nightlyCallee, 60],
+  ['portable-nightly-publish', 'publish', nightlyCallee, 30],
+  [
+    'nightly',
+    'nightly-cli',
+    {
+      DECISION: nightlyDecision,
+      SOURCE: expr('needs.test-gate.outputs.source_sha'),
+      POLICY: expr('needs.advisory.outputs.policy_sha'),
+      BOUNDARY: 'nightly',
+    },
+    30,
+  ],
+  [
+    'testflight-delivery',
+    'upload',
+    {
+      DECISION: fromCaller(
+        'inputs.nightly_security_decision',
+        'needs.advisory.outputs.decision',
+      ),
+      SOURCE: expr('inputs.source_sha'),
+      POLICY: fromCaller(
+        'inputs.nightly_security_policy',
+        'needs.advisory.outputs.policy_sha',
+      ),
+      BOUNDARY: fromCaller("'nightly'", "'testflight-nightly'"),
+    },
+    60,
+  ],
+] as const;
+
+it.each(nightlyPublishers)(
+  'checks the Nightly decision before %s / %s writes, and blocks only when enforcing',
+  (file, name, bindings, timeout) => {
+    const job = workflow(file).jobs[name];
+    const index = job.steps.findIndex(
+      (step) => step.name === 'Require a current Nightly security decision',
+    );
+    const step = job.steps[index];
+    if (file === 'nightly') {
+      const publish = job.steps[index + 1];
+      expect(publish.id).toBe('cli_npm_publish');
+      expect(step.if).toBe(publish.if);
+    } else if (file === 'testflight-delivery') {
+      expect(index).toBe(1);
+      expect(step.if).toBe("inputs.channel == 'nightly'");
+    } else {
+      expect(index).toBe(0);
+      expect(step.if).toBeUndefined();
+    }
+    expect(step).not.toHaveProperty('continue-on-error');
+    expect(job['timeout-minutes']).toBe(timeout);
+    const { JOB_MINUTES, ...env } = step.env;
+    expect(env).toEqual({
+      ...bindings,
+      GATE: expr('vars.STATION_NIGHTLY_SECURITY_GATE'),
+    });
+    expect(Number(JOB_MINUTES)).toBeGreaterThanOrEqual(timeout);
+
+    const expires = now + 5 * 3600;
+    const identity = `123/2/nightly/${source}/${policy}`;
+    const run = (changes: NodeJS.ProcessEnv, time = now) => {
+      const result = spawnSyncBounded(
+        'bash',
+        ['-c', `date() { echo ${time}; }\n${step.run}`],
+        {
+          encoding: 'utf8',
+          timeout: 5000,
+          env: {
+            ...runner,
+            PATH: process.env.PATH,
+            GATE: 'enforce',
+            DECISION: `npm/${identity}/${expires}`,
+            SOURCE: source,
+            POLICY: policy,
+            BOUNDARY: 'nightly',
+            JOB_MINUTES,
+            ...changes,
+          },
+        },
+      );
+      if (result.error) throw result.error;
+      return [result.status, result.stdout.trim()];
+    };
+    const limit = expires - Number(JOB_MINUTES) * 60;
+    expect(run({}, limit - 1)).toEqual([0, '']);
+    expect(run({ DECISION: `exception/${identity}/${expires}` })).toEqual([
+      0,
+      '',
+    ]);
+    const refused = [1, expect.stringContaining('::error::')];
+    const reported = [0, expect.stringMatching(/^::warning::/)];
+    expect(run({}, limit)).toEqual(refused);
+    expect(run({ GATE: 'report' }, limit)).toEqual(reported);
+    for (const bad of [
+      { DECISION: '' },
+      { DECISION: `native/${identity}/${expires}` },
+      { DECISION: `npm/${identity}/${expires}x` },
+      { DECISION: `npm/${identity}/${now + 21601}` },
+      { SOURCE: policy },
+      { POLICY: '' },
+      { GITHUB_RUN_ID: '124' },
+      { GITHUB_RUN_ATTEMPT: '3' },
+      { BOUNDARY: 'testflight-nightly' },
+    ]) {
+      expect(run(bad)).toEqual(refused);
+      expect(run({ ...bad, GATE: '' })).toEqual(reported);
+    }
+    // A misspelled mode must not quietly turn enforcement off.
+    expect(run({ GATE: 'enforced' })).toEqual(refused);
+  },
+);
+
+it('forwards one decision to every Nightly publisher and keeps staging independent', () => {
+  const jobs = workflow('nightly').jobs;
+  for (const name of ['native-cohort', 'portable-nightly']) {
+    expect(jobs[name].needs).toEqual(
+      expect.arrayContaining(['advisory', 'security-exception']),
+    );
+    expect(jobs[name].with).toMatchObject({
+      security_decision: nightlyDecision,
+      security_policy: expr('needs.advisory.outputs.policy_sha'),
+    });
+  }
+  expect(
+    workflow('nightly-native-cohort').jobs['deliver-ios'].with,
+  ).toMatchObject({
+    nightly_decision_from_caller: true,
+    nightly_security_decision: nightlyCallee.DECISION,
+    nightly_security_policy: nightlyCallee.POLICY,
+  });
+});
+
+it('lets only a Nightly caller run both scans without failing its run', () => {
+  const gate = workflow('release-advisory').jobs;
+  for (const name of ['native', 'audit'])
+    expect(gate[name]).toHaveProperty(
+      'continue-on-error',
+      expr('inputs.decision_only'),
+    );
+  expect(gate.audit).toHaveProperty(
+    'if',
+    expr(
+      "!cancelled() && (needs.native.result == 'success' || inputs.decision_only)",
+    ),
+  );
+  for (const [file, job] of [
+    ['release', 'advisory'],
+    ['publish-release', 'advisory'],
+    ['publish-packages', 'advisory'],
+  ])
+    expect(workflow(file).jobs[job].with).not.toHaveProperty('decision_only');
+});

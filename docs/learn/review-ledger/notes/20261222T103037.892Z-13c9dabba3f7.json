@@ -1,0 +1,7 @@
+{
+  "revision": "2e3c53c642fb820169a2d05ac96c12e904587b92",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Delta review for #5780. ChatInboxHoverCard.tsx only moved its pull request check words to a shared constant with the same text; the hover card claims here stay accurate. No prose change. Other sections were not re-read.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx"]}
+  ]
+}

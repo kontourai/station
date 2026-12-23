@@ -132,6 +132,8 @@
 
     "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts",
 
+    "src-server/runtime/routes/__tests__/task-relationship-authority.test.ts",
+
     "src-server/services/open-factory/open-factory-agent-host.ts",
 
     "src-server/services/open-factory/open-factory-task-policy.ts",

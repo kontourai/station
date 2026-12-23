@@ -1,0 +1,21 @@
+{
+  "revision": "f59eee03c282d259124b7a926d4c3c2a00a9052c",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked what each page takes from the testing guide: links to its fixture, mutation and test-effectiveness sections, whose headings are unchanged. The only edit adds that ordinary catch tests apply registered mutation edits in memory and check the named test exists. No page contradicts it.","inputs":["docs/guides/testing.md"]}
+  ]
+}

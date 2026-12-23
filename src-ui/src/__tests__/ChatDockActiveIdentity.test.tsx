@@ -42,6 +42,23 @@ describe('ChatDockActiveIdentity agent identity (#3309)', () => {
     engineDisplayName: 'Claude Code',
   } as unknown as AgentData;
 
+  test('loads the gate for a bound Session and removes it when the binding is gone', async () => {
+    const flowRun = {
+      definitionId: 'delivery-v2',
+      runId: 'run-1',
+      resumed: false,
+    };
+    const { rerender } = render(
+      <ChatDockActiveIdentity
+        session={{ ...session, flowRun }}
+        onClose={vi.fn()}
+      />,
+    );
+    await screen.findByText('Gate unknown');
+    rerender(<ChatDockActiveIdentity session={session} onClose={vi.fn()} />);
+    expect(screen.queryByText('Gate unknown')).toBeNull();
+  });
+
   function identityText() {
     return document.querySelector('.chat-dock__active-identity-text')
       ?.textContent;

@@ -16,10 +16,7 @@ import {
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
 import { CodingTerminalPanel } from './CodingTerminalPanel';
-import {
-  consumeProjectShellRequest,
-  useProjectShellRequest,
-} from './terminalShellRequest';
+import { useProjectShellRequest } from './terminalShellRequest';
 import './CodingLayout.css';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { NewTerminalModal } from './NewTerminalModal';
@@ -507,10 +504,10 @@ export function CodingTerminalPane({
   // shell, so it opens one even where the pane would show its chooser, and
   // even into a pane that is already mounted — but still adopts a session
   // this binding already has rather than adding one.
-  const shellRequested = useProjectShellRequest(projectSlug);
+  const takeShellRequest = useProjectShellRequest(projectSlug);
   useEffect(() => {
     if (!open || !listed) return;
-    const requested = shellRequested && consumeProjectShellRequest(projectSlug);
+    const requested = takeShellRequest?.();
     if (!requested && (shellOpened.current || !shellIsTheOnlyKind)) return;
     shellOpened.current = true;
     // "The reader closed the last terminal" is remembered in the browser
@@ -566,7 +563,7 @@ export function CodingTerminalPane({
     queryClient,
     sessionsKey,
     shellIsTheOnlyKind,
-    shellRequested,
+    takeShellRequest,
     tabs.length,
   ]);
 

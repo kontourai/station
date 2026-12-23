@@ -139,8 +139,8 @@ describe('CustomizeSectionFrame', () => {
       const actions = screen.getByTestId('frame-actions');
       expect(actions.querySelectorAll('button')).toHaveLength(1);
       expect(
-        screen.queryByRole('region', { name: 'Outside clients' }) !== null,
-      ).toBe(sectionId === 'tools');
+        screen.queryByRole('region', { name: 'Outside clients' }),
+      ).toBeNull();
       fireEvent.click(actions.querySelector('button')!);
       expect(navigate).toHaveBeenCalledWith(path);
       unmount();
