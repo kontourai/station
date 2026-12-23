@@ -162,6 +162,34 @@ test('engine changes keep each engine’s own cache-inclusive interpretation', (
   expect(screen.queryByText('1,055')).toBeNull();
 });
 
+test('Codex cache reads share a scale with input without increasing the reported total', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: 'codex',
+        turns: 20,
+        toolCalls: 855,
+        measurement: { source: 'engine-events', provider: 'codex' },
+        inputTokens: 174188950,
+        outputTokens: 320048,
+        cacheReadTokens: 168660141,
+        totalTokens: 174508998,
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const input = screen.getByRole('meter', { name: 'Input' });
+  const cache = screen.getByRole('meter', { name: 'Cache read' });
+  expect(input.getAttribute('max')).toBe('174188950');
+  expect(cache.getAttribute('max')).toBe(input.getAttribute('max'));
+  expect(cache.getAttribute('value')).toBe('168660141');
+  expect(screen.queryByRole('meter', { name: 'Cache write' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+  expect(screen.getByRole('row', { name: 'Total 174,508,998' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
+  expect(screen.getAllByRole('meter')).toHaveLength(3);
+});
+
 test('hidden estimates stay distinct from zero reported cost in the chat summary', () => {
   const previous = deviceSettingsStore.get('showEstimatedCosts');
   const stats = { modelId: 'sonnet', turns: 2, toolCalls: 0, estimatedCost: 0 };

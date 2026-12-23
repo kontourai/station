@@ -229,7 +229,7 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    await expect(nav.getByRole('link')).toHaveCount(11);
+    await expect(nav.getByRole('link')).toHaveCount(12);
     await expect(
       nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
     ).toHaveAttribute('href', '/settings?view=permissions');
@@ -462,6 +462,44 @@ test.describe('Settings', () => {
         );
       }, MIN_TOUCH_TARGET_PX);
       expect(reachable, String(control)).toBe(true);
+    }
+  });
+
+  test('Permissions cards and their contents stay visibly apart', async ({
+    page,
+  }) => {
+    const panel = page.locator('#section-permissions');
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/settings?view=permissions');
+      for (const name of [
+        'Exceptions',
+        'Always-allowed rules',
+        'Guard rails and safety',
+      ])
+        await expect(panel.getByRole('heading', { name })).toBeVisible();
+      await expect(panel.getByText('Default modes apply.')).toBeVisible();
+
+      const gaps = await panel.evaluate((element) =>
+        Array.from(element.querySelectorAll('.page-section__body')).flatMap(
+          (body) => {
+            const boxes = Array.from(body.children)
+              .map((child) => child.getBoundingClientRect())
+              .filter(({ height }) => height > 0);
+            return boxes
+              .slice(1)
+              .map((box, index) => Math.round(box.top - boxes[index].bottom));
+          },
+        ),
+      );
+      // The two outer cards, the three setting cards and what each contains.
+      expect(gaps.length).toBeGreaterThanOrEqual(8);
+      expect(Math.min(...gaps), `${viewport.width}px: ${gaps}`).toBeGreaterThan(
+        7,
+      );
     }
   });
 

@@ -23,6 +23,9 @@ including on phones. Tapping the text or pressing Tab or Right Arrow in
 the empty field puts it in the focused draft. The usual send arrow sends
 the visible prompt in one tap. Esc or the close button dismisses it for
 that turn. Suggestions yield to typed text, attachments and quoted context.
+A suggestion must read as the person's own message. When a reply's next step is
+in the assistant's voice ("I can add a test"), show the engine's prediction
+instead, or nothing.
 
 ## Agent & model in the composer toolbar
 
@@ -269,11 +272,10 @@ current phone screen, with its paperclip, mic, Agent & model picker and
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
 The three historical frames record #3490's redesign at the revisions in the
-media manifest. They predate the current Project identity marks, run locations,
-Agent grouping and Agent & model overrides. Today, Project Overview offers
-**Chat** and **Task** above the shared composer. Choosing either moves focus
-to the prompt. If the empty Project finishes loading while you’re navigating
-the sidebar, focus stays in the sidebar.
+media manifest. Later Project identity marks, server run-location updates, Agent
+grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
+composer. The Project page no longer mounts a start composer, so its After
+frame has no current counterpart.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.
@@ -1590,8 +1592,10 @@ without the directory retain the explicitly labelled loaded-window map.
 
 - **Turn rail.** A 16px gutter over the transcript's right edge, inside its
   scrollbar, with one tick per indexed turn placed by its ordinal position. The loaded
-  fallback places ticks by their positions among transcript rows. The rows on screen are drawn as a band, and their turns' ticks are
-  highlighted; both are written from the scroll handler, once per frame. At rest
+  fallback places ticks by their positions among transcript rows. A band marks
+  the visible rows and highlights their turns. Scrolling and mounting a new
+  range of rows schedule the same measurement once per frame, so a jump to
+  an unmounted turn updates the map when its rows appear. At rest
   the ticks are faint, so a long chat's packed ticks do not read as a dashed
   bar; pointing at or focusing the rail brings them up, and the current turn
   and marked turns stay at full strength. Hover
@@ -2173,9 +2177,12 @@ simple per-device preference rather than claiming to detect an attached keyboard
   started on another Station takes text only, so Start with files attached
   refuses that and says why. Each composer owns its own dictation: a transcript goes only to
   the composer whose mic started it, and a composer that closes stops its
-  dictation and takes the transcript with it. An unavailable mic stays focusable;
-  tapping or activating it opens its reason, including when the composer cannot
-  accept dictation.
+  dictation and takes the transcript with it. Opening another chat in the same
+  composer does the same. Until someone has chosen who hears them, or when the
+  chosen service cannot be used, the mic opens **Set up dictation**, which
+  names the recipient and records only after **Record**. A mic that setup
+  cannot help stays focusable; tapping or activating it opens its reason,
+  including when the composer cannot accept dictation.
   With the Station Voice preview, Talk in an existing writable host chat
   sends a separate speech turn through the same composer controller and
   binds playback to the accepted provider turn. A draft does not block it:
@@ -2186,7 +2193,8 @@ simple per-device preference rather than claiming to detect an attached keyboard
   queued message has no turn of its own to read a reply from.
   A phone composer folds Talk behind the mic: the mic opens a Voice menu
   whose rows name and describe Dictate and Talk with the agent, and a
-  capture in progress keeps the one-tap stop. A row that cannot run says
+  capture in progress keeps the one-tap stop in the same place, with
+  **Discard recording** beside it. Typing does not hide either. A row that cannot run says
   why; when neither can, the mic is unavailable and gives the one reason.
   Wider composers keep Talk, a speech bubble with sound waves, beside a mic
   that only dictates. A recording
@@ -2333,9 +2341,9 @@ handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 passage in context, an optional comment (up to 2,000 characters; with the
 preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. Citing focuses the composer with the caret after the
-marker, so the person types on; in a phone browser and the Android app that
-raises the keyboard, while the iOS app's keyboard waits for a tap on the
-composer ([native capabilities](native-capabilities.md)). With a
+marker, so the person types on; on a phone that raises the keyboard (the
+native apps each need a shell hook for it; see
+[native capabilities](native-capabilities.md)). With a
 mouse and the preview on, it also opens the editor. Drafts saved with
 v1 answer quotes reload as anchored citations.
 

@@ -32371,7 +32371,7 @@ describe('OrchestrationService', () => {
       function readinessCliStdout(): string {
         const json = {
           evidenceCheckRan: true,
-          reportArtifactPath: '.kontourai/veritas/evidence/veritas-123.json',
+          reportArtifactPath: '.veritas/evidence/veritas-123.json',
           reportRunId: 'veritas-123',
           reportSourceKind: 'working-tree',
           message: 'Evidence Check and report completed.',
