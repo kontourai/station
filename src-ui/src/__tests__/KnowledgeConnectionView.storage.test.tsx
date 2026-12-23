@@ -234,11 +234,12 @@ test('the saved directory stays put while the connections are read again', async
 });
 
 test.each([
-  { label: 'the first save', refusedFirst: false },
-  { label: 'a save after a refusal', refusedFirst: true },
+  { label: 'a first save pressed twice', refusedFirst: false, presses: 2 },
+  { label: 'a retry pressed twice', refusedFirst: true, presses: 2 },
+  { label: 'a retry pressed once', refusedFirst: true, presses: 1 },
 ])(
   '$label stays unavailable and reports its own failure while the person types',
-  async ({ refusedFirst }) => {
+  async ({ refusedFirst, presses }) => {
     edit('/data/first');
     if (refusedFirst) {
       press('Save');
@@ -248,9 +249,8 @@ test.each([
     const before = writes.length;
     settlePage();
 
-    // A second press and an edit land before the page shows that a save started.
-    press('Save');
-    press('Save');
+    // Every press and the edit land before the page shows that a save started.
+    for (let count = 0; count < presses; count += 1) press('Save');
     edit('/data/second');
     const save = await sent(before + 1);
     const button = screen.getByRole<HTMLButtonElement>('button', {
