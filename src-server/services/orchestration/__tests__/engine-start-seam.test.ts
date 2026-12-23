@@ -37,10 +37,6 @@ const ENGINE_START_PATHS: ReadonlyArray<{ file: string; why: string }> = [
     file: 'src-server/services/orchestration/orchestration-service.ts',
     why: 'Live start and credential-profile restart. Both route through `resolveSessionAgentForStart`, which applies the pin.',
   },
-  {
-    file: 'src-server/services/orchestration/open-factory-session.ts',
-    why: 'Private Open Factory turn. Only ever builds an `OllamaAdapter` whose model provider calls the fixed local Ollama endpoint with credentials omitted, so there is no account to pin.',
-  },
 ];
 
 const REPO_ROOT = join(import.meta.dirname, '..', '..', '..', '..');
