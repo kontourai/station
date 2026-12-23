@@ -9,14 +9,20 @@
  */
 interface Outgoing {
   readonly text: string;
-  readonly left: Promise<void>;
-  leave(): void;
+  /** Nothing else holds it yet, so the saved draft does. */
+  held: boolean;
+  /** It went back to the box, which is where it is now. */
+  returned: boolean;
+  readonly answer: Promise<void>;
+  answered(): void;
 }
 
 const outgoingByChat = new Map<string, Outgoing[]>();
 
 const textsOf = (sessionId: string) =>
-  (outgoingByChat.get(sessionId) ?? []).map(({ text }) => text);
+  (outgoingByChat.get(sessionId) ?? [])
+    .filter(({ held }) => held)
+    .map(({ text }) => text);
 
 /** Sent texts first, then what has been typed since, each on its own line. */
 const joined = (texts: readonly string[], typed: string) =>
@@ -31,17 +37,17 @@ export const draftWithOutgoing = (sessionId: string, typed: string) =>
 
 export interface TakenText {
   readonly text: string;
-  /** Settles when the message before this one has left, or was given back. */
-  readonly previousLeft: Promise<void>;
+  /** Settles when the message before this one was answered, or given back. */
+  readonly previousAnswered: Promise<void>;
   /** False once this text went back to the box with an earlier refused one. */
   isHeld(): boolean;
-  /** It is on its way: the next message may follow. */
-  leave(): void;
-  /** Station holds it, so nothing here needs to. */
+  /** Something else holds the text now (the outbox, the chat's queue). */
   release(): void;
+  /** Station answered: the next message may go. */
+  answered(): void;
   /**
-   * It was not sent. The box's text with this one in front, and with every
-   * later one between them: a message must not overtake a refused one.
+   * It was not sent. The box's text with this one in front and every later one
+   * between them: a message must not overtake a refused one.
    */
   giveBack(typed: string): string;
 }
@@ -49,34 +55,43 @@ export interface TakenText {
 export function takeText(sessionId: string, text: string): TakenText {
   const list = outgoingByChat.get(sessionId) ?? [];
   outgoingByChat.set(sessionId, list);
-  const previousLeft = list.at(-1)?.left ?? Promise.resolve();
-  let leave = () => {};
-  const left = new Promise<void>((resolve) => {
-    leave = resolve;
-  });
-  const own: Outgoing = { text, left, leave };
+  let answered = () => {};
+  const own: Outgoing = {
+    text,
+    held: true,
+    returned: false,
+    answer: new Promise<void>((resolve) => {
+      answered = resolve;
+    }),
+    answered: () => answered(),
+  };
+  const previousAnswered = list.at(-1)?.answer ?? Promise.resolve();
   list.push(own);
-  const drop = (from: number, count?: number) => {
-    const dropped = list.splice(from, count ?? list.length);
+  const drop = (from: number, count = list.length) => {
+    const dropped = list.splice(from, count);
     if (!list.length && outgoingByChat.get(sessionId) === list)
       outgoingByChat.delete(sessionId);
-    for (const each of dropped) each.leave();
+    for (const each of dropped) each.answered();
     return dropped;
   };
   return {
     text,
-    previousLeft,
-    isHeld: () => list.includes(own),
-    leave,
+    previousAnswered,
+    isHeld: () => own.held && !own.returned,
     release: () => {
+      own.held = false;
+    },
+    answered: () => {
       const at = list.indexOf(own);
       if (at >= 0) drop(at, 1);
     },
     giveBack: (typed) => {
       const at = list.indexOf(own);
-      if (at < 0) return typed;
+      if (at < 0 || own.returned) return typed;
+      const back = drop(at);
+      for (const each of back) each.returned = true;
       return joined(
-        drop(at).map((each) => each.text),
+        back.map((each) => each.text),
         typed,
       );
     },

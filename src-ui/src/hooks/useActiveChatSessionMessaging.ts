@@ -106,6 +106,12 @@ import type { ACPConnectionInfo } from './useACPConnections';
 import { buildOutgoingUserMessage } from './useActiveChatSessions.helpers';
 import { useStreamingMessage } from './useStreamingMessage';
 
+/** See `takenText` on a send. */
+interface TakenComposerText {
+  left(): void;
+  giveBack(): void;
+}
+
 interface SendTransaction {
   submittedDraft: string;
   // archive#1311 merge: these hold the client's own `ChatUIState.messages`
@@ -134,6 +140,8 @@ interface SendTransaction {
    * from the composer, so a rejection gives nothing back to it.
    */
   composed?: true;
+  /** The box is not this message's any more: a refusal gives the text back. */
+  takenText?: TakenComposerText;
 }
 
 type UserCancelableAbortController = AbortController & {
@@ -149,10 +157,14 @@ function prepareSendTransaction(options: {
   /** The send's idempotency key: the bubble's identity too. */
   clientTurnId: string;
   composed?: boolean;
+  takenText?: TakenComposerText;
 }): SendTransaction {
   const originalMessages = options.state?.messages ?? [];
   const attachmentStages = options.state?.attachmentStages;
-  const composed = options.composed ? ({ composed: true } as const) : {};
+  const composed = {
+    ...(options.composed ? ({ composed: true } as const) : {}),
+    ...(options.takenText ? { takenText: options.takenText } : {}),
+  };
   // A resend of the same key (a replay of a kept row, a Retry) is the same
   // message: it keeps its one bubble instead of gaining a second.
   if (
@@ -216,7 +228,9 @@ function rejectedSendRollback(
   if (transaction.composed)
     return rollbackMessages ? { messages: rollbackMessages } : {};
   return {
-    ...(latestState?.input === '' ? { input: transaction.submittedDraft } : {}),
+    ...(latestState?.input === '' && !transaction.takenText
+      ? { input: transaction.submittedDraft }
+      : {}),
     ...((latestState?.attachments?.length ?? 0) === 0 &&
     transaction.attachments?.length
       ? { attachments: transaction.attachments }
@@ -463,10 +477,10 @@ export function useSendMessage(
         /**
          * The composer's text was taken out of the box when the person pressed
          * Enter (`takeText`): the box holds what they typed since, which this
-         * send never clears. `left` once it is on its way, so the next message
-         * may follow; `giveBack` when a steer that left was refused.
+         * send never clears. `left` once the chat shows the message instead;
+         * `giveBack` where a refusal would return the text to the box.
          */
-        takenText?: { left(): void; giveBack(): void };
+        takenText?: TakenComposerText;
         /** Retire recovery actions whose originating submission was superseded. */
         claimRetry?: () => boolean;
         skipPersonalApprovalDefault?: boolean;
@@ -1161,6 +1175,7 @@ export function useSendMessage(
         attachments,
         clientTurnId: resolvedTurnId,
         composed: leaveComposer,
+        takenText: options?.takenText,
       });
       // The conversation this send names; the delivery lookup asks by it.
       // A replay sends (and is looked up) under the conversation its row
@@ -1345,8 +1360,11 @@ export function useSendMessage(
               // sending it again: the text goes back to the composer, never
               // lost, and a new send of it is a new message.
               const latest = activeChatsStore.getSnapshot()[sessionId];
-              const restored = (latest?.input ?? '') === '';
-              if (restored) updateChat(sessionId, { input: submittedDraft });
+              const restored =
+                !!options?.takenText || (latest?.input ?? '') === '';
+              if (options?.takenText) options.takenText.giveBack();
+              else if (restored)
+                updateChat(sessionId, { input: submittedDraft });
               addEphemeralMessage(
                 sessionId,
                 discardedMessageNotice(
@@ -1903,6 +1921,7 @@ export function useSendMessage(
           }
         }
         if (sourceStart) {
+          options?.takenText?.giveBack();
           const latest = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, latest);
           updateChat(sessionId, {
@@ -1937,6 +1956,7 @@ export function useSendMessage(
         // on is an explicit send at the mode the chat already has.
         if (isFullAccessRefusal(error) && !options?.dispatch) {
           if (stationAnswered(error)) options?.onStationRefusal?.(error);
+          options?.takenText?.giveBack();
           const refusedState = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, refusedState);
           updateChat(sessionId, {
@@ -1959,7 +1979,7 @@ export function useSendMessage(
             content: FULL_ACCESS_REFUSAL_SUMMARY,
             fullAccessRefusal: {
               ...fullAccessRefusalNotice(error, 'message-not-sent'),
-              draftRestored: 'input' in rollback,
+              draftRestored: !!options?.takenText || 'input' in rollback,
             },
             // Offered only when the chat's own mode is not full access, so
             // the resend cannot carry what was just refused.
@@ -2152,13 +2172,17 @@ export function useSendMessage(
               // threw away. A discarded text still goes back to the user.
               const latest = activeChatsStore.getSnapshot()[sessionId];
               const restored =
-                retiredAs === 'discarded' && (latest?.input ?? '') === '';
+                retiredAs === 'discarded' &&
+                (!!options?.takenText || (latest?.input ?? '') === '');
+              if (restored) options?.takenText?.giveBack();
               updateChat(sessionId, {
                 status: 'idle',
                 abortController: undefined,
                 pendingClientTurnId: undefined,
                 sendAwaitingTurnStart: undefined,
-                ...(restored ? { input: submittedDraft } : {}),
+                ...(restored && !options?.takenText
+                  ? { input: submittedDraft }
+                  : {}),
                 // Not sent from here: the bubble this call added goes.
                 ...(transaction.optimisticMessages !==
                 transaction.originalMessages
@@ -2286,6 +2310,7 @@ export function useSendMessage(
           );
         }
         const observedSessionId = foreground?.sessionId;
+        if (!foregroundIndeterminate) options?.takenText?.giveBack();
         const rollbackComposer = foregroundIndeterminate
           ? {}
           : {

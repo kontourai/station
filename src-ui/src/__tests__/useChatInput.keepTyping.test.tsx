@@ -16,10 +16,11 @@ type SendOptions = {
   onDurable?: () => void;
   takenText?: { left(): void; giveBack(): void };
 };
-/** A send as Station makes it: it leaves, and settles, when the test says so. */
+/** A send as Station makes it: each step happens when the test says so. */
 interface Leaving {
   text: string;
   leave(): void;
+  refuse(): void;
   store(): void;
   settle(result: boolean | undefined): void;
 }
@@ -82,6 +83,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
         sends.push({
           text,
           leave: () => options.takenText?.left(),
+          refuse: () => options.takenText?.giveBack(),
           store: () => options.onDurable?.(),
           settle,
         });
@@ -163,27 +165,37 @@ test('Enter empties the box at once, and what is typed next stays whole', async 
   expect(box()).toBe('Bravo note');
 });
 
-test('messages sent quickly leave one by one, whole and in order', async () => {
-  const { type, enter } = chat();
-  for (const note of ['Alpha note', 'Bravo note', 'Charlie note']) {
-    type(note);
-    enter();
-  }
-  expect(box()).toBe('');
-  await reaches(1);
-  // The next one waits until the one before it is on its way.
-  await act(() => new Promise((done) => setTimeout(done, 30)));
-  expect(sends).toHaveLength(1);
-  act(() => sends[0]!.leave());
-  await reaches(2);
-  act(() => sends[1]!.leave());
-  await reaches(3);
-  expect(sends.map(({ text }) => text)).toEqual([
-    'Alpha note',
-    'Bravo note',
-    'Charlie note',
-  ]);
-});
+test.each([45, 110])(
+  'messages typed at %i ms a key leave one by one, whole and in order',
+  async (pace) => {
+    const { type, enter } = chat();
+    const notes = ['Alpha note', 'Bravo note', 'Charlie note'];
+    const answered: string[] = [];
+    // Station answers after a while, and takes one message at a time.
+    const station = (async () => {
+      for (const [index] of notes.entries()) {
+        await vi.waitFor(() => expect(sends).toHaveLength(index + 1), 10_000);
+        act(() => sends[index]!.leave());
+        await new Promise((done) => setTimeout(done, 300));
+        expect(sends).toHaveLength(index + 1);
+        answered.push(sends[index]!.text);
+        await settle(sends[index]!, true);
+      }
+    })();
+    for (const note of notes) {
+      for (const key of note) {
+        type(key);
+        await new Promise((done) => setTimeout(done, pace));
+      }
+      enter();
+      expect(box()).toBe('');
+    }
+    await station;
+    expect(answered).toEqual(notes);
+    expect(box()).toBe('');
+  },
+  30_000,
+);
 
 test('a second Enter on the emptied box sends nothing more', async () => {
   const { type, enter } = chat();
@@ -208,6 +220,34 @@ test('a refused message comes back before what was typed since, and none overtak
   await vi.waitFor(() => expect(box()).toBe('Alpha note\nBravo note\nCharl'));
   expect(sends).toHaveLength(1);
   expect(saved()).toBe('Alpha note\nBravo note\nCharl');
+});
+
+test('a message refused after it left comes back once, and before the later ones', async () => {
+  const { type, enter } = chat();
+  type('Alpha note');
+  enter();
+  await reaches(1);
+  act(() => {
+    sends[0]!.leave();
+    sends[0]!.store();
+  });
+  type('Bravo note');
+  enter();
+  type('Charl');
+  act(() => sends[0]!.refuse());
+  await settle(sends[0]!, false);
+  expect(box()).toBe('Alpha note\nBravo note\nCharl');
+  expect(sends).toHaveLength(1);
+});
+
+test('a message Station may have is not offered again', async () => {
+  const { type, enter } = chat();
+  type('Alpha note');
+  enter();
+  await reaches(1);
+  act(() => sends[0]!.leave());
+  await settle(sends[0]!, false);
+  expect(box()).toBe('');
 });
 
 test('until Station holds a message, the saved draft does; then only later typing', async () => {

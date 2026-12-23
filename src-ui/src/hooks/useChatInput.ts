@@ -751,7 +751,7 @@ export function useChatInput({
         else clearDraft(sessionId);
       };
       const giveBack = () => {
-        if (!taken?.isHeld()) return;
+        if (!taken) return;
         updateChat(sessionId, {
           input: taken.giveBack(chatNow()?.input ?? ''),
         });
@@ -761,8 +761,9 @@ export function useChatInput({
       if (taken) {
         updateChat(sessionId, { input: '' });
         saveBox();
-        // Two quick messages leave in the order they were sent.
-        await taken.previousLeft;
+        // Station takes one message at a time, so the next waits for its answer
+        // to the one before: sent together, one was refused as already running.
+        await taken.previousAnswered;
         if (!taken.isHeld()) {
           options?.onSent?.(false, false);
           return;
@@ -923,7 +924,6 @@ export function useChatInput({
                 takenText: {
                   left: () => {
                     left = true;
-                    taken.leave();
                   },
                   giveBack,
                 },
@@ -947,11 +947,12 @@ export function useChatInput({
         throw error;
       }
       if (taken) {
-        // Refused before it left: the box has it back. Otherwise the chat, its
-        // queue or the outbox shows it, and only later typing is a draft.
+        // Refused before it left: the box has it back (a later refusal gives it
+        // back itself). Otherwise the chat, its queue or the outbox shows it,
+        // and only later typing is a draft.
         if (sent === false && !left) giveBack();
         else if (taken.isHeld()) handOffDraft();
-        if (sent === false && draftHandedOff) saveBox();
+        taken.answered();
         const result = typeof sent === 'boolean' ? sent : undefined;
         options?.onSent?.(result === true, result);
         return;
