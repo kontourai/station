@@ -153,6 +153,38 @@ so no stream or queued input crosses a credential, Project or origin change.
   (station#1973). Neither the HTTP/1.1 result nor the cap says anything about
   them.
 
+**Amendment (2026-12-23, station#6937): hidden tabs release their event
+streams.** The 2026-11-02 cap counts frame streams only. Each tab still held its
+own event streams, one on most pages and two on a Task, so six open Home tabs
+left a request from any of them with no answer.
+
+- **Rule.** A tab hidden for 30 seconds closes its event streams
+  ([policy](../../src-ui/src/lib/hiddenTabStreams.ts),
+  [stream gate](../../packages/sdk/src/client/sse-release.ts)). When it is
+  shown, each stream reconnects at once with its `Last-Event-ID`, and the page
+  reads as catching up until the server says it has caught up. A tab opened in
+  the background follows the same rule without the wait.
+- **One tab keeps its main stream.** Notification sounds play from that stream.
+  A named Web Lock picks one hidden tab, and another takes over when that tab is
+  shown or closed.
+- **Busy tabs keep everything.** That covers a queued follow-up message (the
+  page sends it when the stream says the turn ended), dictation, an upload, and
+  an open Browser or Device pane. A voice call ends when its tab is hidden.
+- **Presence.** A Task tab that releases its stream also leaves the room, and
+  joins again when it is shown.
+- **Terminals are unaffected.** Browsers count WebSockets apart from the six
+  HTTP/1.1 connections.
+- **Evidence.** The
+  [browser fixture](../../src-ui/src/lib/__tests__/hiddenTabStreams.browser.test.ts)
+  runs the real stream client and policy in Chromium against a plain HTTP/1.1
+  server. It reproduces the request with no answer, and covers six Home tabs,
+  four Task tabs, return and handover.
+- **Still open.** Web Locks need HTTPS or `localhost`. On another plain HTTP
+  address each hidden tab keeps its main stream and releases the rest. Six
+  Station windows all visible at once can still fill the pool. A Task's own
+  stream is not merged into the main one: it has a separate resume cursor (the
+  document revision), rechecks permission every 15 seconds and can end alone.
+
 **Host resource pressure is not a reason to revisit this.** Station's admission
 controls act on starting engine processes, never on connections; no SSE route
 consults them, an open stream is never torn down by them, and resume is a pure
