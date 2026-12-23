@@ -89,6 +89,13 @@ on **Shared Task models** to inspect the exact IDs. Station keeps the
 list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
 
+The row also says when shared requests can't run, for example because the
+Agent uses an external engine or its provider is off, and what to do. The
+Project's Agents settings mark the same Agent **Check setup**, and **Manage
+models** repeats the reason. A list that works for at least one model isn't
+marked. No message doesn't mean ready: Station checks the installed model and
+the person's access when someone asks.
+
 To try a shared answer on a personal Station, enable **Settings → Advanced
 → Feature previews → Shared Task agents**. Use a dedicated Project Agent
 with instructions safe for the whole audience. An answer can reflect those
@@ -117,11 +124,12 @@ asking again.
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.
-If the connection has a default, change it in **Connections** before choosing
+If the provider has a default, change it in **Providers** before choosing
 a different tag. Station checks the installed tags when you save.
 
 To stop shared requests, choose **Turn off…** and confirm **Turn off**.
-This works even when Ollama is offline. The Agent, its personal model,
+This works even when Ollama is offline. It is final for that Agent: to share
+again, use **Set up** to create a new one. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
 requests. Work that has started may continue. If the last model goes
 offline or is removed, eligible Contributors can open **Past answers**
