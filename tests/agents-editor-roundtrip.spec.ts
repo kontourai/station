@@ -13,6 +13,7 @@ import {
   type AuthenticatedE2ERequest,
   test as authenticatedTest,
 } from './helpers/authenticated-request';
+import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const SLUG = 'e2e-editor-cli';
@@ -235,14 +236,40 @@ test.describe('Existing shared model policy', () => {
           for (const model of sharedTurns.allowedModelIds)
             await expect(page.getByText(model, { exact: true })).toBeVisible();
           await expect(
-            page.getByText(/Shared requests are unavailable/),
+            page.getByText(
+              'Shared Task agents preview · Engine and model locked.',
+              { exact: true },
+            ),
           ).toBeVisible();
           await expect(
             page.getByLabel('Engine', { exact: true }),
           ).toBeDisabled();
           await expect(
-            page.getByLabel('Model', { exact: true }),
+            page.getByLabel('Account', { exact: true }),
           ).toBeDisabled();
+          // A CLI without an advertised catalog chooses its own model.
+          // Either way the saved policy must leave no editable selector.
+          const model = page.getByLabel('Model', { exact: true });
+          await expect(
+            model
+              .and(page.locator(':disabled'))
+              .or(page.getByText('Codex chooses its model.', { exact: true })),
+          ).toBeVisible();
+          await expect(model.and(page.locator(':enabled'))).toHaveCount(0);
+          await expect(
+            page
+              .getByRole('heading', { level: 1 })
+              .locator('[data-brand-key="codex"] svg'),
+          ).toBeVisible();
+          const hint = page.locator('#ae-credential-profile-empty');
+          await expect(hint).toBeVisible();
+          // Wallpaper is an image. Only an opaque backing makes the
+          // shared contrast helper's background calculation meaningful.
+          const panel = page
+            .locator('[data-page-section]')
+            .filter({ has: hint });
+          expect((await backgroundPaint(panel)).alpha).toBe(1);
+          expect(await contrastRatio(hint)).toBeGreaterThanOrEqual(4.5);
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width);
@@ -341,6 +368,10 @@ test.describe('Agent editor at 390x844', () => {
     await agentId.scrollIntoViewIfNeeded();
     const save = footer.getByRole('button', { name: /Save(?: changes)?$/ });
     await expect(save).toBeVisible();
+    await expect(
+      footer.getByRole('button', { name: 'More agent actions' }),
+    ).toHaveCount(0);
+    await expect(footer.getByRole('button', { name: 'Discard' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: /Save(?: changes)?$/ }),
     ).toHaveCount(1);

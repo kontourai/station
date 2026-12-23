@@ -434,6 +434,15 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     const upload = await page
       .getByRole('img', { name: 'Your background', exact: true })
       .getAttribute('src');
+    await page.getByRole('radio', { name: 'Tile', exact: true }).check();
+    await page.getByRole('radio', { name: 'Right', exact: true }).check();
+    expect(
+      await page
+        .locator('.appearance-studio__crop')
+        .evaluateAll((items) =>
+          items.map((item) => getComputedStyle(item).backgroundRepeat),
+        ),
+    ).toEqual(['no-repeat', 'no-repeat', 'repeat']);
     expect(upload).toMatch(/^data:image\/(webp|png);base64,/);
     await page
       .getByRole('button', { name: 'Save to library', exact: true })
@@ -459,6 +468,10 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     expect(library.data.themes).toHaveLength(1);
     expect(library.data.themes[0].appearance.visual.landscape).toBeUndefined();
     expect(library.data.themes[0].appearance.visual.scene).toBeUndefined();
+    expect(library.data.themes[0].appearance.visual.background).toMatchObject({
+      size: 'tile',
+      position: 'right',
+    });
     expect(library.data.themes[0].appearance.visual.background.dataUrl).toBe(
       upload,
     );

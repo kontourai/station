@@ -687,21 +687,21 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Chat inspector, / }),
+  ).toBeNull();
   const list = await screen.findByRole('complementary', { name: 'Chats' });
   const workspace = list.closest('.chat-dock__workspace');
   expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-  const details = await screen.findByRole('tab', { name: 'Details' });
-  expect(details.getAttribute('aria-selected')).toBe('true');
-  expect(screen.getByRole('button', { name: 'Changes: 1 file' })).toBeTruthy();
+  expect(
+    await screen.findByRole('button', { name: 'Chat inspector, Details' }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
-    screen
-      .getByRole('tab', { name: /^Changes\s*1$/ })
-      .getAttribute('aria-selected'),
-  ).toBe('true');
+    screen.getByRole('button', { name: 'Chat inspector, Changes (1)' }),
+  ).toBeTruthy();
 
   fetchConversationById.mockResolvedValue(null);
   act(() => navigationStore.navigate('/chats/missing-conversation'));
@@ -712,32 +712,34 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
 });
 
 test.each([false, true])(
-  'the Usage route selects the inspector tab with Chat workspace %s',
+  'the Usage route selects the inspector section with Chat workspace %s',
   async (chatWorkspace) => {
     mountExistingRouteChat({ chatWorkspace });
     if (chatWorkspace) {
       await act(async () => {
         await vi.dynamicImportSettled();
       });
-      expect(screen.queryByRole('tab', { name: 'Details' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /^Chat inspector, / }),
+      ).toBeNull();
     } else {
       expect(
-        (await screen.findByRole('tab', { name: 'Details' })).getAttribute(
-          'aria-selected',
-        ),
-      ).toBe('true');
+        await screen.findByRole('button', { name: 'Chat inspector, Details' }),
+      ).toBeTruthy();
     }
     act(() => navigationStore.navigate('/usage/conversation-original'));
+    const picker = await screen.findByRole('button', {
+      name: 'Chat inspector, Usage',
+    });
+    fireEvent.click(picker);
     expect(
-      (await screen.findByRole('tab', { name: 'Usage' })).getAttribute(
-        'aria-selected',
-      ),
-    ).toBe('true');
-    expect(Boolean(screen.queryByRole('tab', { name: 'Delegated' }))).toBe(
-      chatWorkspace,
+      Boolean(screen.queryByRole('menuitemradio', { name: 'Delegated' })),
+    ).toBe(chatWorkspace);
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'Usage', checked: true }),
     );
-    const tab = within(screen.getByRole('tabpanel', { name: 'Usage' }));
-    expect(tab.getByText('1,200')).toBeTruthy();
+    const tab = within(screen.getByRole('region', { name: 'Usage' }));
+    expect(await tab.findByText('1,200')).toBeTruthy();
     expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
       '4',
     );
@@ -917,7 +919,7 @@ test.each([10080, 300])(
     );
     expect(accountRead.quotaReads).toBe(1);
     if (windowDurationMins === 10080) {
-      expect(usage.getByText('62% week left')).toBeTruthy();
+      expect(usage.getByText('62% left')).toBeTruthy();
     } else {
       expect(usage.queryByText('Weekly limit')).toBeNull();
     }

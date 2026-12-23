@@ -1,0 +1,7 @@
+.section-layout__preview {
+  flex: none;
+  inline-size: var(--st-control-h-lg, 2.5rem);
+  color: var(--st-link);
+  background: var(--st-hover);
+  border-radius: var(--k-radius-sm);
+}

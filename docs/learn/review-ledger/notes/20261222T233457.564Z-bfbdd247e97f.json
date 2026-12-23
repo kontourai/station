@@ -1,0 +1,7 @@
+{
+  "revision": "721dad02d097614b1ac2b3090e359607757dca6c",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"StationLandscape.css: the in-dock fixed sky gets will-change: transform (its own compositing layer) to stop a stale-paint copy of the dock bar on Android when the keyboard shrinks the dock. The picture, its pinning to the window and every claim here are unchanged.","inputs":["docs/user/appearance.md","src-ui/src/components/StationLandscape.css"]}
+  ]
+}

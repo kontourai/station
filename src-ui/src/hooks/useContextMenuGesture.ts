@@ -29,6 +29,7 @@ export interface ContextMenuGestureHandlers {
   onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
   onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
   onClickCapture: (event: React.MouseEvent<HTMLElement>) => void;
+  onDragStartCapture: (event: React.DragEvent<HTMLElement>) => void;
 }
 
 /**
@@ -92,6 +93,12 @@ export function useContextMenuGesture({
   /** A finger is down on the item (for `touchHold: false`). */
   const touchDown = useRef(false);
   const suppressUntil = useRef(0);
+  /**
+   * The item under a finger, its text unselectable until the finger lifts. iOS
+   * and Android otherwise select the text under a hold and show their Copy menu
+   * over the item's own; iOS raises no `selectstart` that could be refused.
+   */
+  const held = useRef<HTMLElement | null>(null);
 
   const cancel = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);
@@ -103,6 +110,7 @@ export function useContextMenuGesture({
 
   const end = useCallback(() => {
     cancel();
+    held.current?.style.removeProperty('-webkit-user-select');
     if (holding.current) suppressUntil.current = Date.now() + SUPPRESS_CLICK_MS;
     holding.current = false;
     touchDown.current = false;
@@ -160,6 +168,10 @@ export function useContextMenuGesture({
       if (event.button !== 0) return;
       cancel();
       const item = event.currentTarget;
+      if (touchDown.current && !wantsNativeContextMenu(event)) {
+        held.current = item;
+        item.style.webkitUserSelect = 'none';
+      }
       const point = { x: event.clientX, y: event.clientY };
       origin.current = point;
       timer.current = setTimeout(() => {
@@ -184,6 +196,15 @@ export function useContextMenuGesture({
     // A hold that turns into a scroll ends here, not in a menu.
     onPointerCancel: (event) => {
       if (inItem(event)) end();
+    },
+    // Android starts a draggable item's drag from the same long-press, just
+    // before the hold completes, and cancels the touch. The finger's hold is
+    // the menu's; a mouse on the same device still drags, and so does a finger
+    // where no hold is wired. Captured, so the item's own drag never begins.
+    onDragStartCapture: (event) => {
+      if (!enabled || !touchHold || !touchDown.current) return;
+      event.preventDefault();
+      event.stopPropagation();
     },
     // Not limited to the item's DOM: the click a hold ends in is hit-tested
     // where the finger lifts, which can be the menu or sheet the hold just

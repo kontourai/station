@@ -1569,13 +1569,10 @@ describe('a save that fails says whether it wrote anything', () => {
   );
 
   test('an error while reloading the saved row is the same 500, never a 400', async () => {
-    const { app, service, stored } = buildApp();
-    const original = service.getConnection.bind(service);
-    vi.spyOn(service, 'getConnection').mockImplementation(async (id, opts) => {
-      // The namespace read before the write works; the reload after it fails.
-      if (stored.some((entry) => entry.id === id))
-        throw new Error('row store unavailable');
-      return original(id, opts);
+    const { app, providerService, stored } = buildApp();
+    providerService.listProviderConnections.mockImplementation(() => {
+      if (stored.length) throw new Error('row store unavailable');
+      return stored;
     });
 
     const response = await send(app, '/', 'POST', kept(DEAD_ADDRESS));
@@ -1583,6 +1580,8 @@ describe('a save that fails says whether it wrote anything', () => {
 
     expect(response.status).toBe(500);
     expect(body.code).toBe('connection_save_outcome_unknown');
+    expect(body.persisted).toBeUndefined();
+    expect(providerService.saveProviderConnection).toHaveBeenCalledTimes(1);
     expect(stored).toHaveLength(1);
   });
 

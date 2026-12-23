@@ -181,6 +181,7 @@ export function conversationMessageToChatMessage(
     stationOrigin: metadata?.stationOrigin,
     rewound: metadata?.rewound,
     interruptedTurnBoundaryId: metadata?.interruptedTurnBoundaryId,
+    turnObservationLost: metadata?.turnObservationLost,
     sender: metadata?.sender,
     answerEligible: metadata?.answerEligible,
     provenance: metadata?.provenance,

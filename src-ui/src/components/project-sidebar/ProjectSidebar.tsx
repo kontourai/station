@@ -40,9 +40,8 @@ import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { tabStops, wrapTabFocus } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
-import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { HomeGlyph, PlusGlyph, WarningGlyph } from '../icons/Glyph';
+import { HomeGlyph, PlusGlyph } from '../icons/Glyph';
 import {
   LazyBoundary,
   LazyBoundaryError,
@@ -407,39 +406,12 @@ function ProjectSidebarImpl() {
       {online && projectsFailure && projects.length === 0 ? (
         // One compact row, never a card: a 216px sidebar has no room
         // for one, and an empty-looking list would say there are none.
-        effectiveCollapsed ? (
-          // The rail takes its Retry from the same decision as the row:
-          // a refusal Retry cannot fix shows the mark and no button.
-          projectsFailure.retryable ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="sidebar__projects-failed-rail"
-              aria-label="Couldn't load projects. Retry"
-              title="Couldn't load projects · Retry"
-              pending={projectsFailure.retrying}
-              onClick={() => void projectsRead.refetch()}
-            >
-              <WarningGlyph />
-            </Button>
-          ) : (
-            <span
-              role="img"
-              className="sidebar__projects-failed-rail"
-              aria-label="Couldn't load projects"
-              title="Couldn't load projects"
-            >
-              <WarningGlyph />
-            </span>
-          )
-        ) : (
-          <ReadFailure
-            thing="projects"
-            mark="glyph"
-            failure={projectsFailure}
-            onRetry={() => void projectsRead.refetch()}
-          />
-        )
+        <ReadFailure
+          thing="projects"
+          mark={effectiveCollapsed ? 'rail' : 'glyph'}
+          failure={projectsFailure}
+          onRetry={() => void projectsRead.refetch()}
+        />
       ) : null}
       {projects.map((project, index) => {
         const isActive = selectedProject === project.slug;

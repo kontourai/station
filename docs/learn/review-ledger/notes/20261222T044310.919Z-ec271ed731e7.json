@@ -1,0 +1,7 @@
+{
+  "revision": "0cea62d83bb428ae15c161caef305d04f5542738",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the PR guide against the confirmation and cancellation journey. Naming the Playwright argument testInfo keeps both narrow screenshots in the test output and passes artifact validation. It changes no review step or provider behavior.","inputs":["tests/pull-request-review.spec.ts"]}
+  ]
+}

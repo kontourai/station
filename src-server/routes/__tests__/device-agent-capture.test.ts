@@ -384,6 +384,11 @@ async function harness(
         store,
         readTask: taskGraph.readTaskView,
         readLead: async () => undefined,
+        startedTurn: () => undefined,
+        leadCanReply: () => false,
+        readTurn: () => {
+          throw new Error('nothing was sent');
+        },
         conversationOf: (sessionId) => sessionId,
         inbox: undefined,
         logger: { warn: () => {} },

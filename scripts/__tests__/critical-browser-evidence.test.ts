@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import { evaluateCriticalBrowserEvidence } from '../critical-browser-reporter.mjs';
+import {
+  contractForSpecs,
+  evaluateCriticalBrowserEvidence,
+} from '../critical-browser-reporter.mjs';
 
 const contract = {
   journeys: [{ path: 'tests/mobile.spec.ts' }],
@@ -92,4 +95,14 @@ test('rejects wrong, stale, or dirty CI source evidence', () => {
       requireClean: true,
     }),
   ).toBe('NOT_VERIFIED');
+});
+
+test('a journey selected for this change must run too', () => {
+  const inbox = 'tests/notifications-inbox.spec.ts';
+  const missing = (specs?: string) =>
+    evaluateCriticalBrowserEvidence([], 'passed', contractForSpecs(specs))
+      .missingFiles;
+  expect(missing()).not.toContain(inbox);
+  expect(missing('tests/csp-shell.spec.ts')).not.toContain(inbox);
+  expect(missing(`tests/csp-shell.spec.ts,${inbox}`)).toContain(inbox);
 });

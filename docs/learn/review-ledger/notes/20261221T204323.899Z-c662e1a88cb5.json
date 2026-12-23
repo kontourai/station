@@ -1,0 +1,7 @@
+{
+  "revision": "df527428bbe161ff6c2e9e04e3742f937f1a20cd",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked both Project setup mutations, gate evaluation and exception acceptance against readEnvelopeData and the Flow and Veritas routes. The new paragraph covers HTTP status and missing data. No export or permission changes.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

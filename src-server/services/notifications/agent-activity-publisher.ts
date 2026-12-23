@@ -263,6 +263,9 @@ export function agentActivityRowFromSummary(
       ? { lifecycleState: summary.lifecycleState }
       : {}),
     status: summary.status,
+    ...(summary.turnObservationLost
+      ? { turnObservationLost: true as const }
+      : {}),
     ...(summary.pendingReview !== undefined
       ? { pendingReview: summary.pendingReview }
       : {}),

@@ -1,0 +1,9 @@
+{
+  "revision": "38e534e583b1693a29704f88fa4e399f969f2c8e",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Runs on against the editor account field and execution patch. The picker allows explicit removal of a missing selection. After an access change, return to the original Station and account and check the saved state before retrying. This is source review, without a live external account or native credential test.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Agent editor write section against the published root exports, mutation keys, request options, HTTP authority comparison and mounted editor caller. The scope argument differs for Update, the other hooks and imperative calls. A rejected response does not roll back a durable server action. No new entry point or response schema.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

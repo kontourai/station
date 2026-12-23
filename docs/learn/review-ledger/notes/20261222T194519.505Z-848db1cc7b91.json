@@ -1,0 +1,9 @@
+{
+  "revision": "1a809e6d5766583e0286b488bed62699c4d4c53e",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Compared the dictation setup, readiness and preview-off passages with DictationDestination and SpeechReadiness. The Feature previews links now have a full touch target and the preview hint is a row; destinations, steps and conditions are unchanged. The startup test gained a stated reason for its wait only.","inputs":["docs/guides/local-speech.md","src-ui/src/components/voice/DictationDestination.tsx","src-ui/src/components/voice/SpeechReadiness.tsx","src-ui/src/providers/voice/__tests__/voice-startup.test.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The cited file changed only the styling of two links in VoiceFeaturesSection. NotificationsSection and push delivery settings are unchanged.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]}
+  ]
+}

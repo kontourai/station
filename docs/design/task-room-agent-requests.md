@@ -198,8 +198,11 @@ must not assume durable request support without this versioned response.
 This path is mounted in the personal runtime. GET retains the existing
 orchestration read grant and POST the existing operate/admission gates. The
 composer refreshes the journal before a fresh request and after its
-acknowledgement. Room SSE refreshes history and Task status; there is no
-five-second polling card. Reconciliation is coalesced. Completed-answer
+acknowledgement. Room SSE refreshes history and Task status. When the
+request settles, the SDK also refreshes the open Task graph. For an
+In progress Task without a lead Session, a readable confirmed dispatch
+clears **Not started** from the header. The status control shows progress
+once. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch

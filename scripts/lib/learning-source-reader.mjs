@@ -96,6 +96,11 @@ export function createLearningSourceReader(root) {
         throw error;
       }
     },
+    checkFile(file) {
+      const before = inspect(file).at(-1);
+      if (!before.stat.isFile())
+        throw new Error(`Learning source is not a regular file: ${file}`);
+    },
     read(file) {
       const entries = inspect(file);
       const before = entries.at(-1);

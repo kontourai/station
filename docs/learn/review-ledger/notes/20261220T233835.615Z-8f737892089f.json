@@ -1,0 +1,9 @@
+{
+  "revision": "1d6dd7af2865c66b57067686a481132932f405ea",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the local Skill removal and editing guidance against SkillsView and its routed tests. Removal still requires confirmation and respects a later navigation choice. The outside route in the test now offers a keyboard link. The test checks focus while the removal is pending and after it completes. The link belongs to the test fixture only. No production navigation, confirmation or user instructions changed.","inputs":["src-ui/src/__tests__/SkillsView.navigation.test.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"Checked the local Skill removal and editing guidance against SkillsView and its routed tests. Removal still requires confirmation and respects a later navigation choice. The outside route in the test now offers a keyboard link. The test checks focus while the removal is pending and after it completes. The link belongs to the test fixture only. No production navigation, confirmation or user instructions changed.","inputs":["src-ui/src/__tests__/SkillsView.navigation.test.tsx"]}
+  ]
+}

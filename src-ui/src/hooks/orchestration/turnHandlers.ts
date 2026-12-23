@@ -25,6 +25,7 @@ import {
   stationTurnOrigin,
 } from '@kontourai/station-shared/agent-message-frame';
 import {
+  abortReasonForDisplay,
   isStationRestartContinuationTurn,
   isTurnInterruptedContinuationTurn,
 } from '@kontourai/station-shared/conversation-message';
@@ -35,6 +36,7 @@ import {
 import {
   type ActiveChatsStore,
   activeChatsStore,
+  type ChatUIState,
 } from '../../contexts/active-chats-store';
 import { toastStore } from '../../contexts/ToastContext';
 import {
@@ -415,6 +417,19 @@ export function handleTurnStartedEvent(
   });
 }
 
+/** Revalidate a busy open snapshot. Callers first match the ended turn. */
+function conversationRefreshPatch(
+  chat: ChatUIState | undefined,
+  threadId: string,
+) {
+  return chat?.conversationId &&
+    chat.currentSessionId === threadId &&
+    chat.conversationOpenState?.status === 'resolved' &&
+    !chat.conversationOpenState.canContinue
+    ? { conversationOpenPending: true, conversationOpenFailed: false }
+    : {};
+}
+
 export function handleTurnCompletedEvent(
   apiBase: string,
   event: Extract<OrchestrationEvent, { method: 'turn.completed' }>,
@@ -440,9 +455,7 @@ export function handleTurnCompletedEvent(
   // `runtime-event-projection.ts` exactly.
   const currentChat = chatStore.getChatForExecutionSession(event.threadId);
   const openTurnId = currentChat?.openTurnId;
-  const historyRevision =
-    chatStore.getChatForExecutionSession(event.threadId)
-      ?.orchestrationHistoryRevision ?? 0;
+  const historyRevision = currentChat?.orchestrationHistoryRevision ?? 0;
   const closesOpenTurn = !openTurnId || openTurnId === event.turnId;
 
   // A reply stored out of line is not known here; the streamed text stands.
@@ -471,12 +484,7 @@ export function handleTurnCompletedEvent(
       event,
     ),
     ...(closesOpenTurn &&
-    currentChat?.conversationId &&
-    currentChat.currentSessionId === event.threadId &&
-    currentChat.conversationOpenState?.status === 'resolved' &&
-    !currentChat.conversationOpenState.canContinue
-      ? { conversationOpenPending: true, conversationOpenFailed: false }
-      : {}),
+      conversationRefreshPatch(currentChat, event.threadId)),
   });
   // Queue settlement is independent of the live streaming shell: provider
   // turn identity is exact evidence even for a delayed terminal event.
@@ -524,10 +532,8 @@ export function handleTurnAbortedEvent(
   const chatKey =
     chatStore.getChatKeyForExecutionSession(event.threadId) ?? event.threadId;
   reconcileDurableTurn(chatKey, event.turnId, station);
-  const historyRevision =
-    chatStore.getChatForExecutionSession(event.threadId)
-      ?.orchestrationHistoryRevision ?? 0;
   const chat = chatStore.getChatForExecutionSession(event.threadId);
+  const historyRevision = chat?.orchestrationHistoryRevision ?? 0;
   // #2324 delta review M-2: the same turn-identity guard the completion
   // handler applies. A send withdrawn or cancelled while it was still queued
   // behind another turn ends with a bare `turn.aborted` for ITS id while that
@@ -549,6 +555,7 @@ export function handleTurnAbortedEvent(
     });
     return;
   }
+  const reason = abortReasonForDisplay(event.reason);
   chatStore.updateChat(chatKey, {
     ...settledApprovals,
     // A late provider abort revokes a previously committed same-turn answer.
@@ -584,7 +591,7 @@ export function handleTurnAbortedEvent(
     // abort) owns the user-visible copy. Stamping its reason as the chat's
     // error would leave a permanent error bar under a banner that already
     // says the turn was interrupted.
-    ...(event.recoveryTerminal === true ? {} : { error: event.reason }),
+    ...(event.recoveryTerminal === true ? {} : { error: reason }),
     orchestrationStatus: 'aborted',
     orchestrationTurnOpen: false,
     openTurnId: undefined,
@@ -592,13 +599,7 @@ export function handleTurnAbortedEvent(
     isProcessingStep: false,
     activityHint: undefined,
     orchestrationHistoryRevision: historyRevision + 1,
-    ...(chat?.conversationId &&
-    chat.currentSessionId === event.threadId &&
-    (!chat.openTurnId || chat.openTurnId === event.turnId) &&
-    chat.conversationOpenState?.status === 'resolved' &&
-    !chat.conversationOpenState.canContinue
-      ? { conversationOpenPending: true, conversationOpenFailed: false }
-      : {}),
+    ...conversationRefreshPatch(chat, event.threadId),
   });
   notifyTurnTerminal({
     station,
@@ -607,7 +608,7 @@ export function handleTurnAbortedEvent(
     provider: event.provider,
     kind: 'aborted',
     providerTurn: isProviderTriggeredTurn(event),
-    reason: event.reason,
+    reason,
   });
 }
 
@@ -616,6 +617,7 @@ export function handleRuntimeErrorEvent(
   station?: StationStateScope,
 ) {
   const chatStore = activeChatsStore.forStation(station);
+  // Codex may still resolve this turn, so a deferred error does not end it.
   if (isDeferredRetriableTurnError(event)) {
     const chat = chatStore.getChatForExecutionSession(event.threadId);
     if (
@@ -789,15 +791,10 @@ export function handleRuntimeErrorEvent(
           },
         ];
   chatStore.updateChat(event.threadId, {
-    ...(chat?.conversationId &&
-    chat.currentSessionId === event.threadId &&
-    (!chat.openTurnId ||
+    ...((!chat?.openTurnId ||
       !terminalTurnId ||
       chat.openTurnId === terminalTurnId) &&
-    chat.conversationOpenState?.status === 'resolved' &&
-    !chat.conversationOpenState.canContinue
-      ? { conversationOpenPending: true, conversationOpenFailed: false }
-      : {}),
+      conversationRefreshPatch(chat, event.threadId)),
     activityHint: undefined,
     status: 'error',
     error: event.message,
@@ -826,23 +823,19 @@ export function handleRuntimeErrorEvent(
     messages,
     orchestrationHistoryRevision: (chat?.orchestrationHistoryRevision ?? 0) + 1,
   });
-  // A deferred-retriable Codex error may still resolve this turn, so it is
-  // not the turn's end (the same rule the queue drain and server push use).
-  if (!isDeferredRetriableTurnError(event)) {
-    notifyTurnTerminal({
-      station,
-      threadId: event.threadId,
-      turnId:
-        typeof terminalTurnId === 'string' ? terminalTurnId : chat?.openTurnId,
-      provider: event.provider,
-      kind: 'error',
-      providerTurn: isProviderTriggeredTurn(event),
-      reason: errorPartPrefix,
-      ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
-        ? { failureCode: event.code }
-        : {}),
-    });
-  }
+  notifyTurnTerminal({
+    station,
+    threadId: event.threadId,
+    turnId:
+      typeof terminalTurnId === 'string' ? terminalTurnId : chat?.openTurnId,
+    provider: event.provider,
+    kind: 'error',
+    providerTurn: isProviderTriggeredTurn(event),
+    reason: errorPartPrefix,
+    ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? { failureCode: event.code }
+      : {}),
+  });
 }
 
 /**

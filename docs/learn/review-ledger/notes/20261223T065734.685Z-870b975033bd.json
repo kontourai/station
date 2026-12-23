@@ -1,0 +1,19 @@
+{
+  "revision": "282a04d6c9b82ac0aea3ed8296d427ff66fcf89d",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page cites it for promotion lanes and verification selection, so nothing here changes.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page links to its Gallery, transfer, heavy-check, host-pressure and what-counts sections, all still present, so nothing here changes.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page cites it for the verification schedule and the fixture commands, so nothing here changes.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page cites it for what runs and when, so nothing here changes.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page cites it for test effectiveness, so nothing here changes.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page links to its test-effectiveness, combined-preview and Gallery measurement sections, all still present, so nothing here changes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read every reference this page makes to the testing guide. The guide's edits only say that a part whose code failed to load is retried once when the Station connection returns, in the lazy-surface and Gallery error sections. This page cites it for general guidance and fixture fidelity, so nothing here changes.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

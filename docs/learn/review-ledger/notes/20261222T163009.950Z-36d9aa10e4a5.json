@@ -1,0 +1,7 @@
+{
+  "revision": "d50c83cc26815586d8459bc8f00709ab5cacf30f",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"LazyNotificationContainer writes its surface name inline. When the notification stack loads, retries and recovers its styles is as described here.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/LazyNotificationContainer.tsx"]}
+  ]
+}

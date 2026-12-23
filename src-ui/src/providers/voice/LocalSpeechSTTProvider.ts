@@ -1,12 +1,16 @@
 import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import {
+  type ApiRequestScope,
   type LocalTranscriptionResult,
   StationHttpError,
   StationRequestTimeoutError,
   transcribeAudio,
 } from '@kontourai/station-sdk/client';
 
+import { captureRefused, DICTATION_REASONS } from './speechChoice';
 import { type CallInputOptions, watchSpeechEnd } from './voiceActivity';
+
+type SpeechAuthority = ApiRequestScope & { isCurrent?: () => boolean };
 
 export interface BatchSpeechService {
   id: string;
@@ -28,7 +32,7 @@ const FAILURE_MESSAGES: Record<
     'Local transcription timed out, including time waiting for the recognizer. Retry with a shorter recording.',
   aborted: 'Local transcription was cancelled. Record the message again.',
   'engine-error':
-    'The local recognizer failed. Ask the Station operator to check media tools with station media-tools status, then retry.',
+    'The speech recognizer failed. Check the speech tools in Voice settings, then record again.',
   busy: 'The local recognizer queue is full. Wait a few seconds, then record the message again.',
 };
 
@@ -57,8 +61,25 @@ export class LocalSpeechSTTProvider implements STTProvider {
   private _errorMessage: string | undefined;
   private capture: Capture | undefined;
   private readonly listeners = new Set<() => void>();
+  private destroyed = false;
+  /** The Station said it cannot transcribe until its speech tools are set up. */
+  needsSetup = false;
 
-  constructor(private readonly service: string | BatchSpeechService) {}
+  constructor(service: BatchSpeechService);
+  /** The Station authority every recording from this provider belongs to. */
+  constructor(apiBase: string, scope: SpeechAuthority);
+  constructor(
+    private readonly service: string | BatchSpeechService,
+    private readonly scope?: SpeechAuthority,
+  ) {}
+
+  /** A Station's recording has nowhere to go without current authority. */
+  private get unauthorized(): boolean {
+    return (
+      typeof this.service === 'string' &&
+      (!this.scope || this.scope.isCurrent?.() === false)
+    );
+  }
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -87,11 +108,17 @@ export class LocalSpeechSTTProvider implements STTProvider {
   }
 
   startListening(opts?: CallInputOptions): void {
-    if (this.capture) return;
+    // A screen can still hold this provider after its Station, preview or
+    // choice went away. It must not record for a recipient no longer chosen.
+    if (this.capture || this.destroyed || this.unauthorized) return;
     this._transcript = '';
     this._errorMessage = undefined;
-    if (this.unsupportedReason) {
-      this.fail(undefined, this.unsupportedReason);
+    this.needsSetup = false;
+    const refusal = captureRefused()
+      ? DICTATION_REASONS.off
+      : this.unsupportedReason;
+    if (refusal) {
+      this.fail(undefined, refusal);
       return;
     }
     if (
@@ -101,7 +128,7 @@ export class LocalSpeechSTTProvider implements STTProvider {
     ) {
       this.fail(
         undefined,
-        'Station (local) supports English only. Select an English language or another speech provider.',
+        'Station (local) supports English only. Choose another dictation service in Voice settings.',
       );
       return;
     }
@@ -212,6 +239,7 @@ export class LocalSpeechSTTProvider implements STTProvider {
   }
 
   destroy(): void {
+    this.destroyed = true;
     this.cancelListening();
     this.listeners.clear();
   }
@@ -231,6 +259,7 @@ export class LocalSpeechSTTProvider implements STTProvider {
 
   private async transcribe(capture: Capture): Promise<void> {
     if (this.capture !== capture) return;
+    if (this.unauthorized) return this.cancelListening();
     this.releaseRecording(capture);
     this.setState('transcribing');
     const audio = new Blob(capture.chunks, {
@@ -260,8 +289,15 @@ export class LocalSpeechSTTProvider implements STTProvider {
       }
       const result = await transcribeAudio(this.service, audio, {
         signal: capture.controller.signal,
+        ...(this.scope && {
+          requestScope: {
+            apiBase: this.scope.apiBase,
+            authorityKey: this.scope.authorityKey,
+          },
+        }),
       });
       if (this.capture !== capture) return;
+      if (this.unauthorized) return this.cancelListening();
       switch (result.status) {
         case 'transcribed':
           this._transcript = result.segments
@@ -281,15 +317,17 @@ export class LocalSpeechSTTProvider implements STTProvider {
         case 'unavailable':
           switch (result.reason) {
             case 'needs-consent':
+              this.needsSetup = true;
               this.fail(
                 capture,
-                'Local speech tools need an explicit download. Ask this Station’s operator to run station media-tools status, then station media-tools download --yes against this instance. Retry when all components are ready.',
+                'This Station is missing speech tools. Select the microphone to set up dictation.',
               );
               return;
             case 'unsupported-platform':
+              this.needsSetup = true;
               this.fail(
                 capture,
-                `Local speech is unavailable on ${result.platform}. Select another speech provider or connect to a supported Station host.`,
+                `Local speech is unavailable on ${result.platform}. Select the microphone to choose another service.`,
               );
               return;
             default:
@@ -315,10 +353,16 @@ export class LocalSpeechSTTProvider implements STTProvider {
         );
         return;
       }
+      if (this.unauthorized) return this.cancelListening();
+      if (
+        error instanceof StationHttpError &&
+        error.code === 'feature_preview_disabled'
+      )
+        this.needsSetup = true;
       const message =
         error instanceof StationHttpError
           ? error.code === 'feature_preview_disabled'
-            ? 'Local speech is off. Ask the Station operator to enable Local speech in Settings → Advanced → Feature previews, then select Station (local) again.'
+            ? 'Local speech is off on this Station. Select the microphone to choose another service.'
             : error.code === 'busy'
               ? FAILURE_MESSAGES.busy
               : error.status === 401 || error.status === 403
@@ -352,5 +396,5 @@ export class LocalSpeechSTTProvider implements STTProvider {
 }
 
 function unexpectedTranscription(_result: never): string {
-  return 'Station returned an unsupported local speech result. Ask the Station operator to check media tools and retry.';
+  return 'Station returned an unsupported local speech result. Check the speech tools in Voice settings and retry.';
 }

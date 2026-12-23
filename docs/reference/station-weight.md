@@ -524,7 +524,7 @@ can let a run pass.
   before claiming a change.
 - Alongside the selected branch measurements, the end-to-end
   test, `scripts/__tests__/station-weight.end-to-end.process.test.ts`, is
-  process-heavy, so the full-regression workflow runs it on `ubuntu-24.04`
+  process-heavy, so the full-regression workflow runs it on Ubuntu 24.04
   from main qualification (every push to `main` and every 6 hours). There it
   asserts the mechanics, compares the host-independent request budgets, and
   leaves the host budgets `NOT_MEASURED` because hosted runners have no

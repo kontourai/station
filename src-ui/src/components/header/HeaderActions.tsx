@@ -9,7 +9,14 @@ import {
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry } from '@kontourai/station-sdk';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import {
@@ -20,6 +27,7 @@ import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -64,22 +72,19 @@ import { HelpMenuSurface } from './HelpMenuSurface';
  * still keeping the chunk out of the entry graph, which is where the saving
  * actually comes from.
  */
-const loadStationSwitcher = () =>
-  import('./StationSwitcherMenu').then((module) => ({
-    default: module.StationSwitcherMenu,
-  }));
+const loadStationSwitcher = () => import('./StationSwitcherMenu');
 
 const loadNotificationHistory = () =>
-  import('../notifications/NotificationHistory').then((m) => ({
-    default: m.NotificationHistory,
-  }));
+  import('../notifications/NotificationHistory');
 
-const loadAccountAvatar = () =>
-  import('./AccountIdentity').then(({ AccountAvatar }) => ({
-    default: AccountAvatar,
-  }));
-const loadOverflowMenu = () =>
-  import('./OverflowMenu').then((m) => ({ default: m.OverflowMenu }));
+const loadAccountAvatar = () => import('./AccountIdentity');
+// Names the account button until the lazy avatar brings its own label.
+const accountPending = (
+  <span role="img" aria-label="Account and settings">
+    ⋯
+  </span>
+);
+const loadOverflowMenu = () => import('./OverflowMenu');
 
 // Home's composer shares these dependencies with Help.
 const helpLaunch = {
@@ -162,6 +167,21 @@ function HelpMenuPending() {
     <HelpMenuSurface>
       <SkeletonBlock count={1} label="Loading help" />
     </HelpMenuSurface>
+  );
+}
+
+/** A header menu whose code did not load, where the menu would have opened. */
+function HeaderLoadFailure({
+  onClose,
+  ...failure
+}: { onClose: () => void } & ComponentProps<typeof LazyBoundaryError>) {
+  const panel = useMenuFocus<HTMLDivElement>(true, onClose, undefined, {
+    dismissOnOutsidePress: true,
+  });
+  return (
+    <div ref={panel} tabIndex={-1} className="app-toolbar__load-failure">
+      <LazyBoundaryError {...failure} />
+    </div>
   );
 }
 
@@ -395,14 +415,14 @@ export function HeaderActions({
       connected: 'Connected',
       connecting: 'Reconnecting…',
       error: "Can't connect",
-      'needs-credential': 'Needs access',
-      // Unreachable in practice — `connectionIndicatorActionLabel` never
-      // returns null for these two — kept only so this map stays total over
-      // `ConnectionIndicatorState` rather than an unsafe cast.
-      'awaiting-approval': 'Awaiting approval',
-      'needs-repair': 'Station changed',
       busy: 'Station is busy',
-    }[connState];
+    }[
+      // The other states always have an action label.
+      connState as Exclude<
+        ConnectionIndicatorState,
+        'needs-credential' | 'awaiting-approval' | 'needs-repair'
+      >
+    ];
   // Both are suppressed in `idle`: that state asserts there is no Station, so
   // naming one beside it contradicts the very sentence next to it.
   const isIdle = connState === 'idle';
@@ -557,6 +577,12 @@ export function HeaderActions({
               : undefined,
           }}
           pending={null}
+          unavailable={(onRetry) => (
+            <HeaderLoadFailure
+              onClose={() => setConnectionMenuOpen(false)}
+              onRetry={onRetry}
+            />
+          )}
         />
       )}
       {connectionNameAnchor && (
@@ -597,18 +623,28 @@ export function HeaderActions({
             />
           )}
         </button>
-        {(showNotifications || hasOpenedNotifications) && (
-          <LazyBoundary
-            load={loadNotificationHistory}
-            componentProps={{
-              isOpen: showNotifications,
-              onClose: onCloseNotifications,
-              onViewAll: onViewAllNotifications,
-            }}
-            pending={null}
-          />
-        )}
       </div>
+      {(showNotifications || hasOpenedNotifications) && (
+        <LazyBoundary
+          load={loadNotificationHistory}
+          componentProps={{
+            isOpen: showNotifications,
+            onClose: onCloseNotifications,
+            onViewAll: onViewAllNotifications,
+          }}
+          pending={null}
+          // Kept mounted after closing, so a failure shows only while open.
+          unavailable={(onRetry) =>
+            showNotifications ? (
+              <HeaderLoadFailure
+                onClose={onCloseNotifications}
+                onRetry={onRetry}
+                surface={{ id: 'inbox', label: 'the inbox' }}
+              />
+            ) : null
+          }
+        />
+      )}
 
       {(showHelp || keepHelpMounted) && (
         <LazyBoundary
@@ -641,36 +677,39 @@ export function HeaderActions({
           type="button"
           className="app-toolbar__icon-btn app-toolbar__overflow-btn"
           onClick={onToggleOverflow}
-          aria-label={preview ? 'Account and settings' : 'More actions'}
+          aria-label={preview ? undefined : 'More actions'}
           aria-expanded={showOverflow}
         >
           {preview ? (
             <LazyBoundary
               load={loadAccountAvatar}
-              pending="⋯"
-              unavailable={() => '⋯'}
+              pending={accountPending}
+              unavailable={() => accountPending}
               componentProps={{}}
             />
           ) : (
             '⋯'
           )}
         </button>
-        {showOverflow && (
-          <LazyBoundary
-            load={loadOverflowMenu}
-            componentProps={{
-              isOpen: showOverflow,
-              connStatus,
-              userInitials,
-              onClose: onCloseOverflow,
-              onOpenConnections,
-              onOpenHelp,
-              onOpenProfile,
-            }}
-            pending={null}
-          />
-        )}
       </div>
+      {showOverflow && (
+        <LazyBoundary
+          load={loadOverflowMenu}
+          componentProps={{
+            isOpen: showOverflow,
+            connStatus,
+            userInitials,
+            onClose: onCloseOverflow,
+            onOpenConnections,
+            onOpenHelp,
+            onOpenProfile,
+          }}
+          pending={null}
+          unavailable={(onRetry) => (
+            <HeaderLoadFailure onClose={onCloseOverflow} onRetry={onRetry} />
+          )}
+        />
+      )}
 
       {/* No phone-only Settings gear: Settings is the "Open settings" row of
           the account menu in the sidebar drawer's footer

@@ -1,4 +1,4 @@
-import { type PairSavedStationInput, pairSavedStation } from './environment.js';
+import type { PairSavedStationInput } from './environment.js';
 import {
   addUniquePairingFlag,
   pairingBooleanFlag,
@@ -178,8 +178,18 @@ export async function runStationsCommand(
       if (shouldPair) {
         const pair =
           dependencies.pair ??
-          ((input: PairSavedStationInput) =>
-            pairSavedStation(input, { credentialStore, stdout }));
+          (async (input: PairSavedStationInput) => {
+            const [
+              { configureClientOrigin, configureRequestTimeout },
+              { pairSavedStation },
+            ] = await Promise.all([
+              import('./core-api.js'),
+              import('./environment.js'),
+            ]);
+            configureRequestTimeout();
+            configureClientOrigin();
+            return pairSavedStation(input, { credentialStore, stdout });
+          });
         const timeout = pairingValueFlag(flags, 'timeout');
         const deviceName = pairingValueFlag(flags, 'device-name');
         await pair({
@@ -227,8 +237,18 @@ export async function runStationsCommand(
       }
       const pair =
         dependencies.pair ??
-        ((input: PairSavedStationInput) =>
-          pairSavedStation(input, { credentialStore, stdout }));
+        (async (input: PairSavedStationInput) => {
+          const [
+            { configureClientOrigin, configureRequestTimeout },
+            { pairSavedStation },
+          ] = await Promise.all([
+            import('./core-api.js'),
+            import('./environment.js'),
+          ]);
+          configureRequestTimeout();
+          configureClientOrigin();
+          return pairSavedStation(input, { credentialStore, stdout });
+        });
       const timeout = pairingValueFlag(flags, 'timeout');
       const deviceName = pairingValueFlag(flags, 'device-name');
       await pair({

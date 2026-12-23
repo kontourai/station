@@ -57,6 +57,7 @@ describe('color theme artifacts', () => {
       entryPoints: [resolve(REPO_ROOT, 'src-ui/src/lib/color-theme-apply.ts')],
       bundle: true,
       write: false,
+      loader: { '.css': 'empty' },
       metafile: true,
       format: 'esm',
       platform: 'browser',

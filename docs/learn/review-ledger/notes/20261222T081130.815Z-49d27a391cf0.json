@@ -1,0 +1,11 @@
+{
+  "revision": "37d164a7c5b66d2d1eb3c9aeef0041ac4b7c4c3e",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Inspected the working configuration capture and its labels. Direct paragraphs and library disclosures now use the panel's body size; the working configuration form already did.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.css"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked every citing document. The save hint only gains the result text size.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. The save hint only gains the result text size.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]}
+  ]
+}

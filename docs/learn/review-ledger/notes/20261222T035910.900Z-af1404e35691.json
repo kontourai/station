@@ -1,0 +1,49 @@
+{
+  "revision": "f462e62f4c3fb57129dfe3831276113f8f007415",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Traced restart from the admitted job through SchedulerService and BuiltinScheduler to resetMonitorAndUpdateJob, which compares the job ID inside its transaction. The sentence on admitted IDs now names monitor restart. A real ledger test replaces the job before and after admission and the replacement keeps its accounting.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. The map only links SchedulerLedger and BuiltinScheduler to the background services page, which was updated. No module, route path or owner was added.","inputs":["docs/architecture/module-map.md","src-server/routes/operations/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. Its ledger integrity, recovery and execution limit statements do not cover monitor accounting and are unaffected.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. The page defines no scheduler or monitor term, so its definitions are unaffected by the route's owner check.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. The Automation definition and its external monitor description still hold. Restart and resolve now apply the stored-job owner check and define no new term.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. The added route cases cover Project and missing jobs on the monitor routes. A targeted automation cannot carry a monitor, so the decision on conversation runs is unchanged.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the API reference edits against this page's link to shared Task Agent requests. That section did not change; the edits add monitor recovery and one held chat route.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edits against this page's link to the terminal socket transport. That section did not change; the edits add monitor recovery and one held chat route.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and SDK reference edits against this page's links. They add an optional job ID to monitor restart and describe the recovery routes. The integration requirements and linked sections are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. Existing starter jobs, their receipts and manual runs do not use monitor recovery.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the page's scheduler statements with the monitor restart and resolve change. The attempt log keys, turn identity and unattended tool settings are unchanged by restart and resolve.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the 320px monitor case after the edit. It scripts a refused and an accepted resolution, presses Restart monitor, expects one request carrying the observed job ID and reads back usage as not reported. The replies are mocked. The case was edited, not run, in this review.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked UX-08 against the updated Automations coverage row. The row adds one mocked monitor restart and leaves the campaign's INT-09 requirements unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the updated AutomationMonitor entry against the 320px case. It now says the case presses Restart monitor and still states that target height is not measured. The guide's account of the inventory is unchanged.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the updated AutomationMonitor entry. Only its evidence sentence changed; no style, token or density rule changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the updated AutomationMonitor entry, which records client test evidence only. The core scheduler method list on this page does not include monitor recovery and its listed calls are unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the updated AutomationMonitor entry. Only its evidence sentence changed; the row still uses the shared Button and DisclosureToggle.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/api.md","note":"Traced both monitor routes. Each uses the stored-job admission, answers Project and missing jobs with the same 404 and passes the admitted job to the scheduler. A stale jobId returns 404 and keeps the replacement's accounting. Restart without jobId uses the job admitted by name. Resolve refuses an incomplete body with 400 and fails for another trigger. A running or unknown-usage monitor is not reset. Restart by a held chat's Agent answers automation_chat_held. The authority, route and service suites passed.","inputs":["docs/reference/api.md","packages/sdk/src/client/scheduler.ts","packages/sdk/src/query-domains/scheduler.ts","src-server/routes/operations/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked restartJobMonitor and useRestartJobMonitor. The job ID follows the request options and becomes the jobId query parameter; a plain name sends no ID. The SDK suite checks both forms.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped documentation from the edited references and ran its check. The bundle still has 141 topics and the page's description of it is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Compared the monitor paragraphs with the page and routes. Resolve from Task evidence previously failed every call because its body was never read; it now works as described. Restart still clears accounting and allows new Tasks, and applies only to the automation shown. A failed restart asks the person to reload the page. Page and route tests use controlled fixtures, not live GitHub or a paid model.","inputs":["docs/user/automations.md","src-server/routes/operations/__tests__/scheduler.routes.test.ts","src-server/routes/operations/scheduler.ts","src-ui/src/views/schedule/AutomationMonitor.tsx","src-ui/src/views/schedule/AutomationRunsSection.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference edit against this scope guide. The optional job ID is documented in the canonical reference and the package export map did not change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

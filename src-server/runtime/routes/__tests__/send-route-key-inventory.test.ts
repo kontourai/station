@@ -8,6 +8,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { createSelectedStationControlMcpServer } from '../../../tools/station-control-mcp-server.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 const TARGET_FIELDS = [
   'target',
@@ -142,7 +143,7 @@ function runtime(app: Hono, home: string) {
             key in target ? Reflect.get(target, key) : inert(),
         },
       ),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: {
         devicePairing: { environmentId: () => 'inventory-station' },

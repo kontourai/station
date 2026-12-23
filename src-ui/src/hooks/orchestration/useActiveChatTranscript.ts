@@ -306,7 +306,9 @@ function openTurnInWindow(
         !isDeferredRetriableTurnError(event) &&
         event.turnId === open?.turnId) ||
       (event.method === 'session.state-changed' &&
-        event.interruptedTurnBoundary?.boundaryId)
+        (event.interruptedTurnBoundary?.boundaryId ||
+          (event.turnObservationLost &&
+            event.turnObservationLost.providerTurnId === open?.turnId)))
     ) {
       open = undefined;
     }

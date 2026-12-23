@@ -5,6 +5,7 @@ import {
 import { buildThreadUsageTree } from '@kontourai/station-shared/thread-usage-tree';
 import { expect, test } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
+import { modelConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import {
   emitMockOrchestrationEvent,
@@ -33,6 +34,23 @@ const DEFAULT_AGENT = {
   source: 'local',
   model: 'llama3.2',
 };
+
+// Supply the same binding in the picker and the accepted turn. The shell
+// can start from bootstrap data without ever requesting /config/app.
+const OLLAMA = modelConnectionFixture({
+  id: 'ollama-local',
+  name: 'Ollama',
+  config: {
+    defaultModel: DEFAULT_AGENT.model,
+    modelOptions: [
+      {
+        id: DEFAULT_AGENT.model,
+        name: 'Llama3.2',
+        originalId: DEFAULT_AGENT.model,
+      },
+    ],
+  },
+});
 
 function json(body: unknown, status = 200) {
   return {
@@ -92,7 +110,7 @@ async function seedDefaultAgentRoutes(
     }));
 
   await installMockOrchestrationSse(page);
-  await installMockOrchestrationEventWindow(page, 'ollama');
+  await installMockOrchestrationEventWindow(page, 'station-agent');
   // Without a read-model the dock reports "Session record missing." for the
   // thread this fixture just started, and the chat never adopts its
   // conversation id — so chat-scoped commands cannot target the conversation. Reported from the executed turns, so it
@@ -106,7 +124,7 @@ async function seedDefaultAgentRoutes(
           .filter((id): id is string => typeof id === 'string')
           .map((threadId) => ({
             threadId,
-            provider: 'ollama',
+            provider: 'station-agent',
             status: 'ready',
             lifecycleState: 'idle',
             controlMode: 'station-owned',
@@ -238,19 +256,7 @@ async function seedDefaultAgentRoutes(
       route.fulfill(
         json({
           success: true,
-          data: [
-            {
-              id: 'ollama-local',
-              kind: 'model',
-              type: 'ollama',
-              name: 'Ollama',
-              enabled: true,
-              capabilities: ['llm'],
-              config: {},
-              status: 'ready',
-              prerequisites: [],
-            },
-          ],
+          data: [OLLAMA],
         }),
       ),
     ),
@@ -259,8 +265,8 @@ async function seedDefaultAgentRoutes(
         json({
           success: true,
           data: {
-            defaultModel: 'llama3.2',
-            defaultLLMProvider: 'ollama-local',
+            defaultModel: DEFAULT_AGENT.model,
+            defaultLLMProvider: OLLAMA.id,
           },
         }),
       ),
@@ -441,6 +447,15 @@ async function seedDefaultAgentRoutes(
             conversationId,
             providerTurnId: `provider-turn-${executionRequests.length}`,
             agent: 'station',
+            resolution: {
+              provider: 'station-agent',
+              modelLaunchPlan: {
+                kind: 'station-resolved',
+                modelConnectionId: OLLAMA.id,
+                modelId: DEFAULT_AGENT.model,
+                evidence: 'catalog-accepted',
+              },
+            },
           }),
         ),
       );
@@ -516,14 +531,6 @@ async function openDefaultAgentSession(
     .fill(options.firstMessage);
   await draft.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('region', { name: 'New chat' })).toHaveCount(0);
-  // The dock now holds the chat the draft started, bound to the same identity;
-  // its reply trigger names it (#6559).
-  await expect(
-    page.locator('.chat-input .chat-controls-row').getByRole('button', {
-      name: 'Agent & model: Station, Ollama, Llama3.2',
-      exact: true,
-    }),
-  ).toBeVisible({ timeout: 10_000 });
   await waitForMockOrchestrationSse(page);
   if (options.answerWith) {
     const requests = options.answerWith;
@@ -547,6 +554,13 @@ async function openDefaultAgentSession(
       page.locator('textarea[placeholder*="Type a message"]'),
     ).toBeVisible({ timeout: 10_000 });
   }
+  // Check the accepted chat's reply trigger after the opening turn (#6559).
+  await expect(
+    page.locator('.chat-input .chat-controls-row').getByRole('button', {
+      name: 'Agent & model: Station, Ollama, Llama3.2',
+      exact: true,
+    }),
+  ).toBeVisible({ timeout: 10_000 });
 }
 
 async function emitDefaultReply(
@@ -560,7 +574,7 @@ async function emitDefaultReply(
     emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         eventId: `${turnId}-${suffix}`,
-        provider: 'ollama',
+        provider: 'station-agent',
         threadId,
         turnId,
         createdAt: '2026-04-12T00:00:00Z',
@@ -932,7 +946,22 @@ test.describe('Default agent workflow', () => {
     const textarea = page.locator('textarea[placeholder*="Type a message"]');
     await closeRunSetup(page);
     await textarea.fill('trigger failure');
+    const refusal = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/orchestration/chat' &&
+        response.request().method() === 'POST',
+    );
     await page.getByRole('button', { name: 'Send', exact: true }).click();
+    const refused = await refusal;
+    expect(refused.status()).toBe(500);
+    expect(refused.request().postDataJSON()).toMatchObject({
+      conversationId: executionRequests[0].conversationId,
+      message: 'trigger failure',
+    });
+    expect(await refused.json()).toMatchObject({
+      success: false,
+      error: 'Synthetic provider failure',
+    });
     // archive#191 R1: the SDK client now parses the server's JSON error body
     // instead of discarding it behind a bare 'HTTP ${status}' string, so the
     // error card shows the real failure reason. The card is titled "Error"

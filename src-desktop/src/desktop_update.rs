@@ -1728,7 +1728,10 @@ mod tauri_glue {
         #[ignore = "requires the disposable Windows clean-checkout runner"]
         fn install_signed_diagnostic_nsis() {
             use std::{env, fs, path::PathBuf};
-            assert_eq!(env::var("STATION_UPDATER_RUNNER").unwrap(), "github-hosted");
+            assert!(matches!(
+                env::var("STATION_UPDATER_RUNNER").unwrap().as_str(),
+                "github-hosted" | "blacksmith"
+            ));
             let root = PathBuf::from(env::var_os("STATION_UPDATER_PROOF").unwrap());
             let mut bytes = fs::read(root.join("setup.exe")).unwrap();
             let signature = fs::read_to_string(root.join("setup.exe.sig")).unwrap();

@@ -147,6 +147,7 @@ export const KNOWN_DIRTY_STATE_EDITORS = [
   'src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx',
   'src-ui/src/views/task-workspace/TaskLearningPanel.tsx',
   'src-ui/src/views/task-workspace/TaskMemoryPanel.tsx',
+  'src-ui/src/views/task-workspace/TaskRelationships.tsx',
   'src-ui/src/views/settings/MemoryDraft.tsx',
   'src-ui/src/views/settings/WorkloadBudgetSettings.tsx',
   'src-ui/src/views/settings/StationRoutesSection.tsx',

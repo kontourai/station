@@ -53,6 +53,42 @@
   font-size: var(--k-text-sm);
 }
 
+.agents-pane__summary + .background-tasks-sheet__section {
+  margin-top: var(--k-space-2);
+}
+
+/* The two counts that ask for a look; the words carry the meaning. */
+.agents-pane__summary [data-count="needs-you"] {
+  color: var(--k-caution);
+  font-weight: 600;
+}
+
+.agents-pane__summary [data-count="failed"] {
+  color: var(--k-negative);
+  font-weight: 600;
+}
+
+/* What a delegate brought back: its last words, then its pull request. */
+.agents-pane__result {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.agents-pane__pull-request {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 /* One chat's work in "All chats". */
 .agents-pane__group-header {
   display: flex;

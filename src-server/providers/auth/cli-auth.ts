@@ -933,6 +933,11 @@ export async function buildCliRuntimePrerequisites(input: {
       ...prerequisites[0],
       description: `${program} is installed but failed to run cleanly.`,
       status: 'error',
+      installGuide: {
+        steps: [
+          `Run the installed program on the Station computer. Fix any errors and check again.`,
+        ],
+      },
     };
     return prerequisites;
   }

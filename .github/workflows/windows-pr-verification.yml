@@ -1,7 +1,7 @@
 name: "PR: Windows"
 
 # Base-controlled routing keeps candidate YAML off the execution boundary.
-# Candidate code runs only on an ephemeral GitHub-hosted Windows runner with
+# Candidate code runs only on an ephemeral hosted Windows runner with
 # read-only permissions, so fork PRs receive the same proof instead of a
 # skipped required check that GitHub would incorrectly count as success.
 #
@@ -38,7 +38,7 @@ jobs:
     # gallery-pr-check.yml (scripts/__tests__/ci-workflow-contract.test.ts
     # pins all three); the header says why it fits this workflow's trust rule.
     if: github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))
-    runs-on: windows-latest
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue') && github.event_name == 'merge_group' && 'depot-windows-2025-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue') && github.event_name == 'merge_group' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,11 +112,30 @@ jobs:
               ;;
           esac
 
+      # The policy, naming and UI contract gates read text, so Linux gives the
+      # same verdict on every change. Here they prove the gate scripts
+      # themselves run on Windows, which only a change to those scripts can
+      # break. Any doubt answers relevant=true.
+      - id: gate_relevance
+        name: Classify gate script inputs
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: |
+          changed="$RUNNER_TEMP/gate-script-changes"
+          if git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" > "$changed" && [[ -s "$changed" ]] &&
+             ! grep -qE '^(scripts/|\.github/|package\.json$|pnpm-lock\.yaml$)' "$changed"; then
+            echo 'relevant=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'relevant=true' >> "$GITHUB_OUTPUT"
+          fi
+
       - if: &portable github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false' || steps.rust_relevance.outputs.relevant != 'false'
         run: npm run dependencies:ci
 
       - name: Verify verification policy contract
-        if: *portable
+        if: &gates (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false' || steps.rust_relevance.outputs.relevant != 'false') && steps.gate_relevance.outputs.relevant != 'false'
         run: npm run verification:policy:gate
 
       - name: Run bounded Windows portable floor
@@ -137,6 +156,10 @@ jobs:
             .kontourai/verification-output/
           include-hidden-files: true
           if-no-files-found: warn
+
+      # GitHub's Windows image has a default toolchain; other hosts' may not.
+      - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
+        if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
 
       - name: Compile desktop Rust tests
         if: ${{ steps.rust_relevance.outputs.relevant != 'false' }}
@@ -188,5 +211,5 @@ jobs:
       # contributor's pre-push typecheck.
 
       - name: Run focused static ratchets
-        if: *portable
+        if: *gates
         run: npm run gate:naming && npm run gate:ui-contracts

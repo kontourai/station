@@ -51,10 +51,13 @@ const state = vi.hoisted(() => ({
   peerFetch: vi.fn(),
   canReview: false,
   capacity: vi.fn(),
+  offer: vi.fn(),
+  models: vi.fn(),
   posture: vi.fn(),
   status: vi.fn(),
   mobile: vi.fn(),
   checkPeer: vi.fn(),
+  peerLoad: vi.fn(),
   openDevice: vi.fn(),
   openBrowser: vi.fn(),
   scope: {
@@ -177,8 +180,6 @@ vi.mock('@kontourai/station-sdk', async (original) => {
       ]),
     useWorkloadBudgetsQuery: () =>
       result({ enforcement: { platform: 'darwin' } }),
-    useContributedModelManifestQuery: () =>
-      result({ participation: 'disabled' }),
     useSshEnvironmentsQuery: () =>
       result([
         {
@@ -201,7 +202,10 @@ vi.mock('@kontourai/station-sdk', async (original) => {
       }),
   };
 });
-vi.mock('@kontourai/station-sdk/resource-posture', () => ({
+vi.mock('@kontourai/station-sdk/resource-posture', async (original) => ({
+  ...(await original<
+    typeof import('@kontourai/station-sdk/resource-posture')
+  >()),
   useResourcePostureForApiBaseQuery: state.posture,
 }));
 vi.mock('@kontourai/station-sdk/mobile-devices-query', () => ({
@@ -368,6 +372,9 @@ beforeEach(() => {
       ],
     });
   });
+  state.peerLoad.mockImplementation(async () =>
+    Response.json({ success: true, data: { state: 'not-shared' } }),
+  );
   let current = capacity();
   state.capacity.mockImplementation(async (init: RequestInit) => {
     if (init.method === 'PUT') {
@@ -386,6 +393,17 @@ beforeEach(() => {
     return Response.json({ success: true, data: current });
   });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === `${state.scope.apiBase}/api/project-contributions/offer`) {
+      state.offer();
+      return Response.json({ success: true, data: { canManage: true } });
+    }
+    if (url === `${state.scope.apiBase}/api/connections/model-inventory`) {
+      state.models();
+      return Response.json({
+        success: true,
+        data: { participation: 'disabled' },
+      });
+    }
     if (url === `${state.scope.apiBase}/api/project-contributions/capacity`)
       return state.capacity(init);
     if (url === `${state.scope.apiBase}/api/attention`) {
@@ -407,6 +425,12 @@ beforeEach(() => {
       url.startsWith(`${state.scope.apiBase}/api/environments/peers/readiness?`)
     )
       return state.checkPeer(url);
+    if (
+      url.startsWith(
+        `${state.scope.apiBase}/api/environments/peers/machine-load?`,
+      )
+    )
+      return state.peerLoad(url);
     if (url === `${state.scope.apiBase}/api/browser/sessions`)
       return Response.json({
         success: true,
@@ -466,15 +490,59 @@ function savedCapacity() {
   return JSON.parse(writes[0][0].body);
 }
 
+function activateHostDevice() {
+  state.operator = false;
+  state.scopes = [
+    'access:manage',
+    'orchestration:read',
+    'orchestration:operate',
+  ];
+  state.canReview = true;
+}
+
+test('Station and Fleet skip ineligible reads and recover when the credential changes', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station');
+  await screen.findByText('Check connections, task access and activity.');
+  expect(state.offer).not.toHaveBeenCalled();
+  view.go('/station/fleet');
+  const local = await findThisStation();
+  await local.findByRole('button', { name: 'Project preview' });
+  expect(state.capacity).not.toHaveBeenCalled();
+  expect(state.models).not.toHaveBeenCalled();
+  expectHiddenReadings(local, ['Model sharing']);
+
+  activateHostDevice();
+  view.go('/station');
+  await screen.findByText('Attach a project');
+  expect(state.offer).toHaveBeenCalledOnce();
+  view.go('/station/fleet');
+  const host = await findThisStation();
+  await host.findByText('Manage capacity');
+  expect(state.models).not.toHaveBeenCalled();
+  expectHiddenReadings(host, ['Live browser sessions', 'Model sharing']);
+  state.scopes.push('inference:invoke');
+  view.go('/station/fleet');
+  await host.findByText('Off');
+  expect(state.models).toHaveBeenCalledOnce();
+  state.scopes.pop();
+  view.go('/station/fleet');
+  expectHiddenReadings(host, ['Model sharing']);
+});
+
 test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
+  activateHostDevice();
   state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
   expect(screen.getByText('1 of 3 active')).toBeTruthy();
   expect(screen.getByText(/1 awaiting confirmation/)).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('New tasks and replies'), {
-    target: { value: 'pause' },
+  const accept = screen.getByRole('switch', {
+    name: /Accept new tasks and replies/,
   });
+  expect(accept.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(accept);
+  expect(accept.getAttribute('aria-checked')).toBe('false');
   fireEvent.click(screen.getByText('Save capacity'));
   await screen.findByText(/Paused. Current work can finish/);
   expect(savedCapacity()).toEqual({
@@ -485,6 +553,7 @@ test('Fleet displays busy slots and saves a reversible pause with the reviewed r
 });
 
 test('only clearing a capacity limit can remove it, even after an incomplete number', async () => {
+  activateHostDevice();
   state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
@@ -510,6 +579,7 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
 });
 
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
+  activateHostDevice();
   state.enabled = true;
   state.capacity.mockImplementation(async (init: RequestInit) =>
     init.method === 'PUT'
@@ -853,7 +923,7 @@ test('Fleet separates model access from reported activity and drops stale readin
   const fleet = await screen.findByRole('region', { name: 'Execution hosts' });
   const local = within(fleet).getByRole('article', { name: 'Studio Mac' });
   expect(within(local).getByText('This computer')).toBeTruthy();
-  expect(within(local).getByText('Owner')).toBeTruthy();
+  expect(within(local).getByText('Operator token')).toBeTruthy();
   expect(within(local).getByText('macOS')).toBeTruthy();
   expect(
     within(local).getByRole('meter', { name: 'CPU' }).getAttribute('value'),
@@ -876,7 +946,7 @@ test('Fleet separates model access from reported activity and drops stale readin
       })
       .getAttribute('href'),
   ).toBe('/automations');
-  expect(within(local).getByText('Off')).toBeTruthy();
+  expectHiddenReadings(within(local), ['Model sharing']);
   expect(within(local).getByRole('heading', { name: 'Engines' })).toBeTruthy();
   expect(within(local).getByText('Ready')).toBeTruthy();
   fireEvent.click(
@@ -968,6 +1038,14 @@ test('Fleet separates model access from reported activity and drops stale readin
     within(runner).getByRole('button', { name: 'Connection details' }),
   );
   expect(within(runner).getByText(/Connected over SSH/)).toBeTruthy();
+  // Operator bearer and read-only Devices must not display cached owner counts.
+  expectHiddenReadings(within(runner), ['Active sessions']);
+  state.operator = false;
+  state.scopes = ['access:manage', 'orchestration:read'];
+  view.go('/station/fleet');
+  expectHiddenReadings(within(runner), ['Active sessions']);
+  state.scopes.push('orchestration:operate');
+  view.go('/station/fleet');
   expect(
     within(runner).getByRole('link', { name: '2 active sessions. Open Work' }),
   ).toBeTruthy();
@@ -981,6 +1059,95 @@ test('Fleet separates model access from reported activity and drops stale readin
     screen.getByRole('region', { name: 'Devices with access' }).textContent,
   ).toContain('Paired phone');
   expect(screen.queryByRole('article', { name: 'Linux Studio' })).toBeNull();
+});
+
+const GIB = 1024 ** 3;
+const machineLoad = {
+  sampledAt: 1,
+  cpu: { level: 'severe', busyPercent: 99, cpuCount: 8 },
+  memory: { level: 'fine', totalBytes: 48 * GIB, availableBytes: 13 * GIB },
+  storage: { level: 'fine', totalBytes: 900 * GIB, availableBytes: 128 * GIB },
+};
+
+test('This Station leads with how it is coping, in place of the older readings', async () => {
+  state.enabled = true;
+  state.posture.mockReturnValue(
+    result({
+      kind: 'critical',
+      busyPercent: 99,
+      resources: {
+        load: machineLoad,
+        memory: { totalBytes: 100, freeBytes: 25 },
+        storage: { totalBytes: 1024 ** 4, availableBytes: 128 * GIB },
+      },
+    }),
+  );
+  renderRoute('/station/fleet');
+  const card = within(
+    await screen.findByRole('article', { name: 'Studio Mac' }),
+  );
+  const load = within(card.getByRole('region', { name: 'Machine load' }));
+  expect(load.getByText('Overloaded')).toBeTruthy();
+  // Shown on a Mac too, now that it counts what the system can hand out.
+  expect(load.getByText('13.0 GB free of 48.0 GB')).toBeTruthy();
+  expect(load.getAllByRole('meter')).toHaveLength(3);
+  expect(card.getAllByRole('meter')).toHaveLength(3);
+  expect(card.queryByText('Disk space available')).toBeNull();
+});
+
+test('a paired machine shows the load its owner shares, asked only of a reachable peer', async () => {
+  state.enabled = true;
+  state.peerLoad.mockImplementation(async () =>
+    Response.json({
+      success: true,
+      data: { state: 'shared', load: machineLoad },
+    }),
+  );
+  renderRoute('/station/fleet');
+  const card = within(
+    await screen.findByRole('article', { name: 'Linux Studio' }),
+  );
+  const load = within(
+    await card.findByRole('region', { name: 'Machine load' }),
+  );
+  expect(load.getByText('Overloaded')).toBeTruthy();
+  expect(load.getByText('128.0 GB free of 900.0 GB')).toBeTruthy();
+  // The unreachable peer and the SSH runner are never asked.
+  const asked = state.peerLoad.mock.calls.map(([url]) =>
+    new URL(url).searchParams.get('environmentId'),
+  );
+  expect(new Set(asked)).toEqual(new Set(['peer']));
+  expect(
+    new URL(state.peerLoad.mock.calls[0]![0]).searchParams.get('updatedAt'),
+  ).toBe('7');
+});
+
+test('a paired machine that shares nothing says how to change that, only in its details', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  const card = within(
+    await screen.findByRole('article', { name: 'Linux Studio' }),
+  );
+  fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
+  expect(await card.findByText(/turn on Share machine load/)).toBeTruthy();
+  expect(card.queryByRole('region', { name: 'Machine load' })).toBeNull();
+  fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
+  expect(card.queryByText(/Share machine load/)).toBeNull();
+});
+
+test('an older Station answers the load read with 404, and the card stays as it was', async () => {
+  state.enabled = true;
+  state.peerLoad.mockImplementation(
+    async () => new Response('', { status: 404 }),
+  );
+  renderRoute('/station/fleet');
+  const card = within(
+    await screen.findByRole('article', { name: 'Linux Studio' }),
+  );
+  await vi.waitFor(() => expect(state.peerLoad).toHaveBeenCalled());
+  fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
+  expect(card.queryByRole('region', { name: 'Machine load' })).toBeNull();
+  expect(card.queryByText(/Share machine load/)).toBeNull();
 });
 
 test('the receiver distinguishes incoming grants from return routes, with effective permissions only', async () => {
@@ -1322,15 +1489,17 @@ test('This Station hides unavailable readings and empty engine sections, keeping
   ).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Refresh mobile devices' }));
   expect(refetch).toHaveBeenCalledOnce();
-  expect(card.getByText('Off')).toBeTruthy();
   expect(card.queryByText('None booted')).toBeNull();
   expect(card.queryByRole('heading', { name: 'Engines' })).toBeNull();
   expect(card.queryAllByText('Not reported')).toHaveLength(0);
+  // An operator sign-in never reads model sharing, so its row is hidden too.
+  expect(state.models).not.toHaveBeenCalled();
   expectHiddenReadings(card, [
     'CPU',
     'Memory',
     'Disk space available',
     'Codex',
+    'Model sharing',
   ]);
 });
 
@@ -1463,6 +1632,7 @@ test.skipIf(!browserAvailable)(
   async () => {
     state.enabled = true;
     state.phone = true;
+    activateHostDevice();
     const view = renderRoute('/station');
     const fleetLink = screen.getByRole('link', {
       name: 'Fleet',
@@ -1474,7 +1644,7 @@ test.skipIf(!browserAvailable)(
     const fleet = await screen.findByRole('region', {
       name: 'Execution hosts',
     });
-    await within(fleet).findByRole('button', { name: 'Project preview' });
+    await within(fleet).findByRole('button', { name: 'Connect for tasks' });
     await within(fleet).findByRole('article', { name: 'Linux Studio' });
     fireEvent.click(
       within(
@@ -1488,14 +1658,18 @@ test.skipIf(!browserAvailable)(
       }),
     );
     const fleetMarkup = fleet.outerHTML;
+    state.operator = true;
     view.go('/station/other-stations');
     await screen.findByText('Linux Studio');
+    await screen.findByRole('button', { name: 'Connect for tasks' });
     const otherMarkup = view.container.innerHTML;
+    view.unmount();
     const css = [
       '../../../index.css',
       '../station.css',
       '../../../components/PageGroup.css',
       '../../../components/ActionRow.css',
+      '../../../components/Toggle.css',
       '../../../components/ConnectionGraph.css',
       '../../../components/DisclosureToggle.css',
       '../../../components/StatusSummary.css',
@@ -1557,9 +1731,26 @@ test.skipIf(!browserAvailable)(
               expect(await limit.inputValue()).toBe('2e');
               await limit.fill('7');
               expect(await limit.inputValue()).toBe('7');
-              await page
-                .getByLabel('New tasks and replies')
-                .selectOption('pause');
+              const accept = page.getByRole('switch', {
+                name: /Accept new tasks and replies/,
+              });
+              await accept.focus();
+              expect(
+                await accept.evaluate(
+                  (node) =>
+                    node === document.activeElement &&
+                    node.getBoundingClientRect().height >= 44,
+                ),
+              ).toBe(true);
+              const save = page.getByRole('button', { name: 'Save capacity' });
+              expect(
+                await save.evaluate((node) =>
+                  Math.abs(
+                    node.getBoundingClientRect().right -
+                      node.parentElement!.getBoundingClientRect().right,
+                  ),
+                ),
+              ).toBeLessThanOrEqual(1);
               if (width === 390)
                 expect(
                   (
@@ -1594,6 +1785,14 @@ test.skipIf(!browserAvailable)(
                   name: 'Check connection',
                 });
               await check.focus();
+              expect(
+                await check.evaluate((node) =>
+                  Math.abs(
+                    node.getBoundingClientRect().right -
+                      node.parentElement!.getBoundingClientRect().right,
+                  ),
+                ),
+              ).toBeLessThanOrEqual(1);
               expect(
                 await check.evaluate((node) => node === document.activeElement),
               ).toBe(true);

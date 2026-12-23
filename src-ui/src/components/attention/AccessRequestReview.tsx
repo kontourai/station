@@ -5,6 +5,7 @@ import {
   keptScopeForApproval,
   MatchNumberField,
   RequestedScopeChecklist,
+  ShareMachineLoadChoice,
 } from '@kontourai/station-connect';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
@@ -53,6 +54,7 @@ export function AccessRequestReview({
   const recordDecision = useRecordInboxDecision();
   const requested = request.requestedScope ?? request.delegationScope ?? '';
   const [kept, setKept] = useState(() => defaultKeptScope(requested));
+  const [shareLoad, setShareLoad] = useState(true);
   const [mode, setMode] = useState(request.numberEntry ?? 'here');
   const [number, setNumber] = useState('');
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -185,7 +187,14 @@ export function AccessRequestReview({
       confirm.mutateAsync(
         staged
           ? { requestId, scope, stage: true }
-          : { requestId, scope, matchNumber: number },
+          : {
+              requestId,
+              scope,
+              matchNumber: number,
+              ...(request.offersLoadSharing && shareLoad
+                ? { shareMachineLoad: true as const }
+                : {}),
+            },
         {
           onSuccess: onClose,
           onError: (failure) => onFailure(failure, 'approve', staged),
@@ -201,7 +210,7 @@ export function AccessRequestReview({
         stationName={stationName}
         reviewUrl={reviewUrl}
         asksForNumber={request.deviceName}
-        onCancel={onClose}
+        onClose={onClose}
       />
     );
 
@@ -316,6 +325,14 @@ export function AccessRequestReview({
             />
           ) : (
             <p>{request.body}</p>
+          )}
+          {request.offersLoadSharing && mode === 'here' && (
+            <ShareMachineLoadChoice
+              deviceName={request.deviceName}
+              checked={shareLoad}
+              onChange={setShareLoad}
+              disabled={busy}
+            />
           )}
           {stepUp && (
             <p role="alert">

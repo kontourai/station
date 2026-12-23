@@ -1,0 +1,17 @@
+{
+  "revision": "7f6b14c564de8e175d585c8b24a97a83e3222add",
+
+  "notes": [
+    {"path":"README.md","note":"Checked installation, recovery and update references. The guide still covers those flows and now directs readers to the current Project pane picker.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the SDK, required-slot, pane-host and provider links against the guide changes. Correcting the Project picker entry leaves those contracts and headings intact.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the installed example route and its author guide links. Discover and Library still own review and management. The Project opens an admitted pane through Files.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked DiscoverView, the minimal-layout manifest, PluginDetailPanel and ProjectPage. The example contributes a Project pane, shown via Show examples and Files → Add a pane. Layout placement has separate Library actions.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the Project verification steps against the Files section of ProjectPage and ProjectWorkspacePaneModal. The standalone pane still uses the Plugin apps preview and Library.","inputs":["docs/guides/build-your-first-plugin.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the guidance on loading plugin packages in Apps › Library and read-only plugin skills. Project pane placement is a separate step after installation.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]}
+  ]
+}

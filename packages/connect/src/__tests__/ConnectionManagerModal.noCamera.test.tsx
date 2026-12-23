@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Scanner leftovers (first-release 2.6): when the camera API exists but a scan
- * attempt finds no camera, the dialog's title and the list's helper line stop
+ * attempt finds no camera, the dialog's title and the connection list stop
  * offering a scan, the code field takes focus, and a polite status says why.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -97,19 +97,21 @@ describe('a scan that finds no camera', () => {
     await screen.findByText('No camera here. Type the code instead.');
     // Back to the list the person came from.
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    const helper = await screen.findByText(/Use its Station address/);
-    expect(helper.textContent).toBe(
-      'Use its Station address, or a pairing code created there.',
-    );
+    expect(
+      await screen.findByRole('button', { name: 'Enter a pairing code' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Add a Station address' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Scan a QR code' })).toBeNull();
   });
 
   it('still offers the scan on the list where nothing has shown the camera missing', async () => {
     cameraThatIsMissing();
     await renderModal('list');
-    const helper = await screen.findByText(/Use its Station address/);
-    expect(helper.textContent).toContain('a QR code or pairing code');
-    expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Scan a QR code' }),
+    ).toBeTruthy();
   });
 });
 

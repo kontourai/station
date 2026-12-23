@@ -54,6 +54,7 @@ export function BackgroundTaskActivity({
   latestTool,
   elapsedMs,
   kindShown = false,
+  agentName,
 }: {
   entry: BackgroundTaskEntry;
   /** A delegate's latest tool, read from its own transcript. */
@@ -61,15 +62,25 @@ export function BackgroundTaskActivity({
   elapsedMs: number | undefined;
   /** The row already names the kind (its glyph): no kind word here. */
   kindShown?: boolean;
+  /** Who does the work: leads its activity, in place of the kind word. */
+  agentName?: string;
 }) {
   const activity =
     entry.state === 'running' && (entry.latestTool || latestTool) ? (
-      <ChildWorkActivity
-        tool={entry.latestTool ?? latestTool}
-        progress={entry.source === 'provider-task' ? entry.detail : undefined}
-      />
+      <>
+        {agentName && (
+          <>
+            <span className="background-tasks-sheet__agent">{agentName}</span>
+            {'\u00a0·\u00a0'}
+          </>
+        )}
+        <ChildWorkActivity
+          tool={entry.latestTool ?? latestTool}
+          progress={entry.source === 'provider-task' ? entry.detail : undefined}
+        />
+      </>
     ) : kindShown ? null : (
-      KIND_LABEL[entry.kind]
+      (agentName ?? KIND_LABEL[entry.kind])
     );
   const elapsed =
     elapsedMs === undefined ? null : formatChildWorkElapsed(elapsedMs);

@@ -1,0 +1,17 @@
+{
+  "revision": "1dfa08547c237ece8601aa2b3b86351798f9211c",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Traced When through the five independent Cron fields, preset switches, disabled submission and the unchanged job time zone. Verified that Ephemeris schedules Sunday with 0 or 7 and includes the last minute step of a selected hour. Unsupported summaries use the Custom schedule label. The monitor now groups the disclosure with a pending-aware action. Its Task evidence and missing versus reported zero distinction are unchanged.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/AutomationMonitor.tsx","src-ui/src/components/scheduler/CronEditor.tsx","src-ui/src/components/scheduler/SchedulePresets.tsx","src-ui/src/lib/scheduleSentence.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed both scheduler specs. The phone journey requires at most two rows at 320px and one at desktop width. It flags 1-8 and accepts 1-7. The monitor evidence helper uses the same scripted Task and the real disclosure and recovery controls. It does not exercise live GitHub or a physical device.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts","tests/schedule.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the schedule form reached from setup. The five cron labels and inputs wrap together with a consistent width and only the entered code uses mono. Returning from agent setup and first-run entry points are unchanged.","inputs":["src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the UX-08 phone form and desktop reflow assertions and the shared optional screenshot helper. This scenario still verifies the local browser form only. INT-09 retains its separate live delivery and restart checks.","inputs":["tests/schedule.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked UX-08 monitor disclosure, refused usage resolution, reported zero and the optional theme captures. The assertions still require the same Task trigger, two attempts and no unknown-to-zero conversion before the second reply.","inputs":["tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Automations row now names the weekday and wrapping checks in the existing phone fixture. It does not extend the campaign’s browser evidence to live providers, native apps or release qualification.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

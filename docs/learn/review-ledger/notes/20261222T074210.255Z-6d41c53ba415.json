@@ -1,0 +1,11 @@
+{
+  "revision": "f183969fb21df0fd841e106ab14166ce2e23c53a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The list now labels an independent review whose reviewers did not all finish, and notices name the Project. This matches the page's statement that completing a review request is not a verdict.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"The list now labels an independent review whose reviewers did not all finish, and notices name the Project. This matches the page's statement that completing a review request is not a verdict.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The list now labels an independent review whose reviewers did not all finish, and notices name the Project. This matches the page's statement that completing a review request is not a verdict.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]}
+  ]
+}

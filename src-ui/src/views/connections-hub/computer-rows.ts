@@ -20,6 +20,8 @@ import type {
   SshEnvironmentState,
   SshEnvironmentView,
 } from '@kontourai/station-sdk';
+import { executionRoutes } from '../../utils/executionPlacement';
+import { AMBIGUOUS_SSH_NOTICE } from '../../utils/executionPlacementNotices';
 
 /** What kind of relationship this Station has with the computer in the row. */
 type ComputerKind = 'Paired device' | 'Station' | 'SSH';
@@ -100,7 +102,6 @@ export function sshComputerState(state: SshEnvironmentState): ComputerState {
       return {
         label: 'Ready',
         tone: 'ready',
-        detail: 'Verified and ready for delegated work.',
       };
     case 'starting':
       return {
@@ -268,23 +269,24 @@ export function buildComputerRows(input: ComputerRowInput): ComputerRowModel[] {
   const sshById = new Map(
     input.sshEnvironments.map((view) => [view.profile.id, view]),
   );
-  return input.environments.map((environment) => {
+  // The identity fold hides extra SSH folders and can leave no way to
+  // remove a conflicting profile. Keep each such binding actionable.
+  const { ambiguous } = executionRoutes(input.sshEnvironments);
+  const environments = input.environments.filter(
+    (entry) =>
+      !(
+        entry.source === 'ssh' &&
+        entry.environmentId &&
+        ambiguous.has(entry.environmentId)
+      ),
+  );
+  const rows = environments.map((environment): ComputerRowModel => {
     const kind = computerKind(environment);
     const sshId = environment.id.startsWith(SSH_ENVIRONMENT_ID_PREFIX)
       ? environment.id.slice(SSH_ENVIRONMENT_ID_PREFIX.length)
       : undefined;
     const ssh = sshId ? sshById.get(sshId) : undefined;
-    if (ssh) {
-      return {
-        id: environment.id,
-        name: ssh.profile.name,
-        kind: 'SSH' as const,
-        detail: `${ssh.profile.hostAlias} · ${ssh.profile.remoteProjectPath}`,
-        state: sshComputerState(ssh.state),
-        relationship: sshRelationship(ssh.state, ssh.profile.name),
-        sshEnvironmentId: ssh.profile.id,
-      };
-    }
+    if (ssh) return sshRow(ssh, false);
     const pairedAuthorized =
       kind === 'Paired device' ? input.isPairedAuthorized(environment) : false;
     return {
@@ -299,4 +301,33 @@ export function buildComputerRows(input: ComputerRowInput): ComputerRowModel[] {
         : {}),
     };
   });
+  for (const ssh of input.sshEnvironments) {
+    if (ssh.profile.environmentId && ambiguous.has(ssh.profile.environmentId))
+      rows.push(sshRow(ssh, true));
+  }
+  return rows;
+}
+
+function sshRow(
+  { profile, state }: SshEnvironmentView,
+  conflict: boolean,
+): ComputerRowModel {
+  return {
+    id: SSH_ENVIRONMENT_ID_PREFIX + profile.id,
+    name: profile.name,
+    kind: 'SSH',
+    detail: `${profile.hostAlias} · ${profile.remoteProjectPath}`,
+    state:
+      conflict && state.phase === 'connected'
+        ? { label: 'Connected', tone: 'warn' }
+        : sshComputerState(state),
+    relationship: conflict
+      ? AMBIGUOUS_SSH_NOTICE
+      : profile.environmentId &&
+          profile.verifiedProjectPath &&
+          (state.phase === 'idle' || state.phase === 'disconnected')
+        ? 'Starting a Task here reconnects automatically.'
+        : sshRelationship(state, profile.name),
+    sshEnvironmentId: profile.id,
+  };
 }

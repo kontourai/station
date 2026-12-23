@@ -66,8 +66,9 @@ Install the built plugin from Apps › Library — or from a terminal with
 requires, and asks before submitting installation. Preview can stage content;
 it is not a no-write operation. (Over raw HTTP that is
 `POST /api/plugins/preview` followed by `POST /api/plugins/install` carrying
-the preview's answer as `consent`; an install without one is refused.) Then add
-the "Survey Review" layout to a project via *Add layout → From plugin*.
+the preview's answer as `consent`; an install without one is refused.)
+On the Project’s **Overview**, find **Views**, choose **Add view**, then
+**Add** beside **Survey Review Workbench**.
 The server module is trusted code and needs the separate host-owned
 `plugin.server` grant. Its browser fetches use the selected API base but do not
 attach the SDK's native/bearer transport; remote and native use need separate

@@ -604,7 +604,9 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
 
     test('a planArtifact-only change reuses the built messages array by reference', () => {
       seedTranscript();
-      const { result } = renderHook(() => useDerivedSessions('', null, null));
+      const { result } = renderHook(() =>
+        useDerivedSessions('', null, null, { withPlan: true }),
+      );
       const before = result.current.find((s) => s.id === SESSION_A)!;
       // "- step one" is itself plan-like ("step" keyword), so the fallback
       // derivation already produced an artifact before the explicit update.
@@ -627,7 +629,9 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
 
     test('a planArtifact change alongside a transcript change still rebuilds the messages', () => {
       seedTranscript();
-      const { result } = renderHook(() => useDerivedSessions('', null, null));
+      const { result } = renderHook(() =>
+        useDerivedSessions('', null, null, { withPlan: true }),
+      );
       const before = result.current.find((s) => s.id === SESSION_A)!;
 
       act(() => {
@@ -651,7 +655,9 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     // exactly where a future edit widening reuse too far would break.
     test('a planArtifact change alongside a status change still rebuilds the messages', () => {
       seedTranscript();
-      const { result } = renderHook(() => useDerivedSessions('', null, null));
+      const { result } = renderHook(() =>
+        useDerivedSessions('', null, null, { withPlan: true }),
+      );
       const before = result.current.find((s) => s.id === SESSION_A)!;
 
       act(() => {
@@ -669,7 +675,9 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
 
     test('a planArtifact change alongside an ephemeralMessages change still rebuilds the messages', () => {
       seedTranscript();
-      const { result } = renderHook(() => useDerivedSessions('', null, null));
+      const { result } = renderHook(() =>
+        useDerivedSessions('', null, null, { withPlan: true }),
+      );
       const before = result.current.find((s) => s.id === SESSION_A)!;
 
       act(() => {
@@ -699,7 +707,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
         messages: [{ role: 'user', content: 'plan it', timestamp: 1 }],
       });
       const { result, rerender } = renderHook(() =>
-        useDerivedSessions('', null, null),
+        useDerivedSessions('', null, null, { withPlan: true }),
       );
       const before = result.current.find((s) => s.id === SESSION_A)!;
       const store = conversationsStore as unknown as {
@@ -988,6 +996,43 @@ test('profiles derived-session consumer commits during token delivery', () => {
     `PLAN_MOUNT_PROFILE ${JSON.stringify({ updates: commits - initial, cpuMs: performance.now() - planStarted })}\n`,
   );
   expect(commits - initial).toBe(0);
+  // A list streams a new plan artifact per line. Only a `withPlan` reader
+  // follows it; the dock's plain reader must not re-render for any of them.
+  for (let index = 0; index < 50; index++) {
+    act(() =>
+      handleTextDeltaEvent({
+        eventId: 'profile-list',
+        itemId: 'profile-text',
+        provider: 'station-agent',
+        method: 'content.text-delta',
+        threadId: SESSION_A,
+        delta: `- point ${index}\n`,
+        createdAt: '2026-10-22T00:00:00.000Z',
+      }),
+    );
+  }
+  expect(
+    activeChatsStore.getSnapshot()[SESSION_A].planArtifact?.steps,
+  ).toHaveLength(50);
+  expect(commits - initial).toBe(0);
+  const planReader = renderHook(() =>
+    useDerivedSessions('', null, null, { withPlan: true }),
+  );
+  expect(planReader.result.current[0].planArtifact?.steps).toHaveLength(50);
+  act(() =>
+    handleTextDeltaEvent({
+      eventId: 'profile-list-last',
+      itemId: 'profile-text',
+      provider: 'station-agent',
+      method: 'content.text-delta',
+      threadId: SESSION_A,
+      delta: '- last point\n',
+      createdAt: '2026-10-22T00:00:00.000Z',
+    }),
+  );
+  expect(planReader.result.current[0].planArtifact?.steps).toHaveLength(51);
+  expect(commits - initial).toBe(0);
+  planReader.unmount();
   act(() =>
     activeChatsStore.updateChat(SESSION_A, {
       title: 'Updated after streaming',

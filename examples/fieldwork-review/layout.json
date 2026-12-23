@@ -2,7 +2,7 @@
   "name": "Fieldwork Review",
   "slug": "fieldwork-review",
   "icon": "🔬",
-  "description": "Launch project-local Fieldwork runs and open their protected review surface.",
+  "description": "Start a review and open it here.",
   "tabs": [
     {
       "id": "fieldwork-review",

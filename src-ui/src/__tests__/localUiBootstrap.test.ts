@@ -2,7 +2,6 @@
 
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
-  bootstrapLocalUiSession,
   captureLocalUiBootstrapToken,
   resetLocalUiBootstrapForTests,
   resolveLocalUiSession,
@@ -33,12 +32,13 @@ describe('local UI bootstrap capability (station#2093)', () => {
       .mockResolvedValue(new Response('{}', { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(
-      bootstrapLocalUiSession('http://127.0.0.1:53792'),
-    ).resolves.toBe(true);
-    await expect(
-      bootstrapLocalUiSession('http://127.0.0.1:53792'),
-    ).resolves.toBe(false);
+    const first = resolveLocalUiSession('http://127.0.0.1:53792');
+    expect(window.location.hash).toBe('');
+    window.location.hash = `#station-ui-bootstrap=${TOKEN}`;
+    const replay = resolveLocalUiSession('http://127.0.0.1:53792');
+    expect(window.location.hash).toBe('');
+    expect(replay).toBe(first);
+    await expect(first).resolves.toEqual({ kind: 'authenticated' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:53792/.well-known/station/v1/pairing/ui-bootstrap',
@@ -59,23 +59,27 @@ describe('local UI bootstrap capability (station#2093)', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     await expect(
-      bootstrapLocalUiSession(window.location.origin),
-    ).rejects.toThrow(
-      "This sign-in link was already used or replaced, or this address isn't trusted.",
-    );
+      resolveLocalUiSession(window.location.origin),
+    ).resolves.toEqual({
+      kind: 'access-required',
+      notice: { kind: 'launcher-refused', status: 403 },
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  test('a sign-in limit is not reported as a used link (#2612)', async () => {
+  test('preserves the sign-in limit for the access screen (#2612)', async () => {
     window.location.hash = `#station-ui-bootstrap=${TOKEN}`;
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(new Response('{}', { status: 429 })),
     );
 
-    const failure = bootstrapLocalUiSession(window.location.origin);
-    await expect(failure).rejects.toThrow('Too many new sign-ins right now.');
-    await expect(failure).rejects.not.toThrow('already used');
+    await expect(
+      resolveLocalUiSession(window.location.origin),
+    ).resolves.toEqual({
+      kind: 'access-required',
+      notice: { kind: 'launcher-refused', status: 429 },
+    });
   });
 
   test('a host restarting behind the UI proxy is the host being away, not a refused link (#2612)', async () => {
@@ -90,10 +94,11 @@ describe('local UI bootstrap capability (station#2093)', () => {
     );
 
     await expect(
-      bootstrapLocalUiSession(window.location.origin),
-    ).rejects.toThrow(
-      'Could not reach this Station to exchange its start link.',
-    );
+      resolveLocalUiSession(window.location.origin),
+    ).resolves.toEqual({
+      kind: 'host-unavailable',
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   test('shares one concurrent identity resolution per page', async () => {

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import './CallActivity.css';
 
 type InputActivity = boolean | number[];
 

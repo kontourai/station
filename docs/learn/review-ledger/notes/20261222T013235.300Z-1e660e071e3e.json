@@ -1,0 +1,127 @@
+{
+  "revision": "2b09a53a20a17ac9a4fa31a0984d618afe1dd3ae",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"#6397. Read this change and the claims of every page that cites it. Added the Agent hold admission, shared stop sweep, scheduled refusal and voice refusal.","inputs":["docs/architecture/modules/background-services.md"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6397. Read this change and the claims of every page that cites it. Added that a maintainer needs execute and gains no membership action.","inputs":["docs/design/project-membership.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Read this change and the claims of every page that cites it. Added Name a maintainer. Each row was checked against allowed() in the service, and the limits on in-flight direct calls against the scheduler, invoke and voice paths.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6397. Read this change and the claims of every page that cites it. The collaborator Device section now states what a maintainer may do. Checked against the Device gate and the runtime test.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"#6397. Read this change and the claims of every page that cites it. task-collaboration is described as having a server reader that never blocks lifting a hold. Checked against ALWAYS_OPEN in the routes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6397. Read this change and the claims of every page that cites it. Invite a team describes saved Project teams, who may change them and the older-Station fallback. Checked in the browser tests.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskTeamInvitation.tsx"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"#6397. Read this change and the claims of every page that cites it. Corrected the statement that task-collaboration has no server gate.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"#6397. Read this change and the claims of every page that cites it. Added the maintainer rule and what revoking membership stops.","inputs":["docs/plans/multiplayer-access-control.md"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this change and the claims of every page that cites it. Stewardship and team routes, their preview rule and agent_held were added. Checked against the routes and tests.","inputs":["docs/reference/api.md","src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this change and the claims of every page that cites it. One row was added for the agent-stewardship subpath.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","src-server/capabilities/__tests__/consumed-capability-flag-names.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this change and the claims of every page that cites it. The new hooks were added to the tool library section.","inputs":["docs/reference/sdk.md","src-server/voice/voice-session.ts","packages/sdk/src/tool-library.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6397. Read this change and the claims of every page that cites it. Agent profiles in rooms lists the new actions and who sees them. Checked in the browser tests.","inputs":["docs/user/settings.md","src-ui/src/components/room/RoomAgentProfileDetails.tsx","src-ui/src/components/room/AgentProfileTrigger.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"#6397. Read this change and the claims of every page that cites it. Added Name a maintainer. Each row was checked against allowed() in the service, and the limits on in-flight direct calls against the scheduler, invoke and voice paths.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"README.md","note":"#6397. Read this change and the claims of every page that cites it. The collaborator Device section now states what a maintainer may do. Checked against the Device gate and the runtime test.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6397. Read this change and the claims of every page that cites it. The collaborator Device section now states what a maintainer may do. Checked against the Device gate and the runtime test.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6397. Read this change and the claims of every page that cites it. The collaborator Device section now states what a maintainer may do. Checked against the Device gate and the runtime test.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"#6397. Read this change and the claims of every page that cites it. task-collaboration is described as having a server reader that never blocks lifting a hold. Checked against ALWAYS_OPEN in the routes.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"#6397. Read this change and the claims of every page that cites it. task-collaboration is described as having a server reader that never blocks lifting a hold. Checked against ALWAYS_OPEN in the routes.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"#6397. Read this change and the claims of every page that cites it. task-collaboration is described as having a server reader that never blocks lifting a hold. Checked against ALWAYS_OPEN in the routes.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6397. Read this change and the claims of every page that cites it. Invite a team describes saved Project teams, who may change them and the older-Station fallback. Checked in the browser tests.","inputs":["docs/guides/starter-work.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6397. Read this change and the claims of every page that cites it. Stewardship and team routes, their preview rule and agent_held were added. Checked against the routes and tests.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"#6397. Read this change and the claims of every page that cites it. Stewardship and team routes, their preview rule and agent_held were added. Checked against the routes and tests.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6397. Read this change and the claims of every page that cites it. Stewardship and team routes, their preview rule and agent_held were added. Checked against the routes and tests.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"#6397. Read this change and the claims of every page that cites it. One row was added for the agent-stewardship subpath.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6397. Read this change and the claims of every page that cites it. One row was added for the agent-stewardship subpath.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"#6397. Read this change and the claims of every page that cites it. One row was added for the agent-stewardship subpath.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6397. Read this change and the claims of every page that cites it. The new hooks were added to the tool library section.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"#6397. Read this change and the claims of every page that cites it. The new hooks were added to the tool library section.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6397. Read this change and the claims of every page that cites it. Agent profiles in rooms lists the new actions and who sees them. Checked in the browser tests.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"#6397. Read this change and the claims of every page that cites it. Agent profiles in rooms lists the new actions and who sees them. Checked in the browser tests.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"#6397. Read this change and the claims of every page that cites it. Agent profiles in rooms lists the new actions and who sees them. Checked in the browser tests.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this change and the claims of every page that cites it. Only the agent-stewardship export was added.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/architecture.md","note":"#6397. Read this change and the claims of every page that cites it. One subpath, agent-stewardship, was added and listed in the contracts reference. No export moved or was removed.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6397. Read this change and the claims of every page that cites it. One subpath, agent-stewardship, was added and listed in the contracts reference. No export moved or was removed.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this change and the claims of every page that cites it. One subpath, agent-stewardship, was added and listed in the contracts reference. No export moved or was removed.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"#6397. Read this change and the claims of every page that cites it. One subpath, agent-stewardship, was added and listed in the contracts reference. No export moved or was removed.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"#6397. Read this change and the claims of every page that cites it. One subpath, agent-stewardship, was added and listed in the contracts reference. No export moved or was removed.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397. Read this change and the claims of every page that cites it. Stewardship and team hooks were added and listed in the SDK reference. Existing hooks are unchanged.","inputs":["packages/sdk/src/tool-library.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6397. Read this change and the claims of every page that cites it. The agentStewardship flag name was added.","inputs":["src-server/capabilities/__tests__/consumed-capability-flag-names.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. Read this change and the claims of every page that cites it. A probe for the agentStewardship flag was added.","inputs":["src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"#6397. Read this change and the claims of every page that cites it. The scheduled adapter call takes its new hold check. The cited hook evidence is unchanged and passes.","inputs":["src-server/runtime/__tests__/voltagent-agent-hooks.test.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6397. Read this change and the claims of every page that cites it. Two tests cover maintainers and saved teams through the composed runtime. The cited audience cases are unchanged and pass.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6397. Read this change and the claims of every page that cites it. Regenerated from the edited guides.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. One more test covers an unreadable hold. Correlation tests are unchanged.","inputs":["src-server/voice/__tests__/voice-session.test.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6397. Read this change and the claims of every page that cites it. It forwards the new profile actions and closes the dialog first.","inputs":["src-ui/src/components/room/AgentProfileTrigger.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"#6397. Read this change and the claims of every page that cites it. The profile shows maintainer, activity and rechecked actions. The settings guide was edited to match.","inputs":["src-ui/src/components/room/RoomAgentProfileDetails.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6397. Read this change and the claims of every page that cites it. Saved Project teams replace the tab team where the Station serves them. The starter guide was edited to match.","inputs":["src-ui/src/workspace-panes/TaskTeamInvitation.tsx"]},
+
+    {"path":"docs/architecture.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. The refusal, its order before the provider opens, and ending open sessions are as the background services page says.","inputs":["src-server/voice/voice-session.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. The refusal, its order before the provider opens, and ending open sessions are as the background services page says.","inputs":["src-server/voice/voice-session.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. The refusal, its order before the provider opens, and ending open sessions are as the background services page says.","inputs":["src-server/voice/voice-session.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6397 follow-up. Voice reads a hold as a fixed sentence instead of forwarding an error. Only the hold reader passed to voice changed.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]}
+  ]
+}

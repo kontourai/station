@@ -766,15 +766,23 @@ Overview shows status, completion criteria, subtasks, decisions, blockers and
 kept deliverables. The Linked chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
+
+[TaskRelationshipsProvider](../../../src-ui/src/views/task-workspace/TaskRelationships.tsx)
+keeps one subtask title, creation request and unsaved-changes guard across
+views. Overview and Details read the child list while visible. An unsent
+title lives in memory for the current Station authority, Project and Task
+incarnation. Only a submitted request can be restored from session storage
+for retry with its original operation ID.
+
 The UI-only, default-off `task-capabilities` preview mounts
 [TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
-only in Overview. Its links use the existing Task view selector. Opening tool
+only in Details. Its links use the existing Task view selector. Opening tool
 inspection reads the SDK tool library's access projection, then the exact
 Project catalog only for a person who can manage its Agents. Reads are bound to
 the current Station authority and Task incarnation; mismatched Project or
 principal data and failed refreshes remain unavailable. Catalog setup is never
 execution admission or verification evidence. Collapsing inspection, leaving
-Overview or disabling the preview unmounts the readers. It adds no engine,
+Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
 `ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.

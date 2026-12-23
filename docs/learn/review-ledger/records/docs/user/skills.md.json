@@ -26,7 +26,15 @@
 
     "tests/skills.spec.ts",
 
-    "tests/registry.spec.ts"
+    "tests/registry.spec.ts",
+
+    "src-ui/src/components/modals/ImportSkillsModal.tsx",
+
+    "src-ui/src/__tests__/ImportSkillsModal.test.tsx",
+
+    "src-ui/src/__tests__/SkillsView.navigation.test.tsx",
+
+    "src-server/services/agents/skill-service-install.ts"
   ],
 
   "checks": [

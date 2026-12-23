@@ -36,6 +36,9 @@ jobs:
   reconcile:
     # Only a completed PR platform run can wake the armed-mode publisher.
     # Re-read both platforms and CI from GitHub on every reconciliation.
+    # A merge group's own last job publishes its verdict under this same lock,
+    # and the queue waits for a missing status. A `requested` run would add only
+    # `pending`, and held finished merges while it waited for a runner.
     if: >-
       ${{ github.event_name == 'pull_request_target' || github.event_name == 'merge_group' ||
         github.ref == 'refs/heads/main' && (
@@ -45,7 +48,7 @@ jobs:
             (github.event.workflow_run.display_title != 'PR metadata' || github.event.action == 'completed') &&
             (github.event.workflow_run.display_title != 'PR armed' || github.event.action == 'completed' && vars.STATION_PR_HEAVY_CHECKS == 'when-armed') &&
             (github.event.action != 'in_progress' || github.event.workflow_run.run_attempt > 1) &&
-            (github.event.workflow_run.event == 'pull_request_target' || github.event.workflow_run.event == 'merge_group') ||
+            (github.event.workflow_run.event == 'pull_request_target' || github.event.workflow_run.event == 'merge_group' && github.event.action != 'requested') ||
             vars.STATION_PR_HEAVY_CHECKS == 'when-armed' && github.event.action == 'completed' &&
             github.event.workflow_run.event == 'pull_request_target' && github.event.workflow_run.conclusion != 'skipped' &&
             (github.event.workflow_run.path == '.github/workflows/build-ios.yml' || github.event.workflow_run.path == '.github/workflows/windows-pr-verification.yml')
@@ -59,7 +62,7 @@ jobs:
     concurrency:
       group: source-verification-policy-${{ github.repository }}-${{ github.event.workflow_run.head_sha || inputs.source_sha }}
       cancel-in-progress: false
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

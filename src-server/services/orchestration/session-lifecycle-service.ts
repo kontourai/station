@@ -13,7 +13,6 @@ import {
   isProviderTriggeredTurn,
   type RuntimeErrorEvent,
   type SessionState,
-  type SessionStateChangedEvent,
   type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
 import type {
@@ -28,7 +27,10 @@ import {
   validateSessionLifecycleTransition,
 } from '@kontourai/station-contracts/session-lifecycle';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
-import { withoutCompletedTurnRecovery } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  currentTurnObservationLoss,
+  withoutCompletedTurnRecovery,
+} from '@kontourai/station-shared/runtime-event-projection';
 import {
   delegatedRuntimeFailureGuidance,
   nativeUsageLimitReason,
@@ -41,43 +43,11 @@ import {
   providerQuotaFactsFromDetails,
 } from '../../providers/provider-plan-quota.js';
 
-import { canonicalTerminalOutcome } from './canonical-terminal-outcome.js';
-
 export type TurnIdentityAnchor =
   | string
   | { readonly turnId: string; readonly invocationId: string };
 
-/** The latest retained receipt is historical after another start or a matching terminal.
- * Neither a process exit nor a stale completion proves how this invocation ended. */
-export function currentTurnObservationLoss(
-  events: CanonicalRuntimeEvent[],
-): SessionStateChangedEvent | undefined {
-  let marker: SessionStateChangedEvent | undefined;
-  for (const event of events) {
-    if (event.method === 'session.state-changed' && event.turnObservationLost) {
-      marker = event;
-      continue;
-    }
-    if (!marker) continue;
-    if (
-      event.method === 'turn.started' &&
-      event.inputKind !== 'steer' &&
-      (!marker.invocationId ||
-        event.invocationId ||
-        isProviderTriggeredTurn(event))
-    )
-      marker = undefined;
-    else if (
-      event.provider === marker.provider &&
-      event.turnId === marker.turnId &&
-      event.invocationId === marker.invocationId &&
-      canonicalTerminalOutcome(event) &&
-      !(event.method === 'turn.aborted' && event.recoveryTerminal)
-    )
-      marker = undefined;
-  }
-  return marker;
-}
+export { currentTurnObservationLoss };
 
 export interface LifecycleProjection {
   turnObservationLost?: TurnObservationLoss;

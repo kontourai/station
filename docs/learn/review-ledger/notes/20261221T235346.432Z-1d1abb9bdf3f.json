@@ -1,0 +1,35 @@
+{
+  "revision": "a0d09e5f12659bf17e21ebcd2b9df775078d3216",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced missing CLI from workspace detection through the setup response and Project-bound command card. The card offers copy and a matching terminal with operate permission. Retry remains separately confirmed. The service preserves existing workspaces once a local CLI is present.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/settings.md","note":"The comparison width change keeps the same preview, cost preference and reported token fields. It sizes the model column to the space beside pinned measurement names.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/TaskBenchmarkReplay.css","src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the renderer references and registry change. The Readiness pane now gets the resolved Project ID as well as its slug for terminal matching. The existing descriptor, placement and developer preview checks are unchanged. This does not affect Board, Home, package or runner authority.","inputs":["src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx"]},
+
+    {"path":"docs/guides/development.md","note":"Confirmed that Project setup checks for its installed CLI before reporting an existing workspace. Its install guidance never starts a process. The development guide still describes the same filtered child environment and branch readiness command. The opt-in CLI test ran init and readiness in a disposable workspace.","inputs":["src-server/services/evidence/veritas-readiness-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects row against the existing review-stack scenario. The phone case now checks the local install command, contrast and touch affordances, then confirms retry against a controlled readiness response.","inputs":["tests/coding-layout-plan-panel.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK consumer links against the Project setup clarification. The SDK entry point and import advice are unchanged. The optional command is for installation and does not grant shell access.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK consumer links against the Project setup clarification. The SDK entry point and import advice are unchanged. The optional command is for installation and does not grant shell access.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

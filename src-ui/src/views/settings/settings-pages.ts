@@ -13,7 +13,8 @@ export const SETTINGS_PAGES = [
     sections: ['permissions'],
   },
   { id: 'appearance', title: 'Appearance', sections: ['appearance'] },
-  { id: 'chat', title: 'Chat and voice', sections: ['chat', 'voice'] },
+  { id: 'chat', title: 'Chat', sections: ['chat'] },
+  { id: 'voice', title: 'Voice', sections: ['voice'] },
   {
     id: 'alerts',
     title: 'Notifications',

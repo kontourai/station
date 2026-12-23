@@ -1,9 +1,4 @@
-/* The run table a file-output or monitor automation shows. The component owns
-   these rules, so the table is styled wherever it is mounted (the list, an
-   automation's own page). Responsive by construction: the table scrolls inside
-   its wrapper rather than overflowing the page. */
-
-/* ── Detail Sub-table ── */
+/* File-output and monitor history share this table. */
 .schedule__logs {
   width: 100%;
   border-collapse: collapse;
@@ -53,7 +48,6 @@
 .schedule__detail-logs-wrap {
   padding: var(--k-space-2) var(--k-space-3);
   overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
 }
 
 .schedule__log-status--idle {
@@ -82,17 +76,41 @@
   max-width: 60ch;
   overflow-wrap: anywhere;
 }
-/* Not the sticky trailing cell: the row has one cell, and it scrolls with the
-   table. */
-.schedule__logs tr.schedule__failure-row td:last-child {
-  position: static;
+.schedule__log-label {
+  display: none;
 }
 
-/* When the table is wider than its room it scrolls inside the wrapper, and the
-   Output control stays at the trailing edge, in reach without scrolling. */
-.schedule__logs th:last-child,
-.schedule__logs td:last-child {
-  position: sticky;
-  inset-inline-end: 0;
-  background: var(--k-panel);
+/* Keep the column headers for assistive technology. As in Settings Overview,
+   narrow rows label their values in place so Output never covers another cell. */
+.schedule__logs[data-mobile],
+.schedule__logs[data-mobile] tbody {
+  display: block;
+}
+.schedule__logs[data-mobile] thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.schedule__logs[data-mobile] tbody tr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--k-space-1);
+}
+.schedule__logs[data-mobile] td {
+  overflow-wrap: anywhere;
+}
+.schedule__logs[data-mobile] td:first-child {
+  flex: 1 1 50%;
+}
+.schedule__logs[data-mobile] .schedule__log-status {
+  flex: 1 0 50%;
+  text-align: end;
+}
+.schedule__logs[data-mobile] .schedule__log-label {
+  display: block;
+  color: var(--k-text-muted);
 }

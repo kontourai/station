@@ -12,6 +12,7 @@ const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {ConnectionsProvider} from '@kontourai/station-connect';
   import {_setApiBase} from '@kontourai/station-sdk';
   import {setClientCredentialResolver} from '@kontourai/station-sdk/client';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
@@ -22,18 +23,19 @@ const fixture = `
   import './src-ui/src/views/ProjectSettingsView.css';
   const root=createRoot(document.getElementById('root'));
   const client=new QueryClient();
+  client.setQueryData(['system-status'], {devicePresentation:{stationName:'Studio'}});
   window.browseKeys = ()=>client.getQueryCache().findAll({queryKey:['fs','browse']}).map(item=>item.queryKey);
   _setApiBase('http://station.test');
   setClientCredentialResolver(()=>({origin:window.location.origin,requestAuthority:window.scope}));
   window.mountSetup = (mode) => {
     const scope={apiBase:window.location.origin,authorityKey:mode,isCurrent:()=>window.scope===scope};
     window.scope=scope;
-    root.render(<QueryClientProvider client={client}><NavigationProvider>
+    root.render(<QueryClientProvider client={client}><ConnectionsProvider defaultUrl={location.origin}><NavigationProvider>
       <div className="page page--narrow">
         {mode==='attach'?<AttachTaskProject stationName="Studio" />:
-          <TaskConnectionsSection key={mode} scope={scope} slug="local" stationName="Studio" projectId="local-id" sources={()=>{}} />}
+          <TaskConnectionsSection key={mode} scope={scope} slug="local" projectId="local-id" sources={()=>{}} />}
       </div>
-    </NavigationProvider></QueryClientProvider>);
+    </NavigationProvider></ConnectionsProvider></QueryClientProvider>);
   };
   window.mountSetup('send');
 `;
@@ -162,6 +164,9 @@ test('prepare, transfer setup, attach and review an exact folder before offering
     await button('Offer folder').click();
     const dialog = page.getByRole('dialog');
     await expectBrowser(dialog).toContainText(repoId);
+    await expectBrowser(
+      dialog.getByText('Studio', { exact: true }),
+    ).toBeVisible();
     await expectBrowser(dialog).toContainText(folder);
     expect(writes).toHaveLength(1);
     await dialog.getByRole('button', { name: 'Offer folder' }).click();

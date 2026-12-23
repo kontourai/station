@@ -1,0 +1,11 @@
+{
+  "revision": "cebdd01b3a0cbd834d29166544eccdcdb6f9589b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations row against the existing phone form, name link, proposal and qualified run-link tests. Added the six preset labels and the top and bottom hit tests at Compact 125%. This is browser fixture evidence only.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Create or edit an automation and scheduled-job setup paths through JobFormModal and SchedulePresets. The form gives each phone preset its own touch area, keeps the select chevron clear and raises small fields to the shared touch height. Schedule types, readiness, draft recovery and save behavior are unchanged.","inputs":["src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked UX-08 and INT-09 against the phone form regression. The original build loses the first row's edge taps and overflows Every few hours at Compact 125%. The Chromium check exercises each preset and opens Hours between runs. It does not alter run, history or provider coverage.","inputs":["tests/schedule.spec.ts"]}
+  ]
+}

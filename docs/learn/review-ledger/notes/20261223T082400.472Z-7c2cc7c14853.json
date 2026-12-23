@@ -1,0 +1,23 @@
+{
+  "revision": "c64584399431b92fe5abfde449d604473ecb4e9e",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the Session API link again after its refused start sentence was widened. The decision about routing managed chat is unchanged.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"At c645843994 the lineage module exports one small helper for its own test. Ownership and callers are as described.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/__tests__/conversation-handoff.qualification.test.ts","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Widened the refused start rule to a handoff and added that a later start voids it, checked at c645843994 against the lineage helper and its table test.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"At c645843994 a refused start after an engine switch leads to the same successor as a plain continuation. No term or invariant on this page changes.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"At c645843994 the refused start check reads event methods and an exit reason only. The seed readers this page covers are untouched.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md","docs/reference/session-api.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Widened the refused start sentence to a handoff and a missing sign-in, checked at c645843994 against the engine switch bench and the route tests.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/__tests__/conversation-handoff.qualification.test.ts","src-server/routes/orchestration/__tests__/thread-inbox.routes.test.ts","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the bundled documentation after two pages changed. How topics are bundled and read is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"At c645843994 the lineage change adds no kernel command or transition; this package's terms stand.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/README.md","note":"At c645843994 the lineage change uses no new kernel command; the described API is unaffected.","inputs":["packages/monument/README.md","src-server/services/orchestration/conversation-lineage.ts"]}
+  ]
+}

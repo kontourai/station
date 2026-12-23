@@ -54,7 +54,7 @@ const stubs: Plugin = {
           stopListening(){ready.transcript=window.voiceWords??'';ready.state='idle';tell()},
           cancelListening(){ready.transcript='';ready.errorMessage=undefined;ready.state='idle';tell()}};
         const output={id:'output',name:'Browser voice',isSupported:window.voiceCase!=='no-playback',speaking:false,subscribe,speak(){},cancel(){}};
-        const value={activeSTT: window.voiceCase==='insecure' ? webSpeechSTTProvider : ready, activeTTS: output};
+        const value={activeSTT: window.voiceCase==='insecure' ? webSpeechSTTProvider : ready, activeTTS: output, dictationStatus:'ready', stationName:'Studio'};
         export const useVoiceProviderContext=()=>value;
         export const useOptionalVoiceProviderContext=()=>value;
       `,
@@ -113,7 +113,7 @@ const composer = (width: number) => `
         agentLabel="Claude Code" agentIcon={<svg width="24" height="24"/>}
         voiceCall={<ChatVoiceCall agent={agent} busy={false} blocked={false} messages={[]} send={async()=>undefined} onActive={setCalling}/>}
         voiceState={calling ? undefined : stt.state} voiceSupported={stt.supported} voiceUnsupportedReason={stt.unsupportedReason} voiceError={stt.errorMessage}
-        onVoiceStart={()=>{window.dictations=(window.dictations??0)+1;stt.startListening()}} onVoiceStop={()=>stt.stopListening()}
+        onVoiceStart={()=>{window.dictations=(window.dictations??0)+1;stt.startListening()}} onVoiceStop={()=>stt.stopListening()} onVoiceCancel={()=>stt.cancelListening()}
         secondaryActions={{triggerRef: actionsTrigger, commandLauncherDisabled: false, commandLauncherShortcut: '', onOpenDelegation: noop, onOpenCommandLauncher: noop}}
         onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
     </div>;
@@ -307,7 +307,10 @@ test('a 390px composer shows one voice control whose menu tells Dictate from Tal
       }),
     );
     expect(rows.map((item) => item.text)).toEqual([
-      ['Dictate', 'Your words go into the message.'],
+      [
+        'Dictate',
+        'Your words go into the message. An extension provides this service and decides where audio goes.',
+      ],
       ['Talk with Claude Code', 'Speak, then hear the reply.'],
     ]);
     for (const item of rows) {
@@ -714,8 +717,7 @@ test('dictating at 390px fills the microphone and keeps the composer where it wa
     await voice.waitFor();
     await settle(page);
     const resting = (await capsule.boundingBox())!;
-    const setup = page.locator('.agent-model-trigger');
-    const neighbour = (await setup.boundingBox())!;
+    const pressed = await box(page, 'Voice');
     await voice.tap();
     await page.getByRole('menuitem', { name: 'Dictate' }).tap();
     const mic = page.getByRole('button', { name: 'Dictate message' });
@@ -728,13 +730,27 @@ test('dictating at 390px fills the microphone and keeps the composer where it wa
       // A filled disc under a mark that shows on it, in each theme.
       expect(await recordingMark(page), theme).toEqual(RECORDING);
     });
-    // The draft and the controls beside the microphone do not move.
+    // The draft does not move, and neither does the microphone: a second
+    // press where the first one landed stops the recording. Discard comes
+    // before it, whole and apart, and the row still fits.
     expect(await capsule.boundingBox()).toEqual(resting);
-    expect(await setup.boundingBox()).toEqual(neighbour);
     const orb = (await mic.boundingBox())!;
+    expect(orb).toEqual(pressed);
+    const discard = await box(page, 'Discard recording');
+    expect(discard.x + discard.width).toBeLessThanOrEqual(orb.x);
+    expect(discard.width).toBe(44);
+    expect(discard.height).toBe(44);
+    expect(
+      await page
+        .locator('.chat-controls-row')
+        .evaluate((element) => element.scrollWidth > element.clientWidth),
+    ).toBe(false);
     expect(orb.width).toBe(44);
     expect(orb.height).toBe(44);
     expect(await mic.getAttribute('title')).toBe('Stop dictating');
+    await page.getByRole('button', { name: 'Discard recording' }).tap();
+    await voice.waitFor();
+    expect(await capsule.boundingBox()).toEqual(resting);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

@@ -1,0 +1,25 @@
+{
+  "revision": "fe63103f163e8a0a8f4ceefe1a7ea68d596b1378",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page does not describe Gallery selection.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page describes the screen list gate:for prints and links the product assertions. Neither changed.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page cites the combined-preview journey and busy server scenario, which did not change.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page cites the verification schedule and the fixture, profile and mutation commands, which did not change.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page does not describe Gallery selection.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page does not describe Gallery selection.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page links the Gallery measurements section, which did not change.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. The testing guide changed one passage: a pull request that mixes UI with other Gallery inputs now captures the screens its UI files load, up to 500, instead of none. This page cites fixture fidelity and test effectiveness, which did not change.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review of the Gallery selection passage against scripts/gallery-pr-selection.mjs and the workflow comment. Replayed the selector over 810 landed pull requests: 125 that captured nothing now capture their UI screens, and one of 602 screens still defers under the 500 limit. The rest of the page was not reread.","inputs":["docs/guides/testing.md",".github/workflows/gallery-pr-check.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Scoped review of the paragraph on when the switch applies. It said the runner is chosen when each job is created. Merge run 51206018020 started at 00:14:29Z on 2026-12-23, the switch moved to depot-queue at 00:15:19Z, and jobs that run created later still used GitHub; runs started afterwards used Depot. Corrected the paragraph.","inputs":["docs/guides/private-runner-partition.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "f1720a0fa8382f06ccfd47cdae550daaf15bc9fe",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Added the 2026-12-22 delegate rollup amendment (#5780) and reviewed the Agents pane amendments against it: chat thread resolution in useBackgroundTasks, the Needs you/Working/Failed/Finished grouping and count line in chatRollup, delegate result and pull request facts in DelegateOutcome, and the disabled inventory observer in AgentsWorkspacePane. The All chats, One Agents list and open-on-tap paragraphs still describe the code. Rendered at 390 and 1440 in both themes through tests/agents-pane.spec.ts. Unrelated sections were not re-read.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/BackgroundTasksSheet.css","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/contexts/background-tasks-store.ts","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/AgentsWorkspacePane.css","src-ui/src/hooks/useBackgroundTasks.ts","src-ui/src/workspace-panes/agents/chatRollup.ts","src-ui/src/workspace-panes/agents/DelegateOutcome.tsx"]}
+  ]
+}

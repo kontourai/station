@@ -94,40 +94,44 @@ describe('ImportSkillsModal', () => {
     expect(screen.getByText('empty.md — File has no body')).toBeTruthy();
   });
 
-  test('a failed read discards the partial batch and allows a fresh choice', async () => {
-    const onImport = vi.fn();
-    render(
-      <ImportSkillsModal
-        isOpen
-        pending={false}
-        results={null}
-        error={null}
-        onChooseFiles={vi.fn()}
-        onImport={onImport}
-        onCancel={vi.fn()}
-      />,
-    );
-    const broken = file('missing.md', '');
-    broken.text = vi.fn().mockRejectedValue(new Error('Read failed'));
-    chooseFiles([file('previous.md', 'old'), broken]);
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'missing.md',
-    );
-    expect(screen.queryByText('previous.md')).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Import' }).hasAttribute('disabled'),
-    ).toBe(true);
-    chooseFiles([file('wrong.txt', 'wrong')]);
-    expect(screen.getByRole('alert').textContent).toContain(
-      'Choose files that end in .md',
-    );
-    chooseFiles([file('retry.MD', 'new')]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Import 1' }));
-    expect(screen.queryByRole('alert')).toBeNull();
-    expect(onImport).toHaveBeenCalledExactlyOnceWith([
-      { filename: 'retry.MD', content: 'new' },
-    ]);
-  });
+  test.each(['unreadable', 'empty'])(
+    'an %s file blocks the whole batch and allows a fresh choice',
+    async (reason) => {
+      const onImport = vi.fn();
+      render(
+        <ImportSkillsModal
+          isOpen
+          pending={false}
+          results={null}
+          error={null}
+          onChooseFiles={vi.fn()}
+          onImport={onImport}
+          onCancel={vi.fn()}
+        />,
+      );
+      const broken = file('missing.md', '');
+      if (reason === 'unreadable')
+        broken.text = vi.fn().mockRejectedValue(new Error('Read failed'));
+      chooseFiles([file('previous.md', 'old'), broken]);
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'missing.md',
+      );
+      expect(screen.queryByText('previous.md')).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Import' }).hasAttribute('disabled'),
+      ).toBe(true);
+      chooseFiles([file('wrong.txt', 'wrong')]);
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Choose files that end in .md',
+      );
+      chooseFiles([file('retry.MD', 'new')]);
+      fireEvent.click(await screen.findByRole('button', { name: 'Import 1' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(onImport).toHaveBeenCalledExactlyOnceWith([
+        { filename: 'retry.MD', content: 'new' },
+      ]);
+    },
+  );
 
   test('the primary action reports the request in flight', () => {
     render(

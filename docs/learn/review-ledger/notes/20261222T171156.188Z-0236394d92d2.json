@@ -1,0 +1,13 @@
+{
+  "revision": "5ff46e6ca7d21ab503ad9c205fc906684266ac24",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Checked the Context tab claims against ContextDiagnostics.tsx: engine observations and Station estimates are still labeled apart, and a missing conversation or source draws no figure. The change is layout, a shared field and shorter help text.","inputs":["docs/design/developer-surface.md","src-ui/src/views/monitoring/ContextDiagnostics.tsx"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked the statements that defer to the usage telemetry reference. It now says Detailed also sends the anonymous daily counts without a code; the installation analytics proposal is unaffected.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the Context row, occupancy limits, receipt indexing and the Personal views journey against ContextDiagnostics.tsx and PersonalInsights.tsx. Receipts now show indexing, empty and failed states separately, which agrees with the documented phases; no steps changed.","inputs":["docs/guides/monitoring.md","src-ui/src/components/monitoring/PersonalInsights.tsx","src-ui/src/views/monitoring/ContextDiagnostics.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Detailed's list now names the anonymous daily counts. Checked against telemetry-publisher-service.ts and a real Station with a loopback receiver: after a Detailed choice, events carried the monthly code and the daily count did not. The day change was simulated in the stopped home.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageSharingChoices.tsx","src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx"]}
+  ]
+}

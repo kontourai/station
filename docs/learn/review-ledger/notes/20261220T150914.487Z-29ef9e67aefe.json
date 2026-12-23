@@ -1,0 +1,11 @@
+{
+  "revision": "8116a6ab646fb2ee731b4d84e53d2f4c7c936d4e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Agents row against the model-turn spec and offered-previews helper. Both device and Station previews are checked in the desktop outage case, with a local model fixture. The phone case keeps ordinary settings.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reviewed the operator path under Customize, Providers and Speech services. The component list now has native list semantics. The documented size, status, opt-in download and reconnect behavior are unchanged.","inputs":["docs/guides/local-speech.md"]},
+
+    {"path":"docs/design/walkthroughs.md","note":"Reviewed local media acquisition and caller consent. The speech component panel changed list semantics only. The Walkthrough importer and transcription path are unaffected.","inputs":["docs/design/walkthroughs.md"]}
+  ]
+}

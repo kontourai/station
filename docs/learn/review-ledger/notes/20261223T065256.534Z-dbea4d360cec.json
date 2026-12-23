@@ -1,0 +1,9 @@
+{
+  "revision": "2cb9c1bfe590cbcfbfffdd91bb62684af61057bb",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the links to the SDK reference at b83dad2b76. Its conversation-open paragraph now describes an unconfirmed model choice; no export, import path or integration step changed.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference link at b83dad2b76. The reworded paragraph is about the shell's chat-open state; the package's rules and exports are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

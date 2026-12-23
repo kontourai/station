@@ -546,10 +546,12 @@ export function installAccountBoundDeviceGate(
         (method === 'POST' && path === '/api/tool-library/requests') ||
         (method === 'POST' &&
           /^\/api\/tool-library\/sources\/[^/]+\/discover$/.test(path)) ||
-        (/^(?:\/api\/tool-library\/projects\/[^/]+\/agents(?:\/[^/]+)?|\/api\/tool-library\/projects\/[^/]+\/policy)$/.test(
+        (/^(?:\/api\/tool-library\/projects\/[^/]+\/agents(?:\/[^/]+(?:\/stewardship)?)?|\/api\/tool-library\/projects\/[^/]+\/(?:policy|stewardship|teams))$/.test(
           path,
         ) &&
           ['GET', 'POST', 'PUT'].includes(method)) ||
+        (method === 'DELETE' &&
+          /^\/api\/tool-library\/projects\/[^/]+\/teams\/[^/]+$/.test(path)) ||
         (/^\/api\/tool-library\/accounts\/[^/]+(?:\/(?:authorize|callback))?$/.test(
           path,
         ) &&

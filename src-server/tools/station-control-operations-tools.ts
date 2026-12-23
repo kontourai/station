@@ -852,7 +852,7 @@ export function registerOperationsTools(
 
   server.tool(
     'list_delegation_environments',
-    'List Stations for delegation without connecting or revealing connection details.',
+    'List Stations for delegation with known machine facts. Never connects.',
     {},
     // #2795: its failures are MCP errors in the delegation family's one shape.
     async () => delegationToolResult(() => discoverDelegationEnvironments()),

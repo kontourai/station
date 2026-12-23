@@ -27,6 +27,13 @@ it('stops expensive work only for a confirmed failure on this candidate and atte
   ).toBeNull();
   expect(request).not.toHaveBeenCalled();
   expect(await failedQueueCheck(env, request)).toBe('Cold Home first paint');
+  expect(
+    await failedQueueCheck(env, async () =>
+      Response.json({
+        jobs: [{ ...failure, name: 'Repository source scans' }],
+      }),
+    ),
+  ).toBe('Repository source scans');
   expect(request).toHaveBeenCalledWith(
     'https://api.github.com/repos/kontourai/station/actions/runs/291/attempts/2/jobs?per_page=100',
     expect.anything(),
@@ -35,7 +42,7 @@ it('stops expensive work only for a confirmed failure on this candidate and atte
     { run_attempt: 1 },
     { head_sha: 'b'.repeat(40) },
     { run_id: 292 },
-    { name: 'Repository source scans' },
+    { name: 'PR title status publisher' },
     { status: 'in_progress' },
     { conclusion: 'cancelled' },
     { conclusion: 'success' },

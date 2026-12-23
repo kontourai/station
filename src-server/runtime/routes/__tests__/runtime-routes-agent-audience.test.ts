@@ -350,12 +350,13 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     };
     const app = new Hono();
     const mcpProbe = vi.fn();
+    const featurePreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'agent-audience-test' }),
+    );
     const context = deepStub({
       approvalRegistry,
-      featurePreviews: new FeaturePreviewRegistry(
-        home,
-        createLogger({ name: 'agent-audience-test' }),
-      ),
+      featurePreviews,
       projectMembership: membership.service,
       projectSharedTasks: membership.sharedTasks,
       deploymentAuthentication: {
@@ -466,6 +467,7 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       notificationService,
       configLoader,
       mcpProbe,
+      featurePreviews,
     };
   }
 
@@ -874,6 +876,195 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     ).toEqual(['notes', 'reports']);
   });
 
+  test('#6397: a named maintainer accepts an Agent themselves, and losing Project access holds it', async () => {
+    const h = await setup();
+    const root = '/api/tool-library/projects/b-project';
+    const agent = `${root}/agents/concierge/stewardship`;
+    const post = (
+      as: typeof asOperator,
+      path: string,
+      actor: string,
+      body: object,
+      method = 'POST',
+    ) =>
+      as(h.base, path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: h.bProject.id,
+          expectedActor: actor,
+          ...body,
+        }),
+      });
+    const operator = LOCAL_OPERATOR_PRINCIPAL_ID;
+
+    // Off by default: nothing new starts, and reads show no maintainer.
+    expect(
+      (
+        await post(asOperator, agent, operator, {
+          action: 'claim',
+          expectedRevision: 0,
+        })
+      ).status,
+    ).toBe(403);
+    await h.featurePreviews.setEnabled('task-collaboration', true);
+
+    // B sees only the Agent the audience admits, and can change nothing.
+    const seen = await asAccount(h.base, `${root}/stewardship`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.data).toHaveLength(1);
+    expect(seen.body.data[0]).toMatchObject({
+      name: 'Concierge',
+      stewardship: { agentId: 'concierge', may: [], canMessage: false },
+    });
+    expect(JSON.stringify(seen.body)).not.toMatch(/PROMPT|ops-only|activity/);
+    expect(
+      (
+        await post(asAccount, agent, B_REF.id, {
+          action: 'suspend',
+          expectedRevision: 0,
+        })
+      ).status,
+    ).toBe(403);
+    // A hidden Agent and an unknown one answer the same.
+    const [hidden, unknown] = await Promise.all(
+      ['ops-only', 'no-such-agent'].map((slug) =>
+        post(asAccount, `${root}/agents/${slug}/stewardship`, B_REF.id, {
+          action: 'suspend',
+          expectedRevision: 0,
+        }),
+      ),
+    );
+    expect(hidden).toEqual(unknown);
+
+    // The operator offers it. Only B, signed in as B, can accept.
+    const offered = await post(asOperator, agent, operator, {
+      action: 'offer',
+      to: B_REF.id,
+      expectedRevision: 0,
+    });
+    expect(offered.status, JSON.stringify(offered.body)).toBe(200);
+    expect(
+      (
+        await post(asOperator, agent, operator, {
+          action: 'accept',
+          expectedRevision: 1,
+        })
+      ).status,
+    ).toBe(403);
+    const accepted = await post(asAccount, agent, B_REF.id, {
+      action: 'accept',
+      expectedRevision: 1,
+    });
+    expect(accepted.body.data.view).toMatchObject({
+      maintainer: { principalId: B_REF.id },
+      may: ['offer', 'suspend'],
+    });
+
+    // The maintainer suspends it. The operator's own direct turn is refused,
+    // and the catalog says why.
+    expect(
+      (
+        await post(asAccount, agent, B_REF.id, {
+          action: 'suspend',
+          expectedRevision: 2,
+        })
+      ).status,
+    ).toBe(200);
+    const invoke = () =>
+      asOperator(h.base, '/agents/concierge/invoke', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'Hello' }),
+      });
+    expect(await invoke()).toMatchObject({
+      status: 409,
+      body: { code: 'agent_held' },
+    });
+    const listed = await asOperator(h.base, '/api/agents');
+    expect(
+      listed.body.data.find(
+        (row: { slug: string }) => row.slug === 'concierge',
+      ),
+    ).toMatchObject({
+      available: false,
+      unavailableReason: expect.stringContaining('suspended'),
+    });
+    await post(asAccount, agent, B_REF.id, {
+      action: 'resume',
+      expectedRevision: 3,
+    });
+    expect((await invoke()).body?.code).not.toBe('agent_held');
+
+    // B leaves the Project. The Agent waits for someone to accept it.
+    await h.revokeB();
+    await expect
+      .poll(async () => (await invoke()).body?.error)
+      .toContain('new maintainer');
+    const left = await asOperator(h.base, `${root}/stewardship`);
+    const view = left.body.data.find(
+      (row: { stewardship: { agentId: string } }) =>
+        row.stewardship.agentId === 'concierge',
+    ).stewardship;
+    expect(view.maintainerLeftAt).toBeTruthy();
+    // Turning the preview off cannot strand a hold: resume and answers stay
+    // open, and the operator can always turn it back on to take over.
+    const claimed = await post(asOperator, agent, operator, {
+      action: 'claim',
+      expectedRevision: view.revision,
+    });
+    expect(claimed.status, JSON.stringify(claimed.body)).toBe(200);
+    expect((await invoke()).body?.code).not.toBe('agent_held');
+  });
+
+  test('#6397: a saved team names only Agents the reader may see, and only an admin changes it', async () => {
+    const h = await setup();
+    await h.featurePreviews.setEnabled('task-collaboration', true);
+    const path = '/api/tool-library/projects/b-project/teams';
+    const body = (actor: string, members: string[]) => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: h.bProject.id,
+        expectedActor: actor,
+        expectedRevision: 0,
+        name: 'Triage',
+        members: members.map((id) => ({ id, revision: 'a'.repeat(64) })),
+      }),
+    });
+    expect(
+      (await asAccount(h.base, path, body(B_REF.id, ['concierge']))).status,
+    ).toBe(403);
+    // An Agent owned by another Project cannot join.
+    expect(
+      (
+        await asOperator(
+          h.base,
+          path,
+          body(LOCAL_OPERATOR_PRINCIPAL_ID, ['concierge', 'elsewhere']),
+        )
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await asOperator(
+          h.base,
+          path,
+          body(LOCAL_OPERATOR_PRINCIPAL_ID, ['concierge', 'ops-only']),
+        )
+      ).status,
+    ).toBe(200);
+    const read = await asAccount(h.base, path);
+    expect(read.body.data).toMatchObject({
+      canEdit: false,
+      teams: [{ name: 'Triage', hiddenMembers: 1 }],
+    });
+    expect(
+      read.body.data.teams[0].members.map((row: { id: string }) => row.id),
+    ).toEqual(['concierge']);
+    expect(JSON.stringify(read.body)).not.toContain('ops-only');
+  });
+
   test('the operator’s own requests are unchanged: every Agent, through the Agent routes', async () => {
     const { base } = await setup();
     const listed = await asOperator(base, '/agents');
@@ -1265,6 +1456,7 @@ describe('agentCatalogForCaller: an undecided caller is an error for boot, an em
         audience: AGENTS.concierge.audience,
       },
     ],
+    holdReason: () => undefined,
   };
 
   test('boot’s catalog read rejects, so the section reports an error', async () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "8ad09d12d482a2cf564a3c62b66df6c86494deaa",
+
+  "notes": [
+    {"path":"docs/guides/documentation.md","note":"The linked guide now says the gate:for impact report reads only the index and records. This page links it for keeping reviews fresh and says nothing about which readers load notes.","inputs":["docs/guides/documentation-review-ledger.md"]},
+
+    {"path":"scripts/README.md","note":"The linked guide now says gate:for reads Veritas guidance in process. This page links it for hygiene markers and its description of gate-for.mjs still holds.","inputs":["docs/guides/code-hygiene.md"]}
+  ]
+}

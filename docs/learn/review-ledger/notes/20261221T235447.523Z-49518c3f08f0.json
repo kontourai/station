@@ -1,0 +1,11 @@
+{
+  "revision": "f1e02a559d4960beb94b7959925e6e42d51cc418",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the period and paging controls. Missing coverage describes source reporting, while the new empty page message leaves the period totals and next page available.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Starter work guide links to Projects and Tasks in the walkthrough. Only the Usage comparison image and evidence changed in the manifest. The linked walkthrough examples retain their original digests.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Checked the amended empty page wording in the capture from d4919fbf0f. The page has no usage records but the 14-day table retains both providers, the reported amount and one completed Task. Chromium measured no horizontal scrolling at either width.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]}
+  ]
+}

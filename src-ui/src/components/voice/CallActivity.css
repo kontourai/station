@@ -1,0 +1,57 @@
+.call-activity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--call-ink, currentColor);
+  height: var(--k-space-6);
+}
+.call-activity > span {
+  width: var(--k-space-1);
+  min-height: var(--k-border-thick);
+  border-radius: var(--k-radius-sm);
+  background: currentColor;
+}
+.call-activity[data-mode="pending"] {
+  justify-content: center;
+  gap: var(--k-space-2);
+}
+.call-activity[data-mode="pending"] > span {
+  height: var(--k-space-2);
+  width: var(--k-space-2);
+}
+.chat-voice-call--compact .call-activity {
+  width: var(--k-space-5);
+  height: var(--k-space-4);
+  gap: var(--k-border-thin);
+  flex-shrink: 0;
+}
+.chat-voice-call--compact .call-activity > span {
+  width: var(--k-border-thick);
+}
+.call-activity[data-mode="pulse"] > span {
+  animation: call-pulse calc(var(--motion-status-pulse) / 2)
+    var(--ease-standard) 6 alternate;
+}
+.call-activity[data-mode="pending"] > span {
+  animation: call-pending calc(var(--motion-status-pulse) / 2)
+    var(--ease-standard) 6 alternate;
+}
+.call-activity[data-mode] > span:nth-child(3n + 2) {
+  animation-delay: calc(-1 * var(--motion-base));
+}
+.call-activity[data-mode] > span:nth-child(3n) {
+  animation-delay: calc(-2 * var(--motion-base));
+}
+.call-activity[data-mode] > span:nth-child(5n) {
+  animation-delay: calc(-1 * var(--motion-fast));
+}
+@keyframes call-pulse {
+  to {
+    transform: scaleY(0.25);
+  }
+}
+@keyframes call-pending {
+  to {
+    opacity: 0.35;
+  }
+}

@@ -1,11 +1,12 @@
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
-import { useState } from 'react';
-import { useContextCompaction } from '../../hooks/useContextCompaction';
-import { errorText } from '../../utils/errorText';
-import { Button } from '../Button';
-import { ConfirmModal } from '../modals/ConfirmModal';
-import { ContextCompactionControl } from './ContextCompactionControl';
+import { BrandIcon } from '../icons/BrandIcon';
+import { EngineGlyph } from '../icons/Glyph';
+
+import { LazyBoundary } from '../LazyBoundary';
+import { Skeleton } from '../state';
+
+const loadCompaction = () => import('./ChatUsageCompaction');
 
 function combine(first?: number, second?: number): number | undefined {
   if (first === undefined || second === undefined) return undefined;
@@ -17,13 +18,15 @@ export function ChatContextMeter({
   contextTokens,
   contextWindow,
   engineName,
+  provider,
   stats,
   compaction,
 }: {
-  percentage: number;
+  percentage: number | null;
   contextTokens?: number;
   contextWindow?: number;
   engineName?: string;
+  provider?: string;
   stats?: ConversationStatsResponse;
   compaction?: { apiBase: string; conversationId: string };
 }) {
@@ -48,19 +51,44 @@ export function ChatContextMeter({
   return (
     <section className="conversation-usage" aria-label="Context">
       <div className="chat-details-usage__context">
-        <h4>Context</h4>
-        <meter
-          min={0}
-          max={100}
-          value={Math.min(100, percentage)}
-          aria-label="Context used"
-        />
-        <span>
-          {Math.round(percentage)}% full
-          {contextTokens !== undefined && contextWindow !== undefined
-            ? ` · ${contextTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens`
-            : ''}
-        </span>
+        <h4 className="chat-details-usage__engine">
+          {provider && (
+            <BrandIcon
+              name=""
+              engineId={provider}
+              size={20}
+              fallback={<EngineGlyph />}
+            />
+          )}
+          {engineName ? `Context · ${engineName}` : 'Context'}
+        </h4>
+        {percentage === null ? (
+          <span>
+            {stats?.contextTokens === undefined
+              ? 'Context not reported'
+              : `${stats.contextTokens.toLocaleString()} tokens · Window unknown`}
+          </span>
+        ) : (
+          <>
+            <meter
+              min={0}
+              max={100}
+              value={Math.min(100, percentage)}
+              aria-label="Context used"
+            />
+            <span>
+              {Math.round(percentage)}% full
+              {contextTokens !== undefined &&
+              contextTokens >= 0 &&
+              Number.isFinite(contextTokens) &&
+              contextWindow !== undefined &&
+              Number.isFinite(contextWindow) &&
+              contextWindow > 0
+                ? ` · ${contextTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens`
+                : ''}
+            </span>
+          </>
+        )}
         {!station &&
           engineName &&
           stats?.measurement?.provider === 'claude' && (
@@ -85,72 +113,16 @@ export function ChatContextMeter({
           </dl>
         </>
       )}
-      {station && compaction && <ChatUsageCompaction {...compaction} />}
-    </section>
-  );
-}
-
-function ChatUsageCompaction({
-  apiBase,
-  conversationId,
-}: {
-  apiBase: string;
-  conversationId: string;
-}) {
-  const { enabled, query, compact } = useContextCompaction(
-    apiBase,
-    conversationId,
-  );
-  const [confirm, setConfirm] = useState(false);
-  if (!enabled) return null;
-  if (query.isError)
-    return (
-      <Button variant="secondary" onClick={() => void query.refetch()}>
-        Retry loading compaction
-      </Button>
-    );
-  if (!query.data) return null;
-  const { threshold, autoEnabled, contextKind, state } = query.data;
-  const task = contextKind === 'task-state';
-  return (
-    <div className="conversation-usage">
-      <Button
-        variant="secondary"
-        onClick={() => {
-          compact.reset();
-          setConfirm(true);
-        }}
-        disabled={state !== 'ready'}
-      >
-        {task ? 'Refresh Task context…' : 'Compact now…'}
-      </Button>
-      <details>
-        <summary>
-          {autoEnabled ? `Auto-compact at ${threshold}%` : 'Auto-compact off'} ·
-          Settings
-        </summary>
-        <ContextCompactionControl
-          apiBase={apiBase}
-          conversationId={conversationId}
-          settingsOnly
+      {station && compaction && (
+        <LazyBoundary
+          load={loadCompaction}
+          componentProps={compaction}
+          surface={{ id: 'chat-compaction', label: 'context compaction' }}
+          pending={
+            <Skeleton variant="line" aria-label="Loading context compaction" />
+          }
         />
-      </details>
-      <ConfirmModal
-        isOpen={confirm}
-        title={task ? 'Refresh Task context?' : 'Compact context now?'}
-        message={
-          task
-            ? 'The next cold start will use the current Task brief. No summary model is called.'
-            : 'Station will retain a model-generated summary for the next cold start. Generating it can spend model credits.'
-        }
-        confirmLabel={task ? 'Refresh context' : 'Compact context'}
-        pending={compact.isPending}
-        error={compact.isError ? errorText(compact.error) : undefined}
-        onCancel={() => setConfirm(false)}
-        onConfirm={() =>
-          compact.mutate(undefined, { onSuccess: () => setConfirm(false) })
-        }
-      />
-    </div>
+      )}
+    </section>
   );
 }

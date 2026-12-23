@@ -1,0 +1,13 @@
+{
+  "revision": "1829ee8296e8735837b7f7ddc3d7eef96d098f6e",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Coordinator link in the channel design. The Usage widget instructions leave the Coordinator preview and personal scope unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The edited settings passage describes widget order and display. Reviewed the efficiency guide against the unchanged distinction between engine costs and estimates. No usage data or feature permissions change.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the linked settings inventory and usage-views preview description. This only changes controls in the existing account view and introduces no new switch, read scope or default.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the Usage editor through UsageExplorer. Drag, tap placement and keyboard move the same widgets. Verified that the sketches follow row density and bar visibility, then restored a saved order after resetting the controls in Chromium and WebKit.","inputs":["docs/user/settings.md","src-ui/src/pages/UsageLayout.tsx"]}
+  ]
+}

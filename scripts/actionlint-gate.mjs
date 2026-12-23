@@ -69,6 +69,10 @@ import {
 } from './ci-workflow-governance.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { canonicalValue } from './lib/canonical-json.mjs';
+import {
+  blacksmithPolicyFindings,
+  resolveReviewedRunners,
+} from './lib/ci-runners.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   FAST_CHECKS_PROVISIONAL_STEP,
@@ -103,6 +107,16 @@ export function resolveActionlint(run = execFileSync) {
   } catch {
     return null;
   }
+}
+
+/**
+ * actionlint runs whichever `shellcheck` is on PATH, so a Homebrew upgrade
+ * could fail this gate on unchanged workflows. CI keeps its image's version;
+ * everywhere else the shell checks are off and the result does not depend on
+ * the machine.
+ */
+export function actionlintArguments(files, env = process.env) {
+  return env.GITHUB_ACTIONS === 'true' ? files : ['-shellcheck=', ...files];
 }
 
 /**
@@ -377,8 +391,8 @@ const FORK_SMOKE_JOB = Object.freeze({
 const SAME_REPOSITORY_FAST_CHECKS_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}`;
 const FORK_SMOKE_CONDITION = `\${{ always() && !cancelled() && needs.${ACTIONLINT_ARTIFACT_JOB}.result == 'success' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name != github.repository }}`;
 // #2176: the whole-tree source scans run for same-repository pull requests
-// only. A fork candidate never reaches it (fork-smoke owns forks).
-const REPO_SCANS_CONDITION = `\${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository }}`;
+// and merge groups. A fork candidate never reaches it (fork-smoke owns forks).
+const REPO_SCANS_CONDITION = `\${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}`;
 const PULL_REQUEST_TARGET = 'pull_request_target';
 const MERGE_GROUP = 'merge_group';
 const MERGE_GROUP_TYPES = ['checks_requested'];
@@ -996,7 +1010,7 @@ function isExactMergeQueueRegressionAggregate(file, jobId, job) {
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
     matchesPolicyDigest(
       job,
-      '2e71e43cb06915143f18bcbcd89889d4e91a483f7a37c4ce98e045140ea2714a',
+      '2b7234a1b68aa00da7c397291428faac7b428adfb859d6588fbb13fe4cba96ea',
     )
   );
 }
@@ -2255,9 +2269,10 @@ function isPinnedPnpmSetup(step) {
 /**
  * #2176: `repo-scans` runs the candidate's own tests, as fast-checks does,
  * so what it may do is pinned here rather than trusted: the exact
- * same-repository guard, read-only contents, exactly one checkout — the
- * pinned action, fetching exactly the pull request's head from its own
- * repository with no credentials left behind — the pinned setup actions,
+ * same-repository or merge-group guard, read-only contents, exactly one
+ * checkout — the pinned action, fetching exactly the pull request's head from
+ * its own repository, or the queued candidate, with no credentials left
+ * behind — the pinned setup actions,
  * exactly two commands (the dependency install and `npm run test:repo-scans`)
  * and no `continue-on-error` anywhere, so a failed scan fails the check.
  * It does not review what those commands run; the candidate's tests are
@@ -2266,8 +2281,8 @@ function isPinnedPnpmSetup(step) {
 const REPO_SCANS_CHECKOUT_WITH = Object.freeze({
   'fetch-depth': 1,
   'persist-credentials': false,
-  repository: `\${{ github.event.pull_request.head.repo.full_name }}`,
-  ref: `\${{ github.event.pull_request.head.sha }}`,
+  repository: FAST_CHECKOUT_REPOSITORY,
+  ref: FAST_CHECKOUT_REF,
 });
 
 function repoScansFindings(file, job) {
@@ -2278,7 +2293,7 @@ function repoScansFindings(file, job) {
       file,
       jobId,
       message:
-        'repo-scans must use the exact same-repository pull_request_target guard',
+        'repo-scans must use the exact same-repository or merge-group guard',
     });
   if (!hasOnlyReadContentsPermission(job.permissions))
     findings.push({
@@ -2337,7 +2352,7 @@ function repoScansFindings(file, job) {
       file,
       jobId,
       message:
-        'repo-scans must check out exactly the pull request head with the pinned checkout action and no credentials',
+        'repo-scans must check out exactly the candidate with the pinned checkout action and no credentials',
     });
   findings.push(
     ...unapprovedActionFindings(file, jobId, job, [
@@ -3128,13 +3143,18 @@ function primaryCiRouterFindings(file, document) {
     ) ||
       aggregate.if !== "always() && github.event_name == 'merge_group'" ||
       JSON.stringify(aggregate.needs) !==
-        JSON.stringify(['diff', 'fast-checks-plan', 'fast-checks']))
+        JSON.stringify([
+          'diff',
+          'fast-checks-plan',
+          'fast-checks',
+          'repo-scans',
+        ]))
   )
     findings.push({
       file,
       jobId: 'merge-queue-regression',
       message:
-        'merge integration must require fast-checks and the exact valid plan',
+        'merge integration must require fast-checks, the source scans and the exact valid plan',
     });
   const diff = jobs.diff;
   if (
@@ -3454,7 +3474,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'b65634fe2416defe16bcc55204b5919afb8a20196b438e0971a8ee6d1c6f004f'
+      'a4126fbdffa2efdf71e9ac2792b5fd49ca821c99113803ec0e5fcd29a1c237fb'
       ? []
       : [
           {
@@ -3470,7 +3490,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
+      'eba5ccab2a06723680751624c20b36cccd60d3579db3bb07bee6dc05fb9716bc'
       ? []
       : [
           {
@@ -3938,13 +3958,20 @@ function skipsAutomaticPullRequestTarget(condition) {
 /** Exported so a test can run the policy over the REAL workflow corpus through
  * the same loader the gate uses. Synthetic fixtures cannot catch a stale
  * reviewed-SHA constant, because a fixture written against that constant agrees
- * with whatever it currently says. */
-export function readWorkflowDocuments() {
+ * with whatever it currently says.
+ *
+ * By default a reviewed runner switch reads as its GitHub image, which is what
+ * every pin below describes. `asWritten` returns the files unresolved. */
+export function readWorkflowDocuments({ asWritten = false } = {}) {
   return readdirSync(WORKFLOW_DIR)
     .filter((file) => /\.ya?ml$/.test(file))
     .map((file) => ({
       file: `.github/workflows/${file}`,
-      document: load(readFileSync(join(WORKFLOW_DIR, file), 'utf8')),
+      source: readFileSync(join(WORKFLOW_DIR, file), 'utf8'),
+    }))
+    .map(({ file, source }) => ({
+      file,
+      document: load(asWritten ? source : resolveReviewedRunners(source)),
     }));
 }
 
@@ -4007,7 +4034,7 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== group ||
+          resolveReviewedRunners(String(concurrency.group)) !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )
@@ -4037,9 +4064,10 @@ function main() {
 
   let runnerPolicyFindings;
   try {
-    runnerPolicyFindings = persistentRunnerPolicyFindings(
-      readWorkflowDocuments(),
-    );
+    runnerPolicyFindings = [
+      ...blacksmithPolicyFindings(readWorkflowDocuments({ asWritten: true })),
+      ...persistentRunnerPolicyFindings(readWorkflowDocuments()),
+    ];
   } catch (error) {
     console.error(
       `[actionlint] FAILED to parse workflows for persistent-runner policy: ${error?.message ?? error}`,
@@ -4080,7 +4108,9 @@ function main() {
 
   let sources;
   try {
-    sources = legacyActionlintSources(readWorkflowDocuments());
+    sources = legacyActionlintSources(
+      readWorkflowDocuments({ asWritten: true }),
+    );
   } catch (error) {
     console.error(`[actionlint] ${error.message}`);
     return 1;
@@ -4098,7 +4128,7 @@ function main() {
       writeFileSync(join(lintRoot, file), source);
     stdout = execFileSyncBounded(
       binary,
-      sources.map(({ file }) => file),
+      actionlintArguments(sources.map(({ file }) => file)),
       {
         cwd: lintRoot,
         encoding: 'utf8',

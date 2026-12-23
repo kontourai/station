@@ -10,6 +10,8 @@ import {
 } from '../lib/ui-first-paint-approval.mjs';
 import {
   compareFirstPaint,
+  FIRST_PAINT_MERGE_ALLOWANCE_BYTES,
+  FIRST_PAINT_TOTAL_LIMIT_BYTES,
   type FirstPaintRequest,
   type FirstPaintSample,
   summarizeFirstPaintRequests,
@@ -234,13 +236,37 @@ describe('cold Home comparison', () => {
     expect(result.assets[0]?.occurrence).toBe(2);
   });
 
-  it('fails on bytes alone when the same number of requests starts', () => {
+  it.each([
+    ['the whole allowance', 100, 100 + FIRST_PAINT_MERGE_ALLOWANCE_BYTES, true],
+    ['one byte over it', 100, 101 + FIRST_PAINT_MERGE_ALLOWANCE_BYTES, false],
+    [
+      'growth that ends at the total limit',
+      FIRST_PAINT_TOTAL_LIMIT_BYTES - 1,
+      FIRST_PAINT_TOTAL_LIMIT_BYTES,
+      true,
+    ],
+    [
+      'one byte past the total limit',
+      FIRST_PAINT_TOTAL_LIMIT_BYTES,
+      FIRST_PAINT_TOTAL_LIMIT_BYTES + 1,
+      false,
+    ],
+    [
+      'a smaller page still above the total limit',
+      FIRST_PAINT_TOTAL_LIMIT_BYTES + 9,
+      FIRST_PAINT_TOTAL_LIMIT_BYTES + 8,
+      true,
+    ],
+  ])('judges bytes alone: %s', (_name, before, after, ok) => {
     const result = summarize(
-      Array(7).fill(sample(['/entry.js', 100])),
-      Array(7).fill(sample(['/entry.js', 101])),
+      Array(7).fill(sample(['/entry.js', before])),
+      Array(7).fill(sample(['/entry.js', after])),
     );
-    expect(result.ok).toBe(false);
-    expect(result.delta).toEqual({ requests: 0, encodedBytes: 1 });
+    expect(result.ok).toBe(ok);
+    expect(result.delta).toEqual({
+      requests: 0,
+      encodedBytes: after - before,
+    });
   });
 
   it('rejects an incomplete set of seven pairs', () => {

@@ -1,0 +1,7 @@
+{
+  "revision": "4e76a9da33635ee3752bbbec31308f7e9297609a",
+
+  "notes": [
+    {"path":"docs/decisions/nightly-is-a-channel.md","note":"Reclassified as policy: the decision describes a target that has not shipped. Its claims about current behaviour were checked as recorded in the previous note.","inputs":["docs/decisions/nightly-is-a-channel.md"]}
+  ]
+}

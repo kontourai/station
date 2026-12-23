@@ -1,6 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { WORKSPACE_PLAN_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-evidence-panels';
+import { expect, type Page } from '@playwright/test';
+import { seedDeclaredDevStack, selectCodingPane } from './helpers/coding-stack';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -84,28 +86,6 @@ async function seedAcpChatState(page: Page): Promise<void> {
 
 async function openChatDockAndStream(page: Page): Promise<void> {
   await page.goto(`/projects/dev/layouts/code?chat=${CONVERSATION_ID}`);
-  await page.evaluate(
-    ([sessionId, conversationId, agentSlug]) => {
-      sessionStorage.setItem(
-        'activeChats',
-        JSON.stringify([
-          {
-            sessionId,
-            conversationId,
-            agentSlug,
-            model: 'kiro-chat',
-            provider: 'acp',
-            projectSlug: 'dev',
-            orchestrationSessionStarted: false,
-            ephemeralMessages: [],
-            inputHistory: [],
-          },
-        ]),
-      );
-    },
-    [SESSION_ID, CONVERSATION_ID, ACP_AGENT_SLUG],
-  );
-  await page.reload();
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
 }
@@ -113,6 +93,7 @@ async function openChatDockAndStream(page: Page): Promise<void> {
 test.describe('ACP orchestration + plan surface (#149)', () => {
   test.beforeEach(async ({ page }) => {
     await seedAcpChatState(page);
+    await seedDeclaredDevStack(page, [WORKSPACE_PLAN_PANE_DESCRIPTOR_ID]);
   });
 
   test('AC1: a full mocked ACP turn renders in the orchestration transcript', async ({

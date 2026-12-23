@@ -30,6 +30,11 @@ function libraryFormat(id: string, displayName: string) {
   return displayName;
 }
 
+/** Takes focus only when the control that led here is gone and dropped it. */
+function catchLostFocus(node: HTMLElement | null) {
+  if (node && document.activeElement === document.body) node.focus();
+}
+
 export function ProjectKnowledgeSources({
   slug,
   projectId,
@@ -62,6 +67,11 @@ export function ProjectKnowledgeSources({
     !checkingPermissions &&
     !capabilities.isError &&
     capabilities.data?.canManageSources === true;
+  // Confirmed, unlike `!canManage`, which is also true while anything reloads.
+  const readOnly =
+    !checkingPermissions &&
+    !capabilities.isError &&
+    capabilities.data?.canManageSources !== true;
   const create = useCreateKnowledgeRootMutation(authority);
   const attach = useAttachKnowledgeRootProjectMutation(authority);
   const validate = useValidateKnowledgeRootMutation(authority);
@@ -79,8 +89,11 @@ export function ProjectKnowledgeSources({
   const [legacy, setLegacy] = useState<KnowledgeStoreRoot>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  // Set by the press itself, so a second press cannot add another library
+  // before the mutation reports that it is running.
+  const [adding, setAdding] = useState<'new' | 'existing'>();
   const busy =
-    create.isPending ||
+    adding !== undefined ||
     disconnect.isPending ||
     validate.isPending ||
     attach.isPending;
@@ -101,7 +114,29 @@ export function ProjectKnowledgeSources({
         root.readPolicy === undefined &&
         !root.projectId,
     ) ?? [];
+  const canCreate =
+    canManage &&
+    projectRoots.every((root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID);
+  const refreshBlocked = busy || roots.isFetching;
+  async function createLibrary() {
+    setAdding('new');
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const result = await create.mutateAsync({
+        scope: { kind: 'project', projectSlug: slug },
+        expectedProjectId: projectId,
+        adapterId: 'kit-default-store',
+      });
+      setNotice(`Created ${result.displayName}.`);
+    } catch {
+      setError("Couldn't create the library.");
+    } finally {
+      setAdding(undefined);
+    }
+  }
   async function connect() {
+    setAdding('existing');
     setError(undefined);
     setNotice(undefined);
     try {
@@ -127,6 +162,8 @@ export function ProjectKnowledgeSources({
           ? 'Check the folder again before sharing.'
           : "Couldn't connect the library.",
       );
+    } finally {
+      setAdding(undefined);
     }
   }
   async function check() {
@@ -154,27 +191,26 @@ export function ProjectKnowledgeSources({
       region
       bodyClassName="project-sources"
       actions={
-        !roots.isPending &&
-        !roots.isError && (
-          <Button
-            disabled={busy || roots.isFetching}
-            onClick={() => void roots.refetch()}
-          >
-            Refresh libraries
-          </Button>
-        )
+        // One button for every state, aria-disabled rather than disabled, so
+        // keyboard focus survives the read it starts.
+        <Button
+          className="project-sources__refresh"
+          aria-disabled={refreshBlocked || undefined}
+          aria-busy={roots.isFetching || undefined}
+          onClick={() => {
+            if (!refreshBlocked) void roots.refetch();
+          }}
+        >
+          {roots.isError ? 'Retry libraries' : 'Refresh libraries'}
+        </Button>
       }
     >
       {roots.isPending ? (
         <SkeletonBlock count={1} label="Loading libraries" />
       ) : roots.isError ? (
         <ErrorState
+          variant="compact"
           title="Couldn't load knowledge libraries"
-          action={
-            <Button onClick={() => void roots.refetch()}>
-              Retry libraries
-            </Button>
-          }
         />
       ) : (
         <>
@@ -227,13 +263,28 @@ export function ProjectKnowledgeSources({
                 );
               })}
             </ul>
-          ) : canManage ? (
+          ) : (
             <Empty
               variant="compact"
-              label="Library connections are optional"
-              description="Only the Station operator can connect one. Documents below work independently."
+              label="Knowledge libraries appear here"
+              description={
+                readOnly
+                  ? 'The Station operator can create or connect one.'
+                  : 'Create one to import documents, or connect one you already have.'
+              }
             />
-          ) : null}
+          )}
+          {canCreate && (
+            <div className="project-sources__actions">
+              <Button
+                pending={adding === 'new'}
+                disabled={busy}
+                onClick={() => void createLibrary()}
+              >
+                Create library
+              </Button>
+            </div>
+          )}
           {attachableLibraries.length > 0 &&
             canManage &&
             capabilities.data?.canAttachLegacy && (
@@ -363,7 +414,7 @@ export function ProjectKnowledgeSources({
               </div>
             </details>
           )}
-          {!canManage && !checkingPermissions && !capabilities.isError && (
+          {readOnly && projectRoots.length > 0 && (
             <p className="page-section__description">
               You can read connected libraries. The Station operator manages
               them.
@@ -385,7 +436,11 @@ export function ProjectKnowledgeSources({
         />
       )}
       {error && <ErrorState variant="compact" title={error} />}
-      {notice && <p role="status">{notice}</p>}
+      {notice && (
+        <p role="status" tabIndex={-1} ref={catchLostFocus}>
+          {notice}
+        </p>
+      )}
       <ProjectDocumentImport
         key={JSON.stringify([
           authority.apiBase,

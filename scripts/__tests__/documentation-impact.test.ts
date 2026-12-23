@@ -671,6 +671,20 @@ describe('documentation impact', () => {
       readDocumentationImpact({ root, changedPaths: ['code.ts'] }).actions,
     ).not.toContain(regenerate);
   });
+
+  it('computes impact from index and records without reading review notes, while still refusing malformed records', () => {
+    const { root, write } = fixture();
+    // An unreadable/corrupt note file would fail if readDocumentationImpact
+    // read notes/ instead of only ledger.json + records/.
+    write(`${REVIEW_LEDGER_DIR}/notes/not-a-valid-note.json`, '{broken');
+    const report = readDocumentationImpact({ root, changedPaths: ['code.ts'] });
+    expect(report.documents.map((doc) => doc.path)).toEqual(['guide.md']);
+    // Known-bad: a malformed record must still fail closed.
+    write(recordFile('guide.md'), '{broken');
+    expect(() =>
+      readDocumentationImpact({ root, changedPaths: ['code.ts'] }),
+    ).toThrow(/not valid JSON/);
+  });
   it('runs the real CLI catch-up against changed code without editing evidence', () => {
     const { root, write } = fixture();
     const before = ledgerFiles(root);

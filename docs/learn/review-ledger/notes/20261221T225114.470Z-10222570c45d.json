@@ -1,0 +1,85 @@
+{
+  "revision": "529e8c70055b86b4cf6a9a1a012fb55c3480cd40",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the public read target, HTTP authority contract and all callers of the shared write capture. It copies only the Station origin and authority key. No credentials enter mutation keys. Read keys keep target and authority separate for relays.","inputs":["packages/sdk/src/connection-read-target.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the registry materialization hook, raw ACP client and Agent editor against the SDK reference, API tool catalog and frontend and backend patterns. Delayed calls retain their Station account. A local authority rejection cannot refresh another account. No Agent tool catalog, responsive layout, theming or server schema change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the registry materialization hook, raw ACP client and Agent editor against the SDK reference, API tool catalog and frontend and backend patterns. Delayed calls retain their Station account. A local authority rejection cannot refresh another account. No Agent tool catalog, responsive layout, theming or server schema change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the registry materialization hook, raw ACP client and Agent editor against the SDK reference, API tool catalog and frontend and backend patterns. Delayed calls retain their Station account. A local authority rejection cannot refresh another account. No Agent tool catalog, responsive layout, theming or server schema change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the registry materialization hook, raw ACP client and Agent editor against the SDK reference, API tool catalog and frontend and backend patterns. Delayed calls retain their Station account. A local authority rejection cannot refresh another account. No Agent tool catalog, responsive layout, theming or server schema change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the registry materialization hook, raw ACP client and Agent editor against the SDK reference, API tool catalog and frontend and backend patterns. Delayed calls retain their Station account. A local authority rejection cannot refresh another account. No Agent tool catalog, responsive layout, theming or server schema change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the registry materialization hook, raw ACP client and Agent editor against the SDK reference, API tool catalog and frontend and backend patterns. Delayed calls retain their Station account. A local authority rejection cannot refresh another account. No Agent tool catalog, responsive layout, theming or server schema change.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced the engine save from Add engine, connection editing and provider routing to the scoped PUT. The existing response, persisted-state handling, connection invalidations and model save contract are unchanged. Public callers may omit requestScope as before.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the engine save from Add engine, connection editing and provider routing to the scoped PUT. The existing response, persisted-state handling, connection invalidations and model save contract are unchanged. Public callers may omit requestScope as before.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the engine save from Add engine, connection editing and provider routing to the scoped PUT. The existing response, persisted-state handling, connection invalidations and model save contract are unchanged. Public callers may omit requestScope as before.","inputs":["packages/sdk/src/query-domains/workspaceConnections.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared New chat selection and the visual skill example to the mounted dispatch fixtures. A late enable result must not start a chat on another Station account. The visual skill menu, draft payload and existing chat routing are unchanged.","inputs":["src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"examples/product-workshop/README.md","note":"Compared New chat selection and the visual skill example to the mounted dispatch fixtures. A late enable result must not start a chat on another Station account. The visual skill menu, draft payload and existing chat routing are unchanged.","inputs":["src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the Home Add and Chat paths against getting started, connection onboarding and starter work. Only the initiating Station can refresh after Add. Home reads the active signed-in account and only shows its weekly balance. Starter Task creation and readiness requirements are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Home Add and Chat paths against getting started, connection onboarding and starter work. Only the initiating Station can refresh after Add. Home reads the active signed-in account and only shows its weekly balance. Starter Task creation and readiness requirements are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Home Add and Chat paths against getting started, connection onboarding and starter work. Only the initiating Station can refresh after Add. Home reads the active signed-in account and only shows its weekly balance. Starter Task creation and readiness requirements are unchanged.","inputs":["src-ui/src/components/home/FoundEngines.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Home fixtures for the initiating account, success and stale outcomes. The fixture verifies which Add completion refreshes Home. It does not sign in to an external engine or demonstrate a provider turn.","inputs":["src-ui/src/components/home/__tests__/FoundEngines.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the weekly balance fixtures with the provider window contract. Tests distinguish model and account allowances, missing readings and a fractional balance. They do not establish the live provider’s reset time.","inputs":["src-ui/src/components/home/__tests__/found-engines.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Followed the weekly calculation into the shared account allowance helper and checked the Home caller. The account scope and window duration determine weekly eligibility. Engine discovery, setup eligibility and sign-in checks remain separate.","inputs":["src-ui/src/components/home/found-engines.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced setup from New chat through registry connection or native save to the refresh and completion callbacks. Each step needs the initiating Station account and a current chat request. The fallback choice order and explicit setup or sign-in requirements remain unchanged.","inputs":["src-ui/src/components/modals/AutomaticEnginePreparation.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced setup from New chat through registry connection or native save to the refresh and completion callbacks. Each step needs the initiating Station account and a current chat request. The fallback choice order and explicit setup or sign-in requirements remain unchanged.","inputs":["src-ui/src/components/modals/AutomaticEnginePreparation.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Compared engine setup, recovery access, provider routing and profile confirmation with the connection guide, smoke confidence reference and walkthrough. The shared switch warning names potential billing, and failed reads hide profile actions. The smoke receipt and setup walkthrough still do not establish a provider-backed account change.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared engine setup, recovery access, provider routing and profile confirmation with the connection guide, smoke confidence reference and walkthrough. The shared switch warning names potential billing, and failed reads hide profile actions. The smoke receipt and setup walkthrough still do not establish a provider-backed account change.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Compared engine setup, recovery access, provider routing and profile confirmation with the connection guide, smoke confidence reference and walkthrough. The shared switch warning names potential billing, and failed reads hide profile actions. The smoke receipt and setup walkthrough still do not establish a provider-backed account change.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Compared engine setup, recovery access, provider routing and profile confirmation with the connection guide, smoke confidence reference and walkthrough. The shared switch warning names potential billing, and failed reads hide profile actions. The smoke receipt and setup walkthrough still do not establish a provider-backed account change.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared engine setup, recovery access, provider routing and profile confirmation with the connection guide, smoke confidence reference and walkthrough. The shared switch warning names potential billing, and failed reads hide profile actions. The smoke receipt and setup walkthrough still do not establish a provider-backed account change.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Compared engine setup, recovery access, provider routing and profile confirmation with the connection guide, smoke confidence reference and walkthrough. The shared switch warning names potential billing, and failed reads hide profile actions. The smoke receipt and setup walkthrough still do not establish a provider-backed account change.","inputs":["src-ui/src/views/AgentConnectionView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked Add engine entry, native save and claim, registry setup and their error handling. A changed Station blocks subsequent work and navigation. Installation steps and commands are unchanged. A request already received may have persisted.","inputs":["src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/user/engines.md","note":"Checked Add engine entry, native save and claim, registry setup and their error handling. A changed Station blocks subsequent work and navigation. Installation steps and commands are unchanged. A request already received may have persisted.","inputs":["src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the editor account selector and the update payload for a missing selection. The picker can clear an unavailable pin even without other accounts. Failed and loading reads cannot establish absence. The input handler captures the chosen value before scheduling the draft update.","inputs":["src-ui/src/views/agent-editor/AgentEditorCredentialProfile.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Traced the editor links to the project tool library and the tool detail route. A permitted current installation can open its settings. A replacement still needs review. Tool grants, MCP delivery, Station Docs and interaction capabilities are unchanged.","inputs":["src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the editor links to the project tool library and the tool detail route. A permitted current installation can open its settings. A replacement still needs review. Tool grants, MCP delivery, Station Docs and interaction capabilities are unchanged.","inputs":["src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced the editor links to the project tool library and the tool detail route. A permitted current installation can open its settings. A replacement still needs review. Tool grants, MCP delivery, Station Docs and interaction capabilities are unchanged.","inputs":["src-ui/src/views/agent-editor/AgentEditorToolsTab.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK library source type, integration summary and editor caller. The project library supplies the installation ID and permission. No new SDK export or extra tool permission follows from a link.","inputs":["src-ui/src/views/agent-editor/ToolLibraryContext.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Compared the route picker and subscription switch with the adoption service and execution account resolver. A missing current account does not imply the first option. A supported, signed-in target requires confirmation before a potentially billable test. The connection default does not replace an Agent pin.","inputs":["src-ui/src/views/engines/EngineRunsThrough.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the subscription summary and account detail views with the window contract and scoped recovery reads. The summary excludes model and feature limits, preserves measured zero, and withholds failed reads. It never adds account percentages or infers costs.","inputs":["src-ui/src/views/providers/ProvidersPage.tsx"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Compared the Agent identity inventory with the new source links and account-change recovery guidance. Routes use existing slugs, skills, engine IDs and tool installation checks. Agent identity and registry keys are unchanged.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Reviewed provider balances and switching against account management, machine relationships and MCP registry curation. The change concerns provider reports and the shared engine default. It does not grant machine access or alter catalog admission.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed provider balances and switching against account management, machine relationships and MCP registry curation. The change concerns provider reports and the shared engine default. It does not grant machine access or alter catalog admission.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the documented optional scope signatures against SDK exports, consumer guidance and contribution rules. These options use existing entry points and HTTP authority checks. No package path, dependency or integration example changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the documented optional scope signatures against SDK exports, consumer guidance and contribution rules. These options use existing entry points and HTTP authority checks. No package path, dependency or integration example changed.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

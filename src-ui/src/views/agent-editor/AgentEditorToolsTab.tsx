@@ -44,6 +44,7 @@ import {
   withStationToolsServer,
 } from './stationTools';
 import {
+  agentToolPath,
   StationToolLibraryProvider,
   useToolLibraryClient,
 } from './ToolLibraryContext';
@@ -92,8 +93,12 @@ function ToolsTab({
 }: Props) {
   const mobile = useIsMobile();
   const client = useToolLibraryClient();
-  const { data: catalogue } = useToolLibrary(client, form.project || undefined);
-  const { data: integrations = [] } = useIntegrationsQuery();
+  const { data: catalogue, isError: libraryError } = useToolLibrary(
+    client,
+    form.project || undefined,
+  );
+  const { data: integrations = [], isError: integrationError } =
+    useIntegrationsQuery();
   const stationDefault = useConfig()?.defaultApprovalMode;
   // #6067: the Station's answer for the form as it stands. While a newer
   // answer loads, the last one for this Agent stays on screen.
@@ -322,6 +327,10 @@ function ToolsTab({
             form.toolSourceReview?.[id] ??
             form.toolsOriginal?.mcpServerInstances?.[id];
           const replaced = bound !== undefined && bound !== source?.instanceId;
+          const path =
+            !integrationError &&
+            !libraryError &&
+            agentToolPath(integration, source, bound);
           const posture = postureFor(id);
           const exceptions = [
             ...(form.tools.autoApprove ?? []),
@@ -335,7 +344,15 @@ function ToolsTab({
             <PageRow
               key={id}
               className={mobile ? 'agent-page__tool-row--mobile' : undefined}
-              title={name}
+              title={
+                path ? (
+                  <InlineLink className="agent-page__source" to={path}>
+                    {name}
+                  </InlineLink>
+                ) : (
+                  name
+                )
+              }
               statusPlacement="label"
               status={
                 <StatusChip tone={status.tone}>{status.label}</StatusChip>

@@ -24,6 +24,10 @@ import {
 } from './connections-hub/connection-sections';
 import { OutsideClientsSection } from './connections-hub/OutsideClientsSection';
 
+// SUNSET(#4115): remove with the server's outsideAgentReleaseGuard in R6.
+// Mounting the panel would request an inventory the release build always refuses.
+const outsideClientManagementReleased = false;
+
 /**
  * Each item's header and add action. An item with nothing to add (Knowledge is
  * a status page) has no `addLabel`, and the frame draws no add button for it.
@@ -203,7 +207,9 @@ function CustomizeSectionFrameInner({
             phone={phoneAdd}
           />
         )}
-        {sectionId === 'tools' && !named && <OutsideClientsSection />}
+        {outsideClientManagementReleased && sectionId === 'tools' && !named && (
+          <OutsideClientsSection />
+        )}
         <PageHeaderScope>{children}</PageHeaderScope>
       </div>
     </DetailHeaderContext.Provider>

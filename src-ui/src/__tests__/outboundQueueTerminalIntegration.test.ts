@@ -261,6 +261,25 @@ describe('OutboundDispatchModule terminal integration', () => {
     });
   });
 
+  it('restores a readable abort reason when reconnect missed the terminal', () => {
+    applyOrchestrationSnapshot({
+      sessions: [
+        {
+          provider: 'station-agent',
+          threadId: 'session-1',
+          status: 'ready',
+          hasActiveTurn: false,
+          lastEventMethod: 'turn.aborted',
+          lastTurnAbortReason: 'stream_ended_without_finish',
+        },
+      ],
+    });
+    expect(activeChatsStore.getSnapshot()['session-1']).toMatchObject({
+      orchestrationStatus: 'aborted',
+      error: 'The response ended early. Check the work before continuing.',
+    });
+  });
+
   it('settles exact aborted and runtime-error terminals without consulting openTurn state', async () => {
     await outboundDispatch.enqueue({
       clientTurnId: 'aborted',

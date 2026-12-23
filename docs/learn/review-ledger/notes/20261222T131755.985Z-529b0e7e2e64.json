@@ -1,0 +1,7 @@
+{
+  "revision": "98be56d214a5ae73feb13854536b83542c1f49f9",
+
+  "notes": [
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced the added paragraph to reloadForPluginActivation: up to three passes inside one activation session and deadline, no retry once the pass is abandoned, one prepared decision and one completion. verifyActivation rechecks the package before admission. Tests cover one change, constant change, abandonment, and a package changed or removed between passes. The rule that a stopped activation needs a person is unchanged.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/plugins/__tests__/plugin-installation.integration.test.ts"]}
+  ]
+}

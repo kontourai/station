@@ -1,0 +1,21 @@
+{
+  "revision": "10008fb72b3f79e6150c35e80efbaef38c3e2cd6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/architecture/module-map.md","src-ui/src/views/task-workspace/review/TaskReviewLayout.css","tests/task-review.spec.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/guides/browser-workspace.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. Nothing on this page depends on that label or layout.","inputs":["docs/strategy/daily-driver-qualification.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Rechecked after the review action changed to Open chat and moved to the shared action row. The page uses the same label, and says when Resolve and Retry show.","inputs":["docs/user/settings.md","tests/task-review.spec.ts"]}
+  ]
+}

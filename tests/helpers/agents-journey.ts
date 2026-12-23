@@ -450,14 +450,19 @@ export async function waitForDispatchThroughCapacityRetries(
   ).toBeGreaterThanOrEqual(targetCount);
 }
 
+/** Press Chat on an open Agent. It is a page header action, not in the editor. */
+export async function pressAgentChat(page: Page): Promise<void> {
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: 'Chat', exact: true })
+    .click();
+}
+
 export async function openChatWithAgent(
   page: Page,
   agentName: string,
 ): Promise<void> {
-  await page
-    .locator('.agent-inline-editor')
-    .getByRole('button', { name: 'Chat', exact: true })
-    .click();
+  await pressAgentChat(page);
   const picker = page.getByRole('dialog');
   await expect(picker).toBeVisible({ timeout: 15_000 });
   await picker.getByRole('button', { name: new RegExp(agentName) }).click();

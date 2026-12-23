@@ -21,6 +21,7 @@ import {
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
+import { PULL_REQUEST_CHECKS_LABEL } from '../pull-requests/pull-request-checks-label';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -57,13 +58,6 @@ const BASIS_GROUP_ORDER = [
   'inputs',
 ] as const;
 
-const checksLabels = {
-  passing: 'Checks passing',
-  failing: 'Checks failing',
-  pending: 'Checks pending',
-  'awaiting-approval': 'Checks need approval',
-};
-
 const reviewLabels = {
   approved: 'Approved',
   changes_requested: 'Changes requested',
@@ -75,7 +69,7 @@ function pullRequestStatusText(status: LinkedPullRequestSnapshot) {
   return [
     status.pullRequestState,
     status.isDraft ? 'Draft' : undefined,
-    status.checks ? checksLabels[status.checks] : undefined,
+    status.checks ? PULL_REQUEST_CHECKS_LABEL[status.checks] : undefined,
     status.reviewDecision ? reviewLabels[status.reviewDecision] : undefined,
     status.mergeability === 'conflicting' ? 'Merge conflict' : undefined,
     landing?.state === 'armed' ? 'Auto-merge armed' : undefined,

@@ -89,7 +89,10 @@
   padding-inline-start: var(--k-space-2);
 }
 .turn-work__change > .button {
-  justify-self: start;
+  justify-self: end;
+}
+.turn-work__review > .button {
+  margin-inline-start: auto;
 }
 .turn-work summary {
   cursor: pointer;

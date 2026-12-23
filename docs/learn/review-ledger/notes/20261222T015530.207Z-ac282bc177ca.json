@@ -1,0 +1,15 @@
+{
+  "revision": "c23acc311ce7abcd2ede23a8f380b70bc0803828",
+
+  "notes": [
+    {"path":"docs/design/ssh-launched-environments.md","note":"Reviewed the SSH row after adopting the shared compact error state. Connect and Stop failures stay on the affected computer. A mounted test checks that connecting elsewhere preserves the alert and retrying the original action clears it. The saved target, authentication and Agent configuration have no changes.","inputs":["src-ui/src/views/connections-hub/ComputersSection.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the SSH row after adopting the shared compact error state. Connect and Stop failures stay on the affected computer. A mounted test checks that connecting elsewhere preserves the alert and retrying the original action clears it. The saved target, authentication and Agent configuration have no changes.","inputs":["src-ui/src/views/connections-hub/ComputersSection.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the SSH row after adopting the shared compact error state. Connect and Stop failures stay on the affected computer. A mounted test checks that connecting elsewhere preserves the alert and retrying the original action clears it. The saved target, authentication and Agent configuration have no changes.","inputs":["src-ui/src/views/connections-hub/ComputersSection.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the SSH row after adopting the shared compact error state. Connect and Stop failures stay on the affected computer. A mounted test checks that connecting elsewhere preserves the alert and retrying the original action clears it. The saved target, authentication and Agent configuration have no changes.","inputs":["src-ui/src/views/connections-hub/ComputersSection.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the SSH row after adopting the shared compact error state. Connect and Stop failures stay on the affected computer. A mounted test checks that connecting elsewhere preserves the alert and retrying the original action clears it. The saved target, authentication and Agent configuration have no changes.","inputs":["src-ui/src/views/connections-hub/ComputersSection.tsx"]}
+  ]
+}

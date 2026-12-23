@@ -62,6 +62,9 @@ test.beforeAll(async () => {
       loader: 'tsx',
       contents: `
         import './src-ui/src/index.css';
+        import './src-ui/src/components/control-surfaces.css';
+        import './src-ui/src/components/chat-start/StartComposer.css';
+        import './src-ui/src/views/ScheduleView.css';
         import { createRoot } from 'react-dom/client';
         import { EngineChip } from './src-ui/src/components/badges/EngineChip';
         createRoot(document.getElementById('root')).render(
@@ -361,6 +364,70 @@ test.describe('neutral text ramp contrast', () => {
           expect(
             await contrastRatio(probe),
             `${token} on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text)`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+
+  /**
+   * A field with no placeholder rule paints the browser's fixed grey, which
+   * ignores the theme. The shared `::placeholder` rule covers those fields.
+   * Opacity is asserted because the contrast helper reads colour only.
+   */
+  for (const field of [
+    {
+      name: 'Station switcher',
+      wrapper: '',
+      input: 'station-switcher__filter',
+    },
+    {
+      name: 'Project picker',
+      wrapper: '',
+      input: 'new-chat-modal__search start-menu__search',
+    },
+    { name: 'Schedule form', wrapper: 'schedule__field', input: '' },
+    { name: 'Unstyled field', wrapper: '', input: '' },
+  ]) {
+    test(`${field.name} placeholder is legible on every panel surface, both themes`, async ({
+      page,
+    }) => {
+      for (const theme of THEMES) {
+        await page.evaluate((value) => {
+          document.documentElement.setAttribute('data-theme', value);
+        }, theme);
+        for (const backdrop of PANEL_BACKDROPS) {
+          await page.evaluate(
+            ({ field, backdrop }) => {
+              document.getElementById('ramp-probe-host')?.remove();
+              const host = document.createElement('div');
+              host.id = 'ramp-probe-host';
+              host.style.cssText = `position:fixed;top:0;left:0;z-index:2147483647;padding:24px;background:var(${backdrop})`;
+              const wrapper = document.createElement('div');
+              wrapper.className = field.wrapper;
+              const input = document.createElement('input');
+              input.className = field.input;
+              input.placeholder = 'Filter';
+              input.setAttribute('data-testid', 'ramp-probe');
+              // Unstyled fields get the surface, not the browser's own fill.
+              if (!field.input && !field.wrapper)
+                input.style.background = 'transparent';
+              wrapper.appendChild(input);
+              host.appendChild(wrapper);
+              document.body.appendChild(host);
+            },
+            { field, backdrop },
+          );
+          const probe = page.getByTestId('ramp-probe');
+          expect(
+            await probe.evaluate(
+              (el) => getComputedStyle(el, '::placeholder').opacity,
+            ),
+            `${field.name} placeholder is not faded`,
+          ).toBe('1');
+          expect(
+            await contrastRatio(probe, { pseudo: '::placeholder' }),
+            `${field.name} placeholder on ${backdrop} in ${theme} theme (WCAG 1.4.3, normal text)`,
           ).toBeGreaterThanOrEqual(4.5);
         }
       }

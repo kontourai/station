@@ -34,6 +34,7 @@ export function PermissionExceptions({
   return (
     <PageSection
       id="permission-exceptions"
+      bodyClassName="content-stack"
       headingAs="h4"
       title={
         <>

@@ -8,6 +8,7 @@ import {
   usePluginRegistryAgentEnginesCapability,
 } from '@kontourai/station-sdk';
 import { type ReactNode, useState } from 'react';
+import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
 import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
 import { PluginProposalSummary } from '../../components/plugins/PluginProposalSummary';
@@ -382,9 +383,8 @@ function InstallPreviewBody({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            className="plugins__install-btn"
+          <Button
+            variant="primary"
             onClick={() => {
               const dataPolicy =
                 previewData.existingDataScope && resetData
@@ -416,7 +416,7 @@ function InstallPreviewBody({
                 : resetData
                   ? 'Install with new data'
                   : 'Install'}
-          </button>
+          </Button>
         </ResponsiveSurfaceActions>
       </div>
     </ResponsiveDialogSurface>

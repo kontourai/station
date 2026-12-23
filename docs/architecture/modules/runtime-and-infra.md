@@ -423,7 +423,16 @@ production workspace reauthorization boundary after admission.
 [Stream route tests](../../../src-server/routes/orchestration/__tests__/engine-start-wait.routes.test.ts)
 exercise principal isolation, reconnect replay, fresh `/chat` production
 composition, accepted-request disconnect and the UI status consumer.
-Keep CPU classification observational; do not make high load a hidden product
+[Machine load](../../../src-server/services/infra/machine-load.ts) builds on
+the same CPU sample for people to look at. It adds available memory, free
+space on the Station volume, and a level for each. The level comes from
+waiting work (Linux pressure files, or load per CPU while the CPUs are busy)
+or short space, not from a high percentage. macOS reports its own memory
+pressure. Viewers share a two-second sample, and nothing samples while nobody
+asks. [Load tests](../../../src-server/services/infra/__tests__/machine-load.test.ts)
+pin the levels.
+
+Keep CPU and load classification observational; do not make high load a hidden product
 refusal, require an override token or import verification scheduling into the
 application.
 

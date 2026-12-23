@@ -245,15 +245,20 @@ type ConfirmDevicePairingRequestInput = {
   requestId: string;
   scope?: string;
 } & (
-  | { matchNumber: string; stage?: never }
-  | { stage: true; matchNumber?: never }
+  | {
+      matchNumber: string;
+      /** Only for a request that carries `offersLoadSharing`. */
+      shareMachineLoad?: true;
+      stage?: never;
+    }
+  | { stage: true; matchNumber?: never; shareMachineLoad?: never }
 );
 
 export async function confirmDevicePairingRequest(
   input: ConfirmDevicePairingRequestInput,
   apiBase?: string,
 ): Promise<void> {
-  const { requestId, scope, matchNumber, stage } = input;
+  const { requestId, scope, matchNumber, stage, shareMachineLoad } = input;
   if (
     stage === true
       ? matchNumber !== undefined
@@ -273,7 +278,15 @@ export async function confirmDevicePairingRequest(
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(stage === true ? { scope } : { scope, matchNumber }),
+      body: JSON.stringify(
+        stage === true
+          ? { scope }
+          : {
+              scope,
+              matchNumber,
+              ...(shareMachineLoad ? { shareMachineLoad } : {}),
+            },
+      ),
     },
   );
   if (response.status === 202) {

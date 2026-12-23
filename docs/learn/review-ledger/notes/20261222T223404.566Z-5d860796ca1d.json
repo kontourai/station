@@ -1,0 +1,31 @@
+{
+  "revision": "d95c4e1034a2bc2d1d8cdf0dec8562aedb32d37d",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched every citing page for the removed re-export of normalizeEnvironmentArgsForParsing; none names it. Commands, flags and behaviour are unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Searched every citing page for the removed re-export of getChatOperationFailure; none names it. Chat sends and failure reporting are unchanged.","inputs":["packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every citing page for the removed re-export of getChatOperationFailure; none names it. Chat sends and failure reporting are unchanged.","inputs":["packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched every citing page for the removed re-export of getChatOperationFailure; none names it. Chat sends and failure reporting are unchanged.","inputs":["packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Searched every citing page for listNoteArchiveFilesAt, which is now private to its module; none names it. Ledger layout and commands are unchanged.","inputs":["scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Searched every citing page for listNoteArchiveFilesAt, which is now private to its module; none names it. Ledger layout and commands are unchanged.","inputs":["scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Searched every citing page for listNoteArchiveFilesAt, which is now private to its module; none names it. Ledger layout and commands are unchanged.","inputs":["scripts/lib/review-ledger-store.mjs"]}
+  ]
+}

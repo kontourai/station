@@ -244,7 +244,9 @@ it('uses the host live status for the selected row without inventing an in-progr
   await import('../react/ConnectionManagerModalContent');
   const store = new ConnectionStore({ storage: memoryAdapter() });
   const current = store.add('Current Station', 'https://current.example.test');
-  store.add('Another Station', 'https://other.example.test');
+  const other = store.add('Another Station', 'https://other.example.test');
+  store.setCredential(current.id, 'current-credential');
+  store.setCredential(other.id, 'other-credential');
   const health = vi.fn(async () => false);
   render(
     <ConnectionsProvider store={store}>

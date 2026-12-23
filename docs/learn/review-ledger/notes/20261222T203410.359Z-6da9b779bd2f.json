@@ -1,0 +1,13 @@
+{
+  "revision": "fea234ff47a59109c5854b82538d3018163ef16f",
+
+  "notes": [
+    {"path":"deploy/push-gateway/README.md","note":"Checked the dependency paragraph against the changed package.json. It says the two signing libraries are pinned to the same exact versions as the root devDependencies, which is true again at 2.5.0; it names no version.","inputs":["deploy/push-gateway/README.md","deploy/push-gateway/package.json"]},
+
+    {"path":"docs/decisions/user-color-themes.md","note":"Checked the cited test change: the bundle check now ignores component stylesheets when it builds the startup path. The decision that startup never bundles the full catalog is unchanged and still asserted.","inputs":["docs/decisions/user-color-themes.md","src-ui/src/__tests__/color-theme-artifacts.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the cited test change: the parser fixture no longer resolves Express through the A2A SDK, which left the dependency graph on 2026-12-18. This page already says A2A Server left the graph and makes no claim about that fixture case.","inputs":["docs/guides/dependency-security.md","scripts/__tests__/dependency-http-availability.process.test.ts","scripts/__tests__/fixtures/dependency-http-availability.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the cited script change: the settings guardrail now uses the shared raw-fetch matcher instead of a text search that also matched refetch. This page does not describe that rule.","inputs":["docs/guides/testing.md","scripts/proof-repo-guardrails.mjs"]}
+  ]
+}

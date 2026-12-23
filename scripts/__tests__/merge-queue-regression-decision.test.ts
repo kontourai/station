@@ -412,6 +412,7 @@ describe('same-run merge integration wiring', () => {
       'diff',
       'fast-checks-plan',
       'fast-checks',
+      'repo-scans',
     ]);
     // The remaining canonical full call is a manual diagnostic only.
     expect(jobs['full-regression'].if).toContain(
@@ -434,6 +435,7 @@ describe('the required aggregate over job results (bash and jq child process)', 
         NEEDS: JSON.stringify({
           diff: job('success'),
           'fast-checks': job('success'),
+          'repo-scans': job('success'),
           'fast-checks-plan': job('success', {
             'integration-ready': 'true',
             'full-regression': 'true',
@@ -454,7 +456,7 @@ describe('the required aggregate over job results (bash and jq child process)', 
     );
   });
 
-  test.each(['diff', 'fast-checks-plan', 'fast-checks'])(
+  test.each(['diff', 'fast-checks-plan', 'fast-checks', 'repo-scans'])(
     '%s must succeed even when other evidence is green',
     (part) => {
       for (const result of ['failure', 'cancelled', 'skipped', 'in_progress']) {

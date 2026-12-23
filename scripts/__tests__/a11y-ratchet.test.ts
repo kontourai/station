@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   a11yEnabled,
   assertMeasurable,
@@ -9,6 +11,9 @@ import {
   evaluate,
   lintCheckRoots,
 } from '../a11y-ratchet.mjs';
+import { biomeCommand } from '../lib/biome-cli.mjs';
+
+const makeTempDir = trackTempDirs();
 
 describe('a11yEnabled', () => {
   it('is true only when the family is explicitly switched on', () => {
@@ -110,7 +115,44 @@ describe('lint scope', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
     const lintRoots = pkg.scripts['lint:check'].trim().split(/\s+/).slice(3);
     expect(lintRoots).toContain('src-ui/');
-    expect(biomeLintInvocation().args.slice(3)).toEqual(lintRoots);
+    const invocationArgs = biomeLintInvocation().args.slice(3);
+    const skipFlags = invocationArgs.filter((arg) => arg.startsWith('--skip='));
+    const roots = invocationArgs.filter((arg) => !arg.startsWith('--skip='));
+    expect(roots).toEqual(lintRoots);
+    expect(skipFlags.length).toBeGreaterThan(0);
+    expect(skipFlags).not.toContain('--skip=a11y');
+  });
+
+  it('skips non-a11y groups while still catching configured a11y warnings and errors', () => {
+    const dir = makeTempDir('station-a11y-skip-');
+    const file = join(dir, 'sample.tsx');
+    writeFileSync(
+      file,
+      'const unused = 1;\nexport const C = () => <div><button>hi</button><img src="x" /><svg></svg></div>;\n',
+    );
+    const { binary, env } = biomeCommand();
+    const skipFlags = biomeLintInvocation().args.filter((arg) =>
+      arg.startsWith('--skip='),
+    );
+    const result = spawnSync(
+      binary,
+      [
+        'lint',
+        '--config-path',
+        '.',
+        ...skipFlags,
+        '--max-diagnostics=5000',
+        file,
+      ],
+      { encoding: 'utf8', env, windowsHide: true },
+    );
+    const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+    expect(countViolations(output)).toEqual({
+      noSvgWithoutTitle: 1,
+      useButtonType: 1,
+      useAltText: 1,
+    });
+    expect(output).not.toContain('lint/correctness/noUnusedVariables');
   });
 
   it('refuses a lint:check it cannot read roots from', () => {

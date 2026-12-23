@@ -62,6 +62,13 @@ on:
         required: false
         type: string
         default: build-and-upload
+      nightly_decision_from_caller:
+        description: The Nightly cohort already scanned this source; any other Nightly upload scans here.
+        required: false
+        type: boolean
+        default: false
+      nightly_security_decision: { required: false, type: string, default: '' }
+      nightly_security_policy: { required: false, type: string, default: '' }
 
 permissions:
   contents: read
@@ -71,11 +78,12 @@ permissions:
 jobs:
   advisory:
     needs: deliver
-    if: ${{ always() && !cancelled() && inputs.channel != 'nightly' && inputs.delivery != 'build' && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
+    if: ${{ always() && !cancelled() && (inputs.channel != 'nightly' || !inputs.nightly_decision_from_caller) && inputs.delivery != 'build' && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
     uses: ./.github/workflows/release-advisory.yml
     with:
       audit_id: ${{ format('testflight-{0}', inputs.channel) }}
       source_sha: ${{ inputs.source_sha }}
+      decision_only: ${{ inputs.channel == 'nightly' }}
 
   deliver:
     name: Build, sign and audit IPA
@@ -616,7 +624,7 @@ jobs:
     # against the staged artifact an earlier call in this run retained. Never
     # rebuilds or re-signs: the bytes uploaded are the bytes that were audited.
     needs: [deliver, advisory]
-    if: ${{ always() && !cancelled() && inputs.delivery != 'build' && (needs.advisory.result == 'success' || (inputs.channel == 'nightly' && needs.advisory.result == 'skipped')) && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
+    if: ${{ always() && !cancelled() && inputs.delivery != 'build' && (needs.advisory.result == 'success' || inputs.channel == 'nightly') && (needs.deliver.result == 'success' || (inputs.delivery == 'upload' && needs.deliver.result == 'skipped')) }}
     # Use the same hosted pool as the IPA build. The standard macOS ARM
     # pool can cancel a queued upload before it reaches a runner.
     runs-on: xcode-27
@@ -660,6 +668,39 @@ jobs:
             echo '::error::Missing, mismatched or expired release scans. Reconcile any partial delivery before starting fresh scans.'
             exit 1
           fi
+      - name: Require a current Nightly security decision
+        if: inputs.channel == 'nightly'
+        shell: bash
+        env:
+          GATE: ${{ vars.STATION_NIGHTLY_SECURITY_GATE }}
+          DECISION: ${{ inputs.nightly_decision_from_caller && inputs.nightly_security_decision || needs.advisory.outputs.decision }}
+          SOURCE: ${{ inputs.source_sha }}
+          POLICY: ${{ inputs.nightly_decision_from_caller && inputs.nightly_security_policy || needs.advisory.outputs.policy_sha }}
+          BOUNDARY: ${{ inputs.nightly_decision_from_caller && 'nightly' || 'testflight-nightly' }}
+          JOB_MINUTES: '60'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          identity="$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY"
+          now=$(date +%s)
+          problem=''
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ ]] ||
+             [[ "$DECISION" != "npm/$identity/$expires" && "$DECISION" != "exception/$identity/$expires" ]]; then
+            problem='failed, missing or mismatched'
+          elif (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            problem='expired'
+          fi
+          case "$GATE" in
+            enforce) level=error ;;
+            '' | report) level=warning ;;
+            *)
+              echo '::error::STATION_NIGHTLY_SECURITY_GATE must be report or enforce.'
+              exit 1
+              ;;
+          esac
+          [ -n "$problem" ] || exit 0
+          echo "::$level::Nightly security decision is $problem. Enforcement stops this publication; report mode lets it continue."
+          [ "$level" = warning ]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}

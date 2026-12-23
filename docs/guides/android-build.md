@@ -199,6 +199,15 @@ subtracts the visible keyboard's bottom inset from the navigation bar's. The
 keyboard is drawn over that bar, so `--safe-bottom` reads 0 while the keyboard
 is up and composers do not keep a bar-sized gap above it.
 
+The system bars' icons follow the page's resolved theme. `enableEdgeToEdge()`
+picks dark or light icons once, from the system at launch, and the manifest
+keeps `uiMode` changes in the running activity. Without more, a Station theme
+that differs from the system's, or a system switch while the app runs, left
+dark icons on a dark page. `androidSafeArea.ts` watches `data-theme` on the
+root and calls the bridge's `setLightSystemBars(light)`, which sets
+`isAppearanceLightStatusBars` and `isAppearanceLightNavigationBars`. A shell
+built before that method keeps its launch-time icons.
+
 On the CSS side, `--safe-top` carries the inset and the toolbar pads itself down
 by it. Fixed overlays should anchor to `--app-toolbar-total-height` (inset plus
 nominal height). Read `var(--safe-*)` rather than raw `env(safe-area-inset-*)`

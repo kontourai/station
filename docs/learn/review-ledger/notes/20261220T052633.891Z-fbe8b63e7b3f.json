@@ -1,0 +1,19 @@
+{
+  "revision": "6c98e6ac36009fbfd5c6f698196378e09625e463",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the Session and Workspace handoffs. An explicitly requested Flow still needs a recorded binding. Scope checks protect that binding and the Veritas result used by its gate. The same panels expose the verdict.","inputs":["CONTEXT-MAP.md","docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the explicit Session selection and evidence bridges against the revised governance context. A conflict leaves the stored run untouched. Veritas supplies a matching report and Flow still decides the gate.","inputs":["CONTEXT.md","docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"The new persisted-run collision cases exercise Session ownership before attachment. The superseded producer veto stays retired. Flow still evaluates producer policy and the pinned-gate tests passed.","inputs":["docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","src-server/services/flow/__tests__/flow-run-service.test.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Traced explicit attachment through the policy sidecar, CLI execution through the readiness bridge and the verdict through Session and Task cards. Focused tests covered colliding Session IDs, both orders of overlapping checks, missing or mismatched records after a previous pass, successful recovery and historical exceptions. The CLI probe used local Veritas in a disposable Git workspace.","inputs":["docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"docs/guides/development.md","note":"The readiness service still starts the workspace CLI through spawnChildWorkload. Serializing checks and rejecting unreadable or mismatched full reports leave the documented Linux scope ownership unchanged. The local CLI probe does not exercise systemd.","inputs":["docs/guides/development.md","src-server/services/evidence/veritas-readiness-service.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the current Flow and Veritas owner links against the revised context. It describes scoped readiness records and Station’s synthetic claim. The historical package assessment is unchanged.","inputs":["docs/strategy/kontour-integration-surface.md","docs/contexts/evidence-governance/CONTEXT.md"]},
+
+    {"path":"docs/strategy/station-delivery-retirement.md","note":"Checked the binding guard and historical verdict display against retirement. They preserve recorded identities, the Legacy delivery checks label and refusal of new station-delivery runs.","inputs":["docs/strategy/station-delivery-retirement.md","docs/contexts/evidence-governance/CONTEXT.md"]}
+  ]
+}

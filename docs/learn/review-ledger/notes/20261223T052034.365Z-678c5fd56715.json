@@ -1,0 +1,7 @@
+{
+  "revision": "077826e932d30fcda9af124e936a0b951f570067",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Projects row against tests/coding-layout-plan-panel.spec.ts after its setup moved to the shared declared-stack helper and its first pane check became scoped. The spec keeps its path, suite and coverage.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/coding-layout-plan-panel.spec.ts"]}
+  ]
+}

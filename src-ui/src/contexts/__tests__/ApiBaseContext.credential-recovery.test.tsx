@@ -70,7 +70,7 @@ vi.mock('../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate, pathname: '/' }),
 }));
 vi.mock('../../components/PendingPairingReconciler', () => ({
-  PendingPairingReconciler: () => null,
+  default: () => null,
 }));
 vi.mock('../../lib/serverHealth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/serverHealth')>()),

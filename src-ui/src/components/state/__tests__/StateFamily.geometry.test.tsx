@@ -8,8 +8,6 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
-import { Button } from '../../Button';
-import { WarningGlyph } from '../../icons/Glyph';
 import { ErrorState } from '../ErrorState';
 import { HeldReadNote, ReadFailure } from '../ReadFailure';
 
@@ -21,7 +19,7 @@ import { HeldReadNote, ReadFailure } from '../ReadFailure';
  *   keep the compact control.
  * - The sidebar's glyph mark is one rule in the family: the leading mark is
  *   `--st-icon` wide with no badge fill, in the danger ink.
- * - Both forms of the rail's failed-Projects mark (the button that retries
+ * - Both forms of the rail's failed-read mark (the button that retries
  *   and the mark that cannot) draw the same glyph, at `--st-icon` in
  *   `--st-danger-ink`, whatever the ghost button's own ink and font size.
  */
@@ -68,15 +66,13 @@ function markup() {
       <div data-case="held">
         <HeldReadNote since={0} failed onRefresh={() => {}} />
       </div>
-      <div data-case="rail-button">
-        <Button
-          variant="ghost"
-          size="sm"
-          className="sidebar__projects-failed-rail"
-          aria-label="Couldn't load projects. Retry"
-        >
-          <WarningGlyph />
-        </Button>
+      <div data-case="rail-button" style={{ width: 40 }}>
+        <ReadFailure
+          thing="apps"
+          mark="rail"
+          failure={failure}
+          onRetry={() => {}}
+        />
       </div>
       {/* The project conversation list inside the sidebar is narrower than
           the sidebar's own body: live, it left the label 67px. */}
@@ -88,14 +84,21 @@ function markup() {
           onRetry={() => {}}
         />
       </div>
-      <div data-case="rail-mark">
-        <span
-          role="img"
-          className="sidebar__projects-failed-rail"
-          aria-label="Couldn't load projects"
-        >
-          <WarningGlyph />
-        </span>
+      <div data-case="rail-pending" style={{ width: 40 }}>
+        <ReadFailure
+          thing="apps"
+          mark="rail"
+          failure={{ ...failure, retrying: true }}
+          onRetry={() => {}}
+        />
+      </div>
+      <div data-case="rail-mark" style={{ width: 40 }}>
+        <ReadFailure
+          thing="apps"
+          mark="rail"
+          failure={{ ...failure, retryable: false }}
+          onRetry={() => {}}
+        />
       </div>
     </div>,
   );
@@ -287,6 +290,39 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
         expect(form.width).toBe(measured.want.width);
         expect(form.height).toBe(measured.want.width);
         expect(form.ink).toBe(measured.want.ink);
+      }
+    } finally {
+      await page.close();
+    }
+  });
+
+  test('a failed read fits the icon rail as one centred mark, also while it retries', async () => {
+    const page = await open(1440);
+    try {
+      const boxes = await page.evaluate(() =>
+        ['rail-button', 'rail-pending', 'rail-mark'].map((scope) => {
+          const rail = document.querySelector(
+            `[data-case="${scope}"]`,
+          ) as HTMLElement;
+          const box = rail.getBoundingClientRect();
+          const glyph = (
+            rail.querySelector('svg') as SVGElement
+          ).getBoundingClientRect();
+          return {
+            offCentre: Math.abs(
+              glyph.left + glyph.width / 2 - (box.left + box.width / 2),
+            ),
+            text: rail.textContent,
+            height: box.height,
+            overflow: rail.scrollWidth - rail.clientWidth,
+          };
+        }),
+      );
+      for (const box of boxes) {
+        expect(box.text).toBe('');
+        expect(box.overflow).toBe(0);
+        expect(box.offCentre).toBeLessThanOrEqual(1);
+        expect(box.height).toBeLessThanOrEqual(44);
       }
     } finally {
       await page.close();

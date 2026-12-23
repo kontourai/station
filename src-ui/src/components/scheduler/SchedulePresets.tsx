@@ -3,7 +3,7 @@ import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import '../Segmented.css';
 import { ErrorState } from '../state/ErrorState';
-import { CronEditor } from './CronEditor';
+import { CronEditor, cronExpression, cronFields } from './CronEditor';
 import {
   browserTimeZone,
   datetimeLocalValue,
@@ -123,8 +123,8 @@ export function SchedulePresets({
   const [time, setTime] = useState(start.time);
   const [selected, setSelected] = useState(start.days);
   const [step, setStep] = useState(start.step);
-  const [cron, setCron] = useState(
-    initial.kind === 'cron' ? initial.expr : '0 8 * * *',
+  const [cron, setCron] = useState(() =>
+    cronFields(initial.kind === 'cron' ? initial.expr : '0 8 * * *'),
   );
   const [interval, setInterval] = useState(() =>
     splitEveryMs(initial.kind === 'every' ? initial.everyMs : 60_000),
@@ -177,7 +177,7 @@ export function SchedulePresets({
     setPreset(next);
     if (next === 'Once') onChange(once(at, deleteAfterRun));
     else if (next === 'Custom') {
-      if (custom === 'cron') onChange(inZone(cron));
+      if (custom === 'cron') onChange(inZone(cronExpression(cron)));
       else updateInterval(interval.value, interval.unit);
     } else calendar(next, time, selected, step);
   }
@@ -213,7 +213,7 @@ export function SchedulePresets({
               onClick={() => {
                 if (custom === 'cron') return;
                 setCustom('cron');
-                onChange(inZone(cron));
+                onChange(inZone(cronExpression(cron)));
               }}
             >
               Cron
@@ -233,10 +233,10 @@ export function SchedulePresets({
           </fieldset>
           {custom === 'cron' ? (
             <CronEditor
-              value={cron}
-              onChange={(expr) => {
-                setCron(expr);
-                onChange(inZone(expr));
+              parts={cron}
+              onChange={(parts) => {
+                setCron(parts);
+                onChange(inZone(cronExpression(parts)));
               }}
             />
           ) : (

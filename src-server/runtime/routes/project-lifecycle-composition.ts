@@ -10,6 +10,7 @@
  * - A Project job's run becomes a Task in its Project (`ScheduledProjectRuns`),
  *   acting as the job's creator (#5126).
  */
+import type { AgentService } from '../../services/agents/agent-service.js';
 import type {
   FeaturePreviewRegistry,
   FeaturePreviewSelector,
@@ -74,14 +75,17 @@ export function composeProjectLifecycle(context: {
   });
   service.registerTurnAdmission((input) => lifecycle.admitTurn(input));
   const projectHold: ScheduledProjectHold = {
-    heldProjectIds: () => lifecycle.heldProjectIds(),
-    heldProjectSlugs: () =>
-      new Set(
-        context.projectService
-          .listProjects()
-          .filter((project) => lifecycle.heldProjectIds().has(project.id))
-          .map((project) => project.slug),
-      ),
+    snapshot: () => {
+      const projects = context.projectService.listProjects();
+      const heldIds = lifecycle.heldProjectIds(projects);
+      const ids = new Set<string>();
+      const heldSlugs = new Set<string>();
+      for (const project of projects) {
+        ids.add(project.id);
+        if (heldIds.has(project.id)) heldSlugs.add(project.slug);
+      }
+      return { ids, heldIds, heldSlugs };
+    },
     projectExists: (projectId) =>
       context.projectService
         .listProjects()
@@ -94,6 +98,8 @@ export function composeProjectLifecycle(context: {
 }
 
 export function composeScheduledProjectRuns(context: {
+  agentService: Pick<AgentService, 'listAgents'>;
+  projectService: Pick<ProjectService, 'listProjects' | 'getProject'>;
   taskGraphService: Pick<TaskGraphService, 'createTaskIdempotent'>;
   taskDispatcher: TaskDispatcher;
   eventStore: Pick<EventStore, 'conversationForSession' | 'taskMemoryStore'>;
@@ -103,15 +109,37 @@ export function composeScheduledProjectRuns(context: {
   logger: Logger;
 }): ScheduledProjectRuns {
   return new ScheduledProjectRuns({
-    createTask: (input, key) =>
-      context.taskGraphService.createTaskIdempotent(
-        { ...input, createdBy: 'scheduled-job' },
+    createTask: (input, key) => {
+      // Jobs and grants name the stable Project id. The Task workspace
+      // opens by slug, which another Project can reuse after deletion.
+      const project = context.projectService
+        .listProjects()
+        .find((candidate) => candidate.id === input.projectId);
+      if (!project) throw new Error('The scheduled Project is unavailable.');
+      return context.taskGraphService.createTaskIdempotent(
+        { ...input, projectId: project.slug, createdBy: 'scheduled-job' },
         'scheduled-job',
         key,
-      ),
+        undefined,
+        () =>
+          context.projectService.getProject(project.slug).id ===
+          input.projectId,
+      );
+    },
     dispatchTask: ({ taskId, agentId, principal, owner, signal }) =>
-      runWithUnattendedPrincipal(principal, principal.runId, () =>
-        context.taskDispatcher.dispatch(taskId, {
+      runWithUnattendedPrincipal(principal, principal.runId, async () => {
+        // The catalog includes virtual Agents and the built-in Agent's
+        // current engine binding. Its name alone cannot tell us the engine.
+        const agent = await context.agentService
+          .listAgents()
+          .then((agents) => agents.find((entry) => entry.slug === agentId))
+          .catch(() => undefined);
+        if (!agent)
+          return {
+            kind: 'failed' as const,
+            reason: 'The scheduled Agent is unavailable.',
+          };
+        return context.taskDispatcher.dispatch(taskId, {
           agentId,
           sourceSurface: 'scheduled-job',
           // A schedule acts for no request: it may not grant full access.
@@ -126,9 +154,13 @@ export function composeScheduledProjectRuns(context: {
             ? { ownerAttribution: owner.ownerAttribution }
             : {}),
           signal,
-          runtimeConfig: { modelOptions: { approvalMode: 'ask' } },
-        }),
-      ),
+          // Station's engine has no per-start approval setting. Pin the
+          // provider so a rebind cannot start another engine without Ask.
+          ...(agent.execution?.agentConnectionId
+            ? { runtimeConfig: { modelOptions: { approvalMode: 'ask' } } }
+            : { provider: 'station-agent' }),
+        });
+      }),
     creatorMayRunInProject: context.creatorMayRunInProject,
     conversationForSession: (sessionId) =>
       context.eventStore.conversationForSession(sessionId)?.conversationId,

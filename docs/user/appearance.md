@@ -20,8 +20,9 @@ Upgrading keeps your existing choice.
   uses your current colors and follows light and dark mode. You can switch
   color themes without losing the background.
 - Select **Choose image** or drop a PNG, JPEG or WebP. The image keeps
-  its own colors. Use **Edit current theme** to adjust the fit, position
-  and dimming.
+  its own colors. In **Edit current theme**, compare **Fill**, **Fit** and
+  **Tile** with your own image. Choose where to anchor it and adjust **Image
+  dimming** to keep the text easy to read.
 - Select **Plain** to remove the image while keeping your other changes.
 
 Choosing a different background starts a preview, and a bar at the bottom of

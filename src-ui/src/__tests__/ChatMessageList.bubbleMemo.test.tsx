@@ -1,13 +1,10 @@
 /**
  * @vitest-environment jsdom
  *
- * `useDerivedSessions` mints a new `ChatSession` object per streamed token by
- * design — the plan panel reads the artifact off the derived session, so the
- * artifact has to advance — and its own doc comment records the consequence:
- * "ChatDock, ChatMessageList and every MessageBubble still re-render per
- * token." The transcript array survives that (the plan-only reuse branch
- * passes it back by reference), so the only thing defeating each row's `memo`
- * was the session object itself, handed down whole.
+ * `useDerivedSessions` mints a new `ChatSession` object whenever any field it
+ * carries changes, usually with the same transcript array. The only thing
+ * defeating each row's `memo` then is the session object itself, handed down
+ * whole.
  *
  * This mounts the REAL `ChatMessageList` and re-renders it with a new session
  * object whose eight row-relevant fields are unchanged, counting how many

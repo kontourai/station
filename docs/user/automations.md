@@ -77,24 +77,32 @@ would start another run.
 ## An automation's page
 
 Each automation has a page at `/automations/<name>`. Its name carries the
-status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
+status (**Active**, **Held**, **Paused**, **Running**, **Done** or **Missed**), and
 **Run now** and **Pause** or **Resume** sit beside it, with **Edit**,
 **Duplicate** and **Delete** behind **⋯**.
 
-- **When** says the schedule in its own zone ("Weekdays at 8:00 AM, Denver
-  time") and lists the next five runs. A paused automation says it has no runs
-  while paused and when it would resume.
+**Held** means an enabled Project schedule cannot start because its Project is
+unavailable, paused or archived, or because the Project schedules preview is
+off. The schedule keeps its rule, but **Run now** is disabled and there is
+no forecast while the hold lasts. You can still pause or delete it.
+
+- **When** shows the schedule in its own zone ("Weekdays at 8:00 AM, Denver
+  time"). For a cron schedule it lists up to three upcoming runs. For an
+  interval it shows the next run and how often the automation repeats.
+  A paused schedule shows when it would resume if that time is available.
 - **What it does** shows the instructions exactly as written.
-- **Runs** has a strip of the last 16 finished runs and a log of the newest
-  five, with **Show more** for the rest: when, how it ended, how long it took,
-  and for a run that did not work, the reason on one line. A skipped run says
+- **Runs** has a strip of the last 16 finished runs. For chat and Project
+  schedules the log starts with the newest five, with **Show more** for
+  the rest. File-output and monitor schedules show a table with **Output**
+  beside each attempt. The history shows when a run started, how it ended,
+  how long it took and any recorded failure reason. A skipped run says
   "It was more than 6 hours late." under "Skipped". Station records the
   lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
-  A link to one run opens its page with that run selected; if the history does
-  not list that run, the card says "That run is no longer available." above the
-  history. Focus goes to the run only if you have not used the page since it opened
+  A link to a run selects it even when it is older than the 16 results in
+  the strip. If the run is missing, the card says "That run is no longer
+  available." Focus goes to the run only if you have not used the page since it opened
   (no click, no key press, and focus is still where the page left it), so a
   slow read never takes it back.
 - **Who runs it** names the agent, its engine and model, where results go, and
@@ -105,9 +113,31 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   pauses the automation after 5 runs in a row that didn't work, and skips a
   run that would start more than 6 hours late.
 
+When a pull request is ready for review, its monitor can start a Task in
+the configured Project. **Runs** shows the Task and the monitor’s reported
+usage against the monitor’s budget. **Not reported** means Station lacks a
+complete usage report. A reported zero appears as **0**. Open **Probe details**
+to check the pull request, the last observation, its fingerprint and the wall
+time limit. The wall time limit bounds the reservation, independently of the
+run time charged to the budget.
+
+If missing usage pauses the monitor, **Resolve from Task evidence** checks
+the original Task again. A monitor also pauses when a limit stops its Task
+and Station can’t confirm how the Task ended. The usage already reported stays
+as it was, and resolving confirms the result. If the check fails, the monitor
+stays paused. You can try again when the Task has finished and reported turns,
+tokens and run time. Review
+the totals before choosing **Restart monitor**. Restarting clears the
+monitor’s accounting and allows it to start new Tasks.
+
 If Station pauses an automation because more than one provider is turned on
 for its model, choose **Open providers** to review the connections. If you
 lack permission to change them, ask the Station owner to turn one off.
+
+**Pause** prevents future scheduled runs. A run already in progress
+continues. To interrupt an active chat turn, open its chat and choose
+**Stop**. When Station confirms the interruption, the run appears as
+**Failed** with the reason in its history.
 
 **Delete** says "It won't run again. Its chat and past results stay where
 they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing
@@ -131,6 +161,10 @@ Calendar presets use the displayed time zone. The schedule shows upcoming
 runs in that zone. An exact interval starts counting when you create the
 automation, so the form gives an approximate first run. If a required field
 is missing, the footer says what to add before creating the automation.
+
+Under **Custom** → **Cron**, enter the minute, hour, day of the month,
+month and weekday separately. Sunday is `0` or `7`. Clearing one field
+keeps the others in place. Correct any highlighted field before saving.
 
 **Once** defaults to tomorrow at 9:00 AM. **Remove it after it runs** starts
 unticked, so the automation and its run stay in the list.
@@ -172,9 +206,11 @@ from Project settings →
 Project for the Agent you pick, on that Agent's engine. The Task's first
 message is the schedule's instructions, so the Session starts with the Task
 brief like any Task. The Task belongs to whoever created the schedule and
-acts for them, with their role in the Project. When the run ends, Station
-writes a one-line run summary as the Task's summary; the answer itself is in
-the Task's chat.
+acts for them, with their role in the Project. After a successful run, choose
+**Open task**, then **Plan** → **Task memory** to read the run summary.
+To read the answer, open the run’s chat under the Project in the sidebar.
+Only people with access to that chat can read it. A scheduled run does
+not automatically link the chat in **Work chats**.
 
 Creating a schedule, including approving an agent's proposal, requires permission
 to start work in the Project. People who can view the Project can see its
@@ -279,8 +315,9 @@ again. **Hasn’t run yet** means the read succeeded but found no runs.
   than **6 hours** late, that run is recorded as missed instead of running
   late.
 - Station never repeats a run that may already have reached the engine. If a
-  run's outcome is unknown (Station restarted, or the turn ran longer than
-  30 minutes), the run says so; open the chat to see what happened.
+  run's outcome is unknown (Station restarted, could not record how the turn
+  ended, or the turn ran longer than 30 minutes), the run says so; open the
+  chat to see what happened.
 
 ## Templates
 
@@ -314,7 +351,8 @@ overnight"): the agent proposes an automation for you to approve.
   owner became yours once, when you updated. An automation without an owner
   shows that it needs one, and its runs have no Station tools until someone
   re-creates it.
-- Start notifications are not sent; the old `notifyStart` setting is ignored.
+- While Automations is open, a brief message shows when a run starts.
+  Station ignores the old `notifyStart` setting.
 - GitHub rules can match a completed workflow run. Poll sources can also
   match new issues and pull requests with an additional preview.
 

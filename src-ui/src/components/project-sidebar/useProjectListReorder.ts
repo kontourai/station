@@ -23,11 +23,11 @@ import { useRef, useState } from 'react';
  */
 
 /** Splice semantics: remove `from`, insert at `to` (indexes in the current list). */
-function reorderedSlugs(
-  slugs: readonly string[],
+export function reorderedItems<T>(
+  slugs: readonly T[],
   from: number,
   to: number,
-): string[] {
+): T[] {
   const next = [...slugs];
   const [moved] = next.splice(from, 1);
   next.splice(to, 0, moved);
@@ -66,24 +66,27 @@ export interface ProjectRowReorderProps {
     onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
     onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
     onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
+    onLostPointerCapture: (event: React.PointerEvent<HTMLElement>) => void;
     onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
     onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;
   };
   registerRow: (element: HTMLElement | null) => void;
 }
 
-interface ProjectListReorderOptions {
+interface ProjectListReorderOptions<T> {
   /**
    * Human name for a slug, used in the move announcement. Defaults to the
    * slug — a rail with no names is still better announced than not at all.
    */
-  labelFor?: (slug: string) => string;
+  labelFor?: (slug: T) => string;
+  /** An unmoved press on the grip can offer a non-drag alternative. */
+  onPress?: (index: number) => void;
 }
 
-export function useProjectListReorder(
-  slugs: readonly string[],
-  commit: (order: string[]) => void,
-  options?: ProjectListReorderOptions,
+export function useProjectListReorder<T>(
+  slugs: readonly T[],
+  commit: (order: T[]) => void,
+  options?: ProjectListReorderOptions<T>,
 ): {
   rowReorderProps: (index: number) => ProjectRowReorderProps;
   /**
@@ -92,12 +95,13 @@ export function useProjectListReorder(
    */
   announcement: string;
 } {
-  const [drag, setDrag] = useState<{ from: number; to: number } | null>(null);
+  type Drag = { from: number; to: number; pointerId: number };
+  const [drag, setDrag] = useState<Drag | null>(null);
   // Mirror of `drag` for the pointer handlers: committing an order inside a
   // state-updater callback would be a side effect (double-invoked under
   // StrictMode), so handlers read the ref and render reads the state.
-  const dragRef = useRef<{ from: number; to: number } | null>(null);
-  const updateDrag = (value: { from: number; to: number } | null) => {
+  const dragRef = useRef<Drag | null>(null);
+  const updateDrag = (value: Drag | null) => {
     dragRef.current = value;
     setDrag(value);
   };
@@ -111,7 +115,7 @@ export function useProjectListReorder(
   ) => {
     if (to < 0 || to >= slugs.length || from === to) return;
     const slug = slugs[from];
-    commit(reorderedSlugs(slugs, from, to));
+    commit(reorderedItems(slugs, from, to));
     if (source !== 'keyboard') return;
     // Every Arrow move changes `to` by one, so consecutive announcements always
     // differ — a live region only re-announces on changed text.
@@ -133,6 +137,9 @@ export function useProjectListReorder(
     return to;
   };
 
+  const cancel = (event: React.PointerEvent<HTMLElement>) => {
+    if (dragRef.current?.pointerId === event.pointerId) updateDrag(null);
+  };
   const rowReorderProps = (index: number): ProjectRowReorderProps => ({
     index,
     count: slugs.length,
@@ -145,26 +152,49 @@ export function useProjectListReorder(
     },
     handleProps: {
       onPointerDown: (event) => {
-        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (
+          dragRef.current ||
+          (event.pointerType === 'mouse' && event.button !== 0)
+        )
+          return;
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        updateDrag({ from: index, to: index });
+        updateDrag({ from: index, to: index, pointerId: event.pointerId });
       },
       onPointerMove: (event) => {
         const current = dragRef.current;
-        if (current && current.from === index) {
-          updateDrag({ from: index, to: targetIndex(index, event.clientY) });
+        if (
+          current &&
+          current.from === index &&
+          current.pointerId === event.pointerId
+        ) {
+          updateDrag({ ...current, to: targetIndex(index, event.clientY) });
         }
       },
       onPointerUp: (event) => {
         const current = dragRef.current;
-        updateDrag(null);
-        if (current && current.from === index) {
+        if (
+          current &&
+          current.from === index &&
+          current.pointerId === event.pointerId
+        ) {
+          updateDrag(null);
           const to = targetIndex(index, event.clientY);
           if (to !== index) move(index, to);
+          else if (options?.onPress && current.to === index) {
+            const box = event.currentTarget.getBoundingClientRect();
+            if (
+              event.clientX >= box.left &&
+              event.clientX <= box.right &&
+              event.clientY >= box.top &&
+              event.clientY <= box.bottom
+            )
+              options.onPress(index);
+          }
         }
       },
-      onPointerCancel: () => updateDrag(null),
+      onPointerCancel: cancel,
+      onLostPointerCapture: cancel,
       onKeyDown: (event) => {
         if (event.key === 'ArrowUp') {
           event.preventDefault();

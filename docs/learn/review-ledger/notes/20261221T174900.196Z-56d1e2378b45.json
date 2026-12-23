@@ -1,0 +1,119 @@
+{
+  "revision": "f6fbb60ff2304dc05de0588f964605ad26aaa1c9",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Station Documentation. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/README.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"ADR 0015 — Desktop-owned Command Station sidecar without service attachment. Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Keep browser-preview hosting adapter-local. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/adr/0017-browser-preview-host.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"ADR 0018 — SSE is the realtime transport, because resume rides `Last-Event-ID`. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"ADR 0019 — Host the Browser pane server-side, behind a host adapter. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Module map. The desktop-only launcher stays in the Rust shell and the device layout stays in the existing float owner. Browser hosting and module responsibilities are unchanged. No new server endpoint or browser transport.","inputs":["docs/architecture/module-map.md","src-desktop/src/lib.rs","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Runtime and infrastructure. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Browser-preview host spike (archive#1376). Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/design/browser-preview-host-spike.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Browser Preview Pane MVP (archive#1375). The desktop-only launcher stays in the Rust shell and the device layout stays in the existing float owner. Browser hosting and module responsibilities are unchanged. No new server endpoint or browser transport.","inputs":["docs/design/browser-preview-pane-mvp.md","src-desktop/src/lib.rs","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Optional Station connection broker. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/design/connection-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Connection-list recovery without a backup. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Design: Instance Registry (`<STATION_HOME>/instances.json`). Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/design/instance-registry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"How the desktop app trusts a local Station. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/design/local-host-trust.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Mobile credential authority boundary. Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/motion.md","note":"Motion grammar. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/design/motion.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Native platform capabilities. Traced checkout discovery and opening from Details through the typed adapter to the main desktop webview command. Documented origin checks, fixed destinations, explicit folder confirmation and the Project membership limit. The macOS contract tests do not verify packaged app launches.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Notification delivery on native shells. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Operator device access from a paired browser (#2894). Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/design/operator-device-access.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Shared Task channels. The Settings edit describes conditional Checks visibility in Chat workspace only. It leaves preview IDs, the other preview defaults and the task and agent configuration procedures unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Design: SSH-launched Environments. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/glossary.md","note":"Glossary. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/glossary.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Bounded agent work. The Settings edit describes conditional Checks visibility in Chat workspace only. It leaves preview IDs, the other preview defaults and the task and agent configuration procedures unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"Android Build Guide. Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["docs/guides/android-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Browser workspace. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/guides/browser-workspace.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Code hygiene. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Connections Guide. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Desktop build. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Desktop tray. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Ship a feature preview. The Settings edit describes conditional Checks visibility in Chat workspace only. It leaves preview IDs, the other preview defaults and the task and agent configuration procedures unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Free local collaboration lab. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/local-collaboration-lab.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Mobile device workspace. Traced the portrait preview and first drag through the existing mounted device player. Browser placement, streaming, ownership, host selection and control leases are unchanged. The reference guide now covers the automatic placement.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/float-over-chat/FloatOverChatHost.tsx"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Mobile store distribution (Play + TestFlight). Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["docs/guides/mobile-release.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Native release operations. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/native-releases.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Native shell verification. Checked nativeCommandContract.json against the Rust dispatcher including the injected webview. The macOS checkout and IPC tests passed. The new desktop command adds no mobile dispatch, permissions or packaged interaction receipt.","inputs":["docs/guides/native-shell-verification.md","src-desktop/src/ipc_contract.rs","src-desktop/src/lib.rs","src-ui/src/platform/native/nativeCommandContract.json"]},
+
+    {"path":"docs/guides/nightly.md","note":"Station Nightly. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/nightly.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Release channel ports. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Signed release rings. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/guides/release-rings.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Responsive UI contracts. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/guides/responsive-ui.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Self-hosted routing broker. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/guides/self-hosted-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"First Play and App Store entry. Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Store listing copy. Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["docs/guides/store-listing.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/theming.md","note":"Station theming. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/guides/theming.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Backend patterns. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/patterns/backend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Frontend patterns. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/reference/api.md","note":"Station API Documentation. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/reference/api.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Browser, device and Walkthrough reference. Checked default portrait placement, saved placement precedence, and leaving Details against the mounted player and chat CSS. The layout fixture uses a synthetic phone session and does not certify a physical device.","inputs":["docs/reference/browser-and-devices.md"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Remote access threat model. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/appearance.md","note":"Custom appearance. Checked the shared meter and Appearance range styles and the forced-colors appearance token. The change keeps native semantics and does not alter the theme selection, typography, motion preferences, button targets or storage model.","inputs":["docs/user/appearance.md","src-ui/src/pages/AppearanceStudio.css","src-ui/src/tokens.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Getting Started. Checked the Chat workspace overview, linked GitHub and GitLab status, empty sections, project file fallback and local editor menu against the mounted panel and desktop adapter. The native approval prompt requires an actual operator.","inputs":["docs/user/getting-started.md","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Recover a desktop start. Checked the desktop module and dispatcher additions against this scope. Local editor discovery and confirmed directory launch do not change server ownership, public API, startup, notifications, packaging, update or release procedures.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/settings.md","note":"Settings you may not have found. Checked the default Checks visibility and persisted order against ChatInspectorCustomization. The chat-workspace preview continues to own this layout. Saved choices override the defaults.","inputs":["docs/user/settings.md"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Station patch of android-native-keyring-store 1.0.0. Verified checkout_open is excluded from mobile builds and registered only in the desktop dispatch. Platform grants, keyring storage, mobile navigation, package metadata and distribution steps are unchanged.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Pion application transport peer. Compared local checkout admission with the existing active native origin and running local owner. The new command uses neither remote execution nor a bearer and leaves pairing, routing and credential storage unchanged. Desktop confirmation is documented separately in native capabilities.","inputs":["src-server/services/connections/pion-peer/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"updates-after-390-dark. Inspected the dated Updates capture and the Updates components. The shared control recipe change targets meter elements only. These actions, release notes and switches use different controls. Retained the original image and capture date.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"updates-after-1440-light. Inspected the dated Updates capture and the Updates components. The shared control recipe change targets meter elements only. These actions, release notes and switches use different controls. Retained the original image and capture date.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"updates-history-after-390-dark. Inspected the dated Updates capture and the Updates components. The shared control recipe change targets meter elements only. These actions, release notes and switches use different controls. Retained the original image and capture date.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"updates-notes-after-390-light. Inspected the dated Updates capture and the Updates components. The shared control recipe change targets meter elements only. These actions, release notes and switches use different controls. Retained the original image and capture date.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
+  ]
+}

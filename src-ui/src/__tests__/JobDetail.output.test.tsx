@@ -28,19 +28,9 @@ const { fetchOutput } = vi.hoisted(() => ({
     vi.fn<(ref: { artifactId: string }) => Promise<{ content: string }>>(),
 }));
 
-vi.mock('../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate: vi.fn() }),
-}));
 vi.mock('../hooks/useScheduler', () => ({
   useRunsQuery: () => ({ data: (globalThis as any).__outputRuns__ ?? [] }),
-  useSchedulerJobs: () => ({ data: [] }),
-  useRestartJobMonitor: () => ({ mutate: vi.fn(), isPending: false }),
   useFetchRunOutputRef: () => ({ mutateAsync: fetchOutput }),
-  useResolveIndeterminateJobMonitor: () => ({
-    mutate: vi.fn(),
-    mutateAsync: vi.fn(),
-    isPending: false,
-  }),
 }));
 
 import { JobDetail } from '../components/scheduler/JobDetail';

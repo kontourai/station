@@ -22,7 +22,13 @@
 
     "packages/sdk/src/standing-agent-inventory.ts",
 
-    "examples/ops-cockpit/tsconfig.json"
+    "examples/ops-cockpit/tsconfig.json",
+
+    "src-ui/src/views/project-page/ProjectViewsCard.tsx",
+
+    "src-ui/src/components/app-views/AddViewMenu.tsx",
+
+    "src-ui/src/components/app-views/app-view-model.ts"
   ],
 
   "checks": [

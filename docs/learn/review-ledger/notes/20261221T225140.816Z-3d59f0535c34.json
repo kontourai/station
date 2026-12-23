@@ -1,0 +1,11 @@
+{
+  "revision": "529e8c70055b86b4cf6a9a1a012fb55c3480cd40",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Overview, the skills and tools lists and Runs on to their navigation owners, account records and editor. Only available records have direct links. A scoped setup can stop after a write, so check saved state before retrying. Chromium fixture navigation is separate from live external authentication.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared provider cards, Home, the subscription account picker and engine settings with account usage and profile adoption. A bar covers one reported limit. Its countdown describes the reported reset. A test turn may be billed after confirmation, and changing the default leaves an Agent pin intact. No paid verification was requested.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked registry, native and ACP setup and the six credential recovery mutations against SDK types and mounted consumers. Queries partition profile data by read target. Optional write scopes persist through scheduling. These safeguards cannot undo a write already received by the original Station.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

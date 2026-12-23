@@ -1,0 +1,27 @@
+{
+  "revision": "5e1636371b6ffda3b31c36622d38a52956acef60",
+
+  "notes": [
+    {"path":".changeset/execution-recovery.md","note":"Verified the published helper name abortReasonForDisplay in the conversation-message entry and the live and replay callers. The export is additive and the recorded abort reason stays intact.","inputs":[".changeset/execution-recovery.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked abortReasonForDisplay against the export, projection, snapshot and live turn handlers. Only an unfinished stream receives explanatory text. Unknown and absent reasons pass through.","inputs":["docs/reference/shared.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the renamed display helper against the shared contract, Session API and guidance. The function only formats the reason after reading it. No message, approval, interruption key or event storage fields change.","inputs":["packages/shared/src/conversation-message.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the new helper name in the abort text branch through replay and checked the page, tool and preview guidance. The same reasons are shown under the same conditions. Eligibility, metadata, tools and restart notices remain unchanged.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Traced the new helper name in the abort text branch through replay and checked the page, tool and preview guidance. The same reasons are shown under the same conditions. Eligibility, metadata, tools and restart notices remain unchanged.","inputs":["packages/shared/src/runtime-event-projection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared all three terminal refresh paths with the conversation and Task contracts. They share the busy binding check and keep their turn checks. Deferred errors still return early. The approval read still follows finalization. Queue dispatch, authority and identity rules stay unchanged.","inputs":["src-ui/src/hooks/orchestration/turnHandlers.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the reconnect error display with the shared reference and tracked Session selection. The renamed helper changes no snapshot identity, Task ownership, queue reconciliation or authority checks.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the reconnect error display with the shared reference and tracked Session selection. The renamed helper changes no snapshot identity, Task ownership, queue reconciliation or authority checks.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the reconnect error display with the shared reference and tracked Session selection. The renamed helper changes no snapshot identity, Task ownership, queue reconciliation or authority checks.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the reconnect error display with the shared reference and tracked Session selection. The renamed helper changes no snapshot identity, Task ownership, queue reconciliation or authority checks.","inputs":["src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the empty assistant row against the message display and composer design. The renamed helper still explains the incomplete stream in place of the diagnostic. Stop attribution and restart actions are unaffected.","inputs":["src-ui/src/components/chat/message-bubble/visibleContent.ts"]}
+  ]
+}

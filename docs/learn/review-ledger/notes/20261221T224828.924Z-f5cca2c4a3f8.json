@@ -1,0 +1,43 @@
+{
+  "revision": "4ab7714c27bfff38f9d3c4d87d36a3e5b80c50ae",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"SettingsView's failed-config blocks now render StationSettingsFailure, which names the unreachable Station from the connection state; sections, routes, Save, search and ownership are unchanged. The map makes no claim about the failure copy.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"SettingsView's failed-config blocks now render StationSettingsFailure, which names the unreachable Station from the connection state; sections, routes, Save, search and ownership are unchanged. Checked the batched Save, draft and useUnsavedGuard references; still accurate.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"docs/user/settings.md changed one sentence: a page whose Station settings could not load now also says why when the Station can't be reached. The design does not rely on Settings read-failure copy.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"A failed Apps read in the collapsed rail now draws the Projects list's warning mark (FailedReadRailMark, shared by both) instead of the full message; the expanded row is unchanged. Checked the collapsed-rail claims (every row keeps an icon); still accurate, and the failure now fits the rail too.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"A failed Apps read in the collapsed rail now draws the Projects list's warning mark (FailedReadRailMark, shared by both) instead of the full message; the expanded row is unchanged. The Apps section and icon-rail references are about ownership and navigation; unaffected.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"docs/user/settings.md changed one sentence: a page whose Station settings could not load now also says why when the Station can't be reached. No cited claim depends on it.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"SettingsView's failed-config blocks now render StationSettingsFailure, which names the unreachable Station from the connection state; sections, routes, Save, search and ownership are unchanged. The Browser settings rows and their location are unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"settings-catalog-completeness.test.tsx gained cases for the unreachable-Station Settings message and a configurable connection mock; the Updates cases this guide cites are unchanged.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"docs/user/settings.md changed one sentence: a page whose Station settings could not load now also says why when the Station can't be reached. No preview or its switch changed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"ProjectSidebar.css changed one comment only; no rule, breakpoint or target size changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/project-sidebar/ProjectSidebar.css"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"SettingsView's failed-config blocks now render StationSettingsFailure, which names the unreachable Station from the connection state; sections, routes, Save, search and ownership are unchanged. Checked reveal, focus and route delivery references; still accurate.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"SettingsView's failed-config blocks now render StationSettingsFailure, which names the unreachable Station from the connection state; sections, routes, Save, search and ownership are unchanged. The sharing-choice disclosure read and its failure handling are separate and unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"A failed Apps read in the collapsed rail now draws the Projects list's warning mark (FailedReadRailMark, shared by both) instead of the full message; the expanded row is unchanged. Focus transitions and the recorded captures are historical and unaffected.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"A failed Apps read in the collapsed rail now draws the Projects list's warning mark (FailedReadRailMark, shared by both) instead of the full message; the expanded row is unchanged. The pinned Stations manager findings are historical and unaffected.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"A failed Apps read in the collapsed rail now draws the Projects list's warning mark (FailedReadRailMark, shared by both) instead of the full message; the expanded row is unchanged. The recorded workspace-map evidence is historical and unaffected.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Added that the collapsed rail shows a warning mark that retries a failed Apps read; checked against ProjectSidebarApps.tsx, FailedReadRailMark.tsx and the rail cases in ProjectSidebarBoards.test.tsx.","inputs":["docs/user/personal-boards.md","src-ui/src/__tests__/ProjectSidebarBoards.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Added that Settings says why when the Station can't be reached; checked against StationSettingsFailure.tsx and the unreachable cases in settings-catalog-completeness.test.tsx.","inputs":["docs/user/settings.md"]},
+
+    {"path":"examples/custom-branding/README.md","note":"A failed Apps read in the collapsed rail now draws the Projects list's warning mark (FailedReadRailMark, shared by both) instead of the full message; the expanded row is unchanged. Branding, header and manifest claims are unaffected.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"SettingsView's failed-config blocks now render StationSettingsFailure, which names the unreachable Station from the connection state; sections, routes, Save, search and ownership are unchanged. The troubleshooting entry points in Settings are unchanged.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

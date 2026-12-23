@@ -110,7 +110,10 @@ export function conversationOpenPatch(
   resolution: ConversationOpenResolution,
   previous?: Partial<ChatUIState>,
   choice?: {
+    /** The confirmed list's match; absent while the list is unknown. */
     validModelIds?: readonly string[];
+    /** The list is unknown and nothing is checking it: keep, do not wait. */
+    unconfirmed?: true;
     provider?: string;
     engineConnectionId?: string;
     providerOptions?: Record<string, unknown>;
@@ -138,12 +141,13 @@ export function conversationOpenPatch(
   const changedChild = conversationExecutionChanged(resolution, previous);
   const native = execution?.provider === 'station-agent';
   const unknownReplacement = changedChild && !execution;
-  const pendingChoice = Boolean(
+  const unknownChoice = Boolean(
     execution &&
       !changedChild &&
       previous?.requestedModel &&
       choice?.validModelIds === undefined,
   );
+  const pendingChoice = unknownChoice && !choice?.unconfirmed;
   const catalogMatchesExecution = Boolean(
     execution &&
       choice?.provider === execution.provider &&
@@ -155,7 +159,7 @@ export function conversationOpenPatch(
     !changedChild &&
     Boolean(
       previous?.requestedModel &&
-        (pendingChoice ||
+        (unknownChoice ||
           (catalogMatchesExecution &&
             (!native ||
               (choice?.modelProvider &&
@@ -166,17 +170,17 @@ export function conversationOpenPatch(
                   previous.providerId === choice.modelProvider.id))) &&
             choice?.validModelIds?.includes(previous.requestedModel))),
     );
-  const nativeProvider = pendingChoice
+  const nativeProvider = unknownChoice
     ? previous?.provider
     : keepRequested
       ? choice?.modelProvider?.type
       : undefined;
-  const nativeProviderId = pendingChoice
+  const nativeProviderId = unknownChoice
     ? previous?.providerId
     : keepRequested
       ? choice?.modelProvider?.id
       : undefined;
-  const nativeDefaultProviderId = pendingChoice
+  const nativeDefaultProviderId = unknownChoice
     ? previous?.defaultProviderId
     : keepRequested &&
         previous?.defaultProviderId &&
@@ -220,7 +224,7 @@ export function conversationOpenPatch(
         requestedModelSource: keepRequested
           ? previous!.requestedModelSource
           : 'runtime',
-        requestedProviderOptions: pendingChoice
+        requestedProviderOptions: unknownChoice
           ? (previous?.requestedProviderOptions ?? {})
           : keepRequested
             ? (choice?.providerOptions ?? {})

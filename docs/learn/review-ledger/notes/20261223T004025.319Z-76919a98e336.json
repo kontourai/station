@@ -1,0 +1,7 @@
+{
+  "revision": "1828a3f3954e20dc88387441602988e2fbddb265",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped bundle after the identity-and-access and runtime-and-infra pages gained machine-load passages. The topic list stays at 142 and docs:mcp:check validates the digest. This page describes how the bundle is read, which did not change.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

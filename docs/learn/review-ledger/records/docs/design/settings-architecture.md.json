@@ -116,7 +116,15 @@
 
     "src-ui/src/views/customize/CustomizeNav.tsx",
 
-    "src-server/routes/me/__tests__/account-preferences.test.ts"
+    "src-server/routes/me/__tests__/account-preferences.test.ts",
+
+    "src-ui/src/components/DraftSaveBar.tsx",
+
+    "src-ui/src/components/DraftSaveBar.css",
+
+    "src-ui/src/__tests__/project-settings-fixtures.ts",
+
+    "src-ui/src/__tests__/project-settings.browser.test.tsx"
   ],
 
   "checks": [

@@ -10,6 +10,7 @@ import {
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
+  PAIRING_SCOPE_DESCRIPTIONS,
   PAIRING_SCOPE_PRESETS,
   PAIRING_SCOPES,
   type PairingScope,
@@ -22,17 +23,27 @@ import {
 } from '@kontourai/station-contracts/station-groups';
 import {
   StationHttpError,
+  useAttentionQuery,
   useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button } from '../../components/Button';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { BrowserSessionRemoved } from '../../contexts/BrowserSessionContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -56,7 +67,11 @@ const ACCESS_OPTIONS: ReadonlyArray<{
   label: string;
   detail: string;
 }> = [
-  { choice: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
+  {
+    choice: 'read-only',
+    label: DEVICE_ACCESS_LEVELS['read-only'].label,
+    detail: 'View chats and work without replying.',
+  },
   { choice: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
   {
     choice: COLLABORATOR_MANAGEMENT_CHOICE,
@@ -121,8 +136,9 @@ function scopeAfterEdit(
   if (choice === COLLABORATOR_MANAGEMENT_CHOICE)
     return [...PAIRING_SCOPE_PRESETS.delegation];
   const base: readonly PairingScope[] = PAIRING_SCOPE_PRESETS[choice];
+  const extras = unseenTokens(held);
   return PAIRING_SCOPES.filter(
-    (token) => base.includes(token) || unseenTokens(held).includes(token),
+    (token) => base.includes(token) || extras.includes(token),
   );
 }
 
@@ -218,9 +234,14 @@ function AccessEditor({
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
   const hasExtras = unseenTokens(held).length > 0;
-  const replacesOthers =
-    choice === COLLABORATOR_MANAGEMENT_CHOICE &&
-    held.some((permission) => !tokens.includes(permission));
+  const previewId = useId();
+  const participation = choice === COLLABORATOR_MANAGEMENT_CHOICE;
+  const affected = participation
+    ? held.filter((permission) => !tokens.includes(permission))
+    : unseenTokens(tokens);
+  const permissions = new Intl.ListFormat('en').format(
+    affected.map((token) => PAIRING_SCOPE_DESCRIPTIONS[token].label),
+  );
   // Delegation only differs from participation when it preserves extra grants.
   const options =
     accountBound && !hasExtras
@@ -229,11 +250,6 @@ function AccessEditor({
   return (
     <div className="station-access-editor">
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
-      {replacesOthers ? (
-        <p role="status" className="station-devices__note">
-          Saving removes the other permissions {currentDeviceNoun().noun} holds.
-        </p>
-      ) : null}
       <fieldset
         ref={optionsRef}
         className="station-access-editor__options"
@@ -269,6 +285,13 @@ function AccessEditor({
           );
         })}
       </fieldset>
+      {permissions ? (
+        <p id={previewId} role="status" className="station-devices__note">
+          {participation
+            ? `Saving removes ${permissions}.`
+            : `Saving keeps ${permissions}.`}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="station-devices__error">
           {error}
@@ -298,6 +321,7 @@ function AccessEditor({
           <Button
             variant="primary"
             aria-label="Save access"
+            aria-describedby={permissions ? previewId : undefined}
             disabled={busy || unchanged}
             onClick={() => onSave(tokens, openedScope)}
           >
@@ -354,6 +378,7 @@ function DeviceEntry({
   onSave,
   onRename,
   onRemove,
+  onShareLoad,
 }: {
   device: PairedDevice;
   person: StationPerson | undefined;
@@ -375,6 +400,7 @@ function DeviceEntry({
   onSave: (scope: PairingScope[], expectedScope: string) => void;
   onRename: (name: string) => Promise<boolean>;
   onRemove: () => void;
+  onShareLoad: (shared: boolean) => void;
 }) {
   const activity = describeDeviceActivity(device, now);
   const lastUsed = activity.lastUsedLabel.replace(/^Last used /, '');
@@ -416,17 +442,29 @@ function DeviceEntry({
       draft={nameDraft}
       onDraft={onDraft}
       error={nameProblem}
-      onCancelRename={() => {
-        returnFocus.current = 'rename';
-        onCancelRename();
-      }}
+      onCancelRename={onCancelRename}
       onRename={onRename}
+    />
+  );
+  const shareLoad = device.sharesMachineLoad !== undefined && (
+    <Toggle
+      size="sm"
+      checked={device.sharesMachineLoad}
+      disabled={busy || device.viewerCanShareLoad !== true}
+      label={`Share machine load with ${device.name}`}
+      onChange={onShareLoad}
     />
   );
   const accessText = (
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
       {accessLabel(device, effective ?? device.scope)}
+      {!mobile && shareLoad && (
+        <div className="station-devices__share">
+          <span aria-hidden="true">Share machine load</span>
+          {shareLoad}
+        </div>
+      )}
       {!mayChange && (
         <div className="station-devices__note">
           Ask the operator to revoke this Station’s access.
@@ -435,10 +473,17 @@ function DeviceEntry({
     </>
   );
   useLayoutEffect(() => {
-    if (editing || renaming || !returnFocus.current) return;
-    const target = returnFocus.current === 'rename' ? renameTrigger : trigger;
+    const previous = returnFocus.current;
+    returnFocus.current = renaming ? 'rename' : editing ? 'access' : null;
+    // Another device's editor may already have focus when a save settles.
+    if (
+      !previous ||
+      returnFocus.current ||
+      document.activeElement !== document.body
+    )
+      return;
+    const target = previous === 'rename' ? renameTrigger : trigger;
     target.current?.focus();
-    returnFocus.current = null;
   }, [editing, renaming]);
   const actions = !editing && !renaming && (mayChange || mayRename) && (
     <div className="station-device-actions">
@@ -476,10 +521,7 @@ function DeviceEntry({
       busy={busy}
       error={editorProblem}
       onSave={onSave}
-      onCancel={() => {
-        returnFocus.current = 'access';
-        onToggleEdit();
-      }}
+      onCancel={onToggleEdit}
       onRemove={onRemove}
     />
   ) : null;
@@ -518,6 +560,12 @@ function DeviceEntry({
             <dt>{editing ? 'Current access' : 'Access'}</dt>
             <dd>{accessText}</dd>
           </div>
+          {shareLoad && (
+            <div>
+              <dt aria-hidden="true">Share machine load</dt>
+              <dd>{shareLoad}</dd>
+            </div>
+          )}
         </dl>
         {capNote && !editing ? (
           <p className="station-devices__note">{capNote}</p>
@@ -581,6 +629,11 @@ export function StationDevices() {
   );
 }
 
+/** A first answer still on its way. A failed or paused read holds nothing. */
+function arriving(read: { isLoading: boolean; failureCount: number }) {
+  return read.isLoading && read.failureCount === 0;
+}
+
 function DeviceInventory({
   scope,
 }: {
@@ -607,9 +660,14 @@ function DeviceInventory({
   const cards = isMobile || narrow;
   const { query, devices } = useDevicesWithAccess(scope);
   const people = useStationPeopleQuery();
+  // Requests sit above the devices and people add a line to each. Wait for
+  // both, so neither moves a device's buttons as someone reaches for them.
+  const attention = useAttentionQuery(scope.apiBase);
+  const loading = query.isPending || arriving(attention) || arriving(people);
   const admin = useDeviceAdmin(scope);
   const stationName = useThisStationName() ?? 'This Station';
   const thisDeviceId = useThisDeviceId();
+  const onBrowserRemoved = useContext(BrowserSessionRemoved);
   // Switching between cards and rows remounts the editors. Keep the original
   // scope with the selection so a resize cannot refresh the save precondition.
   const [editing, setEditing] = useState<AccessDraft | null>(null);
@@ -643,7 +701,7 @@ function DeviceInventory({
   async function act(
     device: PairedDevice,
     work: () => Promise<Response>,
-    what: 'rename' | 'access' | 'remove',
+    what: 'rename' | 'access' | 'remove' | 'share',
     attemptedName = '',
   ): Promise<boolean> {
     setProblem(device.id, null);
@@ -654,6 +712,14 @@ function DeviceInventory({
         const body: { error?: unknown } | null = await response
           .json()
           .catch(() => null);
+        // Keep the draft's original precondition. Reopening reads the new grant.
+        if (
+          what === 'access' &&
+          response.status === 409 &&
+          body?.error === 'scope_changed' &&
+          scope.isCurrent()
+        )
+          await query.refetch();
         setProblem(
           device.id,
           changeFailure(
@@ -666,7 +732,12 @@ function DeviceInventory({
         );
         return false;
       }
-      await admin.refresh();
+      if (what === 'remove' && device.id === thisDeviceId && onBrowserRemoved) {
+        // A late approval belongs to the sign-in that requested it.
+        if (scope.isCurrent()) onBrowserRemoved();
+      } else {
+        await admin.refresh();
+      }
       return true;
     } catch (error) {
       setProblem(
@@ -677,7 +748,7 @@ function DeviceInventory({
       );
       return false;
     } finally {
-      setBusy(null);
+      setBusy((current) => (current === device.id ? null : current));
     }
   }
 
@@ -695,7 +766,9 @@ function DeviceInventory({
           body: JSON.stringify({ scope, expectedScope: expected }),
         }),
       'access',
-    ).then((done) => done && setEditing(null));
+    ).then((done) => {
+      if (done) setEditing((current) => (current === editing ? null : current));
+    });
 
   const rename = (device: PairedDevice, name: string) =>
     act(
@@ -710,6 +783,18 @@ function DeviceInventory({
       name,
     );
 
+  const shareLoad = (device: PairedDevice, shared: boolean) =>
+    act(
+      device,
+      () =>
+        admin.request(`/api/pairing/devices/${device.id}/machine-load`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ shared }),
+        }),
+      'share',
+    );
+
   const remove = (device: PairedDevice) =>
     act(
       device,
@@ -720,12 +805,12 @@ function DeviceInventory({
       'remove',
     ).then((done) => {
       setConfirmRemove(null);
-      if (done) setEditing(null);
+      if (done)
+        setEditing((current) => (current?.id === device.id ? null : current));
     });
 
   let body: React.ReactNode;
-  if (query.isPending)
-    body = <SkeletonList count={3} label="Loading devices" />;
+  if (loading) body = <SkeletonList count={3} label="Loading devices" />;
   else if (
     query.error instanceof StationHttpError &&
     query.error.status === 403
@@ -795,11 +880,12 @@ function DeviceInventory({
         }}
         onCancelRename={() => {
           setProblem(device.id, null);
-          setRenaming(null);
+          setRenaming((current) => (current === renaming ? null : current));
         }}
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
         onRemove={() => setConfirmRemove(device)}
+        onShareLoad={(shared) => void shareLoad(device, shared)}
       />
     ));
     body = cards ? (
@@ -843,11 +929,8 @@ function DeviceInventory({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
-      {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
-      ) : null}
       {body}
-      {!query.isError && devices && devices.length > 0 ? (
+      {!loading && !query.isError && devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
           If prompted, confirm the access change with your passkey.
         </p>
@@ -855,6 +938,10 @@ function DeviceInventory({
       <AllowedAddresses stationName={stationName} admin={admin} />
       {nearbyDiscoveryOffered ? (
         <NearbyDiscovery stationName={stationName} />
+      ) : null}
+      {/* Loads late, so it stays last: nothing below it can move. */}
+      {!managedRemoteClientsLimit && devices && !query.isError ? (
+        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
       ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}
@@ -890,7 +977,7 @@ function DeviceInventory({
         <ConfirmWithPasskey
           stationName={stationName}
           reviewUrl={admin.review.reviewUrl}
-          onCancel={admin.cancelReview}
+          onClose={admin.review.close}
         />
       ) : null}
     </div>

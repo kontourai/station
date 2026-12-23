@@ -1,0 +1,11 @@
+{
+  "revision": "78bd5e3cb520df150061750a8cf95ef125fda932",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Corrected who may share machine load. Both the approval choice and the device switch now use isOperatorInPersonNotAgent. Tests cover the operator, the host browser, an approver, an access:devices holder and a connected Station.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/automations.md","note":"The cited threat model changed only its machine-load paragraph. Automation authority, held chats and remote reads described here are unchanged.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The cited test gained an assertion about who is offered load sharing. The operator, session and passkey rules in this design are unchanged.","inputs":["docs/design/operator-device-access.md","src-server/runtime/__tests__/operator-credential-host-locality.test.ts"]}
+  ]
+}

@@ -16,9 +16,9 @@
 
     "src-server/services/ssh/device-pairing-service.ts",
 
-    "patches/better-auth-1.7.15.patch",
+    "src-server/services/identity/__tests__/local-account-oidc.test.ts",
 
-    "src-server/services/identity/__tests__/local-account-oidc.test.ts"
+    "patches/better-auth-1.7.16.patch"
   ],
 
   "checks": []

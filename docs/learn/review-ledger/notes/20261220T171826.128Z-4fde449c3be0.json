@@ -1,0 +1,7 @@
+{
+  "revision": "baedc8428f04c1fec91da9d0167de83484de603e",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the Agent lifecycle, shipped documentation and callers. The new paragraph explains that a deferred save expects the slug to appear and a delete expects it to disappear. The receipt remains an acceptance snapshot, with no changes to provider selection, grants, storage or dispatch.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

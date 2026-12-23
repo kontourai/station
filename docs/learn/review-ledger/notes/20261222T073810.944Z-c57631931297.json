@@ -1,0 +1,25 @@
+{
+  "revision": "10f40638c39ab99f2e7ae6aae091e0c6570624de",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"The Project editor still owns one draft across sections. Checked the focused control when validation shortens the editor and the return to a section link through the back link and browser history. Save and Discard still use the same confirmed write and guard.","inputs":["docs/design/settings-architecture.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-ui/src/components/DraftSaveBar.css","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"The phone editor still uses the Project frame and a single detail view. The focused field follows changes in the available height. The section list restores focus when it replaces that view. The desktop rail and loading skeleton are unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The phone tests now mount the dock grip and exercise focus and validation. The invitation tests and mount are unchanged, including the sign-in and loopback limits. The controlled browser result establishes no external identity or network behavior.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the collapsed dock grip against the phone footer. Focused actions clear its eight pixel reach in the browser fixture. An ordinary draft fits the short viewport with Compact text at 125%. A long refusal still scrolls. This does not measure a physical keyboard.","inputs":["docs/guides/responsive-ui.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The browser changes exercise the local draft, dock and section navigation. No change to the shared Agent setup, collaboration permissions, acceptance flow or prerequisites for the live checks.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that returning to the phone section list focuses the link for the prior section. The shared draft survives that navigation. A validation message keeps the focused Goal in view. A long refusal leaves Retry, Discard and Save reachable by keyboard in the resized Chromium fixture.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked the same 390 px light #6358 image showing the Viewer selection, loopback warning and empty invitation list. The separate invitation test remains byte-identical after adding the phone draft, dock and focus checks. It passed in the fixture without external account or delivery proof.","inputs":["docs/learn/media/project-invitation-before-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked the same 390 px light #6358 image showing the pending Viewer link, Copy link focus and Cancel invitation. The separate invitation test remains byte-identical after adding the phone draft, dock and focus checks. It passed in the fixture without external account or delivery proof.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked the same 1440 px dark #6358 image showing the Viewer selection, loopback warning and empty invitation list. The separate invitation test remains byte-identical after adding the phone draft, dock and focus checks. It passed in the fixture without external account or delivery proof.","inputs":["docs/learn/media/project-invitation-before-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked the same 1440 px dark #6358 image showing the pending Viewer link, Copy link focus and Cancel invitation. The separate invitation test remains byte-identical after adding the phone draft, dock and focus checks. It passed in the fixture without external account or delivery proof.","inputs":["docs/learn/media/project-invitation-after-1440-dark.png","src-ui/src/__tests__/project-settings.browser.test.tsx"]}
+  ]
+}

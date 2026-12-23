@@ -217,7 +217,8 @@ back to the event base if the tip is missing or unrelated. Each build has
 its own dependency install. The hosted job reports the normalized gzip
 delta and reuses both builds for the
 [cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
-confirmed growth in pre-paint requests or bytes without owner approval.
+confirmed growth past the pre-paint request and byte limits without owner
+approval.
 The gzip delta stays advisory. Measurement failures appear in the job log. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
 
 ```bash
@@ -405,8 +406,9 @@ lifecycle content and contract examples. Veritas readiness also selects the
 full `docs:truth:gate` as required evidence, including recorded review
 freshness for source-only changes: a stale record blocks when the change's own
 diff touches it ([keep reviews fresh](documentation-review-ledger.md#keep-reviews-fresh)).
-The separate **Repository source scans** job remains non-required and only
-reports freshness. It installs the pinned Chromium on GitHub Actions because
+The separate **Repository source scans** job is not a required check on a pull
+request. In the merge queue the required `Merge-queue regression` check fails
+when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
 the overlay scan measures every discovered dialog panel in a real browser.
 For a local run, use `npm run install:playwright` before `npm run test:repo-scans`
 or point `PLAYWRIGHT_BROWSERS_PATH` at an existing matching installation.

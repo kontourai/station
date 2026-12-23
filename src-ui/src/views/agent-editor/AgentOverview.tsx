@@ -10,8 +10,12 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
+import { useToolLibrary } from '@kontourai/station-sdk/tool-library';
 import { type AgentPageTab, agentPagePath } from '../../app-shell/agent-routes';
+import { getPathForView } from '../../app-shell/routing';
+import { skillDetailPath } from '../../app-shell/skill-routes';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
+import { engineSignInVerified } from '../../components/home/found-engines';
 import { InlineLink } from '../../components/InlineLink';
 import { PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -28,11 +32,15 @@ import {
 import { useConfig } from '../../contexts/ConfigContext';
 import { useScopedProjectsQuery } from '../../contexts/ProjectsContext';
 import { useSchedulerJobs } from '../../hooks/useScheduler';
+import {
+  allowancePercent,
+  weeklyAllowanceLeft,
+} from '../../lib/accountAllowance';
 import { agentRunsOn } from '../../lib/agentRunsOn';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { joinNames } from '../../utils/joinNames';
-import { accountAllowance } from '../providers/provider-rows';
 import { AGENT_DEFINITION, agentToolProblem } from './agentListModel';
+import { agentToolPath } from './ToolLibraryContext';
 import type { AgentFormData } from './types';
 
 export function audienceWords(audience: AgentData['audience']) {
@@ -153,9 +161,19 @@ export function AgentOverview({
 }) {
   const config = useConfig();
   const scope = useHostRequestAuthorityScope();
-  const { data: engines = [] } = useEngineConnectionsQuery();
-  const { data: providers = [] } = useModelConnectionsQuery();
-  const { data: integrations = [] } = useIntegrationsQuery();
+  const engineRead = useEngineConnectionsQuery();
+  const providerRead = useModelConnectionsQuery();
+  const integrationRead = useIntegrationsQuery();
+  const engines = engineRead.isError ? [] : (engineRead.data ?? []);
+  const providers = providerRead.isError ? [] : (providerRead.data ?? []);
+  const integrations = integrationRead.isError
+    ? []
+    : (integrationRead.data ?? []);
+  const library = useToolLibrary(
+    { apiBase: scope?.apiBase ?? '', options: { requestScope: scope } },
+    form.project || undefined,
+    !!scope && form.tools.mcpServers.length > 0,
+  );
   const engine = engines.find(
     (item) => item.id === form.execution.agentConnectionId,
   );
@@ -167,39 +185,29 @@ export function AgentOverview({
       engine.type === 'muse');
   const accounts = useEngineAccountsQuery(
     engine?.id ?? '',
-    scope as NonNullable<typeof scope>,
+    scope ?? { apiBase: '', authorityKey: '' },
     subscription && !!scope,
   );
+  const listing =
+    subscription && scope && !accounts.isError ? accounts.data : undefined;
   const ref =
-    form.execution.credentialProfileRef ??
-    accounts.data?.activeProfileRef ??
-    null;
-  const active = accounts.data?.accounts.find((item) => item.ref === ref);
+    form.execution.credentialProfileRef ?? listing?.activeProfileRef ?? null;
+  const active = listing?.accounts.find((item) => item.ref === ref);
   const weeklyUsageEnabled =
     subscription &&
     !!scope &&
-    !!active &&
+    active?.authState === 'authenticated' &&
     (engine?.type === 'claude' || engine?.type === 'codex');
   const usage = useEngineAccountUsageQuery(
     engine?.id ?? '',
     ref,
-    scope as NonNullable<typeof scope>,
+    scope ?? { apiBase: '', authorityKey: '' },
     weeklyUsageEnabled,
   );
-  const usageData = weeklyUsageEnabled ? usage.data : undefined;
-  const allowance = accountAllowance(
-    usageData?.status === 'ok'
-      ? {
-          ...usageData,
-          windows: usageData.windows.filter((window) =>
-            engine?.type === 'claude'
-              ? window.id === 'seven-day'
-              : (window.id === 'primary' || window.id === 'secondary') &&
-                window.durationSeconds === 604800,
-          ),
-        }
-      : undefined,
-  );
+  const left =
+    weeklyUsageEnabled && !usage.isError && usage.data?.status === 'ok'
+      ? weeklyAllowanceLeft(usage.data.windows)
+      : undefined;
   const route = agentRunsOn(
     {
       execution: {
@@ -227,7 +235,7 @@ export function AgentOverview({
     {
       providerId: config?.defaultLLMProvider,
       model: config?.defaultModel,
-      accounts: accounts.data,
+      accounts: listing,
     },
   );
   const problem = agentToolProblem({ toolsConfig: form.tools }, integrations);
@@ -235,7 +243,7 @@ export function AgentOverview({
     tab: AgentPageTab;
     label: string;
     body: string;
-    detail?: string;
+    sources?: Array<{ name: string; path?: string }>;
   }> = [
     {
       tab: 'instructions',
@@ -252,15 +260,12 @@ export function AgentOverview({
       body: form.skills.length
         ? `${form.skills.length} ${form.skills.length === 1 ? 'skill' : 'skills'}`
         : 'None yet',
-      detail: joinNames(
-        form.skills
-          .slice(0, 3)
-          .map(
-            (id) =>
-              skills.find((skill) => skill.id === id || skill.name === id)
-                ?.name ?? id,
-          ),
-      ),
+      sources: form.skills.slice(0, 3).map((id) => {
+        const skill = skills.find((item) => item.id === id || item.name === id);
+        return skill
+          ? { name: skill.name, path: skillDetailPath(skill.name) }
+          : { name: id };
+      }),
     },
     {
       tab: 'tools',
@@ -268,13 +273,33 @@ export function AgentOverview({
       body: form.tools.mcpServers.length
         ? `${form.tools.mcpServers.length} tool ${form.tools.mcpServers.length === 1 ? 'server' : 'servers'}`
         : 'None yet',
-      detail: problem,
+      sources: form.tools.mcpServers.slice(0, 3).flatMap((id) => {
+        const server = integrations.find((item) => item.id === id);
+        const bound =
+          form.toolSourceReview?.[id] ??
+          form.toolsOriginal?.mcpServerInstances?.[id];
+        const source = library.isError
+          ? undefined
+          : library.data?.sources.find(
+              (item) => item.kind === 'integration' && item.id === id,
+            );
+        const path = agentToolPath(server, source, bound);
+        return path && source ? [{ name: source.name, path }] : [];
+      }),
     },
     { tab: 'runs-on', label: 'Runs on', body: route.text },
   ];
+  const enginePath =
+    engine &&
+    getPathForView({ type: 'connections-engine-edit', id: engine.id });
+  const providerPath = route.providerId
+    ? getPathForView({ type: 'connections-model-edit', id: route.providerId })
+    : subscription && engine && engineSignInVerified(engine)
+      ? getPathForView({ type: 'connections-subscription', id: engine.id })
+      : undefined;
   const allowanceLabel =
-    allowance && active
-      ? `${allowance.left}% left this week on ${route.account ?? route.provider ?? active.label}`
+    left !== undefined && active
+      ? `${allowancePercent(left)} left this week on ${route.account ?? route.provider ?? active.label}`
       : undefined;
 
   return (
@@ -286,19 +311,31 @@ export function AgentOverview({
         >
           <p className="editor-hint">{AGENT_DEFINITION}</p>
           <div className="agent-overview__parts">
-            {parts.map(({ tab, label, body, detail }) => (
+            {parts.map(({ tab, label, body, sources }) => (
               <PageRow
                 key={tab}
                 title={label}
                 description={
                   <>
                     <span className="agent-overview__part-summary">{body}</span>
-                    {detail &&
-                      (tab === 'tools' ? (
-                        <StatusChip tone="caution">{detail}</StatusChip>
+                    {sources?.map(({ name, path }) =>
+                      path ? (
+                        <InlineLink
+                          key={path}
+                          className="agent-page__source"
+                          to={path}
+                        >
+                          {name}
+                        </InlineLink>
                       ) : (
-                        <span>{detail}</span>
-                      ))}
+                        <span className="agent-page__source" key={name}>
+                          {name}
+                        </span>
+                      ),
+                    )}
+                    {tab === 'tools' && problem && (
+                      <StatusChip tone="caution">{problem}</StatusChip>
+                    )}
                   </>
                 }
                 to={
@@ -337,22 +374,30 @@ export function AgentOverview({
         >
           <dl className="page-facts">
             {[
-              ['Engine', route.engine],
-              ['Provider', route.provider],
+              ['Engine', route.engine, enginePath],
+              ['Provider', route.provider, providerPath],
               ['Account', route.account],
               ['Model', route.model],
-            ].flatMap(([label, value]) =>
+            ].flatMap(([label, value, path]) =>
               value
                 ? [
                     <dt key={`${label}-term`}>{label}</dt>,
-                    <dd key={`${label}-value`}>{value}</dd>,
+                    <dd key={`${label}-value`}>
+                      {path ? (
+                        <InlineLink className="agent-page__source" to={path}>
+                          {value}
+                        </InlineLink>
+                      ) : (
+                        value
+                      )}
+                    </dd>,
                   ]
                 : [],
             )}
           </dl>
-          {allowanceLabel && allowance && (
+          {allowanceLabel && left !== undefined && (
             <div className="content-stack">
-              <AllowanceMeter left={allowance.left} label={allowanceLabel} />
+              <AllowanceMeter left={left} label="Weekly limit" />
               <p className="editor-hint">{allowanceLabel}</p>
             </div>
           )}

@@ -1,0 +1,17 @@
+{
+  "revision": "e3d1e964d722532104fce4f8cb6b8bae86d5a0d7",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"projectTaskRoomQueries moved from queryFactories.ts to projectTaskRooms.ts, its only owner; keys, stale times and public SDK exports are unchanged. Rechecked the SDK organization paragraph: queryFactories.ts still holds the shared configurations, and agentQueries still has the cited callers. The added sentence states where on-demand keys belong; the built Home graph shows main loads queryFactories.ts and no Task room chunk.","inputs":["docs/patterns/frontend.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"projectTaskRoomQueries moved from queryFactories.ts to projectTaskRooms.ts, its only owner; keys, stale times and public SDK exports are unchanged. Rechecked the Task room hook paragraphs and imports. The root barrel and the project-task-rooms subpath export the same names; the public barrel test passes.","inputs":["docs/reference/sdk.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"projectTaskRoomQueries moved from queryFactories.ts to projectTaskRooms.ts, its only owner; keys, stale times and public SDK exports are unchanged. Rechecked room history, reply and refusal claims; the hooks, stream invalidation and cache identities they rely on behave as before.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/query-domains/projectTaskRooms.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"projectTaskRoomQueries moved from queryFactories.ts to projectTaskRooms.ts, its only owner; keys, stale times and public SDK exports are unchanged. This guide's SDK claims cover dialogs, pickers and layers, none of which read these keys.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"projectTaskRoomQueries moved from queryFactories.ts to projectTaskRooms.ts, its only owner; keys, stale times and public SDK exports are unchanged. This guide's SDK claims cover terminal theming and Button, neither of which reads these keys.","inputs":["docs/guides/theming.md","packages/sdk/src/queryFactories.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"projectTaskRoomQueries moved from queryFactories.ts to projectTaskRooms.ts, its only owner; keys, stale times and public SDK exports are unchanged. This guide's SDK mention covers the React-free scheduler client, which does not use query factories.","inputs":["docs/patterns/backend.md","packages/sdk/src/queryFactories.ts"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "revision": "42382cba49d1df7cb1554290f848c6eb807d3ed4",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Added that a provider which is turned off is not checked. Checked against discoverModelConnections and the turn-off test over a silent socket.","inputs":["docs/architecture/modules/identity-and-access.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the citing pages again. A provider that is turned off is no longer asked for its prerequisites, and a read that asks for none now skips them for providers too. Its status was already disabled, and its model list, smoke, save and adoption rules are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the citing pages again. A provider that is turned off is no longer asked for its prerequisites, and a read that asks for none now skips them for providers too. Its status was already disabled, and its model list, smoke, save and adoption rules are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the citing pages again. A provider that is turned off is no longer asked for its prerequisites, and a read that asks for none now skips them for providers too. Its status was already disabled, and its model list, smoke, save and adoption rules are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the citing pages again. A provider that is turned off is no longer asked for its prerequisites, and a read that asks for none now skips them for providers too. Its status was already disabled, and its model list, smoke, save and adoption rules are unchanged.","inputs":["src-server/services/connections/connection-service.ts"]}
+  ]
+}

@@ -286,7 +286,16 @@ describe('buildCliRuntimePrerequisites', () => {
     });
 
     expect(prerequisites).toEqual([
-      expect.objectContaining({ id: 'node-cli', status: 'error' }),
+      expect.objectContaining({
+        id: 'node-cli',
+        status: 'error',
+        found: true,
+        installGuide: {
+          steps: [
+            'Run the installed program on the Station computer. Fix any errors and check again.',
+          ],
+        },
+      }),
     ]);
   });
 

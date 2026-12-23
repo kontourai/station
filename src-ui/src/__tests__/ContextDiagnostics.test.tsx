@@ -2,24 +2,28 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const observation = vi.hoisted(() => ({
   value: undefined as number | undefined,
   source: 'engine-events' as 'engine-events' | 'station-memory',
   notFound: false,
+  byConversation: {} as Record<string, number>,
+  error: null as Error | null,
+  refetch: vi.fn(),
 }));
 vi.mock('../contexts/StatsContext', () => ({
-  useStats: () => ({
+  useStats: (_agentSlug: string, conversationId: string) => ({
     stats: {
-      contextWindowPercentage: observation.value,
+      contextWindowPercentage:
+        observation.byConversation[conversationId] ?? observation.value,
       measurement: { source: observation.source },
       ...(observation.notFound ? { notFound: true } : {}),
     },
-    error: null,
+    error: observation.error,
     loading: false,
-    refetch: vi.fn(),
+    refetch: observation.refetch,
   }),
 }));
 
@@ -63,6 +67,9 @@ beforeEach(() => {
   observation.value = undefined;
   observation.source = 'engine-events';
   observation.notFound = false;
+  observation.byConversation = {};
+  observation.error = null;
+  observation.refetch.mockReset();
 });
 test('context names Station estimates and suppresses missing-conversation values', () => {
   observation.value = 1.5;
@@ -78,4 +85,48 @@ test('context names Station estimates and suppresses missing-conversation values
     <ContextDiagnostics sessions={[session]} readStatus="success" />,
   );
   expect(screen.queryByText('1.5%')).toBeNull();
+});
+
+test('choosing a conversation shows its own occupancy, engine and model until it leaves the list', () => {
+  observation.byConversation = {
+    'context-conversation': 12,
+    'other-conversation': 64,
+  };
+  const other: OrchestrationSessionSummary = {
+    ...session,
+    provider: 'claude',
+    threadId: 'other-session',
+    conversationId: 'other-conversation',
+    displayTitle: 'Other investigation',
+    reportedModel: 'reported-model',
+  };
+  const mounted = render(
+    <ContextDiagnostics sessions={[session, other]} readStatus="success" />,
+  );
+  expect(screen.getByText('12.0%')).toBeTruthy();
+  expect(screen.getByText('codex')).toBeTruthy();
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Conversation' }), {
+    target: { value: 'other-session' },
+  });
+  expect(screen.getByText('64.0%')).toBeTruthy();
+  expect(screen.getByText('claude')).toBeTruthy();
+  expect(screen.getByText('reported-model')).toBeTruthy();
+
+  mounted.rerender(
+    <ContextDiagnostics sessions={[session]} readStatus="success" />,
+  );
+  expect(screen.getByText('12.0%')).toBeTruthy();
+  expect(screen.queryByText('reported-model')).toBeNull();
+});
+
+test('a failed context read hides the last figure and can be retried', () => {
+  observation.value = 37.2;
+  observation.error = new Error('read refused');
+  render(<ContextDiagnostics sessions={[session]} readStatus="success" />);
+  expect(screen.getByText('Context could not be read')).toBeTruthy();
+  expect(screen.queryByText('37.2%')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(observation.refetch).toHaveBeenCalledOnce();
 });

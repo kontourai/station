@@ -4,6 +4,12 @@ import { isStationTransportFailure } from '../stationTransportFailure';
 describe('isStationTransportFailure', () => {
   test.each([
     'Native Station request failed: Station refused the connection.',
+    'Native Station request failed: Station is unreachable on the current network.',
+    'Native Station request failed: Connection to Station timed out.',
+    // The connection dropped after the headers (`native_response_transport_detail`).
+    'Native Station request failed: Connection to Station was reset while receiving the response.',
+    'Native Station request failed: Connection to Station ended before the response finished.',
+    'Native Station request failed: Station became unreachable while receiving the response.',
     'TypeError: Failed to fetch',
     'ECONNREFUSED connecting to Station',
   ])('recognizes a Station transport diagnostic: %s', (message) => {

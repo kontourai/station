@@ -30,6 +30,7 @@ import { useUnsavedGuard } from '../../../hooks/useUnsavedGuard';
 import { formatDateTime, relativeTimeAgo } from '../../../utils/relativeTime';
 import { describeStationFailure } from '../../../utils/stationFailure';
 import { useReviewContext } from './ReviewContext';
+import { ReviewLeadNote } from './ReviewLeadNote';
 import { copyReviewThreadLink, copyReviewThreadsForAgent } from './review-copy';
 import {
   isReviewThreadSendable,
@@ -203,7 +204,12 @@ export function ReviewThreadCard({
   const queued =
     base === 'sent' &&
     thread.deliveryStatus === 'confirmed' &&
-    actions.delivery?.working;
+    actions.lead !== undefined &&
+    thread.leadTurn === undefined;
+  const unanswered =
+    base === 'sent' && thread.leadTurn && thread.leadTurn.state !== 'working'
+      ? thread.leadTurn
+      : undefined;
   const lastDelivery =
     summary?.lastDeliveryEvent ??
     [...events]
@@ -418,6 +424,26 @@ export function ReviewThreadCard({
               </div>
             );
           })}
+          {unanswered && (
+            <ReviewLeadNote
+              turn={unanswered}
+              disabled={pending || actions.sending}
+              onRetry={
+                actions.onSend && actions.lead?.canReply
+                  ? () =>
+                      void run(() =>
+                        actions.onSend?.([thread.threadId], 'send'),
+                      )
+                  : undefined
+              }
+              // An expanded card has its own Resolve.
+              onResolve={
+                summary
+                  ? () => void run(() => actions.onResolve(thread.threadId))
+                  : undefined
+              }
+            />
+          )}
           {summary ? (
             <Button
               size="sm"

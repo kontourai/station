@@ -1,9 +1,14 @@
+import { EventEmitter, once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { OpenSshEnvironmentAdapter } from '../openssh-environment-adapter.js';
+import { createRemoteStationForwarder } from '../../remote-stations/remote-station-forwarder.js';
+import { OpenSshEnvironmentAdapter } from '../openssh-environment-adapter.js';
 import { OpenSshLaunchError } from '../openssh-launch-bootstrap.js';
+import { SshEnvironmentProfileStore } from '../ssh-environment-profile-store.js';
 import { SshEnvironmentService } from '../ssh-environment-service.js';
 
 const homes: string[] = [];
@@ -67,8 +72,6 @@ describe('SshEnvironmentService', () => {
     const counter = { add: vi.fn() };
     const duration = { record: vi.fn() };
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn(() => tunnel),
       } as unknown as OpenSshEnvironmentAdapter,
@@ -86,6 +89,7 @@ describe('SshEnvironmentService', () => {
       phase: 'connected',
       localUrl: 'http://127.0.0.1:45123',
       instanceId: 'home-media-dogfood',
+      machine: { platform: WORKER.platform, arch: WORKER.arch },
     });
     expect(connected.profile).toMatchObject({
       environmentId: WORKER.environmentId,
@@ -111,8 +115,6 @@ describe('SshEnvironmentService', () => {
       .mockReturnValueOnce(first)
       .mockReturnValueOnce(second);
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: { createTunnel } as unknown as OpenSshEnvironmentAdapter,
     });
     await service.initialize();
@@ -134,8 +136,6 @@ describe('SshEnvironmentService', () => {
   test('serializes concurrent connect calls for one environment', async () => {
     const tunnel = fakeTunnel();
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn(() => tunnel),
       } as unknown as OpenSshEnvironmentAdapter,
@@ -152,6 +152,186 @@ describe('SshEnvironmentService', () => {
     expect(left).toEqual(right);
     expect(tunnel.start).toHaveBeenCalledOnce();
     expect(tunnel.probeWorker).toHaveBeenCalledOnce();
+  });
+});
+
+describe('SSH reconnect across delayed verification', () => {
+  async function fixture() {
+    const root = home();
+    const acquireMutationLock = vi.fn(acquireFileMutationLockAsync);
+    const store = new SshEnvironmentProfileStore(root, { acquireMutationLock });
+    const probeWorker = vi.fn(async () => WORKER);
+    const spawn = vi.fn(() =>
+      Object.assign(new EventEmitter(), {
+        stderr: new PassThrough(),
+        exitCode: null,
+        kill: vi.fn(() => true),
+      }),
+    );
+    const run = vi.fn(async () => ({
+      stdout: 'hostname home-media.internal\nuser casey\nport 22',
+      stderr: '',
+      exitCode: 0,
+    }));
+    const runLaunchBootstrap = vi.fn(async () => ({
+      remotePort: 45001,
+      serverKind: 'managed' as const,
+    }));
+    const adapter = new OpenSshEnvironmentAdapter({
+      run,
+      spawn,
+      createControlDirectory: async () => root,
+      removeControlDirectory: async () => undefined,
+      reservePort: async () => 45123,
+      probeWorker,
+      runLaunchBootstrap,
+    });
+    const service = new SshEnvironmentService(root, { adapter, store });
+    await service.initialize();
+    const { profile } = await service.add({
+      hostAlias: HOST.alias,
+      remoteProjectPath: WORKER.remoteProjectPath,
+      remotePort: 45001,
+      launchMode: 'managed',
+    });
+    return {
+      root,
+      adapter,
+      service,
+      id: profile.id,
+      acquireMutationLock,
+      probeWorker,
+      spawn,
+      run,
+      runLaunchBootstrap,
+    };
+  }
+
+  test.each(['stopped', 'transport-error', 'restart'])(
+    'resolving work after %s reconnects the same verified SSH target',
+    async (reason) => {
+      const { root, service, id, spawn, adapter } = await fixture();
+      const first = await service.connect(id);
+      expect(first.state.phase).toBe('connected');
+      let ssh = service;
+      if (reason === 'restart') {
+        await service.shutdown();
+        ssh = new SshEnvironmentService(root, { adapter });
+        await ssh.initialize();
+        expect(ssh.get(id)?.state.phase).toBe('idle');
+      } else {
+        if (reason === 'stopped') await service.disconnect(id);
+        else spawn.mock.results[0]!.value.emit('close', 255);
+        expect(ssh.get(id)?.state).toEqual({ phase: 'disconnected', reason });
+      }
+      const forwarder = createRemoteStationForwarder({
+        ssh,
+        peers: { get: () => null },
+      });
+      const target = await forwarder.resolve(WORKER.environmentId);
+      expect(target).toMatchObject({
+        kind: 'ssh',
+        environmentId: WORKER.environmentId,
+        projectPath: WORKER.remoteProjectPath,
+      });
+      expect(ssh.get(id)?.state.phase).toBe('connected');
+      expect(spawn).toHaveBeenCalledTimes(2);
+      await ssh.shutdown();
+    },
+  );
+
+  test('a late probe failure cannot replace a successful Resume with an error', async () => {
+    const { service, id, probeWorker } = await fixture();
+    const gate = new EventEmitter();
+    probeWorker.mockImplementationOnce(async () => {
+      gate.emit('entered');
+      await once(gate, 'resume');
+      throw new Error('station-unavailable');
+    });
+    const pending = service.connect(id);
+    await once(gate, 'entered');
+    await service.disconnect(id);
+    const resumed = await service.connect(id);
+    expect(resumed.state.phase).toBe('connected');
+    gate.emit('resume');
+    expect((await pending).state.phase).toBe('disconnected');
+    expect(service.get(id)).toEqual(resumed);
+  });
+
+  test('Stop during the profile lock wait leaves no verified target after restart', async () => {
+    const { root, service, id, acquireMutationLock } = await fixture();
+    const gate = new EventEmitter();
+    acquireMutationLock.mockImplementationOnce(async (path) => {
+      gate.emit('entered');
+      await once(gate, 'resume');
+      return acquireFileMutationLockAsync(path);
+    });
+    const pending = service.connect(id);
+    await once(gate, 'entered');
+    await service.disconnect(id);
+    gate.emit('resume');
+    expect((await pending).state.phase).toBe('disconnected');
+    const reopened = new SshEnvironmentService(root);
+    await reopened.initialize();
+    expect(reopened.get(id)?.profile.lastConnectedAt).toBeNull();
+    expect((await service.connect(id)).state.phase).toBe('connected');
+  });
+
+  test('two retries after a refused probe open only one replacement tunnel', async () => {
+    const { service, id, probeWorker, spawn } = await fixture();
+    probeWorker.mockRejectedValueOnce(
+      new Error('station-authentication-required'),
+    );
+    expect((await service.connect(id)).state.phase).toBe('error');
+    const [left, right] = await Promise.all([
+      service.connect(id),
+      service.connect(id),
+    ]);
+    expect(left.state.phase).toBe('connected');
+    expect(spawn).toHaveBeenCalledTimes(2);
+    expect(right).toEqual(left);
+    await service.disconnect(id);
+  });
+
+  test('a changed SSH alias cannot start a managed Station on the replacement host', async () => {
+    const { service, id, probeWorker, run, runLaunchBootstrap } =
+      await fixture();
+    expect((await service.connect(id)).state.phase).toBe('connected');
+    await service.disconnect(id);
+    run.mockResolvedValueOnce({
+      stdout: 'hostname replacement.internal\nuser casey\nport 22',
+      stderr: '',
+      exitCode: 0,
+    });
+    probeWorker.mockRejectedValueOnce(new Error('station-unavailable'));
+    const result = await service.connect(id);
+    expect(runLaunchBootstrap).not.toHaveBeenCalled();
+    expect(result.state).toMatchObject({
+      phase: 'error',
+      reason: 'host-mismatch',
+    });
+  });
+
+  test('a competing first verification cannot replace the Station pinned by another process', async () => {
+    const { root, service, id, acquireMutationLock } = await fixture();
+    const other = new SshEnvironmentProfileStore(root);
+    await other.initialize();
+    const environmentId = '33333333-3333-4333-8333-333333333333';
+    acquireMutationLock.mockImplementationOnce(async (path) => {
+      await other.recordVerified(id, {
+        environmentId,
+        hostIdentity: 'ssh:other',
+        remoteHome: WORKER.remoteHome,
+        verifiedProjectPath: WORKER.remoteProjectPath,
+        workerProtocolVersion: WORKER.protocolVersion,
+      });
+      return acquireFileMutationLockAsync(path);
+    });
+    expect((await service.connect(id)).state).toMatchObject({
+      phase: 'error',
+      reason: 'identity-mismatch',
+    });
+    expect(other.get(id)?.environmentId).toBe(environmentId);
   });
 });
 
@@ -185,8 +365,6 @@ describe('SshEnvironmentService managed launch', () => {
       retarget,
     };
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn((options) => {
           const original = options.onStateChange;
@@ -224,8 +402,6 @@ describe('SshEnvironmentService managed launch', () => {
     const runLaunchBootstrap = vi.fn();
     const tunnel = { ...fakeTunnel(), runLaunchBootstrap };
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn(() => tunnel),
       } as unknown as OpenSshEnvironmentAdapter,
@@ -263,8 +439,6 @@ describe('SshEnvironmentService managed launch', () => {
       retarget,
     };
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn(() => tunnel),
       } as unknown as OpenSshEnvironmentAdapter,
@@ -291,8 +465,6 @@ describe('SshEnvironmentService managed launch', () => {
     const runLaunchBootstrap = vi.fn();
     const tunnel = { ...fakeTunnel(), probeWorker, runLaunchBootstrap };
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn(() => tunnel),
       } as unknown as OpenSshEnvironmentAdapter,
@@ -335,8 +507,6 @@ describe('SshEnvironmentService managed launch', () => {
       });
       const tunnel = { ...fakeTunnel(), probeWorker, runLaunchBootstrap };
       const service = new SshEnvironmentService(home(), {
-        // archive#1144: pin a known alias so add()'s new known-alias gate
-        // doesn't depend on this machine's real ~/.ssh/config.
         adapter: {
           createTunnel: vi.fn(() => tunnel),
         } as unknown as OpenSshEnvironmentAdapter,
@@ -369,8 +539,6 @@ describe('SshEnvironmentService managed launch', () => {
     }));
     const tunnel = { ...fakeTunnel(), probeWorker, runLaunchBootstrap };
     const service = new SshEnvironmentService(home(), {
-      // archive#1144: pin a known alias so add()'s new known-alias gate
-      // doesn't depend on this machine's real ~/.ssh/config.
       adapter: {
         createTunnel: vi.fn(() => tunnel),
       } as unknown as OpenSshEnvironmentAdapter,

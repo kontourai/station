@@ -188,6 +188,14 @@ test.each([false, true])(
       JSON.stringify(afterFirst.messages.slice(0, -1)),
     );
 
+    // #6883: a finished tool call is sent once, not once per stored step.
+    for (const { messages } of [afterFirst, afterSecond]) {
+      const sent = messages.flatMap(
+        (message: { tool_calls?: { id: string }[] }) =>
+          (message.tool_calls ?? []).map(({ id }) => id),
+      );
+      expect(sent).toEqual(foldTools ? [] : ['call_lookup']);
+    }
     if (foldTools) {
       expect(
         afterFirst.messages.filter(

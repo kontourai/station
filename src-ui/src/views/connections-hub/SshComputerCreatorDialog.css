@@ -1,13 +1,24 @@
-/*
- * The SSH creator's own fields and result block. Geometry only — the dialog
- * chrome, its mobile sheet behaviour and its footer actions all come from the
- * shared `Dialog`/`ResponsiveDialogSurface`.
- */
+.ssh-computer-creator .disclosure-toggle {
+  min-height: var(--st-touch);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 
-.ssh-computer-creator {
+.ssh-computer-dialog .button {
+  min-height: var(--touch-target-min, var(--st-control-h));
+}
+
+.ssh-computer-creator,
+.ssh-computer-creator__options:not([hidden]) {
   display: flex;
   flex-direction: column;
   gap: var(--space-4, 16px);
+}
+
+/* Tabbing to the port should also reveal its validation message above the
+   fixed sheet footer. Leave room for the field gap and two wrapped lines. */
+.ssh-computer-creator input[inputmode="numeric"] {
+  scroll-margin-block-end: calc(var(--k-space-4) + var(--k-space-2) + 2lh);
 }
 
 /* The server's probe answer: a heading, the sentence it derived, the next

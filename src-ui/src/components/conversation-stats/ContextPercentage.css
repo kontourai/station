@@ -42,7 +42,7 @@
 }
 .chat-details-usage__context {
   display: grid;
-  gap: var(--k-space-1);
+  gap: var(--k-space-2);
 }
 
 .chat-details-usage__context meter {
@@ -86,4 +86,12 @@
   margin: 0;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+
+.chat-details-usage__engine {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
 }

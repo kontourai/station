@@ -322,21 +322,6 @@ export const taskQueries = {
   }),
 };
 
-export const projectTaskRoomQueries = {
-  discovery: (taskId: string) => ({
-    queryKey: ['project-task-room', taskId, 'discovery'],
-    staleTime: 10_000,
-  }),
-  history: (taskId: string) => ({
-    queryKey: ['project-task-room', taskId, 'history'],
-    staleTime: 0,
-  }),
-  document: (taskId: string) => ({
-    queryKey: ['project-task-room', taskId, 'document'],
-    staleTime: 0,
-  }),
-};
-
 export const liveActivityQueries = {
   // Key only. Staleness and the poll live on `useLiveActivityQuery`, which
   // reads them from `LIVE_ACTIVITY_POLL_INTERVAL_MS`; a second literal here

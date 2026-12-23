@@ -197,18 +197,44 @@ test.describe
       expect(dispatch.success).toBe(true);
 
       await page.goto(`${live.ui}/tasks/${encodeURIComponent(primaryTaskId)}`);
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await page
-        .getByText('Task identity and workspace', { exact: true })
-        .click();
-      await expect(
-        page.getByText(primaryGitTopLevel, { exact: true }),
-      ).toHaveCount(3);
-      await expect(
-        page
-          .getByRole('tabpanel', { name: 'Details', exact: true })
-          .getByText('task-primary', { exact: true }),
-      ).toBeVisible();
+      const details = page.getByRole('tabpanel', {
+        name: 'Details',
+        exact: true,
+      });
+      const workspace = details.getByRole('region', {
+        name: 'Local workspace',
+      });
+      const binding = (label: string) =>
+        workspace
+          .locator('dl > div')
+          .filter({ has: page.getByText(label, { exact: true }) })
+          .getByRole('definition');
+      async function checkWorkspace(
+        taskId: string,
+        path: string,
+        branch: string,
+      ) {
+        await page.getByRole('tab', { name: 'Details', exact: true }).click();
+        await details
+          .getByText('Task identity and workspace', { exact: true })
+          .click();
+        await expect(
+          details
+            .getByRole('region', { name: 'Task identity' })
+            .getByText(taskId, { exact: true }),
+        ).toBeVisible();
+        await expect(workspace).toBeVisible();
+        for (const label of [
+          'Project working directory',
+          'Project Git top-level',
+          'Working directory',
+          'Task worktree',
+        ]) {
+          await expect(binding(label)).toHaveText(path);
+        }
+        await expect(binding('Branch')).toHaveText(branch);
+      }
+      await checkWorkspace(primaryTaskId, primaryGitTopLevel, 'task-primary');
       await page.getByRole('button', { name: /artifact.md/ }).click();
       await expect(page.getByText('artifact evidence')).toBeVisible();
       await page.getByRole('button', { name: /local.md/ }).click();
@@ -290,21 +316,13 @@ test.describe
         secondaryRepo,
         'task-secondary',
       );
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await page
-        .getByText('Task identity and workspace', { exact: true })
-        .click();
-      await expect(
-        page.getByText(secondaryGitTopLevel, { exact: true }),
-      ).toHaveCount(3);
-      await expect(
-        page
-          .getByRole('tabpanel', { name: 'Details', exact: true })
-          .getByText('task-secondary', { exact: true }),
-      ).toBeVisible();
-      await expect(page.getByText('Unavailable', { exact: true })).toHaveCount(
-        2,
+      await checkWorkspace(
+        secondaryTaskId,
+        secondaryGitTopLevel,
+        'task-secondary',
       );
+      await expect(binding('Session')).toHaveText('Unavailable');
+      await expect(binding('Agent')).toHaveText('Unavailable');
       await expect(page.getByText('References not recorded yet')).toBeVisible();
       await expect(
         page.getByRole('heading', { name: 'Task inspection' }),
@@ -327,17 +345,14 @@ test.describe
       await expect(
         page.getByText('artifact.md', { exact: true }),
       ).toBeVisible();
-      await expect(page.getByText(secondaryRepo, { exact: true })).toHaveCount(
-        0,
-      );
+      await expect(
+        page.getByText(secondaryGitTopLevel, { exact: true }),
+      ).toHaveCount(0);
 
       await stopStation(live);
       await startStation(live, false);
       await page.goto(`${live.ui}/tasks/${encodeURIComponent(primaryTaskId)}`);
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await expect(
-        page.getByText(primaryGitTopLevel, { exact: true }),
-      ).toHaveCount(3);
+      await checkWorkspace(primaryTaskId, primaryGitTopLevel, 'task-primary');
       await expect(
         page.getByText('artifact.md', { exact: true }),
       ).toBeVisible();
@@ -495,15 +510,21 @@ test.describe
       expect(turnId).toBeTruthy();
       const moreAnswerActions = answerRow.getByRole('button', {
         name: 'More answer actions',
+        exact: true,
       });
-      await answerRow.locator('.turn-footer').hover();
-      await moreAnswerActions.click();
       const addToTask = page.getByRole('menuitem', {
         name: 'Add to Task: answer',
         exact: true,
       });
-      await expect(addToTask).toBeVisible();
-      await addToTask.press('Escape');
+      async function checkDesktopAnswerMenu() {
+        await expect(answerRow).toHaveAttribute('data-chat-turn-id', turnId!);
+        await answerRow.hover();
+        await moreAnswerActions.click();
+        await expect(addToTask).toBeVisible();
+        await addToTask.press('Escape');
+        await expect(moreAnswerActions).toBeFocused();
+      }
+      await checkDesktopAnswerMenu();
       const sessions = await apiJson<{
         success: boolean;
         data: Array<{ threadId?: string; id?: string }>;
@@ -582,7 +603,7 @@ test.describe
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).resolves.toBe(true);
-      await page
+      await answerRow
         .getByRole('button', {
           name: 'Answer details and actions',
           exact: true,
@@ -615,7 +636,39 @@ test.describe
       await search.press('Escape');
       await expect(attachDialog).toHaveCount(0);
       await expect(mobileAdd).toBeFocused();
-      await mobileAdd.press('Enter');
+
+      // Reopen the same Session and turn. Chat Workspace uses the answer
+      // menu on both widths, including on phones that otherwise use a sheet.
+      const preview = await apiJson(
+        page,
+        '/api/feature-previews/chat-workspace',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: true }),
+        },
+      );
+      expect(preview).toMatchObject({
+        success: true,
+        data: { id: 'chat-workspace', enabled: true },
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(
+        `${live.ui}/projects/${projectSlug}?dock=open&chat=${encodeURIComponent(sessionId!)}`,
+      );
+      await expect(page.locator('[data-chat-workspace]')).toBeVisible();
+      await checkDesktopAnswerMenu();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(answerRow).toHaveAttribute('data-chat-turn-id', turnId!);
+      await moreAnswerActions.press('Enter');
+      await addToTask.press('Enter');
+      await expect(search).toBeVisible();
+      await search.press('Escape');
+      await expect(attachDialog).toHaveCount(0);
+      await expect(moreAnswerActions).toBeFocused();
+      await moreAnswerActions.press('Enter');
+      await addToTask.press('Enter');
       await expect(attachDialog).toBeVisible();
       await search.focus();
       await expect(search).toBeFocused();

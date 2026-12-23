@@ -1,34 +1,10 @@
-import { expect, type Page, test } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { expect } from '@playwright/test';
+import { contrastRatio } from './helpers/color-contrast';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
-
-// Seed the sibling config-detection endpoints (Flow + Trust) as
-// not-configured so the code layout's other panes read a deterministic state,
-// then open the Readiness pane's tab.
-async function seedSiblingConfig(page: Page) {
-  await page.route('**/api/projects/*/flow/definitions**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: { initialized: false, definitions: [] },
-      }),
-    }),
-  );
-  await page.route('**/api/projects/*/trust-bundles**', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: [] }),
-    }),
-  );
-}
-
-async function openReadinessTab(page: Page) {
-  await selectCodingPane(page, 'Readiness');
-}
+import { openProjectPane } from './helpers/project-pane';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const READINESS_SNAPSHOT = {
   configured: true,
@@ -109,11 +85,10 @@ const READINESS_SNAPSHOT = {
   },
 };
 
-test.describe('Veritas readiness panel in the coding layout', () => {
+test.describe('Veritas readiness panel in Project Files', () => {
   test.beforeEach(async ({ page }) => {
     await seedOrchestrationRoutes(page);
     await seedDeveloperPreview(page, 'experimentalReadinessEnabled');
-    await seedSiblingConfig(page);
   });
 
   test('renders merge readiness with status chips and the why-detail', async ({
@@ -127,8 +102,7 @@ test.describe('Veritas readiness panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openReadinessTab(page);
+    await openProjectPane(page, 'dev', 'Readiness');
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
     await expect(panel).toBeVisible();
@@ -152,11 +126,18 @@ test.describe('Veritas readiness panel in the coding layout', () => {
     ).toBeVisible();
     await expect(panel.getByText('Governance attestation')).toBeVisible();
 
-    // The "why" detail opens with claim, evidence, and transparency gaps.
-    await panel
-      .getByRole('button', { name: 'Why is this allowed to merge?' })
-      .first()
-      .click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const details = panel.getByRole('button', { name: 'Details for npm test' });
+    for (const control of [
+      details,
+      panel.getByRole('button', { name: 'Refresh' }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
+    await details.press('Enter');
+    await expect(details).toBeFocused();
     await expect(panel.getByText('software-evidence-check')).toBeVisible();
     await expect(panel.getByText('npm test exited 0')).toBeVisible();
     await expect(panel.getByText('Transparency gaps')).toBeVisible();
@@ -165,26 +146,52 @@ test.describe('Veritas readiness panel in the coding layout', () => {
     ).toBeVisible();
   });
 
-  test('refresh button forces a fresh readiness run', async ({ page }) => {
-    const refreshRequests: string[] = [];
+  test('a denied refresh withdraws the old verdict and one explicit retry recovers', async ({
+    page,
+  }) => {
+    let refreshes = 0;
     await page.route('**/api/projects/dev/readiness*', (route) => {
-      const url = route.request().url();
-      if (url.includes('refresh=true')) refreshRequests.push(url);
+      const refresh =
+        new URL(route.request().url()).searchParams.get('refresh') === 'true';
+      if (!refresh)
+        return route.fulfill({
+          json: {
+            success: true,
+            data: { configured: true, overall: 'ready', requirements: [] },
+          },
+        });
+      if (++refreshes === 1)
+        return route.fulfill({
+          status: 403,
+          json: { success: false, error: 'Access denied' },
+        });
       return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: READINESS_SNAPSHOT }),
+        json: { success: true, data: READINESS_SNAPSHOT },
       });
     });
 
-    await page.goto('/projects/dev/layouts/code');
-    await openReadinessTab(page);
+    await openProjectPane(page, 'dev', 'Readiness');
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
-    await panel.getByRole('button', { name: 'Refresh' }).click();
-    await expect
-      .poll(() => refreshRequests.length, { timeout: 5000 })
-      .toBeGreaterThan(0);
+    const refresh = panel.getByRole('button', { name: 'Refresh', exact: true });
+    await expect(panel.getByText('Ready to merge')).toBeVisible();
+    await refresh.click();
+    const alert = panel.getByRole('alert');
+    await expect(alert).toContainText(
+      'Readiness unavailable: Station refused this device access.',
+    );
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      expect(await contrastRatio(alert), theme).toBeGreaterThanOrEqual(4.5);
+    }
+    await expect(panel.getByText('Ready to merge')).toHaveCount(0);
+    expect(refreshes).toBe(1);
+    await refresh.click();
+    await expect(panel.getByText('Not ready')).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    expect(refreshes).toBe(2);
   });
 
   test('long requirement token wraps across the rail, not one char per line', async ({
@@ -220,8 +227,7 @@ test.describe('Veritas readiness panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openReadinessTab(page);
+    await openProjectPane(page, 'dev', 'Readiness');
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
     await expect(panel).toBeVisible();
@@ -246,8 +252,7 @@ test.describe('Veritas readiness panel in the coding layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/code');
-    await openReadinessTab(page);
+    await openProjectPane(page, 'dev', 'Readiness');
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
     await expect(panel.getByText('Veritas not configured')).toBeVisible();

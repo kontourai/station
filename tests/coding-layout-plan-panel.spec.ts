@@ -1,11 +1,22 @@
-import { expect, type Page, test } from '@playwright/test';
 import {
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-coding-panels';
+import {
+  WORKSPACE_PLAN_PANE_DESCRIPTOR_ID,
+  WORKSPACE_READINESS_PANE_DESCRIPTOR_ID,
+} from '@kontourai/station-contracts/workspace-evidence-panels';
+import { expect, type Page } from '@playwright/test';
+import {
+  codingViewItem,
   codingViewRail,
   openCodingView,
+  seedDeclaredDevStack,
   selectCodingPane,
 } from './helpers/coding-stack';
 import { contrastRatio } from './helpers/color-contrast';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -13,11 +24,19 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import {
   installVisualViewportFixture,
   setVisualViewport,
 } from './helpers/visual-viewport';
+
+const REVIEW_DRILL_INS = [
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID,
+  WORKSPACE_PLAN_PANE_DESCRIPTOR_ID,
+  WORKSPACE_READINESS_PANE_DESCRIPTOR_ID,
+];
 
 const READINESS_SNAPSHOT = {
   configured: true,
@@ -127,6 +146,7 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   }
   await installMockOrchestrationSse(page);
   await seedOrchestrationRoutes(page);
+  await seedDeclaredDevStack(page, REVIEW_DRILL_INS);
   await seedDeveloperPreview(
     page,
     'experimentalFlowEnabled',
@@ -163,17 +183,40 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   );
 }
 
-const selectWorkspacePane = selectCodingPane;
+async function openReviewStack(page: Page, search = '') {
+  const [layout] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/projects/dev/layouts/code',
+    ),
+    page.goto(`/projects/dev/layouts/code${search}`),
+  ]);
+  expect(layout.ok()).toBe(true);
+  await expect(page.locator('.coding-workbench')).toBeVisible();
+}
 
-test.describe('Coding Layout Inspector — a tool configured', () => {
+test('a declared stack cannot expose Plan or Readiness with the previews off', async ({
+  page,
+}) => {
+  await seedOrchestrationRoutes(page);
+  await seedDeveloperPreview(page);
+  await seedDeclaredDevStack(page, REVIEW_DRILL_INS);
+  await openReviewStack(page);
+  await expect(codingViewItem(page, 'Files')).toBeVisible();
+  await expect(codingViewItem(page, 'Plan')).toHaveCount(0);
+  await expect(codingViewItem(page, 'Readiness')).toHaveCount(0);
+});
+
+test.describe('Review stack — a tool configured', () => {
   test.beforeEach(async ({ page }) => {
     await seedCommonRoutes(page);
     await seedInspectorConfig(page);
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await openReviewStack(page, '?chat=conv-1');
   });
 
   test('renders the workflow plan on the Plan pane', async ({ page }) => {
-    await selectWorkspacePane(page, 'Plan');
+    await selectCodingPane(page, 'Plan');
     const planPanel = page.locator('.workflow-plan-panel');
     await expect(planPanel.getByText('Workflow plan')).toBeVisible();
     await expect(
@@ -185,7 +228,7 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
   test('switches to the Readiness tab and shows the verdict', async ({
     page,
   }) => {
-    await selectWorkspacePane(page, 'Readiness');
+    await selectCodingPane(page, 'Readiness');
     await expect(page.getByText('Merge readiness')).toBeVisible();
     await expect(page.getByText('Not ready')).toBeVisible();
     // Inactive panes remain mounted for state continuity but are not visible.
@@ -193,7 +236,7 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
   });
 
   test('verdict StatusBadge has readable contrast', async ({ page }) => {
-    await selectWorkspacePane(page, 'Readiness');
+    await selectCodingPane(page, 'Readiness');
     const verdict = page
       .locator('.readiness-panel__overall')
       .getByText('Not ready', { exact: true });
@@ -204,17 +247,23 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
   test('switches between inspector panes without duplicating either surface', async ({
     page,
   }) => {
-    // The layout lands on the conversation; no pane is drilled into yet,
-    // and the Coding occurrence is the Chat page rather than a tab.
+    // The Project's Coding tab lands on the conversation: no pane is open yet,
+    // and the page inside that tab does not offer Coding again.
+    const coding = page.getByRole('tabpanel', { name: 'Coding', exact: true });
     await expect(
-      page.getByRole('region', { name: 'Chat', exact: true }),
+      coding.getByRole('region', { name: 'Chat', exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('tab', { name: 'Coding', exact: true }),
+      coding.getByRole('tab', { name: 'Coding', exact: true }),
     ).toHaveCount(0);
-    await selectWorkspacePane(page, 'Plan');
+    for (const pane of ['Plan', 'Readiness'])
+      await expect(codingViewItem(page, pane)).toHaveAttribute(
+        'aria-pressed',
+        'false',
+      );
+    await selectCodingPane(page, 'Plan');
     await expect(page.locator('.workflow-plan-panel')).toBeVisible();
-    await selectWorkspacePane(page, 'Readiness');
+    await selectCodingPane(page, 'Readiness');
     await expect(page.getByText('Merge readiness')).toBeVisible();
     // One drill-in on screen at a time; the Plan surface is never doubled.
     expect(
@@ -225,7 +274,7 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
   test('surfaces runtime approval state on the plan panel', async ({
     page,
   }) => {
-    await selectWorkspacePane(page, 'Plan');
+    await selectCodingPane(page, 'Plan');
     const planPanel = page.locator('.workflow-plan-panel');
     await waitForMockOrchestrationSse(page);
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
@@ -246,63 +295,136 @@ test.describe('Coding Layout Inspector — a tool configured', () => {
   });
 });
 
-test.describe('Coding Layout Inspector — setup CTA (not configured)', () => {
+test.describe('Review stack — setup CTA (not configured)', () => {
   test('Plan tab shows the "Add a delivery flow" setup CTA behind a confirm', async ({
     page,
   }) => {
     // No seeded chat → no plan artifact, so the Plan tab shows the empty CTA.
     await seedCommonRoutes(page, { withChat: false });
-    // Readiness configured, flow not.
-    await seedInspectorConfig(page, {
-      flow: { initialized: false, definitions: [] },
-    });
-    let flowInitCalled = false;
-    await page.route('**/api/projects/*/flow/init', (route) => {
-      flowInitCalled = true;
+    const flow = { initialized: false, definitions: [] };
+    await seedInspectorConfig(page, { flow });
+    let writes = 0;
+    await page.route('**/api/projects/dev/flow/init', (route) => {
+      expect(route.request().method()).toBe('POST');
+      if (++writes === 1) {
+        return route.fulfill({
+          status: 403,
+          json: { success: false, error: 'Access denied' },
+        });
+      }
+      flow.initialized = true;
       return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: { outcome: 'created', initialized: true, definitions: [] },
-        }),
+        json: { success: true, data: { outcome: 'created', ...flow } },
       });
     });
 
-    // Seed without a chat plan artifact so the Plan tab shows the empty CTA.
-    await page.goto('/projects/dev/layouts/code');
+    await openReviewStack(page);
 
-    await selectWorkspacePane(page, 'Plan');
+    await selectCodingPane(page, 'Plan');
     await expect(page.getByText('No delivery flow')).toBeVisible();
-    await page.getByRole('button', { name: 'Add a delivery flow' }).click();
-
-    // Confirm modal protects the file-writing action.
+    const add = page.getByRole('button', { name: 'Add a delivery flow' });
+    const confirm = page.getByRole('button', { name: 'Add flow' });
+    await add.click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    expect(flowInitCalled).toBe(false);
-    await page.getByRole('button', { name: 'Add flow' }).click();
-    await expect.poll(() => flowInitCalled).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes).toBe(0);
+    await add.click();
+    await confirm.click();
+    await expect(
+      page.getByText('Station refused to add a delivery flow.'),
+    ).toBeVisible();
+    expect(writes).toBe(1);
+    await add.click();
+    await confirm.click();
+    await expect(page.locator('.workflow-plan-panel')).toBeVisible();
+    await expect(add).toHaveCount(0);
+    expect(writes).toBe(2);
   });
 
-  test('keeps the unconfigured Plan pane explicit in the workspace catalog', async ({
+  test('keeps the setup actions below the explanation on a narrow Plan pane', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
     await seedCommonRoutes(page, { withChat: false });
     await seedInspectorConfig(page, {
       readiness: { configured: false, reason: 'no-veritas-dir' },
       flow: { initialized: false, definitions: [] },
       bundles: [],
     });
-    await page.goto('/projects/dev/layouts/code');
+    await openReviewStack(page);
 
-    await selectWorkspacePane(page, 'Plan');
+    await selectCodingPane(page, 'Plan');
     await expect(page.getByText('No delivery flow')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Add a delivery flow' }),
-    ).toBeVisible();
+    const add = page.getByRole('button', { name: 'Add a delivery flow' });
+    const description = page.getByText(
+      'Track gates, evidence and steps that need another pass.',
+    );
+    await expect(add).toBeVisible();
+    await expect(description).toBeVisible();
+    const text = await description.boundingBox();
+    const button = await add.boundingBox();
+    expect(button!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
+    expect(button!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  });
+
+  test('manual setup keeps the Veritas command and Docs link usable on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await seedCommonRoutes(page, { withChat: false });
+    const command = 'pnpm add -w -D @kontourai/veritas';
+    const readiness = { configured: false, reason: 'no-veritas-dir' };
+    await seedInspectorConfig(page, { readiness });
+    let writes = 0;
+    await page.route('**/api/projects/dev/readiness/init', (route) => {
+      expect(route.request().method()).toBe('POST');
+      writes++;
+      if (writes === 2) Object.assign(readiness, READINESS_SNAPSHOT);
+      return route.fulfill({
+        json: {
+          success: true,
+          data:
+            writes === 1
+              ? { outcome: 'no-cli', command }
+              : { outcome: 'created' },
+        },
+      });
+    });
+    await openReviewStack(page);
+    await selectCodingPane(page, 'Readiness');
+    await page.getByRole('button', { name: 'Set up readiness' }).click();
+    await page.getByRole('button', { name: 'Set up', exact: true }).click();
+    const code = page.getByText(command, { exact: true });
+    await expect(code).toBeVisible();
+    expect(await contrastRatio(code)).toBeGreaterThanOrEqual(4.5);
+    expect(
+      await code.evaluate(
+        (e) => e.parentElement!.scrollWidth - e.parentElement!.clientWidth,
+      ),
+    ).toBe(0);
+    const panel = page.getByRole('region', { name: 'Merge readiness' });
+    for (const control of [
+      panel.getByRole('link', { name: 'Docs' }),
+      panel.getByRole('button', { name: 'Copy command' }),
+      panel.getByRole('button', { name: 'Retry setup' }),
+    ]) {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
+    expect(writes).toBe(1);
+    await panel.getByRole('button', { name: 'Retry setup' }).click();
+    await page.getByRole('button', { name: 'Set up', exact: true }).click();
+    await expect(panel.getByText('npm test', { exact: true })).toBeVisible();
+    expect(writes).toBe(2);
+    await expect(code).toHaveCount(0);
   });
 });
 
-test.describe('Coding Layout — mobile single-panel workspace', () => {
+test.describe('Review stack — mobile single-panel workspace', () => {
   test.use({ viewport: { width: 412, height: 915 } }); // Pixel 7
 
   test.beforeEach(async ({ page }) => {
@@ -337,7 +459,7 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
         }),
       }),
     );
-    // Coding layouts use the project-bound preview route, which accepts only
+    // Project file previews accept only
     // workspace-relative paths rather than a caller-supplied filesystem root.
     await page.route('**/api/projects/dev/file-preview', (route) =>
       route.fulfill({
@@ -356,16 +478,44 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
     );
   });
 
+  test('the chat workspace header keeps the phone tool picker for the selected plan', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await openReviewStack(page, '?chat=conv-1');
+    const header = page.locator('.chat-workspace-header');
+    const picker = header.getByRole('button', {
+      name: 'Switch tool, current: Chat',
+    });
+    await expect(picker).toBeVisible();
+    expect((await picker.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    await selectCodingPane(page, 'Plan');
+    await expect(
+      page.getByRole('heading', { name: 'Shipping plan' }),
+    ).toBeVisible();
+    await openCodingView(page, 'Chat');
+    await expect(picker).toBeVisible();
+    await expect(
+      header.getByText('Dev Agent Chat', { exact: true }),
+    ).toBeVisible();
+  });
+
   test('switches file, plan, and terminal panes without losing the selected file', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await openReviewStack(page, '?chat=conv-1');
 
     const dock = page.getByRole('region', { name: 'Chat dock', exact: true });
     await expect(dock).toBeVisible();
-    await selectWorkspacePane(page, 'Files');
+    await selectCodingPane(page, 'Files');
     await expect(dock).toBeHidden();
-    await expect(page.getByRole('tab')).toHaveCount(0);
+    const workbench = page.locator('.coding-workbench');
+    await expect(
+      workbench.getByRole('region', { name: 'Files', exact: true }),
+    ).toBeVisible();
+    await expect(workbench.getByRole('tab')).toHaveCount(0);
 
     await page.getByRole('button', { name: /^Switch tool, current:/ }).click();
     const tools = page.getByRole('dialog', { name: 'Tools', exact: true });
@@ -386,20 +536,20 @@ test.describe('Coding Layout — mobile single-panel workspace', () => {
       page.getByText('State stays here.', { exact: false }),
     ).toBeVisible();
 
-    await selectWorkspacePane(page, 'Plan');
+    await selectCodingPane(page, 'Plan');
     await expect(page.getByText('Workflow plan')).toBeVisible();
 
-    await selectWorkspacePane(page, 'README.md');
+    await selectCodingPane(page, 'README.md');
     await expect(
       page.getByText('State stays here.', { exact: false }),
     ).toBeVisible();
-    await selectWorkspacePane(page, 'Terminal');
+    await selectCodingPane(page, 'Terminal');
     const terminal = page.locator('.coding-workbench__page--drill-in');
     await expect(terminal.getByTitle('New terminal')).toBeVisible();
     await setVisualViewport(page, 480, 12);
     await expect
       .poll(async () => {
-        const box = await page.locator('.coding-workbench').boundingBox();
+        const box = await workbench.boundingBox();
         return box ? box.y + box.height : Number.POSITIVE_INFINITY;
       })
       .toBeLessThanOrEqual(492);

@@ -1,7 +1,15 @@
-import type { HostResourceSnapshot } from '@kontourai/station-contracts/system-status';
+import type {
+  HostResourceSnapshot,
+  PeerMachineLoad,
+} from '@kontourai/station-contracts/system-status';
+import { useQuery } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { apiErrorMessage } from '../api-core';
-import { type ApiRequestScope, authenticatedFetch } from '../client/http';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+  readEnvelopeData,
+} from '../client/http';
 import { type QueryConfig, useApiQuery } from '../query-core';
 // ── Runtime resource posture (station#3089) ───────────────────────────────
 //
@@ -80,6 +88,55 @@ export function useResourcePostureForApiBaseQuery(
  * free to over-poll.
  */
 const RESOURCE_POSTURE_POLL_MS = 15_000;
+
+/** A connection that shares nothing is asked again rarely, in case that changes. */
+const UNSHARED_POLL_MS = 60_000;
+
+/**
+ * How a paired Station's machine is coping, read by the open Station. It is
+ * asked only while something on screen shows it. The saved connection's
+ * revision is part of the request, so a changed connection never answers for
+ * the one on screen.
+ */
+export function usePeerMachineLoadQuery(
+  apiBase: string,
+  peer: { environmentId: string; updatedAt: number },
+  config?: QueryConfig<PeerMachineLoad> & { requestScope?: ApiRequestScope },
+) {
+  const { requestScope, ...options } = config ?? {};
+  return useQuery<PeerMachineLoad>({
+    queryKey: [
+      'peer-machine-load',
+      apiBase,
+      requestScope?.authorityKey,
+      peer.environmentId,
+      peer.updatedAt,
+    ],
+    queryFn: async ({ signal }): Promise<PeerMachineLoad> => {
+      const query = new URLSearchParams({
+        environmentId: peer.environmentId,
+        updatedAt: String(peer.updatedAt),
+      });
+      const response = await authenticatedFetch(
+        `${apiBase}/api/environments/peers/machine-load?${query}`,
+        { requestScope, signal },
+      );
+      // An older Station, or one with Fleet turned off, has no such reading.
+      if (response.status === 404) return { state: 'unsupported' };
+      return readEnvelopeData<PeerMachineLoad>(
+        response,
+        'Failed to load machine load',
+      );
+    },
+    retry: false,
+    refetchOnMount: 'always',
+    refetchInterval: ({ state }) =>
+      state.data?.state === 'not-shared' || state.data?.state === 'unsupported'
+        ? UNSHARED_POLL_MS
+        : RESOURCE_POSTURE_POLL_MS,
+    ...options,
+  });
+}
 
 export function useResourcePostureQuery(
   config?: QueryConfig<ResourcePostureVM>,

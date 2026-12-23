@@ -161,7 +161,7 @@ describe('TrustPanel', () => {
 
     // Evidence drill-down.
     const evidenceButtons = screen.getAllByRole('button', {
-      name: 'Evidence',
+      name: /Evidence for candidate-/,
     });
     expect(evidenceButtons).toHaveLength(2);
     fireEvent.click(evidenceButtons[0]);
@@ -224,6 +224,79 @@ describe('TrustPanel', () => {
     expect(screen.getByRole('alert').textContent).toContain(
       'Try again in a moment.',
     );
+  });
+
+  test('a shadowed file cannot impersonate a selectable report and Veritas keeps its origin', () => {
+    const shadowed = {
+      ...OLDER_SUMMARY,
+      id: VALID_SUMMARY.id,
+      modifiedAt: '2026-08-01T00:00:00.000Z',
+    };
+    bundlesState.data = [
+      VALID_SUMMARY,
+      shadowed,
+      {
+        ...OLDER_SUMMARY,
+        id: 'veritas-readiness',
+        source: 'veritas-evidence',
+        plugin: undefined,
+      },
+    ];
+    render(<TrustPanel projectSlug="dev" />);
+    expandPanel();
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['survey-session (workspace)', 'veritas-readiness (Veritas)']);
+  });
+
+  test('does not show a cached report for a replaced file with the same id', () => {
+    bundlesState.data = [VALID_SUMMARY];
+    reportState.data = REPORT_RESULT;
+    const view = render(<TrustPanel projectSlug="dev" />);
+    expandPanel();
+    expect(screen.getByText(/candidate-12/)).toBeTruthy();
+    bundlesState.data = [
+      { ...VALID_SUMMARY, modifiedAt: '2026-06-13T01:00:00.000Z' },
+    ];
+    view.rerender(<TrustPanel projectSlug="dev" />);
+    expect(screen.queryByText(/candidate-12/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  test('a denied inventory refresh withdraws the cached report and its detail read', () => {
+    bundlesState.data = [VALID_SUMMARY];
+    reportState.data = REPORT_RESULT;
+    const view = render(<TrustPanel projectSlug="dev" />);
+    expandPanel();
+    expect(screen.getByText(/candidate-12/)).toBeTruthy();
+    bundlesState.error = new Error('access denied');
+    view.rerender(<TrustPanel projectSlug="dev" />);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText(/candidate-12/)).toBeNull();
+    expect(reportQueryArgs.at(-1)).toEqual(['dev', null]);
+    bundlesState.error = null;
+    view.rerender(<TrustPanel projectSlug="dev" />);
+    expect(screen.getByText(/candidate-12/)).toBeTruthy();
+  });
+
+  test('only an available selection in the current Project can drive a report read', () => {
+    bundlesState.data = [VALID_SUMMARY, OLDER_SUMMARY];
+    const view = render(<TrustPanel projectSlug="first" />);
+    expandPanel();
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: OLDER_SUMMARY.id },
+    });
+    expect(reportQueryArgs.at(-1)).toEqual(['first', OLDER_SUMMARY.id]);
+    bundlesState.data = [VALID_SUMMARY];
+    view.rerender(<TrustPanel projectSlug="first" />);
+    expect(reportQueryArgs.at(-1)).toEqual(['first', VALID_SUMMARY.id]);
+    bundlesState.isPlaceholderData = true;
+    view.rerender(<TrustPanel projectSlug="other" />);
+    expect(reportQueryArgs.at(-1)).toEqual(['other', null]);
+    bundlesState.isPlaceholderData = false;
+    bundlesState.data = [VALID_SUMMARY, OLDER_SUMMARY];
+    view.rerender(<TrustPanel projectSlug="other" />);
+    expect(reportQueryArgs.at(-1)).toEqual(['other', VALID_SUMMARY.id]);
   });
 
   // archive#3092 — a project (or bundle) switch must not blank a populated

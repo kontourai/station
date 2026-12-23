@@ -44,6 +44,7 @@ export function createAttentionRoutes(
       approve: boolean;
       deny: boolean;
       numberEntry?: 'here' | 'passkey-page';
+      mayShareLoad?: true;
     };
     /**
      * #2323 S5: whether THIS request's caller is the Station operator, the

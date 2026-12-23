@@ -37,3 +37,78 @@
 .room-agent-profile dd {
   margin: 0;
 }
+
+.agent-stewardship__offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.agent-stewardship__offer > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-stewardship__history {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  padding: var(--k-space-2) 0 0;
+  list-style: none;
+}
+
+.agent-stewardship__history time {
+  display: block;
+  color: var(--k-text-muted);
+}
+
+.project-agent-roster {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-agent-roster > li {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  padding-block: var(--k-space-2);
+}
+
+.project-agent-roster .room-agent-profile-trigger {
+  align-self: center;
+  margin: 0;
+}
+
+.project-agent-roster > li > span:not([class]) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.project-agent-roster > li > span > span {
+  display: block;
+  color: var(--k-text-muted);
+}
+
+.room-agent-profile__refresh {
+  --icon-button-size: 44px;
+}
+
+.room-agent-profile__footer {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+}
+
+.room-agent-profile__footer > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--k-text-muted);
+}
+
+.agent-stewardship > .button {
+  justify-self: start;
+}

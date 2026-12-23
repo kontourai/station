@@ -26,6 +26,7 @@ import {
   INTERNAL_API_TOKEN_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -175,7 +176,7 @@ describe('no HTTP route returns an outbound peer bearer (#2377 C2b)', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
       }),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       sshEnvironmentService: deepStub({
         list: () => [],

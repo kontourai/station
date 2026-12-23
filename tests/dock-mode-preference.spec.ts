@@ -14,6 +14,11 @@ import {
   installE2EMockedStationConnection,
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
+import {
+  installMockOrchestrationSse,
+  seedActiveChats,
+  seedOrchestrationRoutes,
+} from './helpers/orchestration';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
 import {
   enableChatWorkspacePreview,
@@ -231,16 +236,48 @@ test.describe('Dock Mode Preference', () => {
       page.locator('.chat-dock__header').getByText('Start a chat'),
     ).toHaveCount(0);
 
+    // An empty dock opens on the New chat page, whose bar does not offer the
+    // page it is already on.
     await page.locator('.chat-dock__header').click();
     await settleDock(page);
     const legacyDock = page.locator('#chat-dock');
+    await expect(
+      legacyDock.getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
     const hideChats = legacyDock.getByRole('button', {
       name: /^Hide chats(?:,|$)/,
     });
-    if (await hideChats.isVisible()) await hideChats.click();
     const legacyNew = legacyDock
       .locator('.chat-dock__tab-actions')
       .getByRole('button', { name: 'New chat', exact: true });
+    await expect(legacyNew).toHaveCount(0);
+
+    // With a chat on screen the bar offers New chat again once the Chats
+    // list, which has its own, is closed.
+    await seedActiveChats(page, [
+      {
+        sessionId: 'session-1',
+        conversationId: 'conv-1',
+        agentSlug: 'dev-agent',
+        title: 'Dock sizing',
+        model: 'claude-sonnet',
+        provider: 'codex',
+        providerOptions: {},
+        projectSlug: 'dev',
+        projectName: 'Dev',
+        orchestrationSessionStarted: true,
+        inputHistory: [],
+        ephemeralMessages: [],
+      },
+    ]);
+    await installMockOrchestrationSse(page);
+    await seedOrchestrationRoutes(page);
+    await page.goto('/?dock=open&chat=conv-1');
+    await settleDock(page);
+    await expect(
+      legacyDock.getByRole('region', { name: 'New chat', exact: true }),
+    ).toHaveCount(0);
+    await hideChats.click();
     await expect(legacyNew).toHaveCount(1);
     const legacyMore = legacyDock.getByRole('button', {
       name: /^More dock actions/,
@@ -256,16 +293,20 @@ test.describe('Dock Mode Preference', () => {
       Math.max(...legacyHeights) - Math.min(...legacyHeights),
     ).toBeLessThanOrEqual(1);
 
+    // The preview's bar draws New chat itself; its menu does not repeat it.
     await enableChatWorkspacePreview(page);
-    await page.goto('/?dock=open');
+    await page.goto('/?dock=open&chat=conv-1');
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
     const more = dock.getByRole('button', { name: 'More', exact: true });
     const hide = dock.getByRole('button', { name: 'Hide chat', exact: true });
+    const barNew = dock.getByRole('button', { name: 'New chat', exact: true });
     await expect(more).toBeVisible();
     await expect(hide).toBeVisible();
+    await expect(barNew).toHaveCount(1);
+    await expect(barNew).toBeVisible();
 
     const boxes = await Promise.all(
-      [more, hide].map((button) => button.boundingBox()),
+      [barNew, more, hide].map((button) => button.boundingBox()),
     );
     for (const box of boxes) {
       expect(box!.width).toBeGreaterThanOrEqual(28);
@@ -275,12 +316,10 @@ test.describe('Dock Mode Preference', () => {
     const heights = boxes.map((box) => box!.height);
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
     await more.click();
-    const newChat = page.getByRole('menuitem', {
-      name: 'New chat',
-      exact: true,
-    });
-    await expect(newChat).toHaveCount(1);
-    await expect(newChat).toBeVisible();
+    await expect(page.getByRole('menuitem').first()).toBeVisible();
+    await expect(
+      page.getByRole('menuitem', { name: 'New chat', exact: true }),
+    ).toHaveCount(0);
   });
 
   // The current inbox toggle contract unmounts the panel when closed and
@@ -493,17 +532,41 @@ test.describe('Dock Mode Preference', () => {
     await page.goto('/projects/dev/layouts/code');
     await settleDock(page);
 
-    // Cycle dock mode with keyboard shortcut
-    await page.keyboard.press('Meta+Shift+M');
-    await settleDock(page);
+    const dock = page.locator('.chat-dock');
+    await expect(dock).toHaveClass(/chat-dock--bottom/);
 
-    // URL should now contain dockSlotPlacement, cycled from the device setting.
-    const url = new URL(page.url());
-    expect(url.searchParams.has('dockSlotPlacement')).toBe(true);
+    // The old Coding address lands on the Project with the dock open and the
+    // cursor in New chat. Dock shortcuts do not run from a text box
+    // (`shouldIgnoreShortcut`), so leave it first.
+    const draft = dock.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await expect(draft).toBeFocused();
+    await draft.evaluate((element) => (element as HTMLElement).blur());
+
+    // Cycle dock mode with keyboard shortcut
+    await page.keyboard.press('ControlOrMeta+Shift+M');
+
+    // The dock moves, then the choice reaches the URL and this device's
+    // setting.
+    await expect(dock).toHaveClass(/chat-dock--left/);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('dockSlotPlacement'))
+      .toBe('left');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(
+              localStorage.getItem('station-device-settings-v1') ?? '{}',
+            ).values?.dockSlotPlacement,
+        ),
+      )
+      .toBe('left');
 
     // archive#1989 keeps its documented Developer chord; the two global actions must
     // remain distinct instead of silently resolving by registration priority.
-    await page.keyboard.press('Meta+Shift+D');
+    await page.keyboard.press('ControlOrMeta+Shift+D');
     await expect.poll(() => new URL(page.url()).pathname).toBe('/developer');
   });
 

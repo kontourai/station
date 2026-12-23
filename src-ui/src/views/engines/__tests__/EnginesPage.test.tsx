@@ -8,6 +8,7 @@
 
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { _setApiBase } from '@kontourai/station-sdk';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
@@ -28,6 +29,7 @@ const state = vi.hoisted(() => ({
   detected: [] as unknown[],
   unregistered: [] as unknown[],
   acp: [] as unknown[],
+  failedRead: '' as string,
   accounts: {} as Record<string, unknown>,
   usage: {} as Record<string, unknown>,
   defaultId: undefined as string | undefined,
@@ -42,12 +44,13 @@ const addEngine = vi.fn();
 vi.mock('../../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
 }));
+const operatorScope = vi.hoisted(() => ({
+  apiBase: 'https://station.example.test',
+  authorityKey: 'k',
+  isCurrent: () => true,
+}));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'https://station.example.test',
-    authorityKey: 'k',
-    isCurrent: () => true,
-  }),
+  useHostRequestAuthorityScope: () => operatorScope,
 }));
 vi.mock('../../../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => ({
@@ -105,18 +108,20 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: (id: string) => ({
     data: state.accounts[id],
+    isError: state.failedRead === 'accounts',
     isLoading: false,
-    isSuccess: id in state.accounts,
+    isSuccess: id in state.accounts && state.failedRead !== 'accounts',
   }),
   useEngineAccountUsageQuery: (id: string) => ({
     data: state.usage[id],
+    isError: state.failedRead === 'usage',
     isLoading: false,
   }),
 }));
 
 import { EnginesPage } from '../EnginesPage';
 
-const API = 'https://station.example.test';
+const API = operatorScope.apiBase;
 
 function render(element: ReactElement) {
   const queryClient = new QueryClient({
@@ -128,6 +133,7 @@ function render(element: ReactElement) {
 }
 
 afterEach(() => {
+  setClientCredentialResolver(undefined);
   _setApiBase('');
   vi.unstubAllGlobals();
 });
@@ -190,6 +196,11 @@ function group(name: string) {
 
 describe('EnginesPage', () => {
   beforeEach(() => {
+    _setApiBase(API);
+    setClientCredentialResolver(() => ({
+      origin: API,
+      requestAuthority: operatorScope,
+    }));
     navigate.mockReset();
     refetchEngines.mockReset();
     reconnect.mockReset();
@@ -203,6 +214,7 @@ describe('EnginesPage', () => {
       detected: [FOUND],
       unregistered: [],
       acp: [],
+      failedRead: '',
       accounts: {
         claude: {
           activeProfileRef: 'personal',
@@ -219,7 +231,14 @@ describe('EnginesPage', () => {
       usage: {
         claude: {
           status: 'ok',
-          windows: [{ id: 'weekly', label: 'Weekly limit', usedPercent: 38 }],
+          windows: [
+            {
+              id: 'weekly',
+              scope: 'account',
+              label: 'Weekly limit',
+              usedPercent: 38,
+            },
+          ],
         },
       },
       defaultId: 'claude',
@@ -244,26 +263,23 @@ describe('EnginesPage', () => {
   ])(
     'the $name switch saves exactly once through its owner',
     async ({ id, name, route, acp }) => {
-      _setApiBase(API);
       if (acp) state.acp = [{ id }];
       const loaded = acp ? OPENCODE : CLAUDE;
-      const fetch = vi.fn(async () =>
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
         Response.json({ success: true, data: { ...loaded, enabled: false } }),
       );
       vi.stubGlobal('fetch', fetch);
       const { rerender } = render(<EnginesPage />);
       fireEvent.click(screen.getByRole('switch', { name: `${name} on` }));
       await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
-      const [[url, options]] = fetch.mock.calls as unknown as [
-        [string, RequestInit],
-      ];
+      const [[url, options]] = fetch.mock.calls;
       expect(url).toBe(API + route);
-      expect(options.method).toBe('PUT');
-      expect(JSON.parse(String(options.body))).toMatchObject({
+      expect(options?.method).toBe('PUT');
+      expect(JSON.parse(String(options?.body))).toMatchObject({
         enabled: false,
       });
       if (acp)
-        expect(JSON.parse(String(options.body))).toEqual({ enabled: false });
+        expect(JSON.parse(String(options?.body))).toEqual({ enabled: false });
       state.engines = [{ ...loaded, enabled: false, status: 'disabled' }];
       rerender(
         <QueryClientProvider client={new QueryClient()}>
@@ -278,20 +294,18 @@ describe('EnginesPage', () => {
   );
 
   test('a refused switch reports the error and preserves the saved setting', async () => {
-    _setApiBase(API);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json(
-          { success: false, error: 'The engine could not be saved.' },
-          { status: 400 },
-        ),
+    const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+      Response.json(
+        { success: false, error: 'The engine could not be saved.' },
+        { status: 400 },
       ),
     );
+    vi.stubGlobal('fetch', fetch);
     render(<EnginesPage />);
     const toggle = screen.getByRole('switch', { name: 'Claude Code on' });
     fireEvent.click(toggle);
     expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(1);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
@@ -326,6 +340,43 @@ describe('EnginesPage', () => {
       'href',
       expect.stringContaining('/customize/engines/claude'),
     );
+  });
+
+  test.each(['accounts', 'usage'])(
+    'a failed %s refresh cannot present a cached allowance',
+    (read) => {
+      state.failedRead = read;
+      render(<EnginesPage />);
+      expect(screen.queryByText(/% left/)).toBeNull();
+      if (read === 'accounts')
+        expect(screen.queryByText(/Personal Max/)).toBeNull();
+    },
+  );
+
+  test('a missing active profile never borrows the first account or its allowance', () => {
+    state.accounts.claude = {
+      activeProfileRef: 'missing',
+      accounts: [{ ref: 'personal', label: 'Personal Max' }],
+    };
+    render(<EnginesPage />);
+    expect(screen.queryByText(/Personal Max/)).toBeNull();
+    expect(screen.queryByText(/% left/)).toBeNull();
+  });
+
+  test('an exhausted reported window shows zero left', () => {
+    state.usage.claude = {
+      status: 'ok',
+      windows: [
+        {
+          id: 'weekly',
+          scope: 'account',
+          label: 'Weekly limit',
+          usedPercent: 100,
+        },
+      ],
+    };
+    render(<EnginesPage />);
+    expect(screen.getByText('0% left')).toBeTruthy();
   });
 
   test('an engine with no readable allowance shows no meter', () => {

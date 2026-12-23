@@ -160,7 +160,11 @@
 
     "src-ui/src/components/first-run/unpaired-sample.ts",
 
-    "tests/screenshots.spec.ts"
+    "tests/screenshots.spec.ts",
+
+    "packages/shared/src/runtime-event-projection.ts",
+
+    "packages/shared/src/conversation-message.ts"
   ],
 
   "checks": [

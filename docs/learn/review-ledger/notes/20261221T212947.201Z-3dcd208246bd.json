@@ -1,0 +1,21 @@
+{
+  "revision": "53f8bbed08e9cca0e192033c7acd07314af1e451",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Traced a concurrent device edit from Change access to the conditional scope write. The editor refreshes its list on scope_changed for the current sign-in and keeps the original condition until reopened. The map still describes the credential and device authority boundaries accurately.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the instruction to reopen Change access against the conflict and save paths. On a stale edit the next opening now reads the refreshed grant. The participation choice and Project role cap still apply as documented.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the device edit, rename and removal handlers alongside useDeviceAdmin. Editor focus and draft cleanup run separately from the operator confirmation. The documented consent and cancellation steps remain accurate. This review adds no physical authenticator evidence.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the expectedScope request, conflict response and device list refresh. A stale write causes a read and requires a new user choice before another write. Integration clients still use the same authority and endpoint contracts.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Compared the device scope editor with the pilot account and Project role rules. Reopening a grant after another editor changed it does not affect how the Station limits shared work by role. The historical pilot results remain scoped to their original revision.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Reviewed the shared button refs and existing query refresh in the device editor. Returning focus on close and reading a changed grant use existing APIs and leave the documented integration dependencies unchanged.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the invitation and first approval path against the later Change access flow. Restoring focus and keeping another device draft open on a late save do not change how a new device receives its first grant.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"README.md","note":"Reviewed initial guest read access against edits to an existing device. Conflict recovery reads the current grant and makes no automatic second write. The initial access description remains accurate.","inputs":["README.md"]}
+  ]
+}

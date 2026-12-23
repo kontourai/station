@@ -1,31 +1,56 @@
-/* Both windows side by side while they fit; one column of full-width bars when
-   they do not. */
 .account-windows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-  gap: var(--k-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  font-variant-numeric: tabular-nums;
 }
+/* The summary and the bar share a line while both fit, then stack. */
 .account-windows > li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--k-space-1) var(--k-space-3);
-  font-size: var(--k-text-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--k-space-2) var(--k-space-5);
+  padding: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  overflow-wrap: anywhere;
+}
+.account-windows__summary {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--k-space-3);
+  min-inline-size: 0;
 }
 .account-windows__label {
-  color: var(--k-text);
+  flex: 1 1 10rem;
+  font-weight: var(--st-w-medium);
 }
 .account-windows__left {
+  font-size: var(--k-text-lg);
   color: var(--k-text);
-  font-weight: 600;
+}
+.account-windows__allowance {
+  display: grid;
+  flex: 3 1 14rem;
+  gap: var(--k-space-1);
+  min-inline-size: 0;
 }
 .account-windows__reset {
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
-.account-windows .allowance-meter,
-.account-windows__reset {
-  grid-column: 1 / -1;
+.account-windows__reset time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.account-windows .allowance-meter {
+  block-size: var(--k-space-5);
+  --allowance-track: color-mix(in srgb, var(--meter-fill) 8%, transparent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M-1 1L1 -1M0 10L10 0M9 11L11 9' stroke='gray' stroke-opacity='.32'/%3E%3C/svg%3E");
 }

@@ -52,9 +52,8 @@ function AgentsViewForStation({
     saveState,
     checkSave,
     editorId,
-    enableError,
     enableInFlight,
-    enrich,
+    draftInstructions,
     error,
     form,
     handleConfigureConnection,
@@ -65,7 +64,7 @@ function AgentsViewForStation({
     handleRetryLoad,
     handleSave,
     integrationTools,
-    isAcp,
+    isAcpManaged,
     isCreating,
     isEnriching,
     isLoading,
@@ -77,7 +76,8 @@ function AgentsViewForStation({
     notFound,
     selectedAgent,
     selectedIsUnmaterializedEngine,
-    selectedRunnability,
+    readinessAgent,
+    readinessIssue,
     toolsActivating,
     toolsActivationTimedOut,
     activationFailure,
@@ -87,14 +87,14 @@ function AgentsViewForStation({
     setIsLocked,
     copySource,
     creationRunsOn,
+    refreshInventory,
+    refreshingInventory,
     handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent,
     engineKind,
-    setEngineKindOverride,
     createdNotice,
-    stationConnectionId,
     validationErrors,
   } = useAgentsViewModel({ agents, onNavigate, route, authority });
   const { deleteAgent } = useAgentActions();
@@ -125,13 +125,11 @@ function AgentsViewForStation({
           onDuplicate={handleDuplicate}
           onFixAgent={handleFixAgent}
           engineKind={engineKind}
-          onEngineKindChange={setEngineKindOverride}
-          stationConnectionId={stationConnectionId}
           createdNotice={createdNotice}
           onChat={() => chatWith(selectedAgent, selectedSlug)}
           selectedSlug={selectedSlug}
           selectedAgent={selectedAgent}
-          isAcp={isAcp}
+          isAcpManaged={isAcpManaged}
           isPlugin={isPlugin}
           locked={locked}
           isLocked={isLocked}
@@ -146,7 +144,7 @@ function AgentsViewForStation({
           availableSkills={availableSkills}
           integrationTools={integrationTools}
           appConfig={appConfig}
-          enrich={enrich}
+          draftInstructions={draftInstructions}
           isEnriching={isEnriching}
           onNavigate={onNavigate}
           onDeselect={handleDeselect}
@@ -156,11 +154,11 @@ function AgentsViewForStation({
           onUnlockPlugin={() => setIsLocked(false)}
           form={form}
           setForm={setForm}
-          selectedRunnability={selectedRunnability}
+          readinessAgent={readinessAgent}
+          readinessIssue={readinessIssue}
           selectedIsUnmaterializedEngine={selectedIsUnmaterializedEngine}
           onEnable={handleEnableSelected}
           enableInFlight={enableInFlight}
-          enableError={enableError}
           onConfigureConnection={handleConfigureConnection}
           toolsActivating={toolsActivating}
           toolsActivationTimedOut={toolsActivationTimedOut}
@@ -180,6 +178,8 @@ function AgentsViewForStation({
 
       {isCreating && (
         <NewAgentDialog
+          refreshInventory={refreshInventory}
+          refreshingInventory={refreshingInventory}
           agents={agents}
           form={form}
           setForm={setForm}
@@ -192,10 +192,8 @@ function AgentsViewForStation({
           error={error}
           saving={isSaving}
           engineKind={engineKind}
-          onEngineKindChange={setEngineKindOverride}
-          stationConnectionId={stationConnectionId}
           appConfig={appConfig}
-          enrich={enrich}
+          draftInstructions={draftInstructions}
           isEnriching={isEnriching}
           validationErrors={validationErrors}
         />

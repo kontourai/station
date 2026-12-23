@@ -64,15 +64,20 @@ test('a CLI that closes input fails sign-in without an uncaught host error', asy
   process.prependListener('uncaughtException', unhandled);
   const manager = new BrowserCodeLoginManager({
     env: async () => process.env,
-    spawn: (_command, _args, options) =>
-      spawn(
+    spawn: (_command, _args, options) => {
+      const child = spawn(
         process.execPath,
         [
           '-e',
           "require('fs').closeSync(0);console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');setTimeout(()=>{},10000)",
         ],
         { ...options, windowsHide: true },
-      ),
+      );
+      // Windows can accept a write after the child closes fd 0. Close the
+      // parent end too so the real stream reports the refused write.
+      if (process.platform === 'win32') child.stdin.end();
+      return child;
+    },
     verify: async () => ({ state: 'unauthenticated' }),
     capabilities: async () => ({
       engine: 'claude',
@@ -94,7 +99,13 @@ test('a CLI that closes input fails sign-in without an uncaught host error', asy
       expect(manager.get(dir)?.phase).toBe('awaiting-code'),
     );
     manager.submit(dir, 'SAMPLE#CODE', () => true);
-    await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('failed'));
+    await vi.waitFor(() =>
+      expect(manager.get(dir)).toMatchObject({
+        phase: 'failed',
+        reason:
+          'The code could not reach Claude. Check sign-in status before trying again.',
+      }),
+    );
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(unhandled).not.toHaveBeenCalled();
   } finally {
@@ -172,6 +183,49 @@ const CLAUDE_BROWSER_CAPABILITY = async () => ({
       observedMatch: '--claudeai',
     },
   ],
+});
+
+test('Claude accepts its compact authorization prompt only on the provider endpoint', async () => {
+  const dir = makeTempDir('browser-login-compact-');
+  const token = 'r-' + 'a'.repeat(43);
+  const link = `https://claude.ai/oauth/authorize?${token}`;
+  const invalid = [
+    link.replace('claude.ai', 'claude.ai.example.org'),
+    link.replace('claude.ai', 'claude.ai:8443'),
+    link.replace('claude.ai', 'user@claude.ai'),
+    link.replace('/oauth/authorize', '/other'),
+    link.replace('claude.ai', 'claude.com'),
+    link.slice(0, -1),
+    link + '&extra=1',
+    link + '#fragment',
+  ];
+  // An earlier, invalid URL must not win over the real prompt.
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    spawn: (_command, _args, options) =>
+      spawn(
+        process.execPath,
+        [
+          '-e',
+          `console.log(${JSON.stringify([...invalid, 'Paste code here if prompted >', link].join('\n'))});process.stdin.resume();`,
+        ],
+        options,
+      ),
+    verify: async () => ({ state: 'unauthenticated' }),
+    capabilities: CLAUDE_BROWSER_CAPABILITY,
+    terminate: async (child) => {
+      child.kill();
+    },
+  });
+  managers.push(manager);
+  await manager.start(dir, () => true);
+  await vi.waitFor(() =>
+    expect(manager.get(dir)).toMatchObject({
+      phase: 'awaiting-code',
+      verificationUri: link,
+    }),
+  );
+  expect(manager.cancel(dir)?.phase).toBe('cancelled');
 });
 
 /** A login that prints its prompt and then waits, with a descendant of its own. */

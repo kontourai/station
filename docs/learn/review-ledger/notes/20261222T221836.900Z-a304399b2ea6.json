@@ -1,0 +1,7 @@
+{
+  "revision": "359a9ef15acb1d83eb253433746ca07eccb6b50f",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Added the sanitize-html alert. Ran the advisory's payload through Corpus's own sanitizer settings with 2.18.1 and 2.18.2: both remove it. The audit reports zero findings after the lockfile change.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

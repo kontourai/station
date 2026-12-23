@@ -245,7 +245,9 @@ compilation is cached per platform (`Swatinem/rust-cache`, restored on every
 ref, saved only from `main`, #1455).
 
 Phase two, `nightly-native-cohort.yml`, needs the exact-SHA source usability gate and phase one, and receives the reserved identity as
-inputs. It admits the staged bytes against their stage receipts, creates the
+inputs. Admission and each publisher first check the run's
+[dependency security decision](dependency-security.md#nightly-publication). The
+workflow admits the staged bytes against their stage receipts, creates the
 promotion fence, and then publishes **per platform** (#1774): Android (Play
 internal), the shared macOS, Windows and Linux desktop prerelease, and the already-audited iOS package
 (`testflight-delivery.yml` in `delivery: upload` mode, which never rebuilds)

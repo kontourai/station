@@ -1,12 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  listProjectTerminalScripts,
-  runProjectTerminalScript,
-} from '../client/projects';
-import {
   approveTerminalRun,
   declineTerminalRun,
   listConversationTerminalRuns,
+  listProjectTerminalScripts,
+  runProjectTerminalScript,
 } from '../client/terminal-runs';
 
 function json(status: number, body: unknown): Response {

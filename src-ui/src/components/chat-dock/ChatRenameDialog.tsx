@@ -9,6 +9,7 @@ export function ChatRenameDialog({
   conversationId,
   agentSlug,
   title,
+  named,
   returnFocusTarget,
   onRename,
   onClose,
@@ -16,6 +17,8 @@ export function ChatRenameDialog({
   conversationId: string;
   agentSlug: string;
   title: string;
+  /** A person gave this name: emptying it brings the automatic title back. */
+  named: boolean;
   returnFocusTarget: HTMLElement;
   onRename: (title: string) => void;
   onClose: () => void;
@@ -24,19 +27,22 @@ export function ChatRenameDialog({
   const input = useRef<HTMLInputElement>(null);
   const rename = useRenameConversationMutation();
   const formId = 'rename-visible-chat';
+  const next = name.trim();
+  const saveable = (next !== '' || named) && next !== title;
   return (
     <Dialog
       size="sm"
       title="Rename chat"
       closeLabel="Close rename chat"
       initialFocusRef={input}
+      initialFocusPolicy="desktop"
       returnFocusTarget={returnFocusTarget}
       onClose={onClose}
       footer={
         <Button
           type="submit"
           form={formId}
-          disabled={!name.trim() || name.trim() === title || rename.isPending}
+          disabled={!saveable || rename.isPending}
         >
           Save
         </Button>
@@ -47,13 +53,12 @@ export function ChatRenameDialog({
         className="content-stack"
         onSubmit={(event) => {
           event.preventDefault();
-          const next = name.trim();
-          if (!next || next === title || rename.isPending) return;
+          if (!saveable || rename.isPending) return;
           rename.mutate(
             { conversationId, agentSlug, title: next },
             {
-              onSuccess: () => {
-                onRename(next);
+              onSuccess: (renamed) => {
+                onRename(renamed?.title ?? next);
                 onClose();
               },
             },
@@ -64,7 +69,9 @@ export function ChatRenameDialog({
           Chat name
           <input
             ref={input}
+            className="editor-input"
             value={name}
+            placeholder={named ? 'Automatic title' : undefined}
             onChange={(event) => setName(event.target.value)}
           />
         </label>

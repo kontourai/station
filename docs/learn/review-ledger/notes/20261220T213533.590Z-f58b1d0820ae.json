@@ -1,0 +1,31 @@
+{
+  "revision": "1818c58af2b07b5814318be8c8fb5d74143b2c14",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Compared the Saved page and dialog row actions in ConnectionListPanel, the browser ConnectionStore removal path and stationProfileStorage.removeProfile. Corrected Switch placement and the effect of forgetting the current saved Station. The desktop app still protects its own local Station. The CSS change removes menu clipping and lifts the open menu above adjacent controls. No grant, enrollment, storage or external transmission changed. Native removal was checked in a fixture. Verified that the page checks every saved profile on open and that only the dialog waits for a manual check on an inactive row.","inputs":["docs/guides/connections.md","src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The existing browser smoke and Connections coverage now include two saved rows at phone and desktop widths. The cases use a real local Station and an intercepted unreachable neighbor. They check the whole menu, both edges of each target, focus, editing and cancellation. The smoke manifest, runner isolation, consent scenarios and UX campaign scope are unchanged.","inputs":["tests/connect-modal.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The existing browser smoke and Connections coverage now include two saved rows at phone and desktop widths. The cases use a real local Station and an intercepted unreachable neighbor. They check the whole menu, both edges of each target, focus, editing and cancellation. The smoke manifest, runner isolation, consent scenarios and UX campaign scope are unchanged.","inputs":["tests/connect-modal.spec.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read all three callers of the multiple-folder message. Only its import moved out of startup routing. SSH continues to take precedence, ambiguous IDs are refused and paired work still requires operate scope.","inputs":["src-ui/src/utils/executionPlacement.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the saved Project default against successful, ambiguous, missing and unavailable inventories. The same notices now live next to one another outside the component. No SDK declarations or eligibility checks changed.","inputs":["src-ui/src/components/EnvironmentPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the missing and unavailable destination branches and the preserved draft after a failed comparison. The launcher now reads its notices without importing the Project picker. No change to dispatch, SSH verification, consent, approval or model selection.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the missing and unavailable destination branches and the preserved draft after a failed comparison. The launcher now reads its notices without importing the Project picker. No change to dispatch, SSH verification, consent, approval or model selection.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the missing and unavailable destination branches and the preserved draft after a failed comparison. The launcher now reads its notices without importing the Project picker. No change to dispatch, SSH verification, consent, approval or model selection.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the missing and unavailable destination branches and the preserved draft after a failed comparison. The launcher now reads its notices without importing the Project picker. No change to dispatch, SSH verification, consent, approval or model selection.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced the missing and unavailable destination branches and the preserved draft after a failed comparison. The launcher now reads its notices without importing the Project picker. No change to dispatch, SSH verification, consent, approval or model selection.","inputs":["src-ui/src/components/chat-dock/DelegationLauncher.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the ambiguous-folder callout in Computers with the same callout for saved defaults and Task launch. The shared notice kept its wording. No changes to duplicate detection, row actions or automatic reconnect.","inputs":["src-ui/src/views/connections-hub/computer-rows.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Read the saved Station steps against the machine relationships guide. Checking or forgetting a saved address here leaves incoming grants and Task connections on the receiver alone. The MCP subregistry design concerns curated sources, permissions and untrusted input, all unchanged by the page and dialog instructions.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read the saved Station steps against the machine relationships guide. Checking or forgetting a saved address here leaves incoming grants and Task connections on the receiver alone. The MCP subregistry design concerns curated sources, permissions and untrusted input, all unchanged by the page and dialog instructions.","inputs":["docs/guides/connections.md"]}
+  ]
+}

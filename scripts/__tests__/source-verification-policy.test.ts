@@ -1324,9 +1324,11 @@ describe('publisher admission for PR: CI lifecycle events', () => {
     'a source run %s on attempt %i runs the reconcile: %s',
     (action, attempt, expected) => {
       expect(admits(action, attempt)).toBe(expected);
+      // A merge group publishes from its own last job, so its `requested` run
+      // would only hold that job's lock while waiting for a runner.
       expect(
         admits(action, attempt, 'Source verification', 'merge_group'),
-      ).toBe(expected);
+      ).toBe(expected && action !== 'requested');
     },
   );
 

@@ -14,9 +14,15 @@ import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   acquireHeavyCheckSlot,
   HEAVY_CHECK_HELD_ENV,
+  PUSH_HEAD_START_MS,
+  QUEUED_AT_ENV,
+  resolveArrival,
   resolveHeavyCheckSlotCount,
 } from '../lib/heavy-check-slots.mjs';
-import { slotPath } from '../lib/typecheck-host-slots.mjs';
+import {
+  acquireTypecheckSlot,
+  slotPath,
+} from '../lib/typecheck-host-slots.mjs';
 
 /**
  * Every admission case runs the real runner (`scripts/heavy-check-slot.mjs`)
@@ -92,6 +98,8 @@ function poolEnv(
   delete env.CI;
   delete env.GITHUB_ACTIONS;
   delete env[HEAVY_CHECK_HELD_ENV];
+  // A push that runs this file exports its own arrival.
+  delete env[QUEUED_AT_ENV];
   return {
     ...env,
     STATION_HEAVY_CHECK_SLOT_DIR: slotDir,
@@ -393,6 +401,133 @@ describe('heavy-check slot runner (child processes)', () => {
     expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
   }, 30_000);
 
+  /** Queue `waiters` in order behind one held slot, then see who is admitted. */
+  async function admissionOrder(waiters: [string, number | undefined][]) {
+    const w = workspace();
+    holdSlot(w.slotDir);
+    const order: string[] = [];
+    const queued: Promise<void>[] = [];
+    for (const [label, arrival] of waiters) {
+      const env = poolEnv(
+        w.slotDir,
+        arrival === undefined ? {} : { [QUEUED_AT_ENV]: String(arrival) },
+      );
+      queued.push(
+        acquireHeavyCheckSlot({ label, env, pollMs: 20, log: () => {} }).then(
+          (slot) => {
+            order.push(label);
+            slot.release();
+          },
+        ),
+      );
+      await until(
+        () => readdirSync(join(w.slotDir, 'queue')).length === queued.length,
+        `${label} to queue`,
+      );
+    }
+    rmSync(slotPath(w.slotDir, 0));
+    await Promise.all(queued);
+    expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
+    return order;
+  }
+
+  test("a push's later check keeps the push's place", async () => {
+    const pushStarted = Date.now() - 5_000;
+    expect(
+      await admissionOrder([
+        ['arrived after the push', undefined],
+        ["the push's next check", pushStarted],
+      ]),
+    ).toEqual(["the push's next check", 'arrived after the push']);
+  }, 30_000);
+
+  test('a push goes ahead of recent checks only, so it cannot starve one', async () => {
+    const newPush = Date.now() - PUSH_HEAD_START_MS;
+    expect(
+      await admissionOrder([
+        ['waited past the head start', newPush - 1_000],
+        ['waited less', newPush + 1_000],
+        ['new push', newPush],
+      ]),
+    ).toEqual(['waited past the head start', 'new push', 'waited less']);
+  }, 30_000);
+
+  test.each(['waiting', 'holding'] as const)(
+    'a push killed while %s leaves nothing behind',
+    async (state) => {
+      const w = workspace();
+      if (state === 'waiting') holdSlot(w.slotDir);
+      const push = start(
+        ['pre-push:static-gates', w.check, w.log, 'push', w.release, '0'],
+        poolEnv(w.slotDir, {
+          [QUEUED_AT_ENV]: String(Date.now() - PUSH_HEAD_START_MS),
+        }),
+      );
+      if (state === 'waiting')
+        await until(
+          () =>
+            existsSync(join(w.slotDir, 'queue')) &&
+            readdirSync(join(w.slotDir, 'queue')).length === 1,
+          'the push to queue',
+        );
+      else
+        await until(() => w.lines().includes('push start'), 'the push to run');
+      push.child.kill('SIGKILL');
+      await push.exited;
+      if (state === 'waiting') rmSync(slotPath(w.slotDir, 0));
+      const next = runSync(
+        ['next', w.check, w.log, 'next', '', '0'],
+        poolEnv(w.slotDir),
+      );
+      expect(next.status, next.stderr).toBe(0);
+      expect(w.lines().slice(-2)).toEqual(['next start', 'next end']);
+      expect(readdirSync(join(w.slotDir, 'queue'))).toEqual([]);
+    },
+    30_000,
+  );
+
+  test('an arrival that is not a recent past time is ignored', () => {
+    const now = 1_800_000_000_000;
+    const at = (value?: string) =>
+      resolveArrival({ [QUEUED_AT_ENV]: value }, now);
+    expect(at(String(now - 60_000))).toBe(now - 60_000);
+    for (const bad of [
+      undefined,
+      '',
+      '0',
+      'soon',
+      '-5',
+      `${now}.5`,
+      String(now + 1),
+      String(now - 4 * 60 * 60_000),
+    ])
+      expect(at(bad), String(bad)).toBeUndefined();
+  });
+
+  test('the pre-push hook gives its checks one arrival before the first of them', () => {
+    const hook = readFileSync('.githooks/pre-push', 'utf8');
+    const step = hook.match(/^if heavy_check_queued_at=[\s\S]*?^fi$/m)?.[0];
+    if (!step) throw new Error('the hook no longer sets an arrival');
+    expect(hook.indexOf(step)).toBeLessThan(
+      hook.indexOf('\nprepush_slotted_step pre-push:'),
+    );
+    const before = Date.now();
+    const result = spawnSync(
+      'bash',
+      [
+        '-euo',
+        'pipefail',
+        '-c',
+        `${step}\nnode -p process.env.${QUEUED_AT_ENV}`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const arrival = Number(result.stdout);
+    expect(arrival).toBeGreaterThanOrEqual(before - PUSH_HEAD_START_MS);
+    expect(arrival).toBeLessThanOrEqual(Date.now() - PUSH_HEAD_START_MS);
+  });
+
   test('the check receives the Node flags given to the runner', () => {
     const w = workspace();
     const probe = join(w.root, 'flags.mjs');
@@ -673,5 +808,141 @@ describe('heavy checks that take their own slot (#5080)', () => {
       expect(result.status, result.stderr).toBe(2);
       expect(result.stderr).not.toContain('FAIL: waited');
     }
+  });
+
+  test('bounds deep-queue ticket reads and birth checks while preserving full queue count and dead-ticket reclaim', async () => {
+    const w = workspace();
+    const queueDir = join(w.slotDir, 'queue');
+    mkdirSync(queueDir, { recursive: true, mode: 0o700 });
+    const baseTime = 1_700_000_000_000;
+    for (let i = 0; i < 2; i += 1) {
+      writeFileSync(
+        slotPath(w.slotDir, i),
+        JSON.stringify({
+          pid: 1000 + i,
+          start: `birth-${1000 + i}`,
+          nonce: `slot-${i}`,
+          acquiredAt: baseTime,
+          label: 'holder',
+        }),
+      );
+    }
+    const alive = new Set<number>([1000, 1001]);
+    for (let i = 0; i < 20; i += 1) {
+      const pid = 2000 + i;
+      alive.add(pid);
+      const t = baseTime + i * 10;
+      writeFileSync(
+        join(queueDir, `${String(t).padStart(15, '0')}-waiter-${i}.json`),
+        JSON.stringify({
+          pid,
+          start: `birth-${pid}`,
+          nonce: `waiter-${i}`,
+          acquiredAt: t,
+          label: 'waiter',
+        }),
+      );
+    }
+    let fakeNow = baseTime + 5_000;
+    let birthLookups = 0;
+    const logs: string[] = [];
+    // Simulate a 45s wait (one initial full log at t=0, one 30s birth recheck
+    // at t=30s on a non-log tick, then timeout at t=45s) where the very first
+    // queued waiter dies before t=30s.
+    await expect(
+      acquireTypecheckSlot({
+        dir: w.slotDir,
+        slots: 2,
+        fifo: true,
+        waitMs: 45_000,
+        pollMs: 500,
+        pid: 9999,
+        start: 'birth-9999',
+        pidAlive: (pid) => alive.has(pid),
+        lookupBirth: (pid) => {
+          birthLookups += 1;
+          return `birth-${pid}`;
+        },
+        now: () => fakeNow,
+        sleep: async (ms) => {
+          fakeNow += Math.round(ms);
+          if (fakeNow >= baseTime + 20_000) alive.delete(2000);
+        },
+        log: (msg) => logs.push(msg),
+      }),
+    ).rejects.toThrow(/19 earlier waiter\(s\) queued/);
+
+    // Initial full status checked 20 tickets + 2 holders (22), the t=30s
+    // non-log tick only needed to verify `slots` (2) live tickets (plus 0 for
+    // dead pid 2000), and timeout verified the remaining 19 + 2 holders (21)
+    // -> far below the unbounded 22 + 21 + 21 = 64+ lookups.
+    expect(birthLookups).toBeLessThanOrEqual(48);
+    // Dead ticket 2000 was reclaimed from disk and evicted from the queue.
+    expect(readdirSync(queueDir)).toHaveLength(19);
+    expect(logs[0]).toContain('20 earlier waiter(s) queued');
+  });
+
+  test('a status line that comes due mid-tick still names every holder', async () => {
+    const w = workspace();
+    const queueDir = join(w.slotDir, 'queue');
+    mkdirSync(queueDir, { recursive: true, mode: 0o700 });
+    const baseTime = 1_700_000_000_000;
+    for (let i = 0; i < 2; i += 1) {
+      writeFileSync(
+        slotPath(w.slotDir, i),
+        JSON.stringify({
+          pid: 1000 + i,
+          start: `birth-${1000 + i}`,
+          nonce: `slot-${i}`,
+          acquiredAt: baseTime,
+          label: 'holder',
+        }),
+      );
+    }
+    const alive = new Set<number>([1000, 1001]);
+    for (let i = 0; i < 20; i += 1) {
+      const pid = 2000 + i;
+      alive.add(pid);
+      const t = baseTime + i * 10;
+      writeFileSync(
+        join(queueDir, `${String(t).padStart(15, '0')}-waiter-${i}.json`),
+        JSON.stringify({
+          pid,
+          start: `birth-${pid}`,
+          nonce: `waiter-${i}`,
+          acquiredAt: t,
+          label: 'waiter',
+        }),
+      );
+    }
+    let fakeNow = baseTime + 5_000;
+    let birthLookups = 0;
+    const logs: string[] = [];
+    await expect(
+      acquireTypecheckSlot({
+        dir: w.slotDir,
+        slots: 2,
+        fifo: true,
+        waitMs: 120_000,
+        pollMs: 500,
+        pid: 9999,
+        start: 'birth-9999',
+        pidAlive: (pid) => alive.has(pid),
+        lookupBirth: (pid) => {
+          birthLookups += 1;
+          // The 30 s recheck is slow enough to cross the 60 s status line.
+          if (birthLookups === 23) fakeNow += 40_000;
+          return `birth-${pid}`;
+        },
+        now: () => fakeNow,
+        sleep: async (ms) => {
+          fakeNow += Math.round(ms);
+        },
+        log: (msg) => logs.push(msg),
+      }),
+    ).rejects.toThrow(/20 earlier waiter\(s\) queued/);
+
+    expect(logs.length).toBeGreaterThan(1);
+    for (const line of logs) expect(line).toContain('2/2 held by');
   });
 });

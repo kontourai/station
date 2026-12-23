@@ -1,0 +1,13 @@
+/* Each test and its result read as one row, so the divider follows both. */
+.voice-check {
+  padding-block: var(--k-space-4);
+  border-bottom: 1px solid var(--k-line);
+}
+.voice-check:last-child {
+  padding-block-end: 0;
+  border-bottom: 0;
+}
+.voice-check .page-row {
+  padding-block: 0;
+  border-bottom: 0;
+}

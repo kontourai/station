@@ -35,11 +35,6 @@ const ADOPTERS: ReadonlyArray<{
     stylesheet: 'index.css',
   },
   {
-    component: 'CodingInspectorPanel',
-    buttonClass: 'coding-inspector__cta-action',
-    stylesheet: 'components/coding-layout/CodingInspectorPanel.css',
-  },
-  {
     // The Connections hub page (and its stylesheet) is gone; its copy
     // affordance moved to the Computers section, which uses the SHARED
     // Button primitive — so the paired rule now lives beside `.button` in
@@ -134,7 +129,6 @@ describe('copy affordance failed-state cascade (station#3341)', () => {
       'views/connections-hub/SshComputerCreatorDialog.tsx',
     ];
     const ownClassAdopters = [
-      'components/coding-layout/CodingInspectorPanel.tsx',
       'components/flow/FlowRunConsole.tsx',
       'components/session/SessionConversationItem.tsx',
     ];

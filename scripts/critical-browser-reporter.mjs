@@ -58,6 +58,25 @@ export function evaluateCriticalBrowserEvidence(
   };
 }
 
+/**
+ * The contract with each `whenChanged` journey this run selected, so one that
+ * was selected and never ran is not verified either.
+ *
+ * @param {string | undefined} specs comma-separated
+ */
+export function contractForSpecs(specs) {
+  const selected = specs?.split(',') ?? [];
+  return {
+    ...PR_BROWSER_SMOKE_CONTRACT,
+    journeys: [
+      ...PR_BROWSER_SMOKE_CONTRACT.journeys,
+      ...PR_BROWSER_SMOKE_CONTRACT.whenChanged.filter(({ path }) =>
+        selected.includes(path),
+      ),
+    ],
+  };
+}
+
 export function sourceIdentity() {
   const options = { encoding: 'utf8', windowsHide: true };
   const head = execFileSyncBounded(
@@ -107,7 +126,7 @@ export default class CriticalBrowserReporter {
     const verdict = evaluateCriticalBrowserEvidence(
       observations,
       result.status,
-      PR_BROWSER_SMOKE_CONTRACT,
+      contractForSpecs(process.env.STATION_CRITICAL_BROWSER_SPECS),
       {
         before: this.source,
         after,

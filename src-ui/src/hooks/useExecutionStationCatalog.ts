@@ -11,13 +11,11 @@ import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observ
 import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
+  executionRoutes,
   peerPlacementRefusals,
+  peerStationLabel,
   sshPlacementRefusals,
 } from '../utils/executionPlacement';
-import {
-  peerStationLabel,
-  selectablePeerStations,
-} from '../utils/peerEnvironmentOptions';
 import { useDevicePresentation } from './useDevicePresentation';
 
 export type ExecutionStation = {
@@ -50,8 +48,8 @@ export type ExecutionStation = {
  * A Station that is offered but not ready to take work right now (a paired
  * Station whose handshake is not `online`) stays listed with its readiness,
  * so the picker can grey it out and say why. An SSH
- * Station whose last connection failed stays choosable with a notice,
- * because choosing it reconnects.
+ * Station without an active tunnel stays choosable after verification.
+ * Resolving work on it reconnects automatically.
  *
  * A paired Station whose id is also a saved SSH profile is that SSH profile:
  * the server resolves a saved id to its SSH profile first and the launcher
@@ -105,54 +103,47 @@ export function useExecutionStations({
     },
   });
   const grant = authority.data?.grant;
-  const canStartTasks = authority.isError
-    ? true
-    : grant?.kind === 'operator' ||
-      (grant?.kind === 'device' &&
-        grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE));
+  const canStartTasks =
+    authority.isError ||
+    grant?.kind === 'operator' ||
+    grant?.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE);
   const saved = environments.isSuccess ? (environments.data ?? []) : [];
-  const paired = peers.isSuccess
-    ? selectablePeerStations(peers.data, saved)
-    : [];
-  const listed: Array<ExecutionStation & { offered: boolean }> = [
-    {
-      id: 'current',
-      name: device?.hostName ?? 'This Station',
-      kind: 'current',
-      offered: true,
-    },
-    ...saved.flatMap((entry) =>
-      entry.profile.environmentId
-        ? [
-            {
-              id: entry.profile.environmentId,
-              name: entry.profile.name,
-              kind: 'ssh' as const,
-              sshDisconnected: entry.state.phase === 'error',
-              offered:
-                canStartTasks &&
-                sshPlacementRefusals(entry.profile, projectSelected).length ===
-                  0,
-            },
-          ]
-        : [],
-    ),
-    ...paired.map((entry) => ({
-      id: entry.environmentId,
-      name: peerStationLabel(entry),
-      kind: 'paired' as const,
-      readiness: entry.readiness,
-      offered: canStartTasks && peerPlacementRefusals(entry).length === 0,
-    })),
+  const { ambiguous, peerStations } = executionRoutes(
+    saved,
+    peers.isSuccess && environments.isSuccess ? peers.data : undefined,
+  );
+  const currentName = device?.hostName ?? 'This Station';
+  const stations: ExecutionStation[] = [
+    { id: 'current', name: currentName, kind: 'current' },
   ];
-  const stations: ExecutionStation[] = listed
-    .filter((station) => station.offered)
-    .map(({ offered: _offered, ...station }) => station);
+  const names = new Map([['current', currentName]]);
+  for (const { profile, state } of saved) {
+    const { environmentId: id, name } = profile;
+    if (!id || ambiguous.has(id)) continue;
+    names.set(id, name);
+    if (canStartTasks && !sshPlacementRefusals(profile, projectSelected).length)
+      stations.push({
+        id,
+        name,
+        kind: 'ssh',
+        sshDisconnected:
+          state.phase === 'error' ||
+          state.phase === 'disconnected' ||
+          state.phase === 'idle',
+      });
+  }
+  for (const peer of peerStations) {
+    const id = peer.environmentId;
+    const name = peerStationLabel(peer);
+    names.set(id, name);
+    if (canStartTasks && !peerPlacementRefusals(peer).length)
+      stations.push({ id, name, kind: 'paired', readiness: peer.readiness });
+  }
   return {
     enabled,
     stations,
     /** A listed Station's name, offered or not (a remembered choice). */
-    nameFor: (id: string) => listed.find((station) => station.id === id)?.name,
+    nameFor: (id: string) => names.get(id),
     settled:
       enabled &&
       (environments.isSuccess || environments.isError) &&

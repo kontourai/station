@@ -17,11 +17,8 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  bindProjectResource,
-  closeProjectTerminal,
-  getProjectResolution,
-} from '../client/projects';
+import { bindProjectResource, getProjectResolution } from '../client/projects';
+import { closeProjectTerminal } from '../client/terminal-runs';
 
 function okJsonResponse(body: unknown): Response {
   return { ok: true, status: 200, json: async () => body } as Response;

@@ -6,8 +6,9 @@ npm lockfiles.
 
 ## Where the scan runs
 
-Pull requests, merge-group qualification and Nightly feature/build lanes do not
-execute dependency advisory scans, including optional or report-only scans.
+Pull requests, merge-group qualification and Nightly source tests and builds do
+not wait for dependency advisory scans. Nightly scans separately and checks the
+result only [before publishing](#nightly-publication).
 Functional, secret, CodeQL/dependency-review, signature and integrity checks
 remain in place. Registry disclosure is not a source-test failure.
 
@@ -49,9 +50,7 @@ checked against the candidate tree using the trusted remediation record.
 The shared [release workflow](../../.github/workflows/release-advisory.yml)
 gates tagged staging before GHCR/Play/store effects, protected native/portable
 publication (including pointer repair), manual npm publication and Stable
-TestFlight upload, including the internal cohort entrypoint. Nightly TestFlight
-skips the advisory job and retains its existing source, artifact and provider
-gates. Operational failures retain a separate `NOT_VERIFIED` receipt with
+TestFlight upload, including the internal cohort entrypoint. Operational failures retain a separate `NOT_VERIFIED` receipt with
 `scanCompleted: false`; it cannot stand in for a completed clean scan.
 
 The [admission check](../../scripts/release-advisory-window.mjs) combines the
@@ -75,6 +74,73 @@ fail closed and are not verified compatible.
 
 These are source contracts, not a completed hosted release claim. See
 [the release process](releasing.md).
+
+### Before tagging a release
+
+The person holding the release handoff runs both scans twice: before the full
+qualification and again just before tagging. The commands are in
+[publish a release candidate](release-rings.md#publish-a-release-candidate). The
+tagged workflow scans again and remains the authority, because an advisory can
+appear after the local scan.
+
+The Cargo scan needs `cargo` on `PATH`. Install Rust with
+[rustup](https://rustup.rs), then open a new shell and check `cargo --version`.
+Without it the scan ends as `NOT_VERIFIED`, usually with `Incomplete crates.io
+index`. That is not a clean result: do not tag.
+
+When a scan reports a finding:
+
+1. If a patched version fits the declared range, open a pull request that
+   changes only the lockfile, as in
+   [#6933](https://github.com/kontourai/station/pull/6933), and ask for it to go
+   first in the merge queue.
+2. If the fix needs a new range, an override or a patch, handle it as a normal
+   dependency change with its own tests.
+3. If there is no fix, only the dependency-policy owner in
+   [CODEOWNERS](../../.github/CODEOWNERS) can approve a dated exception.
+4. Choose the new main commit, scan it, and qualify it again.
+
+### Nightly publication
+
+[Nightly](../../.github/workflows/nightly.yml) scans its exact source with the
+same release workflow after the source gate passes. Builds, staging and
+diagnostics continue while it runs. Both scans always run, and a finding does
+not fail the scan jobs in the run summary; read their logs and receipts.
+
+Every job that distributes a Nightly checks the decision: cohort admission,
+Google Play, desktop, TestFlight, the portable server and npm. The internal
+TestFlight cohort runs its own scan. The checks use the same run, attempt,
+source, policy and six-hour limits as a release. The repository variable
+`STATION_NIGHTLY_SECURITY_GATE` decides what a failed, missing, mismatched or
+expired decision does:
+
+| Value | Effect |
+| --- | --- |
+| unset or `report` | Each publisher adds a warning and continues. This is the default. |
+| `enforce` | Each publisher stops before it writes. |
+| anything else | Each publisher stops, so a typo cannot turn enforcement off. |
+
+Review the warnings from recent Nightlies before setting `enforce`. With
+enforcement on, a finding stops every Nightly until the dependency is fixed or
+a reviewer approves an exception.
+
+**Emergency exception.** Set this up before enforcing: create the
+`nightly-security-exception` environment, limit it to `main` and add required
+reviewers. To request an exception, dispatch Nightly from `main` with
+`security_exception_reason` (20 characters or more). When a scan reports a
+finding, the run waits for a reviewer. Read both scan receipts before approving
+and leave a comment. Later Nightlies queue behind a run that is waiting.
+
+[The exception script](../../scripts/nightly-security-exception.mjs) reads
+GitHub's approval history and refuses if no person approved, so an environment
+without reviewers grants nothing. The exception covers one source and one run,
+expires six hours after the earlier scan started and cannot be reused by a
+rerun. Both scans must have completed; an unavailable or partial scan cannot be
+excepted. The `nightly-security-exception` artifact records the requester,
+reviewer, reason, comment, scan digests and expiry for 90 days. The internal
+TestFlight cohort has no exception route.
+
+See [recovery after a blocked Nightly](nightly.md#blocked-by-a-security-decision).
 
 ## Native dependency review (2026-12-16)
 
@@ -132,6 +198,44 @@ exception or establish an exploitable Station defect.
   verify tray, notification and keyring behavior on Linux. The reviewed
   Windows, macOS, iOS and Android graphs did not select these three crates.
 
+## Sign-in, parser and HTTP updates (2026-12-22)
+
+Eleven alerts opened on 2026-12-22. The workspace now selects Better Auth
+1.7.16, axios 1.21 or later, es-toolkit 1.53.1 or later, domutils 4.1 or later
+and Hono 4.13.28. No exception was added.
+
+| Advisory | Station's use |
+| --- | --- |
+| [Better Auth phone numbers](https://github.com/advisories/GHSA-q747-mqgr-4gh7) | Station does not enable the phone number plugin. |
+| [axios signal cleanup](https://github.com/advisories/GHSA-6746-99mh-37fc) | Arrives through the SAP AI provider and the VoltAgent CLI. It also needs a separate prototype pollution flaw. |
+| [es-toolkit templates](https://github.com/advisories/GHSA-mc5p-3gj7-h877) | Arrives through Mermaid. Station does not call `template`. |
+| [domutils tree searches](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and three related advisories | Arrives through the HTML parsers in Traverse and Corpus, which read page content. |
+| [Hono on AWS Lambda](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) | Station does not use the Lambda adapters. |
+
+These notes describe imports and configuration, not a reproduced exploit.
+
+A twelfth alert, for [sanitize-html](https://github.com/advisories/GHSA-8g6g-w2rq-xcmc),
+opened later that day. The lockfile now selects 2.18.2. Corpus uses it to clean
+rendered Markdown and does not allow SVG or animation tags, so its settings
+removed the advisory's payload in 2.18.1 as well.
+
+Hono 4.13.28 fixes six advisories that Hono published on its own repository
+before GitHub's advisory database or npm listed them. The most serious is
+[streams left running after a HEAD request](https://github.com/honojs/hono/security/advisories/GHSA-mw99-gmf7-9h45).
+The [scheduler route tests](../../src-server/routes/operations/__tests__/scheduler.routes.test.ts)
+check that such a request releases its subscription. A clean audit therefore
+means that no listed advisory matches, not that none exists.
+
+Better Auth 1.7.16 also tightens session revocation, account linking and
+trusted-origin matching. Its [local patch](../../patches/better-auth-1.7.16.patch)
+moved with it and still limits startup discovery to one five-second window.
+
+domutils 3 has no fix. It came only from the htmlparser2 10 that `linkedom`
+declares, so the workspace gives `linkedom` htmlparser2 12 instead. That is
+outside its declared range. The [installed-library test](../../scripts/__tests__/dependency-availability.test.ts)
+covers entities, selectors, script text and nested pages. Remove the override
+when `linkedom` accepts htmlparser2 12.
+
 ## Parser and HTTP stream updates (2026-10)
 
 The workspace selects body-parser 1.20.9 and 2.4.0, undici 6.29.1 and
@@ -147,8 +251,8 @@ refusals, and case-insensitive integrity verification of matching and tampered
 response bytes.
 
 The [HTTP lifecycle controls](../../scripts/__tests__/dependency-http-availability.process.test.ts)
-use disposable children and loopback servers. Both Express dependency lines
-must survive trailing bytes after a compressed frame while preserving another
+use disposable children and loopback servers. Express 5, the only line left
+since #6668 removed the A2A server, must survive trailing bytes after a compressed frame while preserving another
 raw-request consumer. Both undici lines must reject excessive content encodings
 without an orphan-stream crash and enforce EventSource field-count and
 unfinished-line limits after decompression. Each child must exit normally;
@@ -602,7 +706,7 @@ file, then uses the checker read from the exact base commit—not the candidate
 checkout—to bounded-read, strict-parse, and atomically canonicalize it before
 semantic enforcement. Its 30-minute job limit is deliberate headroom over a
 10m55 successful security-extended analysis, not an unbounded retry window. It
-runs on a disposable GitHub-hosted runner and deliberately uses
+runs on a disposable hosted runner and deliberately uses
 `upload: never`: this repository does **not** claim that GitHub ingests or
 displays the result. The analysis runs once per landing, on the merge-group
 candidate; on pull-request events its required context reports skipped while
@@ -646,8 +750,8 @@ repository security-alert state from this workflow.
 ## Hosted dependency review
 
 For pull requests and merge groups, the same base-controlled workflow also calls GitHub's
-`actions/dependency-review-action` directly on a disposable `ubuntu-22.04`
-runner. It has read-only contents permission, checks high and critical
+`actions/dependency-review-action` directly on a disposable hosted
+Linux runner. It has read-only contents permission, checks high and critical
 dependency changes (`fail-on-severity: high`), disables license checks and
 warn-only behavior, and never checks out or executes candidate code. It does
 not use secrets, caches, artifacts, persistent runners, or PR comments.
@@ -966,7 +1070,9 @@ first attempt is requested and when a re-run attempt starts (`in_progress`
 with `run_attempt` above 1, because GitHub sends no `requested` event for a
 re-run), and publishes the verdict on completion. A first attempt's
 `in_progress` event is skipped at job level, since `requested` already
-published pending. Metadata request and start events allocate no publisher,
+published pending. A merge group's `requested` event is skipped too: the queue
+already waits for a missing status, and that run would share the lock its
+`Merge-queue regression` job publishes under. Metadata request and start events allocate no publisher,
 while metadata completion can reconcile existing proof. The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a

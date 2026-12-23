@@ -1,0 +1,33 @@
+{
+  "revision": "9070e2860ed6a27663d7e2d2308e423853095984",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced the exact Agent detail, SDK catalog envelope and Agent page. Runtime actions follow the matching stable catalog row while detail owns saved edits. This changes no route, access grant, shared Task policy, terminal transport, registry or machine relationship.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the exact Agent detail, SDK catalog envelope and Agent page. Runtime actions follow the matching stable catalog row while detail owns saved edits. This changes no route, access grant, shared Task policy, terminal transport, registry or machine relationship.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked readiness, Retry and Chat against the editor and its activation, failed catalog, unavailable row and missing row regressions. Agent identity and materialization remain unchanged.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Verified the list and slug response envelopes in enriched-agents.ts and in Chromium traffic after Create. Reconciliation can return current saved fields before launch readiness. The clarified API text changes no shared Task, socket or pairing contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Verified the list and slug response envelopes in enriched-agents.ts and in Chromium traffic after Create. Reconciliation can return current saved fields before launch readiness. The clarified API text changes no shared Task, socket or pairing contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the list and slug response envelopes in enriched-agents.ts and in Chromium traffic after Create. Reconciliation can return current saved fields before launch readiness. The clarified API text changes no shared Task, socket or pairing contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The unavailable control now checks the detail heading and absence of Chat after the authored row opens. Readiness is established by a missing-engine fixture in an isolated Station.","inputs":["tests/agents-readiness-board.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the browser steps with the model-turn claim. The controlled provider must receive the prompt once, the reply must be visible before reload, and the same chat and one stored prompt must return after reload.","inputs":["tests/agents-new-model-turn.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The model-turn rationale follows the local provider and history assertions. No change to test selection, shared Tasks, PR smoke or layout fixtures.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The model-turn rationale follows the local provider and history assertions. No change to test selection, shared Tasks, PR smoke or layout fixtures.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The model-turn rationale follows the local provider and history assertions. No change to test selection, shared Tasks, PR smoke or layout fixtures.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The model-turn rationale follows the local provider and history assertions. No change to test selection, shared Tasks, PR smoke or layout fixtures.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The model-turn rationale follows the local provider and history assertions. No change to test selection, shared Tasks, PR smoke or layout fixtures.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the Agents row against the model-turn and readiness specs. The assertions concern a local fixture and an unavailable engine. They establish no hosted, account, native or physical-device result.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

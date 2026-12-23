@@ -1,0 +1,17 @@
+{
+  "revision": "d61da0956eff3a001fced83c917e755ead281cd0",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Compared the existing high contrast and forced colors block with AllowanceMeter and the account windows layout. The shared appearance variable restores native meter rendering in those modes. The transparent outline keeps an empty track identifiable. Existing picture suppression, motion, channel and branding colors, theme storage and responsive surfaces are unchanged. This is a Station CSS property, with no new package or plugin API. The visual checks are separate from this source review.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the existing high contrast and forced colors block with AllowanceMeter and the account windows layout. The shared appearance variable restores native meter rendering in those modes. The transparent outline keeps an empty track identifiable. Existing picture suppression, motion, channel and branding colors, theme storage and responsive surfaces are unchanged. This is a Station CSS property, with no new package or plugin API. The visual checks are separate from this source review.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the existing high contrast and forced colors block with AllowanceMeter and the account windows layout. The shared appearance variable restores native meter rendering in those modes. The transparent outline keeps an empty track identifiable. Existing picture suppression, motion, channel and branding colors, theme storage and responsive surfaces are unchanged. This is a Station CSS property, with no new package or plugin API. The visual checks are separate from this source review.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Compared the existing high contrast and forced colors block with AllowanceMeter and the account windows layout. The shared appearance variable restores native meter rendering in those modes. The transparent outline keeps an empty track identifiable. Existing picture suppression, motion, channel and branding colors, theme storage and responsive surfaces are unchanged. This is a Station CSS property, with no new package or plugin API. The visual checks are separate from this source review.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the existing high contrast and forced colors block with AllowanceMeter and the account windows layout. The shared appearance variable restores native meter rendering in those modes. The transparent outline keeps an empty track identifiable. Existing picture suppression, motion, channel and branding colors, theme storage and responsive surfaces are unchanged. This is a Station CSS property, with no new package or plugin API. The visual checks are separate from this source review.","inputs":["src-ui/src/tokens.css"]},
+
+    {"path":"docs/user/appearance.md","note":"Compared the existing high contrast and forced colors block with AllowanceMeter and the account windows layout. The shared appearance variable restores native meter rendering in those modes. The transparent outline keeps an empty track identifiable. Existing picture suppression, motion, channel and branding colors, theme storage and responsive surfaces are unchanged. This is a Station CSS property, with no new package or plugin API. The visual checks are separate from this source review.","inputs":["src-ui/src/tokens.css"]}
+  ]
+}

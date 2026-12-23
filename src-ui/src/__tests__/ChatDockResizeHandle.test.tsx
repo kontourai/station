@@ -184,7 +184,7 @@ describe('ChatDockResizeHandle', () => {
     // Simulate the browser reclaiming capture without ever delivering a
     // pointerup/pointercancel (e.g. the pointer crossed into the MCP-UI
     // iframe and never returned).
-    fireEvent(handle, new Event('lostpointercapture'));
+    fireEvent.lostPointerCapture(handle, { pointerId: 1 });
 
     expect(onDragStateChange).toHaveBeenLastCalledWith(false);
     expect(onLiveHeight).toHaveBeenLastCalledWith(null);

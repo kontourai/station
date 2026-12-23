@@ -1,0 +1,291 @@
+{
+  "revision": "b5ff5f809559448759965e0835b99bbb7e604371",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged. Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. The hydration assertions now target the inspector picker and named region. Cold-open behavior and route selection remain covered without changing extension contracts.","inputs":["docs/architecture/module-map.md","src-desktop/src/lib.rs","src-server/providers/adapters/claude-adapter.ts","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged. Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-desktop/src/lib.rs","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The AppImage guide now describes host library inheritance. This leaves the lifecycle and packaging decision intact.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"The corrected registry recheck description concerns fresh PATH reads and per-scan evidence only. It changes no ACP chat transport or consent.","inputs":["docs/design/acp-chat-architecture.md","docs/guides/acp.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply.","inputs":["docs/design/ai-sdk-engine.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"A mounted row restores immediately at the same saved bookmark. No new persistence, routing or message semantics.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/browser-preview-pane-mvp.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured. Only the capsule owns composer chrome. Keyboard resizing and retry visibility leave the existing draft and submission rules in place. A mounted row restores immediately at the same saved bookmark. No new persistence, routing or message semantics.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/connection-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling.","inputs":["docs/design/connections-onboarding.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/instance-registry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged. Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants.","inputs":["docs/design/local-host-trust.md","src-desktop/src/lib.rs","src-server/providers/adapters/claude-adapter.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The new Add guidance covers built-in engine accounts. Tool-server OAuth and machine relationships have separate setup and authorization.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/motion.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/design/motion.md","src-ui/src/index.css"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/operator-device-access.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Phone panel recovery moves to the header account disclosure. This does not change region state, account scope or desktop shell ownership.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/project-sidebar/SidebarAccountControl.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured. A mounted row restores immediately at the same saved bookmark. No new persistence, routing or message semantics.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling. The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/design/session-tape-replay.md","src-server/providers/adapters/codex-adapter.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Phone panel recovery moves to the header account disclosure. This does not change region state, account scope or desktop shell ownership. The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/project-sidebar/SidebarAccountControl.tsx","src-ui/src/index.css"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The clarification affects install rechecks only. Linked terminal, shared task and integration contracts keep the same endpoints and authority. The phone panel recovery instructions leave the linked feature switches, shared task settings and efficiency controls unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The hydration assertions now target the inspector picker and named region. Cold-open behavior and route selection remain covered without changing extension contracts.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/terminal.md","note":"The clarification affects install rechecks only. Linked terminal, shared task and integration contracts keep the same endpoints and authority.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the fresh PATH read, serialized registry rechecks and observed rows against recheckRegistry and observeAfter. The stalled credential test covers completed engine evidence within the shared budget.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling. A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply. Verified the narrow Codex warning plus explicit signed-out case. Warnings alone give no affirmative account evidence and do not change storage or switching.","inputs":["docs/guides/agent-configuration.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/routes/system/system-status-routes.ts","src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The phone panel recovery instructions leave the linked feature switches, shared task settings and efficiency controls unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/android-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced EngineAddFlow to the scoped sign-in sheet and checked the named-account escape and custom routing. Ubuntu installed both CLIs and reached the provider prompts. No live OAuth grant or Windows store verification.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/routes/system/system-status-routes.ts","src-server/services/connections/browser-code-login.ts","src-server/services/connections/credential-enrolment.ts","src-ui/src/index.css","src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared the Linux AppImage resource suffix and child environment with the packaged runner and host tools on Ubuntu. Bundled WebKit keeps its library paths.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/development.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. The failed executable row now offers recovery on the host. CLI detection, resolution and execution authority retain their contracts. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling.","inputs":["docs/guides/development.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/providers/auth/cli-auth.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed compact keyboard, retry, attachment and navigation assertions against the current mobile journey. These browser checks do not qualify native keyboards.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The phone panel recovery instructions leave the linked feature switches, shared task settings and efficiency controls unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The clarification affects install rechecks only. Linked terminal, shared task and integration contracts keep the same endpoints and authority.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/guides/knowledge.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/local-collaboration-lab.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The new Add guidance covers built-in engine accounts. Tool-server OAuth and machine relationships have separate setup and authorization.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/mobile-release.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/native-releases.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/native-shell-verification.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/nightly.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/plugins.md","note":"The hydration assertions now target the inspector picker and named region. Cold-open behavior and route selection remain covered without changing extension contracts.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/release-rings.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured. The compact failure sibling frees room for a second draft line. The mobile refusal and keyboard tests still exercise visible, reachable actions.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling. A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply. Verified the narrow Codex warning plus explicit signed-out case. Warnings alone give no affirmative account evidence and do not change storage or switching.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/routes/system/system-status-routes.ts","src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/self-hosted-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling. The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/guides/starter-work.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/guides/store-listing.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/theming.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/guides/theming.md","src-ui/src/index.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed compact keyboard, retry, attachment and navigation assertions against the current mobile journey. These browser checks do not qualify native keyboards.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/learn/walkthroughs.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/patterns/backend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/patterns/frontend.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the status scan with the recheck queue. Timely engine evidence survives unrelated timeouts. Failed PATH reads and earlier scans still give no fresh observation.","inputs":["docs/reference/api.md","src-desktop/src/lib.rs","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply.","inputs":["docs/reference/contracts.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/sdk.md","note":"A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply.","inputs":["docs/reference/sdk.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply.","inputs":["docs/reference/shared.md","src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged. Reviewed the Claude compact prompt on its approved origin and route. The CLI retains credential exchange, the attempt remains scoped and the post-login check still owns success. No live account was authorized.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs","src-server/services/connections/browser-code-login.ts"]},
+
+    {"path":"docs/user/engines.md","note":"Checked Add, default sign-in, cancellation and the custom setup fallback. Detecting or adding an engine still cannot establish sign-in.","inputs":["docs/user/engines.md","src-ui/src/views/EngineAddFlow.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inspected the mobile overlay and desktop inspector. One picker selects Details and Usage. Checked the floating New chat action, keyboard inset and bookmark behavior against the mobile journeys.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx","src-ui/src/components/home/found-engines.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/settings.md","note":"Traced HeaderActions to OverflowMenu. Account and settings exposes Panels on phones where regions can be recovered. The separate Dock trigger has gone.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["examples/knowledge-library/README.md","src-ui/src/index.css"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Claude setup guidance now names the Station computer and recheck. The adapter uses the same login, transport, tools and grants. Codex repair copy no longer implies a restart. No change to model, tool, session or permission handling. A fresh completed install check survives a parallel credential timeout. Earlier or retained observations cannot establish installation. The existing status fields, permissions and runtime-selection contract still apply. Verified the narrow Codex warning plus explicit signed-out case. Warnings alone give no affirmative account evidence and do not change storage or switching.","inputs":["examples/self-configuring-agent/README.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/routes/system/system-status-routes.ts","src-server/services/connections/credential-enrolment.ts"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-desktop/icons/README.md","src-ui/src/index.css"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Only Linux AppImage child library search paths change. Reviewed the resource layout and Node launch against the cited desktop responsibilities. The WebKit process, bridge ownership, key custody, platform packaging and permissions are unchanged.","inputs":["src-server/services/connections/pion-peer/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The CSS change subtracts keyboard overlap from compact composer padding once. Reviewed affected topics and capture subjects. Their themes, dialogs and illustrated workflows do not depend on the old inset. Media was inspected for relevance, not recaptured.","inputs":["src-ui/src/index.css"]}
+  ]
+}

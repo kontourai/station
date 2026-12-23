@@ -121,7 +121,7 @@ vi.mock('../../../views/agent-editor/ToolLibraryContext', () => ({
 }));
 vi.mock('../../profile/MyAccessPanel', () => ({ MyAccessPanel: () => null }));
 
-import { OverflowMenu, WorkspaceControls } from '../OverflowMenu';
+import OverflowMenu, { WorkspaceControls } from '../OverflowMenu';
 
 const onClose = vi.fn();
 
@@ -451,13 +451,14 @@ test('account preview separates navigation from workspace commands and recovers 
       screen.getByRole('button', { name: 'Access & permissions' }),
     );
     expect(harness.navigate).toHaveBeenCalledWith('/profile?section=access');
-    const dismiss = vi.fn();
-    render(<WorkspaceControls dismiss={dismiss} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
+    render(<WorkspaceControls />);
+    expect(screen.queryByRole('button', { name: 'Dock' })).toBeNull();
+    onClose.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Panels' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Show Chat in the dock' }),
     );
-    expect(dismiss).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
     expect(harness.toggleSurface).toHaveBeenCalledWith('chat');
   } finally {
     harness.preview = false;

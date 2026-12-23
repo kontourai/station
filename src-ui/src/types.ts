@@ -236,6 +236,8 @@ export interface ChatMessage {
    * Continue keys its send on it.
    */
   interruptedTurnBoundaryId?: string;
+  /** Station lost the accepted turn’s outcome. This is not a retry grant. */
+  turnObservationLost?: true;
   /**
    * #3419: the agent that sent this user-role row, from the server's own
    * record. Its presence is what makes the row an incoming agent message

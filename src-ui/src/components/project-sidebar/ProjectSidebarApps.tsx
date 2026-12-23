@@ -144,7 +144,7 @@ export function ProjectSidebarApps({
       {online && failure && visibleRows.length === 0 && (
         <ReadFailure
           thing="apps"
-          mark="glyph"
+          mark={collapsed ? 'rail' : 'glyph'}
           failure={failure}
           onRetry={() => void refetch()}
         />

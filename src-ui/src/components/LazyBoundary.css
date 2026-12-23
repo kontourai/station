@@ -28,6 +28,32 @@
   min-height: 44px;
 }
 
+/* A header menu that failed opens below the bar, as the menu would. In the
+   bar's own row it stretched the header and stood under other notices. */
+.app-toolbar__load-failure {
+  position: absolute;
+  z-index: var(--layer-toolbar-menu);
+  top: 100%;
+  right: var(--k-space-2);
+  width: min(400px, calc(100vw - 2 * var(--k-space-2)));
+  margin-top: var(--k-space-2);
+}
+
+.app-toolbar__load-failure > .lazy-boundary__error {
+  margin: 0;
+}
+
+/* The panel stands over notices, which would cover its Retry. The bar holds it,
+   so the bar takes the menu's layer. */
+.app-toolbar:has(.app-toolbar__load-failure) {
+  z-index: var(--layer-toolbar-menu);
+}
+
+/* No weight, so a phone's sticky bar keeps its own position. */
+:where(.app-toolbar:has(.app-toolbar__load-failure)) {
+  position: relative;
+}
+
 /* In the sidebar a failed chunk is the state family's compact row, not the
    card above: "Couldn't load {surface}", Retry, and Reload behind the row's
    overflow. The family's action slot holds the two controls side by side. */

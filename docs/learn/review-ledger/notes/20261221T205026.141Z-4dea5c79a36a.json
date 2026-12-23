@@ -1,0 +1,23 @@
+{
+  "revision": "6fe056ca1bf3ad3d92f29e8976d57b05815f8e32",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the transcript boundary. ChatMessageList still supplies the turn model and the virtualizer now signals when the visible rows have mounted. No new data owner or external interface.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the ChatMessageList form submission path. The added range callback reaches only turn geometry and leaves form drafts and foreground dispatch intact.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the virtual row commit through ChatMessageList to the rail measurement. Updated the map description and checked Previous, Next, reader position and streamed growth in Chromium.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/TranscriptTurnRail.tsx","src-ui/src/components/chat/TranscriptVirtualizer.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the desktop rail, phone steps and separate return control against the browser journeys. The range callback corrects the active turn without repositioning controls.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The folder test now exercises active Station lookup and verifies Studio in the offer dialog. The exact resource, attachment and withdrawal sequence is unchanged.","inputs":["docs/design/portable-project-identity.md","src-ui/src/__tests__/project-task-connections.browser.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the viewport callback and indexed turn path. Measuring committed rows uses the current reader only and leaves Station-scoped history requests and authority unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked narrow and desktop turn controls and keyboard focus against the Chromium rail suite. The shared measurement preserves the existing Browse turns entry and target sizes.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the first-run row and composer against the deferred account sheet. Documented cancellation and switching Stations before loading finishes. Verified the selected engine, retained draft and default reservation tests.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/__tests__/FoundEngines.test.tsx","src-ui/src/components/home/first-run-start.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that ChatMessageList still reads the configured answer width and isolates user bubble width. The range update changes visible turn state only and preserves the existing settings and defaults.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

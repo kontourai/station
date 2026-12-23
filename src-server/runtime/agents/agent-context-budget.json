@@ -1,14 +1,14 @@
 {
-  "stationControlToolListJsonBytes": 103277,
+  "stationControlToolListJsonBytes": 103267,
   "stationControlDefaultToolListJsonBytes": 10751,
   "stationControlDelegatedToolListJsonBytes": 78703,
   "stationControlFamilyIndexToolListJsonBytes": 423,
-  "codexBoundToolsJsonBytes": 117969,
+  "codexBoundToolsJsonBytes": 117959,
   "stationBrowserToolListJsonBytes": 11399,
   "stationKnowledgeToolListJsonBytes": 1969,
   "stationDocsToolListJsonBytes": 1216,
-  "stationInstructionsClaudeBytes": 5240,
-  "stationInstructionsDefaultSetClaudeBytes": 1552,
+  "stationInstructionsClaudeBytes": 5576,
+  "stationInstructionsDefaultSetClaudeBytes": 1719,
   "workloadBudgetContextBytes": 352,
   "hostImageInstructionBytes": 123
 }

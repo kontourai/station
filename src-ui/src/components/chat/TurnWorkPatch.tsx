@@ -122,14 +122,6 @@ export default function TurnWorkPatch({
     ]);
   return (
     <>
-      {storageKey && (
-        <ReviewMark
-          key={storageKey}
-          storageKey={storageKey}
-          revision={revision}
-          current={current}
-        />
-      )}
       {patch ? (
         <ObservedDiffPanel
           diff={patch}
@@ -137,6 +129,14 @@ export default function TurnWorkPatch({
         />
       ) : (
         <Empty variant="compact" label="This patch is empty" />
+      )}
+      {storageKey && (
+        <ReviewMark
+          key={storageKey}
+          storageKey={storageKey}
+          revision={revision}
+          current={current}
+        />
       )}
     </>
   );

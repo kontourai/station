@@ -6,7 +6,10 @@ import {
 
 // ── Surface trust bundles (project-scoped) ────────────────────────────────
 
-export type TrustBundleSourceVM = 'workspace' | 'station-home';
+export type TrustBundleSourceVM =
+  | 'workspace'
+  | 'station-home'
+  | 'veritas-evidence';
 
 export interface TrustBundleSummaryVM {
   id: string;
@@ -83,11 +86,7 @@ async function fetchTrustJson<T>(
 ): Promise<T> {
   const apiBase = await _getApiBase();
   const response = await authenticatedFetch(`${apiBase}${path}`, { signal });
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, `Failed to load ${label}`));
-  }
-  return result.data as T;
+  return readEnvelopeData<T>(response, `Failed to load ${label}`);
 }
 
 export function useTrustBundlesQuery(
@@ -151,5 +150,4 @@ export function useTrustReportQuery(
   );
 }
 
-import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { authenticatedFetch, readEnvelopeData } from '../client/http';

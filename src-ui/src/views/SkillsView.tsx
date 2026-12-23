@@ -40,6 +40,7 @@ import { DetailHeader } from '../components/DetailHeader';
 import { FilterChips } from '../components/FilterChips';
 import { InlineLink } from '../components/InlineLink';
 import { EngineGlyph } from '../components/icons/Glyph';
+import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { ImportSkillsModal } from '../components/modals/ImportSkillsModal';
 import { SkillRunModal } from '../components/modals/SkillRunModal';
 import { PageSection } from '../components/PageSection';
@@ -234,6 +235,11 @@ export function SkillsView({
   const removalFrameRef = useRef<number | null>(null);
   const removalAttemptRef = useRef(0);
   const removalScopeRef = useRef({ rawSelectedId, pathname, apiBase, filter });
+  const [removal, setRemoval] = useState<{
+    scope: typeof removalScopeRef.current;
+    authority: typeof requestAuthorityScope;
+    trigger: HTMLElement;
+  } | null>(null);
   if (
     removalScopeRef.current.rawSelectedId !== rawSelectedId ||
     removalScopeRef.current.pathname !== pathname ||
@@ -661,6 +667,12 @@ export function SkillsView({
   const commandWord = selected ? resolveSkillCommandName(selected) : null;
   const savePending =
     createLocalMutation.isPending || updateLocalMutation.isPending;
+  const removeDisabled =
+    detailBusy ||
+    dirty ||
+    savePending ||
+    uninstallMutation.isPending ||
+    !requestAuthorityScope;
 
   function toggleEditing() {
     if (!isEditing) {
@@ -850,8 +862,16 @@ export function SkillsView({
                             key: 'remove',
                             label: 'Remove',
                             tone: 'danger' as const,
-                            disabled: detailBusy,
-                            onSelect: () => handleRemoveSkill(selected.name),
+                            disabled: removeDisabled,
+                            disabledReason: dirty
+                              ? 'Save or discard your changes first.'
+                              : undefined,
+                            onSelect: (trigger) =>
+                              setRemoval({
+                                scope: removalScopeRef.current,
+                                authority: requestAuthorityScope,
+                                trigger,
+                              }),
                           },
                         ]
                       : []
@@ -1125,6 +1145,26 @@ export function SkillsView({
         onClose={() => setShowCodexImport(false)}
         existingSkillNames={skills.map((skill) => skill.name)}
       />
+      {removal &&
+        selected &&
+        removal.scope === removalScopeRef.current &&
+        removal.authority?.isCurrent() && (
+          <ConfirmModal
+            isOpen
+            title={`Remove ${selected.name}?`}
+            message="This permanently deletes the local skill and its files. Agents lose it in new chats."
+            variant="danger"
+            confirmLabel="Remove"
+            confirmDisabled={removeDisabled}
+            returnFocusTarget={removal.trigger}
+            onCancel={() => setRemoval(null)}
+            onConfirm={() => {
+              setRemoval(null);
+              if (removal.authority?.isCurrent())
+                handleRemoveSkill(selected.name);
+            }}
+          />
+        )}
       <DiscardModal />
     </div>
   );

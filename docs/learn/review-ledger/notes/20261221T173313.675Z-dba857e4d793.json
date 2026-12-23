@@ -1,0 +1,7 @@
+{
+  "revision": "9f0ecd093905849be6b5c2838bbaa7aa61497471",
+
+  "notes": [
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed the phone action placement against the identity inventory. Moving Duplicate into More agent actions beside Delete when a section has an Add action preserves Agent identity, copy semantics, permissions and default selection.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

@@ -110,6 +110,65 @@ const event = (eventId: string, method: string, fields = {}) => ({
 });
 
 describe('useActiveChatTranscript', () => {
+  test('a later terminal settles the recovered partial reply in the open chat', async () => {
+    const apiBase = 'http://unknown-outcome.test';
+    const identity = { turnId: 'accepted', invocationId: 'sent' };
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 3,
+      hasMore: false,
+      events: [
+        event('e1', 'turn.started', { ...identity, prompt: 'Review' }),
+        event('e2', 'content.text-delta', { ...identity, delta: 'Partial' }),
+        event('e3', 'session.state-changed', {
+          ...identity,
+          sessionId: baseSession.id,
+          sessionState: 'blocked',
+          from: 'running',
+          to: 'review_pending',
+          turnObservationLost: {
+            boundaryId: 'boundary',
+            providerTurnId: identity.turnId,
+            invocationId: identity.invocationId,
+          },
+        }),
+      ],
+    });
+    const { result } = renderHook(() =>
+      useActiveChatTranscript(apiBase, baseSession),
+    );
+    await waitFor(() => expect(result.current.settled).toBe(true));
+    expect(result.current.openTurnProjected).toBe(false);
+    expect(result.current.messages).toMatchObject([
+      { role: 'user', content: 'Review' },
+      { role: 'assistant', content: 'Partial' },
+      { role: 'system', turnObservationLost: true },
+    ]);
+    const terminal = event('e4', 'turn.completed', {
+      ...identity,
+      outputText: 'Partial answer',
+      finishReason: 'stop',
+    });
+    act(() =>
+      recordSequencedLiveEvent(
+        apiBase,
+        terminal.event as Parameters<typeof recordSequencedLiveEvent>[1],
+        terminal.sequence,
+      ),
+    );
+    await waitFor(() =>
+      expect(result.current.messages).toMatchObject([
+        { role: 'user', content: 'Review' },
+        {
+          role: 'assistant',
+          content: 'Partial answer',
+          turnEnded: 'completed',
+        },
+      ]),
+    );
+    expect(result.current.openTurnProjected).toBe(false);
+  });
+
   test('loaded pages are history, while arrivals in the open chat keep entry motion', async () => {
     const apiBase = 'http://entry-motion.test';
     const first = event('e3', 'turn.started', {

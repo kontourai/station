@@ -1,0 +1,13 @@
+{
+  "revision": "1ec6e0ac440253dbe9865a7e19820747d67e34cf",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"#6397. Open Factory runs were added to what a suspension covers, checked against the Agent resolver.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"#6397. Open Factory runs were added to what a suspension covers, checked against the Agent resolver.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"#6397. One test covers the hold. Existing run cases are unchanged.","inputs":["src-server/routes/projects/__tests__/open-factory-run-routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"#6397. A held Agent is not offered, and a hold ends an answer under way. Mapping, isolation and receipts are unchanged.","inputs":["src-server/services/open-factory/open-factory-agent-host.ts"]}
+  ]
+}

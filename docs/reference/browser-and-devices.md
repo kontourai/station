@@ -113,7 +113,9 @@ in the Browser pane, the Device pane and the chat floater.
   Escape only leaves it (it does not also go up a level in the app). Zoomed in
   full screen, the zoom level sits in the bottom corner, clear of the controls.
 - **The chat floater** moves when you drag the picture with one finger or the
-  mouse. While you drive, the picture takes the press and the Move handle
+  mouse. With Chat workspace enabled and Details beside a wide chat, a
+  portrait device with no saved placement starts below the Details card
+  when there’s room. While you drive, the picture takes the press and the Move handle
   moves the floater. A tap, the corner dot, or a mouse hover shows the
   controls; they hide after 4 s. **Minimize**, or dragging the floater's
   centre past a side, tucks it into a tab on that side and closes its live

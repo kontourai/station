@@ -172,6 +172,59 @@ describe('ensureOrchestrationEventStream reconnect-fallback snapshot gating (sta
     }
   });
 
+  test('a fresh connect reads the session list once, and a frame before caught-up still earns its own read', async () => {
+    vi.useFakeTimers();
+    const apiBase = 'https://snapshot-list-reads.example.test';
+    const client = new QueryClient();
+    let reads = 0;
+    const stopObserving = new QueryObserver(client, {
+      queryKey: ['orchestration-sessions', apiBase, 'current'],
+      staleTime: Number.POSITIVE_INFINITY,
+      queryFn: () =>
+        new Promise<never[]>((resolve) => {
+          reads += 1;
+          setTimeout(() => resolve([]), 50);
+        }),
+    }).subscribe(() => {});
+    const release = ensureOrchestrationEventStream(apiBase, client, 'current');
+    const readsFor = async (frames: { event: string; data?: string }[]) => {
+      await vi.advanceTimersByTimeAsync(5_000);
+      const before = reads;
+      for (const frame of frames)
+        capturedOnMessage()({ data: '{"sessions":[]}', id: '7', ...frame });
+      await vi.advanceTimersByTimeAsync(5_000);
+      return reads - before;
+    };
+    const snapshot = { event: 'orchestration:snapshot' };
+    const caughtUp = { event: 'orchestration:caughtUp', data: '{}' };
+    try {
+      expect(await readsFor([snapshot, caughtUp])).toBe(1);
+      // A resume has no snapshot: its caught-up marker owns the read.
+      expect(await readsFor([caughtUp])).toBe(1);
+      // An overflow snapshot has no marker of its own. The one after a later
+      // reconnect covers the outage, so it must still read.
+      expect(await readsFor([snapshot])).toBe(1);
+      mocks.fetchSSE.mock.calls.at(-1)![1].onOpen(new Response());
+      expect(await readsFor([caughtUp])).toBe(1);
+      // The first read may predate the change this frame announces.
+      expect(
+        await readsFor([
+          snapshot,
+          {
+            event: SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED,
+            data: '{}',
+          },
+          caughtUp,
+        ]),
+      ).toBe(2);
+    } finally {
+      stopObserving();
+      release();
+      client.clear();
+      vi.useRealTimers();
+    }
+  });
+
   test('refreshes only the exact current session detail after an attached boundary commits', async () => {
     const apiBase = 'https://attached-detail-refresh.example.test';
     const client = new QueryClient();

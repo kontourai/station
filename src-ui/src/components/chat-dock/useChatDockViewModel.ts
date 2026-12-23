@@ -101,6 +101,7 @@ interface UseChatDockViewModelArgs {
   availableModels: ModelOption[];
   globalModelsLoading?: boolean;
   globalModelsLiveConfirmed?: boolean;
+  globalModelsFetching?: boolean;
   agents: AgentData[];
   sessions: ChatSession[];
   /**
@@ -139,6 +140,7 @@ export function useChatDockViewModel({
   availableModels,
   globalModelsLoading = false,
   globalModelsLiveConfirmed = false,
+  globalModelsFetching = false,
   agents,
   sessions,
   orchestrationSessions = EMPTY_ORCHESTRATION_SESSIONS,
@@ -192,6 +194,7 @@ export function useChatDockViewModel({
     availableModels = [];
     globalModelsLoading = false;
     globalModelsLiveConfirmed = false;
+    globalModelsFetching = false;
   }
   if (!readsOwnStation) {
     orchestrationSessions = EMPTY_ORCHESTRATION_SESSIONS;
@@ -299,12 +302,11 @@ export function useChatDockViewModel({
    * mobile header's branch, and the Files panel. Those all emit or consume
    * repo-RELATIVE paths that the Workspace File Preview pane resolves against
    * the PROJECT's
-   * `workingDirectory` (the active-work file action routes an exact File
-   * Preview intent through `setLayout(projectSlug, …, { openFilePreviewIntent })`
-   * → `config.workingDirectory`). Repointing them at a session cwd outside
-   * the project would list one repository's changed files while every deep
-   * link opened another's — the same class of lie this change removes,
-   * relocated one surface over. They are already gated on
+   * `workingDirectory` (the active-work file action opens a file from the
+   * directory its list was read in, `useChangedFileOpener`). Repointing them
+   * at a session cwd outside the project would list one repository's changed
+   * files while every deep link opened another's — the same class of lie this
+   * change removes, relocated one surface over. They are already gated on
    * `activeSession?.projectSlug`, so they are coherently the project's git
    * state, and they stay that way.
    */
@@ -329,6 +331,7 @@ export function useChatDockViewModel({
     isFetchedAfterMount,
     error,
     isLoading: stationModelsLoading,
+    isFetching: stationModelsFetching,
   } = useModelPickerCatalogQuery({
     enabled: readsOwnStation,
     readTarget: connection,
@@ -434,6 +437,11 @@ export function useChatDockViewModel({
   const modelsStale = usesGlobalCatalog
     ? !globalModelsLiveConfirmed
     : !modelCatalogLiveConfirmed;
+  // Stale says the list is unconfirmed, not that anything is confirming it: a
+  // cached list is not read again on every mount, and a failed read has ended.
+  const modelsChecking = usesGlobalCatalog
+    ? globalModelsFetching
+    : stationModelsFetching;
   const modelProviders = useMemo<ModelProviderOption[]>(() => {
     if (activeSessionForHook?.executionMode !== EXECUTION_MODE.STATION) {
       return runtimeConnection
@@ -625,6 +633,7 @@ export function useChatDockViewModel({
     modelConnections,
     modelsLoading,
     modelsStale,
+    modelsChecking,
     sessionCodingLayout,
     sessionDisplayCwd,
     sessionCwdManaged,

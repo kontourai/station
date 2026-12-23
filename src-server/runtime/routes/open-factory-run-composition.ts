@@ -3,7 +3,12 @@
  * The runtime calls `createOpenFactoryRunRoutes` itself at the mount so the
  * pairing-scope leaf scan reads every leaf; this module supplies the ports.
  */
+
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
+import type {
+  factoryAgentResolver,
+  LocalAgentResolver,
+} from '../../services/open-factory/open-factory-agent-host.js';
 import {
   createOpenFactoryGitReader,
   type OpenFactoryGitReader,
@@ -29,11 +34,21 @@ export function openFactoryTaskPort(
     createdAt: string;
     projectId: string;
     status: TaskStatus;
+    title: string;
+    description: string;
+    agentId?: string;
+    skillName?: string;
+    workItemRef?: string;
   }) => ({
     id: task.id,
     createdAt: task.createdAt,
     projectId: task.projectId,
     status: task.status,
+    title: task.title,
+    description: task.description,
+    agentId: task.agentId,
+    skillName: task.skillName,
+    workItemRef: task.workItemRef,
   });
   return {
     async createTaskIdempotent(input, namespace, operationId, authorize) {
@@ -87,15 +102,19 @@ export function openFactoryProjectPort(projects: {
 export function composeOpenFactoryRunService(input: {
   homeDir: string;
   projects: Parameters<typeof openFactoryProjectPort>[0];
-  taskGraph: Parameters<typeof openFactoryTaskPort>[0];
+  taskGraph: Parameters<typeof openFactoryTaskPort>[0] &
+    Pick<TaskGraphService, 'bindFactoryAdmission'>;
+  enabled: () => boolean;
   logger: Pick<Logger, 'warn'>;
   git?: OpenFactoryGitReader;
+  compute?: () => Parameters<typeof factoryAgentResolver>[0] | undefined;
+  resolveAgent?: LocalAgentResolver;
   now?: () => Date;
 }) {
   // Load the planner only on an admitted request. Concurrent first requests
   // must share one service and its run store, including after a restart.
   let service: OpenFactoryRunService | undefined;
-  return async () => {
+  const load = async () => {
     if (service) return service;
     const { OpenFactoryRunService } = await import(
       '../../services/open-factory/open-factory-run-service.js'
@@ -105,9 +124,23 @@ export function composeOpenFactoryRunService(input: {
       git: input.git ?? createOpenFactoryGitReader(),
       projects: openFactoryProjectPort(input.projects),
       tasks: openFactoryTaskPort(input.taskGraph),
+      resolveAgent:
+        input.resolveAgent ??
+        (async (project, choice) => {
+          const sources = input.compute?.();
+          if (!sources) return;
+          const { factoryAgentResolver } = await import(
+            '../../services/open-factory/open-factory-agent-host.js'
+          );
+          return factoryAgentResolver(sources)(project, choice);
+        }),
       logger: input.logger,
       ...(input.now ? { now: input.now } : {}),
     });
     return service;
   };
+  input.taskGraph.bindFactoryAdmission(async (task) =>
+    (await load()).prepareTaskAdmission(task, input.enabled),
+  );
+  return load;
 }
