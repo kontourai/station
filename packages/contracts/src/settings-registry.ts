@@ -259,7 +259,7 @@ export const APP_SETTINGS_REGISTRY = [
     label: 'Keep this computer awake while agents work',
     help: 'Counts chats that are replying, their background tasks, automations and installs. A chat that waits for you does not count.',
     description:
-      'The screen can still turn off, and closing a laptop’s lid still puts it to sleep. On battery, this works above 20%.',
+      'The screen can still turn off, and closing a laptop’s lid still puts it to sleep. On battery, this works above 20%. Automations due while it sleeps run after it wakes.',
     defaultValue: true,
   }),
   defineSetting({

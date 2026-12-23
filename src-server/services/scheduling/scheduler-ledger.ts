@@ -2616,7 +2616,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       // Every occurrence skipped since the cursor, the latest included.
       missedCount: lateMissedCount(job, scheduledForMs),
       manual: false,
-      error: `Missed: Station was not running when this was due (${lateMinutes} minutes late), so it did not run late.`,
+      error: `Missed: Station was not running, or its computer was asleep, when this was due (${lateMinutes} minutes late), so it did not run late.`,
       attempt: 1,
       maxAttempts: 1,
       state: 'failed',

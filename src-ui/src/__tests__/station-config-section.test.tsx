@@ -67,6 +67,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'androidSdkPath',
   // Java for that host's Android SDK tools (live).
   'javaHomePath',
+  // Whether the computer stays awake while agents work.
+  'keepAwakeWhileAgentsWork',
   // #3157: whether a usage-limit stop resumes itself after the reset.
   'usageLimitAutoResume',
   // #4389: where a new chat with no project runs.
