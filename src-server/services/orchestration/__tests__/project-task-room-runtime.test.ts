@@ -2563,11 +2563,11 @@ describe('ProjectTaskRoomRuntime', () => {
 
   describe('people who go quiet (#6937)', () => {
     const MINUTE = 60_000;
+    const makeTempDir = trackTempDirs();
     function quietRoom() {
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime(new Date('2026-08-20T08:00:00.000Z'));
-      const directory = mkdtempSync(join(tmpdir(), 'station-room-runtime-'));
-      directories.push(directory);
+      const directory = makeTempDir('station-room-quiet-');
       const store = new EventStore(join(directory, 'orchestration.sqlite'));
       const signedOut = new Set<string>();
       let changed: ((principalId: string) => void) | undefined;
