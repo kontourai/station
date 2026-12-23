@@ -35,6 +35,7 @@ import {
 } from '../../hooks/useAttentionInbox';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { type HeldRow, useHeldRows } from './held-rows';
+import { AppMessages, Mentions, SnoozedEntries } from './InboxExtras';
 import {
   entryProject,
   finishedProject,
@@ -237,6 +238,15 @@ function Inbox({
       ) : (
         <NothingNeedsYou waiting={needs.waiting} onShow={needs.showNew} />
       )}
+      <SnoozedEntries
+        items={lists.snoozedItems}
+        notifications={lists.snoozedNotifications}
+        linked={
+          link.item?.snoozedUntil ? requestInstanceKey(link.item) : undefined
+        }
+        receiptFor={inbox.receiptFor}
+        snooze={snooze}
+      />
     </Section>
   );
 
@@ -283,8 +293,14 @@ function Inbox({
 
   return (
     <div className="inbox-page" ref={ref} data-columns={columns}>
-      <div className="inbox-page__column">{needsYou}</div>
-      <div className="inbox-page__column">{finished}</div>
+      <div className="inbox-page__column">
+        {needsYou}
+        <Mentions />
+      </div>
+      <div className="inbox-page__column">
+        {finished}
+        <AppMessages />
+      </div>
     </div>
   );
 }
