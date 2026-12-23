@@ -37,6 +37,16 @@ export interface TaskReviewLeadPorts {
   isOperatorPrincipal(principalId: string): boolean;
 }
 
+/** Codex records in its cursor that the thread got Station's tools in-process. */
+function holdsBoundCatalog(cursor: unknown): boolean {
+  return (
+    typeof cursor === 'object' &&
+    cursor !== null &&
+    'boundCatalog' in cursor &&
+    cursor.boundCatalog === true
+  );
+}
+
 /**
  * What a person reviewing a Task needs to know about its lead. Every fact is
  * one Station recorded, so it reads the same after a restart, while the
@@ -65,6 +75,7 @@ export class TaskReviewLeadReader {
     const record = this.ports.callerRecord(sessionId);
     // The default set never includes the review tools.
     if (!session || !record || record.stationDefaultSet) return false;
+    const boundCatalog = holdsBoundCatalog(session.resumeCursor);
     let assurance: StationControlPolicyCaller['assurance'] | undefined;
     if (session.provider === 'station-agent') {
       // Station's own engine loads these tools itself, for the Station Agent.
@@ -75,14 +86,7 @@ export class TaskReviewLeadReader {
     } else {
       if (!this.deliveredServers(sessionId).includes('station-control'))
         return false;
-      const cursor = session.resumeCursor as
-        | { boundCatalog?: unknown }
-        | null
-        | undefined;
-      assurance = stationControlAssuranceFor(
-        session.provider,
-        cursor?.boundCatalog === true,
-      );
+      assurance = stationControlAssuranceFor(session.provider, boundCatalog);
     }
     return (
       assurance !== undefined &&
