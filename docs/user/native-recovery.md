@@ -125,6 +125,9 @@ Without the desktop app, use
 If the installed Station doesn't have that command, run the current installer:
 it unpacks the new version, changes nothing else, and prints the command to use.
 
+This has not been proven on Windows with a complete failed update yet. Back up
+your Station home before updating a Station service there.
+
 A [managed policy](https://github.com/kontourai/station/blob/main/docs/guides/managed-policy.md) error containing
 `STATION_MANAGED_POLICY_INVALID` is also fail-closed. Your organization's
 policy on this computer cannot be used, so the app reports the failure without
