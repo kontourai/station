@@ -1599,6 +1599,7 @@ non-retryable.
 | `turn_start_busy` | `busy` | `true` |
 | `turn_start_held` | `busy` | `true` |
 | `turn_start_held_until_restart` | `conflict` | `false` |
+| `session_start_held` | `conflict` | `false` |
 | `workload-command-oom-killed` | `warning` | `false` |
 | `workload-memory-pressure` | `warning` | `false` |
 | `workload-memory-pressure-cleared` | `warning` | `false` |

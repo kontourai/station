@@ -36,10 +36,11 @@ import {
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
-import type {
-  ConversationInboxEntry,
-  ConversationInboxEntryState,
-  TurnDeliveryOutcome,
+import {
+  type ConversationInboxEntry,
+  type ConversationInboxEntryState,
+  SESSION_START_HELD_CODE,
+  type TurnDeliveryOutcome,
 } from '@kontourai/station-contracts/orchestration';
 import {
   isPrincipalRef,
@@ -1214,6 +1215,7 @@ function errorText(error: unknown): string {
  * `coordinator_source_unreadable`, `coordinator_preview_disabled`).
  */
 const START_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  SESSION_START_HELD_CODE,
   SESSION_ENDED_REJECTION_CODE,
   QUEUED_ATTACHMENT_UNAVAILABLE_CODE,
   // A queued message's files the engine it reaches cannot take.

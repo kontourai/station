@@ -121,6 +121,11 @@ class ScriptedAdapter implements ProviderAdapterShape {
    * anything.
    */
   announcesRefusedStart = true;
+  /** A failed start's engine is still there until it is stopped. */
+  keepsFailedStart = false;
+  readonly stopped: string[] = [];
+  /** The engine's own saved conversation, for a start to resume. */
+  resumeCursor?: unknown;
   /** Fail the next start with this, whatever model it asks for. */
   failNextStart?: Error;
 
@@ -129,6 +134,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
     const failed = this.failNextStart;
     this.failNextStart = undefined;
     if (failed) {
+      if (this.keepsFailedStart) this.sessions.add(input.threadId);
       if (failed instanceof SessionStartRefusedError)
         return this.refuseStart(input, failed);
       throw failed;
@@ -174,6 +180,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
       ...(cwd ? { cwd } : {}),
       // The model it started with, as an engine that confirms it reports.
       ...(input.modelId ? { model: input.modelId } : {}),
+      ...(this.resumeCursor ? { resumeCursor: this.resumeCursor } : {}),
       status: 'ready' as const,
       createdAt: now,
       updatedAt: now,
@@ -290,6 +297,7 @@ class ScriptedAdapter implements ProviderAdapterShape {
   }
   async respondToRequest(): Promise<void> {}
   async stopSession(threadId: string): Promise<void> {
+    this.stopped.push(threadId);
     this.sessions.delete(threadId);
   }
   async retireSession(threadId: string) {
@@ -366,6 +374,8 @@ export function createInboxHarness() {
   function station(
     options: {
       inbox?: boolean;
+      /** Requests carry the operator's own credential, not an unknown one. */
+      person?: true;
       turnPatchComments?: Parameters<
         typeof createOrchestrationRoutes
       >[1]['turnPatchComments'];
@@ -540,6 +550,7 @@ export function createInboxHarness() {
       getProviderAdapter: (provider) => service.getProviderAdapter(provider),
       readInitialConversationContext: async () => undefined,
       readSessionBinding: async (_access, id) => currentBinding(store, id),
+      firstSessionId: (_access, id) => service.currentConversationSessionId(id),
       resolveConversationSession: async (_access, id, requested) =>
         service.resolveConversationContinuation(
           id,
@@ -758,7 +769,7 @@ export function createInboxHarness() {
     /** Set to make the recorder refuse with this code, as a continuation can. */
     const continueRefusal: { code?: string } = {};
     const app = new Hono();
-    if (options.turnPatchComments) {
+    if (options.turnPatchComments || options.person) {
       app.use('*', async (c, next) => {
         setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
           kind: 'credential',

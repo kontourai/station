@@ -739,6 +739,7 @@ import { SessionTranscriptReads } from './session-transcript-reads.js';
 import {
   createInMemorySessionTurnBoundaryAuthority,
   runSessionStartWithBoundary,
+  SessionStartHeldError,
   SessionStartIndeterminateError,
   type SessionTurnBoundaryAuthority,
 } from './session-turn-boundary-binding.js';
@@ -7854,6 +7855,41 @@ export class OrchestrationService {
     );
   }
 
+  /**
+   * Sessions a chat moved past in {@link startChatAgain}. Kept in memory: a
+   * restarted Station has no stream from an engine an earlier one launched.
+   */
+  private readonly abandonedStarts = new Set<string>();
+
+  /**
+   * A person's "Start again" on a chat whose engine failed to start and may
+   * still be running: its next send starts a new Session from Station's own
+   * history. An engine Station can still reach is stopped first. Does nothing
+   * to a chat that is not blocked this way.
+   */
+  async startChatAgain(
+    conversationId: string,
+    authority: SessionReadScope,
+  ): Promise<void> {
+    this.initialize();
+    const held = await this.conversationLineage.heldStartOf(
+      conversationId,
+      authority,
+    );
+    if (!held) return;
+    this.abandonedStarts.add(held);
+    for (const adapter of this.options.adapterRegistry.list())
+      try {
+        if (await adapter.hasSession(held)) await adapter.stopSession(held);
+      } catch (error) {
+        this.options.logger.warn(
+          'The engine of a failed start could not be stopped before starting again',
+          { threadId: held, error: errorMessage(error) },
+        );
+      }
+    this.conversationLineage.continuePastHeldStart(conversationId, held);
+  }
+
   /** The conversation a successor execution Session continues, if it is one. */
   successorConversationId(sessionId: string): string | undefined {
     return this.conversationLineage.successorConversationId(sessionId);
@@ -11241,6 +11277,7 @@ export class OrchestrationService {
         // The adapter settled the start itself: the engine refused it and
         // nothing of it is left to inspect.
         error instanceof SessionStartRefusedError ||
+        error instanceof SessionStartHeldError ||
         error instanceof SessionReattachConflictError ||
         error instanceof ConcurrentEngineStartCapacityError ||
         // #4568: the person's Stop cancelled the start before it ran.
@@ -15007,7 +15044,8 @@ export class OrchestrationService {
           // #4518: so did any start the adapter settled as refused (the
           // managed approval ceiling, a model the engine did not offer),
           // reached here when a send lazily starts a dormant session.
-          error instanceof SessionStartRefusedError
+          error instanceof SessionStartRefusedError ||
+          error instanceof SessionStartHeldError
             ? ('rejected' as const)
             : ('failed' as const),
       };
@@ -15067,7 +15105,8 @@ export class OrchestrationService {
           // #4518: every start refusal's code is a closed
           // `ProviderFailureCode`, which the start route already forwards;
           // a send that starts the session lazily forwards it the same way.
-          error instanceof SessionStartRefusedError
+          error instanceof SessionStartRefusedError ||
+          error instanceof SessionStartHeldError
           ? error.code
           : error instanceof SendTurnRefusedError &&
               'code' in error &&
@@ -16768,6 +16807,9 @@ export class OrchestrationService {
             : undefined;
         try {
           if (!this.isAdapterCurrent(adapter)) continue;
+          // The chat went on without this engine (`startChatAgain`). It was
+          // never given a message, so nothing it says now belongs there.
+          if (this.abandonedStarts.has(event.threadId)) continue;
           this.observeStartedSessionEvent(adapter, event);
           if (event.method === ('content.host-images' as string)) {
             // Station derives this from files it read itself; an engine's

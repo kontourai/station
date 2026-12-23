@@ -28,6 +28,7 @@ import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   SESSION_CONFIGURATION_REPLACED_CODE,
+  SESSION_START_HELD_CODE,
   TURN_START_BUSY_CODE,
   TURN_START_HELD_CODE,
   TURN_START_HELD_UNTIL_RESTART_CODE,
@@ -279,6 +280,7 @@ export const PROVIDER_FAILURE_KINDS = {
   // A turn start refused beside one that may still run: waiting clears the
   // held and busy starts and a live failed engine's stop; only a restart
   // clears a held start whose engine cannot report its end.
+  [SESSION_START_HELD_CODE]: 'conflict',
   [TURN_START_HELD_CODE]: 'busy',
   [TURN_START_BUSY_CODE]: 'busy',
   [CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE]: 'busy',

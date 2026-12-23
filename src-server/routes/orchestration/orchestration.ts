@@ -1413,6 +1413,10 @@ const composerMessageSchema = foregroundMessageObjectSchema.extend({
 export const foregroundMessageSchema = composerMessageSchema
   .extend({
     whenBusy: z.literal('queue').optional(),
+    // A person's "Start again" after `session_start_held`: this send may
+    // continue the chat past the failed start. An older Station strips it and
+    // refuses the send as before.
+    startAgain: z.literal(true).optional(),
     clientObservation: z.unknown().optional(),
   })
   .superRefine(requireForegroundBody);
@@ -3536,12 +3540,14 @@ export function createOrchestrationRoutes(
         delegationAttestation,
         clientObservation: rawObservation,
         startWorkspaceMode,
+        startAgain,
         ...body
       } = getBody(c) as z.infer<typeof foregroundMessageObjectSchema> & {
         delegation?: z.infer<typeof agentDelegationContextSchema>;
         delegationAttestation?: string;
         automaticBackground?: true;
         whenBusy?: 'queue';
+        startAgain?: true;
         startWorkspaceMode?: z.infer<
           typeof foregroundMessageSchema
         >['startWorkspaceMode'];
@@ -4039,6 +4045,16 @@ export function createOrchestrationRoutes(
             inputDigest,
           );
       }
+      if (
+        startAgain &&
+        body.conversationId &&
+        resolvedTarget.environment.kind === 'current' &&
+        personCredentialRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+      )
+        await orchestrationService.startChatAgain(
+          body.conversationId,
+          readAuthorityFor(c),
+        );
       // #3568: a follow-up to a busy conversation waits in its inbox rather
       // than being refused. Only for a caller that may read the conversation,
       // whose body names exactly the binding the inbox will continue through,

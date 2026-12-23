@@ -1537,6 +1537,9 @@ export function delegatedTaskReason(
   // turn's terminal (or a still-running turn) must not reuse the old code.
   const terminal = reversed.find((event) => {
     if (!isDelegationTerminalEvent(event)) return false;
+    // Closes a refused start; its cause is the error recorded just before.
+    if (event.method === 'session.exited' && event.reason === 'start-refused')
+      return false;
     if (session.lifecycleState !== 'failed') return true;
     if (event.method === 'turn.aborted') return false;
     return (
@@ -8468,6 +8471,10 @@ export async function executeExecutionTargetMessage(
             inputDigest,
           )
         : { outcome: 'in-flight' as const },
+    firstSessionId: (_access: EnvironmentAccess, conversationId: string) =>
+      typeof orchestrationService.currentConversationSessionId === 'function'
+        ? orchestrationService.currentConversationSessionId(conversationId)
+        : conversationId,
     resolveConversationSession: async (
       _access: EnvironmentAccess,
       conversationId: string,

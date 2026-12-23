@@ -14640,6 +14640,32 @@ export class EventStore extends SessionListingReader {
     return reserved;
   }
 
+  /**
+   * The Session a conversation continues in after a start of `heldSessionId`
+   * was left held. A conversation whose first start failed has no lineage
+   * yet, so its root is recorded first. A Session has one successor, so a
+   * second caller gets the same one.
+   */
+  reserveSessionAfterHeldStart(input: {
+    conversationId: string;
+    heldSessionId: string;
+    proposedSessionId: string;
+    createdAt: string;
+  }): string {
+    if (this.conversationSessions(input.conversationId).length === 0)
+      this.conversationSessionLineage.establishInitialSession({
+        conversationId: input.conversationId,
+        sessionId: input.conversationId,
+        createdAt: input.createdAt,
+      });
+    return this.reserveNextConversationSession({
+      conversationId: input.conversationId,
+      predecessorSessionId: input.heldSessionId,
+      proposedSessionId: input.proposedSessionId,
+      createdAt: input.createdAt,
+    }).lineage.sessionId;
+  }
+
   isCoordinatorToolsRestart(sessionId: string): boolean {
     const exists = this.db
       .prepare(

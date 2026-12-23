@@ -15,6 +15,7 @@ import {
   SHUTDOWN_RETAINED_BOUNDARIES,
 } from '@kontourai/monument/session-boundary';
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { SESSION_START_HELD_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailure,
@@ -132,6 +133,20 @@ export class SessionStartIndeterminateError
   }
 }
 
+/**
+ * The refusal of a start because an earlier one of this Session failed and
+ * what it launched may still be running. Nothing was started or sent.
+ */
+export class SessionStartHeldError extends Error {
+  readonly code = SESSION_START_HELD_CODE;
+  constructor() {
+    super(
+      "Station couldn't confirm that this chat's engine stopped after it failed to start. Your message wasn't sent.",
+    );
+    this.name = 'SessionStartHeldError';
+  }
+}
+
 const SESSION_START_ADMISSION_REFUSED =
   'Session start admission is unavailable; no provider call was made.';
 
@@ -149,7 +164,12 @@ export async function runSessionStartWithBoundary<T>(
   const owned = admission
     ? { kind: 'owner' as const, claim: admission }
     : authority.claimSessionStart(threadId, new Date().toISOString());
-  if (owned.kind !== 'owner') throw new Error(SESSION_START_ADMISSION_REFUSED);
+  if (owned.kind !== 'owner') {
+    const start = authority.heldSessionStart?.(threadId);
+    if (start?.kind === 'available' && start.held)
+      throw new SessionStartHeldError();
+    throw new Error(SESSION_START_ADMISSION_REFUSED);
+  }
   if (
     owned.claim.beginInvocation(new Date().toISOString()).kind !== 'applied'
   ) {

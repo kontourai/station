@@ -3190,7 +3190,10 @@ export class CodexAdapter implements ProviderAdapterShape {
           severity: 'error',
           ...engineStartupFailureEvent(startupFailure),
         };
-      if (report) this.reportFailedStart(input, report, treeGone && !announced);
+      // Unannounced and possibly still running, it gets no record of its own:
+      // the send reports it, and the chat offers to start again.
+      if (report && (announced || treeGone))
+        this.reportFailedStart(input, report, !announced);
       if (startupFailure) {
         const failure = new EngineStartupFailure(startupFailure);
         throw treeGone ? settledStartFailure(failure) : failure;

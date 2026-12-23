@@ -860,6 +860,15 @@ export const TURN_START_HELD_UNTIL_RESTART_CODE =
 export const TURN_START_BUSY_CODE = 'turn_start_busy' as const;
 
 /**
+ * Refusal of a send because an earlier start of the chat's engine failed and
+ * Station cannot tell whether that engine stopped. A failed start is never
+ * given the message, so nothing was sent then or now. Waiting or restarting
+ * Station does not clear it: a person sends again with `startAgain`, which
+ * continues the chat in a new Session from Station's own history.
+ */
+export const SESSION_START_HELD_CODE = 'session_start_held' as const;
+
+/**
  * Exact evidence returned when foreground start effects completed but the
  * accepted command receipt is not known durable. Callers must not retry.
  */

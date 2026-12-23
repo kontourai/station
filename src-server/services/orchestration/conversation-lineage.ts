@@ -585,9 +585,11 @@ export class ConversationLineage {
       // start. Its immutable parent binding is checked by the foreground
       // seam before retrying this exact child start.
       observeConversationContinuation('reserved_unstarted');
-      const predecessor = current.predecessorSessionId
-        ? await this.deps.readSession(current.predecessorSessionId, authority)
-        : null;
+      const { predecessor, afterHeldStart } = await this.startContextSource(
+        conversationId,
+        current.predecessorSessionId,
+        authority,
+      );
       if (current.predecessorSessionId)
         await this.deps.retireReplacedSession?.(current.predecessorSessionId);
       return {
@@ -604,7 +606,9 @@ export class ConversationLineage {
                 conversationId,
                 authority,
               ),
-              resumeSupported,
+              // An engine left by a held start may still have the saved
+              // engine conversation open: this one starts from history.
+              afterHeldStart ? false : resumeSupported,
               current.sessionId,
               authority,
             )
@@ -915,6 +919,77 @@ export class ConversationLineage {
     return undefined;
   }
 
+  /**
+   * The Session a reserved child continues from: its predecessor, or past
+   * Sessions whose start failed and never ran, the nearest one that did.
+   */
+  private async startContextSource(
+    conversationId: string,
+    predecessorSessionId: string | undefined,
+    authority: SessionReadScope,
+  ): Promise<{
+    predecessor: OrchestrationSessionDetail | null;
+    afterHeldStart: boolean;
+  }> {
+    const store = this.deps.eventStore!;
+    const lineage = store.conversationSessions(conversationId);
+    let afterHeldStart = false;
+    let sessionId = predecessorSessionId;
+    while (sessionId) {
+      const held = this.startIsHeld(sessionId);
+      const detail = await this.deps.readSession(sessionId, authority);
+      afterHeldStart ||= held;
+      if (detail || !held) return { predecessor: detail, afterHeldStart };
+      sessionId = lineage.find(
+        (entry) => entry.sessionId === sessionId,
+      )?.predecessorSessionId;
+    }
+    return { predecessor: null, afterHeldStart };
+  }
+
+  private startIsHeld(sessionId: string): boolean {
+    const start = this.deps.eventStore
+      ?.sessionTurnBoundaryAuthority()
+      .heldSessionStart?.(sessionId);
+    return start?.kind === 'available' && start.held;
+  }
+
+  /**
+   * The Session whose failed start blocks this conversation's next send, or
+   * undefined: nothing is held, a start is still under way, or the caller may
+   * not read the conversation. A first start that failed left no Session to
+   * read, so there the conversation id is all there is.
+   */
+  async heldStartOf(
+    conversationId: string,
+    authority: SessionReadScope,
+  ): Promise<string | undefined> {
+    const store = this.deps.eventStore;
+    if (!store) return undefined;
+    const tail = this.currentConversationSessionId(conversationId);
+    if (!this.startIsHeld(tail)) return undefined;
+    const existing = [
+      conversationId,
+      ...store.conversationSessions(conversationId).map((e) => e.sessionId),
+    ].filter((id) => store.readSessionByThread(id));
+    for (const id of existing)
+      if (await this.deps.readSession(id, authority)) return tail;
+    return existing.length === 0 ? tail : undefined;
+  }
+
+  /**
+   * A person's "Start again": the next send starts a new Session past the
+   * held one. A second press finds the first one's Session.
+   */
+  continuePastHeldStart(conversationId: string, heldSessionId: string): void {
+    this.deps.eventStore?.reserveSessionAfterHeldStart({
+      conversationId,
+      heldSessionId,
+      proposedSessionId: `${conversationId}:session:${crypto.randomUUID()}`,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
   /** Current replaceable Session for a durable conversation; legacy falls back to its id. */
   currentConversationSessionId(conversationId: string): string {
     return (
@@ -959,10 +1034,13 @@ export class ConversationLineage {
     // the predecessor is reached under the same exact-tail +
     // authorized-predecessor shape the marked arms use.
     if (!boundary && !handoff) {
-      return this.deps.readSession(
-        currentLineage.predecessorSessionId,
-        authority,
-      );
+      return (
+        await this.startContextSource(
+          conversationId,
+          currentLineage.predecessorSessionId,
+          authority,
+        )
+      ).predecessor;
     }
     const activeBoundary =
       boundary &&
@@ -1731,10 +1809,15 @@ export class ConversationLineage {
     let handoffSource: OrchestrationSessionDetail | undefined;
     for (const entry of sources) {
       const detail = await this.deps.readSession(entry.sessionId, authority);
+      // Its start failed before it was a Session: it holds nothing.
+      if (!detail && this.startIsHeld(entry.sessionId)) continue;
       if (!detail) throw new Error('Conversation context is not authorized.');
       if (entry.sessionId === recordedWorkSource?.sessionId)
         handoffSource = detail;
     }
+    sources = sources.filter((entry) =>
+      this.deps.eventStore!.readSessionByThread(entry.sessionId),
+    );
     const sourceCutoffs = sources.map((entry) => ({
       sessionId: entry.sessionId,
       afterSequence: 0,

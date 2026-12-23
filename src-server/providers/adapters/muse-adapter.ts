@@ -2325,30 +2325,31 @@ export class MuseAdapter implements ProviderAdapterShape {
       // With its host gone the start is settled: announced and ended around
       // the cause, as the ACP adapter does. The cause alone would leave a
       // session that never started, which no later message can use.
-      const settled = await host.confirmStartEnded();
-      if (settled)
+      // Still running for all Station knows, it gets no record: the send
+      // reports it, and the chat offers to start again.
+      if (await host.confirmStartEnded()) {
         this.publish({
           ...base(),
           method: 'session.started',
           sessionId: input.threadId,
           metadata: { ...input.metadata },
         });
-      this.publish({
-        ...base(),
-        method: 'runtime.error',
-        ...providerFailure('session_gone'),
-        severity: 'error',
-        code: ENGINE_SESSION_BINDING_DEAD_CODE,
-        retriable: false,
-        message: error.message,
-      } satisfies ProviderRuntimeErrorEvent);
-      if (settled)
+        this.publish({
+          ...base(),
+          method: 'runtime.error',
+          ...providerFailure('session_gone'),
+          severity: 'error',
+          code: ENGINE_SESSION_BINDING_DEAD_CODE,
+          retriable: false,
+          message: error.message,
+        } satisfies ProviderRuntimeErrorEvent);
         this.publish({
           ...base(),
           method: 'session.exited',
           sessionId: input.threadId,
           reason: 'start-refused',
         });
+      }
       return new Error(error.message);
     }
     return new Error(
