@@ -62,9 +62,16 @@ globalThis.document?.addEventListener(
   true,
 );
 
-/** Runs a surface's loader, after bringing back any stylesheet that failed. */
+/** Loaders whose import has failed; only these can be missing a stylesheet. */
+const failedLoads = new WeakSet<AnyLoad>();
+
+/**
+ * Runs a surface's loader. One that failed before first gets back any
+ * stylesheet that failed. One that did not just loads: code that is already
+ * here must appear during an outage, whatever else is missing.
+ */
 export function loadSurface(load: LazyBoundaryLoad): ReturnType<AnyLoad> {
-  if (!failedStylesheets.size) return load();
+  if (!failedStylesheets.size || !failedLoads.has(load)) return load();
   return import('./recoverLazyBoundaries')
     .then(({ restoreStylesheets }) => restoreStylesheets())
     .then(() => load());
@@ -90,6 +97,7 @@ function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
       },
       (error: unknown) => {
         onReject?.();
+        failedLoads.add(load);
         if (error instanceof Error) importErrors.add(error);
         throw error;
       },
