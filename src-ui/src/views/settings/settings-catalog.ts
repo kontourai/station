@@ -939,6 +939,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['claude', 'artifact', 'publish', 'claude.ai', 'page'],
   },
   {
+    id: 'keep-awake',
+    title: 'Keep this computer awake while agents work',
+    section: 'agent-runs',
+    configKeys: ['keepAwakeWhileAgentsWork'],
+    keywords: ['sleep', 'awake', 'battery', 'energy', 'lid', 'overnight'],
+  },
+  {
     id: 'chat-host-images',
     title: 'Chat images from the host',
     section: 'agent-runs',

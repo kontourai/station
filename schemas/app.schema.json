@@ -284,6 +284,11 @@
       "$ref": "#/properties/telemetryTier",
       "description": "Per-publisher operator defaults can only lower Lite; explicit user choices win and Full is never a default."
     },
+    "keepAwakeWhileAgentsWork": {
+      "type": "boolean",
+      "default": true,
+      "description": "Keep the Station computer from idling to sleep while a chat, an automation or a long job runs. The screen may turn off, and on battery this stops at 20% charge."
+    },
     "lanDiscoveryEnabled": {
       "type": "boolean",
       "default": false,

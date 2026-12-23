@@ -62,3 +62,33 @@ export function foldPersonWait(
   if (since === undefined) return { waitedMs };
   return { waitedMs: waitedMs + Math.max(0, now - since), waitingSince: since };
 }
+
+/**
+ * The same rule as {@link foldPersonWait}, kept live for the Sessions this
+ * process runs: how many blocking requests each has open now. In memory only,
+ * so it can be read every few seconds.
+ */
+export class OpenPersonRequests {
+  private readonly open = new Map<string, Set<string>>();
+
+  observe(event: CanonicalRuntimeEvent): void {
+    if (event.method === 'request.opened') {
+      if (event.blocking === false) return;
+      const requests = this.open.get(event.threadId) ?? new Set();
+      this.open.set(event.threadId, requests.add(event.requestId));
+    } else if (event.method === 'request.resolved') {
+      const requests = this.open.get(event.threadId);
+      requests?.delete(event.requestId);
+      if (requests?.size === 0) this.open.delete(event.threadId);
+    } else if (
+      event.method === 'turn.completed' ||
+      event.method === 'turn.aborted' ||
+      event.method === 'session.exited'
+    )
+      this.open.delete(event.threadId);
+  }
+
+  count(threadId: string): number {
+    return this.open.get(threadId)?.size ?? 0;
+  }
+}

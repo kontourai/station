@@ -253,6 +253,16 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: DEFAULT_UPDATE_DOWNLOAD_POLICY,
   }),
   defineSetting({
+    key: 'keepAwakeWhileAgentsWork',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Keep this computer awake while agents work',
+    help: 'Counts chats that are replying, their background tasks, automations and installs. A chat that waits for you does not count.',
+    description:
+      'The screen can still turn off, and closing a laptop’s lid still puts it to sleep. On battery, this works above 20%.',
+    defaultValue: true,
+  }),
+  defineSetting({
     key: 'lanDiscoveryEnabled',
     scope: 'station',
     descriptor: { kind: 'boolean' },

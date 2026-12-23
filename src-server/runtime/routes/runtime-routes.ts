@@ -1715,6 +1715,11 @@ export interface ConfigureRuntimeRoutesContext {
   nativeForkStoredReadBinder?: import('../../security/native-fork-read-admission.js').NativeForkReadAdmissionDomain['bindAtConversationMount'];
   /** Diagnostics sampler and orchestration's independent engine-start lease. */
   resourcePosture?: import('../../services/infra/resource-posture.js').RuntimeResourcePostureProbe;
+  /**
+   * Keeps this computer awake while Station works. A service with long jobs
+   * of its own adds them with `watch('jobs', () => count)`.
+   */
+  keepAwake?: import('../../services/power/keep-awake.js').KeepAwake;
   /** Runtime-owned durable operation authority shared with fleet dispatch. */
   actionOperations: ActionOperationService;
   /** One acquisition shared by import, speech routes and existing device decoding. */
@@ -4478,6 +4483,7 @@ export function configureRuntimeRoutes(
               context.featurePreviews.stationFleet,
             )
           : undefined,
+        keepAwake: context.keepAwake,
         // A hosted deployment's machine is not its tenants' to inspect.
         machineLoad:
           hostSettings && systemRouteDeps.resourcePosture

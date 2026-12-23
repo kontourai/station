@@ -8,6 +8,7 @@ import type { StationRoutesResponse } from '@kontourai/station-contracts/station
 import type {
   HomeRecoveryDisclosure,
   HostResourceSnapshot,
+  KeepAwakeStatus,
   ServerUpdateRunningTurns,
 } from '@kontourai/station-contracts/system-status';
 import type { TerminalCapability } from '@kontourai/station-shared/terminal-capability';
@@ -29,6 +30,8 @@ export interface SystemStatusDeps {
    * again. Absent, the status routes keep their own.
    */
   discovery?: StatusDiscovery;
+  /** Whether this computer is kept awake; absent leaves the read unmounted. */
+  keepAwake?: { status(): KeepAwakeStatus };
   /** Workload budget routes; absent leaves them unmounted (404). */
   workload?: WorkloadRouteDeps;
   /**

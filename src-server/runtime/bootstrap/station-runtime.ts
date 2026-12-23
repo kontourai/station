@@ -86,6 +86,7 @@ import { registerToolServerOAuthCapability } from '../../services/plugins/tool-s
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
 import { UntrustedConversationMarks } from '../../services/plugins/untrusted-conversation-marks.js';
 import { deriveWorkspaceHomeRoleStatus } from '../../services/plugins/workspace-home-role-service.js';
+import { KeepAwake } from '../../services/power/keep-awake.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
@@ -1006,6 +1007,7 @@ export class StationRuntime {
   private readonly sessionExitFinalizations = new Set<Promise<void>>();
   private readonly assignmentClaimUpdates = new Set<Promise<void>>();
   private schedulerService?: SchedulerService;
+  private keepAwake?: KeepAwake;
   private kitLifecycleReady: Promise<void> = Promise.resolve();
   private notificationService?: NotificationService;
   private projectTaskRoomRuntime?: ProjectTaskRoomRuntime;
@@ -4835,6 +4837,7 @@ export class StationRuntime {
   }
 
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
+    this.keepAwake?.configure(config);
     void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
     this.usageTelemetry?.reconfigure(config, true);
@@ -6636,6 +6639,14 @@ export class StationRuntime {
       transcripts: this.orchestrationService,
     });
     if (this.searchAdmissionStopped) this.runtimeSearch.stop();
+    // A hosted deployment's machine is not its tenants' to keep awake.
+    if (!isHostedTenantExecutionRequired() && !this.keepAwake) {
+      this.keepAwake = new KeepAwake({ logger: this.logger });
+      this.keepAwake.configure(this.appConfig);
+      this.keepAwake.watch('chats', () =>
+        this.orchestrationService.countWorkingSessions(),
+      );
+    }
     const localMedia = composeLocalMedia(this.configLoader.getProjectHomeDir());
     const {
       schedulerService,
@@ -6753,6 +6764,7 @@ export class StationRuntime {
       delegationAttemptClaims: this.delegationAttemptClaims,
       orchestrationService: this.orchestrationService,
       resourcePosture: this.resourcePosture,
+      keepAwake: this.keepAwake,
       nativeForkStoredReadBinder: this.nativeForkStoredReadBinder,
       orchestrationEventStore: this.orchestrationEventStore,
       operationalEventPublisher: this.operationalEventPublisher,
@@ -6828,6 +6840,8 @@ export class StationRuntime {
         this.describePluginAgentEngineChoice(),
     });
     this.schedulerService = schedulerService;
+    this.keepAwake?.watch('automations', () => schedulerService.countRunning());
+    this.keepAwake?.start();
     this.notificationService = notificationService;
     this.kitLifecycleReady = kitLifecycleReady;
     this.projectTaskRoomRuntime = projectTaskRoomRuntime;
@@ -7547,6 +7561,7 @@ export class StationRuntime {
   }
 
   private async runShutdown(): Promise<void> {
+    this.keepAwake?.stop();
     this.stopWorktreeSizes?.();
     this.stopWorktreeSizes = undefined;
     this.stopConversationTitleGeneration?.();

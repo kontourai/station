@@ -13,6 +13,11 @@ export function createSystemRoutes(deps: SystemStatusDeps, logger: any) {
   app.route('/', createResourcePostureRoutes(deps));
   app.route('/', createMachineRoutes());
   if (deps.workload) app.route('/', createWorkloadRoutes(deps.workload));
+  const { keepAwake } = deps;
+  if (keepAwake)
+    app.get('/keep-awake', (c) =>
+      c.json({ success: true, data: keepAwake.status() }),
+    );
 
   return app;
 }

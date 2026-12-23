@@ -32,13 +32,14 @@ import type {
   SettingProvenanceEntry,
 } from '@kontourai/station-contracts/settings-registry';
 import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   type SharingCounts,
   type SharingDisclosure,
   type TelemetryChoiceAuthority,
 } from '../../components/UsageSharingChoices';
 import type { AppConfig } from '../../types';
+import { KeepAwakeNow } from './KeepAwakeNow';
 import { renderSettingRow } from './registry-row';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 import { SettingsSection } from './SettingsSection';
@@ -97,6 +98,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   ],
   // What a run starts with and what bounds it.
   'agent-runs': [
+    'keepAwakeWhileAgentsWork',
     'builtinAgentEngineConnectionId',
     'defaultMaxTurns',
     'defaultMaxOutputTokens',
@@ -269,7 +271,7 @@ export function StationConfigSection({
     const overrideValue = overridable
       ? projectOverride.values[overrideKey]
       : undefined;
-    return renderSettingRow({
+    const row = renderSettingRow({
       readOnly,
       definition:
         key === 'defaultMaxTurns' && config.runtime === 'strands'
@@ -318,6 +320,13 @@ export function StationConfigSection({
           ? projectOverride.onChange(overrideKey, value)
           : onChange({ ...config, [key]: value } as AppConfig),
     });
+    if (key !== 'keepAwakeWhileAgentsWork') return row;
+    return (
+      <Fragment key={key}>
+        {row}
+        <KeepAwakeNow />
+      </Fragment>
+    );
   });
 
   const content =

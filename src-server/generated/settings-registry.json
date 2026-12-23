@@ -710,6 +710,15 @@
       "configKey": "claudeArtifactsEnabled"
     },
     {
+      "id": "keep-awake",
+      "label": "Keep this computer awake while agents work",
+      "help": "Counts chats that are replying, their background tasks, automations and installs. A chat that waits for you does not count.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=keep-awake",
+      "configKey": "keepAwakeWhileAgentsWork"
+    },
+    {
       "id": "chat-host-images",
       "label": "Chat images from the host",
       "help": "Replies show images an agent saves on this Station, on every device.",

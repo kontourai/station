@@ -90,6 +90,11 @@ export class SchedulerService {
     await this.builtin.stop();
   }
 
+  /** Scheduled runs working in this process now. */
+  countRunning(): number {
+    return this.builtin.countRunning();
+  }
+
   /** List registered providers (for UI dropdown) */
   listProviders(): Array<{
     id: string;

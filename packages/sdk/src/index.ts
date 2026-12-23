@@ -1497,6 +1497,11 @@ export {
   useUpdateFeaturePreviewMutation,
 } from './query-domains/featurePreviews.js';
 export {
+  fetchKeepAwake,
+  type KeepAwakeStatus,
+  useKeepAwakeQuery,
+} from './query-domains/keepAwake.js';
+export {
   fetchManagedPolicyStatus,
   useManagedPolicyStatusQuery,
 } from './query-domains/managedPolicy.js';
