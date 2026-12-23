@@ -237,16 +237,17 @@ test.describe('Existing shared model policy', () => {
             await expect(page.getByText(model, { exact: true })).toBeVisible();
           await expect(
             page.getByText(
-              'Shared Task agents preview · Engine and model locked.',
+              "Shared requests aren't available on this Station. Engine and model locked.",
               { exact: true },
             ),
           ).toBeVisible();
           await expect(
             page.getByLabel('Engine', { exact: true }),
           ).toBeDisabled();
-          await expect(
-            page.getByLabel('Account', { exact: true }),
-          ).toBeDisabled();
+          // With no separate accounts this is plain text, not a control.
+          const account = page.getByLabel('Account', { exact: true });
+          await expect(account).toBeVisible();
+          await expect(account.and(page.locator(':enabled'))).toHaveCount(0);
           // A CLI without an advertised catalog chooses its own model.
           // Either way the saved policy must leave no editable selector.
           const model = page.getByLabel('Model', { exact: true });
@@ -261,7 +262,10 @@ test.describe('Existing shared model policy', () => {
               .getByRole('heading', { level: 1 })
               .locator('[data-brand-key="codex"] svg'),
           ).toBeVisible();
-          const hint = page.locator('#ae-credential-profile-empty');
+          const hint = page.getByText(
+            "No separate accounts yet. Add them on the engine's page in Customize › Engines.",
+            { exact: true },
+          );
           await expect(hint).toBeVisible();
           // Wallpaper is an image. Only an opaque backing makes the
           // shared contrast helper's background calculation meaningful.

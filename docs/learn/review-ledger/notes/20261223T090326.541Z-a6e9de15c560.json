@@ -1,0 +1,7 @@
+{
+  "revision": "1744a55be18e0cca840ae08a582d738ccdf29217",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"The Gallery capture now replaces each screen's page with an empty same-origin one before that screen's cleanup.  Checked the sample automation seed claim: the Gallery still uses the same firstRun seed; no screen fixture changed.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]}
+  ]
+}

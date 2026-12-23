@@ -73,6 +73,7 @@ export function ChoiceMenu<T extends string>({
       menuLabel={label}
       disabled={disabled}
       matchTriggerWidth={fieldId !== undefined}
+      closeOnBack={fieldId !== undefined}
       triggerProps={{
         id: fieldId,
         onKeyDown: (event) => {

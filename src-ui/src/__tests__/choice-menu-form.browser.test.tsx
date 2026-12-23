@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -34,8 +35,8 @@ const fixture = `
   createRoot(document.getElementById('root')).render(<Form />);
 `;
 
-async function mount(options = {}) {
-  const view = await scrollBrowserFixture(fixture, [], options);
+async function mount(options = {}, contents = fixture, plugins: Plugin[] = []) {
+  const view = await scrollBrowserFixture(contents, plugins, options);
   await view.page.addStyleTag({
     content: resolveCssImports(resolve('src-ui/src/index.css')),
   });
@@ -131,8 +132,15 @@ test('a form choice matches the inputs beside it and is easy to tap on a phone',
     expect(choice).toEqual(await look('#name'));
     expect(choice.height).toBeGreaterThanOrEqual(44);
 
-    await page.locator('#scope').tap();
+    // A phone's Back closes a select's list; it must not take the form along.
     const rows = page.getByRole('menuitemradio');
+    await page.locator('#scope').tap();
+    await rows.first().waitFor();
+    await page.evaluate(() => history.back());
+    await rows.first().waitFor({ state: 'detached' });
+    expect(await page.getByRole('dialog', { name: 'Grant' }).count()).toBe(1);
+
+    await page.locator('#scope').tap();
     await rows.first().waitFor();
     const menu = await page.getByRole('menu').boundingBox();
     expect(menu?.width).toBeCloseTo(choice.width, 0);
@@ -148,3 +156,75 @@ test('a form choice matches the inputs beside it and is easy to tap on a phone',
     await browser.close();
   }
 }, 60_000);
+
+const agentFixture = `
+  import {useState} from 'react';
+  import {createRoot} from 'react-dom/client';
+  import './src-ui/src/components/control-surfaces.css';
+  import {AgentPicker} from './src-ui/src/components/scheduler/AgentPicker';
+  import {Dialog} from './src-ui/src/components/Dialog';
+  function Form() {
+    const [value, setValue] = useState('agent-18');
+    return <Dialog title="Review" onClose={() => {}}>
+      <AgentPicker id="agent" label="Agent" anyEngine allowUnavailable value={value} onChange={setValue} />
+    </Dialog>;
+  }
+  createRoot(document.getElementById('root')).render(<Form />);
+`;
+const twentyAgents: Plugin = {
+  name: 'twenty-agents',
+  setup(builder) {
+    builder.onResolve({ filter: /AgentsContext$/ }, () => ({
+      path: 'agents',
+      namespace: 'twenty-agents',
+    }));
+    builder.onLoad({ filter: /.*/, namespace: 'twenty-agents' }, () => ({
+      contents: `
+        const agents = Array.from({length: 20}, (_, i) => ({slug: 'agent-' + i, name: 'Agent ' + i, available: true}));
+        export const useAgents = () => agents;
+        export const useAgentCatalogRead = () => ({loaded: true, settled: true});
+      `,
+    }));
+  },
+};
+
+for (const [device, options] of [
+  ['desktop', { viewport: { width: 1440, height: 900 } }],
+  [
+    'phone',
+    { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  ],
+] as const)
+  test(`a long agent list opens on the current agent with its filter in view (${device})`, async () => {
+    const { page, browser, errors } = await mount(options, agentFixture, [
+      twentyAgents,
+    ]);
+    try {
+      await page.locator('#agent').click();
+      const list = page.locator('.agent-picker__options');
+      const inView = (selector: string) =>
+        page.locator(selector).evaluate((element) => {
+          const box = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          return element.contains(hit);
+        });
+      await expect.poll(() => list.evaluate((el) => el.scrollTop)).not.toBe(0);
+      // A phone sheet is still sliding in when its list has scrolled.
+      await expect
+        .poll(() => inView('.agent-picker__option--selected'))
+        .toBe(true);
+      expect(await inView('.agent-picker__filter')).toBe(true);
+
+      await page.locator('.agent-picker__filter').fill('agent 1');
+      await expect
+        .poll(() => page.locator('.agent-picker__option').count())
+        .toBe(11);
+      expect(await list.evaluate((el) => el.scrollTop)).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 60_000);
