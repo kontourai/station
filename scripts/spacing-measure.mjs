@@ -95,7 +95,15 @@ async function signIn(instance) {
   });
   const api = `http://localhost:${server}`;
   await seedE2EEngineChoice(api, credential);
-  await seedE2EFirstRunDecision(api, credential);
+  // The decision can be recorded once; an earlier run may have done it.
+  const config = await fetch(`${api}/config/app`, {
+    headers: { Authorization: `Bearer ${credential}` },
+  });
+  if (!config.ok)
+    throw new Error(`Could not read ${instance}: HTTP ${config.status}`);
+  const { data } = await config.json();
+  if (data?.firstRun?.status !== 'completed')
+    await seedE2EFirstRunDecision(api, credential);
   await seedE2EUsageTelemetryDisclosure(api, credential);
   return { server, ui, home, cred: credential, session };
 }
