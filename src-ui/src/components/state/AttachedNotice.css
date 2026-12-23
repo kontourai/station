@@ -148,9 +148,3 @@
     opacity: 1;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .attached-notice__strip[data-tone],
-  .attached-notice__flash {
-    animation: none;
-  }
-}
