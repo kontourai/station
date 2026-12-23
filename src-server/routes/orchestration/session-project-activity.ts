@@ -118,6 +118,7 @@ export interface SessionProjectActivityDeps {
     | 'conversationTitle'
     | 'listSessionsNamingParents'
     | 'listThreadIdsStartedIn'
+    | 'readSessionByThread'
     | 'readTurnDigestFacts'
     | 'readTurnDirectoryFacts'
   >;
@@ -404,6 +405,7 @@ function createSessionActivityCore(deps: SessionProjectActivityDeps) {
       deps.orchestrationService.currentConversationSessionId(conversationId);
     // A Session reserved for the next start is not one to read yet.
     const subjectId =
+      currentId !== requestedId &&
       lineage.includes(currentId) &&
       deps.eventStore.readSessionByThread(currentId)
         ? currentId

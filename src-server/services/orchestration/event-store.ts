@@ -14670,21 +14670,29 @@ export class EventStore extends SessionListingReader {
       }
       const moved =
         Number(
-          this.db
-            .prepare(
-              `UPDATE orchestration_conversation_context_boundaries
+          (
+            this.db
+              .prepare(
+                `UPDATE orchestration_conversation_context_boundaries
                   SET successor_session_id = ?, status = 'reserved',
                       claimed_at = NULL, start_command_id = NULL
                 WHERE successor_session_id = ? AND status != 'consumed'`,
-            )
-            .run(replacementSessionId, sessionId).changes,
+              )
+              .run(replacementSessionId, sessionId) as {
+              changes: number | bigint;
+            }
+          ).changes,
         ) +
         Number(
-          this.db
-            .prepare(
-              'UPDATE orchestration_conversation_handoffs SET session_id = ? WHERE session_id = ?',
-            )
-            .run(replacementSessionId, sessionId).changes,
+          (
+            this.db
+              .prepare(
+                'UPDATE orchestration_conversation_handoffs SET session_id = ? WHERE session_id = ?',
+              )
+              .run(replacementSessionId, sessionId) as {
+              changes: number | bigint;
+            }
+          ).changes,
         );
       this.db
         .prepare(
