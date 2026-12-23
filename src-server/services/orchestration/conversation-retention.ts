@@ -75,6 +75,8 @@ type Marker = { event_count: number; archived_at: number };
 type Pass = {
   moved: { conversationId: string; sessions: number; events: number }[];
   busy: boolean;
+  /** This pass finished a full walk of the candidates (the cursor reset). */
+  exhausted: boolean;
 };
 
 export class ConversationRetention {
@@ -194,7 +196,7 @@ export class ConversationRetention {
     blocked: (threadId: string) => boolean;
     onMoved?: (moved: Pass['moved'][number]) => void;
   }): Pass {
-    const result: Pass = { moved: [], busy: false };
+    const result: Pass = { moved: [], busy: false, exhausted: false };
     if (this.hot.isTransaction) return { ...result, busy: true };
     const cutoff = new Date(input.now - input.days * DAY_MS).toISOString();
     const candidates = this.hot
@@ -258,8 +260,10 @@ export class ConversationRetention {
       if (
         !candidates.length ||
         (this.scanAfter === candidates.at(-1) && candidates.length < SCAN_LIMIT)
-      )
+      ) {
         this.scanAfter = undefined;
+        result.exhausted = true;
+      }
       this.prune();
     } catch (error) {
       if (!isSqliteContentionError(error)) throw error;

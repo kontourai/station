@@ -9701,8 +9701,8 @@ event examined; when `limit` stops it, the last row returned. `more` is `true`
 while the record has events past the returned cursor: ask again at once.
 
 **Archived events.** The feed covers the events still in the live record.
-Station's retention (behind the default-off `conversationRetention` setting,
-which replaced the `conversation-retention` Feature Preview) moves a conversation's events to an archive only when the whole
+Station's retention (an **Archive older conversations** run the operator
+starts from the storage report) moves a conversation's events to an archive only when the whole
 conversation has had no activity for the retention period
 (`STATION_CONVERSATION_RETENTION_DAYS`, 30 days by default, never less than
 one day). A milestone whose Session was archived before you read it is not
@@ -9842,8 +9842,21 @@ The only warnings are
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
 conversation retention has created it. The largest Sessions estimate covers the
-hot orchestration database. Archive settings and existing conversation actions
-use the [retention configuration](config.md#conversation-database-retention).
+hot orchestration database.
+
+`archiveOffer` is absent from a Station that cannot archive conversations
+(hosted, or older). It is `null` unless Sessions past the retention window
+that are not archived hold at least 100 MiB of stored event bytes, or an
+archive run is going. Otherwise it carries `sessions`, `estimatedBytes` (an
+upper bound: a conversation still in use is kept), `days` (the retention
+window) and `running`. `POST /api/diagnostics/storage/archive-conversations`
+starts one run and answers `{ success: true, data: { running: true } }`. Only
+the operator in person may start it (403 otherwise; Station Control and
+agents cannot). The run archives in bounded passes once a minute, compacting
+while Station is idle, and ends when a full pass finds nothing more to move.
+It is not kept across a restart. Archived conversations stay readable, and a
+new message restores one. See the
+[retention configuration](config.md#conversation-database-retention).
 
 The report and its sample history are excluded from Station telemetry and the
 downloadable diagnostics bundle.

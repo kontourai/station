@@ -1308,7 +1308,8 @@ reviews](#landing-a-pull-request) still govern merging.
 
 ## Conversation database retention
 
-Conversation retention (the `conversationRetention` setting) joins the
+Conversation retention (an **Archive older conversations** run the operator
+starts from the storage report) joins the
 runtime's activity checks with durable
 ownership, request, and turn facts in
 [`EventStore`](../../src-server/services/orchestration/event-store.ts).

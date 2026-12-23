@@ -359,7 +359,6 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'confinedNetwork',
         // Confirmed against the retention job's `enabled` in runtime-routes.ts
         // (`=== true`) — absent is off.
-        'conversationRetention',
         'defaultChatFontSize',
         'defaultMaxTurns',
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`

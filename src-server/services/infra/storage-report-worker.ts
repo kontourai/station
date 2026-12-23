@@ -12,8 +12,10 @@ type Limits = {
   home: string;
   orchestrationPath: string;
   detailed: boolean;
+  /** ISO time: Sessions last updated before it are past the retention window. */
+  archiveCutoff?: string;
 };
-const { home, orchestrationPath, detailed } = JSON.parse(
+const { home, orchestrationPath, detailed, archiveCutoff } = JSON.parse(
   process.argv[2],
 ) as Limits;
 
@@ -122,6 +124,37 @@ function largestSessions(db: DatabaseSync): StorageReport['largestSessions'] {
     .all() as NonNullable<StorageReport['largestSessions']>;
 }
 
+/**
+ * Sessions past the retention window that are not archived, and their stored
+ * event bytes: what archiving could move out of the conversation database.
+ */
+function archivable(db: DatabaseSync, cutoff: string) {
+  const has = (name: string) =>
+    db.prepare('SELECT 1 FROM sqlite_schema WHERE name = ?').get(name) !==
+    undefined;
+  if (!has('orchestration_conversation_history'))
+    return { sessions: 0, estimatedBytes: 0 };
+  const row = db
+    .prepare(
+      `SELECT count(*) AS sessions, coalesce(sum(bytes), 0) AS estimatedBytes
+     FROM (
+       SELECT h.thread_id,
+         (SELECT coalesce(sum(octet_length(payload)), 0)
+            FROM orchestration_events e WHERE e.thread_id = h.thread_id)
+         ${has('orchestration_event_content') ? '+ (SELECT coalesce(sum(bytes), 0) FROM orchestration_event_content c WHERE c.thread_id = h.thread_id)' : ''}
+           AS bytes
+       FROM orchestration_conversation_history h
+       ${has('orchestration_retention') ? 'LEFT JOIN orchestration_retention r ON r.thread_id = h.thread_id' : ''}
+       WHERE h.updated_at < ? ${has('orchestration_retention') ? 'AND r.archived_at IS NULL' : ''}
+     )`,
+    )
+    .get(cutoff) as { sessions: number; estimatedBytes: number };
+  return {
+    sessions: Number(row.sessions),
+    estimatedBytes: Number(row.estimatedBytes),
+  };
+}
+
 function openWalReader(path: string) {
   // Rollback-mode readers can hold up a commit. WAL readers can coexist with
   // a writer. Require existing sidecars so live inspection normally needs no
@@ -163,7 +196,10 @@ if (detailed) {
     (store) => join(home, store.path) === orchestrationPath,
   );
   if (orchestration)
-    inspect(orchestration, (db) => ({ largestSessions: largestSessions(db) }));
+    inspect(orchestration, (db) => ({
+      largestSessions: largestSessions(db),
+      ...(archiveCutoff ? { archivable: archivable(db, archiveCutoff) } : {}),
+    }));
   for (const store of found.stores.slice().reverse())
     inspect(store, (db) => ({ largestTables: largestTables(db) }));
 }

@@ -9,7 +9,7 @@ or start work by itself become Station settings, each added to `AppConfig`
 and the settings registry, off by default: `continueUnattendedAfterRestart`,
 `coordinatorChat`,
 `githubAutomationTasks`, `isolatedGitHubRepairs`, `pullRequestAgentFeedback`,
-`taskTrackerFollowUps`, `pinnedLocalHost`, `conversationRetention`,
+`taskTrackerFollowUps`, `pinnedLocalHost`,
 `desktopNearbyDiscovery`, `stationDefaultTools`, `codexBoundTools`,
 `durableStationAgent`, `peerDelegationRecovery`,
 `dynamicRoutePublications`, `localV1Gateway`, `memberPasskeys`,
@@ -28,7 +28,10 @@ saved on pauses each enabled source once before any poll, and Settings →
 GitHub automations offers Turn on. The SDK adds `useEnableAutomationSource()`. The storage report's daily size
 sample is always on (it lists database files and sizes; no setting). Fleet
 consumer probes are removed: routing uses the peer's claim and sends no test
-request.
+request. Conversation retention has no setting: `StorageReport.archiveOffer`
+says what archiving older conversations could free (offered from 100 MiB),
+`POST /api/diagnostics/storage/archive-conversations` starts one run, and
+the SDK's `useArchiveOlderConversationsMutation(apiBase)` calls it.
 
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its

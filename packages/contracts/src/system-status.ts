@@ -508,9 +508,33 @@ export interface StorageReportStore {
   largestTables: { name: string; bytes: number; rows: number }[] | null;
 }
 
+/**
+ * "Archive older conversations": what archiving settled conversations past
+ * the retention window could free, offered only when that is a meaningful
+ * amount or a run the operator started is still going.
+ */
+export interface StorageReportArchiveOffer {
+  /** Sessions past the retention window that are not archived yet. */
+  sessions: number;
+  /**
+   * Their stored event bytes: an upper bound on what archiving moves out of
+   * the conversation database, since a conversation still in use is kept.
+   */
+  estimatedBytes: number;
+  /** The retention window, in days. */
+  days: number;
+  /** An archive run the operator started is in progress. */
+  running: boolean;
+}
+
 export interface StorageReport {
   sampledAt: number;
   inventoryComplete: boolean;
   stores: StorageReportStore[];
   largestSessions: { sessionId: string; estimatedBytes: number }[] | null;
+  /**
+   * Absent from a Station that cannot archive conversations (hosted, or
+   * older); null when archiving would free too little to offer.
+   */
+  archiveOffer?: StorageReportArchiveOffer | null;
 }

@@ -9,10 +9,20 @@ import type { EventStore } from './event-store.js';
 const MINUTE_MS = 60_000;
 const MAX_COMPACTION_MS = 5 * MINUTE_MS;
 
+/**
+ * Archives settled conversations past the retention window while `enabled`
+ * reads true (an "Archive older conversations" run the operator started),
+ * in bounded passes once a minute, compacting while Station is idle.
+ * `onSettled` runs when a pass moved nothing after walking every candidate:
+ * whatever is left is in use. Archived conversations stay readable, and a
+ * new message restores one. While off it only prunes leftover archive
+ * copies.
+ */
 export function startConversationRetention(input: {
   store: EventStore;
   path: string;
   enabled: () => boolean;
+  onSettled?: () => void;
   runtimeBlocker: () => (threadId: string) => boolean;
   idle: () => boolean;
   logger: Logger;
@@ -34,6 +44,10 @@ export function startConversationRetention(input: {
         onMoved: (moved) =>
           input.logger.info('Conversation moved to archive', moved),
       });
+      if (!result.busy && result.exhausted && result.moved.length === 0) {
+        input.onSettled?.();
+        return;
+      }
       if (
         result.busy ||
         !input.idle() ||

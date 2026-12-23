@@ -104,6 +104,58 @@ describe('database storage report', () => {
     expect(store.walBytes).toBeGreaterThan(0);
   });
 
+  test('only the operator in person starts an archive run, and only where the Station can archive', async () => {
+    const logger = createLogger({ name: 'storage-archive-route-test' });
+    const archive = vi.fn();
+    const routes = (archiveConversations?: () => void) => {
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        if (c.req.header('Authorization') === 'Bearer fixture-operator')
+          setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+            source: 'bearer',
+            credential: 'fixture-operator',
+            authority: 'operator-credential',
+          });
+        await next();
+      });
+      app.route(
+        '/api/diagnostics',
+        createDiagnosticsRoutes(
+          new DiagnosticsService(home),
+          logger,
+          createServerLogReader({ directory: join(home, 'logs') }),
+          {
+            storage: {
+              report: createStorageReport(home).report,
+              ...(archiveConversations ? { archiveConversations } : {}),
+            },
+          },
+        ),
+      );
+      return app;
+    };
+    const start = (app: Hono, operator: boolean) =>
+      app.request('/api/diagnostics/storage/archive-conversations', {
+        method: 'POST',
+        ...(operator
+          ? { headers: { Authorization: 'Bearer fixture-operator' } }
+          : {}),
+      });
+
+    const app = routes(archive);
+    expect((await start(app, false)).status).toBe(403);
+    expect(archive).not.toHaveBeenCalled();
+    const started = await start(app, true);
+    expect(started.status).toBe(200);
+    expect(await started.json()).toEqual({
+      success: true,
+      data: { running: true },
+    });
+    expect(archive).toHaveBeenCalledOnce();
+    // Not mounted where the Station cannot archive.
+    expect((await start(routes(), true)).status).toBe(404);
+  });
+
   test('reads committed WAL metrics while the live writer holds a write transaction', async () => {
     const db = open(orchestrationStorePath(home));
     db.exec(`

@@ -165,7 +165,6 @@ describe('buildStationResetPlan', () => {
       'surfaceTrustFromVeritasEvidence',
       // #3386: conversations outside projects in Activity.
       'attachedSessionsOutsideProjects',
-      'conversationRetention',
       'desktopNearbyDiscovery',
       'mobileDeviceHubUrl',
       // Clearing it falls back to ANDROID_HOME, then the default location.

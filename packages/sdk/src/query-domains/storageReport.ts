@@ -1,4 +1,5 @@
 import type { StorageReport } from '@kontourai/station-contracts/system-status';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiErrorMessage } from '../api-core';
 import { authenticatedFetch } from '../client/http';
 import { rethrowDeadline } from '../client/request-deadline';
@@ -43,4 +44,32 @@ export function useStorageReportQuery(apiBase: string, enabled: boolean) {
     },
     { enabled, retry: false, gcTime: 0, cancelWhenInactive: true },
   );
+}
+
+/**
+ * "Archive older conversations": starts one archive run on a Station whose
+ * storage report carries an `archiveOffer`, then reads the report again.
+ */
+export function useArchiveOlderConversationsMutation(apiBase: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const response = await authenticatedFetch(
+        `${apiBase}/api/diagnostics/storage/archive-conversations`,
+        { method: 'POST' },
+      );
+      let result: { success?: unknown; error?: unknown } | null = null;
+      try {
+        result = await response.json();
+      } catch {
+        result = null;
+      }
+      if (!response.ok || result?.success !== true)
+        throw new Error(
+          apiErrorMessage(result, 'Station could not start archiving.'),
+        );
+    },
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['storage-report', apiBase] }),
+  });
 }

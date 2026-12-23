@@ -8802,7 +8802,10 @@ The Settings diagnostics client uses `useStorageReportQuery(apiBase, enabled)`
 from `@kontourai/station-sdk/storage-report`. Enable the query only when the
 operator opens the report and the answering Station offers the enabled
 preview. The shared data shape lives in
-`@kontourai/station-contracts/system-status`. See the
+`@kontourai/station-contracts/system-status`. When the report carries an
+`archiveOffer`, `useArchiveOlderConversationsMutation(apiBase)` starts the
+archive run and reads the report again. A report without the field comes from
+a Station that cannot archive, so the client offers nothing. See the
 [API reference](api.md#database-storage-report).
 
 ## Engine account allowance

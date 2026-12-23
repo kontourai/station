@@ -742,18 +742,6 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineSetting({
-    key: 'conversationRetention',
-    scope: 'station',
-    descriptor: { kind: 'boolean' },
-    label: 'Archive older conversations',
-    help: 'Moves older settled conversations into a local archive while Station is idle, where they stay readable.',
-    // Read before every pass of the retention job (runtime-routes.ts
-    // `startConversationRetention`); personal Stations only.
-    description:
-      'Move settled conversations past the retention window (30 days unless the host sets another) into a local archive on this Station while it is idle. Uses disk space; compaction briefly increases disk activity. Off by default.',
-    defaultValue: false,
-  }),
-  defineSetting({
     key: 'desktopNearbyDiscovery',
     scope: 'station',
     descriptor: { kind: 'boolean' },

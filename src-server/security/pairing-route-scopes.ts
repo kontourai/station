@@ -5075,6 +5075,10 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // the route.
     { method: 'GET', path: '/api/diagnostics/logs' },
     { method: 'GET', path: '/api/diagnostics/storage' },
+    // "Archive older conversations": starts one archive run on this
+    // Station. A mutating verb, so the family's orchestration:operate tier
+    // applies; the handler admits only the operator in person.
+    { method: 'POST', path: '/api/diagnostics/storage/archive-conversations' },
     // #4470: prepares an in-app troubleshooting conversation. It writes one
     // owner-only run under this Station's own cache and returns bounded,
     // redacted facts about this Station; it reads no other Station and

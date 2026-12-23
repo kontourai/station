@@ -85,7 +85,6 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
   { previewId: 'task-tracker-follow-ups', settingKey: 'taskTrackerFollowUps' },
   // 2026-12-21: chat, connections and hosting.
   { previewId: 'pinned-local-host', settingKey: 'pinnedLocalHost' },
-  { previewId: 'conversation-retention', settingKey: 'conversationRetention' },
   { previewId: 'desktop-nearby', settingKey: 'desktopNearbyDiscovery' },
   { previewId: 'station-default-tools', settingKey: 'stationDefaultTools' },
   // 2026-12-21: engines and runtime.

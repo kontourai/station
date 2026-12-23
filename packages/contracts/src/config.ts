@@ -320,14 +320,6 @@ export interface AppConfig {
    */
   attachedSessionsOutsideProjects?: boolean;
   /**
-   * Whether a personal Station moves older settled runtime conversations and
-   * their event content into a local SQLite archive, in the background while
-   * the Station is idle. **Default off.** Archived conversations stay
-   * readable. Replaced the `conversation-retention` Feature Preview; a home
-   * that had it on starts with this on.
-   */
-  conversationRetention?: boolean;
-  /**
    * Whether a connected Windows or macOS desktop app may browse the local
    * network for Station advertisements when its Stations dialog or Connect a
    * Station opens. **Default off.** Results still need explicit pairing.

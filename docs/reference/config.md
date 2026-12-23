@@ -385,12 +385,13 @@ event-loop delays; foreground config reads still check the current signature.
 Set `STATION_CONVERSATION_RETENTION_DAYS` in the Station server's environment
 and restart it to change the inactivity window. The default is **30 days**.
 The setting accepts integers from **1 to 3650**. An invalid value prevents
-the pass and is reported in the server log. Retention runs only while
-the `conversationRetention` setting (**Archive older conversations** in
-**Settings → Host options**) is on. It is off by default and offered on
-personal Stations. It replaced the **Conversation database retention** Feature
-Preview on December 21, 2026; a home that had the preview on starts with the
-setting on.
+the pass and is reported in the server log. Retention runs only after the
+operator chooses **Archive older conversations** in the storage report
+(**Settings → Diagnostics**), which personal Stations offer when archiving
+would free at least 100 MiB. One run continues until a pass finds nothing more
+to move, and is not kept across a restart. There is no setting: the
+`conversationRetention` setting and the **Conversation database retention**
+Feature Preview before it no longer start archiving by themselves.
 
 Station checks once a minute. A pass scans up to 64 candidates and moves at
 most 24 conversations, 100,000 rows and 64 MiB of event and content payloads.

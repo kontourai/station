@@ -35,7 +35,7 @@ replaces it and retires the preview.
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `githubAutomationTasks`,
 `isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
-`pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
+`pinnedLocalHost`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
 `peerDelegationRecovery`, `dynamicRoutePublications`,
 `localV1Gateway`, `memberPasskeys`, `pluginToolGateway`
@@ -67,7 +67,7 @@ preview" outcomes are superseded.
 | `continue-unattended-after-restart` | Continue unattended work after restart | Projects | Setting `continueUnattendedAfterRestart`, off by default. A saved "on" carries over. |
 | `conversation-mcp` | Station in other apps | Chat | Graduated. |
 | `conversation-resolution` | Open and Settled inbox | Chat | Graduated. |
-| `conversation-retention` | Conversation database retention | Chat | Setting `conversationRetention`, off by default. A saved "on" carries over. |
+| `conversation-retention` | Conversation database retention | Chat | No setting. The storage report offers **Archive older conversations** when archiving would free at least 100 MiB; one run uses the existing retention job. |
 | `coordinator-session` | Coordinator chat | Projects | Setting `coordinatorChat`, off by default. A saved "on" carries over. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Engines | Graduated. |
 | `delegation-grants` | Delegation grants | Engines | Graduated. |

@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type {
   StorageReport,
+  StorageReportArchiveOffer,
   StorageReportStore,
 } from '@kontourai/station-contracts/system-status';
 import { orchestrationStorePath } from '@kontourai/station-shared/sqlite-store-integrity';
@@ -14,6 +15,8 @@ const DAY_MS = 86_400_000;
 const SCAN_TIMEOUT_MS = 8_000;
 const SIZE_WARNING_BYTES = 2 * 1024 ** 3;
 const GROWTH_WARNING_BYTES = 500 * 1024 ** 2;
+/** Below this, "Archive older conversations" is not offered. */
+export const ARCHIVE_OFFER_MIN_BYTES = 100 * 1024 ** 2;
 type History = Record<string, Record<string, number>>;
 type FileSizes = Pick<StorageReportStore, 'path' | 'fileBytes' | 'walBytes'>;
 type ScanMessage =
@@ -24,10 +27,23 @@ type ScanMessage =
       pages?: StorageReportStore['pages'];
       largestTables?: StorageReportStore['largestTables'];
     }
-  | { largestSessions: StorageReport['largestSessions'] };
+  | {
+      largestSessions: StorageReport['largestSessions'];
+      archivable?: Pick<
+        StorageReportArchiveOffer,
+        'sessions' | 'estimatedBytes'
+      >;
+    };
+type Scan = StorageReport & {
+  archivable?: Pick<StorageReportArchiveOffer, 'sessions' | 'estimatedBytes'>;
+};
 
-function scan(home: string, detailed: boolean): Promise<StorageReport> {
-  const report: StorageReport = {
+function scan(
+  home: string,
+  detailed: boolean,
+  archiveCutoff?: string,
+): Promise<Scan> {
+  const report: Scan = {
     sampledAt: Date.now(),
     inventoryComplete: false,
     stores: [],
@@ -45,6 +61,7 @@ function scan(home: string, detailed: boolean): Promise<StorageReport> {
         home,
         orchestrationPath: orchestrationStorePath(home),
         detailed,
+        ...(archiveCutoff ? { archiveCutoff } : {}),
       }),
     ],
     {
@@ -73,6 +90,7 @@ function scan(home: string, detailed: boolean): Promise<StorageReport> {
         report.stores.push(store);
       } else if ('largestSessions' in message) {
         report.largestSessions = message.largestSessions;
+        if (message.archivable) report.archivable = message.archivable;
       } else {
         const store = byPath.get(message.path);
         if (store && message.pages) store.pages = message.pages;
@@ -95,7 +113,21 @@ function scan(home: string, detailed: boolean): Promise<StorageReport> {
   });
 }
 
-export function createStorageReport(homeDir: string) {
+/**
+ * "Archive older conversations", where this Station can archive them: the
+ * retention window and whether a run the operator started is going.
+ */
+export interface StorageArchiveRun {
+  days(): number;
+  running(): boolean;
+  /** Defaults to {@link ARCHIVE_OFFER_MIN_BYTES}. */
+  minBytes?: number;
+}
+
+export function createStorageReport(
+  homeDir: string,
+  archive?: StorageArchiveRun,
+) {
   const home = resolve(homeDir);
   const sampleDir = join(home, 'data', 'storage-report');
   const samplePath = join(sampleDir, 'daily-sizes.json');
@@ -143,8 +175,25 @@ export function createStorageReport(homeDir: string) {
     }
   }
 
-  async function report() {
-    const data = await scan(home, true);
+  async function report(): Promise<StorageReport> {
+    const days = archive?.days();
+    const { archivable, ...data } = await scan(
+      home,
+      true,
+      days === undefined
+        ? undefined
+        : new Date(Date.now() - days * DAY_MS).toISOString(),
+    );
+    if (archive && days !== undefined) {
+      const running = archive.running();
+      data.archiveOffer =
+        archivable &&
+        (running ||
+          archivable.estimatedBytes >=
+            (archive.minBytes ?? ARCHIVE_OFFER_MIN_BYTES))
+          ? { ...archivable, days, running }
+          : null;
+    }
     const day = Math.floor(data.sampledAt / DAY_MS);
     const history = await readHistory();
     for (const store of data.stores) {

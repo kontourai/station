@@ -711,8 +711,7 @@ them, and a hosted Station does not show them. These have their own sections:
 [Task tracker follow-ups](#task-tracker-follow-ups),
 [Private connection for the Station app](#private-connection-for-the-station-app),
 [Continue after restart](#continue-after-restart),
-[GitHub automation settings](#github-automation-settings) and
-[Archive settled conversations](#archive-settled-conversations).
+[GitHub automation settings](#github-automation-settings).
 
 Where graduating would quietly turn back on something a saved "off" was
 holding back, the Station keeps it off once instead: Wi-Fi connections stay
@@ -1563,12 +1562,13 @@ privacy details.
 
 ### Archive settled conversations
 
-On a personal Station, turn on **Archive older conversations** in **Settings →
-Host options**. It starts off. A Station that had the **Conversation database
-retention** Feature Preview on before December 21, 2026 starts with it on.
-While it is on, Station checks, while it is idle, for conversations that have
-been inactive for 30 days. Their titles stay in history and remain
-searchable. Open a conversation to restore its transcript and continue with
+When older conversations take up a lot of room, the storage report in
+**Settings → Diagnostics** offers **Archive older conversations**, with how
+much it could free. It appears only when that is at least 100 MiB. Choose
+**Archive** and Station moves conversations that have been inactive for 30
+days into a local archive, a few at a time while it is idle, until none are
+left; the row shows **Archiving** meanwhile. Their titles stay in history and
+remain searchable. Open a conversation to restore its transcript and continue with
 the usual message controls. Deleting the conversation uses the usual delete
 action.
 
@@ -1581,10 +1581,10 @@ Retention copies `tool.progress` rows unchanged. Draft [#5156](https://github.co
 would compact superseded `tool.progress` rows from settled calls before
 archival. The two changes are compatible and can ship independently.
 
-Enable **Database storage report** to see the archive alongside the hot
-database. The hot file can shrink after compaction, while the archive grows as
-it takes ownership of event and content rows. Turning the setting off stops
-new moves. You can still open, continue, or delete archived conversations.
+The storage report shows the archive alongside the hot database. The hot file
+can shrink after compaction, while the archive grows as it takes ownership of
+event and content rows. A restart ends a run; choose **Archive** again to
+continue. You can still open, continue, or delete archived conversations.
 The [configuration reference](https://github.com/kontourai/station/blob/main/docs/reference/config.md#conversation-database-retention)
 covers the inactivity window and disk budget.
 

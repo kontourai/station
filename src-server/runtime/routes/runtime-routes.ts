@@ -1043,6 +1043,7 @@ import {
   createSenderReopen,
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
+import { conversationRetentionDays } from '../../services/orchestration/conversation-retention.js';
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
 import {
   createSettleWhenMerged,
@@ -5036,21 +5037,28 @@ export function configureRuntimeRoutes(
   const boards = new BoardStore(
     join(context.configLoader.getProjectHomeDir(), 'boards'),
   );
-  // The `conversationRetention` setting (default off; it replaced the
-  // `conversation-retention` preview on 2026-12-21), read before every pass.
+  // "Archive older conversations" (Diagnostics → Storage report): the
+  // operator starts one run, which archives in bounded passes until nothing
+  // settled is left (it replaced the `conversationRetention` setting and the
+  // `conversation-retention` preview). Not kept across a restart.
+  let conversationArchiveRun: { running: boolean } | undefined;
   if (
     !isHostedTenantExecutionRequired() &&
     context.timers &&
     context.orchestrationEventStore
   ) {
     const store = context.orchestrationEventStore;
+    const archiveRun = { running: false };
+    conversationArchiveRun = archiveRun;
     store.onClosing(
       startConversationRetention({
         store,
         path: store.databasePath,
-        enabled: () =>
-          (context.getLiveAppConfig?.() ?? context.appConfig)
-            .conversationRetention === true,
+        enabled: () => archiveRun.running,
+        onSettled: () => {
+          archiveRun.running = false;
+          context.logger.info('Archive older conversations finished');
+        },
         idle: () =>
           context.orchestrationService.isConversationMaintenanceIdle(),
         runtimeBlocker: () => {
@@ -5065,9 +5073,19 @@ export function configureRuntimeRoutes(
     );
   }
   // Hosted Stations offer no storage report. The daily sampler is always on.
+  const archiveRun = conversationArchiveRun;
   const storageReport = isHostedTenantExecutionRequired()
     ? undefined
-    : createStorageReport(context.configLoader.getProjectHomeDir());
+    : createStorageReport(
+        context.configLoader.getProjectHomeDir(),
+        archiveRun && {
+          days: () =>
+            conversationRetentionDays(
+              process.env.STATION_CONVERSATION_RETENTION_DAYS,
+            ),
+          running: () => archiveRun.running,
+        },
+      );
   if (storageReport && context.timers)
     scheduleStorageSamples(storageReport, context.timers);
   context.app.route(
@@ -5090,7 +5108,20 @@ export function configureRuntimeRoutes(
         ),
       }),
       {
-        ...(storageReport ? { storage: { report: storageReport.report } } : {}),
+        ...(storageReport
+          ? {
+              storage: {
+                report: storageReport.report,
+                ...(archiveRun
+                  ? {
+                      archiveConversations: () => {
+                        archiveRun.running = true;
+                      },
+                    }
+                  : {}),
+              },
+            }
+          : {}),
         agentGrant: (sessionId) =>
           unattendedGrantStore.isGranted(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
