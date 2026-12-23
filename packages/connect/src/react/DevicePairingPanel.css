@@ -313,6 +313,10 @@
   gap: 8px;
   justify-content: center;
 }
+/* Opened, its fields end where everything above them ends. */
+.pairing-quick__more[open] {
+  justify-self: stretch;
+}
 .pairing-quick__more > summary {
   cursor: pointer;
   font-size: 0.85rem;
