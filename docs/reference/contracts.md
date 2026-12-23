@@ -2743,7 +2743,10 @@ module's `automationRunPromptName` reads Station's Automation run preamble
 (`[Station] This is a run of the automation "<name>"`, or the older
 `[Station] The automation "<name>" …`) and returns the automation's name. A
 title derived from such a prompt, on the server or the client, is that name,
-and the client reads a legacy chat's stored preamble title the same way. See the
+and the client reads a legacy chat's stored preamble title the same way.
+`taskReviewPromptOpening` writes the first line of review comments sent to a
+Task's lead, and `stationPromptName` names a chat from either kind of Station
+line: the automation's name, or `<Task> · review comments`. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
 `ConversationListItem` now carries `titleSource` (`prompt`, `provider`,
 `generated`, or `user` for a name a person gave); rows recorded before #4266

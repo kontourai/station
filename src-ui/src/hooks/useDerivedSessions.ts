@@ -3,8 +3,8 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import {
-  automationRunPromptName,
   isLowContentPrompt,
+  stationPromptName,
 } from '@kontourai/station-contracts/conversation-title';
 import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { chatBelongsToStation } from '../connections/station-state';
@@ -232,7 +232,7 @@ function deriveSessionTitle(
   const storedTitle = conversationMeta?.title || chatState.title;
   // A legacy Automation chat's stored title is Station's run preamble; it
   // reads as the automation it names.
-  const savedTitle = automationRunPromptName(storedTitle) ?? storedTitle;
+  const savedTitle = stationPromptName(storedTitle) ?? storedTitle;
   if (
     savedTitle &&
     savedTitle !== 'New chat' &&

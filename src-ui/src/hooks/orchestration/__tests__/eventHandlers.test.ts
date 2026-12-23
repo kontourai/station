@@ -463,4 +463,79 @@ describe('handleOrchestrationEvent — station#3451 finding 7 (queue drain on ru
 
     expect(activeChatsStore.getSnapshot()[threadId].queuedMessages).toEqual([]);
   });
+
+  test.each([
+    ['turn.completed', { finishReason: 'stop', outputText: 'First.' }, true],
+    ['turn.aborted', { reason: 'stopped A' }, undefined],
+    ['turn.aborted', { reason: 'restarted', recoveryTerminal: true }, true],
+    [
+      'runtime.error',
+      { message: 'limit in A', details: { usageLimit: true } },
+      true,
+    ],
+  ] as const)(
+    'a late %s %o for A leaves B streaming and the queue waiting for B',
+    (method, details, firstEligible) => {
+      const send = (name: string, fields: Record<string, unknown>) => {
+        handleOrchestrationEvent(
+          'http://api',
+          event(name, { threadId, ...fields }),
+        );
+        return activeChatsStore.getSnapshot()[threadId];
+      };
+      send('turn.started', { turnId: 'a', prompt: 'first' });
+      send('content.text-delta', {
+        turnId: 'a',
+        itemId: 'i1',
+        delta: 'First.',
+      });
+      send('turn.completed', { turnId: 'a' });
+      send('turn.started', { turnId: 'b', prompt: 'second' });
+      send('content.text-delta', { turnId: 'b', itemId: 'i2', delta: 'Sec' });
+      activeChatsStore.updateChat(threadId, {
+        queuedMessages: ['queued follow-up'],
+        pendingApprovals: ['a-request', 'b-request'],
+        pendingApprovalTurnIds: { 'a-request': 'a', 'b-request': 'b' },
+      });
+
+      const open = send(method, { turnId: 'a', ...details });
+      expect(open).toMatchObject({
+        openTurnId: 'b',
+        orchestrationTurnOpen: true,
+        status: 'sending',
+        queuedMessages: ['queued follow-up'],
+        pendingApprovals:
+          method === 'turn.aborted'
+            ? ['b-request']
+            : ['a-request', 'b-request'],
+      });
+      expect(open.error).toBeUndefined();
+      expect(open.usageLimitStopped).toBeUndefined();
+      // The transcript names the failed turn; a card here would read as B's.
+      expect(
+        open.messages?.some((message) =>
+          message.content.includes('CHAT_ERROR'),
+        ),
+      ).toBe(false);
+
+      send('content.text-delta', { turnId: 'b', itemId: 'i2', delta: 'ond.' });
+      const closed = send('turn.completed', {
+        turnId: 'b',
+        outputText: 'Second.',
+      });
+      expect(
+        closed.messages
+          ?.filter((message) => message.role === 'assistant')
+          .map(({ content, turnId, answerEligible }) => [
+            content,
+            turnId,
+            answerEligible,
+          ]),
+      ).toEqual([
+        ['First.', 'a', firstEligible],
+        ['Second.', 'b', true],
+      ]);
+      expect(closed.queuedMessages).toEqual([]);
+    },
+  );
 });

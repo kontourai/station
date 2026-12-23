@@ -1,0 +1,49 @@
+{
+  "revision": "dfa62313846be38ea4d6f63ebe69813299e768d8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/__tests__/task-review-send.test.ts","src-server/services/orchestration/task-review-send.ts","src-ui/src/views/task-workspace/review/ReviewThreadCard.tsx","src-ui/src/views/task-workspace/review/TaskReviewLayout.css","src-ui/src/views/task-workspace/review/__tests__/TaskReviewTab.test.tsx","tests/task-review.spec.ts","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the delivery passage against task-review-send.ts: the message opens by naming the Task, and a chat it starts takes its name from that line.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/orchestration/__tests__/task-review-send.test.ts","src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the title and Session summary claims. Titles gain one more Station-written first line, review comments on a Task. Every other title, field and rule described here is unchanged.","inputs":["docs/design/chat-composer.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/guides/browser-workspace.md","tests/task-review.spec.ts","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the title and Session summary claims. Titles gain one more Station-written first line, review comments on a Task. Every other title, field and rule described here is unchanged.","inputs":["docs/guides/development.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Added the Device capture journey and checked it against the spec and manifest entry. The Task review row still describes its spec.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-review.spec.ts","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The manifest gains one extended journey, a Device capture through Task review. The lanes, tiers and counts this page states are unchanged.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The manifest gains one extended journey, a Device capture through Task review. The lanes, tiers and counts this page states are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the title and Session summary claims. Titles gain one more Station-written first line, review comments on a Task. Every other title, field and rule described here is unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the title and Session summary claims. Titles gain one more Station-written first line, review comments on a Task. Every other title, field and rule described here is unchanged.","inputs":["docs/reference/api.md","src-server/services/orchestration/orchestration-session-state.ts","src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added taskReviewPromptOpening and stationPromptName. Checked both against conversation-title.ts and its tests; the low-content and titleSource rules are unchanged.","inputs":["docs/reference/contracts.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the title and Session summary claims. Titles gain one more Station-written first line, review comments on a Task. Every other title, field and rule described here is unchanged.","inputs":["docs/reference/sdk.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the title and Session summary claims. Titles gain one more Station-written first line, review comments on a Task. Every other title, field and rule described here is unchanged.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-session-state.ts","src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Topics were regenerated from the reviewed pages. How topics are built and served is unchanged.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-session-state.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/strategy/daily-driver-qualification.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The manifest gains one extended journey, a Device capture through Task review. The lanes, tiers and counts this page states are unchanged.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Task review claims. The change shows who has a sent comment, opens a resolved one in one press and levels the phone buttons. Nothing this page says depends on those.","inputs":["docs/user/getting-started.md","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked against ReviewThreadCard: a sent comment shows who has it and when, until the lead replies or its turn ends. A resolved thread opens in one press.","inputs":["docs/user/settings.md","tests/task-review.spec.ts","src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The manifest gains one extended journey, a Device capture through Task review. The lanes, tiers and counts this page states are unchanged.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]}
+  ]
+}

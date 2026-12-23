@@ -1,0 +1,9 @@
+{
+  "revision": "fd2b37ed2845445be1d0287c87c03517b41d3cf7",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The spec now also checks that a cut-off reply is explained once, live and after reload, and shares its live-event setup. Its transcript, tool, approval and Basis cases are unchanged, so what this page says about them still holds.","inputs":["tests/orchestration-chat-flow.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The spec now also checks that a cut-off reply is explained once, live and after reload, and shares its live-event setup. Its transcript, tool, approval and Basis cases are unchanged, so what this page says about them still holds.","inputs":["tests/orchestration-chat-flow.spec.ts"]}
+  ]
+}

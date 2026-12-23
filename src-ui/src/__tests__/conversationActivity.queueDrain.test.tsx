@@ -681,6 +681,79 @@ describe('#2309 the binding-routed drain acts only for an unrouted current child
     expect(chat().queuedMessages).toEqual(['held behind the limit']);
   });
 
+  test('an earlier turn’s late usage-limit stop does not hold the queue behind the open turn', () => {
+    chatWithQueue(['waiting for the open turn']);
+    resumeWithoutSnapshot(API, open(100));
+    deliverEvent(
+      API,
+      {
+        ...runtimeError('claude', false),
+        turnId: 'earlier-turn',
+        details: { usageLimit: true },
+      } as OrchestrationEvent,
+      open(101),
+    );
+    expect(chat().usageLimitStopped).toBeUndefined();
+    expect(chat().queuedMessages).toEqual(['waiting for the open turn']);
+  });
+
+  test.each([
+    [{ method: 'turn.completed', finishReason: 'cancelled' }, true],
+    [{ method: 'turn.aborted', reason: 'stopped' }, undefined],
+    [
+      {
+        method: 'runtime.error',
+        severity: 'error',
+        message: 'limit reached',
+        details: { usageLimit: true },
+      },
+      true,
+    ],
+  ] as const)(
+    'after a reconnect, a predecessor Session’s %o cannot end a child turn that reuses its id',
+    (terminal, earlierEligible) => {
+      chatWithQueue(['waiting for the child'], CHILD);
+      connect(API, open(120));
+      activeChatsStore.updateChat(CONVERSATION, {
+        pendingApprovals: ['child-request'],
+        pendingApprovalTurnIds: { 'child-request': TURN },
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier answer.',
+            turnId: TURN,
+            sessionId: CONVERSATION,
+            answerEligible: true,
+          },
+        ],
+      });
+
+      deliverEvent(
+        API,
+        {
+          eventId: `evt-predecessor-${index}`,
+          provider: 'claude',
+          threadId: CONVERSATION,
+          createdAt: '2026-09-22T18:57:00.000Z',
+          turnId: TURN,
+          ...terminal,
+        } as OrchestrationEvent,
+        open(121),
+      );
+
+      expect(chat()).toMatchObject({
+        openTurnId: TURN,
+        orchestrationTurnOpen: true,
+        status: 'sending',
+        pendingApprovals: ['child-request'],
+        queuedMessages: ['waiting for the child'],
+      });
+      expect(chat().usageLimitStopped).toBeUndefined();
+      expect(chat().messages).toHaveLength(1);
+      expect(chat().messages?.[0]?.answerEligible).toBe(earlierEligible);
+    },
+  );
+
   test('a chat the terminal routes to is left to its own handler: the head is taken only after the answer is committed', async () => {
     chatWithQueue(['B1', 'B2'], CHILD);
     connect(API, open(110));
