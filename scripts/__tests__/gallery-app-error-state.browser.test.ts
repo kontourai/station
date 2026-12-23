@@ -156,6 +156,7 @@ interface FixtureScreen {
     | 'route-push'
     | 'render-error'
     | 'cross-origin'
+    | 'open-dialog'
     | 'leaves-with-history-change';
   failChunk?: number[];
   abortAfterMs?: number;
