@@ -277,7 +277,7 @@ When Station resolves a new execution for an ACP-bound Agent, the adapter:
    an explicit cancel ends the wait with nothing sent. Past the wait it is
    refused with the retryable code `provider_session_starting`, which the
    client queues and re-sends. If the start fails, the send is refused with
-   `provider_session_start_failed` and stays queued with a Retry.
+   `provider_session_start_failed` and a Retry; a queued message stays queued.
    Station's restore eligibility upstream of the adapter still requires
    `loadSession` (`src-server/runtime/bootstrap/acp-resume-cursor-support.ts`).
 

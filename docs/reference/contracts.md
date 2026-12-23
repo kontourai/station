@@ -1958,8 +1958,9 @@ signal comes only from an explicit Stop or cancel or a server deadline, never
 from the client's connection, so a client may close once Station has the
 message. If the session is stopped before it is ready, the send is refused
 definitively and the client offers the text back. If the start fails, the
-send is refused with `provider_session_start_failed`, and the client keeps the
-message queued with the reason and Retry without re-sending it on its own. If
+send is refused with `provider_session_start_failed`, and the client shows the
+reason with Retry and does not re-send it on its own: the text returns to the
+composer, and a message that was queued stays queued. If
 it is still starting after the wait, the send is refused with the retryable
 code `provider_session_starting`, and the client queues the message and
 re-sends it. A retry of the same submitted input whose idempotency key an earlier attempt still holds
