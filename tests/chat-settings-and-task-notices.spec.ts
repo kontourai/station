@@ -1379,3 +1379,58 @@ test('without Chat workspace, Details keeps the copy actions reachable without u
     expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+// Guard: Details keeps every section and the blocks that always show in
+// them, in each place it opens and with Chat workspace on or off (the owner
+// replaced the card for everyone). Dropping one fails here by name.
+for (const [where, preview] of [
+  ['dock', true],
+  ['chats', true],
+  ['dock', false],
+] as const) {
+  test(`Details keeps every section in the ${where} with the preview ${preview ? 'on' : 'off'}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await seedChat(page);
+    if (preview) await enableChatWorkspace(page);
+    const chat = encodeURIComponent(CONVERSATION_ID);
+    await page.goto(
+      where === 'chats'
+        ? `/chats/${chat}`
+        : `/?dock=open&maximize=true&chat=${chat}`,
+    );
+    await waitForMockOrchestrationSse(page);
+    await page
+      .getByRole('button', {
+        name: preview ? 'More' : 'Chat actions',
+        exact: true,
+      })
+      .click();
+    await page.getByRole('menuitem', { name: /^Details\b/ }).click();
+    const details = page.getByRole('dialog', { name: 'Details', exact: true });
+    await expect(details).toBeVisible();
+    await expect(
+      details.getByRole('region', { name: 'Now running' }),
+    ).toBeVisible();
+    for (const row of ['Background tasks', 'Chat inventory'])
+      await expect(details.getByText(row, { exact: true })).toBeVisible();
+    const blocks = {
+      Setup: [details.getByRole('button', { name: 'Change model' })],
+      Usage: [details.getByRole('region', { name: 'Context' })],
+      Work: [details.getByRole('region', { name: 'Delegated' })],
+    };
+    for (const [section, inside] of Object.entries(blocks)) {
+      const toggle = details.getByRole('button', {
+        name: section,
+        exact: true,
+      });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      for (const block of inside) await expect(block).toBeVisible();
+    }
+    await expect(
+      details.getByRole('button', { name: 'Customize' }),
+    ).toBeVisible();
+  });
+}
