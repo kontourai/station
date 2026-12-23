@@ -104,7 +104,11 @@ export function AttachedNotice({
         <div className="attached-notice__text" role="status">
           {notice && (
             <>
-              <span>{notice.text}</span>
+              <span
+                className={notice.detail ? 'attached-notice__title' : undefined}
+              >
+                {notice.text}
+              </span>
               {failed && attempt !== undefined && attempt > 1 && (
                 <span className="attached-notice__attempts">
                   {` Tried ${attempt} times.`}
