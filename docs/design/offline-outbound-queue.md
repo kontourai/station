@@ -337,13 +337,12 @@ batches of four. This best-effort download skips Save-Data connections.
 Other lazy chunks are cached when first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
-An already open page offers **Reload to update** when its controller changes.
-The action appears above the Chat dock. When the dock fills a phone screen,
-the shell reserves a row above the dock header for the action. **Read saved copies**
-is not a floating box: while offline it is a slim strip above the whole app, in
-the page's flow, so it never covers a card's text or a row's time, and the app
-takes the rest of the column. It does not share a corner with **Reload to update**
-when both actions appear.
+When the controller changes, the open page offers **Reload to update** in a row
+above the workspace. You choose when to reload. While you are offline,
+**Read saved copies** gets its own row. Workspace controls and an open phone
+Chat dock start below both rows. On a short phone screen, the dock can cover
+the notices while the keyboard is open to keep the composer visible.
+
 A page loaded from the anonymous fallback reloads on reconnect to obtain the
 current runtime bootstrap. Ordinary navigations always request fresh HTML.
 

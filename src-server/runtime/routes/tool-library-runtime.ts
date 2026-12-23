@@ -12,6 +12,7 @@ import { mcpToolDisabled } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Context } from 'hono';
 import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { getIntegrationRegistryProvider } from '../../providers/registries/registry.js';
+import type { AgentStewardshipRouteDeps } from '../../routes/agent-stewardship.js';
 import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
 import { captureConfigurationMutation } from '../../routes/system/configuration-activation.js';
 import {
@@ -20,6 +21,7 @@ import {
 } from '../../routes/tool-library.js';
 import { refuseUngrantedCommandChoice } from '../../routes/working-directory-authority.js';
 import { runtimeRequestPrincipalMayAccessHttpRoute } from '../../security/runtime-request-security.js';
+import { AgentStewardshipRefusal } from '../../services/agents/agent-stewardship-store.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { installRegistryIntegration } from '../../services/plugins/install-registry-integration.js';
 import { toolLibraryCatalog } from '../../services/plugins/tool-library-catalog.js';
@@ -34,13 +36,43 @@ import {
   ToolLibrarySourceRefusal,
 } from '../../services/plugins/tool-library-service.js';
 import type { ProjectMembershipAuthority } from '../../services/projects/project-membership-service.js';
+import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
 import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
 import { isRuntimeManagedIntegrationId } from '../bootstrap/station-control-runtime-env.js';
 import type { ConfigureRuntimeRoutesContext } from './runtime-routes.js';
 
+/**
+ * The Project file lease reports any error thrown inside it as a storage
+ * failure. Carry a deliberate refusal out as data and throw it afterwards, so
+ * the person is told they may not, not that Station is unavailable.
+ */
+async function refusalsThrough<A extends unknown[], T>(
+  lease: (
+    run: (...args: A) => Promise<{ value: T } | { refusal: Error }>,
+  ) => Promise<{ value: T } | { refusal: Error }>,
+  operation: (...args: A) => Promise<T>,
+): Promise<T> {
+  const result = await lease(async (...args) => {
+    try {
+      return { value: await operation(...args) };
+    } catch (error) {
+      if (
+        error instanceof ToolLibraryRefusal ||
+        error instanceof AgentStewardshipRefusal ||
+        error instanceof ProjectMembershipRefusal
+      )
+        return { refusal: error };
+      throw error;
+    }
+  });
+  if ('refusal' in result) throw result.refusal;
+  return result.value;
+}
+
 export function runtimeToolLibraryDependencies(
   context: ConfigureRuntimeRoutesContext,
   authority: (request: Request) => ProjectMembershipAuthority,
+  stewardship?: AgentStewardshipRouteDeps,
 ) {
   const service = new ToolLibraryService(
     context.configLoader.getProjectHomeDir(),
@@ -287,20 +319,28 @@ export function runtimeToolLibraryDependencies(
           engineId: resolveEngineCapabilityMatrix(row.id, row).engineId,
         })),
     ],
-    async withinProject(c, captured, operation) {
+    ...(stewardship ? { stewardship } : {}),
+    async withinProject(c, captured, operation, action) {
       if (!captured.project)
         throw new ToolLibraryRefusal('forbidden', 'Choose a Project.');
       if (!captured.access.station.operator) {
-        if (!context.projectMembership)
+        const membership = context.projectMembership;
+        if (!membership)
           throw new ToolLibraryRefusal(
             'unavailable',
             'Project sharing is unavailable.',
           );
-        return context.projectMembership.withAgentAdministration(
-          captured.project.slug,
-          captured.project.id,
-          captured.access.principalId,
-          authority(c.req.raw),
+        const { slug, id } = captured.project;
+        return refusalsThrough(
+          (run) =>
+            membership.withAgentAdministration(
+              slug,
+              id,
+              captured.access.principalId,
+              authority(c.req.raw),
+              run,
+              action,
+            ),
           () => guarded(c, captured, operation),
         );
       }
@@ -312,15 +352,19 @@ export function runtimeToolLibraryDependencies(
           'unavailable',
           'Project state is unavailable.',
         );
-      return revision.withCurrentRead(async (project) => {
-        const fresh = await actor(c, captured.project!.slug);
-        if (
-          project.id !== captured.project!.id ||
-          fresh.access.principalId !== captured.access.principalId
-        )
-          throw new ToolLibraryRefusal('conflict', 'Project access changed.');
-        return guarded(c, captured, operation);
-      });
+      const withCurrentRead = revision.withCurrentRead;
+      return refusalsThrough(
+        (run) => withCurrentRead((project) => run(project.id)),
+        async (projectId) => {
+          const fresh = await actor(c, captured.project!.slug);
+          if (
+            projectId !== captured.project!.id ||
+            fresh.access.principalId !== captured.access.principalId
+          )
+            throw new ToolLibraryRefusal('conflict', 'Project access changed.');
+          return guarded(c, captured, operation);
+        },
+      );
     },
     async install(c, source) {
       const current = await actor(c);

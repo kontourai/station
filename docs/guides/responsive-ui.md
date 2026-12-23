@@ -243,7 +243,7 @@ the sheet scrolls or activates what it started on.
 
 A phone dock dragged by its bar rests on one of four levels, resolved in
 [`dockSnap.ts`](../../src-ui/src/components/chat-dock/dockSnap.ts): Collapsed
-(the bar), Half, Tall (75%) and Full (the viewport minus the toolbar). Half is
+(the bar), Half, Tall (75%) and Full (the space below the toolbar). Half is
 45% of the viewport and never under 380px, which is what it is on a 390×844
 phone: at 300px on a 667px-tall phone the bar and a three-line composer left
 about 105px of transcript. The floor stops 100px short of Tall, so it tapers
@@ -254,6 +254,11 @@ where it was released.
 A flick up opens Full, a moderate flick down moves down one level and never
 closes an open dock, and a fast flick down collapses it. The resize grip's
 arrow keys move one level for keyboards and assistive technology.
+
+The web update and offline reading actions take their own rows above the
+workspace. A full phone dock leaves those rows visible. On a short touch
+screen, the open dock covers the toolbar and can use the rows' space while
+the keyboard is open. See [offline reading](../design/offline-outbound-queue.md).
 
 The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
