@@ -402,6 +402,19 @@ describe('GuidedConnect', () => {
     },
   );
 
+  test('at the device limit it names the way out in the terminal, never a fresh link', () => {
+    render(
+      <GuidedConnect
+        notice={{ kind: 'launcher-refused', status: 409, deviceLimit: true }}
+      />,
+    );
+    const notice = screen.getByRole('alert').textContent ?? '';
+    expect(notice).toContain('as many devices as it allows');
+    expect(notice).toContain('station environment access devices');
+    expect(notice).toContain('station environment access revoke');
+    expect(notice).not.toContain('fresh');
+  });
+
   test('says why this browser landed here inside the full-screen layer (#2612)', () => {
     const { container } = render(
       <GuidedConnect notice="This sign-in link was already used, or a newer one replaced it." />,
