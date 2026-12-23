@@ -42,6 +42,7 @@ import {
   readStationHomeUpdateChoices,
   settleStationHomeUpdate,
 } from '../station-home-update-settle.js';
+import { windowsPowerShellProgram } from '../windows-system-utility.mjs';
 
 /** The backup on another volume than the home, with `free` bytes there. */
 const otherVolume = vi.hoisted(() => ({ backup: '', free: Infinity }));
@@ -619,7 +620,9 @@ describe('deleting kept copies', () => {
             '-NoProfile',
             '-NonInteractive',
             '-Command',
-            `(Get-Acl -LiteralPath '${path}').Access | ForEach-Object { "$($_.IdentityReference)|$($_.AccessControlType)|$($_.FileSystemRights)" }`,
+            windowsPowerShellProgram(
+              `(Get-Acl -LiteralPath '${path}').Access | ForEach-Object { "$($_.IdentityReference)|$($_.AccessControlType)|$($_.FileSystemRights)" }`,
+            ),
           ],
           { encoding: 'utf8', windowsHide: true },
         )

@@ -53,7 +53,10 @@ import {
   assertWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from '../windows-path-trust.js';
-import { windowsSystemUtilityPath } from '../windows-system-utility.mjs';
+import {
+  windowsPowerShellProgram,
+  windowsSystemUtilityPath,
+} from '../windows-system-utility.mjs';
 import {
   activeVersionDir,
   assertSafeRemoveTarget,
@@ -548,7 +551,9 @@ function processStartedAt(pid: number): number | null {
             '-NoProfile',
             '-NonInteractive',
             '-Command',
-            `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
+            windowsPowerShellProgram(
+              `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
+            ),
           ],
         ]
       : ['/bin/ps', ['-o', 'lstart=', '-p', String(pid)]];

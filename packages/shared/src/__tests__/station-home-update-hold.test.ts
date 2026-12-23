@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   assertStationHomeUpdateSettled,
@@ -256,6 +256,40 @@ describe('startedByHoldingLauncher', () => {
       `${STATION_HOME_UPDATE_UNFINISHED}: The update to Station 1.1.0 didn't finish`,
     );
   });
+
+  it.runIf(process.platform === 'win32')(
+    "finds the launcher from PowerShell 7, whose modules Windows' own cannot load",
+    () => {
+      const modules = join(root, 'modules');
+      mkdirSync(join(modules, 'CimCmdlets'), { recursive: true });
+      writeFileSync(
+        join(modules, 'CimCmdlets', 'CimCmdlets.psd1'),
+        "@{ ModuleVersion = '99.0'; RootModule = 'missing.dll'; CmdletsToExport = @('Get-CimInstance') }",
+      );
+      writeFileSync(
+        join(installRoot, 'runtime', 'service-state.lock'),
+        JSON.stringify({
+          pid: process.ppid,
+          birth: 'launcher-birth',
+          token: 't',
+        }),
+      );
+      const { env, birthOf } = dependencies(0);
+      vi.stubEnv('PSModulePath', modules);
+      try {
+        expect(
+          startedByHoldingLauncher(hold, {
+            env,
+            birthOf,
+            parentPid: process.pid,
+          }),
+        ).toBe(true);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+    60_000,
+  );
 
   it('refuses when the lock names a process that has since been replaced', () => {
     expect(

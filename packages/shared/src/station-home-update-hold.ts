@@ -37,6 +37,7 @@ import {
   SERVICE_LAUNCHER_SETTLING,
   serviceUpdatePaths,
 } from './service-launcher-protocol.js';
+import { windowsPowerShellProgram } from './windows-system-utility.mjs';
 
 /** Starts the refusal's line; the desktop app matches it to stop retrying. */
 export const STATION_HOME_UPDATE_UNFINISHED = 'STATION_HOME_UPDATE_UNFINISHED';
@@ -238,7 +239,9 @@ function parentOfProcess(pid: number): number | null {
             '-NoProfile',
             '-NonInteractive',
             '-Command',
-            `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`,
+            windowsPowerShellProgram(
+              `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`,
+            ),
           ],
         ]
       : [systemProgram('/bin/ps', 'ps'), ['-o', 'ppid=', '-p', String(pid)]];
