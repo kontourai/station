@@ -8,7 +8,10 @@ import {
 } from '@kontourai/station-contracts/scheduler';
 import { explainSessionFailure } from '../../utils/attention';
 import { messageTime } from '../../utils/relativeTime';
-import type { HomeLaneItem } from '../../views/home/home-lane-model';
+import {
+  foldWaitingTasks,
+  type HomeLaneItem,
+} from '../../views/home/home-lane-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { type WorkStatusRung, workStatus } from '../../views/home/work-status';
@@ -27,6 +30,8 @@ export interface Need {
   key: string;
   kind: NeedKind;
   title: string;
+  /** After the title, never cut: how many things this row stands for. */
+  count?: string;
   /** Its Project, or what kind of thing it is. */
   place: string;
   /** The agent that waits; a phone leaves it out so the reason fits. */
@@ -39,7 +44,9 @@ export interface Need {
   target:
     | { work: HomeLaneItem }
     | { automation: string }
-    | { attention: AttentionItem };
+    | { attention: AttentionItem }
+    /** Several things in one row, which the row unfolds. */
+    | { group: readonly Need[] };
 }
 
 const ACTIONS: Record<NeedKind, string> = {
@@ -233,4 +240,63 @@ export function collectNeeds({
     ...attentionNeeds(attention, said, projectNames),
     ...automationNeeds(jobs, now),
   ].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}
+
+/**
+ * The rows of the list: Tasks nobody could tell apart (one rule names every
+ * Task it starts alike) are one row at the place of the first, which still
+ * stands for each of them. Unfolded, a Task leads with when it was created,
+ * the fact that differs.
+ */
+export function needRows({
+  needs,
+  lanes,
+  workFacts,
+}: {
+  needs: readonly Need[];
+  lanes: Pick<HomeWorkLanes, 'childrenById' | 'now'>;
+  workFacts?: WorkFactsById;
+}): Need[] {
+  const work = needs.flatMap(({ target }) =>
+    'work' in target ? [target.work] : [],
+  );
+  const foldOf = new Map(
+    foldWaitingTasks(work, lanes.childrenById, lanes.now).flatMap((fold) =>
+      fold.items.map((item) => [item.id, fold.key] as const),
+    ),
+  );
+  const rows = new Map<string, Need[]>();
+  for (const need of needs) {
+    const key =
+      'work' in need.target
+        ? `work:${foldOf.get(need.target.work.id)}`
+        : need.key;
+    rows.set(key, [...(rows.get(key) ?? []), need]);
+  }
+  const createdAt = ({ target }: Need) =>
+    'work' in target
+      ? (epoch(workFacts?.get(target.work.id)?.taskCreatedAt) ?? 0)
+      : 0;
+  return [...rows].map(([key, members]) => {
+    const [first] = members;
+    if (members.length === 1) return first;
+    return {
+      ...first,
+      key,
+      count: `${members.length} Tasks`,
+      by: undefined,
+      at: Math.max(...members.map(({ at }) => at ?? 0)) || undefined,
+      action: 'Show',
+      target: {
+        group: [...members]
+          .sort((a, b) => createdAt(b) - createdAt(a))
+          .map((member) => {
+            const at = createdAt(member);
+            return at > 0
+              ? { ...member, title: `Created ${messageTime(at, lanes.now)}` }
+              : member;
+          }),
+      },
+    };
+  });
 }

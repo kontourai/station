@@ -45,6 +45,7 @@ export function NeedRow({
   onSnooze,
   menuItems = [],
   expanded,
+  member = false,
 }: {
   need: Need;
   now: number;
@@ -56,6 +57,8 @@ export function NeedRow({
   menuItems?: readonly RowMenuItem[];
   /** Set when the button unfolds what the row stands for. */
   expanded?: boolean;
+  /** Unfolded from the row above it, which already carries their mark. */
+  member?: boolean;
 }) {
   const { target } = need;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -66,7 +69,14 @@ export function NeedRow({
   });
   const text = (
     <>
-      <span className="need-row__title">{need.title}</span>{' '}
+      {need.count ? (
+        <span className="need-row__title need-row__title--counted">
+          <span>{need.title}</span>
+          <span className="need-row__count"> · {need.count}</span>
+        </span>
+      ) : (
+        <span className="need-row__title">{need.title}</span>
+      )}{' '}
       <span className="need-row__detail">
         {need.place}
         {need.by && <span className="need-row__by"> · {need.by}</span>}
@@ -75,7 +85,7 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row" {...gesture}>
+    <li className="need-row" data-member={member || undefined} {...gesture}>
       <NeedMark kind={need.kind} />
       {'work' in target ? (
         <WorkEntry

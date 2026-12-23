@@ -8,6 +8,8 @@ export function useOpenNeed(openWork: (item: HomeLaneItem) => void) {
   const { navigate } = useNavigationActions();
   return ({ target }: Need) => {
     if ('work' in target) return openWork(target.work);
+    // The row unfolds it (`NeedGroup`).
+    if ('group' in target) return;
     if ('automation' in target)
       return navigate(`/automations/${encodeURIComponent(target.automation)}`);
     const { attention } = target;

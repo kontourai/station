@@ -2498,7 +2498,10 @@ where to pick up, and how it has been going. Each thing is listed once.
 
 - **Needs you** lists every chat, Task, access request and failing automation
   that waits for you, with one button each. A request opens with **Review**;
-  Home never allows anything itself.
+  Home never allows anything itself. Tasks with the same name, Project and
+  state share a row that says how many there are; **Show** lists them by when
+  they were created. A paired Station that can't be reached is named beside
+  the heading until it answers again.
 - **Working now** lists what is running and for how long.
 - **Finished** appears when a chat finished something you have not opened yet.
   It names the newest three, with how many files changed where the engine

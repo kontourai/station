@@ -204,7 +204,7 @@ export function HomeProjects({
                 </WorkEntry>
               ) : (
                 <span className="home-projects__none">
-                  {row.at > 0 ? 'Only what is listed above' : 'Nothing yet'}
+                  {row.at > 0 ? null : 'Nothing yet'}
                 </span>
               )}
             </li>

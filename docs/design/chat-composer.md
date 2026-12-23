@@ -1032,7 +1032,8 @@ as the work its Project offers to go on with, never a Task that is over.
 **Finished** holds chats with `readState.unread` that ended without failing and
 were not started by an automation. Snoozed, done and older chats are the chat
 list's. Home files by the same records as the Inbox (`useWorkDone`), and its
-rows are the shared ones in `components/needs`.
+rows are the shared ones in `components/needs`. Tasks a row cannot tell apart
+fold into one (`foldRepeatedTasks`), which counts each of them.
 The shared New chat action remains directly reachable in mobile chrome and
 the desktop Inbox header. The phone Inbox is the dock's initial reader, not
 a modal reached through the title. Its explicit icon returns to the retained
