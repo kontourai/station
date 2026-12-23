@@ -477,9 +477,12 @@ its interrupt. [Project deletion](../../../src-server/routes/projects/projects.t
 stops if a turn is still running or the held revision changed. Station lists
 the schedules before removing that revision and deletes them by provider and
 job ID only after removal succeeds. A missing Project keeps any remaining
-schedules on hold across restarts. Project schedules run only while the
-default-off `projectSchedules` setting is on. Pause, Archive and restoring a
-held Project remain available with it off.
+schedules on hold across restarts. Project schedules need no setting (they
+graduated from the `project-schedules` preview on 2026-12-21). A home whose
+saved preview choice was not on pauses each enabled Project schedule once at
+startup ([`settleRetiredProjectSchedules`](../../../src-server/runtime/routes/project-lifecycle-composition.ts)),
+and no Project job is claimed until that has finished, so the update starts
+none that had never run.
 
 **Conversation targets (Automations).** A job with a `target` never uses the
 scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services/scheduling/scheduled-conversation-runs.ts)

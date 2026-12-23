@@ -545,11 +545,6 @@
       "default": false,
       "description": "Let people make one chat their personal agent, woken when their work needs them. Default off."
     },
-    "projectSchedules": {
-      "type": "boolean",
-      "default": false,
-      "description": "Run Project schedules; each run starts a new Task in its Project. Default off: every Project schedule is held."
-    },
     "githubAutomationObservations": {
       "type": "boolean",
       "default": false,

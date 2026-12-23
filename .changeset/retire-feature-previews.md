@@ -7,7 +7,7 @@ Retire every Feature Preview but `chat-workspace` (owner decision, December
 21, 2026). Previews whose behavior can spend credits, share data, widen access
 or start work by itself become Station settings, each added to `AppConfig`
 and the settings registry, off by default: `continueUnattendedAfterRestart`,
-`coordinatorChat`, `projectSchedules`, `githubAutomationObservations`,
+`coordinatorChat`, `githubAutomationObservations`,
 `githubAutomationTasks`, `isolatedGitHubRepairs`, `pullRequestAgentFeedback`,
 `taskTrackerFollowUps`, `pinnedLocalHost`, `conversationRetention`,
 `desktopNearbyDiscovery`, `stationDefaultTools`, `codexBoundTools`,
@@ -17,6 +17,11 @@ and the settings registry, off by default: `continueUnattendedAfterRestart`,
 choice was on starts with its setting on, once. `privateMemoryBrief` is new
 and on by default; a home that had the `private-memory` preview off starts
 with it off, so graduating never sends a brief the owner had kept back.
+
+Project schedules need no setting: creating one is the choice. A home whose
+`project-schedules` preview was not saved on pauses each enabled Project
+schedule once at startup, before any may run, so the update starts none that
+never ran; each shows as Paused with Turn on in Project settings.
 
 The other previews are now always available. Clients released before then
 still find each one listed as a read-only `graduated` catalog entry where its

@@ -68,7 +68,6 @@ export const RETIRED_PREVIEW_SETTINGS: readonly RetiredPreviewSetting[] = [
     settingKey: 'coordinatorChat',
     absorbs: ['project-supervision'],
   },
-  { previewId: 'project-schedules', settingKey: 'projectSchedules' },
   {
     previewId: 'github-automation-observations',
     settingKey: 'githubAutomationObservations',

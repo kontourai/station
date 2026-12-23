@@ -326,8 +326,8 @@ export interface ScheduledProjectHold {
   /** Whether a Project with this id exists on this Station. */
   projectExists(projectId: string): boolean;
   /**
-   * Whether Project runs may start now (the `projectSchedules` setting).
-   * Absent: they may. Off holds every Project job.
+   * Whether Project runs may start now: false while startup settles the
+   * retired `project-schedules` choice. Absent: they may.
    */
   projectRunsEnabled?(): boolean;
 }
@@ -2557,7 +2557,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (refusal) return refusal;
     return job.projectId &&
       this.options.projectHold?.projectRunsEnabled?.() === false
-      ? `Job '${target}' is a Project schedule. Turn on Project schedules in Settings → Agent runs to run it.`
+      ? `Job '${target}' is a Project schedule, and Project schedules are held while Station starts.`
       : `Job '${target}' belongs to a paused or archived Project. Resume the Project to run it.`;
   }
 

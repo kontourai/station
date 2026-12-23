@@ -178,7 +178,6 @@ const STATION_SAFETY_KEYS = [
   // Feature Previews, which only the operator could switch).
   'continueUnattendedAfterRestart',
   'coordinatorChat',
-  'projectSchedules',
   'githubAutomationObservations',
   'githubAutomationTasks',
   'isolatedGitHubRepairs',

@@ -17,7 +17,6 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
-import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
@@ -281,8 +280,6 @@ export function createSchedulerRoutes(
      * Absent when this Station cannot create Project jobs.
      */
     maySetProjectJob?: (projectId: string, creatorId: string) => boolean;
-    /** The `projectSchedules` setting: off refuses a body with `projectId`. */
-    projectJobsSetting?: { enabled(): boolean };
     /** Absent: every action on a job with a stored target is refused. */
     admitAutomationJob?: AutomationJobAdmission;
     mayReadAutomationJob?: (c: Context, job: SchedulerJob) => boolean;
@@ -750,27 +747,6 @@ export function createSchedulerRoutes(
               error: "This Station can't run a schedule as a Project Task.",
             },
             503,
-          );
-        }
-        if (
-          body.projectId !== undefined &&
-          options.projectJobsSetting?.enabled() === false
-        ) {
-          approval?.revert();
-          return c.json(
-            {
-              ...settingDisabledRefusal(
-                'projectSchedules',
-                'Project schedules',
-                {
-                  section: 'Agent runs',
-                  view: 'agent-runs',
-                  highlight: 'project-schedules',
-                },
-              ),
-              persisted: false,
-            },
-            404,
           );
         }
         const admitted = admitTarget(

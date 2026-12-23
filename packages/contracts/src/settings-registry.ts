@@ -895,16 +895,6 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
-    key: 'projectSchedules',
-    scope: 'station',
-    descriptor: { kind: 'boolean' },
-    label: 'Project schedules',
-    help: 'Run Project schedules, each run starting a new Task in its Project.',
-    description:
-      'Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs and Run now is refused. Off by default.',
-    defaultValue: false,
-  }),
-  defineSetting({
     key: 'githubAutomationObservations',
     scope: 'station',
     descriptor: { kind: 'boolean' },

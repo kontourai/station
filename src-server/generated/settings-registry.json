@@ -809,15 +809,6 @@
       "configKey": "coordinatorChat"
     },
     {
-      "id": "project-schedules",
-      "label": "Project schedules",
-      "help": "Run Project schedules, each run starting a new Task in its Project.",
-      "scope": "station",
-      "section": "agent-runs",
-      "route": "/settings?view=agent-runs&highlight=project-schedules",
-      "configKey": "projectSchedules"
-    },
-    {
       "id": "github-automation-observations",
       "label": "GitHub automation observations",
       "help": "Watch configured GitHub sources for workflow runs, issues and pull requests.",

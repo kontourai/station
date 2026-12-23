@@ -1427,6 +1427,7 @@ import {
 import {
   composeProjectLifecycle,
   composeScheduledProjectRuns,
+  settleRetiredProjectSchedules,
 } from './project-lifecycle-composition.js';
 import {
   createRequestStationControlMiddleware,
@@ -9382,7 +9383,15 @@ export function configureRuntimeRoutes(
   // #5069: Pause and Archive hold a Project's turns (registered as a turn
   // admission here) and its schedules. #5070: a Project job's run is a Task
   // in its Project, queued through the same conversation run.
-  const projectLifecycle = composeProjectLifecycle(context);
+  // Held until startup settles the retired `project-schedules` choice (below,
+  // once the scheduler is composed); a failure keeps them held.
+  let projectRunsHeld = true;
+  const projectLifecycle = composeProjectLifecycle({
+    featurePreviews: context.featurePreviews,
+    projectService: context.projectService,
+    orchestrationService: context.orchestrationService,
+    projectRunsHeld: () => projectRunsHeld,
+  });
   const scheduledProjectRuns =
     scheduledConversationRuns && context.orchestrationEventStore
       ? composeScheduledProjectRuns({
@@ -9488,11 +9497,8 @@ export function configureRuntimeRoutes(
       (await context.agentService.getAgent(agentSlug)).project,
     projectExists: projectLifecycle.projectHold.projectExists,
     principalMayInProject,
-    // #5070: a Project schedule is proposable only where Project runs exist
-    // and the default-off `projectSchedules` setting is on.
-    projectSchedulesEnabled: () =>
-      scheduledProjectRuns !== undefined &&
-      projectLifecycle.schedulesSetting.enabled(),
+    // #5070: a Project schedule is proposable only where Project runs exist.
+    projectSchedulesEnabled: () => scheduledProjectRuns !== undefined,
     // #4830: an agent proposes Automation sources and rules; a person
     // confirms. Not hosted: Automations have no tenant binding.
     ...(hostedTenantRegistry === undefined
@@ -16564,6 +16570,24 @@ export function configureRuntimeRoutes(
         { error },
       ),
   );
+  void settleRetiredProjectSchedules(
+    context.configLoader.getProjectHomeDir(),
+    schedulerService,
+  ).then(
+    (paused) => {
+      if (paused > 0)
+        context.logger.info(
+          'Project schedules graduated: paused the ones that had not run.',
+          { paused },
+        );
+      projectRunsHeld = false;
+    },
+    (error: unknown) =>
+      context.logger.warn(
+        'Project schedules stay held: the retired preview choice could not be settled.',
+        { error },
+      ),
+  );
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);
@@ -16980,10 +17004,7 @@ export function configureRuntimeRoutes(
         ? { admitAutomationTarget: agentSchedule.admitAutomationTarget }
         : {}),
       ...(scheduledProjectRuns
-        ? {
-            maySetProjectJob: agentSchedule.maySetProjectJob,
-            projectJobsSetting: projectLifecycle.schedulesSetting,
-          }
+        ? { maySetProjectJob: agentSchedule.maySetProjectJob }
         : {}),
     }),
   );

@@ -206,7 +206,7 @@ export interface AgentScheduleRoutesDeps {
     projectId: string,
     ownerId: string | undefined,
   ): Promise<StationControlResolvedDispatchTarget | undefined>;
-  /** The `projectSchedules` setting; absent or off refuses `projectId`. */
+  /** Whether this Station runs Project schedules; absent or false refuses `projectId`. */
   projectSchedulesEnabled?(): boolean;
   mayApproveProjectJob?(projectId: string, personId: string): boolean;
   readProposalReceipt?(

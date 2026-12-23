@@ -384,11 +384,10 @@ Stations with Project sharing and separate deployment sign-in disabled.
   on hold. Try **Delete** again when the chat stops. If a schedule remains
   after deletion, [remove it in Automations](automations.md#project-schedules).
 
-**Schedules** lists the Project's own automations while **Project schedules**
-is on in **Settings → Agent runs** (off by default; only the Station operator
-can change it). Each run starts an agent and can spend model credits. Turning
-it off holds every Project schedule: none runs and Run now is refused. A saved
-on choice for the former preview turned the setting on. See
+**Schedules** lists the Project's own automations. Each run starts an agent
+and can spend model credits. A paused schedule shows **Turn on**. When
+Project schedules stopped being a preview, Station paused each existing one
+once unless the preview was on, so none started because of the update. See
 [Project schedules](automations.md#project-schedules).
 
 ### Open Factory

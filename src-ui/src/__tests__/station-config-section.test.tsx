@@ -81,7 +81,6 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // Replaced retired Feature Previews; each off by default.
   'continueUnattendedAfterRestart',
   'coordinatorChat',
-  'projectSchedules',
   'githubAutomationObservations',
   'githubAutomationTasks',
   'isolatedGitHubRepairs',

@@ -33,7 +33,7 @@ short IDs instead of Project names. Release 01's All work page at `/tasks`
 replaces it and retires the preview.
 
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
-`projectSchedules`, `githubAutomationObservations`, `githubAutomationTasks`,
+`githubAutomationObservations`, `githubAutomationTasks`,
 `isolatedGitHubRepairs`, `pullRequestAgentFeedback`, `taskTrackerFollowUps`,
 `pinnedLocalHost`, `conversationRetention`, `desktopNearbyDiscovery`,
 `stationDefaultTools`, `codexBoundTools`, `durableStationAgent`,
@@ -123,7 +123,7 @@ preview" outcomes are superseded.
 | `project-coordination` | Project memory, models and usage | Projects | Graduated. |
 | `project-pause-archive` | Pause Projects | Projects | Graduated. |
 | `project-room-coordinator` | Coordinator in #general | Projects | Graduated. |
-| `project-schedules` | Project schedules | Projects | Setting `projectSchedules`, off by default. A saved "on" carries over. |
+| `project-schedules` | Project schedules | Projects | Graduated: creating a schedule is the choice. Unless the preview was saved on, startup pauses each enabled Project schedule once; Turn on in Project settings. |
 | `project-sharing-setting` | Project sharing setting | Projects | Graduated. |
 | `project-supervision` | Project supervision | Projects | Folded into `coordinatorChat`. A saved "off" holds that setting off. |
 | `prompt-links` | Prompt links | Chat | Graduated. |

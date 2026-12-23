@@ -1023,13 +1023,6 @@ const SETTINGS_CATALOG_SOURCE = [
     ],
   },
   {
-    id: 'project-schedules',
-    title: 'Project schedules',
-    section: 'agent-runs',
-    configKeys: ['projectSchedules'],
-    keywords: ['schedule', 'cron', 'recurring', 'project', 'run now'],
-  },
-  {
     id: 'github-automation-observations',
     title: 'GitHub automation observations',
     section: 'agent-runs',

@@ -264,7 +264,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'chat-host-images': 'station',
   'continue-unattended-after-restart': 'station',
   'coordinator-chat': 'station',
-  'project-schedules': 'station',
   'github-automation-observations': 'station',
   'github-automation-tasks': 'station',
   'isolated-github-repairs': 'station',

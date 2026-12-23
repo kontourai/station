@@ -8601,14 +8601,11 @@ capability flag. `notifyStart` is accepted and ignored.
 A body may instead name a `projectId` (#5070): each run starts a new Task in
 that Project, and the job may carry no `target` or `monitor` (400). It is set
 at create only. A Station without a Project runner answers 503
-`project_schedule_unavailable`; while the default-off `projectSchedules`
-setting is off, the route answers 404 `setting_disabled` naming the setting
-(an older Station answers `feature_preview_disabled` for its
-`project-schedules` preview). Clients gate offering it on the
-`projectSchedules` capability flag, which, like `pullRequestFeedback`, says
-the route exists whatever the setting's state, and on the catalog's
-`project-schedules` entry, which a current Station lists as graduated with the
-setting's value. The Project must exist and
+`project_schedule_unavailable` (an older Station answers 404
+`feature_preview_disabled` while its `project-schedules` preview is off).
+Clients gate offering it on the `projectSchedules` capability flag and on the
+catalog's `project-schedules` entry, which a current Station lists as
+graduated and on. The Project must exist and
 the recorded creator must hold `execute` there. If either prerequisite is
 missing, the route returns 404 `project_not_found`. The same check applies
 when approving a proposal.

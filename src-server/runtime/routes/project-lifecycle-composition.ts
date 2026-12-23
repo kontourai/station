@@ -11,10 +11,7 @@
  *   acting as the job's creator (#5126).
  */
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
-import {
-  type BooleanSettingSwitch,
-  booleanSettingSwitch,
-} from '../../services/feature-previews/retired-preview-choices.js';
+import { settleRetiredPreviewChoice } from '../../services/feature-previews/retired-preview-choices.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { ProjectLifecycleService } from '../../services/projects/project-lifecycle-service.js';
@@ -24,12 +21,18 @@ import type { TaskGraphService } from '../../services/projects/task-graph-servic
 import type { ScheduledProjectHold } from '../../services/scheduling/builtin-scheduler.js';
 import type { ScheduledConversationRunner } from '../../services/scheduling/scheduled-conversation-runs.js';
 import { ScheduledProjectRuns } from '../../services/scheduling/scheduled-project-runs.js';
+import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
 import type { Logger } from '../../utils/logger.js';
 import { runWithUnattendedPrincipal } from '../agents/unattended-principal-context.js';
 
 export function composeProjectLifecycle(context: {
   featurePreviews: FeaturePreviewRegistry;
-  configLoader: Parameters<typeof booleanSettingSwitch>[0];
+  /**
+   * True until startup settles the retired `project-schedules` choice; no
+   * Project job is claimed meanwhile, so a schedule the update pauses never
+   * runs first.
+   */
+  projectRunsHeld?: () => boolean;
   projectService: Pick<
     ProjectService,
     'getProject' | 'listProjects' | 'setProjectLifecycle'
@@ -44,22 +47,16 @@ export function composeProjectLifecycle(context: {
 }): {
   lifecycle: ProjectLifecycleService;
   projectHold: ScheduledProjectHold;
-  /** Gates creating, proposing and running Project schedules. */
-  schedulesSetting: BooleanSettingSwitch;
 } {
-  // The default-off `projectSchedules` setting replaced its preview.
-  const schedulesSetting = booleanSettingSwitch(
-    context.configLoader,
-    'projectSchedules',
-  );
-  // Clients from before the retirement, and current ones, offer Project
-  // schedules only while this entry reads as on.
+  // Project schedules graduated on 2026-12-21: creating a schedule is the
+  // choice. Clients from before then offer them only while this entry reads
+  // as on.
   context.featurePreviews.keepGraduated({
     id: 'project-schedules',
     label: 'Project schedules',
     description:
-      'Now a setting in Settings → Agent runs. This switch can no longer be changed.',
-    enabled: () => schedulesSetting.enabled(),
+      'Now part of Project settings. This switch can no longer be changed.',
+    enabled: () => true,
   });
   const service = context.orchestrationService;
   const lifecycle = new ProjectLifecycleService({
@@ -86,11 +83,41 @@ export function composeProjectLifecycle(context: {
       context.projectService
         .listProjects()
         .some((project) => project.id === projectId),
-    // Read at each claim: turning the setting off holds every Project job
-    // (none is claimed, and Run now is refused) until it is on again.
-    projectRunsEnabled: () => schedulesSetting.enabled(),
+    // Read at each claim: until startup settles the retired choice, no
+    // Project job is claimed and Run now is refused.
+    projectRunsEnabled: () => context.projectRunsHeld?.() !== true,
   };
-  return { lifecycle, projectHold, schedulesSetting };
+  return { lifecycle, projectHold };
+}
+
+/**
+ * Project schedules graduated on 2026-12-21. While the preview was off, no
+ * Project job ran, so a home whose saved choice was not "on" pauses each
+ * enabled Project schedule once, before any may run: the update never starts
+ * a schedule that had never run. Each shows as Paused with Turn on in Project
+ * settings. A saved "on" leaves them running. The marker in
+ * `<home>/config/feature-previews.json` records that this happened.
+ * Returns how many it paused (0 when already settled).
+ */
+export async function settleRetiredProjectSchedules(
+  homeDir: string,
+  scheduler: Pick<SchedulerService, 'listBuiltinJobs' | 'disableJob'>,
+): Promise<number> {
+  let paused = 0;
+  await settleRetiredPreviewChoice(
+    homeDir,
+    'project-schedules',
+    'graduated',
+    async (saved) => {
+      if (saved === true) return;
+      for (const job of await scheduler.listBuiltinJobs()) {
+        if (!job.enabled || !job.projectId) continue;
+        await scheduler.disableJob(job.name, job);
+        paused += 1;
+      }
+    },
+  );
+  return paused;
 }
 
 export function composeScheduledProjectRuns(context: {

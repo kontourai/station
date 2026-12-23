@@ -210,7 +210,6 @@ describe('buildStationResetPlan', () => {
       // Replaced retired Feature Previews; each off by default.
       'continueUnattendedAfterRestart',
       'coordinatorChat',
-      'projectSchedules',
       'githubAutomationObservations',
       'githubAutomationTasks',
       'isolatedGitHubRepairs',

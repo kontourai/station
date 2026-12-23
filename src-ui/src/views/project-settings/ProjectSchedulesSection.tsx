@@ -2,6 +2,7 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   useProjectSchedulesCapability,
   useSchedulerJobs,
+  useToggleJob,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
@@ -16,6 +17,7 @@ import {
 } from '../../components/scheduler';
 import { jobLabel } from '../../components/scheduler/jobName';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { OutcomeChip } from '../../components/WriteOutcome';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { automationStatus } from '../schedule/automationRow';
 
@@ -66,6 +68,32 @@ export function ProjectSchedulesSection({
   // the Station to say it runs Project schedules.
   const supported = useProjectSchedulesCapability().data === true;
   const [creating, setCreating] = useState(false);
+  // A paused schedule (by its owner, or once when Project schedules
+  // graduated) is turned back on here, as on Automations.
+  const toggleJob = useToggleJob();
+  const [turnOnFailure, setTurnOnFailure] = useState<{
+    name: string;
+    said: string;
+  }>();
+  const turnOn = (job: SchedulerJob) => {
+    setTurnOnFailure(undefined);
+    toggleJob.mutate(
+      {
+        target: job.name,
+        enabled: true,
+        ...(job.unattendedPrincipal?.jobId
+          ? { jobId: job.unattendedPrincipal.jobId }
+          : {}),
+      },
+      {
+        onError: (error) =>
+          setTurnOnFailure({
+            name: job.name,
+            said: userFacingErrorMessage(error),
+          }),
+      },
+    );
+  };
   const jobs = projectJobs(
     jobsQuery.data as SchedulerJob[] | undefined,
     projectId,
@@ -106,14 +134,40 @@ export function ProjectSchedulesSection({
           description="Each run starts a Task here, such as a Monday digest."
         />
       ) : (
-        jobs.map((job) => (
-          <PageRow
-            key={job.name}
-            label={jobLabel(job)}
-            description={scheduleLabel(job)}
-            status={projectScheduleStatus(job, held)}
-          />
-        ))
+        jobs.map((job) => {
+          const status = projectScheduleStatus(job, held);
+          const turningOn =
+            toggleJob.isPending && toggleJob.variables?.target === job.name;
+          return (
+            <PageRow
+              key={job.name}
+              label={jobLabel(job)}
+              description={scheduleLabel(job)}
+              status={status}
+              outcome={
+                turnOnFailure?.name === job.name ? (
+                  <OutcomeChip
+                    tone="negative"
+                    chip="Not turned on"
+                    hover={`It said: ${turnOnFailure.said}`}
+                  />
+                ) : undefined
+              }
+              control={
+                status === 'Paused' ? (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={turningOn}
+                    onClick={() => turnOn(job)}
+                  >
+                    Turn on
+                  </Button>
+                ) : undefined
+              }
+            />
+          );
+        })
       )}
       {creating && (
         <JobFormModal
