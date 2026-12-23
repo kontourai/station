@@ -6,8 +6,7 @@ import {
   useDeleteProjectMutation,
   useProjectDeletionPreviewQuery,
 } from '@kontourai/station-sdk';
-import { Fragment, useState } from 'react';
-import { Button } from '../../components/Button';
+import { Fragment, useEffect, useState } from 'react';
 import { Checkbox } from '../../components/Checkbox';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { userFacingErrorMessage } from '../../utils/errorText';
@@ -125,6 +124,33 @@ function uncounted(kinds: string[]): string {
   return `${list.charAt(0).toUpperCase()}${list.slice(1)}. Station couldn’t count these.`;
 }
 
+const LONGEST_PAUSE_MS = 15_000;
+
+/** The counts, read again with growing pauses until every one of them is known. */
+function useDeletionCounts(slug: string, enabled: boolean) {
+  const preview = useProjectDeletionPreviewQuery(slug, { enabled });
+  const { refetch } = preview;
+  const lines = preview.data && deletionPreviewLines(preview.data);
+  const incomplete =
+    enabled &&
+    !isNotFound(preview.error) &&
+    (preview.isError ||
+      Boolean(lines?.removesUnknown.length || lines?.keepsUnknown.length));
+  const [tries, setTries] = useState(0);
+  useEffect(() => {
+    if (!incomplete) {
+      setTries(0);
+      return;
+    }
+    const timer = setTimeout(
+      () => void refetch().finally(() => setTries((count) => count + 1)),
+      Math.min(1000 * 2 ** tries, LONGEST_PAUSE_MS),
+    );
+    return () => clearTimeout(timer);
+  }, [incomplete, tries, refetch]);
+  return preview;
+}
+
 function ProjectDeletionSummary({
   preview,
 }: {
@@ -174,10 +200,7 @@ function ProjectDeletionSummary({
     </>
   ) : preview.isError && !previewMissing ? (
     <p className="editor-error">
-      Station couldn’t count what this removes.{' '}
-      <Button variant="ghost" onClick={() => void preview.refetch()}>
-        Retry
-      </Button>
+      Station couldn’t count what this removes. It’s trying again.
     </p>
   ) : previewMissing ? (
     <p className="station-dialog__message">
@@ -193,7 +216,7 @@ function ProjectDeletionSummary({
 }
 
 export function ProjectDeletionPreviewDetails({ slug }: { slug: string }) {
-  const preview = useProjectDeletionPreviewQuery(slug);
+  const preview = useDeletionCounts(slug, true);
   return <ProjectDeletionSummary preview={preview} />;
 }
 
@@ -225,7 +248,7 @@ export function ProjectDeleteConfirm({
 }) {
   const deleteMutation = useDeleteProjectMutation();
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const preview = useProjectDeletionPreviewQuery(slug, { enabled: open });
+  const preview = useDeletionCounts(slug, open);
   // The tick is for these counts. If they change, it has to be set again.
   const shown = preview.data ? JSON.stringify(preview.data) : 'uncounted';
   const [accepted, setAccepted] = useState<string | null>(null);

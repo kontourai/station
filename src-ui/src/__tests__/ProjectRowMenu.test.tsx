@@ -240,8 +240,12 @@ test('Delete… shows Removes and Keeps before confirming', async () => {
     name: 'Delete Project',
   });
   const confirmation = within(dialog);
-  fireEvent.click(await confirmation.findByRole('button', { name: 'Retry' }));
-  expect(await confirmation.findByText('Removes')).toBeTruthy();
+  // Nobody has to ask again: Station does.
+  await confirmation.findByText(/couldn’t count what this removes/);
+  expect(confirmation.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(
+    await confirmation.findByText('Removes', undefined, { timeout: 5000 }),
+  ).toBeTruthy();
   expect(confirmation.getByText('Stops')).toBeTruthy();
   expect(confirmation.getByText('Keeps')).toBeTruthy();
   expect(

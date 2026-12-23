@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   preview: undefined as unknown,
   previewError: null as unknown,
+  refetch: vi.fn(async () => {}),
 }));
 
 beforeEach(() => {
@@ -55,9 +56,14 @@ vi.mock('@kontourai/station-sdk', () => {
             data: mocks.previewError ? undefined : mocks.preview,
             error: mocks.previewError,
             isError: Boolean(mocks.previewError),
-            refetch: vi.fn(),
+            refetch: mocks.refetch,
           }
-        : { data: undefined, error: null, isError: false, refetch: vi.fn() },
+        : {
+            data: undefined,
+            error: null,
+            isError: false,
+            refetch: mocks.refetch,
+          },
   };
 });
 
