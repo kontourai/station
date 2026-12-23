@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import type { ProjectTaskRoomBrowserLiveSnapshot } from '@kontourai/station-contracts/project-task-room-browser';
+import { setSseRelease } from '@kontourai/station-sdk/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -479,6 +480,34 @@ test('a refused implicit join remains visible and cannot announce membership it 
   expect(mocks.command.mock.calls.map(([command]) => command.command)).toEqual([
     'join',
   ]);
+});
+
+test('a tab hidden for a while leaves the Task, and never looks live before it catches up', async () => {
+  const sent = () => mocks.command.mock.calls.map(([{ command }]) => command);
+  render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  act(() => mocks.stream?.onRoom?.(snapshot('Alice')));
+  expect(screen.getByText('live')).toBeTruthy();
+  try {
+    mocks.command.mockClear();
+    await act(async () => setSseRelease('secondary'));
+    expect(sent()).toEqual(['depart']);
+    expect(screen.getByText('connecting')).toBeTruthy();
+
+    mocks.command.mockClear();
+    await act(async () => setSseRelease('none'));
+    expect(sent()).toEqual(['join', 'announce']);
+    // Shown again, but nothing has arrived yet.
+    expect(screen.getByText('connecting')).toBeTruthy();
+    act(() => mocks.stream?.onRoom?.(snapshot('Alice')));
+    expect(screen.getByText('live')).toBeTruthy();
+  } finally {
+    act(() => setSseRelease('none'));
+  }
 });
 
 test('restoring the Task from bfcache rejoins and republishes presence', async () => {

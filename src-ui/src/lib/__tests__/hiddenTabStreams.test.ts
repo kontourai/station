@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { voiceRegistry } from '@kontourai/station-sdk';
 import { getSseRelease } from '@kontourai/station-sdk/client';
+import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { activeChatsStore } from '../../contexts/active-chats-store';
+import { useLiveSurface } from '../../live-surface/useLiveSurface';
 import '../../providers/voice';
+import { stageComposerAttachments } from '../attachment-staging-queue';
 import {
   HIDDEN_TAB_RELEASE_MS,
   holdTabStreamsWhile,
@@ -192,4 +195,60 @@ describe('hidden tab streams (#6937)', () => {
       expect(getSseRelease()).toBe('none');
     },
   );
+
+  test('an upload holds until it ends', async () => {
+    const stop = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      (_url: string, init: RequestInit) =>
+        new Promise((_, reject) =>
+          init.signal!.addEventListener('abort', () =>
+            reject(init.signal!.reason),
+          ),
+        ),
+    );
+    const upload = stageComposerAttachments(
+      'https://station.test',
+      [
+        {
+          id: 'a',
+          name: 'a.txt',
+          type: 'text/plain',
+          size: 5,
+          data: 'data:text/plain;base64,aGVsbG8=',
+        },
+      ],
+      stop.signal,
+    ).catch(() => 'stopped');
+    useLocks(fakeLocks());
+    install();
+    show(false);
+    await wait();
+    expect(getSseRelease()).toBe('none');
+    stop.abort();
+    expect(await upload).toBe('stopped');
+    await wait();
+    expect(getSseRelease()).toBe('secondary');
+    vi.unstubAllGlobals();
+  });
+
+  test('an open Browser or Device pane holds until it closes', async () => {
+    const pane = renderHook(() =>
+      useLiveSurface({
+        apiBase: 'https://station.test',
+        surfaceId: 'screen',
+        visibilityRef: { current: null },
+        onFrame: () => {},
+        transport: (() => new Promise(() => {})) as never,
+      }),
+    );
+    useLocks(fakeLocks());
+    install();
+    show(false);
+    await wait();
+    expect(getSseRelease()).toBe('none');
+    pane.unmount();
+    await wait();
+    expect(getSseRelease()).toBe('secondary');
+  });
 });
