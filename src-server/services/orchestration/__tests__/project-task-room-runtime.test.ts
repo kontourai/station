@@ -2796,6 +2796,25 @@ describe('ProjectTaskRoomRuntime', () => {
       }
     });
 
+    test("one person's open tabs never keep another person", async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('one'));
+        for (const person of ['one', 'two'])
+          for (const tab of ['tab-a', 'tab-b']) await room.enter(person, tab);
+        await room.leave('one', 'tab-a');
+        expect(await room.present()).toBe(2);
+        await room.leave('one', 'tab-b');
+        expect(await room.present()).toBe(1);
+        await room.leave('two', 'tab-a');
+        expect(await room.present()).toBe(1);
+        await room.leave('two', 'tab-b');
+        expect(await room.present()).toBe(0);
+      } finally {
+        await room.close();
+      }
+    });
+
     test('a hidden tab does not keep someone who closed the one they were using', async () => {
       const room = quietRoom();
       try {
