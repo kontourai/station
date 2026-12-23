@@ -16,7 +16,9 @@ import {
 } from '../platform/fold/foldStore';
 import { AnchoredMenu } from './AnchoredMenu';
 import { Count } from './Count';
+import { useDialogHistoryHost } from './DialogHistoryHost';
 import { DisclosureToggle } from './DisclosureToggle';
+import { registerDialogHistory } from './dialog-history';
 import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
@@ -201,6 +203,7 @@ export function ActionOverflowMenu({
   triggerVariant = 'secondary',
   triggerProps,
   matchTriggerWidth = false,
+  closeOnBack = false,
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
@@ -270,6 +273,8 @@ export function ActionOverflowMenu({
   >;
   /** Open at least as wide as the trigger, as a form field's list does. */
   matchTriggerWidth?: boolean;
+  /** Back closes the open menu, not the page: a form keeps what it holds. */
+  closeOnBack?: boolean;
   /**
    * Keep the 16px glyph slot on every row even when no row has a glyph. The
    * dock passes this: its menu sits beside the header's menus, and the slot
@@ -324,6 +329,14 @@ export function ActionOverflowMenu({
     onOpenChangeRef.current?.(true);
     return () => onOpenChangeRef.current?.(false);
   }, [open]);
+  const historyId = useId();
+  const historyHost = useDialogHistoryHost();
+  // A sheet registers itself, through its ResponsiveDialogSurface.
+  const ownsBack = open && closeOnBack && !sheet;
+  useEffect(() => {
+    if (!ownsBack) return;
+    return registerDialogHistory(historyId, () => setOpen(false), historyHost);
+  }, [ownsBack, historyId, historyHost]);
   const closeWhenRef = useRef(closeWhen);
   const refocusTrigger = useRef(false);
   useEffect(() => {

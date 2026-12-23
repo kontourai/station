@@ -20,6 +20,16 @@ import {
 import '../../views/ScheduleView.css';
 import '../ChoiceMenu.css';
 
+/** A long list opens on the current choice, as a select does. */
+function reveal(option: HTMLElement | null) {
+  if (!option) return;
+  // The panel takes its height from its trigger after the first commit.
+  const frame = requestAnimationFrame(() =>
+    option.scrollIntoView?.({ block: 'nearest' }),
+  );
+  return () => cancelAnimationFrame(frame);
+}
+
 export function AgentPicker({
   value,
   onChange,
@@ -59,6 +69,7 @@ export function AgentPicker({
   const [filter, setFilter] = useState('');
   const triggerRef = useRef<HTMLButtonElement>(null);
   const filterRef = useRef<HTMLInputElement>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
   const selected = agents.find((a) => a.slug === value);
   const selectedRunnability = schedulerAgentRunnability(agents, value, {
     anyEngine,
@@ -171,7 +182,7 @@ export function AgentPicker({
         </span>{' '}
         {selected && (
           <span className="agent-picker__trigger-model">
-            {selectedRunnability.runnable
+            {allowUnavailable || selectedRunnability.runnable
               ? agentRunsOn(selected).text
               : 'Not runnable here'}
           </span>
@@ -204,55 +215,64 @@ export function AgentPicker({
                 ref={filterRef}
                 aria-label="Filter agents"
                 value={filter}
-                onChange={(e) => setFilter(e.target.value)}
+                onChange={(e) => {
+                  setFilter(e.target.value);
+                  // Matches start at the top, wherever the list was.
+                  if (optionsRef.current) optionsRef.current.scrollTop = 0;
+                }}
                 placeholder="Filter agents…"
                 onClick={(e) => e.stopPropagation()}
                 className="agent-picker__filter"
               />
             </div>
           )}
-          {filtered.map((a) => {
-            const runnability = agentRunnability(a);
-            return (
-              <button
-                type="button"
-                key={a.slug}
-                disabled={!allowUnavailable && !runnability.runnable}
-                aria-current={a.slug === value || undefined}
-                onClick={() => select(a.slug)}
-                className={`agent-picker__option ${a.slug === value ? 'agent-picker__option--selected' : ''}`}
-              >
-                <AgentIcon agent={a} size={28} />
-                <div className="agent-picker__option-info">
-                  <div className="agent-picker__option-name">
-                    {a.name}
-                    <span className="agent-picker__option-slug">{a.slug}</span>
-                  </div>
-                  <div className="agent-picker__option-meta">
-                    {runnability.runnable ? (
-                      <>
-                        {agentRunsOn(a).text}
-                        {toolCount(a) > 0 ? ` · ${toolCount(a)} tools` : ''}
-                      </>
-                    ) : (
-                      <span className="agent-picker__option-reason">
-                        Not runnable here — {runnability.reason}
+          <div ref={optionsRef} className="agent-picker__options">
+            {filtered.map((a) => {
+              const runnability = agentRunnability(a);
+              return (
+                <button
+                  type="button"
+                  key={a.slug}
+                  disabled={!allowUnavailable && !runnability.runnable}
+                  ref={a.slug === value && !filter ? reveal : undefined}
+                  aria-current={a.slug === value || undefined}
+                  onClick={() => select(a.slug)}
+                  className={`agent-picker__option ${a.slug === value ? 'agent-picker__option--selected' : ''}`}
+                >
+                  <AgentIcon agent={a} size={28} />
+                  <div className="agent-picker__option-info">
+                    <div className="agent-picker__option-name">
+                      {a.name}
+                      <span className="agent-picker__option-slug">
+                        {a.slug}
                       </span>
-                    )}
+                    </div>
+                    <div className="agent-picker__option-meta">
+                      {allowUnavailable || runnability.runnable ? (
+                        <>
+                          {agentRunsOn(a).text}
+                          {toolCount(a) > 0 ? ` · ${toolCount(a)} tools` : ''}
+                        </>
+                      ) : (
+                        <span className="agent-picker__option-reason">
+                          Not runnable here — {runnability.reason}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-                {a.slug === value && (
-                  <span className="agent-picker__check">
-                    <CheckGlyph />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-          {filtered.length === 0 && (
-            /* empty-state action: filter reset is adjacent */
-            <Empty variant="compact" label="No matching agents" />
-          )}
+                  {a.slug === value && (
+                    <span className="agent-picker__check">
+                      <CheckGlyph />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {filtered.length === 0 && (
+              /* empty-state action: filter reset is adjacent */
+              <Empty variant="compact" label="No matching agents" />
+            )}
+          </div>
         </ResponsiveDialogSurface>
       )}
     </>
