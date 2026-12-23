@@ -1,0 +1,21 @@
+{
+  "revision": "05acad52581e4e0e82f1d69500f01851664f36df",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reread with the reworded terminalHistoryMaxTerminalMiB row, which now says Station also trims once 5,000 newer lines exist. This page cites the configuration reference only for turn limits, quick prompts and date formats, which did not change.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Reread with the reworded terminalHistoryMaxTerminalMiB row, which now says Station also trims once 5,000 newer lines exist. This page cites the configuration reference only for engine step and sampling limits, which did not change.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reread with the reworded terminalHistoryMaxTerminalMiB row, which now says Station also trims once 5,000 newer lines exist. This page cites the configuration reference only for telemetry destinations, which did not change.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The terminal journal now ends a segment at a sixteenth of the line limit and trims only past it. The map's TerminalSessions and TerminalView entries name owners and interfaces, which did not change; no entry states how much history is kept.","inputs":["docs/architecture/module-map.md","src-server/services/terminal/__tests__/terminal-sessions.process.test.ts","src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"The terminal design now says which history limit applies first and how far the view scrolls back. The decision is about which origins may open a terminal; that section is unchanged.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the Journal text against terminal-journal.ts: size is a ceiling, 5,000 lines a floor, segments end at 64 KiB or 313 lines, oldest first and never the newest, a refused delete is retried. Crossover lengths and engine memory were measured, and the saved-history tests cover every length listed.","inputs":["docs/design/terminal.md","src-server/services/terminal/__tests__/terminal-sessions.process.test.ts","src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the terminal session, resize, restart and acknowledgement sections: journal reads, reset and sequences behave as described. Sizes are delegated to the settings reference and the terminal design, both updated; the page states no line count.","inputs":["docs/reference/api.md","src-server/services/terminal/__tests__/terminal-sessions.process.test.ts","src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The per-terminal size row now says it is the most disk a terminal's history may use and that 5,000 newer lines trim first for ordinary lines. Matches the defaults and compact() in terminal-journal.ts.","inputs":["docs/reference/config.md"]}
+  ]
+}
