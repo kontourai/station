@@ -28,6 +28,42 @@ export function localLabEnvironment() {
   return env;
 }
 
+const SOURCE_LOCATION =
+  /(?:scripts|src-server|packages)\/[\w./-]+\.[cm]?[jt]sx?:\d+/g;
+
+/**
+ * Where a lab failure happened, safe to print: error types, system codes and
+ * repository source lines, for the error and everything it wraps. Messages are
+ * left out, because an assertion's message can quote a fixture secret.
+ */
+export function labFailureLocations(error) {
+  const lines = [];
+  const seen = new Set();
+  const visit = (value) => {
+    if (!(value instanceof Error) || seen.has(value) || seen.size >= 10) return;
+    seen.add(value);
+    const name = /^[A-Za-z]{1,60}$/.test(value.name) ? value.name : 'Error';
+    const code = /^[A-Z][A-Z0-9_]{1,40}$/.test(value.code)
+      ? ` ${value.code}`
+      : '';
+    // The stack repeats the message first; only the frames after it are read.
+    const stack = String(value.stack ?? '');
+    const at = stack.indexOf(value.message);
+    const frames = at < 0 ? '' : stack.slice(at + value.message.length);
+    const places = [...new Set(frames.match(SOURCE_LOCATION) ?? [])].slice(
+      0,
+      6,
+    );
+    lines.push(
+      `${name}${code}${places.length ? ` at ${places.join(' < ')}` : ''}`,
+    );
+    visit(value.cause);
+    if (Array.isArray(value.errors)) value.errors.forEach(visit);
+  };
+  visit(error);
+  return lines;
+}
+
 function own(executable, args, cwd) {
   const execution = executeOwnedCommand(executable, args, spawn, 'local lab', {
     cwd,
