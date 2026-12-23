@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   cpSync,
@@ -606,6 +607,35 @@ describe('deleting kept copies', () => {
     if (kept) expect(() => removeKeptHomeData(kept)).toThrow('is needed');
     expect(existsSync(join(keptDir, 'replaced-1'))).toBe(true);
   });
+
+  it.runIf(process.platform === 'win32')(
+    'gives no account more access than the home does',
+    () => {
+      keepCurrentStationHomeData({ homeDir: home, backupDir });
+      const access = (path: string) =>
+        execFileSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `(Get-Acl -LiteralPath '${path}').Access | ForEach-Object { "$($_.IdentityReference)|$($_.AccessControlType)|$($_.FileSystemRights)" }`,
+          ],
+          { encoding: 'utf8', windowsHide: true },
+        )
+          .split(/\r?\n/)
+          .filter(Boolean);
+      const allowed = access(home);
+      expect(allowed.length).toBeGreaterThan(0);
+      for (const path of [
+        keptDir,
+        join(keptDir, 'earlier'),
+        join(keptDir, 'earlier', 'home', 'zz-store.bin'),
+      ])
+        for (const rule of access(path)) expect(allowed).toContain(rule);
+    },
+    60_000,
+  );
 
   it.skipIf(process.platform === 'win32')('is only for their owner', () => {
     restore();

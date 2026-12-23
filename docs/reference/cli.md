@@ -3302,6 +3302,9 @@ Until a choice is made, `service start`, `service install`, `service uninstall`,
 service** in the desktop app's menu. The installer switches nothing: it unpacks
 the new version beside the old one and prints the command to run.
 
+This protection has not been proven on Windows yet: no complete failed update
+has been run there with the real service and Task Scheduler.
+
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.
 In the server's card, choose **Check for server updates**. This fetches the signed

@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { createStationHomeBackup,
+import {
+  createStationHomeBackup,
   createStationHomeUpdateBackup,
-  restoreStationHomeBackup } from '@kontourai/station-shared/station-home-archive';
-import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
+  restoreStationHomeBackup,
+} from '@kontourai/station-shared/station-home-archive';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createFfmpegDecoderProvider } from '../../devices/h264-jpeg-decoder.js';

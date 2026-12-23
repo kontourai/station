@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { ensureStationHomeSchemaSync } from '../../packages/shared/src/station-home-schema.js';
@@ -25,6 +25,11 @@ import { waitFor } from './fixtures/service-launcher-harness.js';
 import type { AdmissionTreeSpec } from './fixtures/update-admission-tree.js';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
+const serverUrl = new URL('../../src-server/index.ts', import.meta.url);
+const supervisorUrl = new URL(
+  '../../packages/supervisor/src/main.ts',
+  import.meta.url,
+);
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 // The supervisor's control socket sits beside the home, and a socket path is
 // short, so not below vitest's own temp directory.
@@ -153,7 +158,7 @@ function trial(options: {
   writeFileSync(
     entry,
     options.realServer
-      ? `await import(${JSON.stringify(pathToFileURL(join(repoRoot, 'src-server', 'index.ts')).href)});\n`
+      ? `await import(${JSON.stringify(serverUrl.href)});\n`
       : `process.argv[2] = 'server';\nawait import('./tree.mjs');\n`,
   );
   const spec: AdmissionTreeSpec = {
@@ -162,7 +167,7 @@ function trial(options: {
     results: join(root, 'results'),
     supervisor: options.supervised
       ? [
-          join(repoRoot, 'packages', 'supervisor', 'src', 'main.ts'),
+          fileURLToPath(supervisorUrl),
           '--entry',
           entry,
           '--home',
@@ -187,14 +192,15 @@ function trial(options: {
   return { root, home, spec, start };
 }
 
-function resultOf({ spec, start }: ReturnType<typeof trial>) {
+function resultOf({ root, start }: ReturnType<typeof trial>) {
+  const results = join(root, 'results');
   const { output } = start();
   return (label: string) =>
     waitFor(
       label,
       () =>
-        existsSync(spec.results) &&
-        readFileSync(spec.results, 'utf8')
+        existsSync(results) &&
+        readFileSync(results, 'utf8')
           .split('\n')
           .find((line) => line.startsWith(`${label}: `)),
       30_000,
@@ -242,7 +248,7 @@ describe("Station's own server, while an update is unfinished", () => {
     const { root, home } = trial({ supervised: true });
     const before = readdirSync(home, { recursive: true }).sort();
     const { child, output } = run(
-      [join(repoRoot, 'src-server', 'index.ts')],
+      [fileURLToPath(serverUrl)],
       serverEnvironment(root, home),
     );
     await waitFor(
