@@ -392,12 +392,17 @@ async function timelineShots(page: Page, testInfo: TestInfo, empty = false) {
 }
 
 /** The review as a person sees it at desktop and phone width. */
-async function reviewShots(page: Page, testInfo: TestInfo, name: string) {
+async function reviewShots(
+  page: Page,
+  testInfo: TestInfo,
+  name: string,
+  thread = 1,
+) {
   const desktop = page.viewportSize();
   await page.screenshot({ path: testInfo.outputPath(`${name}-1440.png`) });
   await page.setViewportSize({ width: 390, height: 844 });
   await page
-    .getByRole('article', { name: 'Thread 1', exact: true })
+    .getByRole('article', { name: `Thread ${thread}`, exact: true })
     .scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath(`${name}-390.png`) });
   if (desktop) await page.setViewportSize(desktop);
@@ -842,7 +847,7 @@ syncBuiltinESMExports();
         ).toBeVisible();
       }
       expect(turns()).toHaveLength(2);
-      await reviewShots(page, testInfo, 'sent');
+      await reviewShots(page, testInfo, 'sent', 3);
       rmSync(hold);
       for (const number of [2, 3])
         await expect(card(number).getByText(after)).toBeVisible({
