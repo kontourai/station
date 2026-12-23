@@ -1,4 +1,7 @@
-import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
+import {
+  type AttentionItem,
+  isPendingAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { useSchedulerJobs } from '@kontourai/station-sdk';
@@ -6,6 +9,10 @@ import { readNotificationEnvelope } from '@kontourai/station-shared/notification
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
 import { unavailableSourcesNotice } from '../../components/attention/AttentionSection';
+import {
+  AttentionDraftContext,
+  type AttentionEditState,
+} from '../../components/attention/useAttentionDraft';
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { IconButton } from '../../components/IconButton';
@@ -16,6 +23,9 @@ import {
 } from '../../components/icons/Glyph';
 import { FinishedRow } from '../../components/needs/FinishedRow';
 import { isUnreadUpdate } from '../../components/needs/finished-result';
+import { NeedRow } from '../../components/needs/NeedRow';
+import { attentionNeeds } from '../../components/needs/needs-model';
+import { useOpenNeed } from '../../components/needs/useOpenNeed';
 import { InboxDeliveryFlag } from '../../components/notifications/InboxDeliveryFlag';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
@@ -45,12 +55,14 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useKeepTrying } from '../../hooks/useKeepTrying';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { rowBelongsToStation } from '../../lib/outboundQueue';
 import type { NavigationView } from '../../types';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
 import { type HeldRow, useHeldRows, useOnList } from './held-rows';
+import { type DetailEntry, InboxDetail } from './InboxDetail';
 import {
   AppMessages,
   EarlierFailures,
@@ -74,6 +86,7 @@ type Authority = NonNullable<AttentionInboxController['authority']>;
 
 const ALL_PROJECTS = '';
 const NO_PROJECT = 'none';
+const NOBODY = new Set<string>();
 
 const readParams = () => new URLSearchParams(window.location.search);
 
@@ -133,6 +146,10 @@ function Inbox({
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const { ref, columns } = useInboxColumns();
+  const [choice, setChoice] = useState<string>();
+  const [edit, setEdit] = useState<AttentionEditState>('clean');
+  const { guard, DiscardModal } = useUnsavedGuard(edit === 'dirty');
+  const openNeed = useOpenNeed(() => {});
   // In one column the page scrolls as a whole; side by side each part does.
   const needsColumn = useRef<HTMLDivElement>(null);
   const finishedColumn = useRef<HTMLDivElement>(null);
@@ -259,6 +276,44 @@ function Inbox({
   ).length;
   const missing = link.named && inbox.attentionComplete && !link.item;
 
+  // Three columns: the middle one shows an entry whole, first the first that
+  // needs the person. A choice stays while its row does, whatever arrives.
+  const beside = columns === 3;
+  const selectable = new Map<string, DetailEntry>([
+    ...needsRows
+      .filter(
+        ({ item }) => item.kind !== 'update' || !completion.phase(item.update),
+      )
+      .map(({ key, item }) => [key, item] as const),
+    ...finishedRows.map(
+      ({ key, item }) => [key, { kind: 'finished', item }] as const,
+    ),
+  ]);
+  const selected = !beside
+    ? undefined
+    : choice && selectable.has(choice)
+      ? choice
+      : linked && selectable.has(linked)
+        ? linked
+        : [...selectable.keys()][0];
+  useEffect(() => {
+    if (selected && selected !== choice) setChoice(selected);
+  }, [selected, choice]);
+  const select = beside
+    ? (key: string) => {
+        if (key === selected || edit === 'sending') return;
+        guard(() => setChoice(key));
+      }
+    : undefined;
+  const chosen = selected ? selectable.get(selected) : undefined;
+  const requestMenu = (item: AttentionItem) =>
+    snooze.enabled && !inbox.receiptFor(item)
+      ? snoozeMenuItems(
+          (until) => snooze.attention(item, until),
+          snooze.pending,
+        )
+      : [];
+
   const needsYou = (
     <Section
       name="needs"
@@ -326,6 +381,22 @@ function Inbox({
             if (entry.kind !== 'request') return null;
             const { item } = entry;
             const receipt = inbox.receiptFor(item);
+            // Its card is in the middle; one request never has two of them.
+            if (key === selected)
+              return (
+                <ul key={key} className="inbox-page__trouble">
+                  {attentionNeeds([item], NOBODY, projectNames).map((need) => (
+                    <NeedRow
+                      key={need.key}
+                      need={need}
+                      now={now}
+                      selected
+                      onSelect={() => {}}
+                      onOpen={openNeed}
+                    />
+                  ))}
+                </ul>
+              );
             return (
               <AttentionCard
                 key={key}
@@ -334,14 +405,18 @@ function Inbox({
                 pendingPairingCount={pendingPairingCount}
                 focused={key === linked}
                 confirmedDecision={receipt}
-                menuItems={
-                  snooze.enabled && !receipt
-                    ? snoozeMenuItems(
-                        (until) => snooze.attention(item, until),
-                        snooze.pending,
-                      )
-                    : []
-                }
+                menuItems={[
+                  ...(select
+                    ? [
+                        {
+                          id: 'beside',
+                          label: 'Show beside the list',
+                          onSelect: () => select(key),
+                        },
+                      ]
+                    : []),
+                  ...requestMenu(item),
+                ]}
               />
             );
           })}
@@ -365,6 +440,8 @@ function Inbox({
               completion={completion}
               snooze={snooze}
               projectNames={projectNames}
+              selected={selected}
+              onSelect={select}
             />
           )}
         </div>
@@ -428,6 +505,8 @@ function Inbox({
               snooze={snooze}
               context={contextFor.forNotification(item)}
               unread={isUnreadUpdate(item, unreadChats)}
+              selected={key === selected}
+              onSelect={select && (() => select(key))}
             />
           ))}
         </ul>
@@ -446,6 +525,49 @@ function Inbox({
         <WorkingNow authority={authority} folded={columns === 1} model={work} />
         <Mentions />
       </div>
+      {selected && chosen && (
+        <div className="inbox-page__middle">
+          <AttentionDraftContext.Provider value={setEdit}>
+            <InboxDetail
+              entryKey={selected}
+              entry={chosen}
+              inbox={inbox}
+              authority={authority}
+              completion={completion}
+              context={
+                chosen.kind === 'request'
+                  ? contextFor.forAttention(chosen.item)
+                  : chosen.kind === 'finished'
+                    ? contextFor.forNotification(chosen.item)
+                    : chosen.kind === 'update' &&
+                        chosen.update.kind === 'attention'
+                      ? contextFor.forAttention(chosen.update.item)
+                      : []
+              }
+              pendingPairingCount={pendingPairingCount}
+              focused={selected === linked}
+              requestMenu={
+                chosen.kind === 'request' ? requestMenu(chosen.item) : []
+              }
+              unsentRow={
+                chosen.kind === 'unsent' && station ? (
+                  <UnsentRow message={chosen.message} station={station} />
+                ) : null
+              }
+              ownStepRow={
+                chosen.kind === 'update' ? (
+                  <InboxUpdateRows
+                    rows={[chosen.update]}
+                    inbox={inbox}
+                    completion={completion}
+                  />
+                ) : null
+              }
+            />
+          </AttentionDraftContext.Provider>
+        </div>
+      )}
+      <DiscardModal />
       <div className="inbox-page__column" ref={finishedColumn}>
         {finished}
         <AppMessages />
@@ -469,6 +591,8 @@ function FinishedEntry({
   snooze,
   context,
   unread,
+  selected,
+  onSelect,
 }: {
   notification: HeldRow<Notification>['item'];
   authority: Authority;
@@ -476,6 +600,8 @@ function FinishedEntry({
   snooze: ReturnType<typeof useInboxSnooze>;
   context: ReturnType<ReturnType<typeof useInboxContext>['forNotification']>;
   unread: boolean;
+  selected: boolean;
+  onSelect?: () => void;
 }) {
   const mute = useNotificationMuteActions(
     readNotificationEnvelope(notification),
@@ -488,6 +614,8 @@ function FinishedEntry({
       authority={authority}
       context={context}
       unread={unread}
+      selected={selected}
+      onSelect={onSelect}
       menuItems={[
         ...(completion.eligible(update)
           ? [

@@ -53,6 +53,8 @@ export function TroubleEntries({
   completion,
   snooze,
   projectNames,
+  selected,
+  onSelect,
 }: {
   rows: readonly InboxUpdate[];
   jobs: readonly SchedulerJob[];
@@ -61,6 +63,10 @@ export function TroubleEntries({
   completion: ReturnType<typeof useInboxUpdateCompletion>;
   snooze: ReturnType<typeof useInboxSnooze>;
   projectNames: ReadonlyMap<string, string>;
+  /** The entry shown beside the list, by its key on the page. */
+  selected?: string;
+  /** Absent where the page has no room beside the list. */
+  onSelect?: (key: string) => void;
 }) {
   const openNeed = useOpenNeed(() => {});
   const [open, setOpen] = useState<string>();
@@ -95,6 +101,8 @@ export function TroubleEntries({
         now={now}
         onOpen={openNeed}
         menuItems={menuFor(row)}
+        selected={selected === `${row.kind}:${row.id}`}
+        onSelect={onSelect && (() => onSelect(`${row.kind}:${row.id}`))}
       />
     ) : (
       <li key={`${row.kind}:${row.id}`} className="inbox-page__own-step">
@@ -105,7 +113,14 @@ export function TroubleEntries({
   return (
     <ul className="inbox-page__trouble">
       {automationNeeds(jobs, now).map((need) => (
-        <NeedRow key={need.key} need={need} now={now} onOpen={openNeed} />
+        <NeedRow
+          key={need.key}
+          need={need}
+          now={now}
+          onOpen={openNeed}
+          selected={selected === need.key}
+          onSelect={onSelect && (() => onSelect(need.key))}
+        />
       ))}
       {groupTrouble(rows).map((group) => {
         if (group.kind === 'one') return single(group.row);

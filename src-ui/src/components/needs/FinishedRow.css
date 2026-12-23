@@ -63,7 +63,11 @@
 }
 
 .finished-row[data-selected] > .finished-row__open {
-  background: var(--k-active-soft);
+  background: linear-gradient(
+    to right,
+    var(--k-brand) 3px,
+    var(--k-active-soft) 3px
+  );
 }
 
 /* The menu stands where the time is, so showing it moves nothing. */

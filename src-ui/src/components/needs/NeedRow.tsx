@@ -45,6 +45,8 @@ export function NeedRow({
   onSnooze,
   menuItems = [],
   expanded,
+  selected,
+  onSelect,
 }: {
   need: Need;
   now: number;
@@ -56,6 +58,10 @@ export function NeedRow({
   menuItems?: readonly RowMenuItem[];
   /** Set when the button unfolds what the row stands for. */
   expanded?: boolean;
+  /** Whether this row's entry is the one shown beside the list. */
+  selected?: boolean;
+  /** Where a page shows entries beside the list: the words pick this one. */
+  onSelect?: () => void;
 }) {
   const { target } = need;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -75,7 +81,7 @@ export function NeedRow({
     </>
   );
   return (
-    <li className="need-row" {...gesture}>
+    <li className="need-row" data-selected={selected || undefined} {...gesture}>
       <NeedMark kind={need.kind} />
       {'work' in target ? (
         <WorkEntry
@@ -92,7 +98,8 @@ export function NeedRow({
         <button
           type="button"
           className="need-row__text"
-          onClick={() => onOpen(need)}
+          aria-current={selected || undefined}
+          onClick={() => (onSelect ? onSelect() : onOpen(need))}
         >
           {text}
         </button>

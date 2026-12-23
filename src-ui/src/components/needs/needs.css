@@ -20,6 +20,13 @@
 .need-row + .need-row {
   border-block-start: var(--k-border-thin) solid var(--k-line);
 }
+.need-row[data-selected] {
+  background: linear-gradient(
+    to right,
+    var(--k-brand) 3px,
+    var(--k-active-soft) 3px
+  );
+}
 .need-row__mark {
   display: grid;
   flex: none;

@@ -2,6 +2,7 @@
    padding, so titles share an edge from section to section. */
 .inbox-page {
   --inbox-gutter: var(--k-space-4);
+  --inbox-heading: calc(var(--k-space-6) + var(--k-space-4));
   display: grid;
   box-sizing: border-box;
   min-height: 0;
@@ -28,6 +29,107 @@
   overflow: hidden;
 }
 
+/* The selected entry between the lists, as tall as the page. */
+.inbox-page[data-columns="3"] {
+  grid-template-columns: minmax(0, 27fr) minmax(0, 36fr) minmax(0, 23fr);
+}
+
+.inbox-page__middle {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  /* Level with the cards beside it, which start under their headings. */
+  padding-block: var(--inbox-heading) var(--k-space-5);
+}
+
+.inbox-detail {
+  display: flex;
+  min-width: 0;
+  max-height: 100%;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-self: stretch;
+}
+
+.inbox-detail__head {
+  padding: var(--k-space-3) var(--k-space-4);
+  border-bottom: 1px solid var(--k-line);
+}
+
+.inbox-detail__head h3 {
+  margin: 0;
+  font-size: var(--k-text-lg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.inbox-detail__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-3);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.inbox-detail__meta .inbox-context {
+  margin: 0;
+}
+
+.inbox-detail__body {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.inbox-detail__body > :is(.inbox-detail__fact, .inbox-detail__text) {
+  /* Text to read keeps a line length to read. */
+  max-inline-size: 75ch;
+  padding: var(--k-space-4) var(--k-space-4) 0;
+}
+
+.inbox-detail__fact h4 {
+  margin: 0 0 var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.inbox-detail__fact p,
+.inbox-detail__text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.inbox-detail__note {
+  color: var(--k-text-muted);
+}
+
+.inbox-detail__files {
+  margin: var(--k-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+:is(.inbox-detail__files, .inbox-detail__raw) {
+  font-family: var(--k-font-mono);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.inbox-detail__raw {
+  margin: 0;
+}
+
+.inbox-detail__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--k-space-2);
+  padding: var(--k-space-3) var(--k-space-4);
+  border-top: 1px solid var(--k-line);
+}
+
 .inbox-page:is([data-columns="2"], [data-columns="3"]) > .inbox-page__column {
   padding-block-end: var(--k-space-5);
   overflow-y: auto;
@@ -40,7 +142,7 @@
 
 .inbox-page__heading {
   display: flex;
-  min-height: 48px;
+  min-height: var(--inbox-heading);
   align-items: center;
   gap: var(--k-space-2);
 }
@@ -161,13 +263,20 @@
 
 /* What a person sees in a heading ends where the card below it ends, and
    starts where the heading starts. The room to press reaches past that. */
-.inbox-page__actions .button:not(.icon-button) {
+.inbox-page__actions :is(.button:not(.icon-button), button.choice-menu) {
   padding-inline: 0;
+  border-inline-width: 0;
 }
 
 .inbox-page__actions .icon-button {
-  /* Half of what the round button leaves around its icon. */
-  margin-inline-end: calc((1em - var(--icon-button-size, 30px)) / 2);
+  /* What the round button leaves around its icon, and the icon around its
+     drawing (2 of its 16 units). */
+  margin-inline-end: calc(
+    (1em - var(--icon-button-size, 30px)) /
+    2 -
+    1em *
+    2 / 16
+  );
 }
 
 /* The arrow is drawn on 10 of its 16 units: 3 are empty on each side, and 5.5
