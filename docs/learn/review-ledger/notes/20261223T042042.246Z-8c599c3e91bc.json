@@ -1,0 +1,7 @@
+{
+  "revision": "e33571605b187b669f4ff5c6174ffea9c4728610",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Checked the update text against desktop_update.rs and its tests: own-channel key only, one plain refusal for wrong, damaged or missing signatures, and which job signs which archives.","inputs":["docs/guides/desktop-build.md",".github/workflows/release.yml","src-desktop/src/desktop_update.rs","src-desktop/src/lib.rs"]}
+  ]
+}
