@@ -8,10 +8,7 @@ import {
   type ProjectRoomAttachment,
 } from '@kontourai/station-contracts/project-room';
 import type { ProjectRoomAgentActivity } from '@kontourai/station-contracts/project-room-browser';
-import {
-  isStationTransportFailure,
-  StationHttpError,
-} from '@kontourai/station-sdk/client';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ApiRequestScope,
   fetchProjectRoomAttachment,
@@ -109,6 +106,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import {
   RoomCoordinatorBar,
   RoomCoordinatorCard,
