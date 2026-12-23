@@ -350,7 +350,7 @@ for (const [label, viewport] of [
       await setup.click();
       await expect(
         dialog.getByRole('link', {
-          name: 'More chat options in Settings › Chat and voice',
+          name: 'More chat options in Settings › Chat',
         }),
       ).toHaveAttribute('href', '/settings?view=chat');
       await hittable();

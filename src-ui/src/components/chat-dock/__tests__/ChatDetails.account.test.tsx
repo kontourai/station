@@ -281,7 +281,7 @@ test('a remote Setup uses no host login or account reads, and tool-server errors
 test('the Settings link uses the Chat page title', () => {
   mount({ readOnly: true });
   const link = screen.getByRole('link', {
-    name: 'More chat options in Settings › Chat and voice',
+    name: 'More chat options in Settings › Chat',
   });
   expect(link.getAttribute('href')).toBe('/settings?view=chat');
   fireEvent.click(link);

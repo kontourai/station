@@ -1051,7 +1051,7 @@ Each folded section shows its main figure on its line: the bound account,
 the account's week left (or this chat's tokens), and failing checks or the
 chat's pull requests. Unfold a section to keep it open on this device.
 **Setup** shows the chat's agent and model, its folder and tool servers, and
-links to **Chat and voice settings**. **Usage** shows the context, the
+links to **Chat settings**. **Usage** shows the context, the
 account's limits, tokens by agent with delegated work included, and engine
 history. **Work** lists checks on linked pull requests, delegated work, what
 the chat produced and the files its answers changed. Without **Chat

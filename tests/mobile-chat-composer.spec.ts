@@ -4052,7 +4052,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
     page
       .getByRole('dialog', { name: 'Details', exact: true })
       .getByRole('link', {
-        name: 'More chat options in Settings › Chat and voice',
+        name: 'More chat options in Settings › Chat',
       }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
