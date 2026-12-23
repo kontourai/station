@@ -515,6 +515,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/composer-capabilities.spec.ts',
     // Registers a real ACP engine and releases its turns from the browser test.
     'tests/pending-message-queue.spec.ts',
+    // Runs a real engine and renames its chats on the instance.
+    'tests/chat-rename-engine.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
     'tests/device-pairing-mobile.spec.ts',
@@ -703,7 +705,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "#3112: a Station-native turn against a model server that fails with HTTP 500, sent the way the composer sends one (typed text, ambient context out-of-band), then reopened from its stored record and resent with Send again on its failure card. The resend's turn.started prompt must equal the original: the Station agent's store also holds the framework's ambient-composed copy of the input, and Send again must not resend it. Live because the store and the event window are written by the real server.",
+      "#3112: a Station-native turn whose admitted model stream then fails, sent the way the composer sends one (typed text, ambient context out-of-band), then reopened from its stored record and resent with Send again on its failure card. The resend's turn.started prompt must equal the original: the Station agent's store also holds the framework's ambient-composed copy of the input, and Send again must not resend it. Live because the store and the event window are written by the real server.",
     exceptions: [],
   },
   {
@@ -1408,6 +1410,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/chat-rename-engine.spec.ts',
+    bucket: 'product',
+    surface: 'Chat',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A person renames a chat an engine runs through a real Station: the name shows everywhere the title does, survives later turns and a reload, and clearing it brings the automatic title back.',
+    exceptions: [],
+  },
+  {
     path: 'tests/pending-message-queue.spec.ts',
     bucket: 'product',
     surface: 'Chat',
@@ -1835,7 +1847,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#2459 Agents pane child work: opened from the dock row, per-chat Claude Stop kept exactly once (the bridge retires since #2533 wired the cell), All chats scope with one Stop per running child showing a CLI delegate and a chatless subagent live with provenance, an exit read as No result, and the scope remembered across reload; seeded running subagents and tool calls laid out at 380px and 600px in dark theme with actions clear of the text and All chats grouped by chat; #2510 at 390px the header ⋯ sheet’s Background tasks row (44px) opens the Background tasks sheet with the seeded running task.',
+      '#2459 Agents pane child work: opened from the dock row, per-chat Claude Stop kept exactly once (the bridge retires since #2533 wired the cell), All chats scope with one Stop per running child showing a CLI delegate and a chatless subagent live with provenance, an exit read as No result, and the scope remembered across reload; seeded running subagents and tool calls laid out at 380px and 600px in dark theme with actions clear of the text and All chats grouped by chat; #2510 at 390px the header ⋯ sheet’s Background tasks row (44px) opens the Background tasks sheet with the seeded running task; #5780 a chat whose store key is not its conversation lists its delegates under This chat, counted by state with the one needing approval first, each with its result and pull request checks, at 390px and 1440px in both themes.',
     exceptions: [],
   },
   {

@@ -73,6 +73,10 @@ observed package and readiness state. Overrides live separately in
 `config/distribution-lifecycle.json`. A cached catalog is an observation;
 applying a layout resolves it again through the live owner.
 
+When you disable a layout, connected Projects refresh their pane catalog.
+An open pane from that layout shows as unavailable. Enabling the layout
+restores the pane at its saved address if the plugin is still ready.
+
 Each change of a plugin item's override also advances that item's revision,
 written in the same document and the same atomic write, as a top-level
 `revisions` member (`{ epoch, items }`) that older servers ignore. A failed

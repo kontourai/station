@@ -22,6 +22,7 @@ import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { RecipientStore } from '../../analytics/recipient-store.js';
 import type { EnrollmentActor } from '../../analytics/source-enrollment-store.js';
 import { SourceEnrollmentStore } from '../../analytics/source-enrollment-store.js';
+import { UsageRollupService } from '../../analytics/usage-rollup-service.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../knowledge-store/knowledge-store-provider.js';
@@ -34,6 +35,7 @@ import {
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createMemoryRoutes } from '../../routes/knowledge/memory-routes.js';
 import { createPersonalLayoutRoutes } from '../../routes/me/personal-layouts.js';
+import { createAnalyticsRoutes } from '../../routes/operations/analytics.js';
 import { createPushRoutes } from '../../routes/operations/push-routes.js';
 import { createRecipientCandidateRoutes } from '../../routes/operations/recipient-candidates.js';
 import { createSchedulerRoutes } from '../../routes/operations/scheduler.js';
@@ -99,6 +101,16 @@ const REGISTRY = {
 };
 
 type Deployment = { hosted: boolean };
+
+function readAuthority({ hosted }: Deployment) {
+  return hosted
+    ? sessionReadAuthorityFromRequest(
+        'alpha-user',
+        { tenantId: tenantId('alpha') },
+        parseHostedTenantRegistry(REGISTRY),
+      )
+    : sessionReadAuthorityFromRequest('operator', undefined, undefined);
+}
 
 /** The real orchestration routes for one deployment mode, over a stub owner. */
 function orchestrationRoutes(
@@ -562,17 +574,61 @@ const CONSUMED_FLAGS: Record<
     read.mockRestore();
     return response.status === 200;
   },
+  // Older hosts return 200 but ignore the filters. Check both the grouped
+  // total and the underlying receipts against a source with two connections.
+  usageConnectionFilters: async (deployment) => {
+    const rollup = new UsageRollupService([
+      {
+        stationId: 'local',
+        read: async ({ from, to }) => ({
+          receipts: ['a', 'b'].map((id) => ({
+            id,
+            stationId: 'local',
+            observedAt: `${from}T12:00:00Z`,
+            provider: 'bedrock',
+            connectionId: `engine-${id}`,
+            modelConnectionId: `model-${id}`,
+            pricing: { status: 'unpriced' as const },
+          })),
+          coverage: {
+            stationId: 'local',
+            state: 'complete',
+            window: { from, to },
+          },
+        }),
+      },
+    ]);
+    const routes = createAnalyticsRoutes(undefined, rollup, () =>
+      readAuthority(deployment),
+    );
+    for (const [groupBy, value, id] of [
+      ['connection', 'engine-a', 'a'],
+      ['modelConnection', 'model-b', 'b'],
+    ] as const) {
+      const field = `${groupBy}Id`;
+      const query = new URLSearchParams({
+        localOnly: '1',
+        provider: 'bedrock',
+        groupBy,
+        [field]: value,
+      });
+      const response = await routes.request(`/usage-rollup?${query}`);
+      if (!response.ok) return false;
+      expect(await response.json()).toMatchObject({
+        success: true,
+        data: {
+          rows: [{ [field]: value, receiptCount: 1 }],
+          receipts: [{ id }],
+        },
+      });
+    }
+    return true;
+  },
   // POST /api/read-markers/summary answers the caller's read state, keyed by
   // the same per-person (hosted: tenant) key as the inventory.
-  readMarkers: async ({ hosted }) => {
+  readMarkers: async (deployment) => {
     const home = makeTempDir('read-markers-flag-');
-    const authority = hosted
-      ? sessionReadAuthorityFromRequest(
-          'alpha-user',
-          { tenantId: tenantId('alpha') },
-          parseHostedTenantRegistry(REGISTRY),
-        )
-      : sessionReadAuthorityFromRequest('operator', undefined, undefined);
+    const authority = readAuthority(deployment);
     const service = new ReadMarkerService({
       personKeyFor: () => conversationAcknowledgementKey(authority),
       conversations: new FileConversationAcknowledgementStore(home),
@@ -1718,6 +1774,7 @@ describe('consumed capability flags match what their routes serve', () => {
     agentStewardship: { personal: true, hosted: true },
     cliSessionGroups: { personal: true, hosted: false },
     readMarkers: { personal: true, hosted: true },
+    usageConnectionFilters: { personal: true, hosted: true },
     scheduledConversationTarget: { personal: true, hosted: false },
     projectSchedules: { personal: true, hosted: false },
     schedulerJobDisplayName: { personal: true, hosted: false },

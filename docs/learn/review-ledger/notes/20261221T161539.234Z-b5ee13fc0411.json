@@ -1,0 +1,7 @@
+{
+  "revision": "b40179f147e784478e9f38b24e2130ea659d78b9",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the first Task walkthrough against the added subtask instructions. New Task, the proposal, explicit Agent request, approval and linked conversations still follow the same path. The draft applies only to a child of an existing Task.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md"]}
+  ]
+}

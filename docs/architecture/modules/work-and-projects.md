@@ -221,7 +221,15 @@ batches discovery of primary Sessions, independent room requests and explicit
 work-chat links for `GET /api/tasks`. It prepares request-local relationship
 authority, repeats discovery after asynchronous preparation, then rechecks
 Task/Project incarnation and Conversation access before emitting optional
-`workChatConversationIds`. A failed continuation's unstarted lineage tail keeps
+`workChatConversationIds`. The optional `hasDispatchedRoomRequest` flag requires
+the same readable Conversation to have a dispatched room request on both
+passes. An independent request can move a Task to **In progress** without
+assigning a lead Session. For these Tasks, the [graph route](../../../src-server/routes/orchestration/tasks.ts)
+uses the same projection for one Task, rechecks the principal and Task
+identity after the lookup and copies only the dispatch flag. Home, the
+Project's Board and List, and the Task header can show progress without
+claiming a live turn. Manual links alone supply no dispatch evidence.
+A failed continuation's unstarted lineage tail keeps
 the chat associated when Conversation open authorizes its exact predecessor;
 the tail must still have no start/configuration metadata. A persisted control
 row alone does not establish that the reserved provider Session started.

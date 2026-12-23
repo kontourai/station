@@ -1,0 +1,17 @@
+{
+  "revision": "1f827c20a4db5156bf1617311667210d163855e3",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Compared the shared Install and Reinstall button with the preview decision described by the plugin and integration guides. It still sends the reviewed skips, retained or reset data choice, agent engine and optional placement, and stays disabled on a pending install or conflict. No new contribution or SDK surface in the audit, integration strategy or entry guides.","inputs":["src-ui/src/views/plugin-management/InstallPreviewModal.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the Update confirmation from the Library through its proposal summary and onConfirmUpdate. The shared primary control retains the same accessible name and invokes the same action. The plugin source, author review, public capabilities and integration instructions stay the same.","inputs":["src-ui/src/views/plugin-management/PluginModalStack.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the reviewed tool server footer against Connections, Freefall setup, the examples, visual guidance, subregistry and machine relationship notes. The shared action row keeps Cancel first and Add and check or Add and run a check last, with the same readiness and pending checks. There is no change to where the program runs, authorization, when a server turns on or how agents receive it.","inputs":["src-ui/src/views/integrations/AddToolServerDialog.tsx"]},
+
+    {"path":"examples/freefall/README.md","note":"Checked the reviewed tool server footer against Connections, Freefall setup, the examples, visual guidance, subregistry and machine relationship notes. The shared action row keeps Cancel first and Add and check or Add and run a check last, with the same readiness and pending checks. There is no change to where the program runs, authorization, when a server turns on or how agents receive it.","inputs":["src-ui/src/views/integrations/AddToolServerDialog.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Plugins coverage row and UX-07 and INT-03 handoff. The phone journey now measures the enabled retry after hover, following a missing source and before requesting a new preview. Its consent refusal, absent install and reload checks are unchanged. This adds no native or provider qualification.","inputs":["tests/plugin-preview.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Replaced install CSS selectors with the dialog, Plugin source and Install names in the update and phone viewport journey. Reviewed the existing plugin coverage and campaign boundaries. The source verification, consent and viewport assertions still run against the same fixtures and the saved-pane handoff stays separate.","inputs":["tests/plugin-update.spec.ts"]}
+  ]
+}

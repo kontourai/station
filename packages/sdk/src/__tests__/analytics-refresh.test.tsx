@@ -4,10 +4,14 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { expect, test, vi } from 'vitest';
 import { StationHttpError } from '../client/http';
+import { resetPublicStationCapabilities } from '../client/publicStationCapabilities';
 import { useUsageQuery } from '../query-domains/analytics';
 import { usePairedDevicesQuery } from '../query-domains/devicePairingRequests';
 import { useStationUsageQuery } from '../query-domains/stationUsage';
-import { useUsageRollupQuery } from '../query-domains/usageRollup';
+import {
+  fetchUsageRollup,
+  useUsageRollupQuery,
+} from '../query-domains/usageRollup';
 
 const fetch = vi.hoisted(() => vi.fn());
 vi.mock('../api', () => ({ _getApiBase: async () => 'http://station.test' }));
@@ -24,6 +28,63 @@ function wrapperFor(client: QueryClient) {
     );
   };
 }
+
+test('connection receipts require support on the selected host before sending a scoped filter', async () => {
+  const apiBase = 'https://selected.test';
+  const requestScope = { apiBase, authorityKey: 'operator' };
+  const query = {
+    days: 7,
+    modelConnectionId: 'proxy',
+    localOnly: true,
+    groupBy: 'modelConnection',
+  } as const;
+  const handshake = (capabilities: Record<string, boolean>) =>
+    Response.json({
+      schemaVersion: 1,
+      environmentId: 'selected',
+      authentication: { scheme: 'bearer', protocolVersion: 1 },
+      transports: { http: 1, sse: 1, websocket: 1 },
+      compatibility: {
+        serverVersion: '1.0.0',
+        protocolVersion: 3,
+        minClientProtocol: 1,
+      },
+      capabilities,
+    });
+  try {
+    fetch.mockResolvedValueOnce(handshake({}));
+    await expect(fetchUsageRollup(query, { requestScope })).rejects.toThrow(
+      'Usage by connection is unavailable',
+    );
+    await expect(
+      fetchUsageRollup(
+        { days: 7, connectionId: 'engine', localOnly: true },
+        { requestScope },
+      ),
+    ).rejects.toThrow('Usage by connection is unavailable');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      `${apiBase}/.well-known/station/v1`,
+      expect.objectContaining({ authentication: 'omit' }),
+    );
+    resetPublicStationCapabilities();
+    fetch
+      .mockResolvedValueOnce(handshake({ usageConnectionFilters: true }))
+      .mockResolvedValueOnce(
+        Response.json({ success: true, data: { rows: [] } }),
+      );
+    await expect(fetchUsageRollup(query, { requestScope })).resolves.toEqual({
+      rows: [],
+    });
+    expect(fetch).toHaveBeenLastCalledWith(
+      `${apiBase}/api/analytics/usage-rollup?days=7&modelConnectionId=proxy&localOnly=1&groupBy=modelConnection`,
+      { requestScope },
+    );
+  } finally {
+    resetPublicStationCapabilities();
+    fetch.mockReset();
+  }
+});
 
 test('receipt observers partition credential profiles and current caller authority', async () => {
   vi.useFakeTimers();

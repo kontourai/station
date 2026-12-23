@@ -1,0 +1,9 @@
+{
+  "revision": "309837645d38c67f297a1b252a3e111a9b506644",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked narrow layout guidance against the Project usage table: names wrap, figures stay whole, no sideways overflow at 390 or 1440 in both themes. No media rule, dialog or dock behavior changed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Project settings and estimated costs text: Project Usage still follows the device setting, estimates are marked est., and reported amounts keep their currency. Rows priced only by a hidden estimate now say Hidden, which agrees with it.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css"]}
+  ]
+}
