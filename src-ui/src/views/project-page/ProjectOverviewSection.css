@@ -1,6 +1,14 @@
 .project-overview {
   padding: var(--k-space-4);
 }
+/* What to start, and the message box under it. */
+.project-overview__start {
+  display: grid;
+  gap: var(--k-space-2);
+}
+.project-overview__start > .segmented {
+  justify-self: start;
+}
 
 .project-overview__rows,
 .project-overview__views {
