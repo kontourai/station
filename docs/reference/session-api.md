@@ -2872,10 +2872,13 @@ item was acknowledged. No source decision or activity is deleted.
 Both mutations use the same `orchestration:operate` pairing scope as `/ack`.
 Like `/ack`, they emit no event; SDK mutations invalidate the attention cache
 and the attention query polls every 10 seconds. Expiry is observed on the next
-read, without a background timer. Disabling the preview refuses mutations with
-404 and `code: 'feature_preview_disabled'`, and omits snooze decoration while
-off; saved unexpired snoozes apply again if enabled for the same source version.
-This preview adds local file writes and no provider calls or background jobs.
+read, without a background timer. A Station released before December 21, 2026
+with its Attention snooze preview off refuses mutations with 404 and
+`code: 'feature_preview_disabled'` and omits snooze decoration; saved unexpired
+snoozes apply again once it is on, for the same source version. Snoozes add
+local file writes and no provider calls or background jobs. This record is
+separate from a chat's snooze in `conversation-work-state.json`: snoozing a chat
+on Home or in Chats leaves its attention item counted.
 
 Implementation and evidence: [routes](../../src-server/routes/orchestration/attention.ts),
 [projection](../../src-server/services/projects/attention-projection.ts),

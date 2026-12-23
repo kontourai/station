@@ -51,8 +51,8 @@ host shares one reader across subscribed panes and stops its reads and polling
 when the last subscriber unmounts. Pass a Project slug to narrow the selected
 Station's inventory. The host uses the
 same `workStatus` and lane partition as Home, including device-local snoozes
-and, with **Open and Settled inbox** on, the caller's synced chat snoozes and
-settlement records.
+and the caller's synced chat snoozes and settlement records. A chat snooze is
+separate from an Inbox (attention) snooze and does not lower the bell's count.
 The inventory includes local sessions, durable Tasks, and sessions reached
 through the selected Station's remote execution environments.
 `WORK_LANE_LABELS` provides the ordered Needs you, Running, Idle, Snoozed and
