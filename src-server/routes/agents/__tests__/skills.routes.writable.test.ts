@@ -953,3 +953,59 @@ describe('a decision made while discovery is in flight does not outlive it', () 
     expect(refusalOf(detail).reason).toBe('canonical-package');
   });
 });
+
+describe('two editors of one skill', () => {
+  const put = (
+    app: Awaited<ReturnType<typeof setup>>['app'],
+    body: Record<string, unknown>,
+  ) =>
+    app.request('/bought-in', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const open = async (app: Awaited<ReturnType<typeof setup>>['app']) =>
+    (await json(await app.request('/bought-in'))).data as {
+      revision: string;
+      body: string;
+      description: string;
+    };
+
+  test('the second save is refused, and the first one stays', async () => {
+    const { app } = await setup();
+    const { revision } = await open(app);
+
+    const first = await put(app, { body: 'Mine', expectedRevision: revision });
+    expect(first.status).toBe(200);
+    const second = await put(app, {
+      body: 'Theirs',
+      expectedRevision: revision,
+    });
+    expect(second.status).toBe(409);
+    expect(await json(second)).toMatchObject({
+      success: false,
+      code: 'skill-changed',
+    });
+
+    const now = await open(app);
+    expect(now.body).toBe('Mine');
+    expect(now.revision).not.toBe(revision);
+    expect(
+      (await put(app, { body: 'Theirs', expectedRevision: now.revision }))
+        .status,
+    ).toBe(200);
+  });
+
+  test('counting a run does not make an open draft out of date', async () => {
+    const { app } = await setup();
+    const { revision } = await open(app);
+    await app.request('/bought-in/run', { method: 'POST' });
+    expect((await open(app)).revision).toBe(revision);
+  });
+
+  test('a caller that does not say what it read saves as before', async () => {
+    const { app } = await setup();
+    expect((await put(app, { body: 'Agent' })).status).toBe(200);
+    expect((await put(app, { expectedRevision: 'x' })).status).toBe(400);
+  });
+});

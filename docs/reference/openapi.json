@@ -3195,6 +3195,10 @@
           },
           "_sourceContext": {
             "$ref": "#/components/schemas/SkillUpdate/properties/provenance/properties/createdFrom"
+          },
+          "expectedRevision": {
+            "type": "string",
+            "maxLength": 128
           }
         },
         "additionalProperties": false,

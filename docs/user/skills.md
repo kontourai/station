@@ -15,6 +15,8 @@ only those files.
 
 A skill’s detail shows how often it ran, its word count, its command and inputs, and the agents that use it. **Readable** displays the instructions as Markdown. **Source** shows the text as written. Choose **Use** to supply any inputs, pick an agent and start a new chat. Choose **Edit** to change a writable skill.
 
+If the same skill is saved in another tab, by an agent or by another person while you edit it, what you typed stays. When you both changed the same field, Station says so. **Compare** shows both versions, and nothing newer is replaced until you choose **Replace with mine**.
+
 **Browse** shows published skills from the sources used in **Apps › Discover**. Select a skill to read its instructions, then choose **Add to my skills**. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on **Offer to every agent**.
 
 To remove a local skill, open it in **Your skills** and choose **More skill actions (⋯) › Remove**. Save or discard any edits first. Confirming **Remove** permanently deletes the local skill and its files.

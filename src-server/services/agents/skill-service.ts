@@ -4,6 +4,7 @@ import type {
   SkillExperienceInventoryV1,
 } from '@kontourai/station-contracts/skill-experience';
 import { errorMessage } from '../../utils/error-message.js';
+import { recordRevision } from '../../utils/record-revision.js';
 import type { PluginActivationComposition } from '../plugins/plugin-activation-composition.js';
 /**
  * Agent Skills Service — discovers, indexes, and serves skills
@@ -258,8 +259,40 @@ export interface SkillListing {
 export interface SkillPackageWriteResult {
   success: boolean;
   message: string;
-  reason?: 'not-owned';
+  reason?: 'not-owned' | 'changed';
   writeRefusal?: SkillWriteRefusal;
+}
+
+/**
+ * The version of a skill a reader was shown ({@link recordRevision}). Usage
+ * counts and install facts are not part of it: running a skill does not make a
+ * draft out of date.
+ */
+export function skillRevision(
+  skill: Pick<
+    SkillDetail,
+    | 'name'
+    | 'description'
+    | 'body'
+    | 'category'
+    | 'tags'
+    | 'agent'
+    | 'global'
+    | 'command'
+    | 'variables'
+  >,
+): string {
+  return recordRevision([
+    skill.name,
+    skill.description ?? '',
+    skill.body ?? '',
+    skill.category ?? '',
+    skill.tags ?? [],
+    skill.agent ?? '',
+    skill.global ?? false,
+    skill.command ?? null,
+    skill.variables ?? [],
+  ]);
 }
 
 function refusedPackageWrite(
@@ -2177,6 +2210,8 @@ export class SkillService {
     updates: Partial<EditableSkillInput>,
     projectHomeDir: string,
     projectSlug?: string,
+    /** {@link skillRevision} of the version the caller edited, when it says. */
+    expectedRevision?: string,
   ): Promise<SkillPackageWriteResult> {
     // Discovery can retain a package whose declared name cannot be used for
     // path resolution. Explain that package's refusal before resolving it.
@@ -2209,6 +2244,7 @@ export class SkillService {
           projectHomeDir,
           directory,
           projectSlug,
+          expectedRevision,
         ),
     );
   }
@@ -2220,6 +2256,7 @@ export class SkillService {
     /** Resolved and LOCKED by the caller — never re-derived here. */
     skillDir: string,
     projectSlug?: string,
+    expectedRevision?: string,
   ): Promise<SkillPackageWriteResult> {
     // A rename is a create under a new name: the same seam, the same refusal.
     if (updates.name !== undefined) assertSafeSkillName(updates.name);
@@ -2229,6 +2266,16 @@ export class SkillService {
       return refusedPackageWrite(writeRefusal);
     }
     const current = await this.getSkill(name);
+    // Under the mutation lock, so two saves cannot both pass it.
+    if (
+      expectedRevision !== undefined &&
+      expectedRevision !== skillRevision(current)
+    )
+      return {
+        success: false,
+        reason: 'changed',
+        message: `${name} changed after it was opened.`,
+      };
     const skillPath = join(skillDir, 'SKILL.md');
     let preservedFrontmatter: string[] = [];
     if (existsSync(skillPath)) {

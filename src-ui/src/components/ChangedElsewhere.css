@@ -1,0 +1,24 @@
+/* The height of the line it replaces. */
+.changed-elsewhere {
+  align-items: center;
+  color: var(--warning-text);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--k-space-1);
+  vertical-align: top;
+}
+
+.changed-elsewhere .button {
+  block-size: auto;
+  font-size: inherit;
+  min-block-size: 0;
+  padding: 0;
+  position: relative;
+}
+
+/* A thumb-sized target that takes no room in the line. */
+.changed-elsewhere .button::after {
+  content: "";
+  inset: -13px -8px;
+  position: absolute;
+}

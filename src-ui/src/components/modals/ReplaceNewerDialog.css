@@ -1,0 +1,60 @@
+.replace-newer {
+  display: grid;
+  gap: var(--k-space-4);
+}
+
+.replace-newer p,
+.replace-newer figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.replace-newer h4 {
+  font-size: var(--st-body);
+  margin: 0 0 var(--k-space-2);
+}
+
+.replace-newer__texts {
+  display: grid;
+  gap: var(--k-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.replace-newer figcaption {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  margin-bottom: var(--k-space-1);
+}
+
+/* Long text scrolls in its own box, so the buttons stay on screen. */
+.replace-newer pre {
+  background: var(--k-bg);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  font-family: inherit;
+  font-size: var(--st-body);
+  margin: 0;
+  max-block-size: 36vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--k-space-3);
+  white-space: pre-wrap;
+}
+
+.replace-newer mark {
+  background: var(--warning-bg);
+  border-radius: 3px;
+  color: inherit;
+}
+
+.replace-newer .replace-newer__empty {
+  color: var(--k-text-muted);
+}
+
+/* On a phone the buttons stack, with the way back last. */
+.responsive-surface-overlay[data-sheet]
+  .replace-newer-dialog
+  .station-dialog__footer {
+  align-items: stretch;
+  flex-direction: column-reverse;
+}
