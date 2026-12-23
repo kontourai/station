@@ -11,9 +11,11 @@ import {
   HIDDEN_TAB_RELEASE_MS,
   holdTabStreamsWhile,
   installHiddenTabStreamRelease,
+  ROLL_CALL_MS,
 } from '../hiddenTabStreams';
 
 let hidden = false;
+let focused = true;
 const uninstall: (() => void)[] = [];
 
 function show(visible: boolean) {
@@ -21,45 +23,117 @@ function show(visible: boolean) {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-/** Web Locks for one name, shared by the "other tab" and the page. */
+/** Web Locks for one browser: named, shared or exclusive, first come first served. */
 function fakeLocks() {
-  let held = false;
-  const waiting: (() => void)[] = [];
-  const run = async (callback: (lock: object) => unknown) => {
-    held = true;
-    await callback({});
-    held = false;
-    waiting.shift()?.();
-  };
+  type Ask = { mode: string; run: () => void };
+  const names = new Map<string, { held: string[]; waiting: Ask[] }>();
   const request = (
-    _name: string,
+    name: string,
     options: LockOptions,
     callback: (lock: object | null) => unknown,
-  ): Promise<unknown> => {
-    if (!held) return run(callback);
-    if (options.ifAvailable) return Promise.resolve(callback(null));
-    return new Promise((resolve, reject) => {
-      const grant = () => resolve(run(callback));
-      waiting.push(grant);
+  ) =>
+    new Promise((resolve, reject) => {
+      if (!names.has(name)) names.set(name, { held: [], waiting: [] });
+      const lock = names.get(name)!;
+      const mode = options.mode ?? 'exclusive';
+      const next = () => {
+        while (lock.waiting.length) {
+          const first = lock.waiting[0]!;
+          const free =
+            first.mode === 'shared'
+              ? !lock.held.includes('exclusive')
+              : lock.held.length === 0;
+          if (!free) return;
+          lock.waiting.shift();
+          first.run();
+        }
+      };
+      const ask: Ask = {
+        mode,
+        run: () => {
+          lock.held.push(mode);
+          Promise.resolve(callback({}))
+            .then(resolve, reject)
+            .finally(() => {
+              lock.held.splice(lock.held.indexOf(mode), 1);
+              next();
+            });
+        },
+      };
+      lock.waiting.push(ask);
       options.signal?.addEventListener('abort', () => {
-        const at = waiting.indexOf(grant);
+        const at = lock.waiting.indexOf(ask);
         if (at < 0) return;
-        waiting.splice(at, 1);
+        lock.waiting.splice(at, 1);
         reject(new DOMException('aborted', 'AbortError'));
+        next();
       });
+      next();
     });
+  return { request };
+}
+
+/** What another tab of this browser says and holds. */
+function otherTab(id: string, locks?: ReturnType<typeof fakeLocks>) {
+  const channel = new BroadcastChannel('station-tabs');
+  let visible = false;
+  let leave: AbortController | undefined;
+  channel.onmessage = ({ data }) => {
+    if (data.type === 'who') channel.postMessage({ type: 'here', id, visible });
   };
-  /** Another hidden tab takes the lock; call the result to close that tab. */
-  const otherTab = () => {
-    let close = () => {};
-    void request(
-      'other',
-      {},
-      () => new Promise<void>((done) => (close = done)),
-    );
-    return () => close();
+  const left = () => {
+    visible = false;
+    leave?.abort();
   };
-  return { request, otherTab };
+  return {
+    show() {
+      visible = true;
+      leave = new AbortController();
+      const { signal } = leave;
+      void locks?.request(
+        'station-visible-tab',
+        { mode: 'shared' },
+        () =>
+          new Promise<void>((done) =>
+            signal.addEventListener('abort', () => done()),
+          ),
+      );
+      channel.postMessage({ type: 'shown', id });
+    },
+    hide() {
+      left();
+      channel.postMessage({ type: 'left', id });
+    },
+    /** Gone without a word. The browser still frees its locks. */
+    crash() {
+      left();
+      channel.close();
+    },
+  };
+}
+
+/** Channels of one browser, delivered in order, never to the sender. */
+class FakeChannel extends EventTarget {
+  static open = new Set<FakeChannel>();
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  constructor(readonly name: string) {
+    super();
+    FakeChannel.open.add(this);
+  }
+  postMessage(data: unknown) {
+    for (const other of [...FakeChannel.open]) {
+      if (other === this || other.name !== this.name) continue;
+      queueMicrotask(() => {
+        if (!FakeChannel.open.has(other)) return;
+        const event = new MessageEvent('message', { data });
+        other.dispatchEvent(event);
+        other.onmessage?.(event);
+      });
+    }
+  }
+  close() {
+    FakeChannel.open.delete(this);
+  }
 }
 
 function useLocks(locks: ReturnType<typeof fakeLocks> | undefined) {
@@ -73,6 +147,9 @@ describe('hidden tab streams (#6937)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     hidden = false;
+    focused = true;
+    vi.stubGlobal('BroadcastChannel', FakeChannel);
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
     for (const [key, get] of [
       ['hidden', () => hidden],
       ['visibilityState', () => (hidden ? 'hidden' : 'visible')],
@@ -82,6 +159,8 @@ describe('hidden tab streams (#6937)', () => {
   afterEach(() => {
     for (const undo of uninstall.splice(0).reverse()) undo();
     useLocks(undefined);
+    FakeChannel.open.clear();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     vi.useRealTimers();
   });
@@ -108,47 +187,89 @@ describe('hidden tab streams (#6937)', () => {
     expect(getSseRelease()).toBe('none');
   });
 
-  test('a second hidden tab releases everything, then takes over', async () => {
-    const locks = fakeLocks();
-    const closeOther = locks.otherTab();
-    useLocks(locks);
-    install();
-    show(false);
-    await wait();
-    expect(getSseRelease()).toBe('all');
-    closeOther();
-    await wait(0);
-    expect(getSseRelease()).toBe('secondary');
-  });
+  describe.each(['with Web Locks', 'on plain HTTP, without them'])(
+    '%s',
+    (how) => {
+      const secure = how === 'with Web Locks';
+      const browser = () => {
+        const locks = secure ? fakeLocks() : undefined;
+        useLocks(locks);
+        return (id: string) => otherTab(id, locks);
+      };
 
-  test('a shown tab leaves the queue and gives the lock back', async () => {
-    const locks = fakeLocks();
-    const closeOther = locks.otherTab();
-    useLocks(locks);
-    install();
-    show(false);
-    await wait();
-    show(true);
-    closeOther();
-    await wait(0);
-    expect(getSseRelease()).toBe('none');
-    const granted = vi.fn();
-    await locks.request('other', { ifAvailable: true }, granted);
-    expect(granted).toHaveBeenCalledWith({});
-  });
+      test('leaving a third tab makes the one before it let go at once', async () => {
+        const tab = browser();
+        install();
+        const second = tab('b');
+        show(false);
+        second.show();
+        await wait(0);
+        expect(getSseRelease()).toBe('none');
+        second.hide();
+        tab('c').show();
+        await wait(0);
+        expect(getSseRelease()).toBe('all');
+      });
 
-  test('without Web Locks every hidden tab keeps its main stream', async () => {
-    useLocks(undefined);
-    install();
-    show(false);
-    await wait();
-    expect(getSseRelease()).toBe('secondary');
-  });
+      test('with two windows visible, the tab just left lets go at once', async () => {
+        const tab = browser();
+        install();
+        tab('b').show();
+        await wait(0);
+        show(false);
+        tab('c').show();
+        await wait(0);
+        expect(getSseRelease()).toBe('all');
+      });
+
+      test('stays off while a tab is visible, and takes over when it crashes', async () => {
+        const tab = browser();
+        install();
+        const other = tab('zz');
+        show(false);
+        other.show();
+        await wait();
+        expect(getSseRelease()).toBe('all');
+        other.crash();
+        // Locks pass on at once. Without them the next roll call finds out.
+        await wait(secure ? 0 : ROLL_CALL_MS + 2_000);
+        expect(getSseRelease()).toBe('secondary');
+        tab('b').show();
+        await wait(0);
+        expect(getSseRelease()).toBe('all');
+        show(true);
+        expect(getSseRelease()).toBe('none');
+        await wait();
+        expect(getSseRelease()).toBe('none');
+      });
+
+      test.each([
+        { visible: 2, unused: 'none' },
+        { visible: 3, unused: 'secondary' },
+        { visible: 5, unused: 'all' },
+      ])(
+        'of $visible visible windows, one not in use runs: $unused',
+        async ({ visible, unused }) => {
+          const tab = browser();
+          install();
+          for (let at = 1; at < visible; at += 1) tab(`w${at}`).show();
+          await wait(0);
+          expect(getSseRelease()).toBe('none');
+          focused = false;
+          window.dispatchEvent(new Event('blur'));
+          expect(getSseRelease()).toBe(unused);
+          focused = true;
+          window.dispatchEvent(new Event('focus'));
+          expect(getSseRelease()).toBe('none');
+        },
+      );
+    },
+  );
 
   test('a tab opened in the background releases without waiting', async () => {
     const locks = fakeLocks();
-    locks.otherTab();
     useLocks(locks);
+    otherTab('b', locks).show();
     hidden = true;
     install();
     await wait(0);

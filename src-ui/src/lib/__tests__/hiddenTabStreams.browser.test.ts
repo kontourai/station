@@ -183,12 +183,12 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
     await setHidden(page, true);
     await page.clock.fastForward(HIDDEN_TAB_RELEASE_MS);
   }
-  /** Opens tabs as a person does: each new one hides the one before it. */
+  /** Opens tabs one right after another: each hides the one before it. */
   async function openTabs(count: number, query = '', host?: string) {
     const tabs: Page[] = [];
     for (let i = 0; i < count; i += 1) {
       const previous = tabs.at(-1);
-      if (previous) await hideForAWhile(previous);
+      if (previous) await setHidden(previous, true);
       tabs.push(await openTab(query, host));
     }
     return tabs;
@@ -211,14 +211,14 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
 
   test('six Home tabs: the first one is still answered', async () => {
     const tabs = await openTabs(6);
-    // The tab in use, and the one hidden tab that keeps its stream.
+    // The tab in use, and the one just left.
     await expect.poll(() => fixture.streams()).toBe(2);
     expect(await answered(tabs[0]!, '/status')).toBe(200);
   }, 30_000);
 
   test('four Task tabs open, and a send and an approval go through', async () => {
     const tabs = await openTabs(4, 'task=1');
-    await expect.poll(() => fixture.streams('/events/task')).toBe(1);
+    await expect.poll(() => fixture.streams('/events/task')).toBe(2);
     await expect.poll(() => fixture.streams('/events/main')).toBe(2);
     expect(await answered(tabs[3]!, '/send')).toBe(200);
     expect(await answered(tabs[3]!, '/approve')).toBe(200);
@@ -226,38 +226,71 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
   }, 30_000);
 
   test('a tab that comes back receives what it missed, once', async () => {
-    const [first, second] = await openTabs(3);
+    const [first] = await openTabs(3);
     await expect.poll(() => fixture.streams()).toBe(2);
     fixture.publish('one');
     fixture.publish('two');
-    // The first hidden tab kept its stream; the second gave it up.
+    expect(await first!.evaluate(() => window.received)).toEqual([]);
+    await setHidden(first!, false);
     await first!.waitForFunction(() => window.received.length === 2);
-    expect(await second!.evaluate(() => window.received)).toEqual([]);
-    await setHidden(second!, false);
-    await second!.waitForFunction(() => window.received.length === 2);
     fixture.publish('three');
-    await second!.waitForFunction(() => window.received.length === 3);
-    expect(await second!.evaluate(() => window.received)).toEqual([
+    await first!.waitForFunction(() => window.received.length === 3);
+    expect(await first!.evaluate(() => window.received)).toEqual([
       'one',
       'two',
       'three',
     ]);
   }, 30_000);
 
-  test('closing the tab that kept its stream hands the job on', async () => {
-    const [first, second] = await openTabs(3);
-    await expect.poll(() => fixture.streams()).toBe(2);
-    await first!.close();
-    fixture.publish('after');
-    await second!.waitForFunction(() => window.received.length === 1);
-    expect(fixture.streams()).toBe(2);
-  }, 30_000);
+  test.each([
+    { address: '127.0.0.1', locks: true },
+    { address: 'station.test', locks: false },
+  ])(
+    'with every tab hidden, $address keeps one connected, and hands the job on',
+    async ({ address, locks }) => {
+      const tabs = await openTabs(3, 'task=1', address);
+      expect(await tabs[0]!.evaluate(() => 'locks' in navigator)).toBe(locks);
+      await hideForAWhile(tabs[2]!);
+      const connected = async () => {
+        const at = [];
+        for (const tab of tabs)
+          if (!tab.isClosed())
+            at.push(await tab.evaluate(() => window.received.length));
+        return at;
+      };
+      const settle = async () => {
+        // Tabs without locks call the roll on their own clocks.
+        for (const tab of tabs)
+          if (!tab.isClosed()) await tab.clock.runFor(8_000);
+      };
+      await settle();
+      await expect.poll(() => fixture.streams()).toBe(1);
+      fixture.publish('one');
+      await expect.poll(async () => Math.max(...(await connected()))).toBe(1);
+      const keeper = (await connected()).indexOf(1);
+      await tabs[keeper]!.close();
+      await expect
+        .poll(async () => {
+          await settle();
+          return fixture.streams();
+        })
+        .toBe(1);
+      fixture.publish('two');
+      await expect.poll(async () => Math.max(...(await connected()))).toBe(2);
+    },
+    40_000,
+  );
 
-  test('over plain HTTP elsewhere, hidden tabs release their second stream', async () => {
-    const tabs = await openTabs(4, 'task=1', 'station.test');
-    expect(await tabs[0]!.evaluate(() => isSecureContext)).toBe(false);
-    await expect.poll(() => fixture.streams('/events/task')).toBe(1);
-    await expect.poll(() => fixture.streams('/events/main')).toBe(4);
-    expect(await answered(tabs[3]!, '/send')).toBe(200);
+  test('two windows of Task tabs both stay usable', async () => {
+    const windows: Page[][] = [[], []];
+    for (let at = 0; at < 6; at += 1) {
+      const own = windows[at % 2]!;
+      const previous = own.at(-1);
+      if (previous) await setHidden(previous, true);
+      own.push(await openTab('task=1'));
+    }
+    await expect.poll(() => fixture.streams()).toBe(4);
+    for (const own of windows)
+      expect(await answered(own.at(-1)!, '/send')).toBe(200);
   }, 30_000);
 });
