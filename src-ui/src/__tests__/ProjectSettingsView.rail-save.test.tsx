@@ -235,6 +235,21 @@ function rail() {
   );
 }
 
+async function expectSectionFocus(key: string, name: string) {
+  await waitFor(() => {
+    const fields = screen.getByRole('group', { name });
+    const title = document.getElementById(
+      fields.getAttribute('aria-labelledby')!,
+    );
+    expect(title?.tagName).toBe('H2');
+    expect(title?.textContent).toBe(name);
+    expect(document.activeElement).toBe(title);
+    const panels = document.querySelectorAll(`[id="section-${key}"]`);
+    expect(panels).toHaveLength(1);
+    expect(fields.contains(panels[0])).toBe(true);
+  });
+}
+
 test('previews off: exactly General, Workspace, Chat defaults, Tools and Views', async () => {
   settings('general');
   expect(
@@ -257,22 +272,32 @@ test('Task connections and Factory retain their own gated controls in project se
   fixture.previews.add('open-factory-inspection');
   settings('task-connections');
   expect(await screen.findByText('Owner access required')).toBeTruthy();
+  await expectSectionFocus('task-connections', 'Task connections');
   expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
   ).toBeNull();
 
-  fireEvent.click(rail().getByRole('link', { name: 'Factory' }));
+  const factory = rail().getByRole('link', { name: 'Factory' });
+  factory.focus();
+  fireEvent.click(factory);
   expect(
     await screen.findByRole('button', { name: 'Inspect factory.yaml' }),
   ).toBeTruthy();
   expect(screen.queryByText('Owner access required')).toBeNull();
+  await expectSectionFocus('open-factory', 'Factory');
 
-  fireEvent.click(rail().getByRole('link', { name: 'Task connections' }));
+  const connections = rail().getByRole('link', { name: 'Task connections' });
+  connections.focus();
+  fireEvent.click(connections);
   expect(await screen.findByText('Owner access required')).toBeTruthy();
+  await expectSectionFocus('task-connections', 'Task connections');
   expect(
     screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
   ).toBeNull();
+  connections.focus();
+  window.history.back();
+  await expectSectionFocus('open-factory', 'Factory');
 });
 
 test('Factory inspection and rehearsal are unavailable until their previews are enabled', async () => {
@@ -284,15 +309,21 @@ test('Factory inspection and rehearsal are unavailable until their previews are 
   inspection.unmount();
   const runs = settings('open-factory-runs');
   expect(rail().queryByRole('link', { name: 'Factory runs' })).toBeNull();
-  expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+  expect(screen.queryByText('Choose how stages run')).toBeNull();
   runs.unmount();
 
   fixture.previews.add('open-factory-runs');
   settings('open-factory-runs');
   expect(rail().getByRole('link', { name: 'Factory runs' })).toBeTruthy();
-  expect(
-    await screen.findByText('Rehearsal only. No model runs.'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Choose how stages run')).toBeTruthy();
+  await expectSectionFocus('open-factory-runs', 'Factory runs');
+});
+
+test('a phone deep link focuses the heading that labels Factory runs', async () => {
+  fixture.mobile = true;
+  fixture.previews.add('open-factory-runs');
+  settings('open-factory-runs');
+  await expectSectionFocus('open-factory-runs', 'Factory runs');
 });
 
 test('Pull requests is hidden while pending and reachable on failure or a supported remote', () => {

@@ -71,7 +71,7 @@ retain their normal ownership and upgrade behavior. See
 ## Settings presentation
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
-keeps General, Appearance, Chat and voice, Notifications, Keyboard shortcuts,
+keeps General, Appearance, Chat, Voice, Notifications, Keyboard shortcuts,
 Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
@@ -438,7 +438,7 @@ mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
 
-The Settings rail now contains nine topics: General, Appearance, Chat and voice,
+The Settings rail now contains ten topics: General, Appearance, Chat, Voice,
 Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
 Your knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
@@ -696,6 +696,12 @@ The [shared log-level client](../../packages/sdk/src/app-config.ts) first reads
 the revision, then sends `If-Match` and an `Idempotency-Key`. Settings settles
 the writes separately and reports failures; this is not one atomic transaction
 across Station and Project documents.
+
+The Project update returns the saved record. Settings uses its overrides while
+the Project read still holds the snapshot that was edited. If the refresh fails
+or stalls, the saved value stays visible. The next successful read takes over.
+An edit made during Save stays in the draft. The Project selector and Discard
+are disabled until Save settles. Discard then returns to the confirmed value.
 
 Registry URL, default skill registries, the device helper address, layout sources,
 and workspace checkpoints are read when their runtime owners are constructed.

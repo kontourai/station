@@ -1,0 +1,33 @@
+{
+  "revision": "cc0023dcf69d493df90c99510fc51c8a978a0df2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the palette entry and Go to command mapping. Only the import of the complete icon set changed. Destination names, shortcuts, preview checks, permissions and routes stay the same.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the palette entry and Go to command mapping. Only the import of the complete icon set changed. Destination names, shortcuts, preview checks, permissions and routes stay the same.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the palette entry and Go to command mapping. Only the import of the complete icon set changed. Destination names, shortcuts, preview checks, permissions and routes stay the same.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the palette entry and Go to command mapping. Only the import of the complete icon set changed. Destination names, shortcuts, preview checks, permissions and routes stay the same.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Chats and Orbit against the live destination registry and the sidebar test. The shell draws both icons directly and keeps the existing region, preview, focus and navigation rules.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarNav.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced the Automations, Customize and Settings rows to the same three glyphs and actions. Their placement and the phone drawer behavior are preserved. This change does not alter host, SDK, supervisor, connection or delivery contracts.","inputs":["src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the Automations, Customize and Settings rows to the same three glyphs and actions. Their placement and the phone drawer behavior are preserved. This change does not alter host, SDK, supervisor, connection or delivery contracts.","inputs":["src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/freefall/README.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the Apps icon in Customize against the full set loaded with this page. Its shape, labels and launch action are unchanged. Engine and tool setup, account and chat behavior, preview policy and SDK contracts are unaffected.","inputs":["src-ui/src/views/customize/CustomizeLanding.tsx"]}
+  ]
+}

@@ -79,36 +79,67 @@ requires host-installed tools or fresh operator download consent.
 
 ## Dictate a message
 
-After enabling **Local speech** on the selected Station, the app loads its
-speech provider. Open **Settings → Chat and voice → Speech-to-text** and select
-**Station (local)**. Click the composer microphone to record, then click
-again to stop. On a phone with **Station Voice** on, the microphone opens a
-menu first: choose **Dictate**. Station uploads the clip to the selected Station and transcribes
-it there. The microphone is released before upload; the control shows
-**Cancel transcription** while waiting; clicking it aborts the upload/request
-and discards any late response. Only the final text lands in the
-composer. This is English batch dictation, with no interim text or continuous
-streaming. It needs MediaRecorder, microphone permission, and HTTPS or loopback.
-A remote client sends its recording to the Station host; recognition does not
-run in the client browser.
+Press the microphone in a new or existing chat. The first time, **Set up
+dictation** opens before anything records. Choose who hears you under
+**Transcribe with**. The same control is in **Settings → Voice → Dictation**.
+Services are grouped by where processing happens:
 
-If tools are missing, ask this Station’s operator to run `station media-tools
-status`, then explicitly consent with `station media-tools download --yes`
-against that instance. With **Station Voice** also enabled, the operator
-can instead use **Customize → Providers → Speech services**. The list shows
-existing host tools, installed components and download sizes. **Download**
-requests just the missing components on the connected Station. Check the
-Station name before consenting, especially on a phone. Closing the page
-does not stop an admitted server download. Reopen it to check progress.
-Missing tools, unsupported hosts, queue overflow, timeouts, recording
-limits and microphone failures show a remedy beside the composer. It stays
+| Group | Who receives the recording |
+| --- | --- |
+| On this Station | The named Station. Needs **Local speech**. English only. |
+| Browser service, may go online | The browser's speech service, which may process audio online. |
+| Direct from this device | A Speaches server you connected, until reload. |
+| Chosen by an extension | The extension decides. Station does not claim it is local. |
+
+**Off** refuses recording, including from a plugin that starts a built-in
+service itself. Off is saved, and differs from never having chosen. Nothing
+is chosen for you. A saved service that is missing stays named as unavailable
+until you pick another.
+
+A Station choice belongs to that computer: Station saves the connection and
+the identity the Station reports, not its display name. On another Station,
+setup asks you to choose again. A choice saved by an earlier version has no
+identity, so it needs one confirmation. Someone who relied on the browser
+default without choosing it is also asked once. A Station that does not
+report its identity cannot be chosen. Neither can one this app is not
+connected and signed in to: setup says so and the choice returns with the
+connection.
+
+After choosing, press **Record**. Finishing setup or a download never starts
+the microphone. Press the microphone again to stop. The words join your draft
+once, after anything you typed, and are never sent. **Discard recording**
+releases the microphone and uploads nothing. On a phone with **Station
+Voice** on, the microphone opens a menu first: choose **Dictate**, which also
+says who hears you. Station uploads the clip and transcribes it on the host.
+The microphone is released before upload; the control shows **Cancel
+transcription** while waiting. This is batch dictation, with no interim text.
+It needs MediaRecorder, microphone permission, and HTTPS or loopback.
+
+If the Station lacks speech tools, setup and Voice settings show its name,
+the model and the missing size. The operator can choose **Download**, which
+requests only the missing components. **Speech components** lists versions
+and sizes. **Customize → Providers → Speech services** shows the same status
+in detail and needs only **Local speech**. Direct servers there still need
+**Station Voice**. Closing the page does not stop an admitted download, and
+reopening shows its progress. A failed download waits for **Retry**. The CLI
+commands above work too.
+
+Only the operator can read this status. Anyone else is told so and can still
+dictate: the Station answers when they record. Before the first recording the
+app checks the status once. Missing tools or an unreachable Station open
+setup instead of losing a recording. A press waits for that check. Opening
+another chat, starting the draft, or changing the service or Station first
+drops the press, and only a new one records. In setup, **Record** is off
+while a check runs and after one fails.
+Unsupported hosts, queue overflow, timeouts, recording limits and microphone
+failures show a remedy beside the composer. It stays
 until the next attempt. Nothing retries or downloads automatically. The client bounds recording to 60 minutes
 and 32 MiB; the server also validates the uploaded clip.
 
 The UI follows the same live preview query as destination visibility. Disabling
 removes the provider and cancels its capture/upload when that choice is observed;
-changing Station, changing providers or closing the owning composer also discards
-pending dictation. The server preview switch itself does not cancel recognition already admitted.
+changing Station, choosing a service (even the same one), leaving the chat or
+closing the owning composer also discards pending dictation. The server preview switch itself does not cancel recognition already admitted.
 A toggle made in another client is observed on the existing query’s next
 refresh; the route still rechecks persisted preview state on every request.
 
@@ -117,9 +148,11 @@ refresh; the route still rechecks persisted preview state on every request.
 Enable **Station Voice** under **Settings → Advanced → Feature previews**.
 This adds controls without asking for microphone access or installing models.
 **Local speech** is a separate choice, needed only for Station transcription.
-For a first call, open **Settings → Chat and voice**. Choose input and
+For a first call, open **Settings → Voice**. Choose input and
 playback services. With browser playback you can preview an installed voice
-and change its speed. **Voice for** can assign a browser voice to one agent
+and change its speed. Select **Manage speech services** to open **Customize →
+Providers**. Use Back to return to your saved playback settings.
+**Voice for** can assign a browser voice to one agent
 on the selected Station. Clear the assignment to use the shared voice again.
 These choices stay on this device. Browser recognition
 and online voices may send audio or text to an external service. Selecting
@@ -174,12 +207,13 @@ Leaving the foreground, closing the chat surface or changing services ends
 the call. To hear an individual answer, choose **Read aloud** in its answer
 actions.
 
-**Read aloud** and **Read replies aloud** use the selected speech service
+**Settings → Voice → Read aloud** has its own service and **Off**, and says who
+receives reply text. **Read aloud** and **Read replies aloud** use that service
 for chats on the active Station. Replies from paired Stations stay out of
 that service, even when you open the chat through a direct connection.
 To use playback there, open that Station as your active connection.
 
-The floating **Voice pill** uses a separate Nova session. Its transport and
+The floating **Voice pill**, under **Realtime voice** in the same settings, uses a separate Nova session. Its transport and
 tool availability are independent of speech in an existing chat.
 
 ## Connect a Speaches server
@@ -201,7 +235,7 @@ Select input, playback or both. For playback, enter a voice name supported
 by the model. **Use selected models** connects this tab. The service receives
 recordings for input and reply text for playback. Reloading, changing
 Stations or disabling the preview disconnects it. Select an available
-service again in **Chat and voice** to resume. Station never silently
+service again in **Settings → Voice** to resume. Station never silently
 switches a saved service to a different provider.
 
 ## Transcription
@@ -293,7 +327,10 @@ The acquisition tests own corrupt length/digest, literal consent, offline
 status, native archive traversal/link refusal and decoder resolution. Adapter
 tests own unavailability, duration rejection, absolute timing, cancellation,
 FIFO/overflow/deadline behavior and two-import publication through the real class.
-Provider tests exercise the real provider and authenticated SDK upload with fake
+`DictationSetup.test.tsx` drives both composers from first press to an
+editable draft, including consent, a Station switch, Off, a 403, a press that
+outlives its chat and a Station that is not verified. It uses a
+fake microphone and responses, not real speech. Provider tests exercise the real provider and authenticated SDK upload with fake
 fetch responses matching the route, plus live app registration and removal.
 Route tests own operator admission and binary upload bounds. See the adjacent
 `__tests__` directories. Run with `npm run test:focused -- <file...>`.

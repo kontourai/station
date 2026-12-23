@@ -5,7 +5,7 @@ import type { CompletePaired } from '@kontourai/station-connect';
 import { act, cleanup, render } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { PendingPairingReconciler } from '../components/PendingPairingReconciler';
+import PendingPairingReconciler from '../components/PendingPairingReconciler';
 
 const mocks = vi.hoisted(() => ({
   checkHostCompatibility: vi.fn(),

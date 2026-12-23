@@ -738,7 +738,13 @@ test('both macOS release paths retain the required signing-readiness topology an
     const indexOfStep = (name) =>
       job.steps.findIndex((step) => step.name === name);
     const cleanup = indexOfStep('Cleanup macOS Developer ID keychain');
-    expect(job.steps[0]).toMatchObject({ id: deadline });
+    // Only the shell-only advisory check may run before the clock starts.
+    const clock = job.steps.findIndex((step) => step.id === deadline);
+    expect(clock).toBeGreaterThan(-1);
+    for (const step of job.steps.slice(0, clock)) {
+      expect(step.name).toBe('Require current release advisory decisions');
+      expect(step.uses).toBeUndefined();
+    }
     if (combinedStep) {
       const combined = indexOfStep(combinedStep);
       expect(combined).toBeGreaterThan(-1);

@@ -82,6 +82,8 @@ mod pinned_host;
 #[cfg(not(mobile))]
 mod pinned_local_service;
 #[cfg(not(mobile))]
+mod pinned_native_consumer;
+#[cfg(not(mobile))]
 mod pinned_socket;
 #[cfg(not(mobile))]
 mod plugin_bundle_protocol;
@@ -3273,7 +3275,7 @@ fn authorized_profile_context_in_store(
 }
 
 /// The host-authorized active Station's exact origin, when there is one.
-/// Native consumers pair it with `native_credential_for_origin`, which
+/// Native consumers pair it with `pinned_native_consumer::for_origin`, which
 /// re-validates the whole binding before any bearer is read.
 pub(crate) fn native_active_station_origin(app: &AppHandle) -> Option<String> {
     let authority = app.try_state::<NativeProfileAuthority>()?;
@@ -3284,25 +3286,6 @@ pub(crate) fn native_active_station_origin(app: &AppHandle) -> Option<String> {
         .bindings
         .get(&key)
         .map(|binding| binding.exact_origin.clone())
-}
-
-/// Native-only credential read for one already-validated origin. It reuses the
-/// same profile binding authority as authenticated requests; no caller can
-/// select a credential or return it through the WebView boundary.
-pub(crate) fn native_credential_for_origin(
-    app: &AppHandle,
-    origin: &str,
-) -> Result<String, String> {
-    let authority = app
-        .try_state::<NativeProfileAuthority>()
-        .ok_or_else(|| "Station native authority is unavailable".to_string())?;
-    let reference = authorized_profile_for_origin(app, &authority, origin)
-        .map_err(|error| error.to_string())?;
-    // Every caller sends this over an unpinned connection.
-    refuse_unpinned_credential(&reference)?;
-    credential_entry(&reference)?
-        .get_password()
-        .map_err(|error| format!("read OS credential store: {error}"))
 }
 
 /// Refuses a host-enrolled credential (#6019) on a path that does not pin
@@ -10825,6 +10808,33 @@ fn appimage_runtime_resource_dir(executable: &Path) -> std::io::Result<PathBuf> 
     Ok(bin.with_file_name("share").join("Station"))
 }
 
+// linuxdeploy prepends the AppImage's GTK libraries. Host tools such as
+// /usr/bin/env can require a newer libsystemd than the one bundled for WebKit.
+#[cfg(any(
+    all(test, unix),
+    all(target_os = "linux", feature = "appimage-runtime")
+))]
+fn set_appimage_host_libraries(
+    command: &mut Command,
+    resource_dir: &Path,
+    inherited: &std::ffi::OsStr,
+) -> std::io::Result<()> {
+    let app_dir = resource_dir
+        .ancestors()
+        .nth(3)
+        .filter(|_| resource_dir.is_absolute() && resource_dir.ends_with("usr/share/Station"))
+        .ok_or_else(|| std::io::Error::other("Invalid Station AppImage resource directory"))?;
+    let paths = std::env::split_paths(inherited)
+        .filter(|path| !path.as_os_str().is_empty() && !path.starts_with(app_dir));
+    let host = std::env::join_paths(paths).map_err(std::io::Error::other)?;
+    if host.is_empty() {
+        command.env_remove("LD_LIBRARY_PATH");
+    } else {
+        command.env("LD_LIBRARY_PATH", host);
+    }
+    Ok(())
+}
+
 /// Present packaged entrypoint for the desktop-owned Command Station sidecar.
 #[cfg(not(mobile))]
 fn command_station_script_path(resource_dir: &Path) -> PathBuf {
@@ -10911,6 +10921,14 @@ fn desktop_node_command(resource_dir: &Path, shell_path: &str) -> std::io::Resul
             .env_remove("LD_LIBRARY_PATH")
             .env_remove("DYLD_INSERT_LIBRARIES")
             .env_remove("DYLD_LIBRARY_PATH");
+    }
+    #[cfg(all(
+        target_os = "linux",
+        feature = "appimage-runtime",
+        not(feature = "managed-host")
+    ))]
+    if let Some(inherited) = std::env::var_os("LD_LIBRARY_PATH") {
+        set_appimage_host_libraries(&mut command, resource_dir, &inherited)?;
     }
     command.env("PATH", shell_path);
     Ok(command)
@@ -21599,6 +21617,27 @@ mod tests {
         );
         assert!(appimage_runtime_resource_dir(Path::new("usr/bin/station")).is_err());
         assert!(appimage_runtime_resource_dir(Path::new("/tmp/other/bin/station")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn appimage_host_libraries_exclude_bundle_paths_from_node_and_its_children() {
+        let resources = Path::new("/tmp/Station/usr/share/Station");
+        for (inherited, expected) in [
+            ("/tmp/Station/usr/lib/:/tmp/Station/lib64:", None),
+            (
+                "/opt/one:/tmp/Station/usr/lib:/tmp/Station-tools/lib:/opt/two",
+                Some("/opt/one:/tmp/Station-tools/lib:/opt/two"),
+            ),
+        ] {
+            let mut command = Command::new("station-node");
+            set_appimage_host_libraries(&mut command, resources, inherited.as_ref()).unwrap();
+            let (_, path) = command
+                .get_envs()
+                .find(|(name, _)| *name == "LD_LIBRARY_PATH")
+                .unwrap();
+            assert_eq!(path.and_then(|value| value.to_str()), expected);
+        }
     }
 
     #[test]

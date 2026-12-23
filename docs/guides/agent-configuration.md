@@ -328,7 +328,9 @@ the browser runs outside that session's sandbox, so it is not offered there. Cod
 the default-off **Codex browser and device tools** Feature Preview, which also
 moves a new Codex Session's Station Control onto that bound channel; ACP remains
 unavailable. The editor's engine status may not reflect that preview. Browser
-access is independent of attaching MCP sources. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
+access is independent of attaching MCP sources. [Computer access](computer-access.md)
+is not an editor setting: the operator approves one window per Session in
+Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
 
 On Claude Code, an authentic built-in Station browser request can offer **Allow the Station browser for this session** beside the per-tool choice. It covers later plain calls from that same in-process server while the session record lives. An explicit Ask rule, an escalation, a question or a plan exit still requires its own decision. Station offers and honors this grant only after the engine reports exactly one `station-browser` server with SDK provenance; a matching name alone is insufficient. Stopping or restarting the session drops the grant.
@@ -618,13 +620,16 @@ have their own controls. Open each question to send its answer.
 
 ### Pending approvals in the Inbox
 
-`/notifications` is the Inbox: it puts active operator attention ahead of
-ordinary notification history. An approval or `review_pending` item with an
-exact request reference opens the request's decision controls. An approval
-without that reference uses its persisted notification's Allow/Deny actions;
-`review_pending` without one opens the session. A local input reply targets the
-exact request in its Session. For a task on a paired Station, the Inbox can
-forward a permitted decision or answer a question bound to the paired
+Open the Inbox at `/inbox`. Older `/notifications` links redirect there.
+The Inbox puts active requests ahead of ordinary notification history.
+For a local approval or `review_pending` item, Station inspects the exact
+request and offers only the decisions it allows. Without an exact request
+reference, open the chat to review it. A local input reply targets the
+exact request in its Session. A confirmed answer replaces the reply and
+snooze controls while the Inbox refreshes.
+
+For a task on a paired Station, the Inbox can forward a permitted
+decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
 badge is the same deduplicated active-attention count shown in the Inbox.

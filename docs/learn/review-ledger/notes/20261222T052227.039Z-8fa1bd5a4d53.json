@@ -1,0 +1,19 @@
+{
+  "revision": "3c044ef1452ff4bb6b09537d67a09bd8c5f09294",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Project settings still shares one draft across sections. The phone editor scrolls its fields above the Save and Discard row. The same confirmed write and navigation guard handle refusal, partial feedback saves and leaving the form. The Chromium fixture checks those interactions with controlled reads and writes. It does not exercise external accounts.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/components/DraftSaveBar.tsx","src-ui/src/components/DraftSaveBar.css","src-ui/src/__tests__/project-settings-fixtures.ts","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Project settings still uses the Project frame, the desktop column rail and one phone editor at a time. The fields or the phone section list now scroll beside a shared draft footer. The frame and the historical layout inventory are unchanged.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the browser fixture changes against the invitation flow. The updated cases cover Project drafts, workspace choices and Memory. They do not change invitation sign-in, browser approval or link creation. The existing invitation tests still exercise the controls with fixture data.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the separate phone editor scroll area and the shell dock reservation with Chromium. The draft actions stay outside the fields. With a long refusal at 360 px high the page can scroll to the remaining actions. This evidence covers resized Chromium viewports only.","inputs":["docs/guides/responsive-ui.md","src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the shared Agent extension against the settings browser fixture. The new checks exercise Project folder choices and draft outcomes. The shared Agent onboarding and acceptance procedures, roles and real model prerequisites are unaffected.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Workspace and the shared draft against the Project editor and its phone controls. The full tile now selects the same native radio. A non-Git folder still disables the worktree option, and Discard restores the prior choice. Save and Retry remain available above the collapsed dock on the tested phones.","inputs":["docs/user/settings.md","src-ui/src/views/ProjectSettingsView.css","src-ui/src/views/ProjectSettingsView.tsx","src-ui/src/views/project-settings/WorkspaceSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Workspace → Folder, the Project draft, Chat defaults and approval controls against the editor, save payload and Project defaults. The guide names the current actions and distinguishes clearing the folder association from deleting files. No live provider or external site sync was exercised.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

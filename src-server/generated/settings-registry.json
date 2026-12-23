@@ -306,6 +306,13 @@
       "route": "/settings?view=browser-devices&highlight=device-setup"
     },
     {
+      "id": "computer-access",
+      "label": "Computer access",
+      "scope": "station",
+      "section": "computer-access",
+      "route": "/settings?view=computer-access&highlight=computer-access"
+    },
+    {
       "id": "device-hosts",
       "label": "Device hosts",
       "scope": "station",
@@ -793,6 +800,15 @@
       "configKey": "titleModel"
     },
     {
+      "id": "prompt-suggestions",
+      "label": "Suggest next prompt",
+      "help": "Insert or send a suggested follow-up in chat.",
+      "scope": "station",
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=prompt-suggestions",
+      "configKey": "promptSuggestions"
+    },
+    {
       "id": "smooth-answer-reveal",
       "label": "Answer delivery",
       "help": "Only the optional features turned on here are active on this device, and this is where each notification category’s sound is kept.",
@@ -938,7 +954,7 @@
     },
     {
       "id": "speech-to-text",
-      "label": "Speech-to-text (microphone input)",
+      "label": "Dictation",
       "help": "Speech you dictate on this device is transcribed by the service named here.",
       "scope": "device",
       "section": "voice",
@@ -947,7 +963,7 @@
     },
     {
       "id": "text-to-speech",
-      "label": "Text-to-speech service",
+      "label": "Read aloud",
       "help": "Replies read aloud on this device are spoken by the service named here.",
       "scope": "device",
       "section": "voice",
@@ -955,15 +971,22 @@
       "configKey": "ttsProvider"
     },
     {
+      "id": "talk",
+      "label": "Talk",
+      "scope": "informational",
+      "section": "voice",
+      "route": "/settings?view=voice&highlight=talk"
+    },
+    {
       "id": "message-context",
       "label": "Message context",
       "scope": "temporary",
-      "section": "voice",
-      "route": "/settings?view=voice&highlight=message-context"
+      "section": "chat",
+      "route": "/settings?view=chat&highlight=message-context"
     },
     {
       "id": "voice-pill",
-      "label": "Voice pill (speech-to-speech)",
+      "label": "Voice pill",
       "help": "Only the optional features turned on here are active on this device, and this is where each notification category’s sound is kept.",
       "scope": "device",
       "section": "voice",

@@ -40,7 +40,13 @@
 
     "src-ui/src/hooks/useOutboundQueueFlush.ts",
 
-    "src-ui/src/__tests__/outboundQueueLiveReconcile.test.ts"
+    "src-ui/src/__tests__/outboundQueueLiveReconcile.test.ts",
+
+    "src-ui/src/__tests__/offline-reading.browser.test.ts",
+
+    "src-ui/src/components/OfflineReadingBoundary.css",
+
+    "src-ui/src/components/OfflineSavedCopies.tsx"
   ],
 
   "checks": [

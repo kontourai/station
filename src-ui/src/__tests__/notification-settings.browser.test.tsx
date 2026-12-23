@@ -2,7 +2,7 @@
 import { resolve } from 'node:path';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
 import { chromium, type Page } from '@playwright/test';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
@@ -18,7 +18,13 @@ vi.mock('@kontourai/station-sdk', () => ({
     },
   }),
   usePairedDevicesQuery: () => ({
-    data: [{ id: 'phone', name: 'Personal phone', revokedAt: null }],
+    data: [
+      {
+        id: 'phone',
+        name: `Personal${'Workphone'.repeat(9)}`,
+        revokedAt: null,
+      },
+    ],
   }),
   usePatchNotificationPreferencesMutation: () => ({ isPending: false }),
   useUpdateNotificationPreferencesMutation: () => ({ isPending: false }),
@@ -76,6 +82,7 @@ test('notification choices fit and Settings editors stay readable with full phon
       </section>
     </main>,
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Device alerts (1)' }));
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage();
@@ -96,6 +103,7 @@ test('notification choices fit and Settings editors stay readable with full phon
     for (const file of [
       'index.css',
       'components/Checkbox.css',
+      'components/DisclosureToggle.css',
       'views/SettingsView.css',
     ]) {
       await page.addStyleTag({
@@ -151,6 +159,22 @@ test('notification choices fit and Settings editors stay readable with full phon
             path: resolve(capture, `${width}-${theme}.png`),
           });
         await checkSettingsFields(page, width);
+        const devices = page.getByRole('button', { name: 'Device alerts (1)' });
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
+        if (width < 600) {
+          expect((await devices.boundingBox())?.height).toBeGreaterThanOrEqual(
+            44,
+          );
+        }
+        expect(
+          await page
+            .getByRole('checkbox', {
+              name: /Hide content on the lock screen for PersonalWorkphone/,
+            })
+            .count(),
+        ).toBe(1);
         expect
           .soft(
             await agent.evaluate((select) => {

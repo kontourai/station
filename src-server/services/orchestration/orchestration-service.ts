@@ -546,6 +546,17 @@ import type { EventBus } from './event-bus.js';
 import type { ProjectionSnapshot } from './session-projection-reader.js';
 
 type PendingProjection = { waitForProjection: Promise<ProjectionSnapshot> };
+/** One read model build and what it cost, delivered to every caller (#4992). */
+type SessionReadModelBuild = {
+  stats: {
+    buildMs: number;
+    sample: {
+      projection?: { refreshed: number; reused: number };
+      count?: { refreshed: number; reused: number };
+      threadsConsidered: number;
+    };
+  };
+} & ({ sessions: OrchestrationSessionSummary[] } | { error: unknown });
 
 import {
   type ApprovalContentBinding,
@@ -600,6 +611,7 @@ import {
 import {
   DEFAULT_NO_PROJECT_CHAT_FOLDER,
   prepareNoProjectChatScratch,
+  stationChatFolderClassifier,
 } from './no-project-chat-folder.js';
 import {
   projectRequestAnswerability,
@@ -701,6 +713,10 @@ import {
   MAX_ASSISTANT_TURN_EVENTS,
   type SessionQueryModule,
 } from './session-query-module.js';
+import {
+  ArrivalCoalescer,
+  sessionReadModelCoalescingKey,
+} from './session-read-coalescer.js';
 import {
   SessionReadModelMeasurement,
   type SessionReadModelMeasurementSnapshot,
@@ -1352,6 +1368,7 @@ interface OrchestrationServiceOptions {
    * name them. Absent means off.
    */
   hostImagesEnabled?: () => boolean;
+  promptSuggestionsEnabled?: () => boolean;
   /** How often idle sessions are checked. Default {@link IDLE_SESSION_SWEEP_MS}. */
   idleSessionSweepMs?: number;
   /**
@@ -3172,6 +3189,13 @@ export class OrchestrationService {
   private readonly turnProgress: TurnProgressTracker;
   /** Who reads the session read model and what each read costs (#4992). */
   private readonly readModelMeasurement = new SessionReadModelMeasurement();
+  /** Same-authority, same-scope read model builds (#4992). */
+  private readonly readModelCoalescer =
+    new ArrivalCoalescer<SessionReadModelBuild>((build) =>
+      'sessions' in build
+        ? { ...build, sessions: structuredClone(build.sessions) }
+        : build,
+    );
   /** Current running child work plus durable terminal outcomes. */
   /**
    * #2457: a child's running → terminal fold is the background-task settle
@@ -6369,55 +6393,111 @@ export class OrchestrationService {
    *
    * `options.purpose` names the caller for the read's telemetry (#4992) and
    * never changes the result.
+   *
+   * Calls with the same authority and scope share one build that started
+   * after each of them arrived ({@link ArrivalCoalescer}); a call that joins
+   * another's build receives its own copy of the result. No result is kept
+   * between builds.
    */
   async listSessionReadModel(
     authority: SessionReadScope,
     options: SessionReadModelReadOptions,
   ): Promise<OrchestrationSessionSummary[]> {
     const startedAt = performance.now();
-    this.initialize();
-    await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
-    let buildMs = 0;
-    const sample: {
-      projection?: { refreshed: number; reused: number };
-      count?: { refreshed: number; reused: number };
-      threadsConsidered: number;
-    } = { threadsConsidered: 0 };
+    // The build reads this copy, so a caller that later changes its own
+    // options cannot change the scope a waiting batch was keyed by.
+    const admitted: SessionReadModelReadOptions = {
+      purpose: options.purpose,
+      ...(options.threadIds ? { threadIds: [...options.threadIds] } : {}),
+      ...(options.newestLimit !== undefined
+        ? { newestLimit: options.newestLimit }
+        : {}),
+      ...(options.selectThreadIds
+        ? { selectThreadIds: options.selectThreadIds }
+        : {}),
+    };
+    const compute = async (
+      signal: AbortSignal | undefined,
+    ): Promise<SessionReadModelBuild> => {
+      const stats: SessionReadModelBuild['stats'] = {
+        buildMs: 0,
+        sample: { threadsConsidered: 0 },
+      };
+      try {
+        return {
+          stats,
+          sessions: await this.buildListedSessionReadModel(
+            authority,
+            admitted,
+            signal,
+            stats,
+          ),
+        };
+      } catch (error) {
+        return { stats, error };
+      }
+    };
+    const key = sessionReadModelCoalescingKey(authority, admitted);
+    let build: SessionReadModelBuild | undefined;
+    let joined = false;
     try {
-      return await this.withListedSessions(
-        authority,
-        (sessions, canRead, projection) => {
-          // Keep worker wait time out of the synchronous fold measurement.
-          const buildStartedAt = performance.now();
-          try {
-            return this.buildSessionReadModel(
-              canRead,
-              options,
-              sample,
-              sessions,
-              projection,
-            );
-          } finally {
-            buildMs += performance.now() - buildStartedAt;
-          }
-        },
-        options.signal,
-      );
+      if (key === undefined) build = await compute(options.signal);
+      else
+        ({ value: build, joined } = await this.readModelCoalescer.run(
+          key,
+          compute,
+          options.signal,
+        ));
+      if ('error' in build) throw build.error;
+      return build.sessions;
     } finally {
-      const endedAt = performance.now();
+      // The caller that received the build itself records its cost; a
+      // caller holding a copy records only its own wait.
+      const reported = !joined && build ? build.stats : undefined;
       this.readModelMeasurement.record({
         purpose: options.purpose,
         scope:
-          options.threadIds ||
-          options.selectThreadIds ||
-          options.newestLimit !== undefined
+          admitted.threadIds ||
+          admitted.selectThreadIds ||
+          admitted.newestLimit !== undefined
             ? 'threads'
             : 'all',
-        totalMs: endedAt - startedAt,
-        buildMs,
-        ...sample,
+        totalMs: performance.now() - startedAt,
+        buildMs: reported?.buildMs ?? 0,
+        joined,
+        ...(reported?.sample ?? { threadsConsidered: 0 }),
       });
     }
+  }
+
+  private async buildListedSessionReadModel(
+    authority: SessionReadScope,
+    options: SessionReadModelReadOptions,
+    signal: AbortSignal | undefined,
+    stats: SessionReadModelBuild['stats'],
+  ): Promise<OrchestrationSessionSummary[]> {
+    this.initialize();
+    await this.listSessions(INTERNAL_SESSION_READ_SCOPE);
+    return this.withListedSessions(
+      authority,
+      (sessions, canRead, projection) => {
+        // Keep worker wait time out of the synchronous fold measurement.
+        const buildStartedAt = performance.now();
+        try {
+          return this.buildSessionReadModel(
+            canRead,
+            options,
+            signal,
+            stats.sample,
+            sessions,
+            projection,
+          );
+        } finally {
+          stats.buildMs += performance.now() - buildStartedAt;
+        }
+      },
+      signal,
+    );
   }
 
   /**
@@ -6432,6 +6512,7 @@ export class OrchestrationService {
   private buildSessionReadModel(
     canRead: (threadId: string) => boolean,
     options: SessionReadModelReadOptions,
+    signal: AbortSignal | undefined,
     sample: {
       projection?: { refreshed: number; reused: number };
       count?: { refreshed: number; reused: number };
@@ -6484,7 +6565,7 @@ export class OrchestrationService {
     const batch = eventStore?.listingProjections(
       readableThreadIds,
       projection,
-      options.signal,
+      signal,
       this.childWork.threadsNeedingHistoricalSeed(readableThreadIds),
       this.conversationActivity?.threadsNeedingSeed(readableThreadIds),
     );
@@ -6544,12 +6625,16 @@ export class OrchestrationService {
       listing?.lineage ??
       eventStore?.conversationLineageForThreads(readableThreadIds);
     const nextWakeUps = listing?.wakeUps ?? eventStore?.nextArmedWakeUps();
-    // #5050: admit the runtime home once per build, and only if some row
-    // asks. Admission walks every path component (`lstat`/`realpath`); per
-    // row it was the read model's largest CPU cost. Never kept across builds,
-    // so each read still admits the home as it is now.
-    let stationHome: string | undefined;
-    const readStationHome = () => (stationHome ??= resolveHomeDir());
+    // #5050: admit the runtime home and canonicalize its scratch roots once
+    // per build, only if some row asks, and each distinct cwd once. These
+    // walk path components (`lstat`/`realpath`); per row they were the read
+    // model's largest CPU cost. Never kept across builds, so each read still
+    // sees the filesystem as it is now.
+    let classifyChatFolder: ((cwd: string) => boolean) | undefined;
+    const isStationChatFolder = (cwd: string) =>
+      (classifyChatFolder ??= stationChatFolderClassifier(resolveHomeDir()))(
+        cwd,
+      );
     return readableThreadIds
       .map((threadId) => {
         // archive#1867: summary facts are queried by their load-bearing
@@ -6597,7 +6682,7 @@ export class OrchestrationService {
           ...(conversationFirstPromptedTurn
             ? { conversationFirstPromptedTurn }
             : {}),
-          readStationHome,
+          isStationChatFolder,
           answerability: this.observeAnswerability(
             threadId,
             (loaded ?? persisted)?.provider,
@@ -11929,6 +12014,13 @@ export class OrchestrationService {
               genuineFirstTurn ? predecessorId : submittedInput.threadId,
             );
           const stationContext = [
+            internal?.personAuthored &&
+            adapter.provider !== 'claude' &&
+            adapter.provider !== 'codex' &&
+            adapter.metadata.turnAuthorship !== 'person-only' &&
+            this.options.promptSuggestionsEnabled?.()
+              ? 'For this reply only, if there is one clear useful follow-up, end with a separate line "Next step: " followed by a short prompt the user could send in their language (under 20 words). Omit it when unsure, when the task is complete, or when a specific output format was requested.'
+              : undefined,
             workloadLimits
               ? workloadBudgetEngineContext(workloadLimits)
               : undefined,

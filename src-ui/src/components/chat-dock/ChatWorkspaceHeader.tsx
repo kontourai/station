@@ -2,6 +2,7 @@ import type { ConversationOwningAutomation } from '@kontourai/station-contracts/
 import {
   type ReactNode,
   type RefObject,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -29,7 +30,12 @@ import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { ChatsBackMark } from './ChatsBackMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
-import type { ChatWorkspaceAction } from './chatHeaderActions';
+import {
+  actionsForSurface,
+  buildChatActions,
+  type ChatActionsInput,
+  type ChatWorkspaceAction,
+} from './chatHeaderActions';
 import { chatMenuGlyph, chatMenuRows } from './chatMenuRows';
 import {
   type DockChromeShowing,
@@ -37,6 +43,7 @@ import {
   dockSizeLabel,
 } from './dockChromeActions';
 import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
+import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
@@ -46,6 +53,7 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
+  flowStatus?: ReactNode;
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
@@ -83,12 +91,23 @@ interface ChatWorkspaceHeaderProps {
   /** The Chats list beside this pane (the Chats page) has New chat. */
   inboxBeside?: boolean;
   onNewChat?: () => void;
+  chatActions?: ChatActionsInput;
   actions: readonly ChatWorkspaceAction[];
   notice?: ReactNode;
 }
 
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
-  const { chrome, isMobile, fullscreen, changes, details, actions } = props;
+  const { chrome, isMobile, fullscreen, changes, details, chatActions } = props;
+  // Keep menu construction with the lazy header so Home can load the dock without it.
+  const actions = chatActions
+    ? [
+        ...actionsForSurface(
+          buildChatActions(chatActions),
+          isMobile ? 'phone' : 'desktop',
+        ),
+        ...props.actions,
+      ]
+    : props.actions;
   const slots = useRegionChromeSlots();
   const detailsShortcut = useShortcutDisplay('dock.details');
   const header = useRef<HTMLDivElement>(null);
@@ -193,6 +212,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
+  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const childTrail = isMobile ? null : trail;
   const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
@@ -291,6 +311,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
     >
+      {isMobile && !compactInboxOpen && hostLeading}
       {inbox && (
         <button
           ref={inbox.trigger}
@@ -340,6 +361,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
+            {!compactInboxOpen && props.flowStatus}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
                 {props.stationName && (

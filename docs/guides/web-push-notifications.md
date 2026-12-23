@@ -95,8 +95,9 @@ match between the browser subscription and the Station registration, or
 a successful registration response from that authority. Mount, browser
 reconnect, window focus, and Station or authority changes recheck browser
 permission. Only a grant allows the subscription lookup. With permission
-undecided or blocked, Station shows push as off and leaves the offline
-worker running. A premature lookup can terminate the page in WebKit.
+undecided or blocked, Station leaves the offline worker running. The device
+switch can be on while browser permission still prevents delivery.
+A premature lookup can terminate the page in WebKit.
 Registration writes and browser permission prompts occur through **Enable
 push notifications**. Earlier Station responses without registration
 status can still confirm an explicit successful registration.
@@ -309,9 +310,11 @@ need their separate platform journeys.
    revoked device.
 7. Exercise **Unsubscribe** separately from the Settings feature switch. Check
    both local and host state, including remount after a rejected registration.
-8. Check denied permission and unsupported-browser states. The subscribe button
-   can read **Notifications blocked by browser**; unsupported capability hides
-   that control rather than proving the whole feature works elsewhere.
+8. Dismiss the permission prompt. **Enable push notifications** stays available.
+   Deny permission and check that **Notifications blocked** points to the
+   browser’s site settings. Reset permission there and return to Station.
+   The button should return on focus. Neither dismissal nor denial should
+   register a subscription. Unsupported browsers hide the control.
 
 Record the exact build, Station/device identities, browser/platform, prerequisites,
 and each observed result. Route/router/hook fixtures passed in this audit, but no

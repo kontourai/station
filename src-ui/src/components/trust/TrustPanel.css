@@ -7,6 +7,7 @@
    components/kontour/station-tones.ts. */
 
 .trust-panel {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
@@ -29,6 +30,7 @@
 }
 
 .trust-panel__toggle {
+  min-height: var(--touch-target-min, 0px);
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
@@ -55,7 +57,7 @@
 .trust-panel__generated {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 /* Held-previous-selection state (archive#3092): the chips/claims below
@@ -111,10 +113,11 @@
 .trust-panel__empty-desc {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .trust-panel__selector {
+  min-height: var(--touch-target-min, 0px);
   padding: var(--k-space-2);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
@@ -158,6 +161,7 @@
 }
 
 .trust-panel__claim-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
@@ -168,15 +172,13 @@
 }
 
 .trust-panel__claim-type {
-  flex: 1;
+  flex: 1 1 12ch;
   font-size: var(--k-text-sm);
   color: var(--k-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .trust-panel__claim-toggle {
+  min-height: var(--touch-target-min, 0px);
   border: none;
   background: none;
   /* An interactive control reads the action role, not the brand (an
@@ -191,10 +193,7 @@
   margin: 0;
   font-size: var(--k-text-sm);
   font-family: var(--k-font-mono);
-  color: var(--k-text-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--k-text-muted);
 }
 
 .trust-panel__claim-detail {
@@ -208,7 +207,7 @@
 .trust-panel__detail-empty {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .trust-panel__evidence-list,
@@ -236,7 +235,7 @@
 .trust-panel__evidence-meta {
   font-size: var(--k-text-sm);
   font-family: var(--k-font-mono);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .trust-panel__gaps {
@@ -253,6 +252,7 @@
 }
 
 .trust-panel__gap {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
@@ -261,7 +261,6 @@
 .trust-panel__gap-type {
   color: var(--k-caution);
   font-family: var(--k-font-mono);
-  white-space: nowrap;
 }
 
 .trust-panel__gap-message {

@@ -1,4 +1,5 @@
 import type { AttentionRequestInspection } from '@kontourai/station-contracts/attention';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -127,6 +128,10 @@ const ELICITATION_EVENTS = [
   },
 ];
 
+const allowedDecisions = approvalDecisions({
+  sessionGrantLabel: 'Allow for this session',
+});
+
 /** A tool call the transcript renders, with its approval request bound to it. */
 const APPROVAL_EVENTS = [
   {
@@ -157,6 +162,7 @@ const APPROVAL_EVENTS = [
     eventId: 'evt-approval-1',
     requestId: 'approval-1',
     requestType: 'approval',
+    allowedDecisions,
     title: 'Approve shell_exec',
     payload: {
       toolName: 'shell_exec',
@@ -628,6 +634,7 @@ test.describe('Mobile request sheet (#3331)', () => {
               canRespond: true,
               requiresAnswers: false,
               requestType: 'approval',
+              allowedDecisions,
               provider: 'codex',
               openedAt: '2026-04-05T12:00:02.000Z',
               answerability: { answerable: true },

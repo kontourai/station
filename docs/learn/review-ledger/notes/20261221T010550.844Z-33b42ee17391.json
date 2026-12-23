@@ -1,0 +1,7 @@
+{
+  "revision": "8cff6dc0681ec5b1b5797b5542f1542e0d25535a",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"ConversationBody change only switches citeMessage to focus the composer for every Cite source (touch and native too); no claim on this page covers citation focus or composer markers. Still accurate.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

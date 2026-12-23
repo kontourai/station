@@ -20,6 +20,8 @@ export type SettingsSectionId =
   | 'plugin-visibility'
   // Configuration the Browser and Device panes keep out of their chrome.
   | 'browser-devices'
+  // An operator-approved native window for one Agent session (Cua Driver).
+  | 'computer-access'
   // #1973: machines this Station runs simulators and emulators on over SSH.
   | 'device-hosts'
   | 'host-runtime'
@@ -161,6 +163,13 @@ export const SETTINGS_SECTIONS = [
     title: 'Browser & devices',
     group: 'this-station',
     synonyms: ['simulator', 'emulator', 'web browser'],
+  },
+  // Operator-only: approves Agent use of the operator's own desktop windows.
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    group: 'this-station',
+    synonyms: ['computer use', 'desktop', 'window', 'cua'],
   },
   // #1973: operator-only, like plugin visibility: the hosts are machines
   // Station reaches with the operator's own ssh keys.
@@ -572,6 +581,13 @@ const SETTINGS_CATALOG_SOURCE = [
     // Hidden for the first release: shown only with Developer tools on.
     conditional: 'developer',
     keywords: ['simulator emulator hub agent device access share project'],
+  },
+  {
+    id: 'computer-access',
+    title: 'Computer access',
+    section: 'computer-access',
+    conditional: 'operator',
+    keywords: ['computer use desktop window agent cua driver approve'],
   },
   {
     id: 'device-hosts',
@@ -1006,6 +1022,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['titleModel'],
   },
   {
+    id: 'prompt-suggestions',
+    title: 'Suggest next prompt',
+    section: 'chat',
+    keywords: ['follow-up', 'recommendation', 'prediction', 'Claude', 'Codex'],
+    configKeys: ['promptSuggestions'],
+  },
+  {
     // The id is the stable URL/palette identity and stays as minted even
     // though the title no longer matches it (#2144 slice 6 item B) — a
     // rename would break every deep link and every recorded highlight.
@@ -1162,8 +1185,17 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'speech-to-text',
-    title: 'Speech-to-text (microphone input)',
+    title: 'Dictation',
     section: 'voice',
+    keywords: [
+      'speech-to-text',
+      'stt',
+      'microphone',
+      'mic',
+      'transcribe',
+      'transcription',
+      'voice input',
+    ],
     configKeys: ['sttProvider'],
   },
   {
@@ -1172,20 +1204,28 @@ const SETTINGS_CATALOG_SOURCE = [
     // said "text to speech" and both parenthesised the other's job. This one
     // picks WHICH service speaks; that one decides WHETHER anything is read
     // without being asked.
-    title: 'Text-to-speech service',
+    title: 'Read aloud',
     section: 'voice',
+    keywords: ['text-to-speech', 'tts', 'playback', 'speaking voice', 'speed'],
     configKeys: ['ttsProvider'],
+  },
+  {
+    id: 'talk',
+    title: 'Talk',
+    section: 'voice',
+    keywords: ['call', 'conversation', 'station voice', 'hands-free'],
   },
   {
     id: 'message-context',
     title: 'Message context',
-    section: 'voice',
+    section: 'chat',
     keywords: ['context providers'],
   },
   {
     id: 'voice-pill',
-    title: 'Voice pill (speech-to-speech)',
+    title: 'Voice pill',
     section: 'voice',
+    keywords: ['speech-to-speech', 's2s', 'realtime', 'nova'],
     configKeys: ['featureSettings'],
   },
   {
@@ -1347,6 +1387,8 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
+  // Says what a call needs; each call asks for its own choices.
+  talk: 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
   'about-you': 'station',

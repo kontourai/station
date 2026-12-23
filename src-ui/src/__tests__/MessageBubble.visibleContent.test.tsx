@@ -11,7 +11,7 @@ import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { conversationPartToContentParts } from '../hooks/orchestration/conversationTranscriptParts';
 import type { ChatMessage } from '../types';
 
@@ -31,6 +31,15 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
 }));
 
 const { MessageBubble } = await import('../components/chat/MessageBubble');
+const { __resetReasoningDisclosureIntents } = await import(
+  '../components/chat/ReasoningSection'
+);
+
+// A reader's open/closed choice outlives the row by design (it is keyed by
+// the step's text), so tests that reuse a step must not inherit it.
+afterEach(() => {
+  __resetReasoningDisclosureIntents();
+});
 
 const THOUGHT = 'Weighing the two options before answering.';
 
@@ -114,7 +123,7 @@ describe('settled assistant rows with no answer text', () => {
     expect(container.querySelector('.message-row')).toBeNull();
   });
 
-  test('a row with an answer keeps reasoning out of the bubble (#2211)', () => {
+  test('a row with an answer keeps its reasoning where it streamed, as one closed headlined line', () => {
     const row = projectedReasoningOnlyRow();
     renderSettledRow(
       {
@@ -128,7 +137,19 @@ describe('settled assistant rows with no answer text', () => {
       true,
     );
     expect(screen.getByText('The answer.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Reasoning\b/u })).toBeNull();
+    // Removing it when the turn settled moved the answer up under the reader.
+    const step = screen.getByRole('button', {
+      name: /^Reasoning: .* · 6 words$/u,
+    });
+    expect(step.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
+    // It sits above the answer, in the order the turn produced them.
+    const shown =
+      document.querySelector('.message.assistant')?.textContent ?? '';
+    expect(shown.indexOf(step.textContent ?? '')).toBeGreaterThanOrEqual(0);
+    expect(shown.indexOf(step.textContent ?? '')).toBeLessThan(
+      shown.indexOf('The answer.'),
+    );
   });
 
   test('an empty user row still renders its bubble', () => {

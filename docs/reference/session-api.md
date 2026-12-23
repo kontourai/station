@@ -790,6 +790,8 @@ the current execution Session and its event sequence.
 
 `POST` to that same path accepts `{kind, key, message, expectedHead?}`.
 `kind` is `steer`, `follow-up` or `display`; steer requires the observed head.
+A message must contain non-whitespace text. Station rejects a blank message
+with HTTP 400 before reserving the key. It preserves whitespace in valid messages.
 The key is idempotent over kind, sender, text and the supplied head. A matching
 retry returns its retained entry even after the head advances. Changed input
 returns HTTP409 `inbox_key_conflict`. A new entry with a stale head returns
@@ -2075,9 +2077,9 @@ refused with `conversation_predecessor_engine_live` and nothing is sent. A
 send that names an earlier Session of a conversation whose engine cannot be
 resumed is refused with the conversation id to continue by instead.
 A transport failure after dispatch can also leave the outcome uncertain.
-In the [chat UI](../../src-ui/src/hooks/orchestration/queueDrain.ts), an intermediary's
-error page during a queued send leaves the message in the queue; the page does
-not establish a Station refusal. An uncertain
+An intermediary's error page during a
+[queued send](../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)
+leaves the message in the queue because it cannot establish a Station refusal. An uncertain
 [Agent change](../../src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx)
 also retains its request. The dialog automatically checks status on a bounded
 background schedule (and on visibility or online recovery), falling back to
@@ -2120,6 +2122,13 @@ correct:
 | --- | --- | --- |
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
+
+With `promptSuggestions` enabled, the live feed can deliver
+`orchestration:prompt-suggestion` with `{threadId, turnId, text}` to readers
+of that session. It follows the same thread filter as other session events.
+This optional provider prediction has no replay cursor and is absent from
+stored events. Only show it for the latest completed turn in that session.
+An engine can also include a follow-up in its ordinary reply.
 
 ### Run status and open requests
 
@@ -2638,6 +2647,12 @@ replays persisted events in pages of at most 64 rows and approximately 1 MiB
 the same connection, so CLI observers do not see a false completion. A snapshot
 reconciles compacted activity/projection notifications; per-session read access
 is checked again before queued content is written.
+
+When a client leaves during a snapshot, Station releases its presence and
+subscription immediately. If the snapshot later finishes, that disconnect
+is a normal client close. A cancelled `GET /api/orchestration/sessions/read-model`
+inventory read records HTTP 499 when it rejects with the request's own abort
+reason. Other read failures remain errors.
 
 Station's SessionDetail subscribes to the tab's shared orchestration feed and
 filters canonical events by Session id. Closing a detail releases its local

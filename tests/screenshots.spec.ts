@@ -1768,6 +1768,60 @@ function projectDetailFixture(
     });
 }
 
+/**
+ * `GET /api/projects/:slug/layouts` fixture for a project with no stored
+ * layouts (`layoutCount: 0` above counts stored ones). The route still lists
+ * the built-in Tasks view for it, so an empty list is not one of its answers.
+ */
+function projectLayoutsFixture(
+  project: GalleryProjectFixture,
+): (route: Route) => Promise<void> {
+  const { slug, name, type, icon, description } = BUILTIN_TASKS_LAYOUT;
+  return (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [
+          {
+            id: `p-${project.slug}:${slug}`,
+            projectSlug: project.slug,
+            slug,
+            name,
+            type,
+            icon,
+            description,
+            origin: 'builtin',
+            presentation: 'tabs',
+          },
+        ],
+      },
+    });
+  };
+}
+
+/**
+ * Home offers "Last project" only once it has resolved the first project from
+ * that project's layouts, so the card proves the workspace loaded: a loading,
+ * failed or empty Home has none. A phone's full-screen dock hides Home but
+ * keeps it mounted, so only a wider screen can show the card.
+ */
+async function expectGalleryHomeResolved(
+  page: Page,
+  project: GalleryProjectFixture,
+): Promise<void> {
+  const lastProject = page
+    .locator('#station-main .home-view__action')
+    .filter({ hasText: 'Last project' })
+    .filter({ hasText: project.name });
+  if ((page.viewportSize()?.width ?? 0) > 600)
+    await expect(lastProject).toBeVisible();
+  else await expect(lastProject).toBeAttached();
+  // Absent from the document, not only covered by a dialog or the dock.
+  await expect(page.getByText("Couldn't load your workspace")).toHaveCount(0);
+}
+
 /** Keep the selected Project fixture available through both captures. */
 function overlayDockProjectMismatchHooks(
   resyncOnly = false,
@@ -2006,7 +2060,7 @@ async function chooseGalleryNewChatProject(
   ).toBeVisible();
 }
 
-/** Keep selected Project list/detail fixtures alive until the capture finishes. */
+/** Keep selected Project list/detail/layouts fixtures alive until the capture finishes. */
 function withGalleryProjectsList(
   projects: GalleryProjectFixture[],
   assertions: (page: Page) => Promise<void>,
@@ -2106,10 +2160,19 @@ function withGalleryProjectsList(
             `**/api/projects/${project.slug}`,
             projectDetailFixture(project),
           ),
+          await withRoute(
+            page,
+            `**/api/projects/${project.slug}/layouts`,
+            projectLayoutsFixture(project),
+          ),
         );
       }
     },
-    afterGoto: assertions,
+    afterGoto: async (page) => {
+      await assertions(page);
+      // After the scene's own steps: this is the state being photographed.
+      if (projects[0]) await expectGalleryHomeResolved(page, projects[0]);
+    },
     cleanup: async () => {
       for (const cleanup of cleanups) await cleanup();
       cleanups = [];
@@ -3508,10 +3571,12 @@ function pullRequestWatchScreens(): Screen[] {
         },
         async afterGoto(page) {
           await expect(
-            page.getByText('Add a repository to use pull requests'),
+            page.getByText('This folder has no Git repository', {
+              exact: true,
+            }),
           ).toBeVisible();
           await expect(
-            page.getByRole('button', { name: 'Open Sources' }),
+            page.getByRole('button', { name: 'Choose a folder' }),
           ).toBeVisible();
           await expect(
             page.getByRole('switch', { name: 'Watch Task pull requests' }),
@@ -4814,8 +4879,25 @@ function projectOverviewScreens(): Screen[] {
                   ? /\/settings$/
                   : /\/settings\?section=workspace$/,
               );
+              // Project settings shows one section at a time. A retired
+              // Overview link opens on General, or on a phone on the list of
+              // sections.
+              if (surface === 'overview-settings' && phone) {
+                await expect(
+                  page
+                    .getByRole('navigation', {
+                      name: 'Project settings sections',
+                    })
+                    .getByText('General', { exact: true }),
+                ).toBeVisible();
+                return;
+              }
               await expect(
-                page.getByRole('heading', { name: 'Workspace', exact: true }),
+                page.getByRole('heading', {
+                  name:
+                    surface === 'overview-settings' ? 'General' : 'Workspace',
+                  exact: true,
+                }),
               ).toBeVisible();
               return;
             }
@@ -5094,7 +5176,7 @@ function projectRepositorySourceScreens(): Screen[] {
         return {
           name: `project-repository-${accessDetails ? 'access' : 'sources'}-${theme}-${viewport.width === DESKTOP.width ? 'desktop' : 'mobile'}`,
           title: `Project repository sources — ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=resources`,
+          path: `/projects/${slug}/files`,
           viewport,
           async beforeGoto(page) {
             request = createAuthenticatedE2ERequest(page.request);
@@ -5338,10 +5420,11 @@ function projectRepositorySourceScreens(): Screen[] {
                   name: 'Repositories',
                   exact: true,
                 });
-            const header = await page.locator('.detail-header').boundingBox();
-            const body = await page
-              .locator('.project-settings__body')
-              .boundingBox();
+            // Sources live on the Project's Files page, a flow page: the
+            // shell's route outlet scrolls it, Project bar included, between
+            // the toolbar and the collapsed dock.
+            const header = await page.locator('.app-toolbar').boundingBox();
+            const body = await page.locator('.content-view').boundingBox();
             const subject = await target.boundingBox();
             expect(header).not.toBeNull();
             expect(body).not.toBeNull();
@@ -5357,11 +5440,9 @@ function projectRepositorySourceScreens(): Screen[] {
                 Math.abs(((await target.boundingBox())?.y ?? 0) - top),
               )
               .toBeLessThan(3);
-            const scroller = await page
-              .locator('.project-settings__body')
-              .boundingBox();
+            const scroller = await page.locator('.content-view').boundingBox();
             const pinnedHeader = await page
-              .locator('.detail-header')
+              .locator('.app-toolbar')
               .boundingBox();
             const dock = await page
               .locator('.chat-dock.is-collapsed')
@@ -6854,12 +6935,13 @@ function projectLibraryStateScreens(state: string): Screen[] {
             .first()
             .boundingBox();
           expect(gutter?.x).toBeGreaterThanOrEqual(16);
+          // Only a connected library the operator manages accepts imports.
           await expect(
             files.getByRole('button', {
               name: 'Import documents',
               exact: true,
             }),
-          ).toHaveCount(0);
+          ).toHaveCount(state === 'knowledge-libraries-disconnect' ? 1 : 0);
           if (capturesKnowledgeLibraries) {
             await showGalleryKnowledgeLibraries(
               files,
@@ -7801,7 +7883,7 @@ function personMentionScreens(): Screen[] {
           path: `/projects/gallery-onboarding?section=room&message=${id}`,
         },
         interrupt: 'default',
-        ...(read ? { readAt: createdAt, readBy: 'web:gallery' } : {}),
+        ...(read ? { readAt: createdAt, readBy: 'local:gallery' } : {}),
       },
     },
     createdAt,
@@ -7850,6 +7932,11 @@ function personMentionScreens(): Screen[] {
               name: /Priya Natarajan mentioned you in #general\s*, unread/,
             }),
           ).toBeVisible();
+          const read = section.getByRole('button', {
+            name: /^Jonas Berg mentioned you in #design/,
+          });
+          await expect(read).toBeVisible();
+          await expect(read).not.toHaveAccessibleName(/unread/);
           if (viewport.width === MOBILE.width)
             await expectTouchTarget(
               section.getByRole('button').first(),
@@ -7954,7 +8041,14 @@ function projectFactoryScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory');
             if (!enabled) {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(
+                page.getByText('Factory inspection is off', { exact: true }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory', exact: true }),
@@ -8137,7 +8231,16 @@ function factoryRehearsalScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory-runs');
             if (mode === 'off') {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(
+                page.getByText('The Factory runs preview is off', {
+                  exact: true,
+                }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory runs', exact: true }),
@@ -8145,11 +8248,9 @@ function factoryRehearsalScreens(): Screen[] {
               return;
             }
             await expect(
-              section.getByText('Rehearsal only. No model runs.'),
+              section.getByText('Choose how stages run'),
             ).toBeVisible();
-            await section
-              .getByRole('button', { name: 'New rehearsal' })
-              .click();
+            await section.getByRole('button', { name: 'New run' }).click();
             await section
               .getByRole('button', { name: 'Check blueprint' })
               .click();
@@ -11822,7 +11923,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Dictate message|Microphone unavailable)$/,
+              name: /^(Dictate message|Set up dictation|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },

@@ -125,6 +125,8 @@ and Escape dismisses it from the draft. A keyboard-focused trigger opens the
 modal surface with its usual focus management.
 
 A surface that owns focus on close can set `restoreFocusOnClose={false}`.
+A caller can also turn it off while the dialog is open, which leaves focus where
+it is: New Project does this when Create succeeds, so the new page takes focus.
 Open chat uses this to return focus to its opener on dismissal and move focus
 to the selected chat's composer when it becomes ready.
 
@@ -260,7 +262,9 @@ focused. The bar's 44px row starts under the band, so the grip never lies over
 the title or the controls, and the band's grab area reaches up over the page
 rather than down over them. On a short touch window (540px or less in height,
 such as a phone held sideways), where the bar is 45px, the band is 4px and lies
-over the row's top edge. A full-screen dock hides the page under
+over the row's top edge. In that short window an open bottom dock fills
+the space below the safe area, covering the toolbar even at Half.
+A full-screen dock hides the page under
 it; a drag down from full screen paints the page again for the length of the
 drag, still inert, so the dock uncovers the page and not a blank
 ([`DockShell.css`](../../src-ui/src/components/chat-dock/DockShell.css)).
@@ -289,11 +293,13 @@ it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
-them. A modal dialog supersedes notification chrome. A notice starts under
-the app toolbar, and under a full-screen chat's own bar when there is one, on
-a phone or a computer, so it never stands on that bar's controls
-(`--notice-chat-bar-clearance`). A dock that is not full screen has its bar
-down the window, clear of a notice.
+them. A modal dialog supersedes notification chrome. A notice clears the
+app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
+When an open bottom dock covers the toolbar on a short touch screen,
+measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
+If the [notification stack](../design/notification-delivery.md) fails to
+load, give Retry its own row above visible page and Project headers.
+Headers behind a maximized dock stay mounted and need no extra space.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;
@@ -365,6 +371,15 @@ separate document publisher, installed by `main.tsx`, exposes
 `--visual-viewport-bottom-inset` for fixed siblings; a fixed bottom sheet that
 is not a `ResponsiveDialogSurface` (the phone notifications sheet) docks at that
 inset, not at `bottom: 0`, so iOS Safari's floating toolbar does not cover it.
+It also publishes `--visual-viewport-top` (`visualViewport.offsetTop`). When
+the software keyboard opens on iOS, WebKit scrolls the document to the focused
+field but leaves the layout viewport, which fixed and sticky boxes are placed
+against, where it was. The chat dock follows the visible area through
+`--chat-visual-viewport-top`, and the phone app toolbar uses
+`--visual-viewport-top` as its sticky `top`, so the toolbar and the status bar
+behind it stay on screen above the dock instead of scrolling off and leaving a
+blank band. The value is 0 wherever the visible area starts at the layout
+viewport's top.
 [useSoftKeyboardTarget](../../src-ui/src/hooks/useSoftKeyboardTarget.ts) derives
 an open software keyboard from a focused text entry plus a keyboard-sized
 inset; the collapsed phone dock bar hides while it types into another surface.
@@ -380,7 +395,10 @@ Keep one bounded scroll owner per region; use overscroll containment where a
 sheet should not scroll the page behind it. The outer `.app__main` frame uses
 `overflow: clip` where supported so section focus cannot pan the toolbar away;
 its explicit minimum sizes keep phone flex layouts shrinkable. Nested
-`.content-view` and region bodies retain their own scrolling. Older WebViews
+`.content-view` and region bodies retain their own scrolling. When the
+desktop grid gives Chat its own row, `.content-view` uses zero bottom
+padding and scroll padding. Reserving the row a second time can put a
+centered Settings heading behind the toolbar. Older WebViews
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to
@@ -403,6 +421,11 @@ flight; the request stays open in its chat. Its body opens that chat: when the
 phone Chats list covers the chat it names, the list closes and the request's
 card is brought into view. A tap on the queue's own trigger still opens the
 queue while the chat is covered.
+
+With Swipe actions enabled, swiping left on a phone Inbox update reveals
+its available controls. **Snooze** opens the time choices. **Mark done**
+offers Undo. The controls share the row’s height with its content so that
+wrapped labels stay inside the row.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
@@ -598,8 +621,14 @@ cannot add a scroll row below a dock that fills the viewport.
 On a phone the Station chip shows its dot and a chevron in every state; its
 accessible name carries the Station's name and any state word. The app wordmark
 wraps away whole before the chip yields space, and the home logo stays.
-Holding the Station chip reveals the full name. The notification badge shows `9+` above nine, and the
-button's accessible name states the exact count.
+Holding the Station chip reveals the full name. The Inbox badge shows `9+`
+above nine, and the button's accessible name states the exact count.
+
+Reserve space for the toolbar actions before sizing the breadcrumb. On direct
+pane routes up to 480px wide, the Project link sits above the pane title. Long
+names can truncate within that space. The account button stays fully visible
+and its accessible name includes the displayed initials when the account
+preview is on.
 
 [`toolbar-reachability`](../../tests/toolbar-reachability.spec.ts) checks
 each visible control's center and the right gutter with a long Station name
@@ -653,7 +682,8 @@ trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its
-trigger scrolls out of the viewport. Its layer is the one just above whatever
+trigger scrolls out of the viewport. If its rows change while it is open, it
+stays open and is placed again. Its layer is the one just above whatever
 hosts its trigger: the highest z-index among the trigger's ancestors and among
 the overlays it was opened from, which
 [`ResponsiveDialogSurface`](../../src-ui/src/components/ResponsiveDialogSurface.tsx)
@@ -736,8 +766,8 @@ another way. An item with a `⋯` opens that same menu through the
 [`TurnActionsMenu`](../../src-ui/src/components/chat/TurnActionsMenu.tsx)).
 An item with no `⋯`, such as a file in the tree, opens a
 [`ContextMenu`](../../src-ui/src/components/ContextMenu.tsx) at the pointer, on
-the layer above whatever hosts the item. A phone inbox row's hold opens its
-Details sheet.
+the layer above whatever hosts the item. In the phone Chats list, a hold selects
+the row. Elsewhere a phone inbox row's hold opens its Details sheet.
 
 Wire the gesture with
 [`useContextMenuGesture`](../../src-ui/src/hooks/useContextMenuGesture.ts).
@@ -751,14 +781,21 @@ item opened never starts a hold on the item, and a right-click there is that
 surface's own. The platform's own long-press `contextmenu` for the same hold
 is refused to the platform. On the item or its `⋯` menu's backdrop it reopens
 the menu, which Chromium's long-press can close by moving focus. Opens must be
-idempotent. Set `touchHold: false` on mostly
+idempotent. While a finger is down on
+an item with a hold, the hook refuses the platform's drag and text selection there:
+Android starts a draggable row's drag just before the hold completes and cancels
+the touch. A mouse on the same device still drags. Set `touchHold: false` on mostly
 selectable text: chat messages open their menu only on a mouse right-click,
 because a held finger there selects text. `useLongPress` is a different
 gesture: one control whose click it owns, plus a second act behind a hold.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),
-a text-entry field, and a press on selected text. The terminal opens its own
+a text-entry field, and a press on selected text. A menu with no pointer
+(0, 0) or no button (`button === -1`) acts on a selection inside its target.
+Android's WebView sends a buttonless one, just outside the selected text, when
+a selection-handle drag ends. Refusing it would hide the selection toolbar
+(Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
 answered alone. Because the Shift case requires
 the right mouse button, Shift+F10 is meant to open Station's menu. That rests on
@@ -772,9 +809,11 @@ origin gets the guard's one menu of its own: Open link (a click on the link, so
 it routes the way a left-click does) and Copy link. A browser tab keeps the
 browser's own menu. The behavior is covered in jsdom by the
 `*.contextMenu.test.tsx` suites, `NativeContextMenuGuard.test.tsx`, and the hold
-cases in `FileTreePanel.test.tsx` and `InboxRow.test.tsx`, and was rendered in
-Chromium. It has not been verified in WKWebView or WebView2, or on an iOS or
-Android device.
+cases in `FileTreePanel.test.tsx`, `InboxRow.test.tsx` and
+`InboxRow.touchHold.test.tsx`, and was rendered in
+Chromium. A Chats row's hold was also checked in Chrome on an Android emulator
+and Safari on an iOS simulator. Nothing here has been verified in WKWebView or
+WebView2, or on a physical phone.
 
 ### Chat list swipe actions
 
@@ -807,12 +846,13 @@ unverified.
 
 ### Coding on a phone
 
-The built-in Coding layout keeps Chat in its workbench at phone widths, with
-Files, Diff, and Terminal available as drill-ins. It suspends the ambient chat
-controller and leaves unrelated dock state intact. Its chat header does not
-repeat the app toolbar’s navigation and Station controls. VisualViewport fitting
-bounds the workbench above the on-screen keyboard; actual device and browser
-checks remain necessary.
+Legacy built-in Coding links open Chat. A Project layout that declares
+`presentation: 'stack'` and `primary: 'chat'` keeps Chat in its workbench and
+suspends the dock’s Chat controller. On a phone, the tool picker opens a
+declared pane in place of Chat. On wide screens, opening a file from Files
+shows its preview beside Chat. **Back to Files** returns to the file tree
+without adding a browser history entry. Check keyboard fitting on a real
+phone as well as in the browser emulator.
 
 ### Phone chat shell
 

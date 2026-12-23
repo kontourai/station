@@ -1,0 +1,7 @@
+{
+  "revision": "0b170f075f0e846bcfcb68f2a7a7084cbaa9a034",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Settings coverage matrix and UX-13 scope. Extracting the stored instruction fixture preserves both read paths, the reset confirmation assertions and cancellation. Navigation, persistence and keyboard coverage are unchanged.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

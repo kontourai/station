@@ -1,0 +1,7 @@
+{
+  "revision": "8cff6dc0681ec5b1b5797b5542f1542e0d25535a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rewrote §3.3: anchors are @[q:N|id] numbered markers in reading order, renumbered on cite and chip removal, chip carries the quoted words; every Cite focuses the composer after the marker, raising the phone keyboard (Android via the native keyboard window). Checked against composer-mentions.ts, ComposerMentionChips.tsx and ConversationBody.tsx.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

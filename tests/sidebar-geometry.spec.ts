@@ -1,9 +1,11 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
+import { expect, type Page } from '@playwright/test';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Browser geometry and keyboard proof for the Quiet tree workspace map.
 const CENTER_TOLERANCE_PX = 2;
-const CHIP = '.sidebar__layout-chips .sidebar__layout-chip';
+const VIEW_NAMES = ['Overview', 'Tasks', 'Chat', 'Knowledge', 'Release review'];
 
 /**
  * Several real-length names exercise the vertical view list. Registered after `seedOrchestrationRoutes` so it wins: a later
@@ -22,26 +24,46 @@ async function seedManyLayouts(page: Page) {
     icon: '🧩',
     ...layout,
   }));
-  await page.route('**/api/projects/dev/layouts', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: layouts }),
-    }),
-  );
+  const reads = {
+    layouts,
+    'operating-state/availability': { hasBuilderRun: false },
+    'chat-defaults': {
+      version: 'station.project-chat-defaults/v1',
+      projectSlug: 'dev',
+      model: { selection: 'fixed', lastUsed: [] },
+      approvalMode: { selection: 'fixed', resolved: { source: 'none' } },
+    } satisfies ProjectChatDefaultsView,
+  };
+  for (const [path, data] of Object.entries(reads)) {
+    await page.route(`**/api/projects/dev/${path}`, (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      return route.fulfill({ json: { success: true, data } });
+    });
+  }
 }
 
 async function openDevProject(page: Page) {
   await seedManyLayouts(page);
-  // Only the selected project renders its configured views.
   await page.goto('/projects/dev');
-  await expect(page.locator(CHIP).first()).toBeVisible();
+  const views = page.getByRole('toolbar', {
+    name: 'Dev views in sidebar',
+    exact: true,
+  });
+  await expect(views).toHaveAttribute('aria-orientation', 'vertical');
+  // Overview precedes configured views. A retained Coding layout stays out of navigation.
+  const buttons = views.getByRole('button');
+  await expect(buttons).toHaveCount(VIEW_NAMES.length);
+  for (const [index, name] of VIEW_NAMES.entries()) {
+    await expect(buttons.nth(index)).toHaveAccessibleName(name);
+  }
   await expect(
     page.getByRole('dialog', { name: 'Starting Station', exact: true }),
   ).toBeHidden();
+  return views;
 }
 
-test.describe('Sidebar layout chips and header lockup geometry (#2063)', () => {
+test.describe('Workspace map views and header geometry', () => {
   test.beforeEach(async ({ page }) => {
     await seedOrchestrationRoutes(page);
   });
@@ -49,72 +71,55 @@ test.describe('Sidebar layout chips and header lockup geometry (#2063)', () => {
   test('project views stack vertically without widening the rail', async ({
     page,
   }) => {
-    await openDevProject(page);
-    const metrics = await page.locator(CHIP).evaluateAll((elements) =>
-      elements.map((element) => {
-        const box = element.getBoundingClientRect();
-        return { x: box.x, right: box.right, top: box.top, bottom: box.bottom };
-      }),
+    const views = await openDevProject(page);
+    const buttons = views.getByRole('button');
+    const metrics = await buttons.evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
     );
-    expect(metrics).toHaveLength(5);
     const sidebar = await page.locator('.sidebar').boundingBox();
     if (!sidebar) throw new Error('workspace map has no bounds');
+    expect(metrics).toHaveLength(VIEW_NAMES.length);
     for (const [index, row] of metrics.entries()) {
       expect(row.x).toBeGreaterThan(sidebar.x);
       expect(row.right).toBeLessThanOrEqual(sidebar.x + sidebar.width + 1);
       if (index > 0)
         expect(row.top).toBeGreaterThanOrEqual(metrics[index - 1].bottom);
     }
-    await page.locator(CHIP).last().focus();
-    await expect(page.locator(CHIP).last()).toBeInViewport();
+    await buttons.first().focus();
+    await page.keyboard.press('End');
+    await expect(buttons.last()).toBeFocused();
+    await expect(buttons.last()).toBeInViewport({ ratio: 1 });
   });
 
-  test('the view list is one tab stop whose Up and Down keys move focus', async ({
+  test('the vertical list has one tab stop and remembers where focus left', async ({
     page,
   }) => {
-    await openDevProject(page);
-
-    const names = async () =>
-      page.locator(CHIP).evaluateAll((elements) =>
-        elements.map((element) => ({
-          text: element.textContent,
-          tabIndex: (element as HTMLElement).tabIndex,
-        })),
-      );
-
-    // One tab stop: a keyboard reader passes the whole row in one Tab, rather
-    // than the one-Tab-per-layout the nested tree charged.
-    expect((await names()).filter((chip) => chip.tabIndex === 0).length).toBe(
-      1,
-    );
-
-    await page.locator(CHIP).first().focus();
-    const viewButton = (name: string) =>
-      page
-        .getByRole('toolbar', { name: 'Dev layouts' })
-        .getByRole('button', { name, exact: true });
-    await expect(viewButton('Coding')).toBeFocused();
-
-    await page.keyboard.press('ArrowDown');
-    await expect(viewButton('Tasks')).toBeFocused();
-    await page.keyboard.press('ArrowDown');
-    await expect(viewButton('Chat')).toBeFocused();
-    await page.keyboard.press('ArrowUp');
-    await expect(viewButton('Tasks')).toBeFocused();
-    await page.keyboard.press('End');
-    await expect(viewButton('Release review')).toBeFocused();
-    await page.keyboard.press('Home');
-    await expect(viewButton('Coding')).toBeFocused();
-
-    // The tab stop followed the focus, so Tab re-enters where the reader left.
-    expect((await names()).filter((chip) => chip.tabIndex === 0).length).toBe(
-      1,
-    );
+    const views = await openDevProject(page);
+    const view = (name: string) =>
+      views.getByRole('button', { name, exact: true });
+    const stop = views.locator('button[tabindex="0"]');
+    await expect(stop).toHaveCount(1);
+    await expect(stop).toHaveAccessibleName('Overview');
+    await expect(view('Overview')).toHaveAttribute('aria-current', 'page');
+    await stop.focus();
+    for (const [key, name] of [
+      ['ArrowDown', 'Tasks'],
+      ['ArrowDown', 'Chat'],
+      ['ArrowUp', 'Tasks'],
+      ['End', 'Release review'],
+      ['Home', 'Overview'],
+      ['ArrowUp', 'Release review'],
+    ]) {
+      await page.keyboard.press(key);
+      await expect(view(name)).toBeFocused();
+      await expect(stop).toHaveCount(1);
+      await expect(stop).toHaveAccessibleName(name);
+    }
+    await page.keyboard.press('Tab');
+    await expect(views.locator(':focus')).toHaveCount(0);
+    await page.keyboard.press('Shift+Tab');
+    await expect(view('Release review')).toBeFocused();
   });
-
-  // The phone drawer's own chip geometry — the 44px floor and the wrap that
-  // keeps it from widening the drawer — is swept against a REAL seeded project
-  // in `mobile-surface-sweep.spec.ts`, beside the other phone floors.
 
   test('collapsed project tiles stay centered in the rail', async ({
     page,

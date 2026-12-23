@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { KnowledgeSourceSearch } from '../components/KnowledgeSourceSearch';
 import {
@@ -575,3 +583,50 @@ test('a grouped search never guesses a write destination or accepts a foreign re
   });
   expect(screen.getByRole('button', { name: 'Add note' })).toBeTruthy();
 });
+
+test('a disconnect in another client retires the visible citation without repeating a search', async () => {
+  const { useKnowledgeRootsQuery } = await vi.importActual<
+    typeof import('@kontourai/station-sdk')
+  >('@kontourai/station-sdk');
+  state.roots.mockImplementation(useKnowledgeRootsQuery);
+  const authority = {
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  };
+  setClientCredentialResolver(() => ({
+    origin: authority.apiBase,
+    requestAuthority: authority,
+  }));
+  let connected = true;
+  const registry = vi.fn(async (url: string) => {
+    if (url !== `${authority.apiBase}/api/knowledge/roots`)
+      throw new Error('Unexpected request');
+    return Response.json({
+      success: true,
+      data: connected ? [root, project] : [project],
+    });
+  });
+  vi.stubGlobal('fetch', registry);
+  try {
+    mountSources();
+    const input = await screen.findByRole('searchbox', {
+      name: 'Search all sources',
+    });
+    fireEvent.change(input, { target: { value: 'Original' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.click(await screen.findByText(hit.title));
+    expect(screen.getByRole('button', { name: 'Copy citation' })).toBeTruthy();
+    await waitFor(() => expect(registry.mock.calls.length).toBeGreaterThan(1));
+    connected = false;
+    await screen.findByText(/Source changed/, {}, { timeout: 8000 });
+    expect(screen.queryByText(hit.title)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy citation' })).toBeNull();
+    expect(state.search).toHaveBeenCalledTimes(1);
+  } finally {
+    cleanup();
+    state.roots.mockReset();
+    setClientCredentialResolver(undefined);
+    vi.unstubAllGlobals();
+  }
+}, 12000);

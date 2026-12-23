@@ -95,10 +95,8 @@ import {
 } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { ensureOrchestrationEventStream } from '../hooks/orchestration/ensureOrchestrationEventStream';
-import {
-  drainQueuedMessageOnTurnCompleted,
-  sendPendingMessageNow,
-} from '../hooks/orchestration/queueDrain';
+import { drainQueuedMessageOnTurnCompleted } from '../hooks/orchestration/queueDrain';
+import { sendPendingMessageNow } from '../hooks/orchestration/sendPendingMessageNow';
 
 let index = 0;
 let API = '';

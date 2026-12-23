@@ -3,10 +3,11 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { execGitSync } from '../../../utils/git-exec.js';
@@ -271,8 +272,41 @@ describe('VeritasReadinessService.initWorkspace', () => {
     const service = new VeritasReadinessService({ runCli });
     const result = await service.initWorkspace(cwd);
     expect(result.outcome).toBe('no-cli');
-    expect(result.command).toContain('veritas init');
+    expect(result.command).toBe('npm install -D @kontourai/veritas');
     expect(runCli).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['pnpm@11.25.0', 'pnpm add -D'],
+    ['yarn@4.2.0', 'yarn add -D'],
+    ['bun@1.2.0', 'bun add -D'],
+    ['unexpected', 'npm install -D'],
+  ])(
+    'an existing .veritas without a CLI needs a local install (%s)',
+    async (packageManager, install) => {
+      const cwd = makeWorkspace({ cliBin: false, record: null });
+      writeFileSync(
+        join(cwd, 'package.json'),
+        JSON.stringify({ packageManager }),
+      );
+      const runCli = stubRunner({ stdout: '' });
+      const service = new VeritasReadinessService({ runCli });
+      expect(await service.initWorkspace(cwd)).toEqual({
+        outcome: 'no-cli',
+        command: `${install} @kontourai/veritas`,
+      });
+      expect(runCli).not.toHaveBeenCalled();
+    },
+  );
+
+  test('the pnpm workspace root needs explicit root installation', async () => {
+    const cwd = makeWorkspace({ cliBin: false, record: null });
+    writeFileSync(join(cwd, 'pnpm-lock.yaml'), '');
+    writeFileSync(join(cwd, 'pnpm-workspace.yaml'), 'packages: []');
+    expect(await new VeritasReadinessService().initWorkspace(cwd)).toEqual({
+      outcome: 'no-cli',
+      command: 'pnpm add -w -D @kontourai/veritas',
+    });
   });
 
   test('a non-zero init exit surfaces a VeritasCliError', async () => {
@@ -475,6 +509,30 @@ describe('VeritasReadinessService.getReadiness', () => {
     }
   });
 
+  test('a corrupt full report fails closed and a retry reads a new record', async () => {
+    const cwd = makeWorkspace();
+    const path = join(
+      cwd,
+      '.kontourai',
+      'veritas',
+      'evidence',
+      'veritas-123.json',
+    );
+    writeFileSync(path, '{');
+    const service = new VeritasReadinessService({
+      runCli: stubRunner({ stdout: cliStdout() }),
+    });
+    await expect(service.getReadiness(cwd)).rejects.toBeInstanceOf(
+      VeritasCliError,
+    );
+
+    writeFileSync(path, JSON.stringify(evidenceRecord()));
+    await expect(service.getReadiness(cwd)).resolves.toMatchObject({
+      overall: 'ready',
+      cli: { runId: 'veritas-123' },
+    });
+  });
+
   test('throws a typed CLI error (exit code + stderr tail) on hard failure', async () => {
     const cwd = makeWorkspace({ record: null });
     const service = new VeritasReadinessService({
@@ -537,14 +595,32 @@ describe('VeritasReadinessService.getReadiness', () => {
     expect(snapshotA).toBe(snapshotB);
   });
 
-  test('passes --check through to the CLI', async () => {
+  test('a cached check cannot answer a different check or full readiness', async () => {
     const cwd = makeWorkspace();
-    const calls: Array<{ cwd: string; binPath: string; args: string[] }> = [];
-    const service = new VeritasReadinessService({
-      runCli: stubRunner({ stdout: cliStdout() }, calls),
+    const runCli = vi.fn(async (_cwd: string, _bin: string, args: string[]) => {
+      const check = args.includes('--check')
+        ? args[args.indexOf('--check') + 1]
+        : 'full';
+      return {
+        stdout: cliStdout({ message: check }),
+        stderr: '',
+        exitCode: 0,
+      };
     });
-    await service.getReadiness(cwd, { check: 'evidence' });
-    expect(calls[0].args).toEqual([
+    const service = new VeritasReadinessService({
+      runCli,
+    });
+    for (const check of [
+      'evidence',
+      'evidence',
+      'coverage',
+      undefined,
+    ] as const) {
+      const snapshot = await service.getReadiness(cwd, { check });
+      expect(snapshot.cli.message).toBe(check ?? 'full');
+    }
+    expect(runCli).toHaveBeenCalledTimes(3);
+    expect(runCli.mock.calls[0][2]).toEqual([
       'readiness',
       '--check',
       'evidence',
@@ -562,11 +638,22 @@ describe.skipIf(!process.env.VERITAS_READINESS_E2E_BIN)(
   'VeritasReadinessService (real CLI, opt-in)',
   () => {
     test('produces a snapshot from a real veritas init workspace', async () => {
-      const { execFileSync } = await import('node:child_process');
       const cwd = mkdtempSync(join(tmpdir(), 'veritas-readiness-e2e-'));
       cleanupDirs.push(cwd);
-      const bin = process.env.VERITAS_READINESS_E2E_BIN as string;
+      const bin = process.env.VERITAS_READINESS_E2E_BIN;
+      if (!bin) throw new Error('Missing Veritas binary');
       execGitSync(['init', '-q'], { cwd });
+      // Veritas reads HEAD, so the fixture needs a commit before its staged
+      // changes. Identity is this repository's own, and only this empty
+      // commit skips signing.
+      execGitSync(['config', 'user.email', 'veritas-fixture@example.invalid'], {
+        cwd,
+      });
+      execGitSync(['config', 'user.name', 'Veritas Fixture'], { cwd });
+      execGitSync(
+        ['commit', '--allow-empty', '--no-gpg-sign', '-q', '-m', 'initial'],
+        { cwd },
+      );
       writeFileSync(
         join(cwd, 'package.json'),
         JSON.stringify({
@@ -575,41 +662,36 @@ describe.skipIf(!process.env.VERITAS_READINESS_E2E_BIN)(
           scripts: { test: 'exit 0' },
         }),
       );
-      execFileSync(bin, ['init', '--project-name', 'fixture'], {
-        cwd,
-        windowsHide: true,
+      execGitSync(['add', 'package.json'], { cwd });
+      execGitSync(
+        [
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.test',
+          'commit',
+          '-qm',
+          'Baseline',
+        ],
+        { cwd },
+      );
+      const service = new VeritasReadinessService();
+      expect(await service.initWorkspace(cwd)).toEqual({
+        outcome: 'no-cli',
+        command: 'npm install -D @kontourai/veritas',
       });
-      execGitSync(['add', '-A'], { cwd });
-
-      const service = new VeritasReadinessService({
-        runCli: async (runCwd, _binPath, args) => {
-          const { execFile } = await import('node:child_process');
-          return new Promise((resolvePromise) => {
-            execFile(
-              bin,
-              args,
-              { cwd: runCwd, windowsHide: true },
-              (error, stdout, stderr) => {
-                resolvePromise({
-                  stdout: String(stdout),
-                  stderr: String(stderr),
-                  exitCode:
-                    error &&
-                    typeof (error as { code?: unknown }).code === 'number'
-                      ? ((error as { code: number }).code as number)
-                      : error
-                        ? 1
-                        : 0,
-                });
-              },
-            );
-          });
-        },
-      });
-      // Bypass detectWorkspace's bin lookup by faking a local binary.
+      expect(existsSync(join(cwd, '.veritas'))).toBe(false);
       const binDir = join(cwd, 'node_modules', '.bin');
       mkdirSync(binDir, { recursive: true });
-      writeFileSync(join(binDir, 'veritas'), '#!/bin/sh\nexit 0\n');
+      symlinkSync(
+        resolve(bin),
+        join(binDir, process.platform === 'win32' ? 'veritas.cmd' : 'veritas'),
+      );
+      expect(await service.initWorkspace(cwd)).toEqual({ outcome: 'created' });
+      expect(await service.initWorkspace(cwd)).toEqual({
+        outcome: 'already-initialized',
+      });
+      execGitSync(['add', '-A'], { cwd });
 
       const snapshot = await service.getReadiness(cwd);
       expect(snapshot.cli.runId).toMatch(/^veritas-/);

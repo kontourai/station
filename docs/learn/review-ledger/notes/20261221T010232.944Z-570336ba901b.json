@@ -1,0 +1,13 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Only addition: an exception row for ComputerAccessSection.tsx; other rows and the inventory format unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Only addition: an exception row for ComputerAccessSection.tsx; other rows and the inventory format unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only addition: an exception row for ComputerAccessSection.tsx; other rows and the inventory format unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Only addition: an exception row for ComputerAccessSection.tsx; other rows and the inventory format unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}
