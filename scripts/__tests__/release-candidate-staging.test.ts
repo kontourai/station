@@ -443,8 +443,15 @@ function nativeProducers(
     mkdirSync(dirname(path), { recursive: true });
     const bytes = Buffer.from(`${artifact}/${file}\n`);
     writeFileSync(path, bytes);
-    if (signed)
-      writeFileSync(`${path}.sig`, minisignSignature(bytes, privateKey, keyId));
+    // sign-desktop-updates uploads every signature as one separate artifact.
+    if (signed) {
+      const signatures = join(artifacts, 'station-desktop-update-signatures');
+      mkdirSync(signatures, { recursive: true });
+      writeFileSync(
+        join(signatures, `${file}.sig`),
+        minisignSignature(bytes, privateKey, keyId),
+      );
+    }
   };
   for (const [artifact, stem, primary, updater] of [
     ['station-desktop-macos-aarch64', 'macos-aarch64', 'dmg', 'app.tar.gz'],
@@ -713,14 +720,18 @@ function assembleInventory(
   env: Record<string, string>,
   updaterPublicKey: string,
 ) {
-  return bash(
-    stepRun(
-      'assemble-draft',
-      named('Assemble and validate one deterministic inventory'),
-    ),
-    work,
-    { ...env, TAURI_SIGNING_PUBLIC_KEY: updaterPublicKey },
+  // The step takes the Stable key from reviewed source. Rehearse it with the
+  // key this producer set was signed with, replacing only that command.
+  const reviewed = 'node scripts/lib/desktop-updater-keys.mjs --print stable';
+  const run = stepRun(
+    'assemble-draft',
+    named('Assemble and validate one deterministic inventory'),
   );
+  expect(run.split(reviewed)).toHaveLength(2);
+  return bash(run.replace(reviewed, `printf '%s\\n' "$REHEARSAL_KEY"`), work, {
+    ...env,
+    REHEARSAL_KEY: updaterPublicKey,
+  });
 }
 
 describe('a release candidate stages through release.yml to a validated draft inventory (#4929)', () => {
@@ -737,6 +748,37 @@ describe('a release candidate stages through release.yml to a validated draft in
 
     const inventoryStep = assembleInventory(work, env, updaterPublicKey);
     expect(inventoryStep.status, inventoryStep.stderr).toBe(0);
+
+    // Publication's check: a genuine candidate signed with any other key, as
+    // v0.2.0-rc.4 and earlier were, is refused.
+    const validate = (reviewedKey: string) => {
+      const file = join(work, 'reviewed-stable-updater.pub');
+      writeFileSync(file, `${reviewedKey}\n`);
+      return node([
+        'scripts/release-artifacts.mjs',
+        'validate',
+        '--assets-dir',
+        assets,
+        '--inventory',
+        join(assets, 'station-release-inventory.json'),
+        '--container-descriptor',
+        join(assets, 'station-container-release.json'),
+        '--updater-public-key',
+        file,
+      ]);
+    };
+    const accepted = validate(updaterPublicKey);
+    expect(accepted.status, accepted.stderr).toBe(0);
+    const refused = validate(
+      minisignPublicKey(
+        generateKeyPairSync('ed25519').publicKey,
+        Buffer.from('87654321'),
+      ),
+    );
+    expect(refused.status).not.toBe(0);
+    expect(refused.stderr).toContain(
+      'release-bound updater public key does not match validation authority',
+    );
     const inventory = JSON.parse(
       readFileSync(join(assets, 'station-release-inventory.json'), 'utf8'),
     );

@@ -1,0 +1,264 @@
+import { spawnSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { load } from 'js-yaml';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from 'vitest';
+import { loadDesktopUpdaterKeys } from '../lib/desktop-updater-keys.mjs';
+import { createNativeReleaseConfig } from '../lib/native-release-config.mjs';
+import { verifyTauriUpdaterSignature } from '../lib/tauri-updater-signature.mjs';
+import {
+  desktopUpdateArchives,
+  signDesktopUpdates,
+} from '../sign-desktop-updates.mjs';
+
+const root = resolve(import.meta.dirname, '../..');
+const TAG = 'v9.8.7-rc.1';
+
+/** Throwaway keys from the real Tauri signer; deleted with the directory. */
+describe('signing desktop updates for Stable', () => {
+  let work: string;
+  let keysFile: string;
+  let artifactsRoot: string;
+  let outputDir: string;
+  const env = (channel: string, password = `${channel}-password`) => ({
+    ...process.env,
+    // The secret holds the key itself, as the signer requires: not a path.
+    TAURI_SIGNING_PRIVATE_KEY: readFileSync(
+      join(work, `${channel}.key`),
+      'utf8',
+    ).trim(),
+    TAURI_SIGNING_PRIVATE_KEY_PASSWORD: password,
+  });
+  const publicKey = (channel: string) =>
+    readFileSync(join(work, `${channel}.key.pub`), 'utf8').trim();
+  const writeKeys = (stable: unknown, nightly: unknown) =>
+    writeFileSync(
+      keysFile,
+      JSON.stringify({
+        schemaVersion: 1,
+        channels: {
+          stable: { publicKey: stable },
+          nightly: { publicKey: nightly },
+        },
+      }),
+    );
+
+  beforeAll(() => {
+    work = mkdtempSync(join(tmpdir(), 'station-sign-updates-'));
+    keysFile = join(work, 'keys.json');
+    for (const channel of ['stable', 'nightly']) {
+      const made = spawnSync(
+        process.platform === 'win32' ? 'npx.cmd' : 'npx',
+        [
+          '--no',
+          'tauri',
+          'signer',
+          'generate',
+          '--ci',
+          '--password',
+          `${channel}-password`,
+          '--write-keys',
+          join(work, `${channel}.key`),
+        ],
+        { cwd: root, encoding: 'utf8', windowsHide: true },
+      );
+      expect(made.status, made.stderr).toBe(0);
+    }
+  }, 60_000);
+  afterAll(() => rmSync(work, { recursive: true, force: true }));
+  beforeEach(() => {
+    writeKeys(publicKey('stable'), publicKey('nightly'));
+    artifactsRoot = mkdtempSync(join(work, 'artifacts-'));
+    outputDir = mkdtempSync(join(work, 'output-'));
+    for (const { artifact, archive } of desktopUpdateArchives(TAG)) {
+      mkdirSync(join(artifactsRoot, artifact));
+      writeFileSync(
+        join(artifactsRoot, artifact, archive),
+        `bytes of ${archive}`,
+      );
+    }
+  });
+  const run = (options: object = {}) =>
+    signDesktopUpdates({
+      artifactsRoot,
+      outputDir,
+      tag: TAG,
+      keysFile,
+      env: env('stable'),
+      ...options,
+    });
+
+  test('signs every archive for its version with the Stable key only', () => {
+    const names = run();
+    expect(names).toEqual(
+      desktopUpdateArchives(TAG).map(({ archive }) => `${archive}.sig`),
+    );
+    expect(readdirSync(outputDir).sort()).toEqual([...names].sort());
+    for (const { artifact, archive } of desktopUpdateArchives(TAG)) {
+      const pair = {
+        updater: join(artifactsRoot, artifact, archive),
+        signature: join(outputDir, `${archive}.sig`),
+      };
+      verifyTauriUpdaterSignature({
+        ...pair,
+        updaterPublicKey: publicKey('stable'),
+      });
+      expect(() =>
+        verifyTauriUpdaterSignature({
+          ...pair,
+          updaterPublicKey: publicKey('nightly'),
+        }),
+      ).toThrow(/unexpected updater key/);
+      expect(
+        Buffer.from(readFileSync(pair.signature, 'utf8'), 'base64').toString(),
+      ).toContain('9.8.7');
+    }
+  }, 60_000);
+
+  test("refuses Nightly's key and writes nothing", () => {
+    expect(() => run({ env: env('nightly') })).toThrow(
+      /unexpected updater key/,
+    );
+    expect(readdirSync(outputDir)).toEqual([]);
+  }, 60_000);
+
+  test('refuses a wrong password without repeating the signer or the password', () => {
+    let message = '';
+    try {
+      run({ env: env('stable', 'not-the-password') });
+    } catch (error) {
+      message = String(error);
+    }
+    expect(message).toContain('the Tauri signer failed');
+    expect(message).not.toContain('not-the-password');
+    expect(readdirSync(outputDir)).toEqual([]);
+  }, 60_000);
+
+  test.skipIf(process.platform === 'win32')(
+    "each build job's throwaway key works with the signer that packages macOS",
+    () => {
+      const jobs = (
+        load(
+          readFileSync(join(root, '.github/workflows/release.yml'), 'utf8'),
+        ) as {
+          jobs: Record<string, { steps?: { name?: string; run?: string }[] }>;
+        }
+      ).jobs;
+      for (const job of ['desktop-macos', 'desktop-windows', 'desktop-linux']) {
+        const step = jobs[job].steps?.find(
+          ({ name }) =>
+            name === 'Fail closed and create tag-bound updater configuration',
+        );
+        const lines = (step?.run ?? '')
+          .split('\n')
+          .filter((line) => line.includes('throwaway-updater.key'));
+        expect(lines, job).toHaveLength(2);
+        const temp = mkdtempSync(join(work, 'runner-'));
+        const githubEnv = join(temp, 'env');
+        const made = spawnSync(
+          'bash',
+          ['-euo', 'pipefail', '-c', lines.join('\n')],
+          {
+            cwd: root,
+            encoding: 'utf8',
+            env: { ...process.env, RUNNER_TEMP: temp, GITHUB_ENV: githubEnv },
+          },
+        );
+        expect(made.status, made.stderr).toBe(0);
+        const exported = Object.fromEntries(
+          readFileSync(githubEnv, 'utf8')
+            .trimEnd()
+            .split('\n')
+            .map((line) => [
+              line.slice(0, line.indexOf('=')),
+              line.slice(line.indexOf('=') + 1),
+            ]),
+        );
+        const archive = join(temp, 'archive.tar.gz');
+        writeFileSync(archive, 'archive');
+        const signed = spawnSync(
+          'npx',
+          [
+            '--no',
+            'tauri',
+            'signer',
+            'sign',
+            '--app-version',
+            '9.8.7',
+            archive,
+          ],
+          { cwd: root, encoding: 'utf8', env: { ...process.env, ...exported } },
+        );
+        expect(signed.status, signed.stderr).toBe(0);
+        expect(readdirSync(temp)).toContain('archive.tar.gz.sig');
+      }
+    },
+    60_000,
+  );
+
+  test('refuses a missing archive, a leftover signature and a missing key', () => {
+    const [{ artifact, archive }, second] = desktopUpdateArchives(TAG);
+    const path = join(artifactsRoot, artifact, archive);
+    const sign = () => {
+      throw new Error('nothing may be signed');
+    };
+    writeFileSync(`${path}.sig`, 'throwaway');
+    expect(() => run({ sign })).toThrow(/already has a signature/);
+    rmSync(`${path}.sig`);
+    rmSync(join(artifactsRoot, second.artifact, second.archive));
+    expect(() => run({ sign })).toThrow(/is missing or not a regular file/);
+    expect(() => run({ sign, env: {} })).toThrow(/signing key is missing/);
+  });
+
+  test('refuses keys that are unrecorded, shared between channels or malformed', () => {
+    writeKeys(null, publicKey('nightly'));
+    expect(() => loadDesktopUpdaterKeys(keysFile)).toThrow(
+      /stable public key is not recorded yet/,
+    );
+    writeKeys(publicKey('nightly'), publicKey('nightly'));
+    expect(() => loadDesktopUpdaterKeys(keysFile)).toThrow(/different keys/);
+    writeKeys('not a key', publicKey('nightly'));
+    expect(() => loadDesktopUpdaterKeys(keysFile)).toThrow(/base64/);
+  });
+
+  test('a Stable build carries both keys, each with its own feed', () => {
+    const feed = (name: string) =>
+      `https://github.com/kontourai/station/releases/download/${name}/latest.json`;
+    const config = createNativeReleaseConfig({
+      tag: TAG,
+      updaterKeys: loadDesktopUpdaterKeys(keysFile),
+      updaterEndpoint: feed('stable-desktop'),
+    }) as { plugins: Record<string, unknown> };
+    expect(config.plugins.updater).toEqual({
+      pubkey: publicKey('stable'),
+      endpoints: [feed('stable-desktop')],
+    });
+    // The Rust reader's key: UPDATE_CHANNELS_KEY in desktop_update.rs.
+    const reader = readFileSync(
+      join(root, 'src-desktop/src/desktop_update.rs'),
+      'utf8',
+    ).match(/UPDATE_CHANNELS_KEY: &str = "([^"]+)"/)?.[1];
+    expect(config.plugins[reader as string]).toEqual({
+      stable: { pubkey: publicKey('stable'), endpoint: feed('stable-desktop') },
+      nightly: {
+        pubkey: publicKey('nightly'),
+        endpoint: feed('nightly-desktop'),
+      },
+    });
+  });
+});

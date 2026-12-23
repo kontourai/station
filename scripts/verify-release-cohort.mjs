@@ -11,7 +11,7 @@ import {
   NIGHTLY_BUILDS_PER_DAY,
   nightlyVersion,
 } from './lib/nightly-build-identity.mjs';
-import { verifyTauriUpdaterSignature } from './lib/release-artifacts.mjs';
+import { verifyTauriUpdaterSignature } from './lib/tauri-updater-signature.mjs';
 import {
   assertWindowsNightlyManifest,
   assertWindowsNightlyReceipt,

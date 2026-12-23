@@ -1119,6 +1119,67 @@ mod tauri_glue {
 
     pub type AppDesktopUpdater = DesktopUpdater<Update>;
 
+    /// What the person sees when an update is not signed for this app's
+    /// channel. The cause is not named: Station cannot tell a publishing
+    /// mistake from tampering, and the remedy is the same.
+    pub(super) const UNTRUSTED_UPDATE: &str = "Station refused this update because it isn’t signed for this app’s update channel. Your current version wasn’t changed. Check again later.";
+
+    /// The build-time table of every channel's public key and feed, at
+    /// `plugins.<this key>`. `scripts/lib/native-release-config.mjs` writes it.
+    pub(super) const UPDATE_CHANNELS_KEY: &str = "station-update-channels";
+
+    /// The channel whose key and feed this app uses. One value decides both,
+    /// so an app never checks one channel's feed with another's key. It is
+    /// the app's own channel: while Stable and Nightly are separate apps,
+    /// another channel's package would replace this app with a different one.
+    pub struct SelectedUpdateChannel(pub std::sync::Mutex<String>);
+
+    struct ChannelSource {
+        pubkey: String,
+        endpoint: url::Url,
+    }
+
+    /// The selected channel's key and feed. `None` when the build carries no
+    /// channel table and so trusts only its one configured key. A table that
+    /// does not name the selected channel is an error, never a fallback to
+    /// the other key.
+    fn channel_source<R: Runtime>(app: &AppHandle<R>) -> Result<Option<ChannelSource>, String> {
+        let Some(table) = app.config().plugins.0.get(UPDATE_CHANNELS_KEY) else {
+            return Ok(None);
+        };
+        let channel = app
+            .try_state::<SelectedUpdateChannel>()
+            .map(|selected| {
+                selected
+                    .0
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .clone()
+            })
+            .unwrap_or_default();
+        let field = |name: &str| {
+            table
+                .get(&channel)
+                .and_then(|entry| entry.get(name))
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+        };
+        match (
+            field("pubkey"),
+            field("endpoint").and_then(|value| url::Url::parse(value).ok()),
+        ) {
+            (Some(pubkey), Some(endpoint)) => Ok(Some(ChannelSource {
+                pubkey: pubkey.to_owned(),
+                endpoint,
+            })),
+            _ => Err(
+                "This build has no signing key for its update channel, so it can’t update itself."
+                    .to_string(),
+            ),
+        }
+    }
+
     /// An updater error as text that carries no URL path, query or
     /// credential (#4522): a mirror's feed URL may hold a path token, and
     /// this text reaches the window state, Tauri events and logs. A reqwest
@@ -1126,7 +1187,20 @@ mod tauri_glue {
     /// the URL's origin alone. Every other error's text passes through
     /// `redact_urls`.
     pub(super) fn updater_error_text(error: tauri_plugin_updater::Error) -> String {
+        use tauri_plugin_updater::Error;
         match error {
+            // Unsigned, damaged, or signed with another key: another
+            // channel's, or nobody's this app trusts.
+            Error::Minisign(_)
+            | Error::Base64(_)
+            | Error::SignatureUtf8(_)
+            | Error::MissingSignedVersion
+            | Error::SignedVersionMismatch { .. } => UNTRUSTED_UPDATE.to_string(),
+            // A feed that lists no signature fails while it is read. The
+            // plugin has no error of its own for it, only the field's name.
+            Error::Serialization(error) if error.to_string().contains("`signature`") => {
+                UNTRUSTED_UPDATE.to_string()
+            }
             tauri_plugin_updater::Error::Reqwest(error) => {
                 let origin = error
                     .url()
@@ -1206,6 +1280,14 @@ mod tauri_glue {
     ) -> Result<tauri_plugin_updater::Updater, String> {
         let stall = timeouts.stall;
         let mut builder = app.updater_builder().timeout(timeouts.check);
+        // The key follows the channel under every route: a managed mirror
+        // replaces where updates come from, never who may sign them.
+        if let Some(source) = channel_source(app)? {
+            builder = builder
+                .pubkey(source.pubkey)
+                .endpoints(vec![source.endpoint])
+                .map_err(updater_error_text)?;
+        }
         match managed_route(app) {
             // Copied into every update handle's client, so it also bounds
             // downloads.
@@ -1252,7 +1334,15 @@ mod tauri_glue {
     /// reports `disabled`, restores nothing and never checks. A `route` the
     /// managed policy refuses (#4522) does the same, with the policy's
     /// sentence beside the phase.
-    pub fn manage<R: Runtime>(app: &AppHandle<R>, enabled: bool, route: UpdateRoute) {
+    pub fn manage<R: Runtime>(
+        app: &AppHandle<R>,
+        enabled: bool,
+        route: UpdateRoute,
+        channel: &str,
+    ) {
+        app.manage(SelectedUpdateChannel(std::sync::Mutex::new(
+            channel.to_owned(),
+        )));
         let refusal = match &route {
             UpdateRoute::Refused(reason) => Some(reason.clone()),
             _ => None,
@@ -1706,6 +1796,177 @@ mod tauri_glue {
                 Err(tauri_plugin_updater::Error::Minisign(_))
             ));
             update.verify(bytes).unwrap();
+        }
+
+        const STABLE_KEY: &str = include_str!("fixtures/desktop-update-channels/stable.pub");
+        const NIGHTLY_KEY: &str = include_str!("fixtures/desktop-update-channels/nightly.pub");
+        const CHANNEL_PACKAGE: &[u8] =
+            include_bytes!("fixtures/desktop-update-channels/package.bin");
+        const STABLE_SIGNATURE: &str = include_str!("fixtures/desktop-update-channels/stable.sig");
+        const NIGHTLY_SIGNATURE: &str =
+            include_str!("fixtures/desktop-update-channels/nightly.sig");
+
+        /// One build that carries both channels' keys, each with its own
+        /// loopback feed. Every feed serves the same bytes, signed as given.
+        /// The single configured key is one that signed nothing here, so a
+        /// pass can come only from the table.
+        fn two_channel_app(
+            selected: &str,
+            stable_feed: Option<&str>,
+            nightly_feed: Option<&str>,
+        ) -> tauri::App<tauri::test::MockRuntime> {
+            let feed = |signature: Option<&str>| {
+                let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+                let base = format!("http://{}", listener.local_addr().unwrap());
+                let mut manifest = serde_json::json!({
+                    "version": "99.0.0",
+                    "platforms": { tauri_plugin_updater::target().unwrap(): {
+                        "url": format!("{base}/package.bin"),
+                    }},
+                });
+                if let Some(signature) = signature {
+                    manifest["platforms"][tauri_plugin_updater::target().unwrap()]["signature"] =
+                        signature.trim().into();
+                }
+                std::thread::spawn(move || {
+                    for stream in listener.incoming() {
+                        let mut stream = stream.unwrap();
+                        let mut request = [0_u8; 4096];
+                        let read = stream.read(&mut request).unwrap();
+                        let body = if request[..read].starts_with(b"GET /package.bin") {
+                            CHANNEL_PACKAGE.to_vec()
+                        } else {
+                            manifest.to_string().into_bytes()
+                        };
+                        let head = format!(
+                            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                            body.len()
+                        );
+                        let _ = stream.write_all(head.as_bytes());
+                        let _ = stream.write_all(&body);
+                    }
+                });
+                format!("{base}/latest.json")
+            };
+            let stable = feed(stable_feed);
+            let nightly = feed(nightly_feed);
+            let mut context = tauri::test::mock_context(tauri::test::noop_assets());
+            let plugins = &mut context.config_mut().plugins.0;
+            plugins.insert(
+                "updater".into(),
+                serde_json::json!({
+                    "pubkey": SIGNING_KEY.trim(),
+                    "endpoints": [stable],
+                    "dangerousInsecureTransportProtocol": true,
+                }),
+            );
+            plugins.insert(
+                UPDATE_CHANNELS_KEY.into(),
+                serde_json::json!({
+                    "stable": { "pubkey": STABLE_KEY.trim(), "endpoint": stable },
+                    "nightly": { "pubkey": NIGHTLY_KEY.trim(), "endpoint": nightly },
+                }),
+            );
+            let app = tauri::test::mock_builder()
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .build(context)
+                .unwrap();
+            app.manage(SelectedUpdateChannel(std::sync::Mutex::new(
+                selected.into(),
+            )));
+            app
+        }
+
+        /// The production check and download against the selected channel.
+        fn fetched(app: &tauri::App<tauri::test::MockRuntime>) -> Result<Vec<u8>, String> {
+            tauri::async_runtime::block_on(async {
+                let (_, update) = native_check(app.handle(), TIMEOUTS)
+                    .await?
+                    .expect("the feed announces an update");
+                native_download(update, Box::new(|_, _| {})).await
+            })
+        }
+
+        #[test]
+        fn each_channel_accepts_only_updates_signed_with_its_own_key() {
+            for (selected, own, other) in [
+                ("stable", STABLE_SIGNATURE, NIGHTLY_SIGNATURE),
+                ("nightly", NIGHTLY_SIGNATURE, STABLE_SIGNATURE),
+            ] {
+                let app = two_channel_app(selected, Some(own), Some(own));
+                assert_eq!(fetched(&app).unwrap(), CHANNEL_PACKAGE, "{selected}");
+                // The other channel's genuine signature, on this feed.
+                let app = two_channel_app(selected, Some(other), Some(other));
+                assert_eq!(fetched(&app).unwrap_err(), UNTRUSTED_UPDATE, "{selected}");
+            }
+        }
+
+        #[test]
+        fn an_unsigned_or_wrongly_signed_update_is_refused_in_plain_words() {
+            for (case, signature) in [
+                ("empty", ""),
+                ("not base64", "not a signature!"),
+                ("an unknown key", VERSIONED_SIGNATURE),
+                ("no signed version, unknown key", UNVERSIONED_SIGNATURE),
+            ] {
+                let app = two_channel_app("stable", Some(signature), None);
+                assert_eq!(fetched(&app).unwrap_err(), UNTRUSTED_UPDATE, "{case}");
+            }
+            // A feed that lists no signature at all never becomes an offer.
+            let app = two_channel_app("stable", None, None);
+            let refusal = tauri::async_runtime::block_on(native_check(app.handle(), TIMEOUTS))
+                .err()
+                .expect("an unsigned release must not be offered");
+            assert_eq!(refusal, UNTRUSTED_UPDATE);
+        }
+
+        #[test]
+        fn switching_channel_changes_the_accepted_key_in_the_running_app() {
+            let app = two_channel_app("stable", Some(STABLE_SIGNATURE), Some(NIGHTLY_SIGNATURE));
+            let select = |channel: &str| {
+                *app.state::<SelectedUpdateChannel>().0.lock().unwrap() = channel.into();
+            };
+            let cached = |signature: &str| {
+                native_restore(app.handle(), &signed_manifest(signature), CHANNEL_PACKAGE)
+                    .map(|update| update.is_some())
+            };
+            assert_eq!(fetched(&app).unwrap(), CHANNEL_PACKAGE);
+            assert_eq!(cached(STABLE_SIGNATURE), Ok(true));
+            assert_eq!(cached(NIGHTLY_SIGNATURE), Err(UNTRUSTED_UPDATE.into()));
+
+            select("nightly");
+            assert_eq!(fetched(&app).unwrap(), CHANNEL_PACKAGE);
+            assert_eq!(cached(NIGHTLY_SIGNATURE), Ok(true));
+            // A package downloaded before the switch is refused after it.
+            assert_eq!(cached(STABLE_SIGNATURE), Err(UNTRUSTED_UPDATE.into()));
+
+            select("stable");
+            assert_eq!(cached(STABLE_SIGNATURE), Ok(true));
+        }
+
+        #[test]
+        fn a_channel_missing_from_the_table_never_falls_back_to_another_key() {
+            let app = two_channel_app("dev", Some(STABLE_SIGNATURE), Some(NIGHTLY_SIGNATURE));
+            let error = fetched(&app).unwrap_err();
+            assert!(
+                error.contains("no signing key for its update channel"),
+                "{error}"
+            );
+        }
+
+        #[test]
+        fn a_managed_mirror_keeps_the_channels_key() {
+            let app = two_channel_app("stable", Some(NIGHTLY_SIGNATURE), Some(NIGHTLY_SIGNATURE));
+            let endpoint = app.config().plugins.0[UPDATE_CHANNELS_KEY]["nightly"]["endpoint"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            let base = endpoint.trim_end_matches("latest.json").to_owned();
+            app.manage(ManagedUpdateRoute(UpdateRoute::Mirror {
+                endpoints: vec![endpoint],
+                base,
+            }));
+            assert_eq!(fetched(&app).unwrap_err(), UNTRUSTED_UPDATE);
         }
 
         #[test]

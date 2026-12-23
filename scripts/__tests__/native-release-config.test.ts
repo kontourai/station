@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -16,6 +16,11 @@ import {
   updaterPluginConfig,
 } from '../lib/native-release-config.mjs';
 import { createNightlyDesktopConfig } from '../lib/nightly-build-identity.mjs';
+
+const TEST_KEYS = {
+  stable: 'stable-public-key',
+  nightly: 'nightly-public-key',
+};
 
 describe('native release configuration', () => {
   test.each([
@@ -199,69 +204,56 @@ describe('native release configuration', () => {
   });
 
   test('refuses a desktop updater key without its endpoint at the library and CLI boundaries', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'station-native-release-'));
-    const publicKey = join(directory, 'updater.pub');
-    const output = join(directory, 'tauri.release.conf.json');
-    writeFileSync(publicKey, 'trusted-public-key\n', { mode: 0o600 });
-
     expect(() =>
       createNativeReleaseConfig({
         tag: 'v2.3.4-rc.5',
-        updaterPublicKey: 'trusted-public-key',
+        updaterKeys: TEST_KEYS,
       }),
-    ).toThrow('updater public key requires an updater endpoint');
-    expect(() =>
+    ).toThrow('updater keys require an updater endpoint');
+  });
+
+  test('the CLI takes updater keys only from reviewed source and refuses an unrecorded one', () => {
+    const output = join(
+      mkdtempSync(join(tmpdir(), 'station-native-endpoint-')),
+      'tauri.release.conf.json',
+    );
+    const recorded = Object.values(
+      JSON.parse(
+        readFileSync(
+          join(import.meta.dirname, '../../config/desktop-updater-keys.json'),
+          'utf8',
+        ),
+      ).channels as Record<string, { publicKey: string | null }>,
+    ).every(({ publicKey }) => publicKey !== null);
+    const run = () =>
       execFileSync(
         process.execPath,
         [
           'scripts/lib/native-release-config.mjs',
           '--tag',
-          'v2.3.4-rc.5',
-          '--channel-identity',
+          'v2.3.4',
+          '--updater-endpoint',
+          'https://github.com/kontourai/station/releases/download/stable-desktop/latest.json',
           '--output',
           output,
-          '--updater-public-key-file',
-          publicKey,
         ],
         { cwd: join(import.meta.dirname, '../..'), stdio: 'pipe' },
-      ),
-    ).toThrow(/updater public key requires an updater endpoint/);
-  });
-
-  test('the CLI embeds the selected rolling updater endpoint', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'station-native-endpoint-'));
-    const publicKey = join(directory, 'updater.pub');
-    const output = join(directory, 'tauri.release.conf.json');
-    const endpoint =
-      'https://github.com/kontourai/station/releases/download/stable-desktop/latest.json';
-    writeFileSync(publicKey, 'trusted-public-key\n', { mode: 0o600 });
-
-    execFileSync(
-      process.execPath,
-      [
-        'scripts/lib/native-release-config.mjs',
-        '--tag',
-        'v2.3.4',
-        '--updater-public-key-file',
-        publicKey,
-        '--updater-endpoint',
-        endpoint,
-        '--output',
-        output,
-      ],
-      { cwd: join(import.meta.dirname, '../..') },
-    );
-
+      );
+    if (!recorded) {
+      expect(run).toThrow(/public key is not recorded yet/);
+      return;
+    }
+    run();
     expect(
       JSON.parse(readFileSync(output, 'utf8')).plugins.updater.endpoints,
-    ).toEqual([endpoint]);
+    ).toHaveLength(1);
   });
 
   test('rejects a tagged build whose updater endpoint names the other channel', () => {
     expect(() =>
       createNativeReleaseConfig({
         tag: 'v2.3.4',
-        updaterPublicKey: 'trusted-public-key',
+        updaterKeys: TEST_KEYS,
         updaterEndpoint:
           'https://github.com/kontourai/station/releases/download/beta-desktop/latest.json',
       }),
@@ -269,7 +261,7 @@ describe('native release configuration', () => {
     expect(() =>
       createNativeReleaseConfig({
         tag: 'v2.3.4-rc.5',
-        updaterPublicKey: 'trusted-public-key',
+        updaterKeys: TEST_KEYS,
         updaterEndpoint:
           'https://github.com/kontourai/station/releases/download/beta-desktop/latest.json',
       }),
@@ -287,7 +279,7 @@ describe('native release configuration', () => {
     expect(() =>
       createNativeReleaseConfig({
         tag: 'v2.3.4',
-        updaterPublicKey: 'trusted-public-key',
+        updaterKeys: TEST_KEYS,
         updaterEndpoint,
       }),
     ).toThrow(/updater endpoint must be exactly/);
@@ -378,7 +370,7 @@ describe('native release configuration', () => {
     // must fail one of these assertions.
     const config = createNativeReleaseConfig({
       tag: 'v1.2.3',
-      updaterPublicKey: 'pin-check-key',
+      updaterKeys: { stable: 'pin-check-key', nightly: 'other-key' },
       updaterEndpoint:
         'https://github.com/kontourai/station/releases/download/stable-desktop/latest.json',
     });

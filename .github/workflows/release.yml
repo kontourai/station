@@ -236,9 +236,6 @@ jobs:
             --artifact release-client-build-provenance/station-client-build.json
       - name: Fail closed and create tag-bound updater configuration
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
           APPLE_DEVELOPER_ID_CERTIFICATE_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_BASE64 }}
           APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
           APPLE_DEVELOPER_ID_SIGNING_IDENTITY: ${{ secrets.APPLE_DEVELOPER_ID_SIGNING_IDENTITY }}
@@ -246,11 +243,15 @@ jobs:
           APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
         run: |
-          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PUBLIC_KEY APPLE_DEVELOPER_ID_CERTIFICATE_BASE64 APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD APPLE_DEVELOPER_ID_SIGNING_IDENTITY APPLE_API_KEY_ID APPLE_API_ISSUER_ID APPLE_API_PRIVATE_KEY; do
+          for name in APPLE_DEVELOPER_ID_CERTIFICATE_BASE64 APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD APPLE_DEVELOPER_ID_SIGNING_IDENTITY APPLE_API_KEY_ID APPLE_API_ISSUER_ID APPLE_API_PRIVATE_KEY; do
             test -n "${!name}" || { echo "Missing required protected secret: $name" >&2; exit 1; }
           done
-          printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$RUNNER_TEMP/station-updater.pub"
-          node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-public-key-file "$RUNNER_TEMP/station-updater.pub" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
+          # Tauri signs the archive it derives, and --no-sign would also skip
+          # the platform signature. This key exists only in this job;
+          # sign-desktop-updates makes the signature that ships.
+          CI=true npx --no tauri signer generate --ci --password '' --write-keys "$RUNNER_TEMP/throwaway-updater.key" > /dev/null
+          printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/throwaway-updater.key")" 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD=' >> "$GITHUB_ENV"
+          node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
       - name: Install the hash-pinned macOS DMG layout tool
         shell: bash
         run: |
@@ -277,15 +278,11 @@ jobs:
         env:
           STATION_AUTHOR_TELEMETRY_ENDPOINT: ${{ github.repository == 'kontourai/station' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.STATION_AUTHOR_TELEMETRY_ENDPOINT || '' }}
           STATION_CHANNEL: ${{ needs.preflight.outputs.channel }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           STATION_CLIENT_BUILD_REUSE: '1'
         # The sealing step owns the DMG. Tauri only needs to produce the app.
         run: npx tauri build --no-sign --bundles app --target ${{ matrix.target }} --config ${{ runner.temp }}/tauri.release.conf.json
       - name: Seal, notarize, and derive canonical macOS artifacts
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           APPLE_DEVELOPER_ID_SIGNING_IDENTITY: ${{ secrets.APPLE_DEVELOPER_ID_SIGNING_IDENTITY }}
           APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_CERTIFICATE_PASSWORD }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
@@ -308,6 +305,8 @@ jobs:
           bundle_id=io.kontourai.station
           node ops/release/macos-notarized-artifacts.mjs --app "$app" --identity "$APPLE_DEVELOPER_ID_SIGNING_IDENTITY" --notary-key "$notary_key" --notary-key-id "$APPLE_API_KEY_ID" --notary-issuer "$APPLE_API_ISSUER_ID" --assets-dir release-assets --release-tag "$RELEASE_TAG" --architecture "${{ matrix.target == 'aarch64-apple-darwin' && 'aarch64' || 'x86_64' }}" --bundle-id "$bundle_id" --deadline-epoch "${{ steps.macos_release_deadline.outputs.epoch }}" --dmgbuild "$RUNNER_TEMP/station-dmgbuild/bin/dmgbuild"
           archive="release-assets/station-${RELEASE_TAG}-macos-${{ matrix.target == 'aarch64-apple-darwin' && 'aarch64' || 'x86_64' }}.app.tar.gz"
+          # The throwaway signature; sign-desktop-updates makes the real one.
+          rm "$archive.sig"
           manifest_path=$(tar -tzf "$archive" | grep '/Contents/Resources/dist-server/station-build.json$')
           test "$(printf '%s\n' "$manifest_path" | sed '/^$/d' | wc -l | tr -d ' ')" = 1
           tar -xOf "$archive" "$manifest_path" > "$RUNNER_TEMP/packaged-station-client-build.json"
@@ -374,16 +373,13 @@ jobs:
             --artifact release-client-build-provenance/station-client-build.json
       - name: Fail closed and create tag-bound updater configuration
         shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: |
-          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PUBLIC_KEY; do
-            test -n "${!name}" || { echo "Missing required protected secret: $name" >&2; exit 1; }
-          done
-          printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$RUNNER_TEMP/station-updater.pub"
-          node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-public-key-file "$RUNNER_TEMP/station-updater.pub" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
+          # Tauri signs the archive it derives, and --no-sign would also skip
+          # the platform signature. This key exists only in this job;
+          # sign-desktop-updates makes the signature that ships.
+          CI=true npx --no tauri signer generate --ci --password '' --write-keys "$RUNNER_TEMP/throwaway-updater.key" > /dev/null
+          printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/throwaway-updater.key")" 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD=' >> "$GITHUB_ENV"
+          node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
       # #3591: no Windows publisher credentials ships an unsigned MSI and
       # records NOT_SIGNED; a partial pair or WINDOWS_SIGN_COMMAND refuses.
       - name: Decide the Windows Authenticode signing mode
@@ -420,8 +416,6 @@ jobs:
         env:
           STATION_AUTHOR_TELEMETRY_ENDPOINT: ${{ github.repository == 'kontourai/station' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.STATION_AUTHOR_TELEMETRY_ENDPOINT || '' }}
           STATION_CHANNEL: ${{ needs.preflight.outputs.channel }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           STATION_CLIENT_BUILD_REUSE: '1'
         run: |
           npm run build:desktop -- --target x86_64-pc-windows-msvc \
@@ -484,7 +478,6 @@ jobs:
           mkdir release-assets
           cp src-desktop/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi "release-assets/station-${RELEASE_TAG}-windows-x86_64.msi"
           cp src-desktop/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.zip "release-assets/station-${RELEASE_TAG}-windows-x86_64.msi.zip"
-          cp src-desktop/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi.zip.sig "release-assets/station-${RELEASE_TAG}-windows-x86_64.msi.zip.sig"
           expected=()
           if [ -n "$EXPECTED_SIGNER_THUMBPRINT" ]; then expected=(--expected-thumbprint "$EXPECTED_SIGNER_THUMBPRINT"); fi
           node scripts/lib/windows-release-signing.mjs receipt --tag "$RELEASE_TAG" --sha "$RELEASE_SHA" --mode "$WINDOWS_SIGNING_MODE" --observation "$AUTHENTICODE_OBSERVATION" "${expected[@]}" --installer "release-assets/station-${RELEASE_TAG}-windows-x86_64.msi" --output "release-assets/station-${RELEASE_TAG}-windows-x86_64-signing.json" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -535,17 +528,14 @@ jobs:
             --source-sha "$RELEASE_SHA" \
             --artifact release-client-build-provenance/station-client-build.json
       - name: Fail closed and create tag-bound updater configuration
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: |
-          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD TAURI_SIGNING_PUBLIC_KEY; do
-            test -n "${!name}" || { echo "Missing required protected secret: $name" >&2; exit 1; }
-          done
-          printf '%s' "$TAURI_SIGNING_PUBLIC_KEY" > "$RUNNER_TEMP/station-updater.pub"
+          # Tauri signs the archive it derives, and --no-sign would also skip
+          # the platform signature. This key exists only in this job;
+          # sign-desktop-updates makes the signature that ships.
+          CI=true npx --no tauri signer generate --ci --password '' --write-keys "$RUNNER_TEMP/throwaway-updater.key" > /dev/null
+          printf '%s\n' "TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/throwaway-updater.key")" 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD=' >> "$GITHUB_ENV"
           node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.version.conf.json"
-          node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-public-key-file "$RUNNER_TEMP/station-updater.pub" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
+          node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json" --updater-endpoint "${{ needs.preflight.outputs.desktop_updater_endpoint }}"
       - name: Build Linux deb and rpm packages
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
         env:
@@ -559,8 +549,6 @@ jobs:
         env:
           STATION_AUTHOR_TELEMETRY_ENDPOINT: ${{ github.repository == 'kontourai/station' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.STATION_AUTHOR_TELEMETRY_ENDPOINT || '' }}
           STATION_CHANNEL: ${{ needs.preflight.outputs.channel }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           STATION_CLIENT_BUILD_REUSE: '1'
         with:
           args: --target x86_64-unknown-linux-gnu --bundles appimage --config ${{ github.workspace }}/src-desktop/tauri.linux-appimage.conf.json --config ${{ runner.temp }}/tauri.release.conf.json
@@ -576,18 +564,65 @@ jobs:
           bash scripts/verify-linux-packages.sh stable '${{ needs.preflight.outputs.sha }}' \
             release-client-build-provenance/station-client-build.json \
             "$bundle"/deb/*.deb "$bundle"/rpm/*.rpm "$bundle"/appimage/*.AppImage
-      - name: Stage canonical signed Linux artifacts
+      - name: Stage canonical Linux artifacts
         run: |
           mkdir release-assets
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/deb/*.deb "release-assets/station-${RELEASE_TAG}-linux-x86_64.deb"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/rpm/*.rpm "release-assets/station-${RELEASE_TAG}-linux-x86_64.rpm"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage"
           cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.tar.gz "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage.tar.gz"
-          cp src-desktop/target/x86_64-unknown-linux-gnu/release/bundle/appimage/*.AppImage.tar.gz.sig "release-assets/station-${RELEASE_TAG}-linux-x86_64.AppImage.tar.gz.sig"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with: { subject-path: release-assets/* }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: station-desktop-linux-x86_64, path: release-assets, if-no-files-found: error, retention-days: 14 }
+
+  # The only job that may read the Stable updater key. Its environment admits
+  # v* tags and requires a reviewer, so Nightly and main cannot reach the key.
+  sign-desktop-updates:
+    needs: [preflight, desktop-macos, desktop-windows, desktop-linux]
+    if: >-
+      ${{
+        !cancelled() &&
+        needs.desktop-macos.result == 'success' &&
+        needs.desktop-windows.result == 'success' &&
+        needs.desktop-linux.result == 'success'
+      }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: desktop-stable-signing
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ needs.preflight.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: "${{ needs.preflight.outputs.sha }}", persist-credentials: false }
+      - name: Setup pinned pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, cache: pnpm, cache-dependency-path: pnpm-lock.yaml }
+      - run: npm run dependencies:ci
+      - name: Download the unsigned desktop archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: station-desktop-*
+          path: ${{ runner.temp }}/station-desktop-archives
+      - name: Sign each archive and verify it against the reviewed Stable key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.STABLE_UPDATER_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.STABLE_UPDATER_PRIVATE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir release-assets
+          node scripts/sign-desktop-updates.mjs --tag "$RELEASE_TAG" --artifacts-root "$RUNNER_TEMP/station-desktop-archives" --output-dir release-assets
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-path: release-assets/* }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: station-desktop-update-signatures, path: release-assets, if-no-files-found: error, retention-days: 14 }
 
   portable:
     needs: [preflight, full-regression]
@@ -1172,7 +1207,7 @@ jobs:
         with: { name: station-host-stream, path: release-assets, if-no-files-found: error, retention-days: 14 }
 
   assemble-draft:
-    needs: [preflight, desktop-macos, desktop-windows, desktop-linux, portable, host-manifest, android, ios-simulator, ios-device, container, advisory]
+    needs: [preflight, desktop-macos, desktop-windows, desktop-linux, sign-desktop-updates, portable, host-manifest, android, ios-simulator, ios-device, container, advisory]
     if: >-
       ${{
         always() &&
@@ -1180,6 +1215,7 @@ jobs:
         needs.desktop-macos.result == 'success' &&
         needs.desktop-windows.result == 'success' &&
         needs.desktop-linux.result == 'success' &&
+        needs['sign-desktop-updates'].result == 'success' &&
         needs.portable.result == 'success' &&
         needs.host-manifest.result == 'success' &&
         needs.android.result == 'success' &&
@@ -1262,11 +1298,8 @@ jobs:
           node scripts/generate-release-sboms.mjs --assets-dir release-assets --fragments-dir "$fragment_root" --context "$fragment_root/context.json" --npm-fragment "$fragment_root/npm.fragment.json" --rust-fragment "$fragment_root/rust.fragment.json" --container-fragment "$fragment_root/container.fragment.json"
           node scripts/release-sbom-predicates.mjs --assets-dir release-assets
       - name: Assemble and validate one deterministic inventory
-        env:
-          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
         run: |
-          test -n "$TAURI_SIGNING_PUBLIC_KEY"
-          printf '%s\n' "$TAURI_SIGNING_PUBLIC_KEY" > release-assets/station-updater-public-key.txt
+          node scripts/lib/desktop-updater-keys.mjs --print stable > release-assets/station-updater-public-key.txt
           node scripts/release-artifacts.mjs assemble --assets-dir release-assets --output release-assets/station-release-inventory.json --tag "$RELEASE_TAG" --sha "$RELEASE_SHA" --generated-at "$RELEASE_CREATED_AT" --sbom-context "$RUNNER_TEMP/station-release-sbom-fragments/context.json" --container-descriptor release-assets/station-container-release.json --updater-public-key release-assets/station-updater-public-key.txt
           node scripts/release-artifacts.mjs validate --assets-dir release-assets --inventory release-assets/station-release-inventory.json --container-descriptor release-assets/station-container-release.json --updater-public-key release-assets/station-updater-public-key.txt
           node scripts/release-sbom-predicates.mjs --assets-dir release-assets
