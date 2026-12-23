@@ -1,5 +1,8 @@
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
-import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type {
+  TaskRecord,
+  TaskWorkChatPresentation,
+} from '@kontourai/station-contracts/task-graph';
 import type { TaskRelationshipRouteAdapters } from '../../routes/orchestration/task-relationships.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
@@ -42,7 +45,10 @@ export function createTaskInboxProjection(deps: {
           deps.events.readProjectTaskRoomExecutionBinding(id),
       });
       const candidates = new Map(
-        tasks.map((task) => [task.id, new Set<string>()]),
+        tasks.map((task) => [
+          task.id,
+          { ids: new Set<string>(), dispatched: new Set<string>() },
+        ]),
       );
       const taskById = new Map(tasks.map((task) => [task.id, task]));
       const conversation = (sessionId: string) =>
@@ -50,22 +56,27 @@ export function createTaskInboxProjection(deps: {
         sessionId;
       for (const task of tasks) {
         if (task.sessionId)
-          candidates.get(task.id)!.add(conversation(task.sessionId));
+          candidates.get(task.id)!.ids.add(conversation(task.sessionId));
       }
-      for (const record of requests)
-        candidates.get(record.taskId)?.add(conversation(record.sessionId));
+      for (const record of requests) {
+        const candidate = candidates.get(record.taskId);
+        const id = conversation(record.sessionId);
+        candidate?.ids.add(id);
+        if (record.state === 'dispatched') candidate?.dispatched.add(id);
+      }
       for (const link of deps.graph.listTaskWorkChatCandidates()) {
         if (
           taskById.get(link.task.taskId)?.createdAt === link.task.taskCreatedAt
         )
-          candidates.get(link.task.taskId)?.add(link.conversationId);
+          candidates.get(link.task.taskId)?.ids.add(link.conversationId);
       }
       return candidates;
     };
     const candidates = await discover();
     const prepared = [];
     for (const task of tasks) {
-      const conversationIds = [...candidates.get(task.id)!];
+      const { ids, dispatched } = candidates.get(task.id)!;
+      const conversationIds = [...ids];
       if (!conversationIds.length) continue;
       try {
         const access = await deps.relationships.authorityForRequest(
@@ -73,7 +84,8 @@ export function createTaskInboxProjection(deps: {
           undefined,
           { taskId: task.id, conversationIds },
         );
-        if (access) prepared.push({ task, conversationIds, access });
+        if (access)
+          prepared.push({ task, conversationIds, dispatched, access });
       } catch (error) {
         // Admission can disappear after discovery. Omit that Task's chats,
         // while preserving failures that indicate a broken store or adapter.
@@ -85,8 +97,8 @@ export function createTaskInboxProjection(deps: {
       }
     }
     const currentCandidates = await discover();
-    const result = new Map<string, readonly string[]>();
-    for (const { task, conversationIds, access } of prepared) {
+    const result = new Map<string, TaskWorkChatPresentation>();
+    for (const { task, conversationIds, dispatched, access } of prepared) {
       const live = deps.graph.readTask(task.id);
       const project = live && access.canonicalProject(live.projectId);
       if (
@@ -98,14 +110,18 @@ export function createTaskInboxProjection(deps: {
         !access.canReadTask(live)
       )
         continue;
-      result.set(
-        task.id,
-        conversationIds.filter(
-          (id) =>
-            currentCandidates.get(task.id)?.has(id) &&
-            access.canReadConversation(id, project),
-        ),
+      const current = currentCandidates.get(task.id)!;
+      const workChatConversationIds = conversationIds.filter(
+        (id) => current.ids.has(id) && access.canReadConversation(id, project),
       );
+      // A manual link can outlive the request. Recheck both facts separately.
+      const hasDispatchedRoomRequest = workChatConversationIds.some(
+        (id) => dispatched.has(id) && current.dispatched.has(id),
+      );
+      result.set(task.id, {
+        workChatConversationIds,
+        ...(hasDispatchedRoomRequest ? { hasDispatchedRoomRequest: true } : {}),
+      });
     }
     return result;
   };

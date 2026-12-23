@@ -1,5 +1,10 @@
 import type { UIMessage } from 'ai';
-import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import {
+  excludeChatErrorMarkers,
+  lastMessages,
+  mergeStepRecords,
+  withoutRepeatedParts,
+} from '../../adapters/file/memory-adapter-prompt-view.js';
 import type {
   ConversationMemoryStorage,
   GetMessagesOptions,
@@ -32,8 +37,17 @@ export interface NativeMemoryHistoryCompanion {
   ): Promise<UIMessage[]>;
 }
 
-function selectMessages(messages: UIMessage[], options?: GetMessagesOptions) {
-  return excludeChatErrorMarkers(messages).filter((message) => {
+/**
+ * One segment's messages: its records filtered, then merged into messages
+ * (#6883) and limited, and only then trimmed of parts another selected
+ * message carries.
+ */
+function selectMessages(
+  messages: UIMessage[],
+  options?: GetMessagesOptions,
+  limit?: number,
+) {
+  const selected = excludeChatErrorMarkers(messages).filter((message) => {
     if (options?.roles && !options.roles.includes(message.role)) return false;
     if (!options?.before && !options?.after) return true;
     const metadata = message.metadata as { timestamp?: unknown } | undefined;
@@ -45,6 +59,7 @@ function selectMessages(messages: UIMessage[], options?: GetMessagesOptions) {
       (!options.after || timestamp > options.after.getTime())
     );
   });
+  return withoutRepeatedParts(lastMessages(mergeStepRecords(selected), limit));
 }
 
 /** Reads existing records in lineage order; history options apply to the composed prompt. */
@@ -149,13 +164,10 @@ export function createNativeMemoryHistoryCompanion(input: {
             );
           }
         } else stored = await input.readCanonicalSession(segment.sessionId);
-        const selected = selectMessages(stored, options);
         const remaining = historyLimit
           ? historyLimit - messages.length
           : undefined;
-        messages.unshift(
-          ...(remaining === undefined ? selected : selected.slice(-remaining)),
-        );
+        messages.unshift(...selectMessages(stored, options, remaining));
         if (historyLimit && messages.length >= historyLimit) break;
       }
       // Never send a mixed snapshot after a boundary or authorization change.

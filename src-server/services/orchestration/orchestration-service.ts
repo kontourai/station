@@ -233,6 +233,7 @@ import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-
 import {
   TURN_COMPLETED_AFTER_INTERRUPTION_CODE,
   TURN_ENGINE_ENDED_MESSAGE,
+  TURN_OBSERVATION_LOST_MESSAGE,
   withoutCompletedTurnRecovery,
 } from '@kontourai/station-shared/runtime-event-projection';
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
@@ -16814,9 +16815,16 @@ export class OrchestrationService {
           const normalizeLifecycle = (
             candidate: CanonicalRuntimeEvent,
           ): CanonicalRuntimeEvent => {
+            const stamped = withAdapterLifecycleStamp(candidate, adapterEvent);
+            // A text or reasoning delta moves no lifecycle unless its adapter
+            // stamped a state, so neither fold below can change it. Engines
+            // send one per token, ahead of the coalescer: the read was most
+            // of what a streamed token cost.
+            if (isCoalescableDelta(stamped) && !stamped.sessionState)
+              return stamped;
             // #6671: one bounded projection read serves both folds below. It
-            // is about twenty indexed lookups, and every consumed adapter
-            // event pays it; the two folds read the same synchronous state.
+            // is about twenty indexed lookups; the two folds read the same
+            // synchronous state.
             const projection =
               this.options.eventStore
                 ?.listSessionProjectionEvents(adapterEvent.threadId)
@@ -16841,7 +16849,7 @@ export class OrchestrationService {
             // the identical bounded projection.
             const turnIdentityAnchor = turnIdentityAnchorForEvents(projection);
             return normalizeCanonicalRuntimeEventLifecycle(
-              withAdapterLifecycleStamp(candidate, adapterEvent),
+              stamped,
               previousState,
               turnIdentityAnchor,
             );
@@ -20620,8 +20628,7 @@ export class OrchestrationService {
           sessionState: 'blocked',
           transitionSource: 'system_recovery',
           transitionReason: 'unknown',
-          reason:
-            'Station could not record how this turn ended. Check the result before sending more work.',
+          reason: TURN_OBSERVATION_LOST_MESSAGE,
           turnObservationLost: target,
         },
         () => {

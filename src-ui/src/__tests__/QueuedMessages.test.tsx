@@ -67,14 +67,16 @@ it.each([undefined, 'indeterminate'] as const)(
         messages={['retained input']}
         metadata={[{ id: 'retained', mode: 'steer', delivery }]}
         canSteer={false}
-        steeringUnavailableReason="Steering unavailable: the host did not report a durability profile."
+        steeringUnavailableReason="Station couldn’t confirm steering support. Queue your message for the next turn."
         onSteer={onSteer}
         failure={{ message: 'Follow-up was refused for now.', at: 1 }}
         onRetry={onRetry}
       />,
     );
     expect(
-      screen.getByText(/host did not report a durability profile/),
+      screen.getByText(
+        'Station couldn’t confirm steering support. Queue your message for the next turn.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send as steer' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Retry steering' })).toBeNull();

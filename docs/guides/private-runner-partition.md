@@ -30,9 +30,9 @@ commit is needed.
 gh variable set STATION_CI_RUNNERS --repo kontourai/station --body depot-queue
 ```
 
-The Windows PR check is one exception: it runs on GitHub for pull requests and on
-the provider only in the merge queue, because a provider bills a Windows minute
-as four.
+Two jobs are exceptions, because a provider bills their minutes at several times
+the Linux rate. The Windows check runs on the provider only in the merge queue.
+The iOS build of a commit that already landed on `main` runs on GitHub.
 
 PR checks normally share three static-check slots and five test-shard slots,
 sized for GitHub's pool. With `depot` or `blacksmith` each PR run gets its own,
@@ -69,6 +69,9 @@ These jobs name a GitHub-hosted image directly and ignore the switch:
 - TestFlight delivery, which needs the reviewed Xcode 27 image.
 - The Seatbelt kernel checks, because Blacksmith's Mac image prints an extra
   line that those tests read as output.
+- The full test run behind `Main: Qualification` and releases.
+  Some process and network tests depend on the machine: on Depot `lsof` prints a
+  warning they read as an unclean result.
 - The secret scan, whose shared workflow treats every self-hosted runner as a
   physical host that needs a capacity lease.
 
