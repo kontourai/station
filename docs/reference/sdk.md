@@ -6924,7 +6924,9 @@ sender or steer an attachment-free queued follow-up. The inbox read reports
 this capability to `listConversationInbox` callers through `onQueueControls`.
 An edit names the original
 message and replacement text and keeps the queue position. A move names the observed
-neighbor and direction. A steer names the source, a fresh UUID, the original
+neighbor and direction. A `choose-model` action answers a message held on a model
+the engine no longer offers: it names that model in `held` and the replacement in
+`model`, and `all` applies it to every message this person has waiting. A steer names the source, a fresh UUID, the original
 message and the running turn token from `onQueueControls`. Station cancels the source and accepts the
 steer in one transaction. If the queue or conversation has changed, refresh
 before acting again.

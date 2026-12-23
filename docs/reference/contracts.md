@@ -1190,6 +1190,11 @@ still outrank stale review flags.
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
+`heldQueue: { model }` on that child says the conversation's queued messages
+wait for a person to choose a model, because the engine no longer offers
+`model`. `sessionAttentionDisposition` then returns `awaiting` via
+`needs_input` once no turn is running, unless the Session failed. A held
+`ConversationInboxEntry` names the same model in `heldModel`.
 `lastRuntimeErrorMessage` carries the current terminal error when the event
 fold can prove one; `lastTurnAbortReason` carries a non-recovery abort's
 reason. A Codex retry of the current turn keeps it open and leaves the failure

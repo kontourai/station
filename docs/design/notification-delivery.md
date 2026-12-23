@@ -764,7 +764,8 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   session also projects `queued` and stays off the card), `running` →
   `running`, an approval request (`review_pending`, which the lifecycle fold
   derives from an unresolved non-input `request.opened`) →
-  `waiting_for_approval`, `needs_input` → `waiting_for_input`, `blocked` →
+  `waiting_for_approval`, `needs_input`, or a queue held for a model
+  (`heldQueue`) with no turn running, → `waiting_for_input`, `blocked` →
   `stale` (live, but not counted as attention: the phone's attention means an
   approval or input request), `completed` → `completed` (`running` while the
   finish is held, see "Finished alerts" above), `failed` → `failed`;

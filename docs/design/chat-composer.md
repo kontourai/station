@@ -2035,6 +2035,13 @@ cancellation behind the row. For an eligible text message, Steer is the
 rightmost action and sends its text into the current turn. Older connected
 Stations may support only cancelling a Station-held message.
 
+When the engine stops offering the model a waiting message asked for, the queue
+waits. A line above the message box names the model and offers another one with
+**Use for all**, or **Only the first**; with one message waiting there is a single
+**Use for this message**. New messages wait behind it, and the chat shows as
+needing you. If Station cannot tell, it sends the message
+([rules](../reference/session-api.md#let-station-hold-a-follow-up)).
+
 Claude Code, Codex, Muse on `muse serve` and the GitHub Copilot (SDK)
 preview engine have additive steering. A Muse Session on `muse exec` reports no
 steering in its Session summary and refuses a steer.
