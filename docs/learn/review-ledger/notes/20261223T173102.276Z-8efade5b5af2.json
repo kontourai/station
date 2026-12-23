@@ -1,0 +1,13 @@
+{
+  "revision": "ea5d7c17f740348660d373d89ea55bacfb0768b5",
+
+  "notes": [
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Looked at the picture: a dated before-image with Codex's own agent, whose mark and model still lead. The change names only an Agent someone made first. Kept as history, not recaptured.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Looked at the picture: the Station Assistant is chosen, and it still shows its mark and the model. The change names only an Agent someone made first, so what is shown is unchanged. Not recaptured.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Looked at the picture: a dated before-image of the older Project start with no Agent control. Kept as history, not recaptured.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Looked at the picture: a dated image of the older Project start with an engine's own agent. The change names only an Agent someone made first. Kept as history, not recaptured.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}
