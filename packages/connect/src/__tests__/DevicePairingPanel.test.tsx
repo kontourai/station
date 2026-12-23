@@ -1830,7 +1830,9 @@ describe('device pairing panels', () => {
       expect(screen.queryByText('482 913')).toBeNull();
       expect(screen.getByRole('button', { name: 'Ask again' })).toBeTruthy();
       if (!reason)
-        expect(screen.getByText('Access request declined')).toBeTruthy();
+        expect(
+          screen.getByText('If that was a mistake, ask again.'),
+        ).toBeTruthy();
       expect(screen.queryByText('Connection request failed')).toBeNull();
       expect(onPaired).not.toHaveBeenCalled();
       expect(fetchMock).toHaveBeenCalledTimes(2);

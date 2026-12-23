@@ -1285,14 +1285,18 @@ export function JoinDevicePairingPanel({
       : turnedDown;
   if (mismatch) {
     const needsCode = mismatch.requestKind === 'code';
-    const copy = pairingStateCopy(
-      !mismatch.numberMismatch
-        ? 'declined-access-request'
-        : needsCode
-          ? 'mismatch-pairing-code'
-          : 'mismatch-access-request',
-      mismatch.targetConnectionLabel,
-    );
+    const copy = mismatch.numberMismatch
+      ? pairingStateCopy(
+          needsCode ? 'mismatch-pairing-code' : 'mismatch-access-request',
+          mismatch.targetConnectionLabel,
+        )
+      : {
+          title: pairingStateCopy(
+            'declined-access-request',
+            mismatch.targetConnectionLabel,
+          ).message,
+          message: 'If that was a mistake, ask again.',
+        };
     return (
       <div className="pairing-wait" role="alert">
         <strong>{copy.title}</strong>
@@ -2971,11 +2975,8 @@ export function HostDevicePairingPanel({
     setOperatorHandoff(false);
     // A refused address is said at the field it was typed in. The panel's own
     // error sits below the device list, out of sight of the button.
-    const refuseAddress = options.check ? setEndpointError : setError;
     if (options.check && !URL.canParse(target)) {
-      refuseAddress(
-        'That isn’t a web address. Use one like https://studio.example.ts.net.',
-      );
+      setEndpointError('That isn’t a web address. Start with https://');
       return false;
     }
     creatingOffer.current = true;
@@ -2985,8 +2986,18 @@ export function HostDevicePairingPanel({
       // A pairing code carries a secret, so the phone's decoder accepts only
       // HTTPS; a loopback address would point the phone at itself.
       if (!isPairableEndpoint(address.href)) {
-        refuseAddress(
-          isLoopbackOrUnspecifiedUrl(address.href)
+        const loopback = isLoopbackOrUnspecifiedUrl(address.href);
+        // One line at the field, so the button below it stays put.
+        if (options.check) {
+          setEndpointError(
+            loopback
+              ? 'Your phone can’t reach this address. Use another.'
+              : 'A code needs an address that starts with https://',
+          );
+          return false;
+        }
+        setError(
+          loopback
             ? `This address only works ${currentDeviceNoun().onStationComputer}. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.`
             : 'Use a reachable HTTPS address for a pairing code. For a local HTTP address, choose Nearby Stations or enter the address on the phone and request access.',
         );
@@ -3269,8 +3280,7 @@ export function HostDevicePairingPanel({
           </small>
         ) : endpointIsLoopback ? (
           <small role="note" style={{ color: 'var(--status-error, #e66)' }}>
-            Localhost points to the phone. Use your computer’s reachable
-            address.
+            Localhost points to the phone. Use another address.
           </small>
         ) : (
           <small style={{ color: 'var(--text-secondary, #999)' }}>

@@ -141,13 +141,14 @@ describe('Connect a device: checking a typed address (#6048)', () => {
   });
 
   test.each([
-    [
-      'garden studio',
-      'That isn’t a web address. Use one like https://studio.example.ts.net.',
-    ],
+    ['garden studio', 'That isn’t a web address. Start with https://'],
     [
       'http://127.0.0.1:3481',
-      'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.',
+      'Your phone can’t reach this address. Use another.',
+    ],
+    [
+      'http://studio.example.test',
+      'A code needs an address that starts with https://',
     ],
   ])(
     'refuses %s at the address field, and editing clears it',
@@ -237,9 +238,7 @@ describe('Connect a device: checking a typed address (#6048)', () => {
       await typeAndCreate(request, address);
       await waitFor(() =>
         expect(
-          screen.getByText(
-            'This address only works on this computer. Use an HTTPS address your phone can reach, such as Tailscale HTTPS.',
-          ),
+          screen.getByText('Your phone can’t reach this address. Use another.'),
         ).toBeTruthy(),
       );
       expect(checked).toEqual([]);
