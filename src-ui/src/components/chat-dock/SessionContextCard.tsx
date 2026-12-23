@@ -933,6 +933,8 @@ function DetailsLine({
     <button
       type="button"
       className="session-context-card__line"
+      // Read as one phrase ("Background tasks — 2 running"), not run together.
+      aria-label={value ? `${label} — ${value}` : undefined}
       onClick={onSelect}
     >
       {body}

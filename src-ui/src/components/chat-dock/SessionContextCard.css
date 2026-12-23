@@ -385,6 +385,12 @@
   text-align: end;
 }
 
+/* A folder's path wraps anywhere rather than widening Details. */
+.chat-details-setup__path {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .chat-details-setup__action > .button {
   min-block-size: 44px;
 }
@@ -462,7 +468,10 @@
 
 .session-context-card__line {
   display: grid;
-  grid-template-columns: var(--k-space-4) auto minmax(0, 1fr) auto;
+  /* The chevron's column exists only on a line that opens something, so a
+     value with nothing after it still ends at Details' right edge. */
+  grid-template-columns: var(--k-space-4) auto minmax(0, 1fr);
+  grid-auto-columns: auto;
   align-items: center;
   gap: var(--k-space-3);
   inline-size: 100%;

@@ -729,20 +729,17 @@ test.each([false, true])(
     }
     act(() => navigationStore.navigate('/usage/conversation-original'));
     // With Chat workspace, Usage is a section of Details: the route opens
-    // Details with that section expanded. Without it, Usage is its own tab.
-    const selected = await screen.findByRole('tab', {
-      name: chatWorkspace ? 'Details' : 'Usage',
-    });
-    expect(selected.getAttribute('aria-selected')).toBe('true');
-    expect(screen.queryByRole('tab', { name: 'Usage' })).toBe(
-      chatWorkspace ? null : selected,
-    );
-    const panel = screen.getByRole('tabpanel', {
-      name: chatWorkspace ? 'Details' : 'Usage',
-    });
+    // Details with that section expanded. Without it, Usage is its own view.
+    // The inspector's views are a menu beside its close button, not tabs.
+    const view = chatWorkspace ? 'Details' : 'Usage';
+    expect(
+      await screen.findByRole('button', { name: `Chat inspector, ${view}` }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Usage' })).toBeNull();
+    const panel = await screen.findByRole('region', { name: view });
     const usage = chatWorkspace
       ? panel.querySelector<HTMLElement>(
-          '[data-chat-details-section="usage"] > div',
+          '[data-chat-details-section="usage"] > .session-context-card__section-body',
         )!
       : panel;
     expect(usage.hidden).toBe(false);
@@ -927,7 +924,12 @@ test.each([10080, 300])(
     // The chat header loads lazily.
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-    const usage = within(await screen.findByRole('region', { name: 'Usage' }));
+    const region = await screen.findByRole('region', { name: 'Usage' });
+    // Details opens short; Usage is unfolded to show the account's limits.
+    const toggle = within(region).getByRole('button', { name: 'Usage' });
+    if (toggle.getAttribute('aria-expanded') === 'false')
+      fireEvent.click(toggle);
+    const usage = within(region);
     await waitFor(() =>
       expect(usage.queryByText('Loading engine account')).toBeNull(),
     );

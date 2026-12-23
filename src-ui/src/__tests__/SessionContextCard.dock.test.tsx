@@ -790,8 +790,13 @@ describe('Details opens from the dock', () => {
     );
     await renderDetailsDock(client);
     await waitFor(() => expect(card()).not.toBeNull());
-    // 1 local + 2 Station-held + 1 outbox: the list's "4 pending".
-    expect(card()!.textContent).toContain('4 pending messages');
+    // 1 local + 2 Station-held + 1 outbox: the list's "4 pending", on the
+    // Background tasks line beside the two running tasks.
+    expect(
+      await within(card()!).findByRole('button', {
+        name: 'Background tasks — 2 running · 4 pending',
+      }),
+    ).toBeTruthy();
   });
 
   test('the folded chip carries the same ladder word', async () => {
@@ -818,13 +823,15 @@ describe('Details opens from the dock', () => {
     expect(summary!.textContent?.includes('Working')).toBe(row);
   });
 
-  test('Branch opens the Active work changed files panel', async () => {
+  // Main's Branch row opened the changed files; in Details the branch is a
+  // fact of the top block and its changed files are their own button.
+  test('the changed files button opens the Active work changed files panel', async () => {
     await renderDetailsDock();
-    await waitFor(() => expect(card()).not.toBeNull());
+    await waitFor(() =>
+      expect(card()!.textContent).toContain('feature/parser'),
+    );
     fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
-      }),
+      await within(card()!).findByRole('button', { name: /^2 changed files/ }),
     );
     expect(
       await screen.findByRole('complementary', { name: 'Active work files' }),
@@ -842,23 +849,34 @@ describe('Details opens from the dock', () => {
     expect(showSurfaceStub).toHaveBeenCalledWith('workspace-agents');
   });
 
-  test('Workspace opens the session project', async () => {
+  // Main's Workspace row opened the project; in Details the folder line's
+  // own action does.
+  test('the folder line opens the session project', async () => {
     await renderDetailsDock();
-    await waitFor(() => expect(card()).not.toBeNull());
+    await waitFor(() => expect(card()!.textContent).toContain('Demo project'));
     fireEvent.click(
-      screen.getByRole('button', { name: /^Workspace Demo project/ }),
+      await within(card()!).findByRole('button', {
+        name: /^Open (project|in Coding)$/,
+      }),
     );
     await waitFor(() =>
       expect(navigationStore.getSnapshot().pathname).toMatch(/demo/),
     );
   });
 
-  test('the Workspace row says "Chat workspace" and keeps the hash path out of the text', async () => {
+  // Main's Workspace row; in Details the folder is a row of Setup.
+  const folderRow = async () => {
+    await renderDetailsDock(undefined, ['Setup']);
+    const setup = await within(card()!).findByRole('region', { name: 'Setup' });
+    return (await within(setup).findByText('Folder')).closest(
+      '.page-row',
+    ) as HTMLElement;
+  };
+
+  test('the folder row says "Chat workspace" and keeps the hash path out of the text', async () => {
     fixture.cwd = MANAGED;
     fixture.cwdManaged = true;
-    await renderDetailsDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const row = card()!.querySelector('.session-context-card__row')!;
+    const row = await folderRow();
     expect(row.textContent).toContain('Chat workspace');
     expect(row.textContent).not.toContain('acp-workspaces');
     // The path is still there for whoever needs it, as the label's tooltip.
@@ -869,9 +887,7 @@ describe('Details opens from the dock', () => {
     // The UI does not match the path itself: only the server's flag names it.
     fixture.cwd = MANAGED;
     fixture.cwdManaged = false;
-    await renderDetailsDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const row = card()!.querySelector('.session-context-card__row')!;
+    const row = await folderRow();
     expect(row.textContent).not.toContain('Chat workspace');
     expect(row.textContent).toContain(MANAGED);
   });
@@ -899,11 +915,9 @@ describe('the chip opens the rows as a sheet', () => {
     renderDock();
     await waitFor(() => expect(chip()).not.toBeNull());
     fireEvent.click(chip()!);
-    await screen.findByRole('dialog', { name: 'Details' });
+    const dialog = await screen.findByRole('dialog', { name: 'Details' });
     fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
-      }),
+      await within(dialog).findByRole('button', { name: /^2 changed files/ }),
     );
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
@@ -970,9 +984,19 @@ describe('one inventory host per chat', () => {
       expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
         1,
       );
+      // Main's inventory footer opened a second host; Details' Chat
+      // inventory line opens Work in this same sheet, so there is still one.
+      fireEvent.click(
+        within(details).getByRole('button', { name: 'Chat inventory' }),
+      );
+      expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
+        1,
+      );
       expect(
-        within(details).queryByRole('button', { name: 'Chat inventory' }),
-      ).toBeNull();
+        within(details)
+          .getByRole('button', { name: 'Work' })
+          .getAttribute('aria-expanded'),
+      ).toBe('true');
     },
   );
 
@@ -1050,7 +1074,9 @@ describe('the Chat inventory footer', () => {
 });
 
 describe('linked pull requests', () => {
-  test('a linked pull request shows its row, which opens Chat details', async () => {
+  // Main's card row opened the chat's details; Details is that place now,
+  // so the pull request is a row of Work › Checks, and the row opens it.
+  test('a linked pull request is a row of Work › Checks, which opens it', async () => {
     fixture.authority = AUTHORITY;
     fixture.pullRequests = [
       {
@@ -1064,23 +1090,24 @@ describe('linked pull requests', () => {
           state: 'current',
           title: 'Parser fix',
           pullRequestState: 'OPEN',
+          url: 'https://github.com/acme/parser/pull/42',
         },
       },
     ];
-    await renderDetailsDock();
-    const row = await screen.findByRole('button', {
-      name: /^Pull requests\s*#42/,
+    await renderDetailsDock(undefined, ['Work']);
+    const checks = await within(card()!).findByRole('region', {
+      name: 'Checks',
     });
-    expect(row.textContent).toContain('#42');
+    const row = await within(checks).findByRole('link', {
+      name: /^Open pull request #42 · Parser fix/,
+    });
+    expect(row.getAttribute('href')).toBe(
+      'https://github.com/acme/parser/pull/42',
+    );
     expect(row.textContent).toContain('Parser fix');
-    showSurfaceStub.mockClear();
-    fireEvent.click(row);
-    expect(showSurfaceStub).toHaveBeenCalledWith('chat', {
-      session: 'thread-1',
-    });
   });
 
-  test('with Chat workspace a linked pull request is listed once, under Work › Produced', async () => {
+  test('with Chat workspace a linked pull request is listed once, under Work › Checks', async () => {
     fixture.chatWorkspace = true;
     fixture.authority = AUTHORITY;
     fixture.pullRequests = [
@@ -1098,14 +1125,14 @@ describe('linked pull requests', () => {
         },
       },
     ];
-    await renderDetailsDock();
+    await renderDetailsDock(undefined, ['Work']);
     const details = screen.getByRole('dialog', { name: 'Details' });
-    const produced = (
-      await within(details).findByRole('heading', { name: 'Produced' })
-    ).closest('section')!;
-    await within(produced).findByText(/#42\s+Parser fix/);
-    expect(within(produced).getByText('Merged')).toBeTruthy();
-    // The card's own Pull requests row stands down: one list, not two.
+    const checks = await within(details).findByRole('region', {
+      name: 'Checks',
+    });
+    await within(checks).findByText('Parser fix');
+    expect(within(checks).getAllByText(/^Merged/).length).toBeGreaterThan(0);
+    // No second Pull requests row beside it: one list, not two.
     expect(
       within(details).queryByRole('button', { name: /^Pull requests/ }),
     ).toBeNull();
@@ -1233,6 +1260,8 @@ describe('the chat’s own worktree', () => {
     const details = await screen.findByRole('dialog', { name: 'Details' });
 
     const setup = within(details).getByRole('button', { name: 'Setup' });
+    // Details opens short: Setup is unfolded to reach the worktree's action.
+    if (setup.getAttribute('aria-expanded') === 'false') fireEvent.click(setup);
     fireEvent.click(
       await within(details).findByRole('button', { name: 'Discard worktree' }),
     );
@@ -1842,11 +1871,9 @@ describe('on a phone', () => {
   test('a row in the sheet closes it before opening its surface', async () => {
     renderDock();
     await openFromActions();
-    await screen.findByRole('dialog', { name: 'Details' });
+    const dialog = await screen.findByRole('dialog', { name: 'Details' });
     fireEvent.click(
-      screen.getByRole('button', {
-        name: /^Branch feature\/parser\s*2 changed files/,
-      }),
+      await within(dialog).findByRole('button', { name: /^2 changed files/ }),
     );
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
@@ -2037,9 +2064,10 @@ describe('Chat workspace owns only what it adds', () => {
 
   test.each([false, true])(
     // Details is everyone's home for the chat's inventory (main's reader is
-    // retired in every layout), so Work reads it either way; the composer's
-    // local commands and the redesigned Setup come only with the preview.
-    'Chat workspace %s: the composer’s local commands and the redesigned Setup come only with it; Work reads the chat’s inventory either way',
+    // retired in every layout), so Work reads it either way, and one Setup
+    // serves everyone (owner, 2026-12-22); the composer's local commands
+    // come only with the preview.
+    'Chat workspace %s: the composer’s local commands come only with it; Setup and Work’s inventory read are everyone’s',
     async (workspace) => {
       fixture.chatWorkspace = workspace;
       fixture.authority = AUTHORITY;
@@ -2051,11 +2079,9 @@ describe('Chat workspace owns only what it adds', () => {
       expect(Boolean(fixture.chatInputOptions?.chatDetailsCommands)).toBe(
         workspace,
       );
-      // Both Details fold into Setup, Usage and Work; only the redesigned
-      // Setup groups what the chat runs on.
-      expect(
-        Boolean(within(details).queryByRole('heading', { name: 'Runs on' })),
-      ).toBe(workspace);
+      // One Setup either way: its rows name the folder the chat runs in.
+      const setup = within(details).getByRole('region', { name: 'Setup' });
+      expect(await within(setup).findByText('Folder')).toBeTruthy();
     },
   );
 
@@ -2297,6 +2323,8 @@ describe('the Details gear and the lists it opens', () => {
       fixture.pullRequests = [PR];
       renderDock();
       const sheet = await openDetails(workspace);
+      // The pull request is Work's; Details opens with Work folded.
+      await unfoldDetails(['Work']);
       await within(sheet).findAllByText(/Parser fix/);
       // Both lists have had their read: the shared links query has settled.
       await act(async () => {

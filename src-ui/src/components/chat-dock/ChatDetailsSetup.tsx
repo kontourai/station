@@ -174,6 +174,16 @@ export function ChatDetailsSetup({
             </Button>
           }
         >
+          {/* Where the chat runs, as main's Workspace row said it: a folder
+              Station made is named, its hashed path kept as the tooltip;
+              any other folder prints its path. */}
+          {managedFolder ? (
+            folderName && <p title={workingDir}>{MANAGED_WORKSPACE_LABEL}</p>
+          ) : (
+            <p className="chat-details-setup__path">
+              <bdi dir="ltr">{workingDir}</bdi>
+            </p>
+          )}
           <p>Set when the chat started</p>
         </PageRow>
       )}

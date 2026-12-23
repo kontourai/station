@@ -5793,7 +5793,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         // home depends on the preview: its menus carry them.
         redesigned: true,
         copyInMenu: chatWorkspace,
-        onOpenWork: () => openDetailsAt({ section: 'work' }),
+        // The Chat inventory line opens Work, offered once this chat's
+        // inventory host has registered: never a line that opens nothing.
+        onOpenWork: sessionInventoryControls
+          ? () => openDetailsAt({ section: 'work' })
+          : undefined,
         canMutate: conversationCanMutate,
         // The Usage route opens Details at Usage, which is a section of it.
         target:

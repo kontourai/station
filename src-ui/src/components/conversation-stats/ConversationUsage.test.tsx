@@ -169,8 +169,9 @@ test('engine changes keep each engine’s own cache-inclusive interpretation', (
     />,
   );
   const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
-  expect(table.getByRole('row', { name: 'Claude Code 265' })).toBeTruthy();
-  expect(table.getByRole('row', { name: 'Codex 790' })).toBeTruthy();
+  // Main's Turns column stays: each engine's turns beside its tokens.
+  expect(table.getByRole('row', { name: 'Claude Code 2 265' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Codex 2 790' })).toBeTruthy();
   expect(screen.getByText('Reported by engine')).toBeTruthy();
   expect(screen.queryByText('1,055')).toBeNull();
 });
@@ -247,6 +248,8 @@ test('an unverified cache convention has no segmented aggregate', () => {
       retryTree={() => {}}
     />,
   );
+  // The figures share a scale in the chart; the table names each one.
+  fireEvent.click(screen.getByRole('button', { name: 'Table' }));
   const split = screen.getByRole('table', { name: 'Token split' });
   expect(
     within(split).getByRole('row', { name: 'Input 100 Includes cache usage' }),
@@ -254,7 +257,8 @@ test('an unverified cache convention has no segmented aggregate', () => {
   expect(
     within(split).getByRole('row', { name: 'Cache read 30 Reused from cache' }),
   ).toBeTruthy();
-  expect(within(split).getByRole('row', { name: 'Total 125' })).toBeTruthy();
+  // The engine's own total, never the segments added up (100+25+30+5).
+  expect(within(split).getByRole('row', { name: /^Total 125\b/ })).toBeTruthy();
   expect(screen.queryByText('160')).toBeNull();
 });
 
@@ -313,7 +317,11 @@ test('Codex cache reads share a scale with input without increasing the reported
   expect(cache.getAttribute('value')).toBe('168660141');
   expect(screen.queryByRole('meter', { name: 'Cache write' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Table' }));
-  expect(screen.getByRole('row', { name: 'Total 174,508,998' })).toBeTruthy();
+  expect(
+    screen.getByRole('row', { name: /^Total 174,508,998\b/ }),
+  ).toBeTruthy();
+  // Cache reads are part of input: never added on top (343,169,139).
+  expect(screen.queryByText('343,169,139')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
   expect(screen.getAllByRole('meter')).toHaveLength(3);
 });
