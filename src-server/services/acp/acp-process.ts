@@ -39,7 +39,11 @@ import {
   managedEngineLaunch,
 } from '../../security/managed-engine-limits.js';
 import { errorMessage } from '../../utils/error-message.js';
-import { forceKillProcess, spawnOwnedChild } from '../infra/process-utils.js';
+import {
+  confirmedTreeGone,
+  forceKillProcess,
+  spawnOwnedChild,
+} from '../infra/process-utils.js';
 import { withWorkloadSession } from '../infra/workload-resources.js';
 import { createACPClientApp } from './acp-bridge-client.js';
 import type { ACPClientCallbacks } from './acp-bridge-types.js';
@@ -223,7 +227,7 @@ export interface ACPProcessOptions {
   onStderr?: (text: string) => void;
   /** Called once the piped stderr has ended (only with `onStderr`). */
   onStderrEnd?: () => void;
-  terminateProcess?: (proc: ChildProcess) => Promise<void>;
+  terminateProcess?: (proc: ChildProcess) => Promise<unknown>;
   resolveCommand?: (command: string) => Promise<string | null>;
   /**
    * archive#3441 test seam: override the identity probe `survivesCleanup()`
@@ -989,6 +993,12 @@ export class ACPProcess extends EventEmitter {
   }
 
   /** Destroy the process: SIGTERM → 1s → SIGKILL. */
+  /**
+   * True after a {@link destroy} that saw the engine's own process end but
+   * could not tell whether its children did (Windows).
+   */
+  treeExitUnconfirmed = false;
+
   async destroy(): Promise<void> {
     if (this.destroyed) return;
     if (this.destroyPromise) return this.destroyPromise;
@@ -996,7 +1006,10 @@ export class ACPProcess extends EventEmitter {
     const proc = this.proc;
     const operation = (async () => {
       if (proc) {
-        await (this.opts.terminateProcess ?? forceKillProcess)(proc);
+        const ended = await (this.opts.terminateProcess ?? forceKillProcess)(
+          proc,
+        );
+        this.treeExitUnconfirmed = !confirmedTreeGone(ended);
       }
       this.destroyed = true;
       if (this.proc === proc) this.proc = null;

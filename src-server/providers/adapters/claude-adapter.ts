@@ -185,6 +185,7 @@ import {
   ProviderTurnEndedError,
   ProviderTurnInProgressError,
   SendTurnRefusedError,
+  settledStartFailure,
 } from '../adapter-shape.js';
 import {
   type ResolvedAppHome,
@@ -2014,6 +2015,10 @@ export class ClaudeAdapter implements ProviderAdapterShape {
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
+    let launched = false;
+    const launching = () => {
+      launched = true;
+    };
     try {
       const restriction = sessionToolRestriction(input.threadId);
       if (restriction) {
@@ -2116,6 +2121,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           artifactsEnv,
           stationDocs,
           claudeLaunchVersion,
+          launching,
         );
       }
       const seatbelt = await this.prepareSeatbeltStart(input, plan, {
@@ -2144,10 +2150,11 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         artifactsEnv,
         undefined,
         claudeLaunchVersion,
+        launching,
       );
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);
-      throw error;
+      throw launched ? error : settledStartFailure(error);
     }
   }
 
@@ -2724,6 +2731,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     artifactsEnv: ClaudeArtifactsSpawnEnv = claudeArtifactsSpawnEnv(false),
     stationDocs?: ClaudeSessionRecord['stationDocs'],
     claudeLaunchVersion?: string | null,
+    /** Called when the engine is about to be launched. */
+    launching?: () => void,
   ): ProviderSession | Promise<ProviderSession> {
     const restriction = sessionToolRestriction(input.threadId);
     const now = new Date().toISOString();
@@ -2872,6 +2881,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       );
       restriction?.assertCurrent();
       if (promptSuggestions) options.promptSuggestions = true;
+      launching?.();
       sdkQuery = sdk.query({ prompt: promptQueue, options });
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);

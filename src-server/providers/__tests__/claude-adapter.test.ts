@@ -560,7 +560,14 @@ describe('ClaudeAdapter', () => {
             requireNativeResumeIdentity: true,
             nativeResumeBindingKey: bindingKey,
           }),
-        ).rejects.toThrow('different engine home or credential profile');
+          // No engine was launched, so the chat may start another.
+        ).rejects.toMatchObject({
+          name: 'SessionStartRefusedError',
+          code: 'provider_session_start_failed',
+          message: expect.stringContaining(
+            'different engine home or credential profile',
+          ),
+        });
         expect(mockQuery).toHaveBeenCalledTimes(invocations);
       } finally {
         await adapter.stopAll();
@@ -12052,7 +12059,11 @@ echo '{"loggedIn":true}'
           threadId: 'thread-profile-overlay-invalid',
           cwd: '/workspace/project',
         }),
-      ).rejects.toBeInstanceOf(CredentialProfileEnvironmentError);
+      ).rejects.toMatchObject({
+        // Nothing was launched, so the start is settled.
+        name: 'SessionStartRefusedError',
+        cause: expect.any(CredentialProfileEnvironmentError),
+      });
       expect(mockQuery).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
     });

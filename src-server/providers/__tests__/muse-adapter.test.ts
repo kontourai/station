@@ -4530,7 +4530,11 @@ describe('#1942: exec turns run under the credential profile', () => {
         threadId: 'profile-refused',
         credentialProfileRef: 'work',
       }),
-    ).rejects.toBeInstanceOf(CredentialProfileEnvironmentError);
+    ).rejects.toMatchObject({
+      // Nothing was launched, so the start is settled.
+      name: 'SessionStartRefusedError',
+      cause: expect.any(CredentialProfileEnvironmentError),
+    });
     expect(envs).toEqual([]);
   });
 

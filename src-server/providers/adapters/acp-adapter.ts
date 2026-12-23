@@ -218,6 +218,8 @@ import {
   SendTurnRefusedError,
   SessionRewindingError,
   SessionStartRefusedError,
+  settledStartFailure,
+  settleUnlaunchedStart,
 } from '../adapter-shape.js';
 import {
   augmentedSpawnEnv,
@@ -393,6 +395,15 @@ class AcpSessionStartCancelledError extends Error {
     super('ACP session start was cancelled before it became ready.');
     this.name = 'AcpSessionStartCancelledError';
   }
+}
+
+/** A cancelled start, also once settled because its process is gone. */
+function startWasCancelled(error: unknown): boolean {
+  return (
+    error instanceof AcpSessionStartCancelledError ||
+    (error instanceof SessionStartRefusedError &&
+      error.cause instanceof AcpSessionStartCancelledError)
+  );
 }
 
 const ACP_TOOL_SERVER_SKIP_REASON_MAP: Record<
@@ -1645,7 +1656,9 @@ export class AcpAdapter implements ProviderAdapterShape {
     }
     this.startingSessionThreads.add(input.threadId);
     const generation = this.sessionStopGenerations.get(input.threadId) ?? 0;
-    const start = this.startReservedSession(input, { generation });
+    const start = settleUnlaunchedStart((launching) =>
+      this.startReservedSession(input, { generation, launching }),
+    );
     this.startingSessionTasks.set(input.threadId, start);
     try {
       return await start;
@@ -1727,7 +1740,12 @@ export class AcpAdapter implements ProviderAdapterShape {
 
   private async startReservedSession(
     input: ProviderSessionStartInput,
-    options?: { credentialRecoveryAttempted?: boolean; generation?: number },
+    options?: {
+      credentialRecoveryAttempted?: boolean;
+      generation?: number;
+      /** Called when the engine process is about to be launched. */
+      launching?: () => void;
+    },
   ): Promise<ProviderSession> {
     // archive#895: fail-closed on a MALFORMED
     // resume cursor. A present-but-invalid-shape resumeCursor (e.g. a
@@ -2144,6 +2162,7 @@ export class AcpAdapter implements ProviderAdapterShape {
     record.hostImageLaunch = launchedRootOf(input.threadId);
 
     try {
+      options?.launching?.();
       await acpProcess.start();
       // Known from `initialize` on, so a subagent frame during session start
       // is read under the same identity.
@@ -3131,8 +3150,14 @@ export class AcpAdapter implements ProviderAdapterShape {
       // Best-effort and id-tolerant (revokeStationControlMcpToken ignores an
       // unknown id), so a session that never minted one is a no-op.
       this.options.revokeStationControlMcpAuth?.(input.threadId);
+      let failure: unknown;
       try {
         await acpProcess.destroy();
+        // Its whole process tree is gone, so the start is settled whatever
+        // failed it: a crash, a missing program, a Stop.
+        failure = acpProcess.treeExitUnconfirmed
+          ? error
+          : settledStartFailure(error);
         if (this.sessions.get(input.threadId) === record) {
           this.sessions.delete(input.threadId);
         }
@@ -3155,8 +3180,11 @@ export class AcpAdapter implements ProviderAdapterShape {
         // the cause is the `runtime.error`, which is what folds the lifecycle
         // to `failed` with the engine's own words.
         if (
-          error instanceof SessionStartRefusedError &&
-          !superseded &&
+          failure instanceof SessionStartRefusedError &&
+          // Re-establishing a refused session reports its own failure.
+          (error instanceof SessionStartRefusedError ||
+            !options?.credentialRecoveryAttempted) &&
+          !cancelled &&
           record.startedPublished
         ) {
           this.publish({
@@ -3165,10 +3193,10 @@ export class AcpAdapter implements ProviderAdapterShape {
             threadId: input.threadId,
             createdAt: new Date().toISOString(),
             method: 'runtime.error',
-            ...providerFailure(error.kind, error.failurePhase),
+            ...providerFailure(failure.kind, failure.failurePhase),
             severity: 'error',
-            code: error.code,
-            message: error.message,
+            code: failure.code,
+            message: failure.message,
           } satisfies ProviderRuntimeErrorEvent);
           this.publish({
             eventId: crypto.randomUUID(),
@@ -3186,7 +3214,7 @@ export class AcpAdapter implements ProviderAdapterShape {
           'ACP session startup failed and process cleanup was not confirmed.',
         );
       }
-      throw error;
+      throw failure;
     } finally {
       record.startSettled = undefined;
       settleStart();
@@ -5868,7 +5896,7 @@ export class AcpAdapter implements ProviderAdapterShape {
     this.recoveryTasks.set(record.session.threadId, recovery);
     void recovery
       .catch((error) => {
-        if (error instanceof AcpSessionStartCancelledError) return;
+        if (startWasCancelled(error)) return;
         const logger = this.options.logger ?? console;
         logger.warn?.(
           {
@@ -5993,7 +6021,7 @@ export class AcpAdapter implements ProviderAdapterShape {
           generation: record.generation,
         });
       } catch (error) {
-        if (error instanceof AcpSessionStartCancelledError) return;
+        if (startWasCancelled(error)) return;
         // The replacement child emitted session.started before its ACP
         // session/load attempt. Make the failed restart explicit instead of
         // leaving a plausible started lifecycle behind.

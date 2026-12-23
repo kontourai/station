@@ -173,22 +173,59 @@ async function waitForProcessTreeExit(
   return !processTreeExists(proc, processGroup, platform);
 }
 
+/** What a termination that did not throw established. */
+export interface ProcessTreeTermination {
+  /**
+   * The process AND everything in its tree are known to be gone. False when
+   * only the process itself was seen to end: without a process group, or on
+   * Windows, where children of an exited process cannot be listed afterwards.
+   */
+  readonly treeKnownGone: boolean;
+}
+
+/**
+ * Whether a terminator's answer says the whole tree is gone. One that ran to
+ * its end without a report (a test's own) confirmed what it was given.
+ */
+export function confirmedTreeGone(answer: unknown): boolean {
+  return (
+    (answer as ProcessTreeTermination | undefined)?.treeKnownGone !== false
+  );
+}
+
 /** Terminate a process and, when it owns a process group, all descendants. */
 export async function terminateProcessTree(
   proc: TerminableProcess,
   options: ProcessTreeTerminationOptions = {},
 ): Promise<void> {
+  await endProcessTree(proc, options);
+}
+
+/** {@link terminateProcessTree}, saying what it established. */
+export async function endProcessTree(
+  proc: TerminableProcess,
+  options: ProcessTreeTerminationOptions = {},
+): Promise<ProcessTreeTermination> {
   try {
-    await terminateNativeProcessTree(proc, options);
+    const forcedTree = await terminateNativeProcessTree(proc, options);
+    return {
+      treeKnownGone:
+        // Never launched: a failed spawn has no pid.
+        proc.pid === undefined ||
+        forcedTree ||
+        ((options.processGroup ?? true) &&
+          (options.platform ?? process.platform) !== 'win32'),
+    };
   } finally {
     await closeChildWorkload(proc.pid);
   }
 }
 
+/** Resolves true when a forced Windows tree kill confirmed every descendant. */
 async function terminateNativeProcessTree(
   proc: TerminableProcess,
   options: ProcessTreeTerminationOptions,
-): Promise<void> {
+): Promise<boolean> {
   const processGroup = options.processGroup ?? true;
   const platform = options.platform ?? process.platform;
   const spawnProcess = options.spawnProcess ?? spawn;
@@ -196,7 +233,7 @@ async function terminateNativeProcessTree(
     1,
     options.taskkillTimeoutMs ?? options.killConfirmMs ?? 1_000,
   );
-  if (!processTreeExists(proc, processGroup, platform)) return;
+  if (!processTreeExists(proc, processGroup, platform)) return false;
 
   let gracefulSignalSettled = true;
   try {
@@ -221,7 +258,7 @@ async function terminateNativeProcessTree(
       platform,
     ))
   ) {
-    return;
+    return false;
   }
 
   const processTreeExitConfirmed = await sendTreeSignal(
@@ -232,7 +269,7 @@ async function terminateNativeProcessTree(
     spawnProcess,
     taskkillTimeoutMs,
   );
-  if (processTreeExitConfirmed) return;
+  if (processTreeExitConfirmed) return true;
   if (
     !(await waitForProcessTreeExit(
       proc,
@@ -243,11 +280,14 @@ async function terminateNativeProcessTree(
   ) {
     throw new Error('Process tree did not confirm exit after SIGKILL.');
   }
+  return false;
 }
 
 /** Backward-compatible ACP call site over the shared process-tree primitive. */
-export function forceKillProcess(proc: ChildProcess): Promise<void> {
-  return terminateProcessTree(proc, { processGroup: true });
+export function forceKillProcess(
+  proc: ChildProcess,
+): Promise<ProcessTreeTermination> {
+  return endProcessTree(proc, { processGroup: true });
 }
 
 // ---------------------------------------------------------------------------

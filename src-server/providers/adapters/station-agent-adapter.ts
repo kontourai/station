@@ -113,6 +113,7 @@ import {
   type ProviderTurnStartResult,
   RelayedTurnRefusedError,
   SendTurnRefusedError,
+  settledStartFailure,
 } from '../adapter-shape.js';
 import { effectiveModelMetadata } from '../llm/effective-model-metadata.js';
 import {
@@ -1270,7 +1271,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       !agentId ||
       (this.agentRegistryReady() && !(await this.options.hasAgent(agentId)))
     ) {
-      throw new Error(`Unknown Station agent: ${agentId ?? '(none provided)'}`);
+      throw settledStartFailure(
+        new Error(`Unknown Station agent: ${agentId ?? '(none provided)'}`),
+      );
     }
     const now = this.now().toISOString();
     const projectSlug =

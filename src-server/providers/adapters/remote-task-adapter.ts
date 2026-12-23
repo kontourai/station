@@ -61,6 +61,7 @@ import {
   type ProviderTurnStartResult,
   SendTurnRefusedError,
   SessionStartRefusedError,
+  settledStartFailure,
 } from '../adapter-shape.js';
 import type { AsyncEventStreamOptions } from '../sessions/async-event-queue.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
@@ -404,7 +405,10 @@ export class RemoteTaskAdapter implements ProviderAdapterShape {
     const label = REMOTE_TASK_VENDOR_LABELS[connection.vendor];
     const repository = cursor?.taskId
       ? undefined
-      : await this.#options.resolveRepository(input.cwd);
+      : await this.#options.resolveRepository(input.cwd).catch((error) => {
+          // Nothing has been sent to the vendor yet.
+          throw settledStartFailure(error);
+        });
     // A vendor that needs a repository is refused here, with the reason,
     // rather than at the first message.
     if (

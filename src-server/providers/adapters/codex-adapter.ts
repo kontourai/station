@@ -107,6 +107,8 @@ import {
   ProviderTurnEndedError,
   type ProviderTurnStartResult,
   SendTurnRefusedError,
+  settledStartFailure,
+  settleUnlaunchedStart,
 } from '../adapter-shape.js';
 import {
   type ResolvedAppHome,
@@ -1051,6 +1053,11 @@ class CodexBoundToolReasonedRefusal extends Error {
   }
 }
 
+type CodexStartFailureReport = Omit<
+  ProviderRuntimeErrorEvent,
+  'eventId' | 'provider' | 'threadId' | 'createdAt' | 'method'
+>;
+
 export class CodexAdapter implements ProviderAdapterShape {
   readonly adoptionLifecycle = 'reported' as const;
   readonly provider = 'codex' as const;
@@ -1747,7 +1754,7 @@ export class CodexAdapter implements ProviderAdapterShape {
       connectionLaunch,
       connectionLaunch.env,
     );
-    let termination: Promise<void> | null = null;
+    let termination: Promise<unknown> | null = null;
     const terminate = () => {
       termination ??= terminateCodexProcess(processHandle);
       return termination;
@@ -1941,7 +1948,10 @@ export class CodexAdapter implements ProviderAdapterShape {
     }
     this.startingSessionThreads.add(input.threadId);
     try {
-      return await this.startReservedSession(input, adoption);
+      if (adoption) return await this.startReservedSession(input, adoption);
+      return await settleUnlaunchedStart((launching) =>
+        this.startReservedSession(input, undefined, launching),
+      );
     } catch (error) {
       this.options.revokeStationControlMcpAuth?.(input.threadId);
       throw error;
@@ -2280,6 +2290,8 @@ export class CodexAdapter implements ProviderAdapterShape {
   private async startReservedSession(
     input: ProviderSessionStartInput,
     adoption?: CodexNativeAdoption,
+    /** Called once the engine process exists. */
+    launching?: () => void,
   ): Promise<ProviderSession> {
     this.options.nativeSessionOwnership?.assertMutable(input.threadId);
     // A default HOME is not a project binding. Windows sandbox preparation
@@ -2521,6 +2533,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         : sessionTmpDir
           ? this.processFactory(sessionSpawnEnv, extraArgs, sessionTmpDir)
           : this.processFactory(sessionSpawnEnv, extraArgs);
+    launching?.();
     const record = createCodexSessionRecord({
       externalThreadId: input.threadId,
       process: processHandle,
@@ -2577,6 +2590,9 @@ export class CodexAdapter implements ProviderAdapterShape {
     );
     this.transport.handleProcess(record);
 
+    let announced = false;
+    /** Why the start failed, where Codex or Station can say. */
+    let report: CodexStartFailureReport | undefined;
     try {
       const control = boundControl;
       const includeBrowser =
@@ -2876,12 +2892,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           this.options.nativeSessionOwnership) &&
         codexThread.id !== resumeCursor?.codexThreadId
       ) {
-        this.transport.publish({
-          eventId: crypto.randomUUID(),
-          provider: this.provider,
-          threadId: input.threadId,
-          createdAt: this.now().toISOString(),
-          method: 'runtime.error',
+        report = {
           ...providerFailure('session_gone'),
           severity: 'error',
           code: ENGINE_SESSION_BINDING_DEAD_CODE,
@@ -2889,7 +2900,7 @@ export class CodexAdapter implements ProviderAdapterShape {
           message:
             'The engine opened a different native conversation; the requested resume was refused.',
           metadata: { [NATIVE_RESUME_IDENTITY_METADATA_KEY]: 'mismatch' },
-        } satisfies ProviderRuntimeErrorEvent);
+        };
         throw new Error(
           'The engine opened a different native conversation; the requested resume was refused.',
         );
@@ -3015,6 +3026,7 @@ export class CodexAdapter implements ProviderAdapterShape {
         resumeCursor: nativeResumeCursor,
       };
 
+      announced = true;
       this.transport.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,
@@ -3158,10 +3170,14 @@ export class CodexAdapter implements ProviderAdapterShape {
       // station-control MCP token (if one was minted) would otherwise
       // linger unused until its TTL expires.
       this.options.revokeStationControlMcpAuth?.(input.threadId);
+      let treeGone: boolean;
       try {
-        await this.transport.stopSession(record.externalThreadId, () =>
-          this.now().toISOString(),
+        await this.transport.stopSession(
+          record.externalThreadId,
+          () => this.now().toISOString(),
+          { unannounced: !announced },
         );
+        treeGone = await this.transport.confirmTreeGone(record);
       } catch (cleanupError) {
         throw new AggregateError(
           [error, cleanupError],
@@ -3169,20 +3185,55 @@ export class CodexAdapter implements ProviderAdapterShape {
         );
       }
       const startupFailure = classifyEngineStartupFailure('codex', error);
-      if (startupFailure) {
-        this.transport.publish({
-          eventId: crypto.randomUUID(),
-          provider: this.provider,
-          threadId: input.threadId,
-          createdAt: this.now().toISOString(),
-          method: 'runtime.error',
+      if (startupFailure)
+        report = {
           severity: 'error',
           ...engineStartupFailureEvent(startupFailure),
-        } satisfies ProviderRuntimeErrorEvent);
-        throw new EngineStartupFailure(startupFailure);
+        };
+      if (report) this.reportFailedStart(input, report, treeGone && !announced);
+      if (startupFailure) {
+        const failure = new EngineStartupFailure(startupFailure);
+        throw treeGone ? settledStartFailure(failure) : failure;
       }
-      throw error;
+      throw treeGone ? settledStartFailure(error) : error;
     }
+  }
+
+  /**
+   * A settled start that never announced its session announces and ends it
+   * around the cause, as the ACP adapter does: a cause alone would leave a
+   * session that never started, which no later message can use.
+   */
+  private reportFailedStart(
+    input: ProviderSessionStartInput,
+    report: CodexStartFailureReport,
+    settled: boolean,
+  ): void {
+    const base = () => ({
+      eventId: crypto.randomUUID(),
+      provider: this.provider,
+      threadId: input.threadId,
+      createdAt: this.now().toISOString(),
+    });
+    if (settled)
+      this.transport.publish({
+        ...base(),
+        method: 'session.started',
+        sessionId: input.threadId,
+        metadata: { ...input.metadata },
+      });
+    this.transport.publish({
+      ...base(),
+      method: 'runtime.error',
+      ...report,
+    } satisfies ProviderRuntimeErrorEvent);
+    if (settled)
+      this.transport.publish({
+        ...base(),
+        method: 'session.exited',
+        sessionId: input.threadId,
+        reason: 'start-refused',
+      });
   }
 
   private async authoredMcpConfig(

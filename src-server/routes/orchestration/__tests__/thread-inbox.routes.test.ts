@@ -20,7 +20,10 @@ import { TURN_INTERRUPTED_CONTINUE_PROMPT } from '@kontourai/station-shared/runt
 import { describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { ClientTurnInputConflictError } from '../../../providers/adapter-shape.js';
+import {
+  ClientTurnInputConflictError,
+  settledStartFailure,
+} from '../../../providers/adapter-shape.js';
 import { TurnPatchComments } from '../../../services/checkpoints/turn-patch-comments.js';
 import { restartContinuationEntry } from '../../../services/orchestration/restart-continuation.js';
 import { turnDedupKey } from '../../../services/orchestration/station-turn-dedup-bindings.js';
@@ -2308,116 +2311,224 @@ describe('restart continuation and the person’s Continue (#4512)', () => {
   });
 });
 
-describe('a chat whose engine refused the model it was moved to', () => {
-  const station = createInboxHarness();
-  const makeTempDir = trackTempDirs();
-  const on = (model: string) => ({
-    target: {
-      environment: { kind: 'current' },
-      agent: AGENT,
-      model: { override: model },
-    },
-  });
-  type World = ReturnType<typeof station>;
-  const idle = (world: World) =>
-    eventually(() =>
-      expect(
-        world.service.hasActiveTurn(
-          world.service.currentConversationSessionId(CONVERSATION),
-        ),
-      ).toBe(false),
-    );
-  /** Another model needs a new Session here, as on an ACP engine. */
-  const open = async (options: Parameters<typeof station>[0] = {}) => {
-    const world = station({ modelPerTurn: false, ...options });
-    const opening = await world.send('opening', 'read the file');
-    expect(opening.status, await opening.clone().text()).toBe(200);
-    await idle(world);
-    return world;
-  };
-  const refuse = async (
-    world: World,
-    code: string = MODEL_NOT_ADVERTISED_CODE,
-  ) => {
-    world.adapter.refusedModel = 'opus';
-    const refused = await world.send('refused', 'summarize', on('opus'));
-    expect(await refused.json()).toMatchObject({ code });
-    const session = world.adapter.starts.at(-1)!.threadId;
-    await eventually(() =>
-      expect(world.store.readSessionByThread(session)?.status).toBe('closed'),
-    );
-  };
-  const expectWorks = async (world: World, key: string, model: string) => {
-    const sent = await world.send(key, 'summarize again', on(model));
-    expect(sent.status, await sent.clone().text()).toBe(200);
-    // Nothing the refused Session was to carry is lost.
-    expect(world.prompts().at(-1)).toContain('User: read the file');
-    await idle(world);
-    const next = await world.send(`${key}-next`, 'and more');
-    expect(next.status, await next.clone().text()).toBe(200);
-  };
-
-  test('takes the next send on another model, with its earlier messages', async () => {
-    const world = await open();
-    await refuse(world);
-    await expectWorks(world, 'retry', 'haiku');
-  });
-
-  test('takes the same model once a signed-out engine is signed in', async () => {
-    const world = await open();
-    world.adapter.refusalCode = ENGINE_SIGN_IN_REQUIRED_CODE;
-    await refuse(world, ENGINE_SIGN_IN_REQUIRED_CODE);
-    world.adapter.refusedModel = undefined;
-    await expectWorks(world, 'retry', 'opus');
-  });
-
-  test('recovers after a restart, as a chat left that way by an older Station does', async () => {
-    const root = makeTempDir('inbox-refused-start-');
-    const first = await open({ root, birth: 'before' });
-    await refuse(first);
-    first.inbox.stop();
-    const world = station({ modelPerTurn: false, root, birth: 'after' });
-    world.adapter.turnPrefix = 'after-';
-    await expectWorks(world, 'retry', 'haiku');
-  });
-
-  const reset = (
-    world: World,
-    policy: 'continue-from-history' | 'empty-next-cold-start',
-  ) =>
-    world.service.reserveConversationContextBoundary(
-      CONVERSATION,
-      INTERNAL_SESSION_READ_SCOPE,
-      {
-        policy,
-        idempotencyKey: randomUUID(),
-        expectedCurrentSessionId:
-          world.service.currentConversationSessionId(CONVERSATION),
-        actorId: OWNER,
+describe.each([
+  ['after announcing the Session (ACP)', true],
+  ['before announcing one (Copilot, Muse, remote Task)', false],
+])(
+  'a chat whose engine refused the model it was moved to, %s',
+  (_engine, announces) => {
+    const station = createInboxHarness();
+    const makeTempDir = trackTempDirs();
+    const on = (model: string) => ({
+      target: {
+        environment: { kind: 'current' },
+        agent: AGENT,
+        model: { override: model },
       },
-    );
-
-  test('a refused reset from history asks for the choice again, and a second one works', async () => {
-    const world = await open();
-    await reset(world, 'continue-from-history');
-    await refuse(world);
-    // Which context to carry was the person's choice: Station does not pick.
-    const guess = await world.send('guess', 'summarize again', on('haiku'));
-    expect(await guess.json()).toMatchObject({
-      code: 'conversation-context-unavailable',
-      error: expect.stringContaining('Open Reset agent context'),
     });
-    expect(world.prompts()).toHaveLength(1);
-    await reset(world, 'continue-from-history');
-    await expectWorks(world, 'retry', 'haiku');
-  });
+    type World = ReturnType<typeof station>;
+    const idle = (world: World) =>
+      eventually(() =>
+        expect(
+          world.service.hasActiveTurn(
+            world.service.currentConversationSessionId(CONVERSATION),
+          ),
+        ).toBe(false),
+      );
+    /** Another model needs a new Session here, as on an ACP engine. */
+    const open = async (options: Parameters<typeof station>[0] = {}) => {
+      const world = station({ modelPerTurn: false, ...options });
+      world.adapter.announcesRefusedStart = announces;
+      const opening = await world.send('opening', 'read the file');
+      expect(opening.status, await opening.clone().text()).toBe(200);
+      await idle(world);
+      return world;
+    };
+    const refuse = async (
+      world: World,
+      code: string = MODEL_NOT_ADVERTISED_CODE,
+    ) => {
+      world.adapter.refusedModel = 'opus';
+      const refused = await world.send('refused', 'summarize', on('opus'));
+      expect(await refused.json()).toMatchObject({ code });
+      if (!announces) return;
+      const session = world.adapter.starts.at(-1)!.threadId;
+      await eventually(() =>
+        expect(world.store.readSessionByThread(session)?.status).toBe('closed'),
+      );
+    };
+    const expectWorks = async (world: World, key: string, model: string) => {
+      const sent = await world.send(key, 'summarize again', on(model));
+      expect(sent.status, await sent.clone().text()).toBe(200);
+      // Nothing the refused Session was to carry is lost.
+      expect(world.prompts().at(-1)).toContain('User: read the file');
+      await idle(world);
+      const next = await world.send(`${key}-next`, 'and more');
+      expect(next.status, await next.clone().text()).toBe(200);
+    };
 
-  test('a refused fresh start still starts fresh on the next send', async () => {
-    const world = await open();
-    await reset(world, 'empty-next-cold-start');
-    await refuse(world);
-    const sent = await world.send('retry', 'summarize again', on('haiku'));
-    expect(sent.status, await sent.clone().text()).toBe(200);
-    expect(world.prompts().at(-1)).not.toContain('read the file');
-  });
-});
+    test('takes the next send on another model, with its earlier messages', async () => {
+      const world = await open();
+      await refuse(world);
+      await expectWorks(world, 'retry', 'haiku');
+    });
+
+    test('takes the same model once a signed-out engine is signed in', async () => {
+      const world = await open();
+      world.adapter.refusalCode = ENGINE_SIGN_IN_REQUIRED_CODE;
+      await refuse(world, ENGINE_SIGN_IN_REQUIRED_CODE);
+      world.adapter.refusedModel = undefined;
+      await expectWorks(world, 'retry', 'opus');
+    });
+
+    test('recovers after a restart, as a chat left that way by an older Station does', async () => {
+      const root = makeTempDir('inbox-refused-start-');
+      const first = await open({ root, birth: 'before' });
+      await refuse(first);
+      first.inbox.stop();
+      const world = station({ modelPerTurn: false, root, birth: 'after' });
+      world.adapter.turnPrefix = 'after-';
+      await expectWorks(world, 'retry', 'haiku');
+    });
+
+    const reset = (
+      world: World,
+      policy: 'continue-from-history' | 'empty-next-cold-start',
+    ) =>
+      world.service.reserveConversationContextBoundary(
+        CONVERSATION,
+        INTERNAL_SESSION_READ_SCOPE,
+        {
+          policy,
+          idempotencyKey: randomUUID(),
+          expectedCurrentSessionId:
+            world.service.currentConversationSessionId(CONVERSATION),
+          actorId: OWNER,
+        },
+      );
+
+    test('a refused reset from history never loses the choice', async () => {
+      const world = await open();
+      await reset(world, 'continue-from-history');
+      await refuse(world);
+      if (!announces) {
+        // The reset is still waiting for a Session: this send carries it.
+        await expectWorks(world, 'retry', 'haiku');
+        return;
+      }
+      // Which context to carry was the person's choice: Station does not pick.
+      const guess = await world.send('guess', 'summarize again', on('haiku'));
+      expect(await guess.json()).toMatchObject({
+        code: 'conversation-context-unavailable',
+        error: expect.stringContaining('Open Reset agent context'),
+      });
+      expect(world.prompts()).toHaveLength(1);
+      await reset(world, 'continue-from-history');
+      await expectWorks(world, 'retry', 'haiku');
+    });
+
+    test('a refused fresh start still starts fresh on the next send', async () => {
+      const world = await open();
+      await reset(world, 'empty-next-cold-start');
+      await refuse(world);
+      const sent = await world.send('retry', 'summarize again', on('haiku'));
+      expect(sent.status, await sent.clone().text()).toBe(200);
+      expect(world.prompts().at(-1)).not.toContain('read the file');
+    });
+  },
+);
+
+describe.each([
+  [
+    'announced and ended around its cause (ACP, Codex, Muse)',
+    { announces: true },
+  ],
+  ['never announced (Claude, Codex, Copilot, Muse)', { announces: false }],
+])(
+  'a chat whose engine failed to start with nothing left running, its Session %s',
+  (_shape, { announces }) => {
+    const station = createInboxHarness();
+    const makeTempDir = trackTempDirs();
+    type World = ReturnType<typeof station>;
+    const open = (options: Parameters<typeof station>[0] = {}) => {
+      const world = station(options);
+      world.adapter.announcesRefusedStart = announces;
+      return world;
+    };
+    const works = async (world: World, key: string, extra = {}) => {
+      const sent = await world.send(key, `message ${key}`, extra);
+      expect(sent.status, await sent.clone().text()).toBe(200);
+      await eventually(() =>
+        expect(
+          world.service.hasActiveTurn(
+            world.service.currentConversationSessionId(CONVERSATION),
+          ),
+        ).toBe(false),
+      );
+    };
+    const fails = async (world: World, key: string, extra = {}) => {
+      world.adapter.failNextStart = settledStartFailure(
+        new Error('The engine is not installed.'),
+      );
+      const failed = await world.send(key, `message ${key}`, extra);
+      expect(await failed.json()).toMatchObject({
+        success: false,
+        error: expect.stringContaining('The engine is not installed.'),
+        code: 'provider_session_start_failed',
+      });
+      // Its start was asked for, and nothing was sent.
+      expect(world.adapter.failNextStart).toBeUndefined();
+      const session = world.adapter.starts.at(-1)!.threadId;
+      if (announces)
+        await eventually(() =>
+          expect(
+            world.store.latestEventByMethod(session, 'session.exited'),
+          ).toBeTruthy(),
+        );
+    };
+    const on = {
+      target: {
+        environment: { kind: 'current' },
+        agent: AGENT,
+        model: { override: 'opus' },
+      },
+    };
+
+    test('a brand-new chat works on the next send, and so does its failed key', async () => {
+      const world = open();
+      await fails(world, 'one');
+      await works(world, 'one');
+      await works(world, 'two');
+      expect(world.adapter.turns).toHaveLength(2);
+    });
+
+    test('a brand-new chat works after a restart', async () => {
+      const root = makeTempDir('inbox-failed-start-');
+      const first = open({ root, birth: 'before' });
+      await fails(first, 'one');
+      first.inbox.stop();
+      const world = open({ root, birth: 'after' });
+      world.adapter.turnPrefix = 'after-';
+      await works(world, 'two');
+    });
+
+    test('a chat reopened after a restart works on the next send', async () => {
+      const root = makeTempDir('inbox-failed-start-');
+      const first = open({ root, birth: 'before' });
+      await works(first, 'one');
+      first.inbox.stop();
+      const world = open({ root, birth: 'after' });
+      world.adapter.turnPrefix = 'after-';
+      await fails(world, 'two');
+      await works(world, 'three');
+    });
+
+    test('a chat moved to another model works there, with its earlier messages', async () => {
+      const world = open({ modelPerTurn: false });
+      await works(world, 'one');
+      await fails(world, 'two', on);
+      await works(world, 'three', on);
+      expect(world.prompts().at(-1)).toContain('User: message one');
+    });
+  },
+);

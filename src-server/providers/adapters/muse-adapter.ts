@@ -65,6 +65,8 @@ import {
 } from '../../services/connections/engine-program.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
+  endProcessTree,
+  type ProcessTreeTermination,
   spawnOwnedChild,
   terminateProcessTree,
 } from '../../services/infra/process-utils.js';
@@ -99,6 +101,7 @@ import {
   type ProviderTurnStartResult,
   SendTurnRefusedError,
   SessionStartRefusedError,
+  settledStartFailure,
 } from '../adapter-shape.js';
 import { type ResolvedAppHome } from '../app-home/app-home-profiles.js';
 import { resolveAppHomeEnvForStart } from '../app-home/credential-profile-env.js';
@@ -366,7 +369,7 @@ export interface MuseServeAdapterOptions {
     /** #1942: the session's credential-profile home env, when one applies. */
     envOverrides?: Record<string, string>,
   ) => MuseServeSpawnResult;
-  terminateHost?: (spawned: MuseServeSpawnResult) => Promise<void>;
+  terminateHost?: (spawned: MuseServeSpawnResult) => Promise<unknown>;
   /** Station's bound on an unanswered approval (default 30 minutes). */
   approvalTimeoutMs?: number;
   /**
@@ -1042,7 +1045,7 @@ export function createMuseServeHost(
  */
 async function terminateMuseServeHost(
   spawned: MuseServeSpawnResult,
-): Promise<void> {
+): Promise<ProcessTreeTermination> {
   const processHandle = spawned.process;
   if (processHandle.exitCode === null && processHandle.signalCode === null) {
     await new Promise<void>((resolve) => {
@@ -1053,7 +1056,7 @@ async function terminateMuseServeHost(
       });
     });
   }
-  await terminateProcessTree(processHandle, {
+  return endProcessTree(processHandle, {
     graceMs: 500,
     killConfirmMs: 1_000,
     processGroup: true,
@@ -1789,12 +1792,22 @@ export class MuseAdapter implements ProviderAdapterShape {
       input.metadata,
       stationTools.request?.undelivered ?? [],
     );
+    let host: MuseServeSession | undefined;
     try {
-      return await this.startSessionWith(input, stationTools);
+      return await this.startSessionWith(input, stationTools, (session) => {
+        host = session;
+      });
     } catch (error) {
       // A start that failed after its credential was minted leaves none.
       if (stationTools.minted)
         this.options.revokeStationControlMcpAuth?.(input.threadId);
+      // A live session of this thread is no settled failure; nor is a host
+      // whose processes may still be there.
+      if (
+        !this.sessions.has(input.threadId) &&
+        (!host || (await host.confirmStartEnded()))
+      )
+        throw settledStartFailure(error);
       throw error;
     }
   }
@@ -1802,6 +1815,7 @@ export class MuseAdapter implements ProviderAdapterShape {
   private async startSessionWith(
     input: ProviderSessionStartInput,
     stationTools: MuseStationToolsStart,
+    launching: (host: MuseServeSession) => void,
   ): Promise<ProviderSession> {
     if (this.sessions.has(input.threadId)) {
       throw new Error(`Muse session already exists: ${input.threadId}`);
@@ -1886,6 +1900,7 @@ export class MuseAdapter implements ProviderAdapterShape {
         appHomeEnv,
         binaryPath,
       );
+      launching(candidate);
       try {
         serveStarted = await candidate.start({
           ...(input.cwd ? { cwd: input.cwd } : {}),
@@ -1912,7 +1927,7 @@ export class MuseAdapter implements ProviderAdapterShape {
             'sandbox_unavailable',
           );
         }
-        if (resume) throw this.resumeFailure(input.threadId, error);
+        if (resume) throw await this.resumeFailure(input, candidate, error);
         serveUnavailable = errorMessage(error);
         this.options.logger?.warn?.(
           'Muse serve unavailable; this session falls back to muse exec.',
@@ -2295,13 +2310,31 @@ export class MuseAdapter implements ProviderAdapterShape {
    * `engine-session-binding-dead`, which recovery does not retry. Anything
    * else (no host, a failed handshake) leaves the cursor to retry.
    */
-  private resumeFailure(threadId: string, error: unknown): Error {
+  private async resumeFailure(
+    input: ProviderSessionStartInput,
+    host: MuseServeSession,
+    error: unknown,
+  ): Promise<Error> {
     if (error instanceof MuseServeResumeRefusedError) {
-      this.publish({
+      const base = () => ({
         eventId: crypto.randomUUID(),
         provider: this.provider,
-        threadId,
+        threadId: input.threadId,
         createdAt: this.now().toISOString(),
+      });
+      // With its host gone the start is settled: announced and ended around
+      // the cause, as the ACP adapter does. The cause alone would leave a
+      // session that never started, which no later message can use.
+      const settled = await host.confirmStartEnded();
+      if (settled)
+        this.publish({
+          ...base(),
+          method: 'session.started',
+          sessionId: input.threadId,
+          metadata: { ...input.metadata },
+        });
+      this.publish({
+        ...base(),
         method: 'runtime.error',
         ...providerFailure('session_gone'),
         severity: 'error',
@@ -2309,6 +2342,13 @@ export class MuseAdapter implements ProviderAdapterShape {
         retriable: false,
         message: error.message,
       } satisfies ProviderRuntimeErrorEvent);
+      if (settled)
+        this.publish({
+          ...base(),
+          method: 'session.exited',
+          sessionId: input.threadId,
+          reason: 'start-refused',
+        });
       return new Error(error.message);
     }
     return new Error(

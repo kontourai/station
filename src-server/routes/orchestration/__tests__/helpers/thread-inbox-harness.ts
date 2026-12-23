@@ -115,47 +115,32 @@ class ScriptedAdapter implements ProviderAdapterShape {
   refusedModel?: string;
   /** Why: a model it lacks, or its own sign-in. */
   refusalCode: ProviderFailureCode = MODEL_NOT_ADVERTISED_CODE;
+  /**
+   * Whether a refused start announced its Session first, as the ACP adapter's
+   * does. The Copilot, Muse and remote Task adapters refuse before announcing
+   * anything.
+   */
+  announcesRefusedStart = true;
+  /** Fail the next start with this, whatever model it asks for. */
+  failNextStart?: Error;
 
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
+    const failed = this.failNextStart;
+    this.failNextStart = undefined;
+    if (failed) {
+      if (failed instanceof SessionStartRefusedError)
+        return this.refuseStart(input, failed);
+      throw failed;
+    }
     if (input.modelId !== undefined && input.modelId === this.refusedModel) {
-      // As the ACP adapter does: the Session was announced before the engine
-      // answered, so a refusal says why and ends it.
-      const refused = new SessionStartRefusedError(
-        `The engine refused to start on '${input.modelId}'.`,
-        this.refusalCode,
+      return this.refuseStart(
+        input,
+        new SessionStartRefusedError(
+          `The engine refused to start on '${input.modelId}'.`,
+          this.refusalCode,
+        ),
       );
-      const event = {
-        provider: this.provider,
-        threadId: input.threadId,
-        createdAt: new Date().toISOString(),
-      };
-      this.events.push({
-        ...event,
-        eventId: `${input.threadId}:session.started`,
-        method: 'session.started',
-        sessionId: input.threadId,
-        metadata: input.metadata,
-      } as CanonicalRuntimeEvent);
-      this.events.push({
-        ...event,
-        eventId: `${input.threadId}:refused`,
-        method: 'runtime.error',
-        kind: refused.kind,
-        retryable: refused.retryable,
-        failurePhase: 'refused',
-        severity: 'error',
-        code: refused.code,
-        message: refused.message,
-      } as CanonicalRuntimeEvent);
-      this.events.push({
-        ...event,
-        eventId: `${input.threadId}:exited`,
-        method: 'session.exited',
-        sessionId: input.threadId,
-        reason: 'start-refused',
-      } as CanonicalRuntimeEvent);
-      throw refused;
     }
     const preparation = this.prepareNextSession;
     this.prepareNextSession = undefined;
@@ -193,6 +178,47 @@ class ScriptedAdapter implements ProviderAdapterShape {
       createdAt: now,
       updatedAt: now,
     };
+  }
+
+  private refuseStart(
+    input: ProviderSessionStartInput,
+    refused: SessionStartRefusedError,
+  ): never {
+    // As the ACP adapter does: the Session was announced before the engine
+    // answered, so a refusal says why and ends it.
+    if (this.announcesRefusedStart) {
+      const event = {
+        provider: this.provider,
+        threadId: input.threadId,
+        createdAt: new Date().toISOString(),
+      };
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:session.started:${this.starts.length}`,
+        method: 'session.started',
+        sessionId: input.threadId,
+        metadata: input.metadata,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:refused:${this.starts.length}`,
+        method: 'runtime.error',
+        kind: refused.kind,
+        retryable: refused.retryable,
+        failurePhase: 'refused',
+        severity: 'error',
+        code: refused.code,
+        message: refused.message,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:exited:${this.starts.length}`,
+        method: 'session.exited',
+        sessionId: input.threadId,
+        reason: 'start-refused',
+      } as CanonicalRuntimeEvent);
+    }
+    throw refused;
   }
 
   async sendTurn(input: ProviderSendTurnInput) {
