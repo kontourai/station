@@ -19,6 +19,9 @@ import { DatabaseSync } from 'node:sqlite';
  * the letters a word shares with the one before it, and keeps them after the
  * row is deleted. So databases are also searched for each word without its
  * first letters: choose words that begin like no other.
+ *
+ * Don't replace this with a plain search for the whole word (`grep`). It finds
+ * nothing in a search table that still holds the word in shortened form.
  */
 export function tracesInHome(home: string, words: readonly string[]): string[] {
   const found = new Set<string>();
