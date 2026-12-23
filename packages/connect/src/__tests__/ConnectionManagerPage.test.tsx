@@ -347,6 +347,19 @@ describe('opening another Station from the page: what to allow', () => {
   const address = (form: HTMLElement) =>
     within(form).getByLabelText('Address') as HTMLInputElement;
 
+  it('asks for nothing while the address names no Station', async () => {
+    const { form } = await openForm();
+    fireEvent.change(address(form), { target: { value: 'the shed' } });
+    expect(within(form).getByText('Use it from this device')).toBeTruthy();
+    expect(
+      (
+        within(form).getByRole('button', {
+          name: 'Request access',
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+  });
+
   it('offers both choices, in words that name the Station, with only "use it from this device" ticked', async () => {
     const { form } = await openForm({ peerSetup: peerSetup() });
     fireEvent.change(address(form), {

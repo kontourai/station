@@ -131,7 +131,8 @@ export async function checkHostCompatibility(
       return {
         verdict: 'unknown',
         blocking: true,
-        reason: `Station compatibility could not be verified because the host returned HTTP ${response.status}. Check the Station address and service, then try again.`,
+        reason:
+          'Something answered at that address, but not a Station this app can use. Check the address, then try again.',
       };
     }
     const handshake = (await response.json()) as { compatibility?: unknown };
@@ -147,7 +148,7 @@ export async function checkHostCompatibility(
       blocking: true,
       reason: timedOut
         ? 'Station compatibility check timed out. Check that the Station is running and reachable, then try again.'
-        : 'Station compatibility could not be verified because the host could not be reached. Check the Station address and service, then try again.',
+        : 'No Station answered at that address. Check that it’s running. If it is, open that address in a browser and ask there.',
     };
   } finally {
     clearTimeout(timeout);

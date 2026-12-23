@@ -44,6 +44,7 @@ interface OpenStationFormProps {
 
 /** The host a typed address names, or `undefined` while it names none. */
 function hostOf(address: string): string | undefined {
+  if (!addressIsValid(address)) return undefined;
   try {
     return new URL(normalizeHostInput(address)).hostname || undefined;
   } catch {
@@ -53,7 +54,8 @@ function hostOf(address: string): string | undefined {
 
 function addressIsValid(address: string): boolean {
   const trimmed = address.trim();
-  if (!trimmed) return false;
+  // Chromium accepts a space in a host by escaping it, which names nothing.
+  if (!trimmed || /\s/u.test(trimmed)) return false;
   try {
     const url = new URL(normalizeHostInput(trimmed));
     return url.protocol === 'http:' || url.protocol === 'https:';
