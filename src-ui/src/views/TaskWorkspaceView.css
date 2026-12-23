@@ -2098,6 +2098,8 @@
   flex-wrap: wrap;
   gap: var(--k-space-2);
   min-width: 0;
+  /* Their notices lie over the page instead of moving it. */
+  position: relative;
 }
 
 .page__header:has(.task-room-header-controls[data-phone]) {
@@ -2107,7 +2109,6 @@
 
 .task-room-header-controls[data-phone] {
   flex: 1;
-  position: relative;
 }
 
 .task-room-header-controls[data-phone]
@@ -2157,9 +2158,12 @@
   padding: var(--k-space-2) var(--k-space-3);
 }
 
-/* The presence notice hangs from this row. */
-.task-room-header-controls {
-  position: relative;
+.task-room-attention > .task-room-stream-notice {
+  --attached-notice-line: 0px;
+  display: grid;
+  align-items: center;
+  inset-block: 0;
+  inset-inline: auto var(--k-space-3);
 }
 
 .task-room-header-notices {

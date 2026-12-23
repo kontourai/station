@@ -37,6 +37,7 @@ import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -58,12 +59,21 @@ import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
-/** Last in its row, so showing it moves nothing. */
+/** Lies at the end of its row, so showing it moves nothing. */
 function TaskStreamStatus() {
   const scope = useHostRequestAuthorityScope();
   const status = useChatStreamStatus(scope?.apiBase ?? '');
-  if (!status || status.kind === 'restored') return null;
-  return <span role="status">{status.label}</span>;
+  return (
+    <AttachedNotice
+      place="over"
+      className="task-room-stream-notice"
+      notice={
+        status && status.kind !== 'restored'
+          ? { tone: 'info', text: status.label }
+          : null
+      }
+    />
+  );
 }
 
 export function TaskRoomHeader({

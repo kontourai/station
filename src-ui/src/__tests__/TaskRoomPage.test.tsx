@@ -516,7 +516,9 @@ test('says it is catching up until the live updates are current again', () => {
     setStreamConnectionState('http://station', 'interrupted', longAgo);
     setStreamConnectionState('http://station', 'receiving');
   });
-  expect(screen.getByText('Catching up…').getAttribute('role')).toBe('status');
+  expect(
+    screen.getByText('Catching up…').closest('[role="status"]'),
+  ).not.toBeNull();
   act(() => {
     setStreamConnectionState('http://station', 'caught-up');
   });

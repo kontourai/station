@@ -3537,17 +3537,17 @@ come from `PAIRING_LABELS` in
 ## Keep many tabs of one Station open
 
 A browser shares about six connections between all tabs of one Station address,
-and each tab uses at least one for live updates. So Station closes them in a tab
-that has been hidden for 30 seconds. When you return, the tab catches up from
+and each tab uses at least one for live updates. So the tab you are using stays
+connected, and hidden tabs let go. When you return to one, it catches up from
 where it stopped.
 
-| Address | Many tabs |
-| --- | --- |
-| `https://…`, or `localhost` on the same computer | Works. One hidden tab stays connected, so notification sounds still play. |
-| `http://` at another address, such as `http://192.168.1.20:3000` | Six tabs can still use every connection, and pages then stop loading. Keep to five or fewer, or use an HTTPS address. |
-
-On plain HTTP the browser gives tabs no way to agree which one stays connected,
-so each hidden tab keeps one connection. Closing a tab frees it at once.
+- **All tabs hidden.** One stays connected, so notification sounds still play.
+  Each notification sounds once. On an `http://` address other than `localhost`,
+  another tab can take up to a minute to take over when that one closes.
+- **Several windows side by side.** Two stay fully live. With more, the windows
+  you are not using catch up about every 10 seconds. Click one to make it live.
+- **A tab that is busy** with an upload, dictation, a queued message, or an open
+  Browser or Device pane stays connected until it is done.
 
 ## Make this Station reachable from Connect a device
 

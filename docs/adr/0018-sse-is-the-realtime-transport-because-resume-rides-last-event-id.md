@@ -143,9 +143,8 @@ so no stream or queued input crosses a credential, Project or origin change.
   Revision `bb90331c21`, Apple M5 Pro, macOS 26.7.2, Chromium 156.0.8078.4,
   host load average about 9.
 - **Still open.** With all three view-scoped event streams open at once, two
-  frame streams fill the pool again. Admission counts frame streams only: each
-  tab opens its own always-on event streams, so three tabs of one Station fill
-  the pool with event streams alone, and a WebView without Web Locks caps
+  frame streams fill the pool again. Admission counts frame streams only: event
+  streams have their own rule (the 2026-12-23 amendment below), and a WebView without Web Locks caps
   frame streams per page, not per profile. The single multiplexed frame stream (one
   connection for every visible surface, each surface authorized separately)
   removes that case and the third-pane wait; it is not built. Native-broker
@@ -158,15 +157,26 @@ streams.** The 2026-11-02 cap counts frame streams only. Each tab still held its
 own event streams, one on most pages and two on a Task, so six open Home tabs
 left a request from any of them with no answer.
 
-- **Rule.** A tab hidden for 30 seconds closes its event streams
-  ([policy](../../src-ui/src/lib/hiddenTabStreams.ts),
-  [stream gate](../../packages/sdk/src/client/sse-release.ts)). When it is
-  shown, each stream reconnects at once with its `Last-Event-ID`, and the page
-  reads as catching up until the server says it has caught up. A tab opened in
-  the background follows the same rule without the wait.
-- **One tab keeps its main stream.** Notification sounds play from that stream.
-  A named Web Lock picks one hidden tab, and another takes over when that tab is
-  shown or closed.
+- **Rule** ([policy](../../src-ui/src/lib/hiddenTabStreams.ts),
+  [stream gate](../../packages/sdk/src/client/sse-release.ts)). The tab in use is
+  always connected. A hidden tab is not, while any tab is visible. The one
+  exception is the tab just left: it keeps its streams for 30 seconds, and lets
+  go at once when another tab is left after it. Tabs tell each other when they
+  are shown, left or closed, over a `BroadcastChannel`.
+- **Returning.** Each stream reconnects at once with its `Last-Event-ID`, and the
+  page reads as catching up until the server says it has caught up. Plugin
+  changes are not replayed, so the tab rereads the plugin list.
+- **No tab visible.** One hidden tab keeps its main stream, so notification
+  sounds still play. A named Web Lock picks it, and the browser passes the lock
+  on when that tab closes or crashes. Web Locks need HTTPS or `localhost`. On
+  another plain HTTP address the tabs ask each other every 5 seconds who is
+  there, and the first of those that answer connects.
+- **One sound for one event.** Tabs of one browser remember which notifications
+  have sounded, so a hand-over does not play one twice.
+- **Several windows.** Two visible windows both keep everything. With three or
+  four, those not in use keep only their main stream. With more, they keep none.
+  Each then connects in turn for a moment, about every 10 seconds, so its
+  content stays current.
 - **Busy tabs keep everything.** That covers a queued follow-up message (the
   page sends it when the stream says the turn ended), dictation, an upload, and
   an open Browser or Device pane. A voice call ends when its tab is hidden.
@@ -176,28 +186,28 @@ left a request from any of them with no answer.
   lapse in the Task history only after 12 hours, so hiding a tab adds nothing.
 - **Terminals are unaffected.** Browsers count WebSockets apart from the six
   HTTP/1.1 connections.
+- **Why not only a delay.** The first version let every hidden tab keep its
+  streams for 30 seconds. Six tabs opened quickly one after another then left
+  each other without an answer for up to 30 seconds.
 - **Evidence.** The
   [browser fixture](../../src-ui/src/lib/__tests__/hiddenTabStreams.browser.test.ts)
   runs the real stream client and policy in Chromium against a plain HTTP/1.1
-  server. It reproduces the request with no answer, and covers six Home tabs,
-  four Task tabs, return and handover.
-- **Measured.** An isolated Station on `http://localhost`, before and after, in
-  Chromium and WebKit on macOS. With six Home tabs or four Task tabs, a request
-  from the first tab and from the tab in use got no answer in 6 seconds before.
-  After, every request was answered, usually within 40 ms and at most in 1.7
-  seconds on a busy machine, and six Home tabs held two connections. In Chrome
-  on an Android emulator, a Task page sent to the background closed its
-  room stream after 30 seconds, kept its main stream, and resumed
-  both on return. In Safari on an iPhone simulator with two tabs, the hidden
-  Task tab released after 30 seconds while the other kept its stream. The
-  person lapsed within 70 seconds and was back within one second of returning,
-  and the Task's stored history did not grow. Not measured: Firefox, the native
-  apps and HTTPS.
-- **Still open.** Web Locks need HTTPS or `localhost`. On another plain HTTP
-  address each hidden tab keeps its main stream and releases the rest. Six
-  Station windows all visible at once can still fill the pool. A Task's own
-  stream is not merged into the main one: it has a separate resume cursor (the
-  document revision), rechecks permission every 15 seconds and can end alone.
+  server. It covers quick tabs, several windows, return, hand-over, and 200
+  random swaps after each of which at most one hidden tab may be connected.
+- **Measured** with that fixture on macOS, on `localhost` and on a plain HTTP
+  address. Eight Home tabs opened quickly each loaded within 0.4 seconds, and
+  requests were answered in 1 to 3 ms. With seven visible windows, all caught up
+  within 16 seconds on at most five connections, and the slowest request took
+  0.1 seconds. In full Chrome 160, with tabs hidden for more than six minutes,
+  another tab took over from a closed one in 71 ms on `localhost` and in 9.6
+  seconds on plain HTTP. Not measured: Firefox, the native apps and HTTPS.
+- **Still open.** On plain HTTP, browsers slow the timers of a long-hidden tab,
+  so a hand-over can take up to about a minute there. Chrome can hold a closed
+  stream's connection for up to 5 seconds, so switching many times within a few
+  seconds can briefly delay a request. Several tabs that are all busy, as above,
+  can still fill the pool. A Task's own stream is not merged into the main one:
+  it has a separate resume cursor (the document revision), rechecks permission
+  every 15 seconds and can end alone.
 
 **Host resource pressure is not a reason to revisit this.** Station's admission
 controls act on starting engine processes, never on connections; no SSE route

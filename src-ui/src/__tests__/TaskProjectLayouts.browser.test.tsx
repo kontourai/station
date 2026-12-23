@@ -21,8 +21,10 @@ const app = `
   import { PageFrame } from './src-ui/src/components/page-frame';
   import { NavigationProvider } from './src-ui/src/contexts/NavigationContext';
   import { TaskRoomHeader, TaskRoomRail } from './src-ui/src/views/task-workspace/TaskRoomPage';
+  import { setStreamConnectionState } from './src-ui/src/hooks/orchestration/streamConnectionState';
   import './src-ui/src/views/TaskWorkspaceView.css';
   import './src-ui/src/views/project-page/ProjectTasksSection.css';
+  window.stream = setStreamConnectionState;
   const task = {
     id: 'fixture-task', projectId: 'fixture-project', title: 'Review the release checklist',
     description: '', createdBy: 'operator', priority: 'normal', status: 'review',
@@ -410,6 +412,37 @@ test('a refused presence sits below the Task controls without moving them', asyn
       );
       await alert.waitFor({ state: 'detached' });
       expect(await boxes()).toEqual(before);
+
+      // Live updates fall behind, then are current again.
+      const rail = page.locator('.task-room-attention ~ *').first();
+      const railBefore = await rail.boundingBox();
+      await page.evaluate(
+        "window.stream('', 'caught-up', 1); window.stream('', 'interrupted', 2); window.stream('', 'receiving', 3)",
+      );
+      const behind = page.locator('.task-room-stream-notice [data-tone]');
+      await behind.getByText('Catching up…').waitFor();
+      expect(await below(), `${width}px: its row stays put`).toEqual(
+        belowBefore,
+      );
+      expect(await rail.boundingBox()).toEqual(railBefore);
+      const box = (await behind.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      if (process.env.TASK_NOTICE_SHOTS) {
+        await page.evaluate(
+          'window.refused = true; dispatchEvent(new Event("presence"))',
+        );
+        await alert.waitFor();
+        await captureSettledScreenshot(
+          page,
+          `${process.env.TASK_NOTICE_SHOTS}/${width}.png`,
+        );
+        await page.evaluate(
+          'window.refused = false; dispatchEvent(new Event("presence"))',
+        );
+      }
+      await page.evaluate("window.stream('', 'caught-up')");
+      await behind.waitFor({ state: 'detached', timeout: 15_000 });
     }
     expect(errors).toEqual([]);
   } finally {
