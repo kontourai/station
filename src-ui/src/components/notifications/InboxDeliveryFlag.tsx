@@ -2,15 +2,17 @@ import {
   type Notification,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
-import { useId, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
+import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { useOutboundQueueSnapshot } from '../../hooks/useOutboundQueueSnapshot';
-import { recheckOutboundTurn } from '../../lib/deliveryLookup';
+import {
+  checkInboxDeliveries,
+  recheckOutboundTurn,
+} from '../../lib/deliveryLookup';
 import { rowBelongsToStation } from '../../lib/outboundQueue';
-import { notificationSessionTitle } from '../../utils/notifications';
-import UnconfirmedDeliveryFlag from '../inbox-row/UnconfirmedDeliveryFlag';
 
 export function InboxDeliveryFlag({
   notification,
@@ -19,7 +21,6 @@ export function InboxDeliveryFlag({
   notification: Notification;
   authority: AttentionInboxController['authority'];
 }) {
-  const id = useId();
   const { namespace, observation } = useAuthorityPersistence();
   const metadata = notification.metadata;
   const thread = metadata?.threadId;
@@ -70,16 +71,9 @@ export function InboxDeliveryFlag({
   );
   if (!matching.length) return null;
   return (
-    <UnconfirmedDeliveryFlag
-      key={id + authority.authorityKey}
-      id={id}
-      turns={matching.map((turn) => ({
-        clientTurnId: turn.clientTurnId,
-        chatSessionId: turn.sessionId,
-        createdAt: turn.createdAt,
-      }))}
-      title={notificationSessionTitle(notification) ?? notification.title}
-      checkable
+    <SettlingDelivery
+      key={authority.authorityKey}
+      turns={matching}
       checkTurn={(turn) =>
         authority.isCurrent()
           ? recheckOutboundTurn(turn.clientTurnId, {
@@ -90,5 +84,46 @@ export function InboxDeliveryFlag({
           : Promise.resolve(undefined)
       }
     />
+  );
+}
+
+/** Growing pauses, up to two minutes; also at once when the page comes back. */
+const LOOK_AGAIN_MS = [
+  4_000,
+  8_000,
+  15_000,
+  30_000,
+  60_000,
+  ...Array<number>(60).fill(120_000),
+];
+
+/**
+ * Station finds out by itself whether the message arrived. The line leaves
+ * once every message it stands for is settled, so nobody has to press
+ * anything; it only ever asks, and never sends again.
+ */
+function SettlingDelivery<Turn extends { clientTurnId: string }>({
+  turns,
+  checkTurn,
+}: {
+  turns: readonly Turn[];
+  checkTurn: (turn: Turn) => ReturnType<typeof recheckOutboundTurn>;
+}) {
+  const { exhausted } = useBackgroundStatusReconciliation({
+    active: true,
+    resetKey: turns.map((turn) => turn.clientTurnId).join(','),
+    initialDelayMs: 1_000,
+    intervalsMs: LOOK_AGAIN_MS,
+    check: async () =>
+      (await checkInboxDeliveries(turns, checkTurn)).settled
+        ? 'settled'
+        : 'pending',
+  });
+  return (
+    <p className="need-row__settling" role="status">
+      {exhausted
+        ? "Station couldn't find out whether your last message arrived."
+        : 'Making sure your last message arrived…'}
+    </p>
   );
 }

@@ -132,6 +132,9 @@ export function usePersonNotificationsQuery(
     queryKey: personNotificationsKey(scope),
     retry: false,
     refetchOnMount: 'always',
+    // A failed read comes back by itself; a good one is kept fresh by events.
+    refetchInterval: (query) =>
+      query.state.status === 'error' ? 10_000 : false,
     queryFn: ({ signal }) => fetchPersonNotifications(scope, signal),
   });
 }

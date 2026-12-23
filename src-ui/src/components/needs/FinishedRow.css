@@ -120,3 +120,16 @@
   .need-row__time {
   visibility: hidden;
 }
+
+/* Under the title, on its edge. */
+.need-row__settling {
+  margin: 0;
+  padding: 0 var(--k-space-3) var(--k-space-2);
+  padding-inline-start: calc(
+    var(--k-space-3) +
+    var(--need-row-mark, 28px) +
+    var(--k-space-2)
+  );
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}

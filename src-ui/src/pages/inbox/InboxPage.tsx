@@ -37,7 +37,9 @@ import {
   type AttentionInboxController,
   useAttentionInbox,
 } from '../../hooks/useAttentionInbox';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isPendingPairingRequest } from '../../utils/attention';
+import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
 import { type HeldRow, useHeldRows, useOnList } from './held-rows';
 import {
   AppMessages,
@@ -105,6 +107,7 @@ function Inbox({
   const { navigate } = useNavigation();
   const { projects } = useProjects();
   const contextFor = useInboxContext();
+  const flags = useSurfaceVisibilityFlags();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const { ref, columns } = useInboxColumns();
@@ -341,6 +344,8 @@ function Inbox({
       <div className="inbox-page__column" ref={finishedColumn}>
         {finished}
         <AppMessages />
+        {/* Until "All work" has a page of its own, the map stays reachable. */}
+        {flags.has('work-follow-up') && <LazyWorkMap />}
       </div>
     </div>
   );
