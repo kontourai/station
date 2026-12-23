@@ -11,6 +11,7 @@ import { navigationStore } from '../contexts/navigation-store';
 import type { SlashCommandContext } from '../slashCommands/dispatch';
 import { usageCommandPath } from '../slashCommands/usage';
 import { describeStationFailure } from '../utils/stationFailure';
+import { withoutSentLine } from './composer-outgoing';
 
 export function useSlashCommandHandler() {
   const { apiBase } = useApiBase();
@@ -28,9 +29,17 @@ export function useSlashCommandHandler() {
     ) => {
       const chatState = activeChatsStore.getSnapshot()[sessionId];
       if (!chatState) return false;
+      // Only the command's own line: what was typed after it stays.
+      const takeLine = () =>
+        updateChat(sessionId, {
+          input: withoutSentLine(
+            activeChatsStore.getSnapshot()[sessionId]?.input ?? '',
+            command,
+          ),
+        });
       const usagePath = usageCommandPath(command, chatState.conversationId);
       if (usagePath) {
-        updateChat(sessionId, { input: '' });
+        takeLine();
         context.autocomplete.closeAll();
         navigationStore.navigate(usagePath, { chat: null });
         return true;
@@ -38,7 +47,7 @@ export function useSlashCommandHandler() {
 
       const agent = agents.find((item) => item.slug === chatState.agentSlug);
       if (agent?.engineConnectionType === 'acp') {
-        updateChat(sessionId, { input: '' });
+        takeLine();
         context.autocomplete.closeAll();
         return command;
       }
