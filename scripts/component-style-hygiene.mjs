@@ -72,8 +72,12 @@ const REMEDIES = Object.freeze({
     'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
   'callout-action':
     'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
+  'raw-checkbox':
+    'use Toggle for a setting, a visual choice for layout, or Checkbox for multi-selection.',
   'raw-select':
-    'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
+    'use a shared choice menu or a segmented control with previews for a short list.',
+  'kit-select':
+    'the kit Select renders a native select. Use a shared choice menu, visual options or a searchable picker.',
   'alert-with-action':
     'use ErrorState with an action (variant="compact" inline). If the action is not a recovery (dismiss, conflict choice, navigation), baseline it with a reason in the PR.',
   'literal-alert': 'use ErrorState for errors or ReadFailure for failed reads.',
@@ -304,6 +308,7 @@ function createResolver() {
             kit && KIT_STATE_BADGE.test(imported)
               ? imported
               : spelled(name).badge,
+          kitSelect: kit && imported === 'Select',
           button: BUTTON_TAG.test(imported) && BUTTON_MODULE.test(module),
           namespace: undefined,
         };
@@ -370,6 +375,7 @@ function createResolver() {
         const later = resolveAssigned(found, name, seen);
         return {
           badge: initial.badge ?? later.badge,
+          kitSelect: initial.kitSelect || later.kitSelect,
           button: initial.button || later.button,
           namespace: undefined,
         };
@@ -386,6 +392,7 @@ function createResolver() {
     const owner = resolveName(namespace, from, seen).namespace;
     return {
       badge: owner?.kit && KIT_STATE_BADGE.test(member) ? member : undefined,
+      kitSelect: owner?.kit && member === 'Select',
       button: Boolean(owner?.button && BUTTON_TAG.test(member)),
       namespace: undefined,
     };
@@ -428,6 +435,7 @@ function createResolver() {
             node,
             seen,
           );
+        result.kitSelect ||= assigned.kitSelect;
         result.button ||= assigned.button;
         result.badge ??= assigned.badge;
       }
@@ -828,13 +836,14 @@ export function inspectComponentStyle(file, source) {
             findings.push({ kind: 'callout-action', key: `${tag}:extra` });
         }
       }
-      // A form choice is a Select; a native element brings the OS chevron and
-      // its own height. Only the lowercase tag is the native element: a
-      // component called Select is the shared owner.
+      // The kit wraps a native select. Count it separately so replacing a
+      // raw select with the wrapper cannot consume a raw-select allowance.
+      const resolved = resolveTag(node);
       if (tag === 'select') {
         findings.push({ kind: 'raw-select', key: tag });
+      } else if (resolved.kitSelect && file.startsWith('src-ui/src/')) {
+        findings.push({ kind: 'kit-select', key: 'Select' });
       }
-      const resolved = resolveTag(node);
       const badgeName = resolved.badge;
       if (badgeName && file.startsWith('src-ui/')) {
         // The key names the kit component, not the local alias.
@@ -858,6 +867,17 @@ export function inspectComponentStyle(file, source) {
           if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;
           const name = attribute.name.getText(ast);
           const value = attribute.initializer.getText(ast);
+          if (
+            tag === 'input' &&
+            name === 'type' &&
+            file.startsWith('src-ui/src/') &&
+            file !== 'src-ui/src/components/Checkbox.tsx' &&
+            literalAttributeValues(attribute.initializer).some(
+              (type) => type.toLowerCase() === 'checkbox',
+            )
+          ) {
+            findings.push({ kind: 'raw-checkbox', key: 'input' });
+          }
           if (
             tag === 'button' &&
             name === 'className' &&

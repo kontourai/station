@@ -4446,8 +4446,8 @@ contract or invoke its function.
 
 The typed refusal mapper distinguishes missing files (404), existing files on
 create (409), invalid input (400), and unsafe stored content on read (422).
-Unexpected storage failures reach the runtime's correlated generic 500 boundary;
-they are not all reported as bad requests.
+Unexpected storage failures reach the runtime's correlated error boundary (500, or
+507 `storage_full` on a full disk); they are not all reported as bad requests.
 
 ---
 
@@ -7006,7 +7006,9 @@ some provider-facing reads return plain objects, and fleet routes use
 
 The [runtime error boundary](../../src-server/runtime/bootstrap/runtime-http.ts)
 returns unexpected failures as a generic 500 with
-`{success: false, error: {code: "internal_error", correlationId}}`. A typed
+`{success: false, error: {code: "internal_error", correlationId}}`. When the
+cause is a full disk or a used-up disk quota, it answers 507 with the code
+`storage_full` instead. A typed
 `RouteError` keeps its status and bounded message, with optional `code`,
 `details`, and a correlation ID. Legacy handlers that catch errors locally can
 still return a string `error`; a message substring is not a universal API error
