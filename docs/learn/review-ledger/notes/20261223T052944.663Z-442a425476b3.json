@@ -1,0 +1,21 @@
+{
+  "revision": "8030a8d9a38710554eb081ba394224bdd2b726f3",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":[".veritas/README.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":["docs/guides/code-quality.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":["docs/guides/development.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. Added the exception to the list.","inputs":["docs/guides/private-runner-partition.md"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":["docs/guides/release-rings.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":["docs/guides/releasing.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":["docs/guides/testing.md",".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Scoped review, not a full reread. The reusable full-regression workflow now names GitHub's images directly instead of following the runner switch; its jobs and phases are unchanged. The icon discovery and HTTP receive suites changed how they wait and what they bound. This page does not say which provider runs that workflow, and no statement on it is made wrong.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/bootstrap/__tests__/http-receive.integration.test.ts"]}
+  ]
+}

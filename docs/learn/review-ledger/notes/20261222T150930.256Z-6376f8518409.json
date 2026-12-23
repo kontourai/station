@@ -1,0 +1,51 @@
+{
+  "revision": "9c4e5b0d996d1386b79fd6cc525f8773fed4620e",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Added the one extra activity read for a delegate that settles after its last poll, and that a phone sheet resolves its chat on the Station it names.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/backgroundTaskRows.tsx","src-ui/src/hooks/useBackgroundTasks.ts","src-ui/src/workspace-panes/AgentsWorkspacePane.tsx","src-ui/src/workspace-panes/agents/chatRollup.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Corrected the delegate result: the recorded output is quoted whole up to 8,000 characters, then its end is kept. The guidance names an OS only, as the Station list reports no devices.","inputs":["docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter.ts","src-server/runtime/agents/station-orchestration-instructions.ts","src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"AGENTS.md","note":"Short flags are refused again and evidence check routes are resolved, as the published plan does. Guidance on 12 governed paths still matches the published command exactly.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Short flags are refused again and evidence check routes are resolved, as the published plan does. Guidance on 12 governed paths still matches the published command exactly.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Short flags are refused again and evidence check routes are resolved, as the published plan does. Guidance on 12 governed paths still matches the published command exactly.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"scripts/README.md","note":"Short flags are refused again and evidence check routes are resolved, as the published plan does. Guidance on 12 governed paths still matches the published command exactly.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Short flags are refused again and evidence check routes are resolved, as the published plan does. Guidance on 12 governed paths still matches the published command exactly.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"AGENTS.md","note":"A status line is printed only on a tick that counted every holder and waiter, and backoff stops at the wait limit. Arrival order, slot count and messages are as described.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"A status line is printed only on a tick that counted every holder and waiter, and backoff stops at the wait limit. Arrival order, slot count and messages are as described.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A long child result keeps its end instead of its start. When a result is delivered, to whom and how often is unchanged; these pages describe that and not the clipping.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"A long child result keeps its end instead of its start. When a result is delivered, to whom and how often is unchanged; these pages describe that and not the clipping.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"A long child result keeps its end instead of its start. When a result is delivered, to whom and how often is unchanged; these pages describe that and not the clipping.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"A long child result keeps its end instead of its start. When a result is delivered, to whom and how often is unchanged; these pages describe that and not the clipping.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"packages/monument/README.md","note":"A long child result keeps its end instead of its start. When a result is delivered, to whom and how often is unchanged; these pages describe that and not the clipping.","inputs":["src-server/services/orchestration/delegation-result-delivery.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Tests were changed for keeping the end of a result; the attempt claims described here are unchanged.","inputs":["src-server/routes/orchestration/__tests__/delegation-result-delivery.integration.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The added guidance names an OS and no longer a device. The evaluation's tools and scoring are unchanged.","inputs":["src-server/runtime/agents/station-orchestration-instructions.ts"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"The added guidance names an OS and no longer a device. The evaluation's tools and scoring are unchanged.","inputs":["src-server/runtime/agents/station-orchestration-instructions.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the Plan pane now receives the plan on derived chats; the chat, session and contract behaviour described here does not depend on it.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the Plan pane now receives the plan on derived chats; the chat, session and contract behaviour described here does not depend on it.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the Plan pane now receives the plan on derived chats; the chat, session and contract behaviour described here does not depend on it.","inputs":["src-ui/src/hooks/useDerivedSessions.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The pane resolves its chat on the Station it is given; the described grouping and rows are unchanged.","inputs":["src-ui/src/workspace-panes/AgentsWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Any file holding a backslash is parsed. Counts match the previous version on every tracked UI source and planted case.","inputs":["scripts/anchored-menu-ratchet.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Any file holding a role and a backslash is parsed; the recognized roles are unchanged.","inputs":["scripts/lib/literal-dialog-ratchet.mjs"]}
+  ]
+}

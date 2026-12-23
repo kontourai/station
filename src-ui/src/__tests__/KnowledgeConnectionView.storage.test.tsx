@@ -41,6 +41,8 @@ let writes: Array<{
 /** Set to hold the connections read that follows a save. */
 let holdReads: Array<() => void> | undefined;
 let client: QueryClient;
+/** An update from above. After it, a press that sets nothing new draws nothing. */
+let settlePage: () => void;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -98,11 +100,13 @@ beforeEach(async () => {
   client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const page = () => (
     <QueryClientProvider client={client}>
       <KnowledgeConnectionView />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(page());
+  settlePage = () => view.rerender(page());
   fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
   await screen.findByLabelText('Data directory');
 });
@@ -228,3 +232,45 @@ test('the saved directory stays put while the connections are read again', async
   expect(directory().value).toBe('/data/next');
   expect(screen.getByText('Healthy')).toBeTruthy();
 });
+
+test.each([
+  { label: 'a first save pressed twice', refusedFirst: false, presses: 2 },
+  { label: 'a retry pressed twice', refusedFirst: true, presses: 2 },
+  { label: 'a retry pressed once', refusedFirst: true, presses: 1 },
+])(
+  '$label stays unavailable and reports its own failure while the person types',
+  async ({ refusedFirst, presses }) => {
+    edit('/data/first');
+    if (refusedFirst) {
+      press('Save');
+      await (await sent(1)).answer(500, { success: false, error: 'refused' });
+      await screen.findByRole('alert');
+    }
+    const before = writes.length;
+    settlePage();
+
+    // Every press and the edit land before the page shows that a save started.
+    for (let count = 0; count < presses; count += 1) press('Save');
+    edit('/data/second');
+    const save = await sent(before + 1);
+    const button = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Save',
+    });
+    for (const value of ['/data/third', '/data/fourth']) {
+      edit(value);
+      press('Save');
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      expect(button.disabled).toBe(true);
+      expect(testButton().disabled).toBe(true);
+    }
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await save.answer(500, { success: false, error: 'refused' });
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      "Couldn't save the data directory",
+    );
+    expect(directory().value).toBe('/data/fourth');
+    expect(button.disabled).toBe(false);
+    expect(writes).toHaveLength(before + 1);
+  },
+);
