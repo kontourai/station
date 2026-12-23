@@ -43,6 +43,7 @@ import {
   TASK_ROOM_SHARED_RESULT_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
 import {
+  DEFAULT_LIVE_WORK_BOUNDS,
   LIVE_WORK_RECOVERY_SCHEMA_VERSION,
   type LiveWorkAuthorization,
   type LiveWorkCapability,
@@ -141,6 +142,15 @@ const PROJECT_TASK_ROOM_CURSOR_TTL_MS = 15_000;
  * number of records.
  */
 const PROJECT_TASK_ROOM_LIVE_BOUNDS = { absenceMs: 12 * 60 * 60 * 1000 };
+const MAX_TABS_PER_PERSON = 32;
+/** Bounds one request: at most this many reads of up to a page each. */
+const MAX_SHOWN_HISTORY_READS = 40;
+
+/** Which browser tab sent this, as the client's own opaque id. */
+function clientTab(request: Request): string | undefined {
+  const tab = request.headers.get('X-Station-Client-Session');
+  return tab && tab.length <= 64 ? tab.toLowerCase() : undefined;
+}
 const PROJECT_TASK_ROOM_CURSOR_LIMIT = 64;
 const PROJECT_TASK_ROOM_CURSOR_RATE_PER_SECOND = 20;
 export const LIVE_ACTIVITY_MAX_ROOM_SCAN = LIVE_ACTIVITY_MAX_ROOMS * 4;
@@ -356,7 +366,12 @@ interface LiveRoomEntry {
   /** Each person's latest admitted request, to notice when access ends. */
   readonly admissions: Map<
     string,
-    { readonly request: Request; readonly principal: RequestPrincipal }
+    {
+      readonly request: Request;
+      readonly principal: RequestPrincipal;
+      /** When each of their open tabs stops counting as here. */
+      readonly tabs: Map<string, number>;
+    }
   >;
   readonly cursors: Map<
     string,
@@ -2101,11 +2116,18 @@ export class ProjectTaskRoomRuntime {
       'history-read',
     );
     if (!grant) return { kind: 'not-found' };
-    let result = await this.#history.read({
-      grant,
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-      ...(input.limit === undefined ? {} : { limit: input.limit }),
-    });
+    const read = (
+      cursor: typeof input.cursor,
+      limit: number | undefined,
+    ): Promise<ProjectTaskRoomReadOutcome> =>
+      this.#history.read({
+        grant,
+        ...(cursor ? { cursor } : {}),
+        ...(limit === undefined ? {} : { limit }),
+      });
+    let result = input.project
+      ? await this.#readShownHistory(read, input.cursor, input.limit)
+      : await read(input.cursor, input.limit);
     if (result.kind === 'denied' || result.kind === 'not-found')
       return { kind: 'not-found' };
     const reader = this.#issued.get(grant.opaqueToken)?.principal;
@@ -2135,6 +2157,39 @@ export class ProjectTaskRoomRuntime {
           (id: string) => this.#sessionRuns.get(id),
         ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>)
       : result;
+  }
+
+  /**
+   * A page of what a browser shows. People coming and going are records too,
+   * and never shown, so a page read as stored can come back empty with more
+   * behind it. This reads on until the page is at least half full.
+   */
+  async #readShownHistory(
+    read: (
+      cursor: Parameters<ProjectTaskRoomAuthority['read']>[0]['cursor'],
+      limit: number | undefined,
+    ) => Promise<ProjectTaskRoomReadOutcome>,
+    cursor: Parameters<ProjectTaskRoomAuthority['read']>[0]['cursor'],
+    limit = 50,
+  ): Promise<ProjectTaskRoomReadOutcome> {
+    const records: ProjectTaskRoomRecord[] = [];
+    let next = cursor;
+    for (let reads = 1; ; reads += 1) {
+      const page = await read(next, limit - records.length);
+      if (page.kind !== 'available') return page;
+      const shown = page.records.filter((record) => !humanPresence(record));
+      records.push(...shown);
+      if (
+        !page.hasMore ||
+        !page.nextCursor ||
+        // Nothing was skipped, so the page is as full as its size allows.
+        shown.length === page.records.length ||
+        records.length * 2 >= limit ||
+        reads >= MAX_SHOWN_HISTORY_READS
+      )
+        return { ...page, records };
+      next = page.nextCursor;
+    }
   }
 
   async sharedHistory(input: {
@@ -3035,6 +3090,17 @@ export class ProjectTaskRoomRuntime {
     const now = Date.now();
     const actorId = actorIdFor(principal);
     const entry = this.#liveEntry(document, now);
+    // Closing one tab is not leaving while the same person shows this Task in
+    // another. It then only renews the presence that the other tab holds.
+    const closingTab =
+      input.command === 'depart' &&
+      this.#leaveTab(entry, actorId, input.request, now);
+    if (closingTab)
+      input = {
+        taskId: input.taskId,
+        request: input.request,
+        command: 'heartbeat',
+      };
     const scope = entry.room.scope;
     const authorization: LiveWorkAuthorization = {
       actorId,
@@ -3050,8 +3116,11 @@ export class ProjectTaskRoomRuntime {
       ]),
     };
     if (input.command === 'depart') entry.admissions.delete(actorId);
-    else if (input.command === 'join' || entry.admissions.has(actorId))
-      entry.admissions.set(actorId, { request: input.request, principal });
+    else if (
+      !closingTab &&
+      (input.command === 'join' || entry.admissions.has(actorId))
+    )
+      this.#admit(entry, actorId, input, principal, now);
     if (input.command === 'join') {
       const snapshot = entry.room.snapshotAfterMutation(authorization, now);
       if (
@@ -4343,6 +4412,39 @@ export class ProjectTaskRoomRuntime {
     }
   }
 
+  #admit(
+    entry: LiveRoomEntry,
+    actorId: string,
+    input: LiveCommandInput,
+    principal: RequestPrincipal,
+    now: number,
+  ) {
+    const tabs =
+      entry.admissions.get(actorId)?.tabs ?? new Map<string, number>();
+    const tab = clientTab(input.request);
+    if (tab && (input.command === 'join' || input.command === 'heartbeat')) {
+      for (const [id, until] of tabs) if (until <= now) tabs.delete(id);
+      if (tabs.has(tab) || tabs.size < MAX_TABS_PER_PERSON)
+        tabs.set(tab, now + DEFAULT_LIVE_WORK_BOUNDS.ttlMs);
+    }
+    entry.admissions.set(actorId, { request: input.request, principal, tabs });
+  }
+
+  /** Forgets a closing tab. True when another of the person's tabs is here. */
+  #leaveTab(
+    entry: LiveRoomEntry,
+    actorId: string,
+    request: Request,
+    now: number,
+  ): boolean {
+    const tab = clientTab(request);
+    const tabs = entry.admissions.get(actorId)?.tabs;
+    // A client that names no tab leaves outright, as it always has.
+    if (!tab || !tabs) return false;
+    tabs.delete(tab);
+    return [...tabs.values()].some((until) => until > now);
+  }
+
   /**
    * Someone removed from the Task, or signed out, stops being shown on the next
    * read. Their lease, and any absence it allows, belongs to people who still
@@ -5614,6 +5716,15 @@ function guestAuthorLabel(
   return `Participant ${actorIdFor(principal).slice(-12)}`;
 }
 
+/** A person arriving or leaving. Recorded, and never shown as a message. */
+function humanPresence(record: ProjectTaskRoomRecord): boolean {
+  return (
+    (record.body.kind === 'live-work-started' ||
+      record.body.kind === 'live-work-presence-ended') &&
+    record.principal.kind !== 'agent'
+  );
+}
+
 /**
  * Browser history is a deliberately smaller DTO than the durable record.
  * Grant receipts, device/operator identities, policy revisions, and scope
@@ -5632,12 +5743,7 @@ function projectHistory(
       records: value.records
         .filter(
           (record: any) =>
-            !(
-              (record.body.kind === 'live-work-started' ||
-                record.body.kind === 'live-work-presence-ended') &&
-              record.principal.kind !== 'agent'
-            ) &&
-            (!guest || sharedHumanMessage(record)),
+            !humanPresence(record) && (!guest || sharedHumanMessage(record)),
         )
         .map((record: any) => ({
           actor: {

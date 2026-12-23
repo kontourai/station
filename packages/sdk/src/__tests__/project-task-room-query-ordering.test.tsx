@@ -1049,11 +1049,19 @@ test('a live command uses its captured Station and refuses a retired session bef
     { command: 'depart' },
     { requestScope },
   );
+  // Naming the tab goes in a header: an older Station ignores it.
+  await hook.result.current.mutateAsync({ ...input, clientSessionId: 'tab-a' });
+  expect(commandProjectTaskRoomLive).toHaveBeenLastCalledWith(
+    requestScope.apiBase,
+    'task-1',
+    { command: 'depart' },
+    { requestScope, headers: { 'X-Station-Client-Session': 'tab-a' } },
+  );
   current = false;
   await expect(hook.result.current.mutateAsync(input)).rejects.toThrow(
     'Task room connection changed',
   );
-  expect(commandProjectTaskRoomLive).toHaveBeenCalledTimes(1);
+  expect(commandProjectTaskRoomLive).toHaveBeenCalledTimes(2);
   hook.unmount();
   client.clear();
 });

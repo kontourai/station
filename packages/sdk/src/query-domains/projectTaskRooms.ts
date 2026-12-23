@@ -393,9 +393,12 @@ export function useCommandProjectTaskRoomLiveMutation(taskId: string) {
   return useMutation({
     mutationFn: async ({
       requestScope,
+      clientSessionId,
       ...command
     }: ProjectTaskRoomLiveCommand & {
       requestScope?: TaskRoomWorkRequestScope;
+      /** Which tab this is, so closing one does not end another's presence. */
+      clientSessionId?: string;
     }) => {
       if (requestScope && !requestScope.isCurrent())
         throw new ProjectTaskRoomProtocolError('Task room connection changed.');
@@ -403,7 +406,12 @@ export function useCommandProjectTaskRoomLiveMutation(taskId: string) {
         requestScope?.apiBase ?? (await _getApiBase()),
         taskId,
         command,
-        { requestScope },
+        {
+          requestScope,
+          ...(clientSessionId
+            ? { headers: { 'X-Station-Client-Session': clientSessionId } }
+            : {}),
+        },
       );
     },
   });

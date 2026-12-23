@@ -2678,10 +2678,13 @@ describe('ProjectTaskRoomRuntime', () => {
           },
         }).runtime;
       let runtime = start();
-      const as = (device: string) => ({
+      const as = (device: string, tab?: string) => ({
         taskId: task.id,
         request: new Request('http://station', {
-          headers: { 'x-room-device': device },
+          headers: {
+            'x-room-device': device,
+            ...(tab ? { 'X-Station-Client-Session': tab } : {}),
+          },
         }),
       });
       return {
@@ -2690,14 +2693,14 @@ describe('ProjectTaskRoomRuntime', () => {
         as,
         runtime: () => runtime,
         pass: (ms: number) => vi.setSystemTime(Date.now() + ms),
-        async enter(device: string) {
-          await runtime.live({ ...as(device), command: 'join' });
-          await runtime.live({ ...as(device), command: 'announce' });
+        async enter(device: string, tab?: string) {
+          await runtime.live({ ...as(device, tab), command: 'join' });
+          await runtime.live({ ...as(device, tab), command: 'announce' });
         },
-        heartbeat: (device: string) =>
-          runtime.live({ ...as(device), command: 'heartbeat' }),
-        leave: (device: string) =>
-          runtime.live({ ...as(device), command: 'depart' }),
+        heartbeat: (device: string, tab?: string) =>
+          runtime.live({ ...as(device, tab), command: 'heartbeat' }),
+        leave: (device: string, tab?: string) =>
+          runtime.live({ ...as(device, tab), command: 'depart' }),
         /** How many people someone who is only reading is told are here. */
         async present() {
           const activity = await runtime.liveActivity(as('reader'));
@@ -2769,6 +2772,101 @@ describe('ProjectTaskRoomRuntime', () => {
           expect(await room.present()).toBe(1);
         }
         expect(await room.recorded()).toBe(before);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('closing one of two tabs keeps the person; closing the last one does not', async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('one'));
+        await room.enter('one', 'tab-a');
+        await room.enter('one', 'tab-b');
+        const before = await room.recorded();
+        await room.leave('one', 'tab-a');
+        expect(await room.present()).toBe(1);
+        expect(await room.recorded()).toBe(before);
+        // Straight after: the closed tab must not still count as open.
+        await room.leave('one', 'tab-b');
+        expect(await room.present()).toBe(0);
+        expect(await room.recorded()).toBe(before + 1);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('a hidden tab does not keep someone who closed the one they were using', async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('one'));
+        await room.enter('one', 'hidden');
+        await room.enter('one', 'shown');
+        for (let beat = 0; beat < 4; beat += 1) {
+          room.pass(10_000);
+          await room.heartbeat('one', 'shown');
+        }
+        await room.leave('one', 'shown');
+        expect(await room.present()).toBe(0);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('a client that names no tab still leaves at once', async () => {
+      const room = quietRoom();
+      try {
+        await room.runtime().discover(room.as('one'));
+        await room.enter('one', 'tab-a');
+        await room.leave('one');
+        expect(await room.present()).toBe(0);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('an old Task opens on its messages, not on an empty page', async () => {
+      const room = quietRoom();
+      const page = async (
+        cursor?: Parameters<ProjectTaskRoomRuntime['history']>[0]['cursor'],
+      ) => {
+        const history = await room.runtime().history({
+          ...room.as('reader'),
+          project: true,
+          ...(cursor ? { cursor } : {}),
+        });
+        if (history.kind !== 'available') throw new Error('expected history');
+        return history;
+      };
+      try {
+        await room.runtime().discover(room.as('one'));
+        const comeAndGo = async (times: number) => {
+          for (let visit = 0; visit < times; visit += 1) {
+            await room.enter('one');
+            await room.leave('one');
+            room.pass(10 * MINUTE);
+          }
+        };
+        const say = async (text: string) => {
+          const sent = await room.runtime().message({
+            ...room.as('one'),
+            proposalId: `say-${text}`,
+            occurredAt: new Date().toISOString(),
+            text,
+          });
+          expect(sent.kind).toBe('committed');
+        };
+        await comeAndGo(120);
+        await say('first');
+        await comeAndGo(60);
+        await say('second');
+        // 240 records of coming and going lie before the first message.
+        const first = await page();
+        expect(first.records.map(({ body }) => body.kind)).toEqual([
+          'human-message',
+          'human-message',
+        ]);
+        expect(first.hasMore).toBe(false);
       } finally {
         await room.close();
       }

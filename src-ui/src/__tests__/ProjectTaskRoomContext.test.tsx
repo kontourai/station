@@ -55,6 +55,7 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   },
 }));
 
+import { CLIENT_DOCUMENT_SESSION_ID } from '../hooks/clientDocumentSession';
 import {
   INTERACTIVE_WORKSPACE_STREAM_RESTART_EVENT,
   subscribeInteractiveWorkspacePerformanceMarks,
@@ -421,6 +422,25 @@ test('opening the Task joins and publishes presence; pagehide and unmount depart
     command: 'depart',
     requestScope: mocks.scope,
   });
+});
+
+test('every presence request names this tab, so closing it ends only its own', async () => {
+  const view = render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  view.unmount();
+  await act(async () => {});
+  expect(mocks.command.mock.calls.map(([sent]) => sent)).toEqual(
+    ['join', 'announce', 'depart'].map((command) =>
+      expect.objectContaining({
+        command,
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+      }),
+    ),
+  );
 });
 
 test('a queued departure cannot remove the replacement viewer after a session change', async () => {

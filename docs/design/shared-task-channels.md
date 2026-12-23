@@ -129,7 +129,8 @@ a token never starts work. Revalidate Project access, agent identity/readiness
 and execution authority at send time. A stale or unavailable selection retains
 the draft with a useful recovery action rather than routing to another agent.
 
-Opening a Task joins its presence; closing or leaving it departs. A browser tab
+Opening a Task joins its presence; closing or leaving it departs, unless
+another of the person's tabs still shows it. A browser tab
 that is hidden goes quiet, at the latest after 30 seconds, so the person soon
 stops being shown as present, unless another of their tabs still shows the Task.
 They are shown again when they return. The Task history records an absence only

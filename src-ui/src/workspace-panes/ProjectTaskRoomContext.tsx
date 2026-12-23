@@ -24,6 +24,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
+import { CLIENT_DOCUMENT_SESSION_ID } from '../hooks/clientDocumentSession';
 import { useOwnFailure } from '../hooks/useOwnFailure';
 import {
   browserEpochMs,
@@ -268,7 +269,11 @@ export function ProjectTaskRoomProvider({
       // active Station or credential changed while that join was settling.
       if (!requestScope?.isCurrent())
         throw new Error('Task room connection changed.');
-      return mutation.mutateAsync({ ...value, requestScope });
+      return mutation.mutateAsync({
+        ...value,
+        requestScope,
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+      });
     },
     [mutation.mutateAsync, requestScope],
   );
