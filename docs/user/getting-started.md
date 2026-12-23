@@ -2507,8 +2507,8 @@ tables** turns every chart into a table.
 
 A figure Station has no answer for says so: **None recorded**, **Not
 reported** or **Unavailable**, never zero. If only some turns reported usage,
-the figure says how many. After a failed refresh, the figures say when they were
-read.
+the figure says how many. After a failed refresh, a clock marks each figure
+from the earlier read, and its chart says when that was, beside **Refresh**.
 
 **Needs you** lists the first three; **Show all** opens the rest there.
 **Recent work** shows a few rows of each group. A chat you mark done moves to

@@ -19,6 +19,7 @@ import { type ReactNode, useMemo } from 'react';
 import { Button } from '../../../components/Button';
 import { HomeNeedsYou } from '../../../components/home/HomeRecentWorkSection';
 import { InlineLink } from '../../../components/InlineLink';
+import { TimeGlyph, WarningGlyph } from '../../../components/icons/Glyph';
 import { jobLabel } from '../../../components/scheduler/jobName';
 import {
   Empty,
@@ -70,8 +71,11 @@ import {
 } from './home-dashboard-model';
 import './HomeDashboard.css';
 
+/** A figure whose read failed with nothing held. */
+const UNAVAILABLE = 'Unavailable';
 const PERIOD = `Last ${DASHBOARD_DAYS} days`;
-const CHART_ROWS = 4;
+/** What fits the height a card holds from the first paint. */
+const CHART_ROWS = 3;
 /** Fewer than the table's, so an automation's name keeps its room. */
 const CHART_RUNS = 8;
 /** Home stays open for hours; its figures need not follow every turn. */
@@ -156,7 +160,16 @@ function useDashboardUsage() {
       enabled: Boolean(scope?.isCurrent() && usage.data?.rows.length),
     },
   );
-  return { usage, split };
+  return {
+    usage,
+    split,
+    refreshing: usage.isFetching || split.isFetching,
+    /** Both reads, the split first: one press clears the notice once. */
+    refresh: async () => {
+      if (split.isError) await split.refetch();
+      await usage.refetch();
+    },
+  };
 }
 
 export interface HomeDashboardProps {
@@ -212,7 +225,7 @@ function HomeDashboardLead({
   tables,
   onTables,
 }: HomeDashboardProps) {
-  const { usage, split } = useDashboardUsage();
+  const { usage, split, refreshing, refresh } = useDashboardUsage();
   const usageFailure = useRetainedReadFailure(usage, { held: true });
   const online = useOnline();
   const showEstimates = useShowEstimatedCosts();
@@ -222,10 +235,12 @@ function HomeDashboardLead({
     usageFailure && !usageFailure.retryable ? undefined : usage.data;
   const totals = useMemo(() => usageTotals(usageData?.rows ?? []), [usageData]);
   const note = usageData ? coverageNote(usageData.coverage) : null;
-  const usageDetail =
-    usageData && (usageFailure || !online)
-      ? `As of ${messageTime(usage.dataUpdatedAt, Date.now())}, ${PERIOD.toLowerCase()}`
-      : PERIOD;
+  const usageStale = Boolean(usageData) && (usageFailure !== null || !online);
+  const usageMark = usageStale
+    ? `As of ${messageTime(usage.dataUpdatedAt, Date.now())}`
+    : !usageData && (usageFailure || !online)
+      ? UNAVAILABLE
+      : null;
   const needsYou = workAttentionCount(
     lanes.needsYou,
     lanes.now,
@@ -244,6 +259,7 @@ function HomeDashboardLead({
     held && (held.failed || !online)
       ? `As of ${messageTime(held.since, Date.now())}`
       : 'Now';
+  const workMark = asOf === 'Now' ? null : asOf;
   const nowDetail = `${asOf}${workStations}`;
   const nowNote = missingStations
     ? `${count(missingStations, 'Station')} missing`
@@ -259,7 +275,7 @@ function HomeDashboardLead({
     usageData
       ? (value ?? (usageData.rows.length ? 'Not reported' : 'None recorded'))
       : usageFailure || !online
-        ? 'Unavailable'
+        ? UNAVAILABLE
         : null;
   const reported = formatCostBuckets(
     totals.reported,
@@ -293,6 +309,7 @@ function HomeDashboardLead({
             label={WORK_STATUS_WORDS.needsYou}
             value={needsYou.toLocaleString()}
             detail={nowDetail}
+            mark={workMark}
             note={nowNote}
             attention={needsYou > 0}
             onOpen={
@@ -306,6 +323,7 @@ function HomeDashboardLead({
             label={WORK_STATUS_WORDS.working}
             value={lanes.running.length.toLocaleString()}
             detail={nowDetail}
+            mark={workMark}
             note={nowNote}
             onOpen={
               lanes.running.length > 0
@@ -320,14 +338,18 @@ function HomeDashboardLead({
                 ? undefined
                 : formatTokenCount(totals.tokens),
             )}
-            detail={usageDetail}
+            detail={PERIOD}
+            mark={usageMark}
+            roomForNote
             note={note}
             to="/usage"
           />
           <Figure
             label="Reported cost"
             value={usageValue(reported)}
-            detail={usageDetail}
+            detail={PERIOD}
+            mark={usageMark}
+            roomForNote
             note={estimated}
             to="/usage"
           />
@@ -353,9 +375,24 @@ function HomeDashboardLead({
         linkLabel="Usage"
         busy={usagePending}
         lead
-        tall={usagePending || (Boolean(usageData) && !tables)}
+        tall={!tables}
+        notice={
+          usageStale || (!online && !usageData) ? (
+            <HeldReadNote
+              since={usage.dataUpdatedAt}
+              failed
+              retrying={refreshing}
+              onRefresh={() => void refresh()}
+            />
+          ) : split.isError && usageData ? (
+            <CardNotice
+              text="Engines didn’t load"
+              retrying={split.isFetching}
+              onRetry={() => void split.refetch()}
+            />
+          ) : null
+        }
       >
-        {!online && <HeldReadNote since={usage.dataUpdatedAt} />}
         {usageFailure && !usageData && online ? (
           <ReadFailure
             thing="usage"
@@ -363,14 +400,7 @@ function HomeDashboardLead({
             onRetry={() => void usage.refetch()}
           />
         ) : usageData ? (
-          <TokensChart
-            usage={usageData}
-            split={split.data}
-            splitFailed={split.isError}
-            stale={online && usageFailure !== null}
-            note={note}
-            tables={tables}
-          />
+          <TokensChart usage={usageData} split={split.data} tables={tables} />
         ) : (
           online && <SkeletonBlock count={1} label="Loading tokens" />
         )}
@@ -385,6 +415,8 @@ function Figure({
   value,
   detail,
   note,
+  mark,
+  roomForNote,
   attention,
   to,
   onOpen,
@@ -394,13 +426,26 @@ function Figure({
   value: string | null;
   detail: string;
   note?: string | null;
+  /** Marks a figure from an earlier answer, and says when it was read. */
+  mark?: string | null;
+  /** Keeps the note's line before the note is known, so nothing moves. */
+  roomForNote?: boolean;
   attention?: boolean;
   to?: string;
   onOpen?: () => void;
 }) {
   const body = (
     <>
-      <span className="home-dash__figure-label">{label}</span>{' '}
+      <span className="home-dash__figure-label">
+        {label}
+        {mark && (
+          <span className="home-dash__figure-mark" title={mark}>
+            {mark === UNAVAILABLE ? <WarningGlyph /> : <TimeGlyph />}
+            {/* The value already says Unavailable. */}
+            {mark !== UNAVAILABLE && <span className="sr-only">, {mark}</span>}
+          </span>
+        )}
+      </span>{' '}
       <strong
         className="home-dash__figure-value"
         data-words={(value && !/\d/.test(value)) || undefined}
@@ -408,7 +453,10 @@ function Figure({
       >
         {value ?? <span className="sr-only">Loading</span>}
       </strong>{' '}
-      <span className="home-dash__figure-detail">
+      <span
+        className="home-dash__figure-detail"
+        data-room={roomForNote || undefined}
+      >
         {detail}
         {note && (
           <>
@@ -440,6 +488,7 @@ function Figure({
 function ChartCard({
   title,
   period,
+  notice,
   to,
   linkLabel,
   busy,
@@ -449,12 +498,14 @@ function ChartCard({
 }: {
   title: string;
   period: string;
+  /** What is wrong with these figures, in the period's own line. */
+  notice?: ReactNode;
   to?: string;
   linkLabel?: string;
   busy?: boolean;
   /** The chart beside the figures (`HomeView.css` places it). */
   lead?: boolean;
-  /** Holds the height of a chart over days while its read is on its way. */
+  /** The height of a chart over days, whatever its read answers. */
   tall?: boolean;
   children: ReactNode;
 }) {
@@ -473,10 +524,40 @@ function ChartCard({
             {linkLabel}
           </InlineLink>
         )}
-        <p>{period}</p>
+        {notice || <p>{period}</p>}
       </div>
       {children}
     </section>
+  );
+}
+
+/** A part of a card that did not load, said where the card says its period. */
+function CardNotice({
+  text,
+  retrying,
+  onRetry,
+}: {
+  text: string;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="held-read-note" role="status">
+      <span className="held-read-note__glyph" aria-hidden="true">
+        <WarningGlyph />
+      </span>
+      <span>{text}</span>
+      <span aria-hidden="true">·</span>
+      <Button
+        variant="ghost"
+        tone="link"
+        size="sm"
+        pending={retrying}
+        onClick={onRetry}
+      >
+        Retry
+      </Button>
+    </div>
   );
 }
 
@@ -497,16 +578,10 @@ function dayFigure(day: TokenDay): string {
 function TokensChart({
   usage,
   split,
-  splitFailed,
-  stale,
-  note,
   tables,
 }: {
   usage: NonNullable<ReturnType<typeof useUsageRollupQuery>['data']>;
   split?: Parameters<typeof tokenDays>[1];
-  splitFailed: boolean;
-  stale: boolean;
-  note: string | null;
   tables: boolean;
 }) {
   const days = useMemo(() => tokenDays(usage, split ?? []), [usage, split]);
@@ -531,7 +606,6 @@ function TokensChart({
     ...new Set((split ?? []).map(({ provider }) => engineSeries(provider))),
     UNSPLIT_SERIES,
   ].filter((name) => present.has(name));
-  const waiting = !split && !splitFailed;
   const columns: DayColumn[] = days.map((day) => {
     const parts = byEngine(day.parts);
     return {
@@ -546,11 +620,6 @@ function TokensChart({
       })),
     };
   });
-  const notes = [
-    stale && 'Couldn’t refresh, so these are the last figures read.',
-    splitFailed && 'Couldn’t load the split by engine.',
-    note && `${note}.`,
-  ].filter(Boolean);
   return (
     <>
       {tables ? (
@@ -588,24 +657,22 @@ function TokensChart({
             ceiling={axisCeiling(peak)}
             formatTick={formatTokenCount}
           />
-          {split && series.length > 0 && (
-            <ul className="home-dash__legend" aria-label="Engines">
-              {series.map((name) => (
-                <li key={name}>
-                  <span
-                    className="home-dash__swatch"
-                    data-series={name}
-                    aria-hidden="true"
-                  />
-                  {seriesLabel(name)}
-                </li>
-              ))}
-            </ul>
-          )}
-          {waiting && <p className="home-dash__note">Loading engines…</p>}
+          {/* Its line is there before the engines are, so the plot keeps its
+              height when they arrive. */}
+          <ul className="home-dash__legend" aria-label="Engines">
+            {(split ? series : []).map((name) => (
+              <li key={name}>
+                <span
+                  className="home-dash__swatch"
+                  data-series={name}
+                  aria-hidden="true"
+                />
+                {seriesLabel(name)}
+              </li>
+            ))}
+          </ul>
         </>
       )}
-      {notes.length > 0 && <p className="home-dash__note">{notes.join(' ')}</p>}
     </>
   );
 }
@@ -637,7 +704,16 @@ function TasksCard({
     );
   // A Project with nothing open has no bar; the table still lists it.
   const open = rows.filter((row) => row.open > 0);
-  if (open.length === 0) return null;
+  if (open.length === 0)
+    return (
+      <ChartCard title="Open Tasks by Project" period="Now" busy={!tasks.data}>
+        {tasks.data ? (
+          <Empty variant="compact" label="No open Tasks" />
+        ) : (
+          <SkeletonBlock count={1} label="Loading Tasks" />
+        )}
+      </ChartCard>
+    );
   const shown = tables ? rows : open.slice(0, CHART_ROWS);
   const peak = Math.max(1, ...rows.map((row) => row.open));
   const totals = OPEN_TASK_STATES.map((state) => ({
@@ -649,9 +725,19 @@ function TasksCard({
     <ChartCard
       title="Open Tasks by Project"
       period={
-        failure
-          ? `As of ${messageTime(tasks.dataUpdatedAt, Date.now())}`
+        hidden > 0
+          ? `Now, first ${shown.length} of ${open.length} Projects`
           : 'Now'
+      }
+      notice={
+        failure && (
+          <HeldReadNote
+            since={tasks.dataUpdatedAt}
+            failed
+            retrying={failure.retrying}
+            onRefresh={() => void tasks.refetch()}
+          />
+        )
       }
     >
       {tables ? (
@@ -742,11 +828,6 @@ function TasksCard({
           </ul>
         </>
       )}
-      {hidden > 0 && (
-        <p className="home-dash__note">
-          {count(hidden, 'more Project')} in the table.
-        </p>
-      )}
     </ChartCard>
   );
 }
@@ -762,12 +843,25 @@ function AutomationsCard({ tables }: { tables: boolean }) {
   return (
     <ChartCard
       title="Automation runs"
-      period={`Latest ${runs} runs of each, oldest first`}
+      period={
+        run.length > shown.length
+          ? `First ${shown.length} of ${run.length}, latest ${runs} runs`
+          : `Latest ${runs} runs of each, oldest first`
+      }
+      notice={
+        (!online || (failure && jobs.data)) && (
+          <HeldReadNote
+            since={jobs.dataUpdatedAt}
+            failed
+            retrying={jobs.isFetching}
+            onRefresh={() => void jobs.refetch()}
+          />
+        )
+      }
       to="/automations"
       linkLabel="Automations"
       busy={!jobs.data && !failure && online}
     >
-      {!online && <HeldReadNote since={jobs.dataUpdatedAt} />}
       {failure && !jobs.data && online ? (
         <ReadFailure
           thing="automations"
@@ -836,16 +930,6 @@ function AutomationsCard({ tables }: { tables: boolean }) {
             jobs={shown.map((job) => latestRuns(job, CHART_RUNS))}
           />
         </>
-      )}
-      {failure && jobs.data && online && (
-        <p className="home-dash__note">
-          Couldn’t refresh, so these are the last runs read.
-        </p>
-      )}
-      {run.length > shown.length && (
-        <p className="home-dash__note">
-          {count(run.length - shown.length, 'more automation')} in the table.
-        </p>
       )}
     </ChartCard>
   );

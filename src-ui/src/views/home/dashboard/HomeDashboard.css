@@ -70,6 +70,8 @@
 
 .home-dash__figures {
   display: grid;
+  /* The second row holds the figures whose note comes late. */
+  grid-template-rows: auto 1fr;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--k-space-2);
   margin: 0;
@@ -111,6 +113,30 @@ button.home-dash__figure {
   font-size: var(--k-text-sm);
 }
 
+.home-dash__figure-label {
+  display: flex;
+  inline-size: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+
+/* A figure from an earlier answer, or none: marked on the figure itself. */
+.home-dash__figure-mark {
+  display: inline-flex;
+  color: var(--st-warning-ink);
+}
+
+.home-dash__figure-mark svg {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
+}
+
+/* The note's line is there before the note is. */
+.home-dash__figure-detail[data-room] {
+  min-block-size: 2lh;
+}
+
 /* Beside its period where figures are wide, under it where they are not. */
 .home-dash__figure-note {
   display: block;
@@ -150,7 +176,10 @@ button.home-dash__figure {
 /* ── Charts ── */
 
 .home-dash__top {
+  display: grid;
   grid-area: figures;
+  grid-template-rows: auto 1fr;
+  min-block-size: var(--home-figures-row);
 }
 
 .home-dash__top > .home-view__section-heading {
@@ -160,6 +189,7 @@ button.home-dash__figure {
 .home-dash__needs {
   grid-area: needs;
   align-self: start;
+  box-sizing: border-box;
   min-inline-size: 0;
 }
 
@@ -184,12 +214,6 @@ button.home-dash__figure {
   grid-area: tokens;
 }
 
-.home-dash > .home-dash__card[data-tall] {
-  align-self: stretch;
-  /* Fills its row, up to where a taller chart would say no more. */
-  max-block-size: 24rem;
-}
-
 .home-dash__card {
   display: flex;
   flex-direction: column;
@@ -201,9 +225,26 @@ button.home-dash__figure {
   background: var(--k-panel);
 }
 
-/* What a card says in place of its chart starts where its heading does. */
+/* What a card says in place of its chart sits in the middle of that place. */
+.home-dash__card > .error-state {
+  margin: auto;
+}
 .home-dash__card .empty.empty--compact {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin: auto;
   padding-inline: 0;
+}
+
+/* The placeholder fills the card and never makes it taller. */
+.home-dash__card > .skeleton-block {
+  flex: 1;
+  padding: 0;
+}
+.home-dash__card > .skeleton-block > .skeleton {
+  flex: 1 1 0;
+  height: auto;
+  min-block-size: 0;
 }
 
 /* A Project's name reads the same in every chart, link or not. */
@@ -211,9 +252,16 @@ button.home-dash__figure {
   color: var(--k-text);
 }
 
-.home-dash__card[data-tall] {
-  min-block-size: 19.5rem;
+/* A card has one height whether it is loading, full, empty or failed, and the
+   board holds the same one from the first paint (`HomeView.css`). */
+.home-dash__card {
   box-sizing: border-box;
+}
+.home-dash__card[data-tall] {
+  block-size: var(--home-tokens-row);
+}
+.home-dash__stack > .home-dash__card {
+  min-block-size: var(--home-stack-card);
 }
 
 .home-dash__card-heading {
@@ -233,13 +281,32 @@ button.home-dash__figure {
   grid-column: 1;
 }
 
-.home-dash__card-heading p,
-.home-dash__note {
+.home-dash__card-heading p {
   margin: 0;
+  overflow: hidden;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/* What is wrong with a card's figures takes the period's own line, so it is
+   beside what it is about and nothing under it moves. */
+.home-dash__card-heading .held-read-note {
+  grid-column: 1;
+  block-size: 1lh;
+  min-block-size: 0;
+  padding: 0;
+  color: var(--st-warning-ink);
+  font-size: var(--k-text-sm);
+  line-height: inherit;
+  white-space: nowrap;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
 /* The link's box is a full touch target; the heading keeps its own height. */
 .home-dash__card-link {
   display: inline-flex;
@@ -399,7 +466,7 @@ a.home-dash__row:hover .home-dash__bar-name {
 
 .day-columns__frame {
   display: grid;
-  grid-template-rows: minmax(9rem, 1fr) auto;
+  grid-template-rows: minmax(6rem, 1fr) auto;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--k-space-2);
 }
@@ -489,17 +556,29 @@ a.home-dash__row:hover .home-dash__bar-name {
 
 @container home-dash (inline-size >= 40rem) {
   .home-dash__figures {
+    grid-template-rows: 1fr;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 /* Wide enough for a period and its note to share a line. */
 @container home-dash (inline-size >= 60rem) {
+  .home-dash__figure-detail[data-room] {
+    min-block-size: 1lh;
+  }
   .home-dash__figure-note {
     display: inline-block;
   }
   .home-dash__figure-dot {
     display: inline;
+  }
+}
+
+/* One column: the charts are under this list, so it keeps the height held for
+   it, a title on one line or two. */
+@container home-dash (inline-size < 40rem) {
+  .home-dash__needs {
+    min-block-size: var(--home-needs-row);
   }
 }
 

@@ -445,24 +445,41 @@
 }
 .home-view__board {
   --hold: 1;
+  /* The heights the figures' cards have, loading, full, empty or failed. */
+  --home-figures-row: 15rem;
+  --home-needs-row: calc(
+    3.5rem +
+    var(--home-needs-rows, 0) *
+    5.5rem +
+    var(--home-needs-more, 0) *
+    2.75rem
+  );
+  --home-tokens-row: 22rem;
+  --home-stack-card: 15.125rem;
+  --home-stack-row: calc(2 * var(--home-stack-card) + var(--k-space-3));
   display: grid;
   gap: var(--k-space-4);
   grid-template:
-    "figures" minmax(calc(13rem * var(--hold)), auto)
-    "needs" minmax(calc(17rem * var(--hold)), auto)
-    "tokens" minmax(calc(19.5rem * var(--hold)), auto)
+    "figures" minmax(calc(var(--home-figures-row) * var(--hold)), auto)
+    "needs" minmax(calc(var(--home-needs-row) * var(--hold)), auto)
+    "tokens" minmax(calc(var(--home-tokens-row) * var(--hold)), auto)
     "continue"
-    "stack"
+    "stack" minmax(calc(var(--home-stack-row) * var(--hold)), auto)
     "activity" / minmax(0, 1fr);
 }
 /* With nothing waiting, Continue has the place of Needs you at every width. */
 .home-view__board[data-calm] {
   grid-template:
-    "figures" minmax(calc(13rem * var(--hold)), auto)
+    "figures" minmax(calc(var(--home-figures-row) * var(--hold)), auto)
     "continue"
-    "tokens" minmax(calc(19.5rem * var(--hold)), auto)
-    "stack"
+    "tokens" minmax(calc(var(--home-tokens-row) * var(--hold)), auto)
+    "stack" minmax(calc(var(--home-stack-row) * var(--hold)), auto)
     "activity" / minmax(0, 1fr);
+}
+@media (pointer: fine) and (min-width: 769px) {
+  .home-view__board {
+    --home-stack-card: 12.125rem;
+  }
 }
 /* Loaded, each part holds its own height. */
 .home-view__board:has(> .home-dash) {
@@ -528,34 +545,72 @@
 ) {
   margin-block-end: calc(var(--k-space-4) * -1);
 }
+/* The cost and its note wrap once more on the smallest phones. */
+@container home-dash (inline-size < 22rem) {
+  .home-view__board {
+    --home-figures-row: 16.25rem;
+  }
+}
 @container home-dash (inline-size >= 40rem) {
   .home-view__board {
+    --home-figures-row: 9.375rem;
+    --home-tokens-row: 25rem;
+    /* Two cards beside it: the taller of the two sides. */
+    --home-charts-row: max(var(--home-tokens-row), var(--home-stack-row));
     grid-template:
-      "figures figures" minmax(calc(7.5rem * var(--hold)), auto)
-      "tokens stack" minmax(calc(19.5rem * var(--hold)), auto)
+      "figures figures" minmax(
+        calc(var(--home-figures-row) * var(--hold)),
+        auto
+      )
+      "tokens stack" minmax(calc(var(--home-charts-row) * var(--hold)), auto)
       "needs continue"
       "activity activity" / minmax(0, 1.2fr) minmax(0, 1fr);
   }
   .home-view__board[data-calm] {
     grid-template:
-      "figures figures" minmax(calc(7.5rem * var(--hold)), auto)
-      "tokens stack" minmax(calc(19.5rem * var(--hold)), auto)
+      "figures figures" minmax(
+        calc(var(--home-figures-row) * var(--hold)),
+        auto
+      )
+      "tokens stack" minmax(calc(var(--home-charts-row) * var(--hold)), auto)
       "continue continue"
       "activity activity" / minmax(0, 1.2fr) minmax(0, 1fr);
   }
 }
 @container home-dash (inline-size >= 60rem) {
   .home-view__board {
+    --home-figures-row: 7.6875rem;
+    --home-tokens-row: 24.125rem;
     grid-template:
-      "figures figures figures" minmax(calc(7.5rem * var(--hold)), auto)
-      "tokens stack needs" minmax(calc(19.5rem * var(--hold)), auto)
+      "figures figures figures" minmax(
+        calc(var(--home-figures-row) * var(--hold)),
+        auto
+      )
+      "tokens stack needs" minmax(
+        calc(var(--home-charts-row) * var(--hold)),
+        auto
+      )
       "activity activity continue" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
   }
   .home-view__board[data-calm] {
     grid-template:
-      "figures figures figures" minmax(calc(7.5rem * var(--hold)), auto)
-      "tokens stack continue" minmax(calc(19.5rem * var(--hold)), auto)
+      "figures figures figures" minmax(
+        calc(var(--home-figures-row) * var(--hold)),
+        auto
+      )
+      "tokens stack continue" minmax(
+        calc(var(--home-charts-row) * var(--hold)),
+        auto
+      )
       "activity activity activity" / minmax(0, 1.2fr) minmax(0, 1fr) 19rem;
+  }
+}
+/* Two charts whole on a laptop's first screen. */
+@media (pointer: fine) and (min-width: 769px) {
+  @container home-dash (inline-size >= 60rem) {
+    .home-view__board {
+      --home-stack-card: 11.6875rem;
+    }
   }
 }
 /* The rest of the work: on a panel, so its words are never on the artwork,

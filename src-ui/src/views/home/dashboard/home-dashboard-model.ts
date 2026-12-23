@@ -86,7 +86,7 @@ export function coverageNote(
     0,
   );
   if (observed > reporting)
-    return `${reporting.toLocaleString()} of ${observed.toLocaleString()} turns reported usage`;
+    return `From ${reporting.toLocaleString()} of ${observed.toLocaleString()} turns`;
   // `unknown` with no turn observed is a window nothing ran in, not a gap.
   return coverage.every(
     ({ state, observedTurnCount }) =>

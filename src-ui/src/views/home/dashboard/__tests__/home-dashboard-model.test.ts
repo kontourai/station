@@ -89,7 +89,7 @@ describe('coverage note', () => {
           usageReportedTurnCount: 41,
         }),
       ]),
-    ).toBe('41 of 52 turns reported usage');
+    ).toBe('From 41 of 52 turns');
   });
   test('a partial read without counts still says so, and no source is unknown', () => {
     expect(coverageNote([coverage({ state: 'offline' })])).toBe(

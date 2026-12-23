@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type CSSProperties, useRef, useState } from 'react';
 import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { agentRunnability } from '../../components/agent-runnability';
 import {
@@ -295,11 +295,19 @@ export function HomeSurface({
       />
     </AfterFirstView>
   );
+  // Needs you shows three rows and a way to the rest; its place is held for them.
+  const waiting = listedLanes.needsYou.length;
   const board = (
     <div className="home-view__dash">
       <div
         className="home-view__board"
-        data-calm={listedLanes.needsYou.length === 0 || undefined}
+        data-calm={waiting === 0 || undefined}
+        style={
+          {
+            '--home-needs-rows': Math.min(waiting, 3),
+            '--home-needs-more': waiting > 3 ? 1 : 0,
+          } as CSSProperties
+        }
       >
         {dashboard('lead')}
         {continueCard}

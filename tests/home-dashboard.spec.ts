@@ -166,6 +166,8 @@ async function openHome(
     projects?: readonly unknown[];
     tasks?: readonly unknown[];
     usageFails?: () => boolean;
+    /** Holds the usage answer back until it settles. */
+    usageWaits?: Promise<void>;
     path?: string;
   },
 ) {
@@ -228,14 +230,15 @@ async function openHome(
       }),
     ),
   );
-  await page.route('**/api/analytics/usage-rollup**', (route) =>
-    options.usageFails?.()
+  await page.route('**/api/analytics/usage-rollup**', async (route) => {
+    await options.usageWaits;
+    return options.usageFails?.()
       ? route.fulfill({
           status: 503,
           json: { success: false, error: 'Usage store is busy' },
         })
-      : route.fulfill(json(usage(new URL(route.request().url())))),
-  );
+      : route.fulfill(json(usage(new URL(route.request().url()))));
+  });
   await page.goto(options.path ?? '/');
 }
 
@@ -259,7 +262,7 @@ for (const width of [390, 768, 1440]) {
         const glance = page.getByRole('region', { name: /^At a glance/ });
         await expect(
           glance.getByRole('link', {
-            name: /^Tokens 4\.9M Last 14 days (?:· )?9 of 12 turns reported usage$/,
+            name: /^Tokens 4\.9M Last 14 days (?:· )?From 9 of 12 turns$/,
           }),
         ).toBeVisible();
         await expect(
@@ -423,6 +426,122 @@ test('a failed usage read says so and recovers, and the other charts stay', asyn
 });
 
 for (const width of [390, 1440]) {
+  test.describe(`${width}px in place`, () => {
+    test.use({ hasTouch: width < 768, isMobile: width < 768 });
+    test(`usage that comes late, fails and recovers moves nothing at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      let fails = false;
+      let answer = () => {};
+      const usageWaits = new Promise<void>((resolve) => {
+        answer = resolve;
+      });
+      await page.clock.install();
+      await openHome(page, { width, usageFails: () => fails, usageWaits });
+      const tokens = chart(page, 'Tokens by engine');
+      const engines = tokens.getByRole('list', { name: 'Engines' });
+      const notice = tokens.getByRole('status').filter({ hasText: /^From / });
+      /** Where every figure, card and list on the board is. */
+      const places = () =>
+        page
+          .locator('.home-view__board')
+          .locator('section, .home-dash__figure')
+          .evaluateAll((parts) =>
+            parts.map((part) => {
+              const { x, y, width: w, height } = part.getBoundingClientRect();
+              const name = part.querySelector(
+                'h2, h3, .home-dash__figure-label',
+              );
+              return [
+                name?.firstChild?.textContent,
+                ...[x, y + window.scrollY, w, height].map(Math.round),
+              ].join(' ');
+            }),
+          );
+      const picture = (name: string) =>
+        page.screenshot({
+          path: testInfo.outputPath(`home-${width}-${name}.png`),
+          fullPage: true,
+        });
+      await expect(
+        chart(page, 'Automation runs').getByText(/^Latest/),
+      ).toBeVisible();
+      await expect(tokens).toHaveAttribute('aria-busy', 'true');
+      const loading = await places();
+      expect(loading.length).toBeGreaterThan(6);
+      await picture('loading');
+
+      answer();
+      await expect(engines.getByRole('listitem')).toHaveCount(2);
+      expect(await places()).toEqual(loading);
+      await picture('read');
+
+      // The next refresh fails: the figures stay, marked, where they were.
+      fails = true;
+      await page.clock.fastForward(301_000);
+      await expect(notice).toBeVisible();
+      await expect(
+        page.getByRole('link', { name: /^Tokens\s?, As of .+ 4\.9M/ }),
+      ).toBeVisible();
+      expect(await places()).toEqual(loading);
+      await picture('failed-refresh');
+
+      fails = false;
+      await notice.getByRole('button', { name: 'Refresh' }).click();
+      // One press clears it: no second notice about the engines follows.
+      await expect(tokens.locator('.held-read-note')).toHaveCount(0);
+      expect(await places()).toEqual(loading);
+    });
+  });
+
+  test.describe(`${width}px before the figures`, () => {
+    // Its offline copy would answer before the hold below.
+    test.use({
+      hasTouch: width < 768,
+      isMobile: width < 768,
+      serviceWorkers: 'block',
+    });
+    for (const calm of [false, true])
+      test(`Continue keeps its place when the figures arrive at ${width}px, ${calm ? 'nothing' : 'work'} waiting`, async ({
+        page,
+      }) => {
+        let arrive = () => {};
+        const code = new Promise<void>((resolve) => {
+          arrive = resolve;
+        });
+        let held = 0;
+        await page.route(/\/assets\/HomeDashboard[^/]*\.js$/, async (route) => {
+          held += 1;
+          await code;
+          await route.continue();
+        });
+        await openHome(page, {
+          width,
+          ...(calm && {
+            sessions: SESSIONS.filter(
+              (one) => one.lifecycleState !== 'needs_input',
+            ),
+            tasks: TASKS.filter(({ status }) => status !== 'blocked'),
+          }),
+        });
+        const next = page.getByRole('region', { name: /^Continue/ });
+        const place = async () => {
+          const { x, y, width: w } = await box(next);
+          return [x, y, w].map(Math.round);
+        };
+        await expect.poll(() => held).toBeGreaterThan(0);
+        await expect(chart(page, 'Tokens by engine')).toHaveCount(0);
+        const before = await place();
+        arrive();
+        await expect(
+          chart(page, 'Tokens by engine')
+            .getByRole('list', { name: 'Engines' })
+            .getByRole('listitem'),
+        ).toHaveCount(2);
+        expect(await place()).toEqual(before);
+      });
+  });
+
   for (const [state, projects] of [
     ['first-run', []],
     ['empty', undefined],

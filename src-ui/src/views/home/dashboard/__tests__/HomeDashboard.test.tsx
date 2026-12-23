@@ -5,7 +5,14 @@ import type {
 } from '@kontourai/station-contracts/usage-rollup';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -279,7 +286,7 @@ describe('Home’s figures', () => {
     mount();
     expect(
       await screen.findByRole('link', {
-        name: /^Tokens 5\.2k Last 14 days · 41 of 52 turns reported usage$/,
+        name: /^Tokens 5\.2k Last 14 days · From 41 of 52 turns$/,
       }),
     ).toBeTruthy();
   });
@@ -305,14 +312,38 @@ describe('Home’s figures', () => {
     await act(() => client.refetchQueries({ queryKey: ['usage'] }));
     expect(
       await screen.findByRole('link', {
-        name: /^Tokens 5\.2k As of .+, last 14 days$/,
+        name: /^Tokens\s?, As of .+ 5\.2k Last 14 days$/,
       }),
     ).toBeTruthy();
     expect(
       screen.getByRole('link', {
-        name: /^Reported cost \$4\.50 · €2\.00 As of .+, last 14 days · \$9\.25 est\.$/,
+        name: /^Reported cost\s?, As of .+ \$4\.50 · €2\.00 Last 14 days · \$9\.25 est\.$/,
       }),
     ).toBeTruthy();
+  });
+
+  test('a card says what is wrong in the line of its period, with the way to fix it', async () => {
+    const { client } = mount();
+    await screen.findByRole('link', { name: /^Tokens 5\.2k/ });
+    const card = screen.getByRole('region', { name: 'Tokens by engine' });
+    const heading = card.querySelector<HTMLElement>(
+      '.home-dash__card-heading',
+    )!;
+    expect(heading.textContent).toContain('Last 14 days, by UTC day');
+    const below = () => [...card.children].slice(1).map((n) => n.className);
+    const before = below();
+    reads.usage.mockRejectedValue(new StationHttpError(503));
+    await act(() => client.refetchQueries({ queryKey: ['usage'] }));
+    const notice = await within(heading).findByRole('status');
+    expect(notice.textContent).toMatch(/^From /);
+    expect(heading.textContent).not.toContain('by UTC day');
+    // Nothing was added under the heading.
+    expect(below()).toEqual(before);
+    reads.usage.mockImplementation(async () => rollup(usageRows));
+    fireEvent.click(within(notice).getByRole('button', { name: 'Refresh' }));
+    await waitFor(() =>
+      expect(heading.textContent).toContain('Last 14 days, by UTC day'),
+    );
   });
 
   test('usage this device may no longer read is taken away', async () => {
@@ -500,12 +531,14 @@ describe('Home’s charts', () => {
     expect(navigate).toHaveBeenLastCalledWith('/automations/nightly');
   });
 
-  test('no open Task, one Project and no automation draw no empty chart', async () => {
+  test('a card with nothing in it says so in its place, and one Project is no comparison', async () => {
     mount({ idle: [work('a', 'Ready')] });
     expect(await screen.findByText('No automations yet')).toBeTruthy();
     expect(
-      screen.queryByRole('region', { name: 'Open Tasks by Project' }),
-    ).toBeNull();
+      within(
+        screen.getByRole('region', { name: 'Open Tasks by Project' }),
+      ).getByText('No open Tasks'),
+    ).toBeTruthy();
     expect(
       screen.queryByRole('region', { name: 'Where the work has been' }),
     ).toBeNull();
