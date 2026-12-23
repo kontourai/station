@@ -2042,8 +2042,10 @@ current adapter declaration sent by session snapshots and conversation-open
 responses. A missing declaration is unknown; the client does not infer it from
 provider names. While the Session projection is pending, the mode picker and
 pending list show **Loading steering support…**. Once that read settles without
-a declaration, they disclose that steering is unavailable; neither Send-as-steer
-nor Retry-steering is offered. Follow-up Retry remains available. A durable
+a declaration, they explain that Station could not confirm steering support
+and suggest queuing the message for the next turn. The Queue control keeps
+the missing profile diagnostic in its tooltip. Station offers neither
+Send-as-steer nor Retry-steering. Follow-up Retry remains available. A durable
 steer already queued waits while Session materialization has not registered an
 adapter. A registered adapter without a declaration, or a declared placement of
 `none`, refuses it with `unsupported-engine` before any handoff.
