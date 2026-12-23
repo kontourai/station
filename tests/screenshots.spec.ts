@@ -118,6 +118,11 @@ import {
 import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture';
 import { runScreenshotCaptureSequence } from './helpers/screenshot-capture-sequence';
 import {
+  measureSpacing,
+  settleLayout,
+  spacingDirectory,
+} from './helpers/spacing-audit';
+import {
   openStationDetailsDialog,
   openStationsDialog,
 } from './helpers/station-chrome';
@@ -12816,7 +12821,8 @@ test('build gallery — capture key screens', async ({ page }) => {
   test.setTimeout(
     Math.max(
       90_000,
-      selectedScreens.length * (7_000 + settleWindowMs) +
+      selectedScreens.length *
+        ((spacingDirectory() ? 30_000 : 7_000) + settleWindowMs) +
         MAX_SECOND_CAPTURES * (7_000 + settleWindowMs),
     ),
   );
@@ -13214,7 +13220,8 @@ test('build gallery — capture key screens', async ({ page }) => {
                   });
                 }
                 // Let async panels settle so the shot reflects loaded data.
-                await page.waitForTimeout(1200);
+                if (spacingDirectory()) await settleLayout(page);
+                else await page.waitForTimeout(1200);
               },
               assertNoLoadingSkeleton: screen.expectSkeleton
                 ? null
@@ -13374,6 +13381,11 @@ test('build gallery — capture key screens', async ({ page }) => {
           readControls: () => readVisibleControls(page),
           // Audit the photographed state, before any post-shot interaction.
           audit: async () => {
+            if (spacingDirectory()) {
+              await measureSpacing(page, screen.name);
+              uiAudit = { error: 'not run: measuring spacing' };
+              return uiAudit;
+            }
             try {
               uiAudit = await auditGalleryScreen(page, screen.name);
             } catch (error) {
