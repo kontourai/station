@@ -1697,7 +1697,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         .prepare(
           'UPDATE scheduler_proposal_creates SET job_name = ? WHERE job_id = ?',
         )
-        .run(FORGOTTEN_JOB_NAME, jobId);
+        .run(`${FORGOTTEN_JOB_NAME}-${jobId}`, jobId);
       return runs;
     });
     if (!found) return false;
@@ -5347,7 +5347,10 @@ function requestKeysTableSql(name: string): string {
   );`;
 }
 
-/** Stands in for the name of a job that was forgotten. A valid job name. */
+/**
+ * With the job's id, stands in for the name of a forgotten job. Never a name
+ * somebody gives a job of their own.
+ */
 const FORGOTTEN_JOB_NAME = 'deleted-automation';
 
 /**

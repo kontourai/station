@@ -7,7 +7,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ProjectDeletionCleanup } from '../project-deletion-cleanup.js';
@@ -271,6 +271,10 @@ test.each([
     (path: string) => symlinkSync('/nowhere/atlas', path),
   ],
   ['has no record yet, as in a half-restored backup', mkdirSync],
+  [
+    'differs only in upper and lower case',
+    (path: string) => mkdirSync(join(dirname(path), 'Pier')),
+  ],
 ])(
   'without the mark it waits while something with its name %s',
   async (_name, make) => {

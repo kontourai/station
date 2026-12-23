@@ -155,10 +155,12 @@ export class ProjectDeletionCleanup {
     living: ReadonlyMap<string, string>,
   ): Promise<void> {
     if (living.size === 0) throw new Error('No Project can be read');
-    if (living.has(slug)) return;
+    // Many disks take names that differ only in case for the same folder.
+    const isIt = (name: string) => name.toLowerCase() === slug.toLowerCase();
+    if ([...living.keys()].some(isIt)) return;
     // Also a link to nowhere, which reading a record can't tell from nothing.
     const names = await readdir(join(this.homeDir, 'projects'));
-    if (names.includes(slug))
+    if (names.some(isIt))
       throw new Error('Something without a Project record has its name');
   }
 

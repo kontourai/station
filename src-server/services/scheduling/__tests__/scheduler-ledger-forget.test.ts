@@ -241,7 +241,7 @@ test('a late approval cannot create a forgotten job again', () => {
   expect(f.ledger.forget(receipt.value!.jobId)).toBe(true);
   expect(f.ledger.create(job, request as never)).toMatchObject({
     kind: 'replayed',
-    name: 'deleted-automation',
+    name: `deleted-automation-${receipt.value!.jobId}`,
     jobId: receipt.value!.jobId,
   });
   expect(f.ledger.list()).toMatchObject({ kind: 'available', value: [] });
