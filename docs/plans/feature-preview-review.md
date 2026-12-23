@@ -99,7 +99,7 @@ preview" outcomes are superseded.
 | `linked-conversation-history` | Linked conversation history | December additions | Graduated. |
 | `linux-tray-actions` | Linux tray actions | Chat | Graduated. |
 | `local-speech` | Local speech | Chat | Graduated. |
-| `local-v1-gateway` | Local API gateway | Engines | Graduated. |
+| `local-v1-gateway` | Local API gateway | Engines | Setting `localV1Gateway`, off by default. A saved "on" carries over. |
 | `lsp-code-intelligence` | LSP code intelligence | Engines | Graduated. |
 | `member-passkeys` | Member passkeys | Engines | Setting `memberPasskeys`, off by default. A saved "on" carries over. |
 | `milestone-feed` | Milestone feed | Projects | Graduated. |
