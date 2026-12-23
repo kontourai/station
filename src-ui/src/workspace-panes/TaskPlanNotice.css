@@ -1,0 +1,19 @@
+/* Hangs from the lower edge of the plan's panel, over the page, so nothing
+   moves when it appears or goes. The panel is its containing block. */
+.task-plan-notice {
+  position: absolute;
+  z-index: 1;
+  inset-inline: var(--k-space-3);
+  top: calc(100% - var(--k-space-2));
+  padding: var(--k-space-1) var(--k-space-2);
+  border: var(--k-border-thin) solid var(--st-warning-line);
+  border-radius: var(--st-radius-card);
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
+  box-shadow: var(--st-elev-2);
+  color: var(--k-text);
+  animation: reveal-once-enter var(--motion-base) var(--ease-out);
+}
+/* Under a heading with a button, it must not touch the button. */
+.task-room-brief-heading > .task-plan-notice {
+  top: 100%;
+}

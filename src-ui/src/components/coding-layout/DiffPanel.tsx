@@ -49,6 +49,7 @@ import {
   emitDiffCommitPerformanceMark,
 } from '../../performance/interactive-workspace-performance-hooks';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
+import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import { SkeletonBlock } from '../state';
 import { type PanelDiffFile, parseDiffFiles } from './diff-files';
@@ -828,8 +829,58 @@ export function ObservedDiffPanel({
   // its own. On its own, the pane draws them as one quiet row. Either way
   // the tools are icon-only, named and tipped; the two toggles say which way
   // they are set (`aria-pressed`). The host keeps its own ⋯ (pop out,
-  // remove): the pane has no overflow to merge it into.
+  // remove): the pane has no overflow to merge it into. A phone's head has
+  // no room for four tools beside the name, so there they are the rows of
+  // one ⋯, with the host's rows after them.
   const headSlots = usePaneHeadSlots();
+  const compactHead = Boolean(headSlots?.compact) && hasDiff;
+  const takeHostActions = headSlots?.takeHostActions;
+  useEffect(() => {
+    if (!compactHead || !takeHostActions) return;
+    takeHostActions(true);
+    return () => takeHostActions(false);
+  }, [compactHead, takeHostActions]);
+  const compactTools = (
+    <ActionOverflowMenu
+      label="More actions for Diff"
+      triggerClassName="icon-button"
+      presentation="sheet"
+      sheetTitle="Diff"
+      showIndicators
+      actions={[
+        {
+          key: 'collapse-all',
+          label: 'Collapse all files',
+          glyph: <CollapseAllGlyph />,
+          onSelect: collapseAllFiles,
+        },
+        {
+          key: 'expand-all',
+          label: 'Expand all files',
+          glyph: <ExpandAllGlyph />,
+          onSelect: expandAllFiles,
+        },
+        {
+          key: 'split-view',
+          label: 'Split view',
+          glyph: <ColumnsGlyph />,
+          checked: diffStyle === 'split',
+          toggle: true,
+          onSelect: () =>
+            setDiffStyle(diffStyle === 'unified' ? 'split' : 'unified'),
+        },
+        {
+          key: 'wrap-lines',
+          label: 'Wrap lines',
+          glyph: <WrapGlyph />,
+          checked: wrap,
+          toggle: true,
+          onSelect: () => setWrap(!wrap),
+        },
+        ...(headSlots?.hostActions ?? []),
+      ]}
+    />
+  );
   const stats = (
     <span className="diff-stat">
       <span className="diff-stat__files">
@@ -902,7 +953,10 @@ export function ObservedDiffPanel({
             ? createPortal(stats, headSlots.leading)
             : null}
           {headSlots.trailing && hasDiff
-            ? createPortal(renderTools('head'), headSlots.trailing)
+            ? createPortal(
+                compactHead ? compactTools : renderTools('head'),
+                headSlots.trailing,
+              )
             : null}
         </>
       ) : (
