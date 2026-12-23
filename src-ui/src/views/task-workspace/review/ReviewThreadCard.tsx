@@ -294,6 +294,7 @@ export function ReviewThreadCard({
       data-review-thread={thread.threadId}
       tabIndex={-1}
       className="review-thread"
+      data-row-menu=""
       data-coarse-pointer={coarse || undefined}
       data-review-emphasized={
         review?.emphasizedThread === thread.threadId || undefined

@@ -19,6 +19,7 @@ import {
   ActionOverflowMenu,
   type OverflowMenuHandle,
 } from '../components/ActionOverflowMenu';
+import { ActionRow } from '../components/ActionRow';
 import {
   type ContextMenuAction,
   useItemContextMenu,
@@ -66,6 +67,22 @@ function ButtonsItem({ actions }: { actions: readonly ContextMenuAction[] }) {
     <div data-testid="card" {...gesture}>
       <button type="button">Card</button>
       {menu}
+    </div>
+  );
+}
+
+/** A row drawn in a list's own loop: marked, with no hook of its own. */
+function MarkedRow({ rows = ['Pin'] }: { rows?: string[] }) {
+  return (
+    <div data-row-menu="">
+      <p>Tide tables</p>
+      <a href="/elsewhere">Elsewhere</a>
+      <input aria-label="Name" />
+      <ActionRow
+        primary={<button type="button">Open</button>}
+        overflow={rows.map((label) => ({ key: label, label, onSelect: pin }))}
+        overflowLabel="Row actions"
+      />
     </div>
   );
 }
@@ -158,6 +175,25 @@ describe('what stays the platform’s', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  // The link that opens the item is the item; any other link is itself.
+  test('a link inside the item, but not the item’s own link', () => {
+    render(
+      <OverflowItem name="Row">
+        <a href="/elsewhere">Elsewhere</a>
+        <a href="/row" data-item-link="">
+          Open row
+        </a>
+      </OverflowItem>,
+    );
+    expect(rightClick(screen.getByRole('link', { name: 'Elsewhere' }))).toBe(
+      false,
+    );
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(rightClick(screen.getByRole('link', { name: 'Open row' }))).toBe(
+      true,
+    );
+  });
+
   test('an item with no rows', () => {
     render(<OverflowItem name="Row" rows={false} />);
     const row = screen.getByRole('button', { name: 'Row' });
@@ -239,5 +275,52 @@ describe('an item with only buttons', () => {
   test('with none, the platform keeps its menu', () => {
     render(<ButtonsItem actions={[]} />);
     expect(rightClick(screen.getByTestId('card'))).toBe(false);
+  });
+});
+
+describe('a row marked for its ⋯', () => {
+  test('opens that menu at the pointer, and by the menu key at the ⋯', () => {
+    render(<MarkedRow />);
+    expect(rightClick(screen.getByText('Tide tables'))).toBe(true);
+    const menu = screen.getByRole('menu', { name: 'Row actions' });
+    expect([menu.style.left, menu.style.top]).toEqual(['40px', '50px']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Pin' }));
+    expect(pin).toHaveBeenCalled();
+    const open = screen.getByRole('button', { name: 'Open' });
+    expect(rightClick(open, { button: 0, clientX: 0, clientY: 0 })).toBe(true);
+    expect(screen.getByRole('menu').style.left).not.toBe('40px');
+  });
+
+  test('leaves links, fields, Shift, selected text and a finger to the platform', () => {
+    render(<MarkedRow />);
+    const text = screen.getByText('Tide tables');
+    expect(rightClick(screen.getByRole('link'))).toBe(false);
+    expect(rightClick(screen.getByRole('textbox'))).toBe(false);
+    expect(rightClick(text, { shiftKey: true })).toBe(false);
+    const finger = createEvent.contextMenu(text, { clientX: 40, clientY: 50 });
+    Object.defineProperty(finger, 'pointerType', { value: 'touch' });
+    fireEvent(text, finger);
+    expect(finger.defaultPrevented).toBe(false);
+    const range = document.createRange();
+    range.selectNodeContents(text);
+    range.getClientRects = () => [new DOMRect(0, 0, 99, 99)] as never;
+    getSelection()!.addRange(range);
+    expect(rightClick(text)).toBe(false);
+    getSelection()!.removeAllRanges();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('stays where it was opened when its rows change', () => {
+    const { rerender } = render(<MarkedRow />);
+    rightClick(screen.getByText('Tide tables'));
+    rerender(<MarkedRow rows={['Pin', 'Copy']} />);
+    const menu = screen.getByRole('menu');
+    expect([menu.style.left, menu.style.top]).toEqual(['40px', '50px']);
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
+  });
+
+  test('with nothing behind the ⋯, the platform keeps its menu', () => {
+    render(<MarkedRow rows={[]} />);
+    expect(rightClick(screen.getByText('Tide tables'))).toBe(false);
   });
 });

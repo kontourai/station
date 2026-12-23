@@ -393,6 +393,7 @@ function ToastCard({
         .filter(Boolean)
         .join(' ')}
       data-testid="toast-card"
+      data-row-menu=""
       ref={cardRef}
       style={swipeToDismiss ? swipe.style : undefined}
       onPointerDown={swipe.onPointerDown}

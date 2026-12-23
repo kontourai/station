@@ -12,6 +12,10 @@ import {
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import type { ContextMenuPoint } from '../hooks/useContextMenuGesture';
 import {
+  onInnerLink,
+  wantsNativeContextMenu,
+} from '../lib/native-context-menu';
+import {
   getFoldGeometry,
   subscribeFoldGeometry,
 } from '../platform/fold/foldStore';
@@ -486,27 +490,52 @@ export function ActionOverflowMenu({
     };
   }, [open, sheet, at, placeMenu, rowCount]);
 
-  useImperativeHandle(
-    handleRef,
-    () => ({
-      open: (at) => {
-        const trigger = ownRef.current;
-        // The same two branches the render below takes without a menu.
-        if (disabled || !trigger || actions.length === 0) return false;
-        if (inlineSingle && actions.length === 1) return false;
-        // An open, not a toggle: one hold can ask twice (the platform's own
-        // long-press `contextmenu` after the hold timer), and focusing the
-        // trigger again would take focus out of the open menu and close it.
-        if (openRef.current) return true;
-        // Focus first, so `useMenuFocus` returns focus to the `⋯` on close.
-        trigger.focus();
-        setPosition(at ? { at } : pressPosition(trigger, actions.length));
-        setOpen(true);
-        return true;
-      },
-    }),
-    [actions.length, inlineSingle, disabled],
+  // The same two branches the render below takes without a menu.
+  const hasMenu =
+    !disabled && actions.length > 0 && !(inlineSingle && actions.length === 1);
+  const openMenu = useCallback(
+    (at?: ContextMenuPoint | null) => {
+      const trigger = ownRef.current;
+      if (!hasMenu || !trigger) return false;
+      // An open, not a toggle: one hold can ask twice (the platform's own
+      // long-press `contextmenu` after the hold timer), and focusing the
+      // trigger again would take focus out of the open menu and close it.
+      if (openRef.current) return true;
+      // Focus first, so `useMenuFocus` returns focus to the `⋯` on close.
+      trigger.focus();
+      setPosition(at ? { at } : pressPosition(trigger, actions.length));
+      setOpen(true);
+      return true;
+    },
+    [actions.length, hasMenu],
   );
+  useImperativeHandle(handleRef, () => ({ open: openMenu }), [openMenu]);
+
+  // A row or card marked `data-row-menu` opens this menu on a right-click and
+  // the menu key. Mouse and keyboard only: a row that also answers a hold wires
+  // `useContextMenuGesture` to `handleRef` instead. On the row itself, because
+  // most of these rows are drawn in a list's own loop, with no hook of theirs.
+  useEffect(() => {
+    const row = hasMenu
+      ? ownRef.current?.closest<HTMLElement>('[data-row-menu]')
+      : null;
+    if (!row) return;
+    const onContextMenu = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented ||
+        (event as Partial<PointerEvent>).pointerType === 'touch' ||
+        wantsNativeContextMenu(event) ||
+        onInnerLink(event.target, row)
+      )
+        return;
+      const { clientX: x, clientY: y } = event;
+      if (!openMenu(x === 0 && y === 0 ? null : { x, y })) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    row.addEventListener('contextmenu', onContextMenu);
+    return () => row.removeEventListener('contextmenu', onContextMenu);
+  }, [hasMenu, openMenu]);
 
   if (actions.length === 0) return null;
 

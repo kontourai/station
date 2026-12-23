@@ -18,6 +18,32 @@ const NATIVE_MENU_TARGETS = [
   '[contenteditable]:not([contenteditable="false"])',
 ].join(', ');
 
+interface PlatformMenuEvent {
+  shiftKey: boolean;
+  button: number;
+  target: EventTarget | null;
+  clientX: number;
+  clientY: number;
+}
+
+/**
+ * Whether the press is on a link inside an item that leads somewhere else, so
+ * the link's own menu (open in a new tab, copy the address) is the one meant.
+ * The link that opens the item itself carries `data-item-link`: it is the item.
+ */
+export function onInnerLink(
+  target: EventTarget | null,
+  item: Element,
+): boolean {
+  const link = target instanceof Element ? target.closest('a[href]') : null;
+  return (
+    link !== null &&
+    link !== item &&
+    item.contains(link) &&
+    !link.hasAttribute('data-item-link')
+  );
+}
+
 /**
  * Whether a `contextmenu` belongs to the platform rather than to Station.
  *
@@ -39,13 +65,7 @@ const NATIVE_MENU_TARGETS = [
  *   button (the keyboard's menu key, or Android re-showing its selection
  *   toolbar after a handle drag) acts on a selection inside its target.
  */
-export function wantsNativeContextMenu(event: {
-  shiftKey: boolean;
-  button: number;
-  target: EventTarget | null;
-  clientX: number;
-  clientY: number;
-}): boolean {
+export function wantsNativeContextMenu(event: PlatformMenuEvent): boolean {
   if (event.shiftKey && event.button === 2) return true;
   const target = event.target;
   if (!(target instanceof Element)) return false;

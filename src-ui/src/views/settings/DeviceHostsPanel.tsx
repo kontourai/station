@@ -313,7 +313,7 @@ function DeviceHostRow({
     );
 
   return (
-    <li className="device-hosts__row">
+    <li className="device-hosts__row" data-row-menu="">
       <div className="device-hosts__body">
         <span className="device-hosts__name">{host.label}</span>
         <span className="device-hosts__meta">

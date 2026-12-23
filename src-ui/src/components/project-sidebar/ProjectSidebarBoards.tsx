@@ -15,6 +15,7 @@ import { useProjects } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import { regionLabel } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -489,7 +490,7 @@ export default function ProjectSidebarBoards({
                   // `preventDefault` stops is the PLATFORM menu opening over
                   // this one.
                   onContextMenu={(event) => {
-                    if (collapsed) return;
+                    if (collapsed || wantsNativeContextMenu(event)) return;
                     event.preventDefault();
                     // Focus the pill first so the menu's return focus
                     // (`useMenuFocus`, which captures whatever is focused

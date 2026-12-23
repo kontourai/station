@@ -502,6 +502,7 @@ function TaskCard({
       ) : (
         <a
           className="task-card__title"
+          data-item-link=""
           href={href}
           onClick={open}
           aria-describedby={turns?.length ? id : undefined}
@@ -537,6 +538,7 @@ function TaskCard({
       {list ? (
         <a
           className="inline-link"
+          data-item-link=""
           href={href}
           onClick={open}
           aria-label={`Open Task: ${task.title}`}

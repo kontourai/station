@@ -301,7 +301,7 @@ export function WorkDetail({
           const { next, resume, owner, due, tracker } = v;
           const { sessionId, turnId, messageId } = c.source;
           return (
-            <div className="work-note" key={c.id}>
+            <div className="work-note" key={c.id} data-row-menu="">
               <strong>
                 {v.complete ? 'Completed · ' : ''}
                 {next}

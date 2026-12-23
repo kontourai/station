@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { wantsNativeContextMenu } from '../lib/native-context-menu';
+import {
+  onInnerLink,
+  wantsNativeContextMenu,
+} from '../lib/native-context-menu';
 
 /** The hold that opens an item's menu on touch; `useLongPress`'s number. */
 const HOLD_MS = 500;
@@ -61,7 +64,8 @@ function inItem(event: React.SyntheticEvent<HTMLElement>): boolean {
  * an OPEN, not a toggle: one hold can reach it twice (see `onContextMenu`).
  *
  * The native menu still wins where it is the useful one
- * (`wantsNativeContextMenu`): selected text, an editable field, Shift.
+ * (`wantsNativeContextMenu`): selected text, an editable field, Shift. So does
+ * a link inside the item that leads somewhere else (`onInnerLink`).
  */
 export function useContextMenuGesture({
   onOpen,
@@ -143,6 +147,9 @@ export function useContextMenuGesture({
       // Otherwise a right-click inside something the item opened (its menu,
       // its sheet, a dialog from a menu row) is that surface's business.
       if (!inItem(event)) return;
+      // A finger's hold is the item's wherever it lands, as it always was.
+      if (!touchDown.current && onInnerLink(event.target, event.currentTarget))
+        return;
       const midPress = origin.current !== null;
       cancel();
       if (onOpen(event.currentTarget, point) === false) return;

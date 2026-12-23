@@ -582,7 +582,11 @@ export function MarketplaceSourceManager({
               source.detection?.state === 'unavailable';
             const overlaps = overlappingSources(source, all);
             return (
-              <article key={source.id} className="marketplaces__source">
+              <article
+                key={source.id}
+                className="marketplaces__source"
+                data-row-menu=""
+              >
                 <header className="marketplaces__source-head">
                   <strong className="marketplaces__source-name">{label}</strong>
                   <span title={tier.detail}>

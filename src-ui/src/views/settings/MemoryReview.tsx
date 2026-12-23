@@ -136,7 +136,11 @@ function QueueCard({
       reason.rule === 'contradicted-by-verification',
   );
   return (
-    <li className="memory-review__card" aria-label={item.question}>
+    <li
+      className="memory-review__card"
+      aria-label={item.question}
+      data-row-menu=""
+    >
       <div className="memory-review__card-head">
         {!open && !decided && (
           <Button

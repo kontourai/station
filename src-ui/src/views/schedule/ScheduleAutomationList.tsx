@@ -279,6 +279,7 @@ function AutomationRow({
       <div className="automations-row__main">
         <a
           className="automations-row__name"
+          data-item-link=""
           href={`/automations/${encodeURIComponent(job.name)}`}
           onClick={(event) => {
             if (!isPlainLeftClick(event)) return;

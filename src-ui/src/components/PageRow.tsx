@@ -83,6 +83,7 @@ export function PageRow({
   const words = to ? (
     <InlineLink
       to={to}
+      itemLink
       className="page-row__link"
       aria-describedby={describedBy}
       onNavigate={onNavigate}
@@ -114,6 +115,8 @@ export function PageRow({
       data-catalog-id={catalogId}
       tabIndex={catalogId ? -1 : undefined}
       className={classes}
+      // A `⋯` among its controls answers a right-click on the row.
+      data-row-menu={gesture ? undefined : ''}
       {...gesture}
     >
       <div className="page-row__content">
