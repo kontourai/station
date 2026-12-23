@@ -223,6 +223,11 @@ export function ReviewThreadCard({
           event.kind === 'send-failed' ||
           event.kind === 'agent-reply',
       );
+  // From sending until its turn ends, say who has it.
+  const sentTo =
+    base === 'sent' && !unconfirmed && !unanswered
+      ? (thread.leadTurn?.agentName ?? actions.lead?.agentName)
+      : undefined;
   const failure =
     lastDelivery?.kind === 'send-failed' &&
     lastDelivery.deliveryKey === thread.deliveryKey
@@ -429,6 +434,20 @@ export function ReviewThreadCard({
               </div>
             );
           })}
+          {sentTo && lastDelivery && (
+            <p className="review-thread__sent">
+              Sent to {sentTo}{' '}
+              <time
+                dateTime={lastDelivery.createdAt}
+                title={formatDateTime(lastDelivery.createdAt)}
+              >
+                {relativeTimeAgo(
+                  Date.parse(lastDelivery.createdAt),
+                  Date.now(),
+                )}
+              </time>
+            </p>
+          )}
           {unanswered && (
             <ReviewLeadNote
               turn={unanswered}

@@ -835,9 +835,14 @@ syncBuiltinESMExports();
       await expect(
         card(3).locator('[data-delivery-state="received"]'),
       ).toBeVisible();
-      for (const number of [2, 3])
+      for (const number of [2, 3]) {
         await expect(card(number).getByText(after)).toHaveCount(0);
+        await expect(
+          card(number).getByText(/^Sent to Review lead (just|\d)/),
+        ).toBeVisible();
+      }
       expect(turns()).toHaveLength(2);
+      await reviewShots(page, testInfo, 'sent');
       rmSync(hold);
       for (const number of [2, 3])
         await expect(card(number).getByText(after)).toBeVisible({
@@ -900,7 +905,26 @@ syncBuiltinESMExports();
       await device.screenshot({
         path: testInfo.outputPath('finished-phone.png'),
       });
+      // One row of buttons, one height.
+      const heights = await device
+        .locator('.review-rail__controls')
+        .getByRole('button')
+        .evaluateAll((buttons) => [
+          ...new Set(
+            buttons.map((button) =>
+              Math.round(button.getBoundingClientRect().height),
+            ),
+          ),
+        ]);
+      expect(heights).toEqual([44]);
       await opensFirstAnswer(device);
+      await expect(
+        device
+          .getByText('Refresh the plan picker · review comments', {
+            exact: true,
+          })
+          .first(),
+      ).toBeVisible();
       await device.screenshot({
         path: testInfo.outputPath('answer-phone.png'),
       });
