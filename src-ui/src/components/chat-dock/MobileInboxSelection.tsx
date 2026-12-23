@@ -8,7 +8,7 @@ import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { WorkFactsById } from '../../views/home/work-facts';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
-import { CheckGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
+import { CheckGlyph, InfoGlyph, PinGlyph, TimeGlyph } from '../icons/Glyph';
 import { snoozeChoices } from '../inbox-row/snooze-presets';
 import {
   useInboxPins,
@@ -188,7 +188,10 @@ export function MobileInboxSelection({
       className="mobile-inbox-selection"
       aria-label="Selected conversations"
     >
-      <div className="mobile-inbox-selection__commands">
+      <div
+        className="mobile-inbox-selection__commands"
+        data-with-pin={rowActionsEnabled || undefined}
+      >
         <ActionOverflowMenu
           disabled={pending || !canSnooze}
           label="Snooze selected conversations"
@@ -228,6 +231,20 @@ export function MobileInboxSelection({
             </span>
           </Button>
         )}
+        {/* One chat's sheet, so it goes when several are selected. */}
+        {entries.length === 1 && (
+          <Button
+            variant="ghost"
+            className="mobile-inbox-selection__action"
+            disabled={pending}
+            onClick={() => details(entries[0].item)}
+          >
+            <span>
+              <InfoGlyph />
+              <span>Details</span>
+            </span>
+          </Button>
+        )}
       </div>
       <div className="mobile-inbox-selection__meta">
         <small role="status">
@@ -255,15 +272,6 @@ export function MobileInboxSelection({
               triggerGlyph={<span>Copy ID</span>}
               actions={copyActions}
             />
-          )}
-          {entries.length === 1 && (
-            <Button
-              variant="ghost"
-              disabled={pending}
-              onClick={() => details(entries[0].item)}
-            >
-              Details
-            </Button>
           )}
         </div>
       </div>
