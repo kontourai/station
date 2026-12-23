@@ -29,6 +29,12 @@ import { parseArgs } from 'node:util';
 const MAX_PAGES = 4;
 const MAX_LOAD = 100;
 
+/** `phone` (390 px), `desktop`, or null for the Gallery's in-between phones. */
+function sizeOf(name) {
+  if (/-(320|360|412)(-|$)/.test(name)) return null;
+  return /(^|-)(mobile|phone|390)(-|$)/.test(name) ? 'phone' : 'desktop';
+}
+
 /** One entry per distinct screen of a size, dark where both themes exist. */
 export function selectScreens(names, size) {
   const known = new Set(names);
@@ -37,9 +43,7 @@ export function selectScreens(names, size) {
       const dark = name.replace(/(^|-)light(-|$)/, '$1dark$2');
       if (known.has(dark)) return false;
     }
-    const phone = /(^|-)(mobile|phone|390)(-|$)/.test(name);
-    const other = /-(320|360|412)(-|$)/.test(name);
-    return !other && phone === (size === 'phone');
+    return sizeOf(name) === size;
   });
 }
 
@@ -92,9 +96,13 @@ async function main() {
     const out = resolve(values.out, size);
     mkdirSync(out, { recursive: true });
     const done = values.resume ? measuredScreens(out) : new Set();
-    const names = selectScreens(Object.keys(map.screens), size).filter(
-      (name) => (!wanted || wanted.includes(name)) && !done.has(name),
-    );
+    const all = Object.keys(map.screens);
+    // Screens asked for by name are measured in the theme asked for.
+    const names = (
+      wanted
+        ? wanted.filter((name) => all.includes(name) && sizeOf(name) === size)
+        : selectScreens(all, size)
+    ).filter((name) => !done.has(name));
     const started = performance.now();
     const codes = await Promise.all(
       shard(names, pages).map((screens, index) => {
