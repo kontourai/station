@@ -286,6 +286,7 @@ describe('CommitChooser', () => {
 
   test('the list a commit recorded cannot be pressed again while the new one is read', () => {
     const { again } = show();
+    fireEvent.click(box(/bookings/));
     write('x');
     fireEvent.click(commitButton());
     const { onSuccess } = mocks.mutate.mock.calls[0]![1] as {
@@ -294,13 +295,16 @@ describe('CommitChooser', () => {
     mocks.changes = { ...mocks.changes, isFetching: true };
     act(() => onSuccess({ sha: 'd' }));
     expect(commitButton().disabled).toBe(true);
+    // It still says what was committed, not what a fresh list would choose.
+    expect(commitButton().textContent).toBe('Commit 2 files');
     mocks.changes = {
       ...mocks.changes,
       isFetching: false,
-      data: { diff: '', files: FILES.slice(3), revision: 'c'.repeat(64) },
+      data: { diff: '', files: FILES.slice(0, 1), revision: 'c'.repeat(64) },
     };
     again();
     expect(commitButton().disabled).toBe(false);
+    expect(box(/bookings/).checked).toBe(true);
   });
 
   test('success is a toast that names what a hook changed, and an old Station says it cannot', () => {

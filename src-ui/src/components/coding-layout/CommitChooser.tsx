@@ -99,6 +99,12 @@ export function CommitChooser({
   const [recorded, setRecorded] = useState<string | null>(null);
   const settling =
     recorded !== null && recorded === revision && changes.isFetching;
+  // The recorded list keeps its ticks; the next one starts afresh.
+  if (recorded !== null && revision !== null && recorded !== revision) {
+    setRecorded(null);
+    setChoices({});
+    setFilter('');
+  }
   const locked = disabled || commit.isPending || settling;
   const messageRef = useRef<HTMLInputElement>(null);
   /** What the last press still needed; a refusal comes from the commit itself. */
@@ -225,8 +231,6 @@ export function CommitChooser({
           );
           setRecorded(revision);
           setMessage('');
-          setChoices({});
-          setFilter('');
           onCommitted();
         },
       },

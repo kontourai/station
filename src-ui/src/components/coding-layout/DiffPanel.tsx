@@ -175,15 +175,12 @@ function useStationTheme(): StationTheme {
 
 /**
  * Stable identity for a parsed file diff, matching what CodeView needs for
- * its `CodeViewDiffItem.id`. Shared by the items list, the per-file counts
+ * its `CodeViewDiffItem.id`: the file, not its place alone. Shared by the items list, the per-file counts
  * map, and collapse-state lookups so all three agree on the same key for the
  * same file.
  */
 function diffItemId(fileDiff: FileDiffMetadata, index: number): string {
-  return (
-    fileDiff.cacheKey ??
-    `${fileDiff.prevName ?? 'none'}:${fileDiff.name}:${index}`
-  );
+  return `${fileDiff.prevName ?? 'none'}:${fileDiff.name}:${index}`;
 }
 
 interface DiffChangeCounts {
