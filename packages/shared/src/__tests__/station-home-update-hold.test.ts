@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   assertStationHomeUpdateSettled,
+  describeStationHomeUpdateHold,
   readStationHomeUpdateHold,
   STATION_HOME_UPDATE_UNFINISHED,
   type StationHomeUpdateHold,
@@ -219,43 +220,54 @@ describe('startedByHoldingLauncher', () => {
   });
 });
 
-describe('the command a refusal names', () => {
-  const command = (homeDir: string) =>
-    stationHomeUpdateRecoverCommand({
-      homeDir,
-      instance: 'stable',
-      installRoot,
-      updateId: ID,
-      backupDir,
-      state: 'needs-operator',
-    });
-
-  it('is left plain when nothing in it needs quoting', () => {
-    expect(command('/Users/ada/.station/instances/stable')).toBe(
-      'station service recover --instance=stable --base=/Users/ada/.station/instances/stable',
+describe('what a refusal says to do', () => {
+  const hold = (homeDir: string) => ({
+    homeDir,
+    instance: 'stable',
+    installRoot,
+    updateId: ID,
+    backupDir,
+    state: 'needs-operator' as const,
+  });
+  const program = () => join(installRoot, 'current', 'bin', 'station');
+  const installRecover = () => {
+    mkdirSync(join(installRoot, 'current', 'bin'), { recursive: true });
+    writeFileSync(
+      join(installRoot, 'current', 'bin', 'station-launcher.mjs'),
+      'run station service recover',
     );
+  };
+
+  it('names no command the installed version does not have', () => {
+    expect(stationHomeUpdateRecoverCommand(hold(home))).toBeNull();
+    const text = describeStationHomeUpdateHold(hold(home));
+    expect(text).toContain('run the current Station installer');
+    expect(text).not.toContain('service recover');
+    expect(text).toContain("Don't restart its service");
   });
 
   it.skipIf(process.platform === 'win32')(
-    'is one harmless word per value in a real shell',
+    'names the installed version by path, as one harmless word per value',
     () => {
+      installRecover();
       const folder = '/tmp/it\'s $(touch pwned) `id` "x"/home';
-      const printed = execFileSync(
-        'sh',
-        ['-c', `station() { printf '%s\\n' "$@"; }; ${command(folder)}`],
-        { encoding: 'utf8' },
-      );
+      const command = stationHomeUpdateRecoverCommand(hold(folder)) ?? '';
+      expect(command.startsWith(program())).toBe(true);
+      const printed = execFileSync('sh', ['-c', `printf '%s\\n' ${command}`], {
+        encoding: 'utf8',
+      });
       expect(printed.split('\n')).toEqual([
+        program(),
         'service',
         'recover',
-        '--instance=stable',
         `--base=${folder}`,
         '',
       ]);
     },
   );
 
-  it('is not printed when a value cannot be pasted', () => {
-    expect(command('/tmp/two\nlines')).toBeNull();
+  it('prints no command when a value cannot be pasted', () => {
+    installRecover();
+    expect(stationHomeUpdateRecoverCommand(hold('/tmp/two\nlines'))).toBeNull();
   });
 });

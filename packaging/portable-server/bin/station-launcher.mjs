@@ -1507,7 +1507,7 @@ class Launcher {
         `its backup is kept at ${this.backupDir(update)}. Station stays stopped. ` +
         // Not stop and start: that restores without asking, and the home may
         // have been used since. `recover` shows both copies first.
-        `To choose which data to use, run station service recover for instance ${this.instance} and base ${this.home}`,
+        `To choose which data to use, run "${join(this.installRoot, 'current', 'bin')}/station service recover" with --base set to ${this.home}`,
     );
   }
 

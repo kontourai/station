@@ -89,8 +89,13 @@ describe('the running-Station offer adapter', () => {
     },
     {
       reason: 'update-unfinished',
-      subject: { folder, services: ['nightly'], settle: 'command' },
-      says: `An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. To choose which data to use, run “station service recover --base=${folder}”.`,
+      subject: {
+        folder,
+        services: ['nightly'],
+        settle: 'command',
+        program: '/Users/ada/Station Files/current/bin/station',
+      },
+      says: `An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. To choose which data to use, run “"/Users/ada/Station Files/current/bin/station" service recover --base=${folder}”.`,
     },
     {
       // The installed Station is too old for the command, or nobody can tell.

@@ -1031,8 +1031,7 @@ describe('station service dispatch', () => {
         "update         NEEDS A DECISION: the update to 1.1.0 didn't finish, and the earlier data wasn't put back (candidate-exited:3, 3 attempts).",
       );
       // An installed launcher restores on every start, so never that.
-      expect(text).toContain("don't restart the service");
-      expect(text).toContain('station service recover');
+      expect(text).toContain("Don't restart the service");
       expect(text).not.toMatch(/service (stop|start)/);
       log.mockClear();
       await runServiceCommand(['status', '--json'], lifecycle(baseDir), {

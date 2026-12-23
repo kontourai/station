@@ -15,8 +15,8 @@ import {
   describeUpdateChoiceProblem,
 } from '@kontourai/station-shared/station-home-update-copy';
 import {
+  describeStationHomeUpdateRecovery,
   readStationHomeUpdateHold,
-  stationHomeUpdateRecoverCommand,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
   readStationHomeUpdateChoices,
@@ -34,9 +34,6 @@ export interface ServiceRecoverDependencies {
 
 function printChoices(choices: StationHomeUpdateChoices): void {
   const text = describeStationHomeUpdateChoices(choices);
-  const command =
-    stationHomeUpdateRecoverCommand(choices.hold) ??
-    'station service recover, naming this service and its folder, with';
   console.log(`${text.title}\n${text.summary}\n`);
   for (const choice of ['earlier', 'current'] as const) {
     const { heading, details, problem } = text.choices[choice];
@@ -45,7 +42,7 @@ function printChoices(choices: StationHomeUpdateChoices): void {
     console.log(
       problem
         ? `  Not available: ${problem}.\n`
-        : `  ${command} --use=${choice}\n`,
+        : `  To use it, run this command again with --use=${choice}\n`,
     );
   }
   console.log(`The other copy is kept in ${choices.keptDir}`);
@@ -57,18 +54,18 @@ export function describeKeptHomeData(kept: readonly KeptHomeData[]): string[] {
     `${describeBytes(entry.bytes)} from ${describeMoment(entry.since)}: ${entry.path}`,
     entry.inUse
       ? '  needed to finish a restore'
-      : `  remove it with: station service recover --remove-kept=${entry.id} (and this --base)`,
+      : `  to remove it: service recover --remove-kept=${entry.id}, with this --base`,
   ]);
 }
 
-/** For `service status`: the command that settles the home, and its copies. */
+/** For `service status`: how to settle the home, and its kept copies. */
 export function readServiceRecovery(homeDir: string): {
-  command: string | null;
+  advice: string | null;
   kept: KeptHomeData[];
 } {
   const hold = readStationHomeUpdateHold(homeDir);
   return {
-    command: hold && stationHomeUpdateRecoverCommand(hold),
+    advice: hold && describeStationHomeUpdateRecovery(hold),
     kept: listKeptHomeData(homeDir),
   };
 }

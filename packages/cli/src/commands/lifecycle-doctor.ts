@@ -15,8 +15,8 @@ import {
 } from '@kontourai/station-shared/node-runtime';
 import { redactDeep } from '@kontourai/station-shared/redaction';
 import {
+  describeStationHomeUpdateRecovery,
   readStationHomeUpdateHold,
-  stationHomeUpdateRecoverCommand,
 } from '@kontourai/station-shared/station-home-update-hold';
 import {
   describeTerminalPtyLoadFailure,
@@ -691,7 +691,7 @@ export async function collectDoctorReport(
           {
             label: 'Unfinished update',
             status: 'fail' as const,
-            detail: `An update${unfinishedUpdate.targetVersion ? ` to Station ${unfinishedUpdate.targetVersion}` : ''} didn't finish, and the earlier data wasn't put back. Don't restart the service; choose which data to use with: ${stationHomeUpdateRecoverCommand(unfinishedUpdate) ?? 'station service recover, naming this service and its folder'}`,
+            detail: `An update${unfinishedUpdate.targetVersion ? ` to Station ${unfinishedUpdate.targetVersion}` : ''} didn't finish, and the earlier data wasn't put back. Don't restart the service. ${describeStationHomeUpdateRecovery(unfinishedUpdate)}`,
           },
         ]
       : []),

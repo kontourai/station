@@ -120,6 +120,9 @@ pub(crate) struct RefusalSubject {
     /// `command` when the installed Station has it, or the `installer`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) settle: Option<&'static str>,
+    /// The program that has the command, when `settle` is `command`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) program: Option<String>,
 }
 
 pub(crate) fn refusal_subject(
@@ -144,6 +147,7 @@ pub(crate) fn refusal_subject(
             .map(|host| format!("127.0.0.1:{}", host.tls_port)),
         services: named.into_iter().map(|entry| entry.id.clone()).collect(),
         settle: None,
+        program: None,
     }
 }
 
@@ -167,11 +171,15 @@ pub(crate) fn unsettled_refusal(
             folder: home.display().to_string(),
             address: None,
             services: vec![update.instance],
-            settle: (!running).then_some(match (app_asks, update.can_recover) {
+            settle: (!running).then_some(match (app_asks, &update.recover_program) {
                 (true, _) => "reopen",
-                (false, true) => "command",
-                (false, false) => "installer",
+                (false, Some(_)) => "command",
+                (false, None) => "installer",
             }),
+            program: update
+                .recover_program
+                .filter(|_| !running && !app_asks)
+                .map(|program| program.display().to_string()),
         },
     ))
 }
@@ -899,6 +907,7 @@ mod tests {
         .unwrap();
         let (_, subject) = unsettled_refusal(&held.home, &[], false).expect("a refusal");
         assert_eq!(subject.settle, Some("command"));
+        assert!(subject.program.is_some());
 
         let updating = fixture(update("pending"));
         let (reason, subject) =

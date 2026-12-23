@@ -327,7 +327,7 @@ export function serviceVersionIsStaged(
  * which puts the earlier data back over the home, so nothing may send a
  * person to its commands.
  */
-function installedVersionCanRecover(installRoot: string): boolean {
+export function installedVersionCanRecover(installRoot: string): boolean {
   try {
     return readFileSync(
       join(installRoot, 'current', 'bin', 'station-launcher.mjs'),

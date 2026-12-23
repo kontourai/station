@@ -476,7 +476,7 @@ export function serviceUpdateProgressLine(
       return {
         tone: 'error',
         // Never a restart: that can put the earlier data back over later work.
-        text: `The update to ${progress.targetVersion} didn’t finish, and the earlier data wasn’t put back (${serviceUpdateReason(progress.reason)}). Station stays closed so nothing gets overwritten. Don’t restart it. ${progress.canRecover ? 'On the computer running Station, run “station service recover” to choose which data to use.' : 'On the computer running Station, run the current installer. It doesn’t switch versions, and it shows how to choose which data to use.'}`,
+        text: `The update to ${progress.targetVersion} didn’t finish, and the earlier data wasn’t put back (${serviceUpdateReason(progress.reason)}). Station stays closed so nothing gets overwritten. Don’t restart it. ${progress.canRecover ? 'On the computer running Station, run “station service recover” (“station-nightly” for Nightly) to choose which data to use.' : 'On the computer running Station, run the current installer. It doesn’t switch versions, and it shows how to choose which data to use.'}`,
       };
     case 'up-to-date':
       return {

@@ -8,6 +8,8 @@ interface RefusalSubject {
   services: string[];
   /** How an unfinished update can be settled on this computer. */
   settle?: 'reopen' | 'command' | 'installer';
+  /** The installed Station's own command, for `settle: 'command'`. */
+  program?: string;
 }
 
 /**
@@ -25,7 +27,7 @@ export type LocalServiceOffer =
 
 function parseSubject(value: unknown): RefusalSubject | undefined {
   if (!value || typeof value !== 'object') return undefined;
-  const { folder, address, services, settle } = value as Record<
+  const { folder, address, services, settle, program } = value as Record<
     string,
     unknown
   >;
@@ -38,6 +40,7 @@ function parseSubject(value: unknown): RefusalSubject | undefined {
     ...(settle === 'reopen' || settle === 'command' || settle === 'installer'
       ? { settle }
       : {}),
+    ...(typeof program === 'string' ? { program } : {}),
   };
 }
 
@@ -74,17 +77,20 @@ export async function readLocalServiceOffer(): Promise<LocalServiceOffer | null>
 // which the `station` CLI manages.
 const OPEN_PREVIEW =
   'Run “station open”, then turn on Private connection for the Station app in Feature previews.';
+/** One pasteable word, or nothing when no shell can be trusted with it. */
+function shellWord(path: string): string | undefined {
+  if (/^[\w./:@+-]+$/.test(path)) return path;
+  // Double quotes hold in every shell Station supports, except around these.
+  return /["`$!%\r\n]|\\$/.test(path) ? undefined : `"${path}"`;
+}
 /**
  * The flags that make a service command reach the Station a refusal is about.
  * With a name alone the command looks in its own default folder, so the
  * folder goes along. Only text that is safe to paste into a shell is printed.
  */
 function serviceFlags(name: string | undefined, folder?: string): string {
-  let base = '';
-  if (folder && /^[\w./:@+-]+$/.test(folder)) base = ` --base=${folder}`;
-  // Double quotes hold in every shell Station supports, except around these.
-  else if (folder && !/["`$!%\r\n]|\\$/.test(folder))
-    base = ` --base="${folder}"`;
+  const word = folder && shellWord(folder);
+  const base = word ? ` --base=${word}` : '';
   return name && (name === '<name>' || /^[\w.-]+$/.test(name))
     ? ` --instance=${name}${base}`
     : base;
@@ -98,11 +104,13 @@ function serviceCommand(
   return `“station service ${action}${serviceFlags(name, folder)}”`;
 }
 /** Never a restart: that can put the earlier data back over later work. */
-function settleUpdate({ settle, folder }: RefusalSubject): string {
+function settleUpdate({ settle, folder, program }: RefusalSubject): string {
   if (settle === 'reopen')
     return 'Quit Station and open it again to choose which data to use.';
-  return settle === 'command'
-    ? `To choose which data to use, run “station service recover${serviceFlags(undefined, folder)}”.`
+  const command = settle === 'command' && program && shellWord(program);
+  const base = serviceFlags(undefined, folder);
+  return command && base
+    ? `To choose which data to use, run “${command} service recover${base}”.`
     : 'Run the current Station installer. It doesn’t switch versions, and it shows how to choose which data to use.';
 }
 const STOPS_WORK = 'This stops anything running on that Station.';

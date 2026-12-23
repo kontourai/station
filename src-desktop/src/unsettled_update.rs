@@ -13,8 +13,9 @@ pub(crate) struct UnsettledUpdate {
     pub(crate) instance: String,
     /// The launcher has not given up: it may be updating right now.
     pub(crate) pending: bool,
-    /// The installed version has `station service recover`.
-    pub(crate) can_recover: bool,
+    /// The installed version's own command, when it has `service recover`. Its
+    /// name on the PATH differs by channel and may be another install's.
+    pub(crate) recover_program: Option<PathBuf>,
 }
 
 fn read_json(path: &Path) -> Option<Value> {
@@ -87,7 +88,13 @@ fn unsettled_service(home: &Path, manifest: &Path) -> Option<UnsettledUpdate> {
             .map(str::to_owned)
             .or_else(|| Some(manifest.file_stem()?.to_str()?.to_owned()))?,
         pending,
-        can_recover: installed_version_can_recover(&install_root),
+        recover_program: installed_version_can_recover(&install_root).then(|| {
+            install_root.join(if cfg!(windows) {
+                "current/bin/station.cmd"
+            } else {
+                "current/bin/station"
+            })
+        }),
     })
 }
 
@@ -164,7 +171,7 @@ pub(crate) mod tests {
             Some(UnsettledUpdate {
                 instance: "stable".into(),
                 pending: false,
-                can_recover: false,
+                recover_program: None,
             })
         );
         std::fs::write(
@@ -172,7 +179,10 @@ pub(crate) mod tests {
             "run station service recover",
         )
         .unwrap();
-        assert!(unsettled_update(&held.home).unwrap().can_recover);
+        assert!(unsettled_update(&held.home)
+            .unwrap()
+            .recover_program
+            .is_some_and(|program| program.starts_with(held.install_root.join("current/bin"))));
         assert!(
             unsettled_update(&fixture(update("pending")).home)
                 .unwrap()

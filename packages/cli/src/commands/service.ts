@@ -933,7 +933,7 @@ function redactRegistryForStatus(
  */
 function describeServiceUpdate(
   progress: ServiceUpdateProgress,
-  recoverCommand: string | null,
+  recovery: string | null,
 ): string[] {
   switch (progress.state) {
     case 'idle':
@@ -987,7 +987,7 @@ function describeServiceUpdate(
       return [
         `NEEDS A DECISION: the update to ${progress.targetVersion} didn't finish, and the earlier data wasn't put back (${progress.reason}, ${progress.restoreAttempts} attempts). Station stays closed so nothing gets overwritten.`,
         // Not stop and start: an installed launcher restores on every start.
-        `don't restart the service; choose which data to use with: ${recoverCommand ?? 'station service recover, naming this service and its folder'}`,
+        `Don't restart the service.${recovery ? ` ${recovery}` : ''}`,
       ];
     case 'up-to-date':
       return [`already the newest release (${progress.version})`];
@@ -1159,8 +1159,8 @@ function renderStatus(
   json: boolean,
   update: ServiceUpdateProgress | null = null,
   staleManifest: StaleServiceManifest | null = null,
-  recovery: { command: string | null; kept: KeptHomeData[] } = {
-    command: null,
+  recovery: { advice: string | null; kept: KeptHomeData[] } = {
+    advice: null,
     kept: [],
   },
 ): void {
@@ -1250,7 +1250,7 @@ function renderStatus(
     console.log(`origins        ${state.allowedOrigins.join(', ')}`);
   }
   if (update !== null) {
-    const [first, ...rest] = describeServiceUpdate(update, recovery.command);
+    const [first, ...rest] = describeServiceUpdate(update, recovery.advice);
     if (first !== undefined) console.log(`update         ${first}`);
     for (const line of rest) console.log(`               ${line}`);
   }

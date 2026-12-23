@@ -31,6 +31,7 @@ import { basename, join } from 'node:path';
 import { isObjectRecord } from './object-record.js';
 import { lookupProcessBirthFingerprint } from './process-identity.mjs';
 import {
+  installedVersionCanRecover,
   readServiceLauncherContext,
   serviceUpdatePaths,
 } from './service-launcher-protocol.js';
@@ -282,29 +283,45 @@ function pasteable(value: string): string | null {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
-/** The command that settles the hold, or null when it cannot be pasted. */
+/**
+ * The command that settles the hold, by the installed version's own path: the
+ * name on the PATH differs by channel and may belong to another install. Null
+ * when that version is too old to have it, or when it cannot be pasted.
+ */
 export function stationHomeUpdateRecoverCommand(
   hold: StationHomeUpdateHold,
 ): string | null {
-  const instance = pasteable(hold.instance);
+  if (!installedVersionCanRecover(hold.installRoot)) return null;
+  const program = pasteable(
+    join(
+      hold.installRoot,
+      'current',
+      'bin',
+      process.platform === 'win32' ? 'station.cmd' : 'station',
+    ),
+  );
   const base = pasteable(hold.homeDir);
-  return instance && base
-    ? `station service recover --instance=${instance} --base=${base}`
-    : null;
+  return program && base ? `${program} service recover --base=${base}` : null;
 }
 
-/** One line that starts with the code, then what happened and what to run. */
+/** What to do, for a person who may have no command that can do it yet. */
+export function describeStationHomeUpdateRecovery(
+  hold: StationHomeUpdateHold,
+): string {
+  const command = stationHomeUpdateRecoverCommand(hold);
+  return command
+    ? `To choose which data to use, run: ${command}`
+    : 'To choose which data to use, open the Station desktop app, or run the current Station installer: it switches nothing and prints the command to use';
+}
+
+/** One line that starts with the code, then what happened and what to do. */
 export function describeStationHomeUpdateHold(
   hold: StationHomeUpdateHold,
 ): string {
   const target = hold.targetVersion ? ` to Station ${hold.targetVersion}` : '';
-  const command = stationHomeUpdateRecoverCommand(hold);
   return (
     `${STATION_HOME_UPDATE_UNFINISHED}: The update${target} didn't finish, and your earlier data wasn't put back. ` +
-    'Station is staying closed so nothing gets overwritten. ' +
-    (command
-      ? `Choose which data to use with: ${command}`
-      : 'Choose which data to use with station service recover, naming this service and its folder.')
+    `Station is staying closed so nothing gets overwritten. Don't restart its service. ${describeStationHomeUpdateRecovery(hold)}`
   );
 }
 
