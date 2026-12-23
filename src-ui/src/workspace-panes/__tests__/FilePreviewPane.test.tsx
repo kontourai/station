@@ -13,6 +13,7 @@ import {
   screen,
   waitFor,
   within,
+  within,
 } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import {
@@ -1041,6 +1042,11 @@ describe('FilePreviewPane', () => {
         refetch: vi.fn(),
       });
 
+    // Until the last commit answers, neither sentence: one would replace the other.
+    const waiting = renderPane();
+    expect(screen.queryByText(/deleted|no longer available/)).toBeNull();
+    waiting.unmount();
+
     answer({
       state: 'changed',
       base: 'HEAD',
@@ -1048,7 +1054,11 @@ describe('FilePreviewPane', () => {
         'diff --git a/src/example.ts b/src/example.ts\ndeleted file mode 100644\n--- a/src/example.ts\n+++ /dev/null\n@@ -1 +0,0 @@\n-const gone = true;\n',
     });
     const { unmount } = renderPane();
-    expect(screen.getByText(/This file was deleted/)).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Deleted file' })).getByText(
+        'This file was deleted',
+      ),
+    ).toBeTruthy();
     expect(
       screen.getByRole('region', {
         name: 'src/example.ts changes against HEAD',

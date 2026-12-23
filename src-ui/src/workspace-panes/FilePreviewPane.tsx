@@ -34,6 +34,7 @@ import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
 import { LazyBoundary } from '../components/LazyBoundary';
+import { PageCallout } from '../components/PageCallout';
 import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
@@ -1563,11 +1564,18 @@ export function FilePreviewPane({
               Retry preview
             </button>
           </div>
+        ) : missing && changesQuery.isLoading ? (
+          // Said once, when it is known whether the last commit still has it.
+          <SkeletonBlock count={3} label="Loading preview" />
         ) : missing && changesQuery.data?.state === 'changed' ? (
           <PaneHeadSlotsContext.Provider value={null}>
-            <p role="status">
-              This file was deleted. The last commit still has what it held:
-            </p>
+            <PageCallout
+              calloutId="file-deleted"
+              ariaLabel="Deleted file"
+              title="This file was deleted"
+            >
+              Below is what it held at the last commit.
+            </PageCallout>
             <FilePreviewChanges
               projectSlug={projectSlug}
               path={state.path}
