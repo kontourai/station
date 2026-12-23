@@ -4,6 +4,7 @@ import { PlugGlyph } from '../components/icons/Glyph';
 import { PaneChooserRow } from '../components/NavRow';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { requestTroubleshoot } from '../lib/troubleshootEvents';
+import { TurnOnLayout } from './TurnOnLayout';
 import {
   presentWorkspacePaneCatalogEntry,
   type WorkspacePaneAvailabilityCatalogEntry,
@@ -62,11 +63,10 @@ function WorkspacePaneAvailabilityCard({
   onReviewExtensions?: () => void;
 }) {
   const ids = useId();
-  const [toggled, setToggled] = useState<boolean>();
+  const [expanded, setExpanded] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
   const PaneGlyph = builtinWorkspacePaneGlyph(entry.descriptor.renderer);
   const presentation = presentWorkspacePaneCatalogEntry(entry);
-  const expanded = toggled ?? presentation.turnedOff === true;
   const reviewActionAvailable = presentation.reviewExtensions;
   const isAvailable =
     presentation.state === 'available' && entry.instance !== undefined;
@@ -114,6 +114,31 @@ function WorkspacePaneAvailabilityCard({
     );
   }
 
+  if (presentation.turnedOff)
+    return (
+      <li className="workspace-pane-availability-list__card">
+        <div className="workspace-pane-availability-list__body">
+          <div className="workspace-pane-availability-list__heading">
+            <span className="workspace-pane-availability-list__name">
+              {entry.descriptor.name}
+            </span>
+            <span className="workspace-pane-availability-list__separator">
+              {': '}
+            </span>
+            <span className="workspace-pane-availability-list__state">
+              {stateLabel}
+            </span>
+          </div>
+          <span className="workspace-pane-availability-list__summary">
+            {reasonLabel}
+          </span>
+          {presentation.turnedOff.layout && (
+            <TurnOnLayout layout={presentation.turnedOff.layout} />
+          )}
+        </div>
+      </li>
+    );
+
   return (
     <li className="workspace-pane-availability-list__card">
       <div className="workspace-pane-availability-list__body">
@@ -150,7 +175,7 @@ function WorkspacePaneAvailabilityCard({
           <button
             type="button"
             className="workspace-pane-availability-list__state-toggle"
-            onClick={() => setToggled(!expanded)}
+            onClick={() => setExpanded((current) => !current)}
             disabled={pending}
             aria-busy={pending || undefined}
             aria-labelledby={`${nameId} ${stateId}`}

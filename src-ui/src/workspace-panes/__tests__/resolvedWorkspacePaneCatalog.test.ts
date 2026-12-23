@@ -149,7 +149,7 @@ describe('resolveWorkspacePaneCatalogPresentation', () => {
       rendererGate: 'remote-isolation',
     });
   });
-  test('names the layout of a pane only when Browse layouts lists it', () => {
+  test('names the layout of a pane only when it can be turned on and off', () => {
     const pane = (id: string) =>
       ({
         id,
@@ -182,7 +182,7 @@ describe('resolveWorkspacePaneCatalogPresentation', () => {
         resolveWorkspacePaneCatalogPresentation(
           value as any,
           profile,
-        ).entries.map((entry) => [entry.descriptor.id, entry.layoutName]),
+        ).entries.map((entry) => [entry.descriptor.id, entry.layout?.name]),
       );
     expect(names(snapshot)).toEqual({
       'from-layout': 'Review notes',

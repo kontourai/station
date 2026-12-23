@@ -33,10 +33,10 @@ export interface WorkspacePaneAvailabilityCatalogEntry {
   instance?: Pick<WorkspacePaneInstance, 'instanceId'>;
   availability: WorkspacePaneAvailability;
   /**
-   * The layout this pane comes from, when Browse layouts has a switch for it.
+   * The layout this pane comes from, when a person can turn it on and off.
    * Absent for a pane its plugin or Kit declares itself, or an older server.
    */
-  layoutName?: string;
+  layout?: { id: string; name: string };
   /** A UI-local registry fact; it never changes the availability contract. */
   rendererGate?: 'remote-isolation';
   /**
@@ -62,8 +62,11 @@ interface WorkspacePaneAvailabilityPresentation {
   action?: WorkspacePaneAvailabilityAction;
   actionLabel?: string;
   reviewExtensions?: boolean;
-  /** Someone turned this off, so the reason is shown without being asked for. */
-  turnedOff?: boolean;
+  /**
+   * Someone turned this pane off: a choice, not a fault, so its reason is shown
+   * without being asked for. `layout` is what to turn on again, if anything is.
+   */
+  turnedOff?: { layout?: { id: string; name: string } };
   /**
    * This presentation reports a fact still being determined, not a verdict.
    * A host may render a skeleton; every host at least stops saying "unavailable".
@@ -136,7 +139,7 @@ const REASON_LABELS: Record<WorkspacePaneAvailabilityReasonCode, string> = {
 };
 
 const ACTION_LABELS: Record<WorkspacePaneAvailabilityAction['code'], string> = {
-  'enable-distribution': 'Turn on its layout',
+  'enable-distribution': 'Enable pane',
   'select-project': 'Select Project',
   'select-task': 'Select Task',
   'select-workspace': 'Select workspace',
@@ -175,7 +178,7 @@ export function presentWorkspacePaneCatalogEntry(
     entry.availability,
     entry.rendererGate,
     entry.rendererResolution,
-    entry.layoutName,
+    entry.layout,
   );
   if (entry.instance || presentation.state !== 'available') return presentation;
   const guidance =
@@ -195,26 +198,20 @@ export function presentWorkspacePaneAvailability(
   availability: WorkspacePaneAvailability,
   rendererGate?: WorkspacePaneAvailabilityCatalogEntry['rendererGate'],
   rendererResolution?: WorkspacePaneAvailabilityCatalogEntry['rendererResolution'],
-  layoutName?: string,
+  layout?: WorkspacePaneAvailabilityCatalogEntry['layout'],
 ): WorkspacePaneAvailabilityPresentation {
-  // Not "Setup needed": nothing is missing, somebody made this choice. Browse
-  // layouts can undo it only for a pane that comes from a layout.
-  if (availability.reason.code === 'distribution-disabled') {
-    const shared = {
+  // Not "Setup needed": nothing is missing, somebody made this choice. A pane
+  // its plugin or Kit declares itself has no layout to turn on again.
+  if (availability.reason.code === 'distribution-disabled')
+    return {
       state: availability.state,
       stateLabel: 'Turned off',
       reasonCode: availability.reason.code,
-      turnedOff: true,
+      reasonLabel: layout
+        ? `Its layout, ${layout.name}, is turned off.`
+        : REASON_LABELS['distribution-disabled'],
+      turnedOff: { layout },
     };
-    return layoutName === undefined
-      ? { ...shared, reasonLabel: REASON_LABELS['distribution-disabled'] }
-      : {
-          ...shared,
-          reasonLabel: `Its layout, ${layoutName}, is turned off.`,
-          action: availability.action,
-          actionLabel: ACTION_LABELS['enable-distribution'],
-        };
-  }
   const extensionsDisabled =
     rendererGate === 'remote-isolation' &&
     (availability.reason.code === 'renderer-missing' ||
