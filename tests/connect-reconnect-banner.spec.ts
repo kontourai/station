@@ -495,7 +495,7 @@ test.describe('compatibility-aware reconnect', () => {
       await probe();
       await expect(failure).toHaveCount(0);
       await expect(
-        page.getByRole('heading', { name: 'Developer', level: 1 }),
+        page.getByRole('heading', { name: 'Logs', level: 1 }),
       ).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath('page-back.png') });
       expect(await page.evaluate(() => '__sameDocument' in window)).toBe(true);
