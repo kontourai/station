@@ -303,8 +303,12 @@ app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
 When an open bottom dock covers the toolbar on a short touch screen,
 measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
 If the [notification stack](../design/notification-delivery.md) fails to
-load, give Retry its own row above visible page and Project headers.
-Headers behind a maximized dock stay mounted and need no extra space.
+load with Station in reach, its message stands where a notice would and can be
+closed. It never takes a row of its own, because that moves the page.
+A background part (that message, the sidebar, Home's remote work) says nothing
+while Station cannot be reached: ask
+[`useOwnFailure`](../../src-ui/src/hooks/useOwnFailure.ts). The connection state
+and the page own an outage.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;

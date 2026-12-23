@@ -144,12 +144,18 @@ async function renderHomeView(
 /** Another computer set up over SSH, and not connected. */
 const BUILD_BOX = {
   profile: {
-    environmentId: 'build-box',
+    schemaVersion: 1,
+    id: 'build-box',
     name: 'Build box',
     hostAlias: 'build-box',
     remoteProjectPath: '/srv/work',
+    remotePort: 3141,
+    launchMode: 'attach',
+    environmentId: null,
+    hostIdentity: null,
+    verifiedProjectPath: null,
   },
-  state: { status: 'disconnected' },
+  state: { phase: 'idle' },
 };
 
 const fixtures = vi.hoisted(() => ({
