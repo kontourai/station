@@ -108,6 +108,14 @@ export function ReviewCommentsRail({
             onCopyForAgent={copyForAgent}
           />
         </div>
+        {actions.onSend &&
+          sendableIds.length > 0 &&
+          actions.lead?.canReply === false && (
+            <p className="review-rail__lead">
+              {actions.lead.agentName} gets these comments but can't reply here.
+              Look for its answer in Chat.
+            </p>
+          )}
       </header>
       <div className="review-rail__threads">
         {visible.map((thread) => (

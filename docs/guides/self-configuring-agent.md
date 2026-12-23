@@ -244,7 +244,10 @@ owed.
 - `task_thread_list {state?}` to read the bound Task's review threads,
   `task_thread_reply {threadId, deliveryKey, body, evidence?}` to answer a sent thread, and
   `task_thread_resolve {threadId, reason}` to resolve it. Only the Task's lead
-  Session can use these tools. Copy `deliveryKey` from the owner message or list:
+  Session can use these tools, and only when it holds Station Control: the
+  built-in Station Agent does, and so does an ACP connection given
+  `station-control`. Other Agents have none of the three. Their review message
+  asks for an answer in the chat instead, by comment number. Copy `deliveryKey` from the owner message or list:
   a stale delivery cannot claim a newer follow-up. A reply to an automatically
   resolved delivery keeps it resolved. They never change Task status. Commit before
   claiming a commit: Station checks that the exact object exists and has type

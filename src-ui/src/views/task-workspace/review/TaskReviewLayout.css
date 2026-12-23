@@ -242,6 +242,27 @@
 .review-rail__controls .button {
   font-size: var(--k-text-sm);
 }
+.review-rail__lead {
+  margin: 0;
+  padding: var(--k-space-2);
+  border-bottom: var(--k-border-thin) solid var(--k-line);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.review-lead-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding-block: var(--k-space-2);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+.review-lead-note > p {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
 .review-filters {
   display: flex;
   flex-wrap: nowrap;
