@@ -1,0 +1,11 @@
+{
+  "revision": "992ca82fb0da9d8a2ecf3c8614fd68d82e370a1b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Removed an option to repeat Continue among the action cards, which Home always turned off. The cards the page describes are unchanged.","inputs":["src-ui/src/components/home/HomeActionSection.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"No longer passes the removed option. What Home shows and in what order is as these pages say.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"No longer passes the removed option. What Home shows and in what order is as these pages say.","inputs":["src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}
