@@ -180,10 +180,10 @@ started with. After about a minute with no answer the
 [Agent's health](../reference/api.md#get-agent-health) says so, and Station
 keeps trying in the background, at most every five minutes. A server that
 refuses is reported at once and tried again when you save a setting or choose
-**Reconnect**. A connected server keeps its connection when settings are
+**Check now** on its page. A connected server keeps its connection when settings are
 saved, unless it no longer answers, or its own settings or a secret bound to
 it changed. After updating the server's program, or a credential kept outside
-Station, choose **Reconnect**. A chat does not yet say which tools are
+Station, choose **Check now** there. A chat does not yet say which tools are
 missing.
 
 Station Control is provided by Station, never attached: in full to Station
