@@ -668,6 +668,11 @@ The switch sends your draft, or a short catch-up request if your draft is empty.
 Select **Details** to see what carries over. To check or change approvals,
 use the control at the bottom of the picker.
 
+If the model you chose is no longer offered, a line above the message box says
+so and names the model used instead. If Station could not check the list, the
+line says your choice is kept. When a different model answered than the one
+asked for, the chat says so once, above the first such reply.
+
 ## Start Your First Chat
 
 Home and the chat dock use the same start composer. On Home it sits under
