@@ -286,7 +286,6 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   // Retired Feature Previews that became settings (2026-12-21).
   'dynamic-route-publications': 'station',
   'local-v1-gateway': 'station',
-  'member-passkeys': 'station',
   'codex-bound-browser-device-tools': 'station',
   'durable-station-agent': 'station',
   'peer-delegation-recovery': 'station',

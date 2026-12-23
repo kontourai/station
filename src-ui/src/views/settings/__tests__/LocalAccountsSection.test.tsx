@@ -74,14 +74,14 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
 });
-function mount() {
+function mount(props: Parameters<typeof LocalAccountsSection>[0] = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <LocalAccountsSection />
+      <LocalAccountsSection {...props} />
     </QueryClientProvider>,
   );
 }
@@ -98,6 +98,27 @@ const view = {
     },
   ],
 };
+test.each([
+  ['a second person has an account', view.accounts, true],
+  ['only the operator', [], false],
+] as const)(
+  'Member passkeys shows beside Project sharing only when %s',
+  async (_label, accounts, shown) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => reply({ ...view, accounts })),
+    );
+    mount({ memberPasskeys: <p>Member passkeys row</p> });
+    // The account list has loaded either way.
+    await screen.findByText(
+      shown
+        ? 'Collaborator'
+        : 'Invite someone from Project settings → People and access.',
+    );
+    expect(screen.queryByText('Member passkeys row') !== null).toBe(shown);
+  },
+);
+
 test('recovery requires confirmation and its link is cleared on a Station authority change', async () => {
   const writes: unknown[] = [];
   vi.stubGlobal(

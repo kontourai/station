@@ -478,15 +478,6 @@
       "configKey": "localV1Gateway"
     },
     {
-      "id": "member-passkeys",
-      "label": "Member passkeys",
-      "help": "Invited people with Station accounts can create an account, sign in and recover with a passkey.",
-      "scope": "station",
-      "section": "host-runtime",
-      "route": "/settings?view=host-runtime&highlight=member-passkeys",
-      "configKey": "memberPasskeys"
-    },
-    {
       "id": "registry-url",
       "label": "Registry URL",
       "help": "After a restart, Apps › Discover and the agent and skill catalogues load from here.",

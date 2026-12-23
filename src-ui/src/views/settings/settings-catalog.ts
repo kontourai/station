@@ -735,13 +735,6 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['openai', 'anthropic', 'v1', 'inference', 'gateway', 'api'],
     configKeys: ['localV1Gateway'],
   },
-  {
-    id: 'member-passkeys',
-    title: 'Member passkeys',
-    section: 'host-runtime',
-    keywords: ['passkey', 'webauthn', 'sign in', 'accounts', 'members'],
-    configKeys: ['memberPasskeys'],
-  },
   // ── Sources (#2182) ─────────────────────────────────────────────────────
   // Where this Station gets agents, skills, plugins and layouts from. All
   // three were previously scattered through one undifferentiated card, so

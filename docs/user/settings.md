@@ -233,8 +233,9 @@ Your Station stays private until you apply a change.
 If the deployment controls sign-in, open **Configuration** to see which settings
 the operator manages on the server.
 
-**Sign-in methods** shows what the Station offers. To add passkeys, turn on
-**Member passkeys** in **Advanced → Host options**. To offer a work or
+**Sign-in methods** shows what the Station offers. Once someone you invited
+has an account, **Member passkeys** appears below **Project sharing with local
+accounts**; turn it on to add passkeys. It is off by default. To offer a work or
 social account, the operator can [configure an OpenID Connect provider](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#optional-oidc-choices-with-local-accounts).
 If a provider shows **Unavailable**, someone who already has a local password
 can still use it. Matching email addresses do not join accounts.
@@ -769,9 +770,10 @@ other setting off until you turn it on.
   configured models with text requests in OpenAI or Anthropic format. It needs
   a direct loopback connection, and requests can spend provider credits. See
   [Gateway setup](https://github.com/kontourai/station/blob/main/docs/reference/local-v1-gateway.md#local-api-gateway).
-- **Member passkeys** (**Settings → Advanced → Host options**): invited people
-  with Station accounts can create an account, sign in and recover with a
-  passkey. Passkeys work only at the configured sign-in address, selected in
+- **Member passkeys** (**Settings → Advanced → System → Accounts and sign-in**, below **Project
+  sharing with local accounts**, once a second person has an account): invited
+  people with Station accounts can create an account, sign in and recover with
+  a passkey. Passkeys work only at the configured sign-in address, selected in
   Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its
   hostname orphans them. Turning it off keeps stored passkeys, but they cannot
   sign in. See [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview).

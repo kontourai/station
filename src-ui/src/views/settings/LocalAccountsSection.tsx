@@ -9,7 +9,7 @@ import {
   getLocalAccounts,
 } from '@kontourai/station-sdk/local-accounts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -24,12 +24,21 @@ import {
 import { AccountSignInMethods } from './AccountSignInMethods';
 import { PreviewRow } from './FeaturePreviewsSection';
 
-export function LocalAccountsSection() {
+export function LocalAccountsSection({
+  memberPasskeys,
+}: {
+  /**
+   * The Member passkeys setting row. It has no row of its own: it shows
+   * beside Project sharing once a second person has a Station account.
+   */
+  memberPasskeys?: ReactNode;
+} = {}) {
   const authority = useHostRequestAuthorityScope();
   return authority ? (
     <AccountControls
       key={`${authority.apiBase}:${authority.authorityKey}`}
       authority={authority}
+      memberPasskeys={memberPasskeys}
     />
   ) : (
     <p role="status">Connect to this Station to review accounts and sign-in.</p>
@@ -70,8 +79,10 @@ function SignInSetup() {
 
 function AccountControls({
   authority,
+  memberPasskeys,
 }: {
   authority: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+  memberPasskeys?: ReactNode;
 }) {
   const client = useQueryClient();
   const { observation } = useAuthorityPersistence();
@@ -124,6 +135,10 @@ function AccountControls({
   return (
     <>
       <AccountSharingSection />
+      {query.isSuccess &&
+        query.data.kind === 'local' &&
+        query.data.accounts.length > 0 &&
+        memberPasskeys}
       {query.isSuccess && query.data.kind === 'local' && (
         <AccountSignInMethods authority={authority} />
       )}

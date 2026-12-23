@@ -116,7 +116,6 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'peerDelegationRecovery',
   'dynamicRoutePublications',
   'localV1Gateway',
-  'memberPasskeys',
   // Retired Feature Previews that became settings on 2026-12-21.
   'pluginToolGateway',
   // Was the private-memory Feature Preview's brief.

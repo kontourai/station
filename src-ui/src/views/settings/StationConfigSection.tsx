@@ -80,7 +80,6 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     // Retired Feature Previews that became settings (2026-12-21).
     'dynamicRoutePublications',
     'localV1Gateway',
-    'memberPasskeys',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [

@@ -101,7 +101,7 @@ preview" outcomes are superseded.
 | `local-speech` | Local speech | Chat | Graduated. |
 | `local-v1-gateway` | Local API gateway | Engines | Setting `localV1Gateway`, off by default. A saved "on" carries over. |
 | `lsp-code-intelligence` | LSP code intelligence | Engines | Graduated. |
-| `member-passkeys` | Member passkeys | Engines | Setting `memberPasskeys`, off by default. A saved "on" carries over. |
+| `member-passkeys` | Member passkeys | Engines | Setting `memberPasskeys`, off by default, with no row of its own: it shows below Project sharing with local accounts once a second person has an account. A saved "on" carries over. Release 12 reviews it before it is turned on. |
 | `milestone-feed` | Milestone feed | Projects | Graduated. |
 | `native-attention-badge` | iPhone attention badge | Chat | Graduated. |
 | `native-project-browser` | Native Project browser | Chat | Graduated. |
