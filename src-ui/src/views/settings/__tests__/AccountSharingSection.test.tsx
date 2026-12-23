@@ -551,36 +551,103 @@ test.each([
   },
 );
 
-test('keeps the reason and draft on screen while Station cannot be reached', async () => {
+test.each([
+  [
+    'the network fails',
+    () => {
+      throw new TypeError('Failed to fetch');
+    },
+  ],
+  [
+    'a gateway answers for a stopped Station',
+    () =>
+      Response.json({ ready: false, status: 'unavailable' }, { status: 503 }),
+  ],
+])(
+  'keeps the reason and draft, and recovers on Retry, when %s',
+  async (_label, fail) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    let offline = false;
+    review.show.mockImplementation(async () => {
+      offline = true;
+      return {
+        code: 'consent_review_unreachable',
+        message: 'Station is not responding.',
+      };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (offline) return fail();
+        return init?.method === 'PUT' ? confirmationReply() : reply(off);
+      }),
+    );
+    mount();
+    await beginNativeReview();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    const alert = screen.getByRole('alert').textContent;
+    expect(alert).toContain('Station is not responding.');
+    expect(alert).toContain('Check that Station is running, then try again.');
+    expect(screen.queryByText('Project sharing unavailable')).toBeNull();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    offline = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Review change' }),
+    ).toHaveProperty('disabled', false);
+  },
+);
+
+test('an operator refusal after a failed review still replaces the section', async () => {
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
-  let offline = false;
+  let revoked = false;
   review.show.mockImplementation(async () => {
-    offline = true;
-    return {
-      code: 'consent_review_unreachable',
-      message: 'Station is unreachable on the current network.',
-    };
+    revoked = true;
+    return { code: 'consent_broker_refused', message: 'Refused.' };
   });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init?: RequestInit) => {
-      if (offline) throw new TypeError('Failed to fetch');
+      if (revoked)
+        return Response.json(
+          { success: false, code: 'operator_required', error: 'No' },
+          { status: 403 },
+        );
       return init?.method === 'PUT' ? confirmationReply() : reply(off);
     }),
   );
   mount();
   await beginNativeReview();
-  await act(() => vi.advanceTimersByTimeAsync(5_000));
-  expect(screen.getByRole('alert').textContent).toBe(
-    'Station is unreachable on the current network.Check that Station is running, then try again.',
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText(/Only the Station operator can change/)).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
+});
+
+test('Cancel clears a refused review with its draft', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockResolvedValue({
+    code: 'consent_broker_refused',
+    message: 'The subject changed.',
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? confirmationReply() : reply(off),
+    ),
   );
-  expect(screen.queryByText('Project sharing unavailable')).toBeNull();
-  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
-    'disabled',
-    false,
-  );
+  mount();
+  await beginNativeReview();
+  expect(screen.getByRole('alert')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByText('Off')).toBeTruthy();
 });
 
 test('a refusal that arrives after the change is active raises no alert', async () => {

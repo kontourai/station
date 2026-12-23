@@ -121,6 +121,12 @@ function reviewNotDecidedError(
         title: refusal.message,
         description: 'Check that Station is running, then try again.',
       };
+    case 'transport_refused':
+    case 'transport_tls':
+      return {
+        title: 'Could not reach Station',
+        description: 'Check that Station is running, then try again.',
+      };
     case 'consent_broker_refused':
       return { title: refusal.message };
     case 'consent_review_in_progress':
@@ -363,6 +369,12 @@ function SharingControls({
     }
   }
 
+  async function recheck() {
+    const { isSuccess } = await query.refetch();
+    // An unconfirmed change keeps its warning until it is applied or retried.
+    if (isSuccess && !needsRecheck) setError(undefined);
+  }
+
   async function reviewConfirmation() {
     if (!confirmation || reviewing) return;
     const surface = prepareAccountSharingConsentReview();
@@ -433,9 +445,12 @@ function SharingControls({
   if (query.isPending)
     return <SkeletonBlock label="Loading sign-in setup" count={2} />;
   // Keep the draft and its reason on screen while Station cannot be reached.
+  // A gateway answers 5xx for a stopped Station; 401, 403 and 404 are answers.
   const unreachable =
-    query.isError && !(query.error instanceof StationHttpError);
-  if (query.isError && !restarting && !(view && error && unreachable)) {
+    query.isError &&
+    !(query.error instanceof StationHttpError && query.error.status < 500);
+  const working = !!(error || draft || confirmation || mutation.isPending);
+  if (query.isError && !restarting && !(view && working && unreachable)) {
     const status =
       query.error instanceof StationHttpError ? query.error.status : undefined;
     const code =
@@ -611,7 +626,10 @@ function SharingControls({
               secondary={
                 <Button
                   disabled={mutation.isPending}
-                  onClick={() => setDraft(undefined)}
+                  onClick={() => {
+                    setDraft(undefined);
+                    if (!needsRecheck) setError(undefined);
+                  }}
                 >
                   Cancel
                 </Button>
@@ -714,7 +732,20 @@ function SharingControls({
           {view.startupFailure}
         </p>
       )}
-      {error && <ErrorState variant="compact" {...error} />}
+      {!restarting && unreachable ? (
+        <ErrorState
+          variant="compact"
+          title={error?.title ?? 'Could not reach Station'}
+          description={
+            error?.description ??
+            'Check that Station is running, then try again.'
+          }
+          retrying={query.isFetching}
+          onRetry={() => void recheck()}
+        />
+      ) : (
+        error && <ErrorState variant="compact" {...error} />
+      )}
     </div>
   );
 }

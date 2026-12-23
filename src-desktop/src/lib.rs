@@ -5788,6 +5788,20 @@ fn consent_refusal(
     }
 }
 
+/// A gateway answers 5xx for a Station that is stopped or restarting.
+fn consent_review_error(status: u16, body: &str, requester_only: bool) -> NativeCommandError {
+    if status >= 500 {
+        NativeCommandError::new("consent_review_unreachable", "Station is not responding.")
+    } else {
+        consent_refusal(
+            status,
+            body,
+            requester_only,
+            "The approval could not be reviewed.",
+        )
+    }
+}
+
 /// The approval may still have committed. Callers must also treat a code they
 /// do not know this way.
 fn consent_decision_uncertain(detail: impl Into<String>) -> NativeCommandError {
@@ -5806,7 +5820,7 @@ fn consent_decision_error(status: u16, body: &str, requester_only: bool) -> Nati
         status,
         body,
         requester_only,
-        "the approval could not be decided",
+        "The approval could not be decided.",
     );
     if refused {
         error
@@ -5969,12 +5983,7 @@ fn station_native_consent_review_blocking(
     )
     .map_err(|error| NativeCommandError::new("consent_review_unreachable", error.message))?;
     if status != 200 {
-        return Err(consent_refusal(
-            status,
-            &body,
-            requester_only,
-            "the approval could not be reviewed",
-        ));
+        return Err(consent_review_error(status, &body, requester_only));
     }
     let review = serde_json::from_str::<ConsentNativeReviewEnvelope>(&body)
         .map_err(|_| "unexpected consent review response".to_string())?
@@ -6018,6 +6027,8 @@ fn station_native_consent_review_blocking(
     }
     let decide_url =
         format!("{send_origin}/api/consent/requests/{request_id}/native-decide{scope_query}");
+    // Sent once, never retried: Station answers a repeat of a committed
+    // approval with a refusal, which would read as "nothing was decided".
     let decide_body = serde_json::json!({
         "decision": if approved { "approve" } else { "deny" },
         "nonce": review.nonce,
@@ -20411,6 +20422,16 @@ mod tests {
                 "requester_session_missing"
             );
         }
+        for status in [500, 502, 503] {
+            assert_eq!(
+                consent_review_error(status, body, true).code,
+                "consent_review_unreachable"
+            );
+        }
+        assert_eq!(
+            consent_review_error(404, body, true).code,
+            "requester_session_missing"
+        );
         let operator = consent_refusal(403, body, false, "fallback");
         assert_eq!(operator.code, "consent_broker_refused");
         assert_eq!(

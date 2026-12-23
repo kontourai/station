@@ -11,6 +11,15 @@ const NOT_DECIDED_CODES = [
   'credential_missing',
   'credential_store_unreadable',
   'request_binding_stale',
+  'credential_binding_changed',
+  'binding_changed',
+  'origin_changed',
+  'mid_authorization',
+  'not_configured',
+  'native_relay_direct_http_refused',
+  // The pinned local listener; a sent decision reports its own code instead.
+  'transport_refused',
+  'transport_tls',
 ] as const;
 
 export interface ReviewNotDecided {
