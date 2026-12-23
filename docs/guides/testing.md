@@ -1349,7 +1349,7 @@ On merge groups alone, a failed shard stops its matrix siblings.
 The shards and statics check the public jobs API with
 `scripts/check-queue-failure.mjs` before setup and again before their main
 work. Statics also checks before browser smoke. A completed failure of first paint, the
-diff, the plan or statics on this run, attempt and commit stops the job
+source scans, the diff, the plan or statics on this run, attempt and commit stops the job
 with an error. Inspect that original failure first. An unavailable result
 continues verification. A stopped job cannot supply a passing receipt.
 Only shards that started upload receipts. Any missing required receipt
@@ -3427,7 +3427,8 @@ changing fleet labels or adding a capacity-leased workflow.
 
 The `PR: CI` workflow owns the legacy required context
 `Merge-queue regression` for ruleset compatibility. It checks the combined
-candidate diff (`git diff --check`) and the incident-owner integration pause.
+candidate diff (`git diff --check`), the repository source scans and the
+incident-owner integration pause.
 `ci:fast` runs the same whitespace check on a pull request through
 [`diff-whitespace-gate.mjs`](../../scripts/diff-whitespace-gate.mjs), judging
 only the lines the change adds since `STATION_CI_FAST_BASE`, so whitespace
