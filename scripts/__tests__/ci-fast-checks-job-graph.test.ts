@@ -2382,7 +2382,7 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
    * then; delete this case once ci.yml's admission changes for another
    * reason, since it pins that revision rather than a lasting rule.
    */
-  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher', () => {
+  test('switch unset: preserve the pre-switch jobs except the consolidated queue publisher and the queued source scans', () => {
     const baseline = spawnSync(
       'git',
       ['show', 'f7f8f28e46:.github/workflows/ci.yml'],
@@ -2423,6 +2423,9 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
         // The regression job now publishes source status on the same runner.
         expect(expected['source-policy']).toBe('success');
         expected['source-policy'] = 'skipped';
+        // The queue now runs the source scans, and its required check needs them.
+        expect(expected['repo-scans']).toBe('skipped');
+        expected['repo-scans'] = 'success';
       }
       expect(pick(now), name).toEqual(expected);
       expect(now.shards.get('fast-checks-shard'), name).toEqual(
