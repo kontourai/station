@@ -22,7 +22,10 @@ import {
   ExternalLinkGlyph,
   MessageGlyph,
 } from '../icons/Glyph';
-import type { PullRequestChipTone } from '../pull-requests/pull-request-chips';
+import {
+  PullRequestChip,
+  type PullRequestChipTone,
+} from '../pull-requests/pull-request-chips';
 import { RelativeTime } from '../pull-requests/RelativeTime';
 
 type CheckSource = { target: PullRequestReviewTarget; headSha: string };
@@ -158,7 +161,7 @@ function JobLog({ source, jobId }: { source: CheckSource; jobId: string }) {
   const data = query.data;
   if (query.isPending) return <p role="status">Reading job…</p>;
   return (
-    <div className="pull-request-review__job">
+    <div className="pull-request-review__job content-stack">
       {data?.needs?.length ? <p>Depends on {data.needs.join(', ')}</p> : null}
       {data?.failedSteps.length ? (
         <p>Failed steps · {data.failedSteps.join(', ')}</p>
@@ -168,12 +171,14 @@ function JobLog({ source, jobId }: { source: CheckSource; jobId: string }) {
       ) : (
         <p>Log unavailable. Open the check on GitHub.</p>
       )}
-      {data?.earlier && (
-        <Button onClick={() => setPage(page + 1)}>Earlier output</Button>
-      )}
-      {page > 0 && (
-        <Button onClick={() => setPage(page - 1)}>Later output</Button>
-      )}
+      <div className="pull-request-review__actions">
+        {data?.earlier && (
+          <Button onClick={() => setPage(page + 1)}>Earlier output</Button>
+        )}
+        {page > 0 && (
+          <Button onClick={() => setPage(page - 1)}>Later output</Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -193,10 +198,12 @@ function CheckDetails({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <DisclosureSummary>Details</DisclosureSummary>
-      {check.excerpt && <p>{check.excerpt}</p>}
-      {open && source && check.jobId && (
-        <JobLog source={source} jobId={check.jobId} />
-      )}
+      <div className="pull-request-review__evidence content-stack">
+        {check.excerpt && <p>{check.excerpt}</p>}
+        {open && source && check.jobId && (
+          <JobLog source={source} jobId={check.jobId} />
+        )}
+      </div>
     </details>
   );
 }
@@ -226,15 +233,10 @@ function CheckList({
           key={check.jobId ?? `${checkKey(check)}:${index}`}
           data-check-state={displayState(check)}
         >
-          <span
-            className={`pull-request-review__check-state pull-request-review__check-state--${displayState(check)}`}
-          >
-            <span
-              className="pull-request-review__check-dot"
-              aria-hidden="true"
-            />
-            {checkLabel(check)}
-          </span>
+          <PullRequestChip
+            tone={CHECK_STATE_TONE[displayState(check)]}
+            label={checkLabel(check)}
+          />
           <span className="pull-request-review__check-name">
             {check.name}
             {check.required && (
@@ -258,7 +260,7 @@ function CheckList({
             ) : null}
             {onAddToChat ? (
               <IconButton
-                className="pull-request-review__icon pull-request-review__check-tool"
+                className="pull-request-review__icon"
                 aria-label={`Add ${check.name} to chat`}
                 title={justAdded === checkKey(check) ? 'Added' : 'Add to chat'}
                 data-added={justAdded === checkKey(check) ? 'true' : undefined}
@@ -273,7 +275,7 @@ function CheckList({
             ) : null}
             {check.url ? (
               <IconButton
-                className="pull-request-review__icon pull-request-review__check-tool"
+                className="pull-request-review__icon"
                 aria-label={`Open ${check.name} details`}
                 title={`Open ${check.name} details`}
                 onClick={() => void openExternalLink(check.url!)}

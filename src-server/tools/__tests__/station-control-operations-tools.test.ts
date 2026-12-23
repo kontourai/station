@@ -975,6 +975,46 @@ describe('station-control operations tools (characterization)', () => {
     expect(text).not.toMatch(/secret|example\.test|127\.0\.0\.1|ignore|load/i);
   });
 
+  test('list_delegation_environments refuses an ambiguous SSH destination and its shadowed peer', async () => {
+    const environmentId = 'env-build';
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === `${API_BASE}/.well-known/station/v1`)
+        return jsonResponse({ environmentId: 'environment-current' });
+      if (url === `${API_BASE}/api/environments/ssh`)
+        return jsonResponse({
+          success: true,
+          data: ['first', 'second'].map((id) => ({
+            profile: {
+              id,
+              name: id,
+              environmentId,
+              verifiedProjectPath: '/srv/' + id,
+            },
+            state: { phase: 'connected' },
+          })),
+        });
+      if (url === `${API_BASE}/api/environments/peers`)
+        return jsonResponse({
+          success: true,
+          data: [{ environmentId, scope: 'orchestration:operate' }],
+        });
+      throw new Error(`Unexpected request: ${url}`);
+    });
+    const tools = await registerTools();
+    const result = await tools.list_delegation_environments();
+    const { environments } = JSON.parse(result.content[0].text);
+    expect(environments.slice(1)).toEqual([
+      expect.objectContaining({
+        id: environmentId,
+        kind: 'ssh',
+        ready: false,
+        unavailableReason: expect.stringMatching(/multiple SSH/i),
+      }),
+    ]);
+    expect(result.content[0].text).not.toContain('/srv/');
+  });
+
   test('list_delegation_environments still answers when the paired-Station read fails', async () => {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);

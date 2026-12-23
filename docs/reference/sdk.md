@@ -1300,6 +1300,14 @@ legacy unscoped callers keep their existing behavior. See the
 [review HTTP contract](api.md#review-an-immutable-task-output) for authority,
 idempotency, compatibility and the meaning of reviewer acceptance.
 
+Discovery opens a new Task's room; a history read sent first is refused with a
+404. Pass `useProjectTaskRoomHistoryQuery(taskId, {enabled})` the current
+discovery result's `historyRead` grant. `enabled` defaults to `true`. As in
+React Query, `refetch` and `fetchNextPage` ignore it, so hold them to the same
+grant. A 401, 403 or 404 from discovery replaces an earlier result with
+`{kind: 'denied'}` and still reports the error; other failures keep the last
+result.
+
 On a Station offering **Visual reply actions**, the React-free client accepts
 `createTaskOutputClient(apiBase, taskId, {htmlReply}, options?)` to keep the
 published page as a Task output with an `html-reply` source. `pinBoardWidget(apiBase, {reference, htmlReply},
@@ -1915,6 +1923,15 @@ projection; do not interpolate the whole object into a URL.
 ---
 
 ### Connection Hooks
+
+#### SSH computers
+
+`useSshEnvironmentsQuery()` and `useOpenSshHostsQuery()` read the Station
+server's inventory and SSH aliases. These reads and the probe, create,
+connect, disconnect and remove mutations preserve the HTTP status in
+`StationHttpError` when the server refuses a request. A failed SSH probe can
+also return a successful response with `reachable: false`. Check that field
+before offering to save a computer. See [SSH computers](../guides/machine-relationships.md).
 
 #### `usePairedDevicesQuery(apiBase?: string)`
 
@@ -3386,6 +3403,19 @@ Only the operator in person, the authority New Project's own form needs, is
 told; every other caller, including a read-only paired credential, gets the
 listing without it. Absent means unknown, never "not a repository", and a
 listing wider than 500 folders marks only its first 500.
+
+### `useCodingFilesQuery(location, apiBase?, config?)`
+
+Reads the file tree for a Project and its working directory. The hook requires
+both `projectSlug` and `workingDir` before it runs. Its fetcher,
+`fetchCodingFiles(location, apiBase?)`, returns an array of file and folder
+entries. An empty array means the folder has no entries. A missing or invalid
+list rejects the read. HTTP errors preserve the status and Station error code,
+including `403 outside-project` for a folder outside the permitted checkout.
+
+The file tree, `useCodingFileContentQuery` and `useCodingDiffQuery` cache each
+Project and explicit API base separately, even when the folder path matches.
+Folder refreshes after a write still cover all views of that folder.
 
 ### `useGitCheckoutMutation(location)`
 
@@ -6622,8 +6652,10 @@ operator. An agent can read only its own conversation's runs.
 fifth; both go in the run's body. `useRunJob()` takes either the job name or
 `{ target, requestKey, jobId?, requestScope? }`. A conversation's automation row
 can carry a job ID from the scheduler. Pass it after the request options on
-`enableJob`, `disableJob` or `updateJob` to keep a stale action from reaching
-a replacement with the same name. The edit and toggle hooks take the job ID
+`enableJob`, `disableJob`, `updateJob`, `deleteJob` or `restartJobMonitor` to keep
+a stale action from reaching a replacement with the same name. `useDeleteJob()`
+accepts the job name or `{ target, jobId }`, and `useRestartJobMonitor()` the job
+name or `{ target, jobId? }`. The edit and toggle hooks take the job ID
 and the captured Station request scope as `jobId` and `requestScope`.
 `useSchedulerProviders()` rows list
 `capabilities`; send a create or run again only when the provider lists

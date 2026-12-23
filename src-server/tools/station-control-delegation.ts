@@ -232,6 +232,7 @@ import {
   WorktreeUnavailableError,
 } from '../services/projects/worktree-provisioning-service.js';
 import {
+  AMBIGUOUS_SSH_DESTINATION,
   fetchRemoteStation,
   isRemoteStationTarget,
   peerGrantBinding,
@@ -3469,6 +3470,21 @@ export async function discoverDelegationEnvironments(): Promise<DelegationEnviro
     const id = safeIdentifier(environment.profile.environmentId);
     if (!id || seen.has(id)) continue;
     seen.add(id);
+    if (
+      saved.data.some(
+        (other) => other !== environment && other.profile.environmentId === id,
+      )
+    ) {
+      environments.push({
+        id,
+        name: 'Saved SSH environment',
+        kind: 'ssh',
+        ready: false,
+        connected: false,
+        unavailableReason: AMBIGUOUS_SSH_DESTINATION,
+      });
+      continue;
+    }
     const ready = Boolean(environment.profile.verifiedProjectPath);
     environments.push({
       id,
