@@ -1,7 +1,6 @@
 import { useContext } from 'react';
 import { ArrowLeftGlyph } from '../icons/Glyph';
 import type { ChatDockMobileHeaderProps } from './ChatDockMobileHeader';
-import { dockChromeActions } from './dockChromeActions';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 
 /**
@@ -47,20 +46,10 @@ export function PendingMobileHeader({
   ]
     .filter(Boolean)
     .join(' · ');
-  const controls = dockChromeActions({
-    dock: collapsed ? 'collapsed' : 'open',
-    showing: inboxActive
-      ? 'inbox'
-      : draftOpen
-        ? 'start'
-        : hasConversation
-          ? 'chat'
-          : 'none',
-    maximized: Boolean(extentToggle?.maximized),
-    canMaximize: Boolean(extentToggle),
-    phone: true,
-    menuHasRows: true,
-  }).order.length;
+  // How many controls `dockChromeActions` gives this bar. Counted here because
+  // this file loads with the page and that rule loads with the bar.
+  const controls =
+    (extentToggle ? 1 : 0) + (inboxActive ? 0 : collapsed || draftOpen ? 1 : 2);
   return (
     <div className="chat-dock__header chat-dock__mobile-header">
       <div className="chat-dock__mobile-leading">
