@@ -4,7 +4,7 @@ import {
   useNavigation,
 } from '@kontourai/station-sdk';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Feedback, LaunchCard, ReviewCard, RunsCard } from './components';
+import { LaunchCard, ReviewCard, RunsCard } from './components';
 import {
   useCloseReview,
   useLaunchRun,
@@ -98,7 +98,7 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     state.setSelectedRunId(runId);
     state.setOpenedRunId(runId);
     state.setReviewUrl(url);
-    setNotice('Review opened.');
+    // The review itself appears; it needs no message as well.
   });
   const closedRunId = useRef<string | null>(null);
   const close = useCloseReview(context, (runId) => {
@@ -111,7 +111,6 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
   useOpenedRunCleanup(context, state.openedRunId, closedRunId);
   const selectedRun =
     runs.data?.find((run) => run.id === state.selectedRunId) ?? null;
-  const mutationError = launch.error || open.error || close.error;
   /** Start one action with the outcome of the last one cleared. */
   const begin = (action: () => void) => {
     setNotice(null);
@@ -124,7 +123,6 @@ function useProjectReviewModel(apiBase: string, projectSlug: string) {
     begin,
     close,
     launch,
-    mutationError,
     open,
     output,
     runs,
@@ -142,19 +140,22 @@ function ReviewWorkspace({ model }: { model: ReviewModel }) {
       aria-label="Fieldwork reviews"
     >
       <RunsCard
+        error={model.runs.error}
         loading={model.runs.isLoading}
         refresh={() => void model.runs.refetch()}
         runs={model.runs.data}
         selectedRunId={model.selectedRunId}
-        selectRun={model.selectRun}
+        selectRun={(runId) => model.begin(() => model.selectRun(runId))}
       />
       <ReviewCard
-        checkOutput={() => void model.output.refetch()}
+        checkOutput={() => model.begin(() => void model.output.refetch())}
         checkingOutput={model.output.isFetching}
         outputError={model.output.error}
         outputAvailable={model.output.data?.available === true}
         close={() => run && model.begin(() => model.close.mutate(run.id))}
         closePending={model.close.isPending}
+        error={model.open.error || model.close.error}
+        notice={model.notice}
         open={() => run && model.begin(() => model.open.mutate(run.id))}
         openPending={model.open.isPending}
         reviewUrl={model.reviewUrl}
@@ -180,6 +181,7 @@ function ProjectReview({
     >
       <ProjectHeader projectSlug={projectSlug} />
       <LaunchCard
+        error={model.launch.error}
         pending={model.launch.isPending}
         sourcePath={model.sourcePath}
         taskPath={model.taskPath}
@@ -189,11 +191,6 @@ function ProjectReview({
           event.preventDefault();
           model.begin(() => model.launch.mutate());
         }}
-      />
-      <Feedback
-        mutationError={model.mutationError}
-        notice={model.notice}
-        runsError={model.runs.error}
       />
       <ReviewWorkspace model={model} />
     </main>

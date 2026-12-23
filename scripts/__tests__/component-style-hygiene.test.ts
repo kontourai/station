@@ -99,6 +99,19 @@ describe('component and style policy', () => {
       ),
     ).toEqual([]);
   });
+  it('sends a browser-drawn time or date to its shared field', () => {
+    const source =
+      '<><input type="time" /><Input type={late ? "datetime-local" : "date"} /><input type="text" /></>';
+    expect(inspectComponentStyle('src-ui/src/views/Form.tsx', source)).toEqual(
+      ['time', 'datetime-local', 'date'].map((key) => ({
+        kind: 'raw-picker',
+        key,
+      })),
+    );
+    expect(
+      inspectComponentStyle('src-ui/src/components/TimeField.tsx', source),
+    ).toEqual([]);
+  });
   it('allows the shared dialog form only at the owner path and still checks its controls', () => {
     const source = '<form role="alertdialog"><select /></form>';
     expect(
