@@ -229,7 +229,7 @@ test.describe('Settings', () => {
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
-    await expect(nav.getByRole('link')).toHaveCount(11);
+    await expect(nav.getByRole('link')).toHaveCount(12);
     await expect(
       nav.getByRole('link', { name: 'Permissions and safety', exact: true }),
     ).toHaveAttribute('href', '/settings?view=permissions');

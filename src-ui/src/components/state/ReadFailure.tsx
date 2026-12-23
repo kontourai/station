@@ -1,7 +1,7 @@
 import { useOnline } from '../../hooks/useOnline';
 import { messageTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
-import { OfflineGlyph, TimeGlyph } from '../icons/Glyph';
+import { OfflineGlyph, TimeGlyph, WarningGlyph } from '../icons/Glyph';
 import { ErrorState } from './ErrorState';
 import type { RetainedReadFailure } from './useRetainedReadFailure';
 
@@ -31,16 +31,47 @@ export function ReadFailure({
   thing: string;
   onRetry: () => void;
   variant?: 'compact' | 'prominent';
-  /** `"glyph"` for a narrow list (the sidebar): a bare mark, no badge box. */
-  mark?: 'badge' | 'glyph';
+  /**
+   * `"glyph"` for a narrow list (the sidebar): a bare mark, no badge box.
+   * `"rail"` for the icon rail, which has no room for words (they wrapped to
+   * one letter a line): the mark alone, named for screen readers and on hover.
+   */
+  mark?: 'badge' | 'glyph' | 'rail';
   className?: string;
 }) {
+  const title = `Couldn't load ${thing}`;
+  if (mark === 'rail')
+    return failure.retryable ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="sidebar__projects-failed-rail"
+        aria-label={`${title}. Retry`}
+        title={`${title} · Retry`}
+        // Dimmed in place: `pending`'s spinner would sit beside the mark and
+        // push it off the rail's centre line.
+        disabled={failure.retrying}
+        aria-busy={failure.retrying || undefined}
+        onClick={onRetry}
+      >
+        <WarningGlyph />
+      </Button>
+    ) : (
+      <span
+        role="img"
+        className="sidebar__projects-failed-rail"
+        aria-label={title}
+        title={title}
+      >
+        <WarningGlyph />
+      </span>
+    );
   return (
     <ErrorState
       variant={variant}
       mark={mark}
       className={className}
-      title={`Couldn't load ${thing}`}
+      title={title}
       description={failure.detail}
       onRetry={failure.retryable ? onRetry : undefined}
       retrying={failure.retrying}
