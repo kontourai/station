@@ -182,8 +182,12 @@ left a request from any of them with no answer.
 - **Measured.** An isolated Station on `http://localhost`, before and after, in
   Chromium and WebKit on macOS. With six Home tabs or four Task tabs, a request
   from the first tab and from the tab in use got no answer in 6 seconds before.
-  After, each was answered within 40 ms, and six Home tabs held two connections.
-  Not measured: Firefox, the native apps and HTTPS.
+  After, every request was answered, usually within 40 ms and at most in 1.7
+  seconds on a busy machine, and six Home tabs held two connections. In Chrome
+  on an Android emulator, a Task page sent to the background left the room and
+  closed its room stream after 30 seconds, kept its main stream, and resumed
+  both on return. Not measured: Firefox, Safari on iPhone, the native apps and
+  HTTPS.
 - **Still open.** Web Locks need HTTPS or `localhost`. On another plain HTTP
   address each hidden tab keeps its main stream and releases the rest. Six
   Station windows all visible at once can still fill the pool. A Task's own
