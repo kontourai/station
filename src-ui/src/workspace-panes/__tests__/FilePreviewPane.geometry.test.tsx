@@ -319,6 +319,32 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       }
     });
 
+    test('a phone way back named by a whole chat title stops before the header controls', async () => {
+      const context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+      });
+      try {
+        const page = await context.newPage();
+        // RegionChromeBar's phone header, with the title of the chat the file
+        // was opened from.
+        await page.setContent(
+          `<style>${css}</style><div class="chat-dock"><div class="chat-dock__header"><div class="chat-dock__title"><button type="button" class="region-chrome__back"><span class="region-chrome__back-glyph">‹</span><span class="region-chrome__back-label">Page 2 of the booking list repeats page 1. Can you look?</span></button></div><div class="chat-dock__header-actions"><button type="button" class="chat-dock__icon-btn" style="width:44px">x</button></div></div></div>`,
+        );
+        const [back, action] = await page.evaluate(() =>
+          ['.region-chrome__back', '.chat-dock__icon-btn'].map((selector) => {
+            const box = document
+              .querySelector(selector)!
+              .getBoundingClientRect();
+            return { left: box.left, right: box.right };
+          }),
+        );
+        expect(back!.right).toBeLessThanOrEqual(action!.left);
+        expect(action!.right).toBeLessThanOrEqual(390);
+      } finally {
+        await context.close();
+      }
+    });
+
     test('rendered Markdown keeps its bullets, spacing and headings larger than its text', async () => {
       const { container, unmount } = render(
         <InertRenderedMarkdown
