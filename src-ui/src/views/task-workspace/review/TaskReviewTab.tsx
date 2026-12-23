@@ -127,6 +127,7 @@ function ThreadDetails({
   onExpand: () => void;
   actions: ReviewThreadActions;
 }) {
+  /** The event count when the person opened it here. Any later event folds it. */
   const [openedAt, setOpenedAt] = useState<number>();
   const detail = useTaskReviewThreadQuery(taskId, summary.threadId, {
     enabled: expanded,
@@ -162,9 +163,11 @@ function ThreadDetails({
     );
   return (
     <ReviewThreadCard
+      // Its own card: the summary's folding state must not carry over.
+      key="detail"
       thread={{ ...detail.data.thread, deliveryStatus: summary.deliveryStatus }}
       {...actions}
-      openedAt={openedAt}
+      startOpen={openedAt === summary.eventCount}
     />
   );
 }

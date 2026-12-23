@@ -301,7 +301,8 @@
   font-size: var(--k-text-sm);
 }
 
-/* Last on the page, where the scene shows through. */
+/* Low on the page, where the scene shows through. */
+.station-nearby,
 .station-mcp {
   padding: var(--k-space-2) var(--k-space-4);
   border: var(--k-border-thin) solid var(--k-line);

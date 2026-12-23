@@ -175,15 +175,15 @@ function Evidence({
 export function ReviewThreadCard({
   thread,
   onExpand,
-  openedAt,
+  startOpen = false,
   ...actions
 }: ReviewThreadActions & {
   thread:
     | TaskReviewThreadView
     | Extract<TaskReviewThreadSummary, { status: 'available' }>;
   onExpand?: () => void;
-  /** The thread's event count when the person opened it. */
-  openedAt?: number;
+  /** The person just opened this thread, so a resolved one starts unfolded. */
+  startOpen?: boolean;
 }) {
   const summary = 'events' in thread ? undefined : thread;
   const events =
@@ -249,8 +249,10 @@ export function ReviewThreadCard({
     `${actions.draftScope}:${thread.taskId}:${thread.taskCreatedAt}:${thread.threadId}`,
   );
   const [replying, setReplying] = useState(Boolean(draft));
-  const [expandedFor, setExpandedFor] = useState<string>();
   const resolutionKey = `${thread.threadId}:${events.at(-1)?.ordinal}`;
+  const [expandedFor, setExpandedFor] = useState<string | undefined>(
+    startOpen ? resolutionKey : undefined,
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string>();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -283,12 +285,8 @@ export function ReviewThreadCard({
   }
   const sendable = isReviewThreadSendable(thread);
   const first = events.find((event) => 'body' in event);
-  // Resolving folds an open thread. Opening a resolved one must show it.
   const collapsed =
-    !summary &&
-    base === 'resolved' &&
-    openedAt !== events.length &&
-    expandedFor !== resolutionKey;
+    !summary && base === 'resolved' && expandedFor !== resolutionKey;
   return (
     <article
       id={`review-thread-${thread.threadId}`}
