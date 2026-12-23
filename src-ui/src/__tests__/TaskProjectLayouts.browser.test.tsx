@@ -143,7 +143,10 @@ async function taskLayoutPage(width = 390) {
                 return;
               if (
                 name === 'ProjectTaskRoomContext' &&
-                basename(args.importer) !== 'ProjectTaskRoomPresenceNotice.tsx'
+                ![
+                  'ProjectTaskRoomPresenceNotice.tsx',
+                  'TaskRoomPage.tsx',
+                ].includes(basename(args.importer))
               )
                 return;
               if (
