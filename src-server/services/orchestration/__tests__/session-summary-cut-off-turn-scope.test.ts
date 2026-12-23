@@ -389,6 +389,49 @@ describe('the summary reads its cut-off and its end time from one terminal fact'
     expect(done.lastTurnTerminalSequence).toBe(sequenceOf('evt-6'));
   });
 
+  // #5784: a process-level error that ends a turn with no terminal fact of its
+  // own carries its own terminal sequence, and is not assigned to a turn.
+  test('a process-level error that ends a turn carries its own terminal sequence and names no turn', () => {
+    append(0, { method: 'session.started', sessionId: THREAD });
+    append(5, {
+      method: 'turn.started',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+      prompt: 'first',
+    });
+    append(6, {
+      method: 'turn.completed',
+      turnId: 'turn-a',
+      invocationId: 'inv-a',
+    });
+    const older = summary();
+    // The clock steps backward: B starts, and the engine process dies.
+    append(2, {
+      method: 'turn.started',
+      turnId: 'turn-b',
+      invocationId: 'inv-b',
+      prompt: 'second',
+    });
+    append(3, { method: 'runtime.error', message: 'the engine process died' });
+    const failed = summary();
+    expect(failed.lastTurnTerminalSequence).toBe(sequenceOf('evt-5'));
+    expect(failed.lastTurnTerminalSequence).toBeGreaterThan(
+      older.lastTurnTerminalSequence!,
+    );
+    expect(failed).not.toHaveProperty('lastTurnTerminalTurnId');
+    expect(failed).not.toHaveProperty('lastTurnTerminalInvocationId');
+  });
+
+  test('a process-level error after a turn that has its own terminal fact keeps that fact’s identity and sequence', () => {
+    append(0, { method: 'session.started', sessionId: THREAD });
+    append(1, { method: 'turn.started', turnId: 'turn-a', prompt: 'go' });
+    append(2, { method: 'turn.completed', turnId: 'turn-a' });
+    append(3, { method: 'runtime.error', message: 'the engine process died' });
+    const result = summary();
+    expect(result.lastTurnTerminalTurnId).toBe('turn-a');
+    expect(result.lastTurnTerminalSequence).toBe(sequenceOf('evt-3'));
+  });
+
   test('a summary built from payloads alone names no sequence', () => {
     append(0, { method: 'session.started', sessionId: THREAD });
     append(1, { method: 'turn.started', turnId: 'turn-a', prompt: 'go' });

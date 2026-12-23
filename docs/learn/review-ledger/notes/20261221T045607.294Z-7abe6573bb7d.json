@@ -1,0 +1,7 @@
+{
+  "revision": "c25c886e1d6062750169c4d2c098e927c81a3a94",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the gallery's usage-sharing, outbox and feedback scene claim; the screenshots.spec.ts change touches only project settings, Files and Factory screen assertions, so no stated claim changed.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

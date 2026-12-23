@@ -142,6 +142,10 @@ vi.mock('../hooks/useNewChatDefaultEngineId', async (importOriginal) => ({
   >()),
   useNewChatDefaultEngineId: () => undefined,
 }));
+// The Details card's Default for row reads Projects; its own test owns it.
+vi.mock('../hooks/useEngineDefaultFor', () => ({
+  useEngineDefaultFor: () => [],
+}));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => devicePresentation,
 }));

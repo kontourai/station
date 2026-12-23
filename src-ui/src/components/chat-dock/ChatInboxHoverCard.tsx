@@ -1,5 +1,9 @@
 import { buildSessionInventoryViewModel } from '@kontourai/station-basis-pane/session-inventory-view';
-import type { LinkedPullRequestSnapshot } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type LinkedPullRequestSnapshot,
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { GitReadLocation, GitStatusResult } from '@kontourai/station-sdk';
 import { useGitStatusQuery } from '@kontourai/station-sdk';
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
@@ -429,19 +433,20 @@ function ChatInboxCardBody({
     !gitIsNonRepo &&
     (prLinks.length > 0 ||
       (!cachedLinks && (links.isPending || !!links.error)));
+  const prList = pullRequestListWording(prLinks);
   const prSection = prSectionVisible ? (
     <section
       className="chat-dock-inbox-hover-card__section"
-      aria-label="Pull requests"
+      aria-label={prList.heading}
     >
-      <h4>Pull requests</h4>
+      <h4>{prList.heading}</h4>
       {!cachedLinks && links.isPending ? (
         <p className="chat-dock-inbox-hover-card__gap">
-          Reading pull requests…
+          Reading {prList.plural}…
         </p>
       ) : !cachedLinks && links.error ? (
         <p className="chat-dock-inbox-hover-card__gap">
-          Pull requests unavailable
+          {prList.heading} unavailable
         </p>
       ) : prLinks.length > 0 ? (
         <>
@@ -451,7 +456,7 @@ function ChatInboxCardBody({
                 key={`${link.source}:${link.host}/${link.repository.owner}/${link.repository.name}#${link.ref}`}
               >
                 <span className="chat-dock-inbox-hover-card__pr-ref">
-                  #{link.ref}
+                  {pullRequestWording(link).reference}
                 </span>
                 <span className="chat-dock-inbox-hover-card__pr-title">
                   <bdi>
@@ -471,7 +476,8 @@ function ChatInboxCardBody({
           </ul>
           {prLinks.length > PR_PREVIEW_LIMIT && (
             <p className="chat-dock-inbox-hover-card__more">
-              +{prLinks.length - PR_PREVIEW_LIMIT} more in Linked pull requests
+              +{prLinks.length - PR_PREVIEW_LIMIT} more in Linked{' '}
+              {prList.plural}
             </p>
           )}
         </>

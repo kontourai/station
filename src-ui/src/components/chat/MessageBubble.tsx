@@ -128,6 +128,10 @@ const loadTaskProposalCard = () =>
   import('./TaskProposalCard').then(({ TaskProposalCard }) => ({
     default: TaskProposalCard,
   }));
+const loadReadOnlyTaskProposal = () =>
+  import('./TaskProposalCard').then(({ ReadOnlyTaskProposal }) => ({
+    default: ReadOnlyTaskProposal,
+  }));
 
 const loadTurnActionsMenu = () => import('./TurnActionsMenu');
 const loadTurnChanges = () =>
@@ -640,6 +644,25 @@ function MessageBubbleComponent({
     answerSessionId
       ? readTaskProposal(textContent)
       : null;
+  // Where a Task proposal this chat cannot create can be created.
+  const readOnlyTaskNote = automationChatHeld ? (
+    automationChatHeld
+  ) : connection?.record || !connection?.station?.stationName ? (
+    'Open the original chat to create this Task.'
+  ) : (
+    <>
+      Open this chat on <strong>{connection.station.stationName}</strong> to
+      create this Task.
+    </>
+  );
+  // The read-only brief before its frame loads, or if it cannot.
+  const readOnlyTaskBrief = taskProposal ? (
+    <>
+      <span className="task-proposal__eyebrow">Task proposal · Read only</span>
+      <TaskProposalDetails proposal={taskProposal} />
+      <p className="task-proposal__note">{readOnlyTaskNote}</p>
+    </>
+  ) : null;
   // An execution Session is immutable history once it has produced a turn.
   // A conversation can point at another current Session after a handoff, so
   // resolving this row through `activeSession.agentSlug` would relabel old
@@ -1641,26 +1664,16 @@ function MessageBubbleComponent({
                 )}
               />
             ) : (
-              <section className="task-proposal" aria-label="Task proposal">
-                <span className="task-proposal__eyebrow">
-                  Task proposal · Read only
-                </span>
-                <TaskProposalDetails proposal={taskProposal} />
-                <p className="task-proposal__note">
-                  {automationChatHeld ? (
-                    automationChatHeld
-                  ) : connection?.record ||
-                    !connection?.station?.stationName ? (
-                    'Open the original chat to create this Task.'
-                  ) : (
-                    <>
-                      Open this chat on{' '}
-                      <strong>{connection.station.stationName}</strong> to
-                      create this Task.
-                    </>
-                  )}
-                </p>
-              </section>
+              <LazyBoundary
+                load={loadReadOnlyTaskProposal}
+                shareAcrossMounts
+                componentProps={{
+                  proposal: taskProposal,
+                  note: readOnlyTaskNote,
+                }}
+                pending={readOnlyTaskBrief}
+                unavailable={() => readOnlyTaskBrief}
+              />
             ))}
         </div>
         {msg.role === 'assistant' && msg.turnCutOff === 'max-tokens' ? (

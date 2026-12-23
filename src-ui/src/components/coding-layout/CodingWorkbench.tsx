@@ -157,6 +157,12 @@ const readHistoryIndex = () => navigationStore.getHistoryIndex();
 const readActiveChat = () => navigationStore.getSnapshot().activeChat;
 const NO_BADGES: Readonly<Record<string, number>> = {};
 const PERSISTENCE_NOTICE_DELAY_MS = 1500;
+/**
+ * How long after the URL drops the side tool its removal may still arrive
+ * and count as a close (#3047): the host writes the URL, then reports its
+ * document a commit later.
+ */
+const CLOSE_SETTLE_MS = 1500;
 /** A pane's place on the rail: its declared drill-in order, then the rest. */
 function railRank(order: readonly string[], descriptorId: string): number {
   const rank = order.indexOf(descriptorId);
@@ -348,6 +354,19 @@ export function CodingWorkbench({
   /** The stack's page: on a wide screen Chat is always it. */
   const page: 'chat' | 'drill-in' = wide ? 'chat' : location.page;
   const paneId = wide ? sidePaneId : location.paneId;
+  // Beside Chat, closing the tool on screen leaves the side panel open with
+  // the layout's tools to choose from (#3047): the session it was left for.
+  const [launcherFor, setLauncherFor] = useState<string | null>(null);
+  if (sideOpen && launcherFor !== null) setLauncherFor(null);
+  const launcherShown = wide && !sideOpen && launcherFor === panelStateIdentity;
+  /** The side panel is on screen: a tool, or the launcher. */
+  const sideShown = sideOpen || launcherShown;
+  /** The tool last beside Chat, until its close is settled (see below). */
+  const lastSide = useRef<{
+    id: string;
+    session: string;
+    clearedAt?: number;
+  } | null>(null);
 
   // A phone's on-screen keyboard shrinks the visual viewport, not the
   // layout one: the workbench fits the visible part (as the compact pane host
@@ -709,6 +728,46 @@ export function CodingWorkbench({
       instances.some((instance) => instance.instanceId === instanceId),
     [instances],
   );
+  // The tool beside Chat was closed: past the wide fold the pane host names a
+  // successor and then reports the removal, and the layout's removal callback
+  // (`LayoutStackHost`'s `onInstanceRemoved` in ProjectLayoutRenderer) clears
+  // `?pane=` in that same task; the pane is reported gone a commit later. The
+  // panel stays, offering the layout's tools. A panel the reader closed
+  // themselves (`closeSide`) forgets the tool, so it never reads as this.
+  const [launcherFocusRequest, setLauncherFocusRequest] = useState(0);
+  useLayoutEffect(() => {
+    if (!wide) {
+      lastSide.current = null;
+      return;
+    }
+    if (sidePaneId) {
+      lastSide.current = { id: sidePaneId, session: panelStateIdentity };
+      return;
+    }
+    const last = lastSide.current;
+    if (!last || last.session !== panelStateIdentity) {
+      lastSide.current = null;
+      return;
+    }
+    const now = performance.now();
+    if (holds(last.id)) {
+      // The URL moved first; the host reports the removal a commit later.
+      last.clearedAt ??= now;
+      return;
+    }
+    lastSide.current = null;
+    if (last.clearedAt !== undefined && now - last.clearedAt > CLOSE_SETTLE_MS)
+      return;
+    const focused = window.document.activeElement;
+    const focusLost =
+      !focused ||
+      focused === window.document.body ||
+      Boolean(drillInPageRef.current?.contains(focused));
+    setLauncherFor(panelStateIdentity);
+    updatePanels({ side: null });
+    setAnnouncement('Tool closed. Choose another from the panel.');
+    if (focusLost) setLauncherFocusRequest((request) => request + 1);
+  }, [holds, panelStateIdentity, sidePaneId, updatePanels, wide]);
   /**
    * Which session the panels on screen were applied for. Null until the
    * layout is wide and settled: arrival (a mount, the fold crossed) takes
@@ -789,7 +848,11 @@ export function CodingWorkbench({
     page === 'drill-in' || sideOpen
       ? instances.find((instance) => instance.instanceId === paneId)
       : undefined;
-  const drillInLabel = drilledIn ? paneLabel(drilledIn) : 'Pane';
+  const drillInLabel = launcherShown
+    ? 'Tools'
+    : drilledIn
+      ? paneLabel(drilledIn)
+      : 'Pane';
   // Say where the reader landed, politely, when the page changes (not on
   // arrival, when the route itself is announced).
   const announcedPage = useRef<string | null>(null);
@@ -835,6 +898,7 @@ export function CodingWorkbench({
   };
   const closeSide = (returnFocus: boolean) => {
     if (!sideOpen) return;
+    lastSide.current = null;
     const closing = sidePaneId;
     const focusWasInside = Boolean(
       drillInPageRef.current &&
@@ -847,6 +911,22 @@ export function CodingWorkbench({
     setTransition({ page: 'drill-in', kind: null });
     setAnnouncement(`${drillInLabel} closed`);
     if ((returnFocus || focusWasInside) && closing) focusRailItem(closing);
+  };
+  /** The launcher's Close, or Escape inside it: the panel goes. */
+  const dismissLauncher = (returnFocus: boolean) => {
+    const focusWasInside = Boolean(
+      drillInPageRef.current &&
+        document.activeElement &&
+        drillInPageRef.current.contains(document.activeElement),
+    );
+    setLauncherFor(null);
+    setAnnouncement('Tools closed');
+    if (returnFocus || focusWasInside)
+      rootRef.current
+        ?.querySelector<HTMLElement>(
+          '.coding-workbench__rail-item[data-rail-item]',
+        )
+        ?.focus();
   };
   const [lowerVisited, setLowerVisited] = useState(false);
   if (lowerOpen && !lowerVisited) setLowerVisited(true);
@@ -871,9 +951,9 @@ export function CodingWorkbench({
     if (viaKeyboard) setLowerFocusRequest((request) => request + 1);
   };
   useEffect(() => {
-    if (sideFocusRequest === 0) return;
+    if (sideFocusRequest === 0 && launcherFocusRequest === 0) return;
     sideHeadingRef.current?.focus();
-  }, [sideFocusRequest]);
+  }, [launcherFocusRequest, sideFocusRequest]);
   useEffect(() => {
     if (lowerFocusRequest === 0) return;
     lowerHeadingRef.current?.focus();
@@ -920,6 +1000,8 @@ export function CodingWorkbench({
         (within(drillInPageRef.current) || onRailItemOf(sidePaneId))
       )
         closeSide(true);
+      else if (launcherShown && within(drillInPageRef.current))
+        dismissLauncher(true);
       return true;
     }
     if (pageRef.current === 'drill-in') returnToChatPage();
@@ -1040,7 +1122,7 @@ export function CodingWorkbench({
   const foldedInboxWidth = useRef(0);
   useEffect(() => {
     if (!wide || bookPanels) return;
-    if (!sideOpen) {
+    if (!sideShown) {
       // A tool the session remembers is about to be restored (the arrival
       // effect writes the URL a commit later): its fold stands, rather
       // than an unfold now and a fold again — two writes and an inbox
@@ -1096,7 +1178,7 @@ export function CodingWorkbench({
     layoutFolded,
     panels.side,
     readerChoice,
-    sideOpen,
+    sideShown,
     updatePanels,
     wide,
     writeInbox,
@@ -1110,8 +1192,8 @@ export function CodingWorkbench({
       return;
     }
     // The reader's own move while a tool is beside Chat: theirs to keep.
-    if (wide && sideOpen) updatePanels({ inbox: inboxOpen });
-  }, [inboxOpen, sideOpen, updatePanels, wide]);
+    if (wide && sideShown) updatePanels({ inbox: inboxOpen });
+  }, [inboxOpen, sideShown, updatePanels, wide]);
   // The reader's standing choice for a session is applied when the session
   // arrives or returns, as the record promises; the layout's own folds are
   // judged above.
@@ -1484,7 +1566,7 @@ export function CodingWorkbench({
         >
           <div
             className="coding-workbench__row"
-            data-side={sideOpen ? 'open' : 'closed'}
+            data-side={sideShown ? 'open' : 'closed'}
           >
             <section
               ref={chatPageRef}
@@ -1544,7 +1626,7 @@ export function CodingWorkbench({
                 </Tooltip>
               ) : null}
             </section>
-            {wide && sideOpen && !snapSide ? (
+            {wide && sideShown && !snapSide ? (
               <PanelSeparator
                 orientation="vertical"
                 label={`Resize ${drillInLabel} panel`}
@@ -1571,7 +1653,7 @@ export function CodingWorkbench({
               id={sidePanelId}
               className="coding-workbench__page coding-workbench__page--drill-in"
               aria-label={drillInLabel}
-              {...pageState('drill-in', page === 'drill-in' || sideOpen)}
+              {...pageState('drill-in', page === 'drill-in' || sideShown)}
             >
               {wide ? (
                 <header className="coding-workbench__panel-head">
@@ -1625,16 +1707,36 @@ export function CodingWorkbench({
                       type="button"
                       className="coding-workbench__rail-item coding-workbench__panel-close"
                       aria-label={`Close ${drillInLabel}`}
-                      onClick={(event) => closeSide(activatedByKeyboard(event))}
+                      onClick={(event) =>
+                        launcherShown
+                          ? dismissLauncher(activatedByKeyboard(event))
+                          : closeSide(activatedByKeyboard(event))
+                      }
                     >
                       <CloseGlyph />
                     </button>
                   </Tooltip>
                 </header>
               ) : null}
-              <div className="coding-workbench__panel-body">
+              {launcherShown ? (
+                <ToolLauncher
+                  instances={railInstances}
+                  paneLabel={paneLabel}
+                  paneDetail={paneDetail}
+                  badges={badges}
+                  onOpenView={openView}
+                />
+              ) : null}
+              {/* Under the launcher the host stays mounted, hidden, and draws
+                  no head controls into a head that is not its own. */}
+              <div
+                className="coding-workbench__panel-body"
+                hidden={launcherShown || undefined}
+              >
                 {wide ? (
-                  <PaneHeadSlotsContext.Provider value={sideHeadSlots}>
+                  <PaneHeadSlotsContext.Provider
+                    value={launcherShown ? null : sideHeadSlots}
+                  >
                     {children}
                   </PaneHeadSlotsContext.Provider>
                 ) : (
@@ -2043,6 +2145,65 @@ function railGlyph(descriptorId: string, label: string): ReactNode {
 }
 
 /**
+ * The side panel with no tool in it (#3047): exactly the layout's tools, by
+ * name and icon, each opened by a click or by focus and Enter or Space. A
+ * file preview's tooltip says its whole path.
+ */
+function ToolLauncher({
+  instances,
+  paneLabel,
+  paneDetail,
+  badges,
+  onOpenView,
+}: {
+  instances: readonly WorkspacePaneInstance[];
+  paneLabel(instance: WorkspacePaneInstance): string;
+  paneDetail?(instance: WorkspacePaneInstance): string | null;
+  badges: Readonly<Record<string, number>>;
+  onOpenView(instance: WorkspacePaneInstance, viaKeyboard: boolean): void;
+}) {
+  if (instances.length === 0)
+    return <Empty variant="compact" label="This layout has no tools open" />;
+  return (
+    <ul className="coding-workbench__launcher">
+      {instances.map((instance) => {
+        const label = paneLabel(instance);
+        const count = shownCount(badges[instance.descriptorId]);
+        const detail = paneDetail?.(instance) ?? null;
+        return (
+          <li key={instance.instanceId}>
+            <button
+              type="button"
+              className="coding-workbench__launcher-item"
+              aria-label={
+                count === undefined
+                  ? label
+                  : `${label}, ${count} changed ${count === 1 ? 'file' : 'files'}`
+              }
+              title={detail !== null && detail !== label ? detail : undefined}
+              onClick={(event) =>
+                onOpenView(instance, activatedByKeyboard(event))
+              }
+            >
+              {railGlyph(instance.descriptorId, label)}
+              <span className="coding-workbench__launcher-label">{label}</span>
+              {count === undefined ? null : (
+                <span
+                  className="coding-workbench__tool-count"
+                  aria-hidden="true"
+                >
+                  {count}
+                </span>
+              )}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
  * The drill-ins, as a slim icon rail on the workbench's trailing edge: one
  * round icon per pane the host holds, then the Browser launcher and the "+"
  * catalog. Icon-only, so every item carries its name as `aria-label` and a
@@ -2122,6 +2283,11 @@ function CodingViewRail({
               }
             >
               {railGlyph(instance.descriptorId, label)}
+              {/* Inactive items are icon-only; the active one shows its
+                  label too (#3047). Its name is already the item's. */}
+              <span className="coding-workbench__rail-label" aria-hidden="true">
+                {label}
+              </span>
               {ordinal === undefined ? null : (
                 <span
                   className="coding-workbench__rail-ordinal"

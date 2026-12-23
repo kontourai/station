@@ -4,16 +4,15 @@ import {
 } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { type RefObject, useEffect, useRef } from 'react';
 import {
   type AttentionInboxController,
   useAttentionInbox,
 } from '../../hooks/useAttentionInbox';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { isPendingPairingRequest } from '../../utils/attention';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { AttentionCard } from '../attention/AttentionCard';
 import { UnavailableAttentionSources } from '../attention/AttentionSection';
 import { exactDecisionReceipt } from '../attention/RequestInspectionDialog';
@@ -51,12 +50,15 @@ interface NotificationHistoryProps {
   isOpen: boolean;
   onClose: () => void;
   onViewAll: () => void;
+  /** The bell: focus returns to it, and a press on it is its own toggle. */
+  anchorRef?: RefObject<HTMLElement | null>;
 }
 
 export default function NotificationHistory({
   isOpen,
   onClose,
   onViewAll,
+  anchorRef,
 }: NotificationHistoryProps) {
   const inbox = useAttentionInbox();
   if (!isOpen) return null;
@@ -69,6 +71,7 @@ export default function NotificationHistory({
       inbox={inbox}
       onClose={onClose}
       onViewAll={onViewAll}
+      anchorRef={anchorRef}
     />
   );
 }
@@ -77,6 +80,7 @@ function NotificationHistoryPanel({
   inbox,
   onClose,
   onViewAll,
+  anchorRef,
 }: Omit<NotificationHistoryProps, 'isOpen'> & {
   inbox: AttentionInboxController;
 }) {
@@ -88,9 +92,6 @@ function NotificationHistoryPanel({
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const sheet = useIsMobile();
-
-  useClickOutside(!sheet, dropdownRef, onClose);
-  useMenuFocus(!sheet, onClose, dropdownRef, { retainFocus: isDialogTarget });
 
   const holdFocus = () => dropdownRef.current?.focus({ preventScroll: true });
   const needsYou = inbox.items.filter(isNeedsYouAttentionItem);
@@ -302,40 +303,28 @@ function NotificationHistoryPanel({
       </ResponsiveDialogSurface>
     );
   }
-  return createPortal(
-    <div ref={dropdownRef} className="notification-history" tabIndex={-1}>
+  // Positioned by its stylesheet, under the toolbar at the window's edge. A
+  // named group, not a dialog: it is a non-modal popover over the page.
+  return (
+    <AnchoredMenu
+      role="group"
+      aria-labelledby="notification-history-title"
+      className="notification-history"
+      panelRef={dropdownRef}
+      anchorRef={anchorRef}
+      layer="--layer-dialog"
+      onClose={onClose}
+      retainFocus={isDialogTarget}
+    >
       {content}
-    </div>,
-    document.body,
+    </AnchoredMenu>
   );
 }
 
+/** A dialog the tray opened (a row's details) sits outside it and keeps it open. */
 function isDialogTarget(target: Node): boolean {
   return (
     target instanceof Element &&
     target.closest('.responsive-surface-overlay') !== null
   );
-}
-
-function useClickOutside(
-  isOpen: boolean,
-  dropdownRef: RefObject<HTMLDivElement | null>,
-  onClose: () => void,
-) {
-  // A lazy reveal can paint before passive effects run. Arm dismissal
-  // before that paint so the first outside press is handled.
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        event.target instanceof Node &&
-        !dropdownRef.current.contains(event.target) &&
-        !isDialogTarget(event.target)
-      )
-        onClose();
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, onClose, dropdownRef]);
 }

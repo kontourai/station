@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
 import { CodingTerminalPanel } from '../CodingTerminalPanel';
@@ -87,11 +88,9 @@ test('in a host that draws its head, the tab strip joins the head row and the pa
       </PaneHeadSlotsContext.Provider>,
     );
     expect(container.querySelector('.coding-layout__terminal-bar')).toBeNull();
-    const strip = within(leading).getByRole('tablist', {
-      name: 'Terminal tabs',
-    });
-    // One tab still shows: it is where its close, rename and mode live.
-    expect(within(strip).getAllByRole('tab')).toHaveLength(1);
+    // One terminal draws no strip (#3047): its controls join the head row.
+    expect(within(leading).queryByRole('tablist')).toBeNull();
+    expect(within(leading).queryByRole('tab')).toBeNull();
     expect(within(leading).getByTitle('New terminal')).toBeTruthy();
     expect(
       within(leading).getByRole('button', { name: 'Close Shell 1' }),
@@ -131,4 +130,112 @@ test('in a host’s head with no terminal yet, the strip offers no "+": the empt
   } finally {
     leading.remove();
   }
+});
+
+test('an inactive tab is its icon, named and tipped with its label; the active tab shows its label (#3047)', () => {
+  renderPane();
+  const active = screen.getByRole('tab', { name: 'Shell 1' });
+  const inactive = screen.getByRole('tab', { name: 'Shell 2' });
+  expect(active.getAttribute('title')).toBeNull();
+  expect(inactive.getAttribute('title')).toBe('Shell 2');
+  // Both keep their label in the markup; the stylesheet shows only the
+  // active one's (measured in coding-terminal-tabs.chromium.test.tsx).
+  expect(
+    active.querySelector('.coding-layout__terminal-tab-label')?.textContent,
+  ).toBe('Shell 1');
+  expect(inactive.classList).not.toContain(
+    'coding-layout__terminal-tab--active',
+  );
+});
+
+test('one terminal draws no tab strip: its status, mode toggle and close stay, named for it (#3047)', () => {
+  const props = renderPane({
+    tabs: [
+      {
+        id: 'agent',
+        type: 'agent',
+        label: 'Agent: code',
+        agentSlug: 'code',
+        mode: 'terminal',
+      },
+    ],
+    activeTabId: 'agent',
+    canTogglePTY: () => true,
+  });
+  expect(screen.queryByRole('tablist')).toBeNull();
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.queryByRole('tabpanel')).toBeNull();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Switch Agent: code to Chat UI' }),
+  );
+  expect(props.onToggleTabMode).toHaveBeenCalledWith('agent');
+  fireEvent.click(screen.getByRole('button', { name: 'Close Agent: code' }));
+  expect(props.onCloseTab).toHaveBeenCalledWith('agent');
+  expect(screen.getByRole('button', { name: 'New terminal' })).toBeTruthy();
+});
+
+test('one script terminal still says how its run went', () => {
+  renderPane({
+    tabs: [
+      {
+        id: 'lint',
+        type: 'script',
+        label: 'lint',
+        status: 'exited',
+        exitCode: 0,
+      },
+    ],
+    activeTabId: 'lint',
+  });
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.getByText('Exit 0')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Close lint' })).toBeTruthy();
+});
+
+test('a re-render while a lone terminal is being renamed keeps what was typed (#3047)', async () => {
+  const user = userEvent.setup();
+  const props = {
+    presentation: 'pane' as const,
+    terminalOpen: true,
+    tabs: [{ id: 'one', type: 'shell' as const, label: 'Shell 1' }],
+    activeTabId: 'one',
+    editingTabId: 'one',
+    onStartRename: vi.fn(),
+    onFinishRename: vi.fn(),
+    onCancelRename: vi.fn(),
+    onCloseTab: vi.fn(),
+    onToggleTabMode: vi.fn(),
+    canTogglePTY: () => false,
+    onOpenNewTerminal: vi.fn(),
+    projectSlug: 'demo',
+    workingDir: '/workspace',
+  };
+  // Each render passes new callbacks and a new tab list, as a sessions poll
+  // re-rendering the pane does.
+  const view = render(
+    <CodingTerminalPanel
+      {...props}
+      onSelectTab={vi.fn()}
+      tabs={[...props.tabs]}
+    />,
+  );
+  const input = screen.getByRole('textbox', {
+    name: 'Rename Shell 1',
+  }) as HTMLInputElement;
+  // Starting the edit selects the name, so typing replaces it.
+  expect(document.activeElement).toBe(input);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 7]);
+  await user.keyboard('Build');
+  expect(input.value).toBe('Build');
+  view.rerender(
+    <CodingTerminalPanel
+      {...props}
+      onSelectTab={vi.fn()}
+      tabs={[...props.tabs]}
+    />,
+  );
+  expect(screen.getByRole('textbox', { name: 'Rename Shell 1' })).toBe(input);
+  await user.keyboard(' logs');
+  expect(input.value).toBe('Build logs');
+  expect(props.onFinishRename).not.toHaveBeenCalled();
 });

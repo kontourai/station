@@ -2,6 +2,7 @@ import {
   type ConversationPullRequestLinkObservation,
   linkedPullRequestDescription,
   matchLinkedPullRequests,
+  pullRequestListWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   UnifiedSearchResponse,
@@ -47,6 +48,7 @@ import {
 } from './work-search-row';
 import '../CommandPalette.css';
 import './GlobalFind.css';
+import { Keycap } from '../Keycap';
 
 export function SearchSourceWarnings({
   data,
@@ -98,6 +100,8 @@ export interface GlobalFindShell {
   notice: string | null;
   settingsState: 'idle' | 'loading' | 'failed';
 }
+/** Internal key for rows a linked pull request matched; shown by forge. */
+const LINKED_PULL_REQUEST_GROUP = 'Linked pull request';
 const filters = ['All', 'Chats', 'Tasks', 'Messages', 'Commands'] as const;
 export type FindFilter = (typeof filters)[number];
 interface Row {
@@ -115,6 +119,8 @@ interface Row {
   disabled?: boolean;
   /** Linked pull requests preview: the chat's linked pull request mark. */
   pullRequest?: { link: ConversationPullRequestLinkObservation; extra: number };
+  /** The forge of the linked pull request this row matched (`gitlab`). */
+  pullRequestProvider?: string;
   activate: (beside?: boolean) => void;
 }
 
@@ -372,7 +378,10 @@ export function GlobalFind({
       candidates.push({
         id: openChatCommand.get(chat.id) ?? `conversation:${chat.id}`,
         title: chat.title || chat.agentSlug,
-        group: matchedPullRequest ? 'Linked pull request' : CHATS_GROUP,
+        group: matchedPullRequest ? LINKED_PULL_REQUEST_GROUP : CHATS_GROUP,
+        ...(matchedPullRequest
+          ? { pullRequestProvider: matchedPullRequest.provider }
+          : {}),
         ...(shownPullRequest
           ? {
               pullRequest: {
@@ -418,7 +427,8 @@ export function GlobalFind({
           id: openChatCommand.get(row.id) ?? `conversation:${row.id}`,
           title: row.title,
           detail: row.snippet,
-          group: 'Linked pull request',
+          group: LINKED_PULL_REQUEST_GROUP,
+          ...(row.provider ? { pullRequestProvider: row.provider } : {}),
           action: 'Open chat',
           activate: () => void activate(row.openIntent),
         });
@@ -440,7 +450,7 @@ export function GlobalFind({
   function tier(row: Row) {
     if (normalized && row.exactId?.toLowerCase() === normalized) return 0;
     const title = row.title.toLowerCase();
-    if (row.group === 'Linked pull request') return 1;
+    if (row.group === LINKED_PULL_REQUEST_GROUP) return 1;
     if (normalized && title === normalized) return 1;
     if (normalized && title.includes(normalized)) return 2;
     if (row.workMatch) return 3;
@@ -452,7 +462,7 @@ export function GlobalFind({
     const previous = byId.get(row.id);
     if (
       !previous ||
-      (row.group === 'Linked pull request' && previous.group !== row.group)
+      (row.group === LINKED_PULL_REQUEST_GROUP && previous.group !== row.group)
     )
       byId.set(row.id, row);
   }
@@ -467,6 +477,24 @@ export function GlobalFind({
     }
   }
   visible.push(...byId.values());
+  // #4834: the rows a linked pull request matched name what they link —
+  // "Linked merge request(s)", "Linked pull request(s)", or, holding both,
+  // "Linked pull and merge requests". A row from an older Station names no
+  // forge and does not decide.
+  const linked = visible.filter(
+    (row) => row.group === LINKED_PULL_REQUEST_GROUP,
+  );
+  if (linked.length) {
+    const wording = pullRequestListWording(
+      linked.flatMap(({ pullRequestProvider: provider }) =>
+        provider ? [{ provider }] : [],
+      ),
+    );
+    const label = `Linked ${linked.length === 1 ? wording.noun : wording.plural}`;
+    for (const [index, row] of visible.entries())
+      if (row.group === LINKED_PULL_REQUEST_GROUP)
+        visible[index] = { ...row, group: label };
+  }
   const hasMatches = visible.length > 0;
   const ask =
     kind === 'All' &&
@@ -767,7 +795,7 @@ export function GlobalFind({
                       !guided && !prefixed && row.id !== ask?.id,
                     )}
                     {row.shortcut && shell.keyboardLegend ? (
-                      <kbd className="command-palette__key">{row.shortcut}</kbd>
+                      <Keycap>{row.shortcut}</Keycap>
                     ) : (guided ? row.kind : (row.action ?? row.kind)) ? (
                       <span className="command-palette__option-group">
                         {guided ? row.kind : (row.action ?? row.kind)}

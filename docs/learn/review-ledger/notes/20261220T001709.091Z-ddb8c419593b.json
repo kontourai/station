@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Phone rows now use the compact recency form like desktop; the time slot paragraph (sub-agent recency on phones and desktop alike) remains accurate.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

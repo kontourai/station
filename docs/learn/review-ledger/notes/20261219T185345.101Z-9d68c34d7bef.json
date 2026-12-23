@@ -1,0 +1,7 @@
+{
+  "revision": "124f4d881e019fe5a184b64677e41f2c8c3f2016",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked: the read-only and held-chat proposal tests still prove no Task, rating or trace controls; they now wait for the lazily framed brief.","inputs":["src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx"]}
+  ]
+}

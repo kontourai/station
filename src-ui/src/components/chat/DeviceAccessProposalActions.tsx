@@ -12,6 +12,8 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
 import { WarningNote } from '../state/WarningNote';
+import { DEVICE_ACCESS_TITLE } from './device-access-proposal-result';
+import { ProposalCard } from './ProposalCard';
 
 const FAILURE: Record<DeviceToolFailure, string> = {
   'package-manager-unavailable':
@@ -54,7 +56,7 @@ function ApprovedProposal({
       ? retry.error.code
       : undefined;
   return (
-    <section aria-label="Device access request" className="content-stack">
+    <>
       <WarningNote
         onRetry={
           install.retryable
@@ -77,11 +79,45 @@ function ApprovedProposal({
           }
         />
       )}
-    </section>
+    </>
   );
 }
 
+const APPROVED = { label: 'Approved', tone: 'positive' } as const;
+const SETTLED = {
+  declined: {
+    badge: { label: 'Declined', tone: 'neutral' },
+    text: 'Device access declined',
+  },
+  expired: {
+    badge: { label: 'Expired', tone: 'neutral' },
+    text: 'Device access request expired',
+  },
+} as const;
+
+/**
+ * The device access card. Without a `scope` the chat is not the one open on
+ * this Station, so the card only says where the request can be decided.
+ */
 export default function DeviceAccessProposalActions({
+  scope,
+  id,
+}: {
+  scope?: ApiRequestScope;
+  id: string;
+}) {
+  if (!scope)
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE}>
+        <p>
+          Open the chat on this Station to decide the device access request.
+        </p>
+      </ProposalCard>
+    );
+  return <DecidableProposal scope={scope} id={id} />;
+}
+
+function DecidableProposal({
   scope,
   id,
 }: {
@@ -90,30 +126,76 @@ export default function DeviceAccessProposalActions({
 }) {
   const { proposal, decision } = useDeviceAccessProposal(scope, id);
   if (proposal.isPending)
-    return <SkeletonBlock label="Loading device access request" count={1} />;
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE}>
+        <SkeletonBlock label="Loading device access request" count={1} />
+      </ProposalCard>
+    );
   if (proposal.error?.status === 403)
-    return <p>The Station operator can decide this request.</p>;
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE}>
+        <p>The Station operator can decide this request.</p>
+      </ProposalCard>
+    );
   if (proposal.error?.status === 404)
-    return <p>This device access request is unavailable.</p>;
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE}>
+        <p>This device access request is unavailable.</p>
+      </ProposalCard>
+    );
   if (proposal.isError)
     return (
-      <ErrorState
-        variant="compact"
-        title="Couldn't load the device access request"
-        action={<Button onClick={() => void proposal.refetch()}>Retry</Button>}
-      />
+      <ProposalCard title={DEVICE_ACCESS_TITLE}>
+        <ErrorState
+          variant="compact"
+          title="Couldn't load the device access request"
+          action={
+            <Button onClick={() => void proposal.refetch()}>Retry</Button>
+          }
+        />
+      </ProposalCard>
     );
   if (proposal.data.state === 'approved')
-    return <ApprovedProposal scope={scope} proposal={proposal.data} />;
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE} badge={APPROVED}>
+        <ApprovedProposal scope={scope} proposal={proposal.data} />
+      </ProposalCard>
+    );
   if (proposal.data.state !== 'pending') {
-    const labels = {
-      declined: 'Device access declined',
-      expired: 'Device access request expired',
-    };
-    return <p>{labels[proposal.data.state]}</p>;
+    const settled = SETTLED[proposal.data.state];
+    return (
+      <ProposalCard title={DEVICE_ACCESS_TITLE} badge={settled.badge}>
+        <p>{settled.text}</p>
+      </ProposalCard>
+    );
   }
   return (
-    <section aria-label="Device access request" className="content-stack">
+    <ProposalCard
+      title={DEVICE_ACCESS_TITLE}
+      badge={{ label: 'Proposed', tone: 'caution' }}
+      actions={
+        <ActionRow
+          overflowLabel="More device access actions"
+          secondary={
+            <Button
+              disabled={decision.isPending}
+              onClick={() => decision.mutate('decline')}
+            >
+              Decline
+            </Button>
+          }
+          primary={
+            <Button
+              variant="primary"
+              disabled={decision.isPending}
+              onClick={() => decision.mutate('approve')}
+            >
+              Allow and install
+            </Button>
+          }
+        />
+      }
+    >
       <p>
         Allow agent sessions to control simulators and emulators. Approval
         installs agent-device {proposal.data.version} from npm.
@@ -121,26 +203,6 @@ export default function DeviceAccessProposalActions({
       {decision.isError && (
         <ErrorState variant="compact" title="Could not save your decision" />
       )}
-      <ActionRow
-        overflowLabel="More device access actions"
-        secondary={
-          <Button
-            disabled={decision.isPending}
-            onClick={() => decision.mutate('decline')}
-          >
-            Decline
-          </Button>
-        }
-        primary={
-          <Button
-            variant="primary"
-            disabled={decision.isPending}
-            onClick={() => decision.mutate('approve')}
-          >
-            Allow and install
-          </Button>
-        }
-      />
-    </section>
+    </ProposalCard>
   );
 }

@@ -725,7 +725,7 @@ export function registerOperationsTools(
       params.delete('days');
       return jsonToolResult(
         markExternalProducerRows(
-          await api(`/monitoring/events?${params.toString()}`),
+          await api(`/api/monitoring/events?${params.toString()}`),
         ),
       );
     },
@@ -1295,7 +1295,7 @@ export function registerOperationsTools(
     'get_config',
     'Get app configuration (default model, theme, features, etc.)',
     {},
-    async () => jsonToolResult(await api('/config/app')),
+    async () => jsonToolResult(await api('/api/config/app')),
   );
 
   server.tool(
@@ -1329,7 +1329,7 @@ export function registerOperationsTools(
             'An agent cannot change the terminal shell. The operator can, in Settings.',
         });
       return jsonToolResult(
-        await api('/config/app', {
+        await api('/api/config/app', {
           method: 'PUT',
           body: JSON.stringify(updates),
         }),

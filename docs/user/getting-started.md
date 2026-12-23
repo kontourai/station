@@ -208,9 +208,9 @@ state rather than an empty result. For a single answer, choose **Basis** from
 its footer on desktop or its **⋯** menu on a phone.
 
 To see how much of the model's context window a chat has used, read the meter
-beside Send under the message box, or choose **⋯** then **Conversation
-stats** in the phone chat header, which names the share used. Either opens the
-chat's stats.
+beside Send under the message box, or choose **⋯** then **Usage** in the
+phone chat header, which names the share used. Either opens the chat's
+**Usage** view.
 
 ## MCP app previews in chat
 
@@ -1818,7 +1818,7 @@ The pull requests linked to this chat come first, then the repository's
 recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
 an older pull request. Arrow keys move through the list; Enter or Tab
 chooses. The draft shows a chip, and the sent message links to the pull
-request's page. When the chat is not linked to that pull request yet, Station
+request's page. A GitLab merge request reads `!4242` rather than `#4242`. When the chat is not linked to that pull request yet, Station
 offers **Link** so it appears in the chat's pull requests; **Not now** leaves
 it unlinked. The menu says so when the project has no repository remote or
 no supported forge. Each search reads the repository through the host's

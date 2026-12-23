@@ -103,12 +103,14 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
     },
   }),
 }));
+// The linked pull request's forge (#4834: GitLab reads as merge request !n).
+const forge = vi.hoisted(() => ({ provider: 'github' }));
 vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
   getConversationPullRequestLinks: async () => ({
     links: [
       {
-        provider: 'github',
-        host: 'github.com',
+        provider: forge.provider,
+        host: `${forge.provider}.com`,
         repository: { owner: 'org', name: 'project' },
         ref: '57',
         status: {
@@ -116,7 +118,10 @@ vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
           pullRequestState: 'OPEN',
           checks: 'failing',
           title: 'Build docs',
-          url: 'https://github.com/org/project/pull/57',
+          url:
+            forge.provider === 'gitlab'
+              ? 'https://gitlab.com/org/project/-/merge_requests/57'
+              : 'https://github.com/org/project/pull/57',
           changedFiles: 2,
           additions: 59,
           deletions: 3,
@@ -418,6 +423,28 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
       .getByRole('link', { name: 'Open pull request #57' })
       .getAttribute('href'),
   ).toBe('https://github.com/org/project/pull/57');
+});
+
+test('a linked GitLab merge request reads !n and “merge request” in Checks', async () => {
+  forge.provider = 'gitlab';
+  try {
+    mount('conv', 'codex', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
+    const checks = within(screen.getByRole('region', { name: 'Checks' }));
+    expect(
+      await checks.findByText(
+        '!57 Build docs · org/project · Open, checks failing',
+      ),
+    ).toBeTruthy();
+    expect(
+      checks
+        .getByRole('link', { name: 'Open merge request !57' })
+        .getAttribute('href'),
+    ).toBe('https://gitlab.com/org/project/-/merge_requests/57');
+  } finally {
+    forge.provider = 'github';
+  }
 });
 
 function selectSection(value: string) {

@@ -10,17 +10,18 @@ import {
   useQueryClient,
   useSessionRelationsQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { type ComponentType, type ReactNode, useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
 import { ErrorState } from '../state';
-import { TaskProposalDetails } from './TaskProposalDetails';
+import { ProposalCard } from './ProposalCard';
 import './TaskShaping.css';
 
 export function TaskProposalCard({
@@ -158,13 +159,27 @@ export function TaskProposalCard({
     }
   }
   return (
-    <section className="task-proposal" aria-label="Task proposal">
-      <span className="task-proposal__eyebrow">
-        {taskId
-          ? 'Task proposal · Accepted'
-          : 'Task proposal · Review before creating'}
-      </span>
-      <TaskProposalDetails proposal={proposal} Text={LazyTaskMarkdown} />
+    <TaskProposalFrame
+      proposal={proposal}
+      Text={LazyTaskMarkdown}
+      state={taskId ? 'Accepted' : 'Review before creating'}
+      actions={
+        <ActionRow
+          overflowLabel="More Task proposal actions"
+          primary={
+            <Button
+              variant="primary"
+              disabled={(!selectedProject || needsSource) && !taskId}
+              pending={create.isPending}
+              pendingLabel="Creating Task…"
+              onClick={() => void accept()}
+            >
+              {taskId ? 'Open Task' : 'Create Task'}
+            </Button>
+          }
+        />
+      }
+    >
       {!taskId && issueRef && (
         <div>
           {mismatch && (
@@ -230,15 +245,78 @@ export function TaskProposalCard({
         conversation.
       </p>
       {failure && <p role="alert">{failure}</p>}
-      <Button
-        variant="primary"
-        disabled={(!selectedProject || needsSource) && !taskId}
-        pending={create.isPending}
-        pendingLabel="Creating Task…"
-        onClick={() => void accept()}
-      >
-        {taskId ? 'Open Task' : 'Create Task'}
-      </Button>
-    </section>
+    </TaskProposalFrame>
+  );
+}
+
+/**
+ * A Task proposal in the proposal frame, with the labels it has always had,
+ * in their order: "Task proposal · <state>" above its title, then its Goal,
+ * Done when and Suggested first step as facts. The card that can create the
+ * Task adds its choices and its action; a read-only card shows the proposal
+ * with its note.
+ */
+function TaskProposalFrame({
+  proposal,
+  Text = 'p',
+  state,
+  children,
+  actions,
+}: {
+  proposal: TaskProposal;
+  Text?: 'p' | ComponentType<{ children: string }>;
+  /** Where the proposal stands, after "Task proposal ·" above the title. */
+  state: string;
+  children?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <ProposalCard
+      className="task-proposal"
+      label="Task proposal"
+      kind={`Task proposal · ${state}`}
+      title={proposal.title}
+      facts={[
+        { label: 'Goal', value: <Text>{proposal.goal}</Text> },
+        {
+          label: 'Done when',
+          value: (
+            <ul>
+              {proposal.doneWhen.map((item, index) => (
+                <li key={index}>
+                  <Text>{item}</Text>
+                </li>
+              ))}
+            </ul>
+          ),
+        },
+        {
+          label: 'Suggested first step',
+          value: <Text>{proposal.firstStep}</Text>,
+        },
+      ]}
+      actions={actions}
+    >
+      {children}
+    </ProposalCard>
+  );
+}
+
+/**
+ * A Task proposal this chat cannot create (a paired chat, a conversation
+ * record, a chat an automation holds): the same frame, read only, with the
+ * note that says where it can be created.
+ */
+export function ReadOnlyTaskProposal({
+  proposal,
+  note,
+}: {
+  proposal: TaskProposal;
+  note: ReactNode;
+}) {
+  return (
+    <TaskProposalFrame proposal={proposal} state="Read only">
+      <p className="task-proposal__note">{note}</p>
+    </TaskProposalFrame>
   );
 }

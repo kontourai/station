@@ -46,7 +46,9 @@ import {
   HIDDEN_ARGUMENT,
   hideRefusedArguments,
   INVALID_TOOL_SERVER_CONFIGURATION,
+  isReservedNewToolServerId,
   type MoveToolServerArgument,
+  reservedToolServerIdMessage,
   secureReferenceNames,
   toolServerConfigIssue,
   toolServerLaunchReadFields,
@@ -93,6 +95,16 @@ import {
  * before any schema validation existed), so it re-validates independently
  * rather than trusting the caller.
  */
+/**
+ * #6655: a new integration may not take an id that is a fixed Station route
+ * under `/api/integrations` (`status`). One stored before the reservation
+ * keeps working; only creating one is refused.
+ */
+function assertNewIntegrationIdAvailable(id: string): void {
+  if (isReservedNewToolServerId(id))
+    throw new Error(reservedToolServerIdMessage(id));
+}
+
 function assertSafeIntegrationId(id: string): void {
   if (!isSafeToolServerId(id)) {
     throw new Error(
@@ -278,6 +290,8 @@ export async function saveIntegrationConfig(
       : undefined;
     if (options.createOnly && current)
       throw new Error('A tool server with this name already exists.');
+    // #6655: refused only when this write would create the record.
+    if (!current) assertNewIntegrationIdAvailable(id);
     if (
       options.expectedReview &&
       (!current ||
@@ -597,6 +611,9 @@ async function publishPluginIntegrationsLocked(
       // #6087: a plugin cannot ship the built-in browser's id. A restore puts
       // back only what was stored before, so it is not refused.
       if (!restoring) assertIntegrationIdNotReserved(id);
+      // #6655: a plugin may keep shipping a stored one, not add a new one.
+      if (!restoring && !existsSync(integrationConfigPath(projectHomeDir, id)))
+        assertNewIntegrationIdAvailable(id);
     }
     if (staged.length === 0 && !existsSync(integrationsDir)) return [];
     await mkdir(integrationsDir, { recursive: true });

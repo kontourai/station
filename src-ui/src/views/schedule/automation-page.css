@@ -99,7 +99,9 @@ p.automation-page__muted {
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--k-space-1) var(--k-space-3);
-  padding: var(--k-space-3) 0;
+  /* Block padding only: the inline edges are the shared link row's, which
+     keeps room for its chevron on a phone (page-layout.css). */
+  padding-block: var(--k-space-3);
   border-bottom: 1px solid var(--k-line);
 }
 

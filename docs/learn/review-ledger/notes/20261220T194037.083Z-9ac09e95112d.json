@@ -1,0 +1,7 @@
+{
+  "revision": "5943c6043fd0ad0834b56c00e71937fb3a1470d8",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Round 3 combined: Details gains the #5873 Default for line (New chats, then Projects whose default Agent runs on the engine, archived excluded), checked against EngineDetails.tsx and projects routes; the #4112 orphaned-start text (recorded failed, refuses turns, no per-session kill, 401 from the proxy, in-flight revocation returns 502, redirects never followed) checked against orchestration-service.ts and the engine OAuth proxy; the installer-output phrase matches main.","inputs":["docs/guides/connections.md"]}
+  ]
+}

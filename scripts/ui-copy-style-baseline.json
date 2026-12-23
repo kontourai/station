@@ -337,7 +337,7 @@
     "src-ui/src/components/chat/TaskProposalCard.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/chat/ToolCallDisplay.tsx": {
+    "src-ui/src/components/chat/ToolCallDetails.tsx": {
       "title-case": 1
     },
     "src-ui/src/components/chat/TranscriptAppTools.tsx": {
@@ -387,9 +387,6 @@
     "src-ui/src/components/conversation-stats/ContextCompactionControl.tsx": {
       "jargon:receipt": 1,
       "jargon:canonical": 1
-    },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "title-case": 10
     },
     "src-ui/src/components/conversation-stats/utils.ts": {
       "title-case": 4

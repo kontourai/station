@@ -67,14 +67,16 @@ on the MCP process working directory.
 
 With the integration registered and attached to an agent, set `API` to the
 selected Station's API base. Include the credentials required by that Station;
-the examples below show the endpoint paths without authentication headers.
+the examples below show the endpoint paths without authentication headers. A
+Station that does not advertise `apiRouteAliasesV1` serves these paths without
+the `/api` prefix.
 
 ```bash
 # Resolve the ref → discovers _meta.ui.resourceUri from the live server
-curl -s "$API/integrations/mcp-ui-demo/ui/status_panel" | jq .
+curl -s "$API/api/integrations/mcp-ui-demo/ui/status_panel" | jq .
 
 # Read the resolved resource content (the HTML above)
-curl -s "$API/integrations/mcp-ui-demo/ui/status_panel/resource" | jq .data.mimeType
+curl -s "$API/api/integrations/mcp-ui-demo/ui/status_panel/resource" | jq .data.mimeType
 ```
 
 ## Going interactive (tool calls)

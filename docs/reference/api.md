@@ -546,6 +546,57 @@ is separate work.
 - Readiness, health, catalog discovery, and a completed model turn are distinct
   observations. Response fields and receipts state which one was observed.
 
+## API route namespace
+
+Station's API lives under `/api`. Route families that were mounted at the
+server root also answer under `/api`
+([mapping](../../src-server/runtime/routes/api-route-aliases.ts)):
+
+| Root path (deprecated) | `/api` path |
+| --- | --- |
+| `/acp/*` | `/api/acp/*` |
+| `/agents/*` | `/api/agent-runtime/*` |
+| `/automations/*` | `/api/automations/*` |
+| `/bedrock/*` | `/api/bedrock/*` |
+| `/config/*` | `/api/config/*` |
+| `/events` | `/api/events` |
+| `/integrations/*` | `/api/integrations/*` |
+| `/invoke` | `/api/invoke` |
+| `/tool-approval/:approvalId` | `/api/tool-approval/:approvalId` |
+| `/monitoring/*` | `/api/monitoring/*` |
+| `/notifications/*` | `/api/notifications/*` |
+| `/remote-task-engines/*` | `/api/remote-task-engines/*` |
+| `/scheduler/*` | `/api/scheduler/*` |
+
+The root `/agents` family is the one name that changes. It holds the agent
+records, tools, workflows, conversations and invoke routes
+(`POST /agents/:slug/invoke` is `POST /api/agent-runtime/:slug/invoke`).
+`/api/agents` was already the enriched Agent catalog, chat and
+unattended-grant routes, which answer differently, so the family takes
+`/api/agent-runtime`.
+
+A request to a family's `/api` path is routed as its root path before any
+route matches, so the handler, authentication, pairing scope and every
+refusal are the same on both paths. Four `/api` mounts under these paths
+keep their own handlers and scope for every path under them, whatever the
+method: `/api/integrations/status`, `/api/notifications/agent`,
+`/api/notifications/preferences` and `/api/notifications/deliveries`.
+For that reason a new tool server cannot take the id `status`; one stored
+before that rule keeps working at `/integrations/status`. Notification ids
+are always generated, so no notification is named after those mounts.
+
+The public handshake advertises `apiRouteAliasesV1` when a host serves these
+`/api` paths. An older host refuses them, so a client that calls an `/api`
+path checks the flag first and keeps the root path otherwise. Station
+Control tools that call Station directly use the `/api` paths. The web app,
+the SDK (including the SDK functions some Station Control tools call) and
+the CLI still call the root paths; the root paths are retired only after
+those clients move. A new route mounted outside `/api` and the
+protocol prefixes (`/v1`, `/mcp`, `/oauth`, `/.well-known`) fails the
+[route-namespace guard](../../src-server/runtime/routes/__tests__/api-route-namespace.test.ts).
+The landing page `/` and the API reference (`/doc`, `/ui`) are pages, not
+API routes, and are registered outside that guard.
+
 ## Project new-chat defaults
 
 A Project chooses how a person's new chat in it starts. `PUT /api/projects/:slug`
@@ -583,6 +634,14 @@ locks `defaultModel` or `defaultLLMProvider`, the Project's
 while it locks `defaultApprovalMode`, `defaultApprovalMode` and
 `defaultApprovalModeSelection` do not. Reads omit those fields, and writes
 treat them as described under [Update App Configuration](#update-app-configuration).
+
+The Project's saved default Agent, `defaultAgent`, is the Agent a new chat
+here starts on when the person has no remembered or recent choice. `GET
+/api/projects` returns it with the other new-chat defaults
+(`defaultProviderId`, `defaultApprovalMode`, `defaultApprovalModeSelection`)
+on each Project the operator lists, so an engine page's **Default for** can
+name the Projects that start on that engine. A shared member's Project view
+omits it.
 
 A chat whose first send carries an explicit **Default** pick
 (`connection-default`) records that pick, and it resolves to the Agent's
@@ -3722,6 +3781,12 @@ The id `station-browser` is reserved for the built-in browser tools: creating
 an integration with it, or changing one through `PUT /integrations/:id`, returns
 400 with an error that names the reserved id
 ([browser tools](browser-and-devices.md#agent-authority-and-human-input)).
+The id `status` is reserved for new integrations, because
+`GET /api/integrations/status` is a Station route
+([API route namespace](#api-route-namespace)). Creating one through this
+route, `POST /integrations/reviewed` or a registry install returns 400 with
+an error that names the id; one stored before the reservation keeps loading,
+editing and deleting at `/integrations/status`.
 
 ### Get Integration
 

@@ -7,11 +7,11 @@ import { type MouseEvent, useRef } from 'react';
  * `document.body`, or merely a sibling — dismisses itself the moment the user
  * presses that trigger, before the press has become a click. Pressing a button
  * moves focus to it, which is a `focusout` of the menu container, and
- * `useMenuFocus` closes on that; `NotificationHistory` additionally closes on
- * any `mousedown` outside its panel (`NotificationHistory.tsx:294-311`). React
- * flushes the close, and only then does `click` arrive at a trigger whose
- * handler now reads `open === false` and opens the menu straight back up. The
- * control looks inert: it can be pressed forever and the menu never shuts.
+ * `useMenuFocus` closes on that, as it does on a press outside a panel that
+ * does not name the trigger as its anchor. React flushes the close, and only
+ * then does `click` arrive at a trigger whose handler now reads
+ * `open === false` and opens the menu straight back up. The control looks
+ * inert: it can be pressed forever and the menu never shuts.
  *
  * A functional updater does not save it. `setOpen((current) => !current)` runs
  * after the flush, so `current` is the `false` the dismissal just wrote.

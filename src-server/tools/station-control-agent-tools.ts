@@ -2,9 +2,9 @@ import {
   createAgentRaw,
   deleteAgentRaw,
   deleteConversation,
-  fetchAgentsBare,
   forkConversation,
   getConversationMessages,
+  getJson,
   listAgentConversationPage,
   listAgentConversations,
   updateAgentRaw,
@@ -89,11 +89,23 @@ export function buildAgentPayload(params: {
   };
 }
 
+/**
+ * The bare agent listing (`GET /agents`), read at its `/api` path (#6655).
+ * The root `/agents` family answers at `/api/agent-runtime`, because
+ * `/api/agents` is the separate enriched catalog. The parsed body is passed
+ * through untouched, as `fetchAgentsBare` does for SDK callers.
+ */
+async function readAgentListing(): Promise<unknown> {
+  const response = await getJson(
+    `${controlApiBase()}/api/agent-runtime`,
+    controlRequestOptions(),
+  );
+  return response.json();
+}
+
 export function registerAgentTools(server: StationControlToolRegistry) {
   server.tool('list_agents', 'List all configured agents', {}, async () =>
-    jsonToolResult(
-      await fetchAgentsBare(controlApiBase(), controlRequestOptions()),
-    ),
+    jsonToolResult(await readAgentListing()),
   );
 
   server.tool(
@@ -101,15 +113,16 @@ export function registerAgentTools(server: StationControlToolRegistry) {
     'Get agent details by slug',
     { slug: z.string() },
     // No route serves one agent on the bare `/agents` mount (it registers
-    // only `GET /`), so this picks the agent out of that same listing
+    // only `GET /`, at `/api/agent-runtime`), so this picks the agent out of
+    // that same listing
     // `list_agents` reads. The enriched `GET /api/agents/:slug` would serve
     // it directly, but it is a dispatch leaf: sharing it with this read
     // would loosen every dispatch tool's guard on it.
     async ({ slug }) => {
-      const listing = (await fetchAgentsBare(
-        controlApiBase(),
-        controlRequestOptions(),
-      )) as { success?: unknown; data?: unknown };
+      const listing = (await readAgentListing()) as {
+        success?: unknown;
+        data?: unknown;
+      };
       if (listing?.success !== true || !Array.isArray(listing.data))
         return jsonToolResult(listing);
       const agent = listing.data.find(

@@ -183,8 +183,8 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       });
       expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
 
-      // Close the way a user does: a click anywhere outside the popover.
-      fireEvent.mouseDown(document.body);
+      // Close the way a user does: a press anywhere outside the popover.
+      fireEvent.pointerDown(document.body);
       expect(onClose).toHaveBeenCalled();
       rerenderWith(false);
 

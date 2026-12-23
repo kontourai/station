@@ -26,7 +26,7 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
 
-    "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
+    "src-ui/src/components/AnchoredMenu.tsx",
 
     "src-ui/src/components/project-sidebar/useProjectSidebarState.ts",
 

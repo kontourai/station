@@ -240,6 +240,12 @@ export const STATION_CAPABILITY_FLAGS: Readonly<StationCapabilityFlags> = {
   // personal-layouts.ts) stores the order of the caller's apps. A static
   // fact: the off `pane-apps` preview answers its own typed 404.
   personalAppOrder: true,
+  // #6655: every root API family also answers under `/api`
+  // (src-server/runtime/routes/api-route-aliases.ts), with the same handler,
+  // authorization and scope as its root path. Installed unconditionally by
+  // the runtime HTTP boundary (configureRuntimeHttp), so served in every
+  // mode.
+  apiRouteAliasesV1: true,
 };
 
 /** Deployment facts that decide whether a build-supported route can serve. */

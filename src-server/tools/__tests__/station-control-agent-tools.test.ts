@@ -96,7 +96,8 @@ describe('station-control agent tools', () => {
   test('get_agent returns one agent from GET /agents and refuses an unknown slug', async () => {
     const requested: string[] = [];
     const app = new Hono();
-    app.get('/agents', (c) => {
+    // #6655: the bare listing is read at its `/api` path.
+    app.get('/api/agent-runtime', (c) => {
       requested.push(new URL(c.req.url).pathname);
       return c.json({
         success: true,
@@ -180,7 +181,7 @@ describe('station-control agent tools', () => {
         slug: 'nobody',
       })) as ToolResult;
       expect(missing.isError).toBe(true);
-      expect(requested).toEqual(new Array(5).fill('/agents'));
+      expect(requested).toEqual(new Array(5).fill('/api/agent-runtime'));
     } finally {
       if (previousBase === undefined) delete process.env.STATION_API_BASE;
       else process.env.STATION_API_BASE = previousBase;

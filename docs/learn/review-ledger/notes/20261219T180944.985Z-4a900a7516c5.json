@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Checked: only the cited automations-inbox record's phone and proposal-frame amendments changed; this index's slice summary still holds.","inputs":["docs/design/first-release.md","docs/design/first-release-automations-inbox.md"]}
+  ]
+}

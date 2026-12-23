@@ -422,79 +422,88 @@ for (const width of [1440, 390]) {
         });
         let unavailable = true;
         let attempts = 0;
-        await page.route('**/api/search', async (route) => {
-          if (route.request().method() !== 'POST')
-            return rejectUnexpectedFixtureRequest(route);
-          const request = route.request().postDataJSON();
-          expect(request.filters.projectId).toBe(slug);
-          if (request.query === 'removed scope') {
+        // Search asks for `?include=provider` (#4834), so match the path,
+        // not the URL.
+        await page.route(
+          (url) => url.pathname === '/api/search',
+          async (route) => {
+            if (route.request().method() !== 'POST')
+              return rejectUnexpectedFixtureRequest(route);
+            const request = route.request().postDataJSON();
+            expect(request.filters.projectId).toBe(slug);
+            if (request.query === 'removed scope') {
+              await route.fulfill({
+                status: 400,
+                json: {
+                  success: false,
+                  error: 'Unknown project',
+                  code: 'project_not_found',
+                },
+              });
+              return;
+            }
+            if (request.query === 'unavailable fixture') attempts++;
+            if (request.query === 'unavailable fixture' && unavailable) {
+              await route.fulfill({
+                status: 503,
+                json: { success: false, error: 'Search unavailable' },
+              });
+              return;
+            }
+            const version = 'station.unified-search/v1';
+            const providerId = 'station.tasks';
+            const owner = { kind: 'station', stationId: 'fixture-station' };
             await route.fulfill({
-              status: 400,
               json: {
-                success: false,
-                error: 'Unknown project',
-                code: 'project_not_found',
-              },
-            });
-            return;
-          }
-          if (request.query === 'unavailable fixture') attempts++;
-          if (request.query === 'unavailable fixture' && unavailable) {
-            await route.fulfill({
-              status: 503,
-              json: { success: false, error: 'Search unavailable' },
-            });
-            return;
-          }
-          const version = 'station.unified-search/v1';
-          const providerId = 'station.tasks';
-          const owner = { kind: 'station', stationId: 'fixture-station' };
-          await route.fulfill({
-            json: {
-              success: true,
-              data: {
-                version,
-                state: request.query === 'no matches' ? 'complete' : 'partial',
-                sources: [
-                  {
-                    providerId,
-                    owner,
-                    state:
-                      request.query === 'no matches' ? 'available' : 'partial',
-                  },
-                ],
-                results: Array.from(
-                  { length: request.query === 'no matches' ? 0 : 12 },
-                  (_, index) => ({
-                    version,
-                    owner,
-                    providerId,
-                    id: `fixture-task-${index}`,
-                    key: `fixture-key-${index}`,
-                    kind: 'task',
-                    title: `Release checklist ${index + 1}`,
-                    snippet: 'Review the deployment checklist before shipping.',
-                    scope: {
-                      projectId: slug,
-                      taskId: `fixture-task-${index}`,
+                success: true,
+                data: {
+                  version,
+                  state:
+                    request.query === 'no matches' ? 'complete' : 'partial',
+                  sources: [
+                    {
+                      providerId,
+                      owner,
+                      state:
+                        request.query === 'no matches'
+                          ? 'available'
+                          : 'partial',
                     },
-                    matchedFields: ['title'],
-                    currentness: {
-                      state: 'current',
-                      observedAt: '2026-01-01T00:00:00.000Z',
-                    },
-                    relevance: 1,
-                    openIntent: {
+                  ],
+                  results: Array.from(
+                    { length: request.query === 'no matches' ? 0 : 12 },
+                    (_, index) => ({
+                      version,
+                      owner,
+                      providerId,
+                      id: `fixture-task-${index}`,
+                      key: `fixture-key-${index}`,
                       kind: 'task',
-                      projectId: slug,
-                      taskId: `fixture-task-${index}`,
-                    },
-                  }),
-                ),
+                      title: `Release checklist ${index + 1}`,
+                      snippet:
+                        'Review the deployment checklist before shipping.',
+                      scope: {
+                        projectId: slug,
+                        taskId: `fixture-task-${index}`,
+                      },
+                      matchedFields: ['title'],
+                      currentness: {
+                        state: 'current',
+                        observedAt: '2026-01-01T00:00:00.000Z',
+                      },
+                      relevance: 1,
+                      openIntent: {
+                        kind: 'task',
+                        projectId: slug,
+                        taskId: `fixture-task-${index}`,
+                      },
+                    }),
+                  ),
+                },
               },
-            },
-          });
-        });
+            });
+          },
+        );
 
         await page.goto(`/projects/${slug}`);
         const trigger = page.getByRole('button', {

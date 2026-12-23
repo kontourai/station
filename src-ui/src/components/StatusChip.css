@@ -36,6 +36,9 @@
   background: var(--st-success);
 }
 
+/* The caution word keeps its darker ink, not the kit caution the Home rows
+   use: the kit caution on this fill is under 4.5:1 on the light page
+   (caution-pill-contrast.chromium.test.tsx records the ratios). */
 .status-pill--caution {
   background: var(--st-warning-soft);
   color: var(--st-warning-ink);

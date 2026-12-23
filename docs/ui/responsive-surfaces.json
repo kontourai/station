@@ -100,12 +100,6 @@
       "evidence": "tests/coding-layout-plan-panel.spec.ts"
     },
     {
-      "path": "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
-    },
-    {
       "path": "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx",
       "strategy": "covered",
       "contract": "Dialog",
@@ -176,11 +170,6 @@
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
       "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
-    },
-    {
-      "path": "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
-      "strategy": "covered",
-      "evidence": "src-ui/src/__tests__/ProjectSidebarRow.test.tsx covers focus, pointer dismissal, StrictMode and canonical navigation; ProjectSidebar.test.tsx retires the portal on mobile presentation changes. A nonmodal desktop rail popup; the mobile drawer owns phone navigation."
     },
     {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",

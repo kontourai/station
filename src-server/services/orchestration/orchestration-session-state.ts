@@ -1363,8 +1363,10 @@ function latestTurnTerminalEvent(
  * card names the same turn as this summary; only the sequence says which of
  * the two is later, and only within one stream epoch (a replacement event store
  * restarts the numbering). The sequence fields are absent where the caller
- * holds payloads only, and when the terminal fact is a process-level error that
- * names no turn.
+ * holds payloads only. A process-level error that names no turn keeps its own
+ * terminal sequence but is not assigned to a turn: the summary then carries
+ * `lastTurnTerminalSequence` with no terminal turn id, so a client still orders
+ * it by the host's sequence rather than by time.
  */
 function turnIdentityFields(
   events: CanonicalRuntimeEvent[],
@@ -1389,10 +1391,9 @@ function turnIdentityFields(
       : anchor
         ? { turnId: anchor.turnId, invocationId: anchor.invocationId }
         : undefined;
-  const terminalSequence =
-    terminal?.turnId && terminal.eventId
-      ? sequences?.get(terminal.eventId)
-      : undefined;
+  const terminalSequence = terminal?.eventId
+    ? sequences?.get(terminal.eventId)
+    : undefined;
   const activeStart = active
     ? activeTurnStartEvent(events, active.turnId)
     : undefined;

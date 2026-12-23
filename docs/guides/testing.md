@@ -1541,15 +1541,19 @@ methods, and callbacks, including nested functions. The default ceilings are
 1,000 lines per file and 700 per function. Larger sources have individual
 ceilings in [`source-size-baseline.json`](../../scripts/source-size-baseline.json).
 
+The baseline is enforced (`"enforced": true`, #6136). The flag has two
+settings:
+
 - **Advisory (`"enforced": false`).** Overages appear in the logs and the
-  build continues, including for PRs already armed when the ratchet lands.
-  `npm run source-size:ratchet -- --update` records current sizes, including
-  increases.
+  build continues. `npm run source-size:ratchet -- --update` records current
+  sizes, including increases. A branch whose common ancestor with
+  `origin/main` is enforced cannot return to this setting.
 - **Enforced (`"enforced": true`).** Overages fail the check. After shrinking
   a large file or function, run the same update command to lower its ceiling
   or drop its entry if it fits the default. If a necessary edit adds lines
-  to a file at its ceiling, remove or extract at least as many lines. An
-  extraction into newly written code still uses the default ceilings.
+  to a file at its ceiling, remove or extract at least as many lines.
+  Newly written code gets the default ceilings; only a moved function keeps
+  its ceiling, as described below.
   The gate compares proposed ceilings with the common ancestor of the branch
   and `origin/main` once that ancestor has enforcement enabled. A branch
   must keep enforcement enabled and merge `origin/main` if it predates the
@@ -1567,11 +1571,12 @@ including imports and other code, must fit within that ceiling. The source
 file gives up the transferred lines, down to the 1,000-line default. Run
 the update command to record the new paths and measured sizes.
 
-The owner enables enforcement in a follow-up PR when the queue is ready.
-Merge current `origin/main`, run the update command while still in advisory
-mode, set `"enforced": true`, and commit both changes together. Run the
-ratchet again to verify the refreshed snapshot. The advisory base allows
-that refresh, and subsequent branches inherit shrink-only ceilings.
+Enforcement was switched on by merging current `origin/main`, running the
+update command while still in advisory mode, and setting `"enforced": true`
+in the same change. A branch that combines that change with other work
+before it lands repeats those steps on the combined branch: its common
+ancestor is still advisory, so the refresh is allowed. Branches that start
+after it lands inherit shrink-only ceilings.
 
 ### Pre-push orchestration transfer gate
 

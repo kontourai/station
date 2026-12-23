@@ -1,0 +1,13 @@
+{
+  "revision": "9b5f4c9677108b8bd4314f4a8e336a5f44f55c3d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked against every citing page: the read-only Task brief shown while its frame loads, or if it cannot, leads with 'Task proposal · Read only' as before; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked against every citing page: the read-only Task brief shown while its frame loads, or if it cannot, leads with 'Task proposal · Read only' as before; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked against every citing page: the read-only Task brief shown while its frame loads, or if it cannot, leads with 'Task proposal · Read only' as before; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked against every citing page: the read-only Task brief shown while its frame loads, or if it cannot, leads with 'Task proposal · Read only' as before; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

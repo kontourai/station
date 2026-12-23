@@ -737,10 +737,8 @@
       "legacy-token:--text-primary": 1,
       "legacy-token:--text-secondary": 1
     },
-    "src-ui/src/components/chat/ToolCallDisplay.tsx": {
-      "alert-with-action:div": 1,
-      "bespoke-action:\"tool-call__approve-btn tool-call__approve-btn--secondary\"": 1,
-      "literal-alert:div": 1
+    "src-ui/src/components/chat/ToolCallDetails.tsx": {
+      "bespoke-action:\"tool-call__approve-btn tool-call__approve-btn--secondary\"": 1
     },
     "src-ui/src/components/chat/TurnActionsMenu.css": {
       "legacy-token:--text-tertiary": 1
@@ -1488,21 +1486,8 @@
     "src-ui/src/components/session-detail/SessionDetail.tsx": {
       "literal-alert:p": 2
     },
-    "src-ui/src/components/session-detail/SessionDetailErrors.tsx": {
-      "literal-alert:p": 1
-    },
     "src-ui/src/components/session-detail/SessionDetailMoreMenu.tsx": {
       "bespoke-action:\"button button--secondary session-detail-more__trigger\"": 1
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "legacy-token:--status-error": 2,
-      "legacy-token:--border-primary": 1,
-      "legacy-token:--bg-secondary": 1,
-      "legacy-token:--text-primary": 1,
-      "legacy-token:--text-muted": 1
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.tsx": {
-      "literal-alert:div": 1
     },
     "src-ui/src/components/session/SessionConversationItem.tsx": {
       "bespoke-action:{`session-item__action-btn${\n            copyState === 'failed' ? ' copy-affordance--failed' : ''\n          }`}": 1,

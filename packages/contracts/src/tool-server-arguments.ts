@@ -606,3 +606,22 @@ export function toolServerConfigIssue(input: {
   }
   return undefined;
 }
+
+/**
+ * #6655: ids a NEW tool server may not take. A tool server's routes answer
+ * at `/api/integrations/<id>`, and these ids are fixed Station routes there
+ * (`GET /api/integrations/status`), which would answer instead. A tool
+ * server stored under one before it was reserved keeps working at its root
+ * path (`/integrations/<id>`); only creating one is refused.
+ */
+export const RESERVED_NEW_TOOL_SERVER_IDS: readonly string[] = ['status'];
+
+/** Whether a new tool server may not be created under `id`. */
+export function isReservedNewToolServerId(id: string): boolean {
+  return RESERVED_NEW_TOOL_SERVER_IDS.indexOf(id) !== -1;
+}
+
+/** The refusal Station shows for a reserved new tool-server id. */
+export function reservedToolServerIdMessage(id: string): string {
+  return `The id '${id}' is reserved for a Station route. Choose another id for this tool server.`;
+}

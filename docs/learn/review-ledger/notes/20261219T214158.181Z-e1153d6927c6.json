@@ -1,0 +1,7 @@
+{
+  "revision": "e9628c076561c52b24210a4c04bd5b97f9373b81",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked: ProjectLayoutRenderer only passes the pane host a close selection (clear past the Coding fold, successor below it); no setting, device record or settings surface changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]}
+  ]
+}

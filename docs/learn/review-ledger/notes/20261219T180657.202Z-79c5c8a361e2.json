@@ -1,0 +1,13 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked against every citing page: only the read-only Task proposal now renders in the shared proposal frame (Read only status, same note copy); message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked against every citing page: only the read-only Task proposal now renders in the shared proposal frame (Read only status, same note copy); message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked against every citing page: only the read-only Task proposal now renders in the shared proposal frame (Read only status, same note copy); message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked against every citing page: only the read-only Task proposal now renders in the shared proposal frame (Read only status, same note copy); message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

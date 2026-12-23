@@ -1381,13 +1381,14 @@ describe('station#2051: credentialed loopback boundary', () => {
       extraRoutes: [
         {
           method: 'GET',
-          path: '/notifications',
+          path: '/unmapped-labels',
           onReached,
         },
       ],
     });
 
-    const response = await request('/api/notifications', {}, '127.0.0.1');
+    // Not an API family's `/api` path (#6655 routes those as the family).
+    const response = await request('/api/unmapped-labels', {}, '127.0.0.1');
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
@@ -1398,8 +1399,8 @@ describe('station#2051: credentialed loopback boundary', () => {
       expect.objectContaining({
         reason: 'route_scope_unmapped',
         method: 'GET',
-        path: '/api/notifications',
-        routeLabel: 'api/notifications',
+        path: '/api/unmapped-labels',
+        routeLabel: 'api/unmapped-labels',
       }),
     );
   });

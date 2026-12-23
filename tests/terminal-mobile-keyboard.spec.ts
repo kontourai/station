@@ -242,7 +242,9 @@ test.describe('Coding terminal on a phone keyboard', () => {
     // context back, as it does when the phone switches apps. Shown again, it
     // must draw the same screen, not a blank one.
     await expect(terminal).toHaveAttribute('data-renderer', 'webgl2');
-    const first = page.getByRole('tabpanel', { name: 'Shell 1' });
+    // One shell draws no tab strip (#3047), so its view is found by place:
+    // the first terminal view stays Shell 1's when a second one opens.
+    const first = page.locator('.coding-layout__terminal-body > div').first();
     const canvas = first.locator('.station-terminal canvas');
     // Unfocused, so the cursor is drawn as an outline in both captures.
     for (const key of ['Tab', 'Shift+Tab']) {
@@ -298,7 +300,14 @@ test.describe('Coding terminal on a phone keyboard', () => {
     await page
       .getByRole('button', { name: 'Close Shell 2', exact: true })
       .tap();
-    await expect(tabs.getByRole('tab')).toHaveCount(1);
+    // One shell again: no terminal strip, only its own controls (#3047).
+    // The page around it has tabs of its own (the project frame's).
+    await expect(
+      page.getByRole('tablist', { name: 'Terminal tabs' }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Close Shell 1', exact: true }),
+    ).toBeVisible();
     await expect.poll(drawsTheSameScreen).toBe(true);
 
     // A long touch on the output selects the word under it, and the menu

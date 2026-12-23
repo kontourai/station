@@ -242,8 +242,11 @@ describe('every writer of an engine’s proxy route asks the proxy first', () =>
       'fetch',
       (input: string | URL | Request, init?: RequestInit) => {
         const url = new URL(String(input));
-        return url.pathname.startsWith('/config/')
-          ? s.routes.request(url.pathname, init)
+        // Station Control calls `/api/config/...` (#6655); this harness mounts
+        // the config routes at their root path, as the alias mapping does.
+        const path = url.pathname.replace(/^\/api(?=\/config\/)/, '');
+        return path.startsWith('/config/')
+          ? s.routes.request(path, init)
           : realFetch(input, init);
       },
     );

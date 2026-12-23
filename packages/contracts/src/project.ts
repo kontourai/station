@@ -289,6 +289,12 @@ export interface ProjectMetadata {
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
+  /**
+   * The saved Agent new chats here start on ({@link ProjectConfig.defaultAgent}),
+   * with the other new-chat defaults, so a list (an engine's **Default for**)
+   * can name the Projects that start on an engine without reading each one.
+   */
+  defaultAgent?: AgentId;
   /** See {@link ProjectConfig.position}; the list route returns projects sorted by it. */
   position?: number;
   /** See {@link ProjectConfig.lifecycle}. */

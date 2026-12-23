@@ -2697,9 +2697,11 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       await open();
 
       expect(rowsOf('Actions')).toContain('New chat');
-      expect(document.querySelectorAll('.command-palette__key')).toHaveLength(
-        0,
-      );
+      expect(
+        screen
+          .getByRole('dialog', { name: 'Command palette' })
+          .querySelectorAll('kbd'),
+      ).toHaveLength(0);
       expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
       // A row with no kind tag shows nothing on the right.
       const row = screen.getByRole('option', { name: /^New chat/ });
@@ -2715,14 +2717,11 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     const row = screen.getByRole('option', { name: /^New chat/ });
     const chord = row.querySelector('kbd');
     expect(chord?.textContent).toMatch(/^(⌘T|Ctrl\+T)$/);
-    expect(chord?.className).toBe('command-palette__key');
+    expect(chord?.className).toBe('keycap');
     await screen.findByRole('list', { name: 'Palette keys' });
     const keycaps = Array.from(document.querySelectorAll('kbd'));
     expect(keycaps.length).toBeGreaterThan(4);
-    // The palette's `command-palette__key` is the shared Keycap rule's alias.
-    for (const keycap of keycaps) {
-      expect(['keycap', 'command-palette__key']).toContain(keycap.className);
-    }
+    for (const keycap of keycaps) expect(keycap.className).toBe('keycap');
   });
 
   // Change 6: the footer's hints.

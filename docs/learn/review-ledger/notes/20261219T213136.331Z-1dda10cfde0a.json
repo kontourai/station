@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chats and Search linked pull request paragraphs against GlobalFind (new forge-named labels; matching unchanged) and the inbox row time slot against ChatDockInboxRows (sub-agent recency now on phones too). No claim here contradicts either change.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

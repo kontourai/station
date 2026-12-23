@@ -1316,6 +1316,18 @@ export interface StationCapabilityFlags {
   /** Waiting public access requests require a six-digit matching number. */
   accessRequestMatchNumberV1?: boolean;
   /**
+   * #6655: every API family once mounted at the server root also answers
+   * under `/api`, with the same handler, authorization and scope as its root
+   * path: `/api/scheduler`, `/api/notifications`, `/api/events`,
+   * `/api/config`, `/api/acp`, `/api/integrations`, `/api/automations`,
+   * `/api/monitoring`, `/api/bedrock`, `/api/remote-task-engines`,
+   * `/api/invoke`, `/api/tool-approval`, and `/api/agent-runtime` for the
+   * root `/agents` family (`/api/agents` is the separate Agent catalog). A
+   * host without it refuses those `/api` paths, so a client keeps the root
+   * path there.
+   */
+  apiRouteAliasesV1?: boolean;
+  /**
    * #5067: the Project Library (`/api/projects/:slug/library…`): uploads and
    * kept Task outputs in one list. Absent on hosted deployments.
    */

@@ -6,6 +6,7 @@ import {
   type UnifiedSearchOpenResolution,
   type UnifiedSearchRequest,
   type UnifiedSearchResponse,
+  type UnifiedSearchResult,
 } from '@kontourai/station-contracts/unified-search';
 import {
   type ApiRequestScope,
@@ -189,21 +190,6 @@ function response(value: unknown): value is UnifiedSearchResponse {
     value.results.every(
       (result) =>
         record(result) &&
-        keys(result, [
-          'version',
-          'key',
-          'providerId',
-          'owner',
-          'id',
-          'kind',
-          'scope',
-          'title',
-          'snippet',
-          'matchedFields',
-          'currentness',
-          'relevance',
-          'openIntent',
-        ]) &&
         kinds.includes(String(result.kind)) &&
         (result.scope === undefined || scope(result.scope)) &&
         result.version === UNIFIED_SEARCH_V1 &&
@@ -213,6 +199,7 @@ function response(value: unknown): value is UnifiedSearchResponse {
         owner(result.owner) &&
         text(result.title) &&
         (result.snippet === undefined || text(result.snippet)) &&
+        (result.provider === undefined || text(result.provider)) &&
         Array.isArray(result.matchedFields) &&
         result.matchedFields.length <= 6 &&
         result.matchedFields.every((field) =>
@@ -261,6 +248,7 @@ async function query<T>(
   body: unknown,
   parse: (value: unknown) => value is T,
   options: UnifiedSearchRequestOptions,
+  search = '',
 ): Promise<T> {
   let status = 0;
   try {
@@ -273,7 +261,7 @@ async function query<T>(
     const captured = JSON.stringify(body);
     if (captured.length > 12 * 1024) throw new UnifiedSearchRequestError(0);
     const result = await mutateJson(
-      `${apiBase}/api/search${path}`,
+      `${apiBase}/api/search${path}${search}`,
       'POST',
       { ...options, readOnly: true, maxResponseBytes: 256 * 1024 },
       JSON.parse(captured),
@@ -296,13 +284,51 @@ async function query<T>(
       : new UnifiedSearchRequestError(status);
   }
 }
-/** Every caller must pass a host-captured scope; old servers are unsupported, never empty. */
-export function searchStation(
+/**
+ * The fields of a search row this client knows. A newer Station may add a
+ * row field (a host never sends one a client did not ask for, but a client
+ * must not fail on one): it is dropped here, so only fields validated above
+ * reach a caller or the query cache.
+ */
+function knownResultFields(result: UnifiedSearchResult): UnifiedSearchResult {
+  const { scope, snippet, provider } = result;
+  return {
+    version: result.version,
+    key: result.key,
+    providerId: result.providerId,
+    owner: result.owner,
+    id: result.id,
+    kind: result.kind,
+    ...(scope === undefined ? {} : { scope }),
+    title: result.title,
+    ...(snippet === undefined ? {} : { snippet }),
+    matchedFields: result.matchedFields,
+    currentness: result.currentness,
+    relevance: result.relevance,
+    openIntent: result.openIntent,
+    ...(provider === undefined ? {} : { provider }),
+  };
+}
+/**
+ * Every caller must pass a host-captured scope; old servers are unsupported,
+ * never empty. It asks for each linked pull request row's forge
+ * (`?include=provider`); a Station from before that option ignores it and
+ * its rows carry no `provider`.
+ */
+export async function searchStation(
   apiBase: string,
   request: UnifiedSearchRequest,
   options: UnifiedSearchRequestOptions,
 ) {
-  return query(apiBase, '', request, response, options);
+  const data = await query(
+    apiBase,
+    '',
+    request,
+    response,
+    options,
+    '?include=provider',
+  );
+  return { ...data, results: data.results.map(knownResultFields) };
 }
 /** Resolve again immediately before navigation. Never derive an event id from an old anchor. */
 export function resolveSearchOpen(

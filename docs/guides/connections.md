@@ -1340,7 +1340,11 @@ opens on that entry's first step.
 An engine's page names the engine once, in the page header, and the eyebrow is the way back to Engines.
 The main column holds **Runs through**, the account and its **Activity**, **Sign-in**,
 installation, **Models**, **Knowledge and docs**, **About** and **Advanced**, where applicable.
-The aside shows **Details**, including **Used by**, and what happens when an account runs out. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
+The aside shows **Details**, including **Used by**, and what happens when an account runs out.
+**Details** shows **Default for** when something starts on the engine: **New chats** when
+the Station's default for new chats runs on it, then each Project whose default Agent (set in
+the Project's settings) runs on it, for example "New chats · Acme Web". Archived Projects are
+not listed. **About**, **Advanced**, **Allowance history**, its **View observations**, **What the installer printed** and
 the recovery details open and close with one toggle. A broken program path opens
 **Advanced** by default. **Details** names the computer the
 sign-in is on by its own name; with no name it says "this computer" only on that computer itself. An engine that
@@ -2851,17 +2855,28 @@ text, except upstream 401: Station refreshes once, then returns HTTP 403 with
 “Open Customize › Tools” needs-sign-in guidance if authorization is missing
 or rejected again. That response has no `WWW-Authenticate` and does not invite
 the engine to discover OAuth on Station. Transient refresh unavailability
-returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401.
-Remote 3xx (including 304) map to HTTP 502; redirects are refused. A GET refusal
+returns HTTP 503. Invalid, expired or revoked proxy credentials return HTTP 401
+when a request arrives. A credential revoked while its request is in flight
+returns HTTP 502 instead, and the remote result is not forwarded. Remote
+redirects (301, 302, 303, 307 and 308) are refused and never followed; like
+other remote 3xx responses (including 304), they return HTTP 502. A GET refusal
 with HTTP 405 (and `Allow`, when supplied) tells the engine there is no optional
 SSE stream. Remote 429 forwards `Retry-After`. Remote authentication headers,
 cookies and error prose are never forwarded to the engine.
 
-A start command that fails during post-creation attachment or binding revokes
-its proxy credentials and attempts to stop that Session. If the stop fails or
+A start command that fails after the engine created its Session revokes
+its proxy credentials and attempts to stop that Session. This covers recording
+the start, attachment, the check that the start is still current (an aborted
+start, or an adapter replaced while starting) and binding. If the stop fails or
 times out, Station logs the cleanup failure and preserves the original start
 error and ownership; it does not retire a current adapter or stop unrelated
-Sessions. Only a replaced adapter may be retired. An indeterminate
+Sessions. Only a replaced adapter may be retired, so an aborted start on a
+current adapter whose stop fails no longer retires that adapter. The Session
+whose stop failed is recorded as failed, not `ready`, and refuses every turn
+and command; it stays that way until its engine exits. Station has no control
+to kill a single Session's engine process, so that process can keep running
+until it exits or the adapter is restarted or retired. Its tool calls fail
+with HTTP 401 from the proxy in the meantime. An indeterminate
 accepted-receipt write retains the known Session for reconciliation and must
 not be retried automatically.
 

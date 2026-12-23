@@ -2,7 +2,11 @@ import type {
   ConversationPullRequestLinkObservation,
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
-import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type PullRequestListWording,
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
 import {
   useCheckoutPullRequestPages,
@@ -127,14 +131,21 @@ function rowGroup(
   return 'Repository';
 }
 
-function ListSkeleton({ compact }: { compact: boolean }) {
+function ListSkeleton({
+  compact,
+  plural,
+}: {
+  compact: boolean;
+  /** The checkout's list name, `merge requests` on GitLab (#4834). */
+  plural: string;
+}) {
   return (
     <div
       className={
         compact ? 'pull-requests-panel pull-requests-panel--preview' : undefined
       }
     >
-      <SkeletonList count={3} label="Loading pull requests" />
+      <SkeletonList count={3} label={`Loading ${plural}`} />
     </div>
   );
 }
@@ -238,6 +249,9 @@ export function PullRequestsPanel({
     result,
     lastKnown,
   } = useCheckoutPullRequests(projectSlug, activeRepoRoot ?? undefined, filter);
+  // What this checkout's forge calls its list ("Merge requests" on GitLab),
+  // and, once the chat's links from other forges join it, the whole panel.
+  const checkoutList = pullRequestListWording(identity ? [identity] : []);
   const paginationKey = JSON.stringify([
     projectSlug,
     activeRepoRoot,
@@ -356,7 +370,7 @@ export function PullRequestsPanel({
     !keepReview &&
     (context.isLoading || (context.isPending && !context.data))
   )
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton compact={compact} plural={checkoutList.plural} />;
   if (!keepReview && context.error && !context.data) {
     return (
       <Note
@@ -430,7 +444,7 @@ export function PullRequestsPanel({
   ) : null;
   if (review && !compact) return review;
   if (!review && pullRequests.isLoading)
-    return <ListSkeleton compact={compact} />;
+    return <ListSkeleton compact={compact} plural={checkoutList.plural} />;
   if (!review && pullRequests.error && !lastKnown) {
     return (
       <Note
@@ -445,7 +459,7 @@ export function PullRequestsPanel({
     return (
       <Note
         tone="error"
-        text={result?.reason ?? 'Pull requests could not be read'}
+        text={result?.reason ?? `${checkoutList.heading} could not be read`}
         onRetry={() => void pullRequests.refetch()}
       />
     );
@@ -481,6 +495,10 @@ export function PullRequestsPanel({
     ),
   );
   const elsewhere = links.filter((link) => !listedKeys.has(linkKey(link)));
+  const panelList = pullRequestListWording([
+    ...(identity ? [identity] : []),
+    ...elsewhere,
+  ]);
   const explicitByKey = new Map(
     links
       .filter((link) => link.source === 'explicit')
@@ -653,13 +671,13 @@ export function PullRequestsPanel({
   const list = (
     <section
       className={`pull-requests-panel${compact ? ' pull-requests-panel--preview' : ''}`}
-      aria-label="Pull requests"
+      aria-label={panelList.heading}
     >
       <div className="pull-requests-panel__bar">
         {compact ? (
           <Input
             type="search"
-            aria-label="Search loaded pull requests"
+            aria-label={`Search loaded ${panelList.plural}`}
             placeholder="Search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -721,6 +739,7 @@ export function PullRequestsPanel({
           rows={[...linkedRows, ...listedRows]}
           search={search}
           onClear={() => setSearch('')}
+          list={panelList}
         />
       ) : (
         <>
@@ -738,8 +757,8 @@ export function PullRequestsPanel({
             <Note
               text={
                 filter === 'ALL'
-                  ? 'No pull requests'
-                  : `No ${filter.toLowerCase()} pull requests`
+                  ? `No ${checkoutList.plural}`
+                  : `No ${filter.toLowerCase()} ${checkoutList.plural}`
               }
             />
           ) : (
@@ -753,7 +772,8 @@ export function PullRequestsPanel({
         <Note
           tone="error"
           text={
-            pageResults.at(-1)?.reason ?? 'More pull requests could not be read'
+            pageResults.at(-1)?.reason ??
+            `More ${checkoutList.plural} could not be read`
           }
           onRetry={() => void lastPage.refetch()}
         />
@@ -807,7 +827,7 @@ export function PullRequestsPanel({
     >
       <nav
         ref={rail}
-        aria-label="Pull request navigation"
+        aria-label={`${checkoutList.headingNoun} navigation`}
         className="pull-requests-workspace__list"
         onKeyDown={(event) => {
           if (
@@ -833,7 +853,7 @@ export function PullRequestsPanel({
         }}
       >
         {context.isLoading || pullRequests.isLoading ? (
-          <ListSkeleton compact />
+          <ListSkeleton compact plural={checkoutList.plural} />
         ) : !identity ? (
           <Note
             tone="error"
@@ -843,7 +863,7 @@ export function PullRequestsPanel({
         ) : !result?.available || (pullRequests.error && !lastKnown) ? (
           <Note
             tone="error"
-            text={result?.reason ?? 'Pull requests could not be read'}
+            text={result?.reason ?? `${checkoutList.heading} could not be read`}
             onRetry={() => void pullRequests.refetch()}
           />
         ) : (
@@ -858,20 +878,22 @@ function CompactList({
   rows,
   search,
   onClear,
+  list,
 }: {
   rows: { group: ListGroup; row: ReactNode }[];
   search: string;
   onClear: () => void;
+  list: PullRequestListWording;
 }) {
   if (rows.length === 0)
     return search.trim() ? (
       <FilteredEmpty
         query={search}
-        noun="loaded pull requests"
+        noun={`loaded ${list.plural}`}
         onClear={onClear}
       />
     ) : (
-      <Empty variant="compact" label="Pull requests will appear here" />
+      <Empty variant="compact" label={`${list.heading} will appear here`} />
     );
   return LIST_GROUPS.map((group) => {
     const members = rows.filter((item) => item.group === group);

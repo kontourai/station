@@ -18,7 +18,7 @@ const fixture = `
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
-  import {RowMenu} from './src-ui/src/components/notifications/RowMenu';
+  import {AnchoredMenuActions} from './src-ui/src/components/AnchoredMenuActions';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   const items = [
@@ -36,7 +36,7 @@ const fixture = `
         </div>
         <article aria-label="Inbox page row" style={{width:360, padding:12}}>
           <span>Session failed</span>
-          <RowMenu items={[
+          <AnchoredMenuActions items={[
             {id:'done', label:'Mark done', onSelect:()=>{}},
             {id:'snooze-1', group:'Snooze until', label:'In 1 hour', hint:'7:00 PM', onSelect:()=>{}},
           ]} />

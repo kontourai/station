@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Edited: added the link-row variant (.page-link-row in page-layout.css, used by the Automation run log) and the shared ProposalCard frame for chat proposals to the primitives list; checked both against their components and callers.","inputs":["docs/patterns/frontend.md"]}
+  ]
+}

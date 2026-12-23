@@ -449,6 +449,37 @@ test('an advisory argument can be kept or moved before the requests', async () =
   ).not.toContain(opaque);
 });
 
+test('the Add form refuses a name that makes the reserved id status (#6655)', () => {
+  const { calls } = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Fill in a form' }));
+  const name = screen.getByLabelText<HTMLInputElement>('Name');
+  fireEvent.change(name, { target: { value: 'Status' } });
+  fireEvent.change(screen.getByLabelText('Command'), {
+    target: { value: 'fixture-reader' },
+  });
+  const message =
+    'Choose another name. “status” is reserved for a Station route.';
+  expect(screen.getByText(message)).toBeTruthy();
+  expect(name.getAttribute('aria-invalid')).toBe('true');
+  expect(
+    document.getElementById(name.getAttribute('aria-describedby') ?? '')
+      ?.textContent,
+  ).toContain(message);
+  const add = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Add and run a check',
+  });
+  expect(add.disabled).toBe(true);
+  fireEvent.click(add);
+  expect(calls.some(({ path }) => path === '/integrations/reviewed')).toBe(
+    false,
+  );
+
+  fireEvent.change(name, { target: { value: 'Status board' } });
+  expect(screen.queryByText(message)).toBeNull();
+  expect(name.getAttribute('aria-invalid')).toBeNull();
+  expect(add.disabled).toBe(false);
+});
+
 test('the Add form accepts a URL-like argument with trailing text and submits it verbatim', async () => {
   const { calls } = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Fill in a form' }));

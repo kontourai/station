@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked: the Task proposal flow test still proves Create Task stays provisional until accepted; it now asserts the shared frame's title, status and fact order.","inputs":["src-ui/src/__tests__/TaskProposalFlow.test.tsx"]}
+  ]
+}

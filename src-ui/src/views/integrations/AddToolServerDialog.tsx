@@ -2,6 +2,7 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { RegistryItem } from '@kontourai/station-contracts/catalog';
 import {
   classifyToolServerLaunch,
+  isReservedNewToolServerId,
   secureReferenceNames,
   toolServerArgumentSuggestions,
   toolServerConfigIssue,
@@ -72,6 +73,7 @@ export function AddToolServerDialog({
   const serverChoiceId = useId();
   const transportId = useId();
   const pasteIssueId = useId();
+  const reservedIdIssueId = useId();
   const [mode, setMode] = useState<'paste' | 'form'>('paste');
   const [search, setSearch] = useState('');
   const [source, setSource] = useState('');
@@ -106,6 +108,8 @@ export function AddToolServerDialog({
   const secureEnvNames = Object.keys(secureValues);
   const manualInput = { ...manual, secureEnvNames };
   const manualIssue = toolServerConfigIssue(manualInput);
+  // #6655: a new tool server may not take a reserved id (`status`).
+  const reservedId = Boolean(manual.id) && isReservedNewToolServerId(manual.id);
   const refusal =
     manualIssue === 'arguments'
       ? classifyToolServerLaunch(manualInput).refusal
@@ -128,6 +132,7 @@ export function AddToolServerDialog({
         manual.id &&
           manual.displayName &&
           !manualIssue &&
+          !reservedId &&
           (mode === 'form' || (cleaned && candidates.length && chosen)),
       )
     : Boolean(review.data && !review.isFetching);
@@ -616,6 +621,10 @@ export function AddToolServerDialog({
                       <span className="editor-label">Name</span>
                       <input
                         className="editor-input"
+                        aria-describedby={
+                          reservedId ? reservedIdIssueId : undefined
+                        }
+                        aria-invalid={reservedId ? true : undefined}
                         value={manual.displayName ?? ''}
                         onChange={(event) => {
                           const displayName = event.target.value;
@@ -631,6 +640,15 @@ export function AddToolServerDialog({
                         }}
                       />
                     </label>
+                    {reservedId && (
+                      <div id={reservedIdIssueId}>
+                        <ErrorState
+                          variant="compact"
+                          mark="glyph"
+                          title={`Choose another name. “${manual.id}” is reserved for a Station route.`}
+                        />
+                      </div>
+                    )}
                     <label className="editor-field" htmlFor={transportId}>
                       <span className="editor-label">Where it runs</span>
                       <Select

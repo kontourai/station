@@ -460,6 +460,53 @@ describe('inbox hover card pull requests (projects that have Git)', () => {
     expect(card.textContent).toContain('+1 more in Linked pull requests');
   });
 
+  // #4834: one host's list uses its plain name; both kinds name both.
+  it.each([
+    ['github', 'github', 'Pull requests', '#2033', '#2034'],
+    ['gitlab', 'gitlab', 'Merge requests', '!2033', '!2034'],
+    ['github', 'gitlab', 'Pull and merge requests', '#2033', '!2034'],
+  ] as const)(
+    'a list of %s and %s links reads “%s” with %s and %s',
+    async (first, second, heading, firstRef, secondRef) => {
+      vi.mocked(useGitStatusQuery).mockReturnValue({
+        data: gitRepo(),
+        isLoading: false,
+        error: null,
+      } as never);
+      const [a, b] = prLinks(2);
+      const as = (link: typeof a, provider: string) => ({
+        ...link!,
+        provider,
+        host: `${provider}.com`,
+      });
+      vi.mocked(getConversationPullRequestLinks).mockResolvedValue({
+        conversationId: 'conv-1',
+        observedAt: '2026-09-13T11:00:00.000Z',
+        links: [as(a, first), as(b, second)],
+      });
+      await openCard(workItem(), '/repo/station');
+      const section = await screen.findByRole('region', { name: heading });
+      expect(within(section).getByRole('heading').textContent).toBe(heading);
+      const refs = [
+        ...section.querySelectorAll('.chat-dock-inbox-hover-card__pr-ref'),
+      ].map((node) => node.textContent);
+      expect(refs).toEqual([firstRef, secondRef]);
+    },
+  );
+
+  it('an unreadable list keeps “Pull requests”, the name for an unknown host', async () => {
+    vi.mocked(getConversationPullRequestLinks).mockRejectedValue(
+      new Error('provider offline'),
+    );
+    await openCard(workItem(), '/repo/station');
+    const section = await screen.findByRole('region', {
+      name: 'Pull requests',
+    });
+    await waitFor(() =>
+      expect(section.textContent).toContain('Pull requests unavailable'),
+    );
+  });
+
   it('a project the git endpoint reported as a NON-repo suppresses the pull-request section and never fetches it', async () => {
     vi.mocked(useGitStatusQuery).mockReturnValue({
       data: { isRepo: false },

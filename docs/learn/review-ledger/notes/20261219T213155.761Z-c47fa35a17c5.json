@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Glossary change is limited to Live lanes duration wording; the tracker-backed Task terms this design uses are unchanged.","inputs":["docs/design/tracker-backed-tasks.md","docs/glossary.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "d16787fbdce78011b555724655711a4a2e6e7e07",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked against the API reference: the run table only draws its stacked facts from a list now; its data, statuses, output dialog and download are unchanged.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

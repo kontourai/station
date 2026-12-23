@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Added the optional provider field on unified search results, its source (linked pull request search), the Find labels it drives and that an older SDK rejects a response carrying it; checked against packages/sdk/src/client/unified-search.ts and the server clone in unified-search-service.ts.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/unified-search.ts","src-server/services/search/linked-pull-request-search.ts","src-server/services/search/unified-search-service.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "fb188be578da068d7d074fe776dd98836c9805aa",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The Task workspace test gained a GitLab variant of the Activity case (Kept MR !12); the Activity behaviour and Task workspace claims on these pages are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The Task workspace test gained a GitLab variant of the Activity case (Kept MR !12); the Activity behaviour and Task workspace claims on these pages are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

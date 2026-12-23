@@ -357,7 +357,6 @@ function renderDock({
         loadingEscapeDelayMs={loadingEscapeDelayMs}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -438,10 +437,14 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     });
 
     const banner = await screen.findByTestId('chat-dock-session-failure');
-    expect(banner.getAttribute('role')).toBe('alert');
+    // #6208: the banner is the shared ErrorState, which owns the alert role.
+    const alert = within(banner).getByRole('alert');
+    expect(alert.classList.contains('error-state')).toBe(true);
     // Same copy shape the session detail uses for the same fact.
-    expect(within(banner).getByText('Failed:')).toBeTruthy();
-    expect(banner.textContent).toContain(LONG_UNBREAKABLE_REASON);
+    expect(alert.querySelector('.empty__label')?.textContent).toBe('Failed');
+    expect(alert.querySelector('.session-failure__cause')?.textContent).toBe(
+      LONG_UNBREAKABLE_REASON,
+    );
   });
 
   test('queued Steer targets the receipted current execution Session', async () => {
@@ -2205,7 +2208,6 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
           })}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
@@ -2356,7 +2358,6 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
             }),
             chatFontSize: 14,
             dockHeight: 400,
-            showStatsPanel: false,
             modelSupportsAttachments: false,
             fileAttachmentsSupported: false,
             availableModels: [],

@@ -1,0 +1,7 @@
+{
+  "revision": "a180114b8c762c40c7bfa60b3075c1707d216725",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Merged main; runtime-http still installs the /api alias routing; the profile and marketplace claims are unchanged.","inputs":["docs/guides/distribution-profiles.md","src-server/runtime/bootstrap/runtime-http.ts"]}
+  ]
+}

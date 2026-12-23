@@ -71,6 +71,10 @@ import {
 import { sessionFailedIdentity } from '../../utils/sessionFailureFacts';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
 import { FlowGateDiagnostics } from '../flow/FlowGateDiagnostics';
@@ -85,7 +89,6 @@ import {
   InboxMarkTile,
 } from '../notifications/inboxPresentation';
 import { NoticeAction } from '../notifications/NoticeAction';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import { SkeletonList } from '../state';
 import { AccessRequestReview } from './AccessRequestReview';
@@ -145,7 +148,7 @@ export function AttentionCard({
    * button. Absent — every other surface that renders this card — keeps the
    * visible dismiss exactly as it was.
    */
-  menuItems?: readonly RowMenuItem[];
+  menuItems?: readonly AnchoredMenuAction[];
   /**
    * The inbox page's Mark done, which holds the write behind an Undo and
    * also marks done the notifications this row stands for. Absent, the menu
@@ -174,7 +177,7 @@ export function AttentionCard({
   const acknowledge = useAcknowledgeAttentionItemMutation(apiBase);
   // #1536 D8: a standing notice is not dismissible, and archive#3779: the
   // labels come from the shared action model.
-  const dismissItems: RowMenuItem[] =
+  const dismissItems: AnchoredMenuAction[] =
     menuMode &&
     markDoneAvailable &&
     !isNeedsYouAttentionItem(item) &&
@@ -215,7 +218,9 @@ export function AttentionCard({
                 {formatNotificationTime(item.updatedAt)}
               </time>
               {menuMode ? (
-                <RowMenu items={[...dismissItems, ...(menuItems ?? [])]} />
+                <AnchoredMenuActions
+                  items={[...dismissItems, ...(menuItems ?? [])]}
+                />
               ) : null}
             </span>
           </div>

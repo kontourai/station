@@ -8,7 +8,11 @@ import {
   isSafeToolServerId,
   withoutToolBindingReferences,
 } from '@kontourai/station-contracts/tool';
-import { toolServerConfigIssue } from '@kontourai/station-contracts/tool-server-arguments';
+import {
+  isReservedNewToolServerId,
+  reservedToolServerIdMessage,
+  toolServerConfigIssue,
+} from '@kontourai/station-contracts/tool-server-arguments';
 import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import { recordIntegrationOrigin } from '../../services/plugins/integration-origin.js';
@@ -973,6 +977,15 @@ export function createRegistryRoutes(
               error: 'This tool server changed. Review it again.',
             },
             409,
+          );
+        // #6655: said plainly here; the catch below names no reason.
+        if (isReservedNewToolServerId(review.definition.id))
+          return c.json(
+            {
+              success: false,
+              error: reservedToolServerIdMessage(review.definition.id),
+            },
+            400,
           );
         const def = withoutToolBindingReferences({
           ...review.definition,

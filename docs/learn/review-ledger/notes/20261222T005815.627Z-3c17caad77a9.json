@@ -1,0 +1,7 @@
+{
+  "revision": "2195648ad9220597766d56d7783ca9ebb4d09d3e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#6136: baseline refreshed after merging main; stays enforced with 0 overages. testing.md's source-size ratchet section is unchanged and accurate. No prose change.","inputs":["scripts/source-size-baseline.json"]}
+  ]
+}

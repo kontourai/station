@@ -1341,6 +1341,8 @@ or words from the title in any order. The matching link appears first. The
 Chats filter searches loaded rows. **Search** and **Search Project** also
 look through up to 500 recent local chats on a personal Station and return up
 to eight matching chats from that history. Select a result to open its chat.
+Those results are labelled **Linked pull request**, **Linked merge request**
+(GitLab), or **Linked pull and merge requests** when both kinds match.
 If Station has no current title, use the number or URL.
 
 **Swipe actions preview** lets you swipe a conversation left in the desktop dock’s touch inbox to reveal

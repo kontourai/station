@@ -290,8 +290,13 @@ describe('the agent tool path', () => {
     );
     vi.stubGlobal(
       'fetch',
+      // Station Control calls `/api/config/...` (#6655); this harness mounts
+      // the config routes at their root path, as the alias mapping does.
       (input: string | URL | Request, init?: RequestInit) =>
-        s.routes.request(new URL(String(input)).pathname, init),
+        s.routes.request(
+          new URL(String(input)).pathname.replace(/^\/api(?=\/config\/)/, ''),
+          init,
+        ),
     );
     const { registerOperationsTools } = await import(
       '../../../tools/station-control-operations-tools.js'

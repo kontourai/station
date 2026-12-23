@@ -38,10 +38,10 @@ import {
 } from '../icons/Glyph';
 import { ModelIcon } from '../icons/ModelIcon';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
-import { useWarningVisibility } from '../notifications/hidden-warnings';
-import { Empty, FilteredEmpty, SkeletonList } from '../state';
+import { FilteredEmpty, SkeletonList } from '../state';
 import { ModelCatalogUnavailableState } from './ModelCatalogUnavailableState';
 import { ModelPickerDialogFrame } from './ModelPickerDialogFrame';
+import { StaleModelCatalogNote } from './StaleModelCatalogNote';
 import './SessionModelPicker.css';
 
 const FavoriteGlyph = glyph(
@@ -204,50 +204,6 @@ const ModelRow = memo(function ModelRow({
     </div>
   );
 });
-
-/**
- * The retained catalog's notice. Hidden, it stays hidden for this catalog
- * until the models it holds change; a confirmed refresh forgets the choice.
- */
-function StaleModelCatalogNote({
-  stale,
-  catalog,
-  catalogName,
-  modelKeys,
-}: {
-  stale: boolean;
-  catalog: string;
-  catalogName?: string;
-  modelKeys: readonly string[];
-}) {
-  const { hidden, onHide } = useWarningVisibility(
-    `model-catalog:${catalog}`,
-    stale
-      ? {
-          label: catalogName
-            ? `Models for ${catalogName} could not be refreshed`
-            : 'Models could not be refreshed',
-          fingerprint: JSON.stringify([catalog, [...modelKeys].sort()]),
-        }
-      : null,
-  );
-  if (!stale || hidden) return null;
-  return (
-    <Empty
-      className="session-model-picker__state"
-      variant="compact"
-      label="Model data could not be refreshed"
-      description="Existing models, if shown, may be out of date."
-      action={
-        onHide && (
-          <Button variant="ghost" size="sm" onClick={onHide}>
-            Hide until it changes
-          </Button>
-        )
-      }
-    />
-  );
-}
 
 export function formatContextWindow(tokens: number): string {
   return tokens >= 1_000_000
@@ -685,6 +641,7 @@ export function SessionModelPicker({
         <>
           {scopedModels.length > 0 && (
             <StaleModelCatalogNote
+              className="session-model-picker__state"
               stale={stale}
               catalog={
                 currentProviderId ?? currentExecutionAgentId ?? 'station'

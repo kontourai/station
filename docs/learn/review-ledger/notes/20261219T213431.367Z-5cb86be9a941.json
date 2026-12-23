@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Linked pull requests preview section now names the Search labels for GitHub, GitLab and mixed results, matching GlobalFind's pullRequestListWording heading.","inputs":["docs/user/settings.md","src-server/services/search/linked-pull-request-search.ts"]}
+  ]
+}

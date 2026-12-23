@@ -128,7 +128,7 @@ export interface ChatDockMobileOverflowActions {
    * the meter is the last chip of a row that scrolls sideways with its
    * scrollbar hidden, and that row is hidden altogether while typing on a
    * short screen, so it is easy never to see. The row names the share used
-   * and opens the same Conversation stats panel the meter does. Absent: no
+   * and opens the same Usage view the meter does. Absent: no
    * row (ChatDock offers it exactly where it shows the meter).
    */
   conversationStats?: ContextPercentageSource & { onOpen: () => void };

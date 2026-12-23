@@ -50,6 +50,49 @@ const { closeProjectTerminal, connections, server, adopt, scripts } =
 const SHELL_ONE = '11111111-1111-4111-8111-111111111111';
 const AGENT_ONE = '22222222-2222-4222-8222-222222222222';
 let clock = 10;
+
+/**
+ * The terminals a view shows, by name (and status, as "lint, Exit 0"): its
+ * tabs, or, when it holds one terminal and so draws no strip (#3047), that
+ * terminal's own controls, which are named for it.
+ */
+function terminalEntries(
+  container: HTMLElement = document.body,
+): { name: string; element: HTMLElement }[] {
+  const tabs = within(container).queryAllByRole('tab');
+  if (tabs.length > 0)
+    return tabs.map((tab) => ({
+      name: tab.getAttribute('aria-label') ?? '',
+      element: tab,
+    }));
+  return Array.from(
+    container.querySelectorAll<HTMLElement>('.coding-layout__terminal-single'),
+  ).flatMap((single) => {
+    const close = single.querySelector('.coding-layout__terminal-tab-close');
+    const label = close
+      ?.getAttribute('aria-label')
+      ?.replace(/^(Close|Closing) /, '');
+    if (!label) return [];
+    const status = single.querySelector(
+      '.coding-layout__terminal-tab-status',
+    )?.textContent;
+    return [{ name: status ? `${label}, ${status}` : label, element: single }];
+  });
+}
+const terminalNames = (container?: HTMLElement) =>
+  terminalEntries(container).map((entry) => entry.name);
+const queryTerminal = (name?: string) =>
+  terminalEntries().find((entry) => name === undefined || entry.name === name)
+    ?.element ?? null;
+const getTerminal = (name: string) => {
+  const element = queryTerminal(name);
+  if (!element)
+    throw new Error(`No terminal named ${name}: ${terminalNames().join(', ')}`);
+  return element;
+};
+const findTerminal = (name: string, options?: { timeout?: number }) =>
+  waitFor(() => getTerminal(name), options);
+
 const running = (terminalId: string, extra: object = {}) => ({
   terminalId,
   projectId: 'project-a-id',
@@ -282,7 +325,7 @@ test('keeps a terminal tab until project-bound close succeeds before any rendere
       terminalId: SHELL_ONE,
     },
   ]);
-  await screen.findByRole('tab', { name: 'Shell 1' });
+  await findTerminal('Shell 1');
 
   fireEvent.click(screen.getByRole('button', { name: 'Close Shell 1' }));
 
@@ -291,7 +334,7 @@ test('keeps a terminal tab until project-bound close succeeds before any rendere
     'project-a',
     SHELL_ONE,
   );
-  expect(screen.getByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(getTerminal('Shell 1')).toBeTruthy();
   expect(
     screen.getByRole('button', { name: 'Closing Shell 1' }),
   ).toHaveProperty('disabled', true);
@@ -304,9 +347,7 @@ test('keeps a terminal tab until project-bound close succeeds before any rendere
     });
   });
 
-  await waitFor(() =>
-    expect(screen.queryByRole('tab', { name: 'Shell 1' })).toBeNull(),
-  );
+  await waitFor(() => expect(queryTerminal('Shell 1')).toBeNull());
 });
 
 test('terminates an agent terminal after its chat view detached and exposes a retryable error', async () => {
@@ -332,7 +373,7 @@ test('terminates an agent terminal after its chat view detached and exposes a re
       terminalId: AGENT_ONE,
     },
   ]);
-  await screen.findByRole('tab', { name: 'Agent: alpha' });
+  await findTerminal('Agent: alpha');
 
   expect(
     screen.getByText('Agent chat remains detached from terminal renderer'),
@@ -341,15 +382,13 @@ test('terminates an agent terminal after its chat view detached and exposes a re
 
   fireEvent.click(screen.getByRole('button', { name: 'Close Agent: alpha' }));
   await screen.findByRole('alert');
-  expect(screen.getByRole('tab', { name: 'Agent: alpha' })).toBeTruthy();
+  expect(getTerminal('Agent: alpha')).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain(
     'Try again in a moment.',
   );
 
   fireEvent.click(screen.getByRole('button', { name: 'Retry close' }));
-  await waitFor(() =>
-    expect(screen.queryByRole('tab', { name: 'Agent: alpha' })).toBeNull(),
-  );
+  await waitFor(() => expect(queryTerminal('Agent: alpha')).toBeNull());
   expect(closeProjectTerminal).toHaveBeenNthCalledWith(
     1,
     'http://station.test',
@@ -374,10 +413,10 @@ const agentConnection = {
 
 test('an open, empty terminal opens a shell when the shell is the only kind; "+" opens another without a picker', async () => {
   renderPane([]);
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
   expect(screen.queryByRole('dialog', { name: 'New terminal' })).toBeNull();
   fireEvent.click(screen.getByTitle('New terminal'));
-  expect(screen.getByRole('tab', { name: 'Shell 2' })).toBeTruthy();
+  expect(getTerminal('Shell 2')).toBeTruthy();
   expect(screen.queryByRole('dialog', { name: 'New terminal' })).toBeNull();
 });
 
@@ -385,7 +424,7 @@ test('with an agent kind as well, nothing opens by itself and "+" is the picker'
   connections.data = [agentConnection];
   renderPane([]);
   const empty = await screen.findByRole('button', { name: '+ New Terminal' });
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   fireEvent.click(empty);
   expect(screen.getByRole('dialog', { name: 'New terminal' })).toBeTruthy();
 });
@@ -394,14 +433,14 @@ test('an explicit Open terminal opens a shell even where the pane would show its
   connections.data = [agentConnection];
   renderPane([]);
   await screen.findByRole('button', { name: '+ New Terminal' });
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   // Asked for by name while the pane is already on screen.
   act(() => requestProjectShell('project-a'));
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
   expect(screen.queryByRole('dialog', { name: 'New terminal' })).toBeNull();
   // The request was taken: nothing waits to open a second shell.
   expect(consumeProjectShellRequest('project-a')).toBe(false);
-  expect(screen.getAllByRole('tab')).toHaveLength(1);
+  expect(terminalNames()).toHaveLength(1);
 });
 
 test('a request for another Project leaves this pane alone', async () => {
@@ -410,7 +449,7 @@ test('a request for another Project leaves this pane alone', async () => {
   await screen.findByRole('button', { name: '+ New Terminal' });
   act(() => requestProjectShell('project-b'));
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   expect(consumeProjectShellRequest('project-b')).toBe(true);
 });
 
@@ -418,7 +457,7 @@ test('while the kinds are still unknown nothing opens by itself, and a shell fol
   connections.isPending = true;
   const view = renderPane([]);
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   connections.isPending = false;
   view.rerender(
     <CodingTerminalPane
@@ -427,7 +466,7 @@ test('while the kinds are still unknown nothing opens by itself, and a shell fol
       workingDir="/workspace"
     />,
   );
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
 });
 
 test('a terminal closed in the Coding layout stays closed: the shell opens only once the panel is open', async () => {
@@ -440,7 +479,7 @@ test('a terminal closed in the Coding layout stays closed: the shell opens only 
     />,
   );
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   view.rerender(
     <CodingTerminalPane
       presentation="layout"
@@ -449,7 +488,7 @@ test('a terminal closed in the Coding layout stays closed: the shell opens only 
       workingDir="/workspace"
     />,
   );
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
 });
 
 test('closing the last terminal is remembered: a remount opens no shell, and opening one again forgets it', async () => {
@@ -463,10 +502,10 @@ test('closing the last terminal is remembered: a remount opens no shell, and ope
   ]);
   await waitFor(() => expect(server.list).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('button', { name: 'Close Shell 1' }));
-  await waitFor(() => expect(screen.queryByRole('tab')).toBeNull());
+  await waitFor(() => expect(queryTerminal()).toBeNull());
   // No shell opens in the empty panel the reader just emptied.
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   first.unmount();
   // A remount (a reload, a fold crossing): still none.
   const second = renderInPage(
@@ -477,10 +516,10 @@ test('closing the last terminal is remembered: a remount opens no shell, and ope
     />,
   );
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '+ New Terminal' }));
   // The binding's second shell, though the first has ended.
-  expect(screen.getByRole('tab', { name: 'Shell 2' })).toBeTruthy();
+  expect(getTerminal('Shell 2')).toBeTruthy();
   second.unmount();
   // Opened again by hand: a later remount with nothing running opens one as
   // before.
@@ -493,7 +532,7 @@ test('closing the last terminal is remembered: a remount opens no shell, and ope
       workingDir="/workspace"
     />,
   );
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
 });
 
 test('closing the last terminal is remembered per Project: another Project’s empty panel still opens a shell', async () => {
@@ -507,7 +546,7 @@ test('closing the last terminal is remembered per Project: another Project’s e
   ]);
   await waitFor(() => expect(server.list).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('button', { name: 'Close Shell 1' }));
-  await waitFor(() => expect(screen.queryByRole('tab')).toBeNull());
+  await waitFor(() => expect(queryTerminal()).toBeNull());
   inA.unmount();
   // Project B keeps its own tab list: its panel was never emptied by the
   // reader, so it opens a shell.
@@ -524,7 +563,7 @@ test('closing the last terminal is remembered per Project: another Project’s e
       workingDir="/workspace-b"
     />,
   );
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
   inB.unmount();
   // Back in Project A with an empty list: still the reader's closed panel.
   renderInPage(
@@ -535,7 +574,7 @@ test('closing the last terminal is remembered per Project: another Project’s e
     />,
   );
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
 });
 
 test('saved pre-socket tabs migrate once: labels kept, history named for import, programs dropped', async () => {
@@ -566,7 +605,7 @@ test('saved pre-socket tabs migrate once: labels kept, history named for import,
       workingDir="/workspace"
     />,
   );
-  expect(await screen.findByRole('tab', { name: 'Build shell' })).toBeTruthy();
+  expect(await findTerminal('Build shell')).toBeTruthy();
   expect(sessionStorage.getItem('coding-terminal-tabs')).toBeNull();
   expect(sessionStorage.getItem('coding-terminal-active-tab')).toBeNull();
   const migrated = JSON.parse(
@@ -600,7 +639,7 @@ test('saved pre-socket tabs migrate once: labels kept, history named for import,
     />,
   );
   await act(async () => undefined);
-  expect(screen.queryByRole('tab', { name: 'Build shell' })).toBeNull();
+  expect(queryTerminal('Build shell')).toBeNull();
 });
 
 test("the server list is the tab source: another device's session appears and a retired one goes", async () => {
@@ -617,14 +656,12 @@ test("the server list is the tab source: another device's session appears and a 
       terminalId: SHELL_ONE,
     },
   ]);
-  expect(await screen.findByRole('tab', { name: 'Agent: code' })).toBeTruthy();
+  expect(await findTerminal('Agent: code')).toBeTruthy();
   expect(server.list).toHaveBeenCalledWith({
     projectId: 'project-a-id',
     bindingKey: 'project',
   });
-  await waitFor(() =>
-    expect(screen.queryByRole('tab', { name: 'Retired shell' })).toBeNull(),
-  );
+  await waitFor(() => expect(queryTerminal('Retired shell')).toBeNull());
 });
 
 test('a second browser with empty storage adopts the running shell and opens none', async () => {
@@ -638,11 +675,11 @@ test('a second browser with empty storage adopts the running shell and opens non
   renderPane([]);
   // Until the server says what this binding has, nothing opens.
   await act(async () => undefined);
-  expect(screen.queryByRole('tab')).toBeNull();
+  expect(queryTerminal()).toBeNull();
   expect(server.open).not.toHaveBeenCalled();
 
   await act(async () => answer([running(SHELL_ONE)]));
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
   expect(server.attach).toHaveBeenCalledWith(SHELL_ONE);
   expect(server.open).not.toHaveBeenCalled();
 });
@@ -672,9 +709,7 @@ test('two views of one binding show one tab list, named alike; a close in one le
     </>,
   );
   const names = (region: string) =>
-    within(screen.getByRole('region', { name: region }))
-      .queryAllByRole('tab')
-      .map((tab) => tab.getAttribute('aria-label'));
+    terminalNames(screen.getByRole('region', { name: region }));
   await waitFor(() => expect(names('Bottom')).toEqual(['Shell 1', 'Shell 2']));
   expect(names('Dock')).toEqual(['Shell 1', 'Shell 2']);
 
@@ -691,7 +726,7 @@ test('two views of one binding show one tab list, named alike; a close in one le
 test('"+" has a name and stays outside the scrolling tab strip', async () => {
   server.records = [running(SHELL_ONE)];
   renderPane([]);
-  await screen.findByRole('tab', { name: 'Shell 1' });
+  await findTerminal('Shell 1');
   const add = screen.getByRole('button', { name: 'New terminal' });
   expect(add.closest('[role="tablist"]')).toBeNull();
 });
@@ -722,9 +757,7 @@ test('an empty binding opened by two views at once gets one shell, named by its 
     </>,
   );
   const names = (region: string) =>
-    within(screen.getByRole('region', { name: region }))
-      .queryAllByRole('tab')
-      .map((tab) => tab.getAttribute('aria-label'));
+    terminalNames(screen.getByRole('region', { name: region }));
   await waitFor(() => expect(names('Bottom')).toEqual(['Shell 7']));
   await waitFor(() => expect(names('Dock')).toEqual(['Shell 7']));
   expect(adopt.calls).toBe(2);
@@ -744,19 +777,15 @@ test('shell names are the stored numbers, so evicting the oldest ended shells re
     }),
   ];
   renderPane([]);
-  await waitFor(() =>
-    expect(
-      screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label')),
-    ).toEqual(['Shell 3', 'Shell 4']),
-  );
+  await waitFor(() => expect(terminalNames()).toEqual(['Shell 3', 'Shell 4']));
   fireEvent.click(screen.getByTitle('New terminal'));
-  expect(screen.getByRole('tab', { name: 'Shell 5' })).toBeTruthy();
+  expect(getTerminal('Shell 5')).toBeTruthy();
 });
 
 test('a host without the open-or-adopt answer opens the empty binding through the socket', async () => {
   adopt.supported = false;
   renderPane([]);
-  expect(await screen.findByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(await findTerminal('Shell 1')).toBeTruthy();
   await waitFor(() => expect(server.open).toHaveBeenCalledTimes(1));
   expect(adopt.calls).toBe(1);
 });
@@ -767,7 +796,7 @@ test('a package script runs from the "+" picker in its own tab, shows how it end
   scripts.run.mockResolvedValue(SCRIPT);
   server.records = [running(SHELL_ONE, { ordinal: 1 })];
   renderPane([]);
-  await screen.findByRole('tab', { name: 'Shell 1' });
+  await findTerminal('Shell 1');
   // With scripts, "+" is the picker, and the script is listed by name.
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'New terminal' })).toBeTruthy(),
@@ -781,9 +810,7 @@ test('a package script runs from the "+" picker in its own tab, shows how it end
   expect(within(picker).getByText('vitest run')).toBeTruthy();
   fireEvent.click(within(picker).getByRole('button', { name: /test/ }));
 
-  expect(
-    await screen.findByRole('tab', { name: 'test, Working' }),
-  ).toBeTruthy();
+  expect(await findTerminal('test, Working')).toBeTruthy();
   expect(scripts.run).toHaveBeenCalledWith('project-a', 'test');
   await waitFor(() => expect(server.attach).toHaveBeenCalledWith(SCRIPT));
 
@@ -791,13 +818,7 @@ test('a package script runs from the "+" picker in its own tab, shows how it end
   const record = server.records.find((item) => item.terminalId === SCRIPT)!;
   record.status = 'exited';
   record.exitCode = 1;
-  expect(
-    await screen.findByRole(
-      'tab',
-      { name: 'test, Exit 1' },
-      { timeout: 5_000 },
-    ),
-  ).toBeTruthy();
+  expect(await findTerminal('test, Exit 1', { timeout: 5_000 })).toBeTruthy();
 
   // Restart runs it again in the same view of the same session, and the
   // tab reads the new run from the server.
@@ -805,9 +826,7 @@ test('a package script runs from the "+" picker in its own tab, shows how it end
   fireEvent.click(screen.getByRole('button', { name: 'Restart' }));
   await waitFor(() => expect(scripts.restart).toHaveBeenCalledWith(SCRIPT));
   expect(server.attach).not.toHaveBeenCalled();
-  expect(
-    await screen.findByRole('tab', { name: 'test, Working' }),
-  ).toBeTruthy();
+  expect(await findTerminal('test, Working')).toBeTruthy();
 });
 
 test('closing an ended script tab ends nothing on the server and hides it', async () => {
@@ -824,14 +843,12 @@ test('closing an ended script tab ends nothing on the server and hides it', asyn
     },
   ];
   renderPane([]);
-  await screen.findByRole('tab', { name: 'lint, Exit 0' });
+  await findTerminal('lint, Exit 0');
   fireEvent.click(screen.getByRole('button', { name: 'Close lint' }));
-  await waitFor(() =>
-    expect(screen.queryByRole('tab', { name: 'lint, Exit 0' })).toBeNull(),
-  );
+  await waitFor(() => expect(queryTerminal('lint, Exit 0')).toBeNull());
   expect(closeProjectTerminal).not.toHaveBeenCalled();
   // The shells keep their names: a script is not a numbered shell.
-  expect(screen.getByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+  expect(getTerminal('Shell 1')).toBeTruthy();
 });
 
 test("a script's earlier ended runs do not pile up: only its newest run has a tab", async () => {
@@ -850,8 +867,69 @@ test("a script's earlier ended runs do not pile up: only its newest run has a ta
     script('66666666-6666-4666-8666-666666666666', 3, 0),
   ];
   renderPane([]);
-  expect(
-    await screen.findByRole('tab', { name: 'check, Exit 0' }),
-  ).toBeTruthy();
-  expect(screen.queryByRole('tab', { name: 'check, Exit 3' })).toBeNull();
+  expect(await findTerminal('check, Exit 0')).toBeTruthy();
+  expect(queryTerminal('check, Exit 3')).toBeNull();
+});
+
+test('a lone terminal renames from its header: a double-click on its name, as on a tab', async () => {
+  server.records = [running(SHELL_ONE)];
+  renderPane([]);
+  await findTerminal('Shell 1');
+  expect(queryTerminal()).not.toBeNull();
+  fireEvent.doubleClick(screen.getByText('Shell 1'));
+  const input = screen.getByRole('textbox', { name: 'Rename Shell 1' });
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: 'Build' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await findTerminal('Build');
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.getByText('Build')).toBeTruthy();
+});
+
+test('a lone terminal renames from the keyboard: its Rename button opens the name, Enter saves and Escape cancels, focus back on Rename', async () => {
+  server.records = [running(SHELL_ONE)];
+  renderPane([]);
+  await findTerminal('Shell 1');
+  const rename = screen.getByRole('button', { name: 'Rename Shell 1' });
+  rename.focus();
+  // A keyboard activation is a click with detail 0.
+  fireEvent.click(rename, { detail: 0 });
+  let input = screen.getByRole('textbox', { name: 'Rename Shell 1' });
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: 'Ignored' } });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Rename Shell 1' }),
+    ),
+  );
+  expect(queryTerminal('Ignored')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Rename Shell 1' }), {
+    detail: 0,
+  });
+  input = screen.getByRole('textbox', { name: 'Rename Shell 1' });
+  fireEvent.change(input, { target: { value: 'Deploy' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await findTerminal('Deploy');
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Rename Deploy' }),
+    ),
+  );
+});
+
+test('with several terminals a tab still renames by its double-click', async () => {
+  server.records = [
+    running(SHELL_ONE, { ordinal: 1 }),
+    running('33333333-3333-4333-8333-333333333333', { ordinal: 2 }),
+  ];
+  renderPane([]);
+  await findTerminal('Shell 2');
+  fireEvent.doubleClick(screen.getByRole('tab', { name: 'Shell 2' }));
+  const input = screen.getByRole('textbox', { name: 'Rename Shell 2' });
+  fireEvent.change(input, { target: { value: 'Logs' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(await screen.findByRole('tab', { name: 'Logs' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Shell 1' })).toBeTruthy();
 });

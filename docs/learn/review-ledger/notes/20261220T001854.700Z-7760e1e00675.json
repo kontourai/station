@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"PullRequestsPanel's loading label now names the checkout's list (Loading merge requests on GitLab); the guides' review flow is unchanged.","inputs":["docs/user/pull-request-guides.md","src-ui/src/components/coding-layout/PullRequestsPanel.tsx"]}
+  ]
+}

@@ -1076,6 +1076,10 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/placement-vocabulary.test.ts',
   'src-ui/src/__tests__/plain-language-policy.test.ts',
+  // #4834: walks src-ui/src and packages/contracts/src for a pull request
+  // reference formatted outside pullRequestWording; a new surface has no
+  // import edge to this suite.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   'src-ui/src/__tests__/project-query-scope-tripwire.test.ts',
   'src-ui/src/__tests__/raw-local-storage-policy.test.ts',
   'src-ui/src/__tests__/region-surface-boundary.test.ts',

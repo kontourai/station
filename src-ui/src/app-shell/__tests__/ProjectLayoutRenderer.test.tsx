@@ -16,6 +16,7 @@ import { navigationStore } from '../../contexts/navigation-store';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { createBrowserPreviewPaneInstance } from '../../workspace-panes/browserPreviewPaneInstance';
 import { createFilePreviewPaneInstance } from '../../workspace-panes/filePreviewPaneInstance';
+import { workspacePaneHostScopeKey } from '../../workspace-panes/workspacePaneHostNavigation';
 import { requestCenterChatPage } from '../chat-placement';
 
 const layoutQueryMock = vi.fn();
@@ -834,6 +835,100 @@ describe('ProjectLayoutRenderer — a contributed stack layout (#2995)', () => {
     expect(
       screen.getByRole('navigation', { name: 'Stack fixture navigation' }),
     ).toBeTruthy();
+  });
+
+  /** Past the wide fold (1280px), or not, for one test. */
+  function setWide(wide: boolean) {
+    const matchMedia = window.matchMedia;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      writable: true,
+      value: (query: string) => ({
+        matches: wide && query === '(min-width: 1280px)',
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+      }),
+    });
+    return () =>
+      Object.defineProperty(window, 'matchMedia', {
+        configurable: true,
+        writable: true,
+        value: matchMedia,
+      });
+  }
+  /** The stack host mounted, with the URL naming `pane` in its scope. */
+  async function mountStackNaming(pane: string) {
+    catalogMock.mockReturnValue(catalog());
+    mobileMock.mockReturnValue(false);
+    hostMock.mockClear();
+    layoutQueryMock.mockReturnValue(stackLayout());
+    render(
+      <ProjectLayoutRenderer projectSlug="project-route" layoutSlug="stack" />,
+    );
+    await act(async () => undefined);
+    const hostProps = hostMock.mock.lastCall?.[0];
+    if (!hostProps) throw new Error('The stack host did not mount');
+    const paneScope = workspacePaneHostScopeKey(hostProps.document.scope);
+    act(() => navigationStore.updateParams({ pane, paneScope }));
+    await act(async () => undefined);
+    return { paneScope };
+  }
+  const urlPane = () => new URL(window.location.href).searchParams.get('pane');
+  const removed = (instance: unknown) =>
+    act(() => hostMock.mock.lastCall?.[0].onInstanceRemoved(instance));
+
+  test("past the wide fold, removing the tool beside Chat clears the URL's pane, so the panel offers the launcher (#3047)", async () => {
+    const restore = setWide(true);
+    try {
+      await mountStackNaming(two.instance.instanceId);
+      // Another pane's removal leaves the side tool where it is.
+      removed(one.instance);
+      expect(urlPane()).toBe(two.instance.instanceId);
+      // The host has just named a successor; the layout takes it back.
+      removed(two.instance);
+      expect(urlPane()).toBeNull();
+    } finally {
+      restore();
+    }
+  });
+
+  test('below the wide fold a removed drill-in keeps the successor the host names (#3047 leaves the stack as it was)', async () => {
+    const restore = setWide(false);
+    try {
+      await mountStackNaming(two.instance.instanceId);
+      removed(two.instance);
+      expect(urlPane()).toBe(two.instance.instanceId);
+    } finally {
+      restore();
+    }
+  });
+
+  test('past the wide fold a link naming a pane the host lost shows the pane on screen beside Chat, not the launcher', async () => {
+    const restore = setWide(true);
+    try {
+      await mountStackNaming('closed-pane');
+      const hostProps = hostMock.mock.lastCall?.[0];
+      act(() =>
+        hostProps.onDocumentChange({
+          ...hostProps.document,
+          activeInstanceId: two.instance.instanceId,
+        }),
+      );
+      await act(async () => undefined);
+      const side = document.querySelector<HTMLElement>(
+        '.coding-workbench__page--drill-in',
+      )!;
+      expect(side.getAttribute('data-active')).toBe('true');
+      expect(within(side).getByRole('heading', { name: 'Two' })).toBeTruthy();
+      expect(side.querySelector('.coding-workbench__launcher')).toBeNull();
+    } finally {
+      restore();
+    }
   });
 
   test('a declared drill-in the catalog does not issue is simply not on the rail', () => {

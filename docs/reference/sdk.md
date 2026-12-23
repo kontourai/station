@@ -2580,6 +2580,16 @@ their conversation read scope. A missing or unreadable Project answers
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
 search and Task open also respect the caller's readable Projects.
 
+`searchStation` asks for `POST /api/search?include=provider`. With that opt-in,
+a chat result from the linked pull request search carries `provider`, the
+forge of the pull request it matched (`github` or `gitlab`), so Find can head
+the rows "Linked pull requests", "Linked merge requests" or "Linked pull and
+merge requests". Without the opt-in a Station leaves the field out, so an
+older client never receives it. Other results, and Stations from before the
+option, carry no `provider`. The client drops a result field it does not
+know rather than refusing the response, so only validated fields reach the
+caller and the query cache.
+
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry
 exports `useUnifiedSearchQuery` and `unifiedSearchQueries`; its hook loads the

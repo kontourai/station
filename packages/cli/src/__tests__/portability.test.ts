@@ -500,6 +500,72 @@ ${JSON.stringify(
     expect(message.length).toBeLessThan(1400);
   });
 
+  // #6655: `/api/integrations/status` is a Station route, so no new tool
+  // server may take the id `status`; one stored before keeps updating.
+  const RESERVED_STATUS =
+    "The id 'status' is reserved for a Station route. Choose another id for this tool server.";
+
+  test('import refuses to create a tool server with the reserved id status, before any write', async () => {
+    const source = join(cwd, 'reserved.json');
+    writeFileSync(
+      source,
+      JSON.stringify({
+        mcpServers: {
+          'status-board': { command: 'fixture-tool' },
+          status: { command: 'fixture-tool' },
+        },
+      }),
+    );
+    const { importConfig } = await import('../commands/import.js');
+    await expect(importConfig(source, { projectHome: home })).rejects.toThrow(
+      RESERVED_STATUS,
+    );
+    // Refused while planning: the neighbouring server is not half-imported.
+    expect(existsSync(join(home, 'integrations'))).toBe(false);
+
+    // The writer itself refuses too, under its own lock.
+    const { writeIntegration } = await import('../commands/portability-io.js');
+    await expect(
+      writeIntegration(
+        'status',
+        { id: 'status', kind: 'mcp', transport: 'stdio', command: 'x' },
+        home,
+      ),
+    ).rejects.toThrow(RESERVED_STATUS);
+    expect(
+      existsSync(join(home, 'integrations', 'status', 'integration.json')),
+    ).toBe(false);
+  });
+
+  test('import updates a status tool server stored before the reservation', async () => {
+    mkdirSync(join(home, 'integrations', 'status'), { recursive: true });
+    writeFileSync(
+      join(home, 'integrations', 'status', 'integration.json'),
+      JSON.stringify({
+        id: 'status',
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'old-tool',
+      }),
+    );
+    const source = join(cwd, 'existing.json');
+    writeFileSync(
+      source,
+      JSON.stringify({ mcpServers: { status: { command: 'new-tool' } } }),
+    );
+    const { importConfig } = await import('../commands/import.js');
+    const result = await importConfig(source, { projectHome: home });
+    expect(result.integrationCount).toBe(1);
+    expect(
+      JSON.parse(
+        readFileSync(
+          join(home, 'integrations', 'status', 'integration.json'),
+          'utf-8',
+        ),
+      ),
+    ).toMatchObject({ id: 'status', command: 'new-tool' });
+  });
+
   test('refuses a traversal integration id before any path write', async () => {
     const source = join(cwd, 'traversal.json');
     writeFileSync(

@@ -6058,8 +6058,15 @@ export class OrchestrationService {
     );
     const sessions: ProviderSession[] = [];
     for (const entry of sessionsByAdapter) {
-      for (const session of entry.sessions) {
-        this.trackSession(session, entry.adapter);
+      for (const listed of entry.sessions) {
+        this.trackSession(listed, entry.adapter);
+        // #4112: a quarantined thread is not re-tracked from its adapter, so
+        // Station's own record (an orphaned failed start reads `error`)
+        // answers for it rather than the engine's stale `ready`.
+        const session =
+          (this.quarantinedThreads.has(listed.threadId)
+            ? this.sessionReadModel.get(listed.threadId)
+            : undefined) ?? listed;
         if (
           !this.isEphemeralSession(session.threadId) &&
           this.sessionAuthz.canReadSession(session.threadId, authority)
@@ -11148,6 +11155,7 @@ export class OrchestrationService {
               threadId,
               error: errorMessage(error),
             });
+            this.refuseOrphanedFailedStart(adapter, threadId);
             // A current adapter owns unrelated sessions and its shared event stream.
             if (!this.isAdapterCurrent(adapter))
               this.adapterRetirement.retireAfterCleanupFailure(adapter);
@@ -17608,6 +17616,58 @@ export class OrchestrationService {
         flowBoundThreads: true,
       });
     }
+  }
+
+  /**
+   * #4112: a failed start whose engine did not stop (its stop threw or
+   * outlived the deadline). Its proxy credentials are already revoked, so the
+   * Session must not stay `ready` and take turns its tools would refuse with
+   * 401s. It is recorded as failed and refuses every command until its
+   * engine's own exit lifts the refusal. There is no per-Session process kill;
+   * a replaced adapter is still retired by the caller.
+   */
+  private refuseOrphanedFailedStart(
+    adapter: ProviderAdapterShape,
+    threadId: string,
+  ): void {
+    const tracked = this.sessionReadModel.get(threadId);
+    if (
+      tracked &&
+      this.sessionAdapters.get(threadId) === adapter &&
+      tracked.status !== 'closed' &&
+      tracked.status !== 'dead'
+    ) {
+      try {
+        this.projectAndPublishEvent({
+          eventId: crypto.randomUUID(),
+          provider: adapter.provider,
+          threadId,
+          createdAt: new Date().toISOString(),
+          method: 'session.state-changed',
+          sessionId: threadId,
+          from: 'idle',
+          to: 'errored',
+          reason: 'Session start failed and its engine did not stop.',
+          sessionState: 'failed',
+          transitionReason: 'runtime_error',
+          transitionSource: 'runtime',
+        });
+      } catch (error) {
+        this.options.logger.warn(
+          'Failed start session state was not recorded',
+          {
+            provider: adapter.provider,
+            threadId,
+            error: errorMessage(error),
+          },
+        );
+      }
+      // In memory too, whether or not the event was stored.
+      const current = this.sessionReadModel.get(threadId);
+      if (current && current.status !== 'error')
+        this.sessionReadModel.set(threadId, { ...current, status: 'error' });
+    }
+    this.quarantinedThreads.add(threadId);
   }
 
   private stopAdapterEventConsumer(adapter: ProviderAdapterShape): void {

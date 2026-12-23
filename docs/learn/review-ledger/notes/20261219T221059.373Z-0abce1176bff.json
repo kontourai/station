@@ -1,0 +1,7 @@
+{
+  "revision": "2ce92c2c86962cb37a0e91af7d28cc6b344a8d73",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked: ProjectLayoutRenderer's pane-removal callback now also clears the URL's side pane past the Coding fold; no setting, device record or settings surface changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx"]}
+  ]
+}

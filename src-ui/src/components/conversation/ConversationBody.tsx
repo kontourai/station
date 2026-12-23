@@ -228,13 +228,6 @@ function EmptyTranscriptStatus({
 const loadLiveChatPort = () => import('../visual-assistance/LiveChatPort');
 const loadVisualAssistance = () =>
   import('../visual-assistance/VisualAssistance');
-// The context meter stays live. Load the panel and its queries together on demand.
-const loadConversationStats = () =>
-  import('../conversation-stats/ConversationStats').then(
-    ({ ConversationStats }) => ({
-      default: ConversationStats,
-    }),
-  );
 const loadAgentScheduleNotes = () => import('../chat-dock/AgentScheduleNotes');
 const loadTerminalRunNotes = () => import('../chat-dock/TerminalRunNotes');
 
@@ -375,7 +368,6 @@ export interface ConversationBodyProps {
   onRetryOrchestrationSessions?: () => void;
   chatFontSize: number;
   dockHeight: number;
-  showStatsPanel?: boolean;
   /** Whether the composer shows this chat's context meter. */
   showContextMeter?: boolean;
   modelSupportsAttachments: boolean;
@@ -665,7 +657,6 @@ function LiveConversationBody({
   onRetryOrchestrationSessions,
   chatFontSize,
   dockHeight,
-  showStatsPanel,
   showContextMeter = false,
   modelSupportsAttachments,
   fileAttachmentsSupported,
@@ -2415,27 +2406,6 @@ function LiveConversationBody({
     >
       {!activeSession.replay && (
         <CoordinatorToolsNotice conversationId={conversationKey} />
-      )}
-      {showStatsPanel && (
-        <LazyBoundary
-          key={`${activeSession.conversationId || activeSession.agentSlug}-${activeSession.orchestrationStatus || activeSession.status}`}
-          load={loadConversationStats}
-          pending={null}
-          componentProps={{
-            agentSlug: activeSession.agentSlug,
-            conversationId: activeSession.conversationId || '',
-            apiBase,
-            isVisible: showStatsPanel,
-            onToggle: () => setShowStatsPanel(false),
-            messageCount: activeSession.messages.length,
-            showContextCache,
-            engineMcpServers: activeSession.engineMcpServers,
-            engineMcpReconnect: activeSession.engineMcpReconnect === true,
-            engineMcpComplete: activeSession.engineMcpComplete === true,
-            engineName: activeAcpConnection?.name,
-            executionThreadId: liveControlThreadId,
-          }}
-        />
       )}
       {transcriptDisplayed && historyFailureNotice}
       {sessionRecordPending &&

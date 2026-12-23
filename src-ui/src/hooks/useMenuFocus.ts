@@ -5,11 +5,18 @@ import {
   nextTabStopAfter,
   tabStops,
 } from '@kontourai/station-shared/return-focus';
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+} from 'react';
 import { FOCUSABLE_SELECTOR } from '../utils/focusable';
 
 interface MenuFocusOptions {
   returnFocusTarget?: HTMLElement | null;
+  /** Focus moving to, or a press on, this target does not dismiss. */
   retainFocus?: (target: Node) => boolean;
   anchorRef?: RefObject<HTMLElement | null>;
   retainAnchorFocus?: boolean;
@@ -117,9 +124,13 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     if (by === 'dismiss') dismissedAt.current = Date.now();
     callbacks.current.onClose?.();
   }, []);
+  // Set while an open, dismissible menu listens for Escape. Until its
+  // dismiss layer is entered (a passive effect) the menu is the newest.
+  const escapeArmed = useRef(false);
   const dismissMenuOnEscape = useCallback(
     (event: EscapeEvent) => {
-      if (!dismissLayer.current?.isTop()) return false;
+      if (!escapeArmed.current) return false;
+      if (dismissLayer.current && !dismissLayer.current.isTop()) return false;
       return dismissOnEscape(event, () => {
         askClose('dismiss');
         callbacks.current.onEscape?.();
@@ -127,12 +138,27 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     },
     [askClose],
   );
+  // The dismiss layer stays a passive effect: a menu that mounts open in the
+  // same commit as a dialog must enter its layer after the dialog's, so the
+  // menu, not the dialog, takes the first Escape.
   useEffect(() => {
     if (!isOpen || !dismissible) return;
-    dismissedAt.current = 0;
     const container = containerRef.current;
     const layer = enterDismissLayer(() => container);
     dismissLayer.current = layer;
+    return () => {
+      layer.leave();
+      dismissLayer.current = null;
+    };
+  }, [isOpen, dismissible, containerRef]);
+
+  // The Escape listener is a layout effect, armed with the outside-press
+  // dismissal below: a lazily loaded menu can paint before passive effects
+  // run, and an Escape pressed in that moment must close it too (#6215).
+  useLayoutEffect(() => {
+    if (!isOpen || !dismissible) return;
+    dismissedAt.current = 0;
+    escapeArmed.current = true;
     // The document listener also covers Escape from outside the panel.
     const onKeyDown = (event: KeyboardEvent) => {
       if (dismissMenuOnEscape(event) && !focusOnOpen)
@@ -141,20 +167,23 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     document.addEventListener('keydown', onKeyDown, !focusOnOpen);
     return () => {
       document.removeEventListener('keydown', onKeyDown, !focusOnOpen);
-      layer.leave();
-      dismissLayer.current = null;
+      escapeArmed.current = false;
     };
-  }, [isOpen, dismissible, dismissMenuOnEscape, containerRef, focusOnOpen]);
+  }, [isOpen, dismissible, dismissMenuOnEscape, focusOnOpen]);
 
-  useEffect(() => {
+  // A layout effect: a lazily loaded menu can paint before passive effects
+  // run, and the first outside press after that paint must still dismiss it.
+  // Its layer is registered in a passive effect, so until then it is newest.
+  useLayoutEffect(() => {
     if (!isOpen || !dismissible || !dismissOnOutsidePress) return;
     const onOutsidePress = (event: PointerEvent) => {
       const target = event.target;
       if (
-        !dismissLayer.current?.isTop() ||
+        (dismissLayer.current && !dismissLayer.current.isTop()) ||
         !(target instanceof Node) ||
         containerRef.current?.contains(target) ||
-        anchorRef?.current?.contains(target)
+        anchorRef?.current?.contains(target) ||
+        retainFocus?.(target)
       )
         return;
       askClose('dismiss');
@@ -169,6 +198,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     containerRef,
     anchorRef,
     askClose,
+    retainFocus,
   ]);
 
   useEffect(() => {

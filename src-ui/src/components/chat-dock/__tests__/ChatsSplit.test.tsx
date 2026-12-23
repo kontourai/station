@@ -97,6 +97,28 @@ test('Option arrows follow the displayed chats and Command J advances through th
   expect(screen.getByRole('complementary', { name: 'Chats' })).toBeTruthy();
 });
 
+test('the footer keeps a separate hint for each shortcut (#6184)', () => {
+  render(<Workspace />);
+  // The decision on #6184: previous and next are separately configurable,
+  // so each keeps its own label and keycap rather than one merged hint.
+  const hints = Array.from(
+    document.querySelectorAll('.chats-split__footer > span'),
+  ).map((hint) => ({
+    label: hint.textContent
+      ?.replace(hint.querySelector('kbd')?.textContent ?? '', '')
+      .trim(),
+    keycap: hint.querySelector('kbd.keycap')?.textContent,
+  }));
+  expect(hints.map(({ label }) => label)).toEqual([
+    'Previous chat',
+    'Next chat',
+    'Next that needs you',
+  ]);
+  for (const { keycap } of hints) expect(keycap).toBeTruthy();
+  const hide = screen.getByRole('button', { name: /Hide chats/ });
+  expect(hide.querySelector('kbd.keycap')?.textContent).toBeTruthy();
+});
+
 test('the footer follows configured shortcuts and hides unbound hints', async () => {
   const previous = deviceSettingsStore.get('shortcutOverrides');
   try {

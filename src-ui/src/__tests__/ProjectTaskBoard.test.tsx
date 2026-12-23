@@ -227,6 +227,29 @@ describe('ProjectTaskBoard', () => {
     expect(document.activeElement).toBe(pullRequest);
   });
 
+  // #4834: a GitLab merge request is "MR !n" on the card's chip, worded MR.
+  test('a GitLab merge request reads MR !n on its card', () => {
+    const tasks = [task('review', { status: 'review' })];
+    given({
+      tasks,
+      pullRequests: {
+        review: [
+          {
+            ...pr('42', { readiness: 'unknown' }),
+            provider: 'gitlab',
+            host: 'gitlab.com',
+          },
+        ],
+      },
+    });
+    render(<Harness tasks={tasks} />);
+    const card = within(lane('In review')).getByRole('article');
+    expect(
+      within(card).getByRole('button', { name: 'MR !42 · MR open' }),
+    ).toBeTruthy();
+    expect(card.textContent).not.toMatch(/#42|\bPR\b/);
+  });
+
   test('a pending approval flags its status lane and a closed Blocked shelf counts waiting work', () => {
     const pending = session('run', {
       lifecycleState: 'review_pending',

@@ -39,6 +39,7 @@ import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
+import { Keycap } from '../Keycap';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
@@ -510,7 +511,7 @@ function ToastCard({
             <div className="toast-card__conversation">
               <span>{notification.conversationTitle}</span>
               {shortcut && (
-                <kbd className="toast-card__shortcut">{shortcut}</kbd>
+                <Keycap className="toast-card__shortcut">{shortcut}</Keycap>
               )}
             </div>
           )}

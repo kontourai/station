@@ -1,3 +1,7 @@
+import {
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import {
   PULL_REQUEST_WATCH_REFUSAL_WORDS,
@@ -177,13 +181,13 @@ export function TaskPullRequestWatchPanel({ task }: { task: TaskRecord }) {
           )}
           {data.pullRequests.length > 0 && (
             <ul
-              aria-label="Watched pull requests"
+              aria-label={`Watched ${pullRequestListWording(data.pullRequests.map(({ identity }) => identity)).plural}`}
               className="task-pr-watch__list"
             >
               {data.pullRequests.map((pullRequest) => {
                 const badge = watchStateBadge(pullRequest.watch);
                 const line = watchStateLine(pullRequest);
-                const name = `${pullRequest.identity.repository.owner}/${pullRequest.identity.repository.name} #${pullRequest.identity.ref}`;
+                const name = `${pullRequest.identity.repository.owner}/${pullRequest.identity.repository.name} ${pullRequestWording(pullRequest.identity).reference}`;
                 return (
                   <li key={name}>
                     <span className="task-pr-watch__name">

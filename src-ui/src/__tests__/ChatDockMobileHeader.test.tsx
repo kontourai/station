@@ -760,7 +760,7 @@ describe('the ⋯ sheet’s Background tasks row (#2510)', () => {
 /**
  * The composer's context meter is easy never to see on a phone (the last chip
  * of a sideways-scrolling row with no scrollbar, hidden while typing on a
- * short screen), so the ⋯ sheet names it too and opens the same stats panel.
+ * short screen), so the ⋯ sheet names it too and opens the same Usage view.
  * Removing the row fails the first test; dropping the live observation's
  * precedence or the stats fallback fails the second.
  */

@@ -67,6 +67,8 @@ export const UNIFIED_SEARCH_LIMITS = Object.freeze({
   queryBytes: 256,
   idBytes: 256,
   titleBytes: 160,
+  /** A forge name such as `gitlab` (linked pull request results only). */
+  providerBytes: 32,
   snippetBytes: 512,
   reasonBytes: 240,
   providerContinuationBytes: 1_024,
@@ -447,6 +449,7 @@ function cloneCandidate(
         'currentness',
         'relevance',
         'openIntent',
+        'provider',
       ],
       [
         'id',
@@ -470,6 +473,8 @@ function cloneCandidate(
       !safeText(candidate.title, UNIFIED_SEARCH_LIMITS.titleBytes) ||
       (candidate.snippet !== undefined &&
         !safeText(candidate.snippet, UNIFIED_SEARCH_LIMITS.snippetBytes)) ||
+      (candidate.provider !== undefined &&
+        !safeText(candidate.provider, UNIFIED_SEARCH_LIMITS.providerBytes)) ||
       typeof candidate.relevance !== 'number' ||
       !Number.isFinite(candidate.relevance) ||
       candidate.relevance < 0 ||
@@ -509,6 +514,9 @@ function cloneCandidate(
       currentness,
       relevance: candidate.relevance,
       openIntent: intent,
+      ...(typeof candidate.provider === 'string'
+        ? { provider: candidate.provider }
+        : {}),
     };
     return bytes(JSON.stringify(result)) <= UNIFIED_SEARCH_LIMITS.candidateBytes
       ? result

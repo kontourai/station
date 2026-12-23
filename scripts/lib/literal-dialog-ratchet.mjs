@@ -11,10 +11,7 @@ const ownerModules = new Set([
   'src-ui/src/components/modals/ConfirmModal',
 ]);
 
-const anchoredRoleBindings = new Set([
-  'src-ui/src/components/AnchoredMenu',
-  'src-ui/src/components/project-sidebar/SidebarPopover',
-]);
+const anchoredRoleBindings = new Set(['src-ui/src/components/AnchoredMenu']);
 
 // The packages mount the shared DOM lifecycle through these two panel refs.
 const packagePanels = new Map([

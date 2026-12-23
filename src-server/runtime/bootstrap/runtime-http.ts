@@ -129,6 +129,10 @@ import {
   transferCodexToolRequestProof,
 } from '../mcp/codex-bound-request.js';
 import {
+  installApiRouteAliases,
+  rootRoutePathForApiAlias,
+} from '../routes/api-route-aliases.js';
+import {
   buildRuntimeRouteVocabulary,
   isRuntimeRouteMounted,
   labelRuntimeRoutePath,
@@ -336,6 +340,10 @@ export function configureRuntimeHttp({
   eventBus,
   security,
 }: RuntimeHttpContext): void {
+  // #6655: each root API family also answers under `/api`, routed as its
+  // root path before any route matches, so this boundary's guards, the
+  // pairing-scope table and every route see one path for both.
+  installApiRouteAliases(app);
   installStationEnvelopeMarker(app);
   app.use('*', async (c, next) => {
     await next();
@@ -768,7 +776,10 @@ async function admitNativeDeviceProofRequest(
   const url = new URL(c.req.raw.url);
   const proofPath = url.pathname + url.search;
   const method = c.req.method.toUpperCase();
-  if (!nativeDeviceProofPilotRoute(method, url.pathname))
+  // #6655: decided as routed, so a family's `/api` path matches its root.
+  // The signed proof still covers the address the client used.
+  const routedPath = rootRoutePathForApiAlias(url.pathname);
+  if (!nativeDeviceProofPilotRoute(method, routedPath))
     return refused(
       403,
       'native_device_proof_route_forbidden',
@@ -877,7 +888,7 @@ async function admitNativeDeviceProofRequest(
     url.pathname === DEPLOYMENT_AUTHENTICATION_BASE_PATH ||
     url.pathname.startsWith(`${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/`);
   const deviceOnly =
-    nativeDeviceOnlyObservationRoute(method, url.pathname) &&
+    nativeDeviceOnlyObservationRoute(method, routedPath) &&
     !finalRequest.headers.has(APPLICATION_SESSION_NATIVE_HEADER) &&
     !finalRequest.headers.has(APPLICATION_SESSION_NATIVE_PROOF_HEADER);
   if (security.deploymentAuthentication && !accountOperation && !deviceOnly) {

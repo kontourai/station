@@ -1,0 +1,15 @@
+{
+  "revision": "1d8c51949e3802dba42deecade7a0a585c411a8b",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"#6655: the station import section now says a file that would create a tool server with the id status is refused before anything is applied, with the server's message, and that one stored before still updates; checked against assertNewIntegrationIdAvailable in portability-io.ts, its planning and writer callers in import.ts, and portability.test.ts.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/portability.test.ts","packages/cli/src/commands/import.ts","packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6655: writeIntegration refuses to create a tool server under the reserved id status (shared reservation and message), re-checked under the integration lock; updating a stored one is unchanged. No other portable import or export behavior citing pages describe changes.","inputs":["packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#6655: writeIntegration refuses to create a tool server under the reserved id status (shared reservation and message), re-checked under the integration lock; updating a stored one is unchanged. No other portable import or export behavior citing pages describe changes.","inputs":["packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#6655: import planning refuses a file that would create a tool server with the reserved id status before any effect is applied; nothing else in import progress, resume or receipts changes.","inputs":["packages/cli/src/commands/import.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#6655 adds tests that import refuses a new status tool server before any write and still updates a stored one; no documented import behavior beyond that changes.","inputs":["packages/cli/src/__tests__/portability.test.ts"]}
+  ]
+}

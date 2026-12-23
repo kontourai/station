@@ -754,6 +754,54 @@ describe('PullRequestsPanel', () => {
     ]);
   });
 
+  // #4834: one host's list uses its plain name; a GitLab link beside a
+  // GitHub checkout's list names both.
+  test('a GitLab checkout’s list is “Merge requests”; with a GitHub link beside it, “Pull and merge requests”', async () => {
+    const gitlab = { provider: 'gitlab', host: 'gitlab.com' };
+    contextQuery.data = { ...contextQuery.data, ...gitlab };
+    listQuery.data = result([]);
+    workspacePreview = true;
+    mount();
+    const list = screen.getByRole('region', { name: 'Merge requests' });
+    expect(
+      within(list).getByText('Merge requests will appear here'),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('searchbox', { name: 'Search loaded merge requests' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('navigation', { name: 'Merge request navigation' }),
+    ).toBeTruthy();
+    cleanup();
+    links = [
+      {
+        provider: 'github',
+        host: 'github.com',
+        repository: { owner: 'kontourai', name: 'docs' },
+        ref: '7',
+        source: 'explicit',
+        observedAt: '2026-10-01T00:00:00Z',
+        status: { state: 'unavailable', reason: 'Not readable' },
+      },
+    ];
+    mount();
+    expect(
+      await screen.findByRole('region', { name: 'Pull and merge requests' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('searchbox', {
+        name: 'Search loaded pull and merge requests',
+      }),
+    ).toBeTruthy();
+  });
+
+  test('a GitHub checkout’s list keeps “Pull requests”', () => {
+    listQuery.data = result([]);
+    mount();
+    expect(screen.getByRole('region', { name: 'Pull requests' })).toBeTruthy();
+    expect(screen.getByText('No open pull requests')).toBeTruthy();
+  });
+
   test('a GitLab stack names the merge request it is based on as !n', async () => {
     const gitlab = { provider: 'gitlab', host: 'gitlab.com' };
     listQuery.data = result([
@@ -772,6 +820,12 @@ describe('PullRequestsPanel', () => {
       }),
     ]);
     mount();
+    // The stack's own rows number each layer as GitLab does.
+    expect(
+      [...document.querySelectorAll('.pull-request-stacks__title')].map(
+        (title) => title.textContent,
+      ),
+    ).toEqual(['!16 Base layer', '!17 Child layer']);
     fireEvent.click(screen.getByRole('button', { name: 'Child layer' }));
     const review = await screen.findByRole('region', {
       name: 'Pull request review',

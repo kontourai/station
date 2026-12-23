@@ -1,0 +1,7 @@
+{
+  "revision": "c7f83e8fdc5e53c4757f15374cb872c366eb37c7",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Linked pull request paragraph now says provider is sent only when the request opts in with ?include=provider and is left out for older clients; checked against src-server/routes/search.ts and runtime-search.test.ts.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/__tests__/runtime-search.test.ts"]}
+  ]
+}

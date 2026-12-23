@@ -248,8 +248,8 @@ Each card shows one status line and one next action. The Project page's
 Tasks section switches between this board and a list. Home and the Chats
 inbox use the board's words and lanes for what a Task's run and the Task
 itself say. They do not read its pull requests, so a Task the board files by
-a pull request (In review, Ready to merge, PR merged) reads differently
-there.
+a pull request (In review, Ready to merge, PR merged, or MR merged for a
+GitLab merge request) reads differently there.
 
 A Task can **watch the pull requests** kept on it, when its Project's
 **Pull requests** setting is on or the Task's own **Watch pull requests** is

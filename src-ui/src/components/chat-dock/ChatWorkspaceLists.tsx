@@ -27,6 +27,7 @@ import {
   type WorkspaceSideChatInventory,
 } from './WorkspaceChatRows';
 import './ChatWorkspaceLists.css';
+import { Keycap } from '../Keycap';
 
 type InboxController = ReturnType<typeof useInboxPanelController>;
 const SIDEBAR_PAGE_SIZE = 5;
@@ -305,7 +306,11 @@ export function ChatWorkspaceLists({
                   >
                     <SearchGlyph />
                     <span>Search chats</span>
-                    {searchShortcut && <kbd>{searchShortcut}</kbd>}
+                    {searchShortcut && (
+                      <Keycap className="chat-sidebar-toolbar__search-key">
+                        {searchShortcut}
+                      </Keycap>
+                    )}
                   </Button>
                   <SidebarFilters controller={controller} />
                 </div>

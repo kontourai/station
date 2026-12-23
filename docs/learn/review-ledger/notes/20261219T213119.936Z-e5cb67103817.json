@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Added that linked pull request results carry the matched link's provider and that Search heads them Linked pull request(s), Linked merge request(s) or Linked pull and merge requests; checked against linked-pull-request-search.ts, unified-search-service.ts and GlobalFind.tsx.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/__tests__/runtime-search.test.ts","src-server/services/search/linked-pull-request-search.ts","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

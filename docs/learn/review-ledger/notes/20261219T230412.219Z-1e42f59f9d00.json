@@ -1,0 +1,7 @@
+{
+  "revision": "75d3a520e36bc6562a4ec69d2f100a9def0dfd19",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped docs content carries the search provider opt-in wording from the SDK reference and workspace-surfaces; the docs MCP tool and topic generation described here are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

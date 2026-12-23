@@ -628,6 +628,72 @@ describe('Tool Routes', () => {
     await expect(loader.hasIntegration('station-browser')).resolves.toBe(false);
   });
 
+  test('the id status is reserved for new tool servers; a stored one keeps working at its root path (#6655)', async () => {
+    const home = makeTempDir('station-reserved-status-');
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const svc = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn() },
+    );
+    const app = createToolRoutes(svc, vi.fn());
+    const write = (path: string, method: string, body: object) =>
+      app.request(path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const definition = {
+      id: 'status',
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint: 'https://status.example/mcp',
+    };
+    const message =
+      "The id 'status' is reserved for a Station route. Choose another id for this tool server.";
+    const created = await write('/', 'POST', definition);
+    expect(created.status).toBe(400);
+    expect((await json(created)).error).toBe(message);
+    // The reviewed intake answers every save failure with one generic line;
+    // the reservation is named before it.
+    const reviewed = await write('/reviewed', 'POST', {
+      id: 'status',
+      displayName: 'Status',
+      transport: 'streamable-http',
+      endpoint: 'https://status.example/mcp',
+    });
+    expect(reviewed.status).toBe(400);
+    expect((await json(reviewed)).error).toBe(message);
+    await expect(loader.hasIntegration('status')).resolves.toBe(false);
+    // A neighbouring id is unaffected.
+    expect(
+      (await write('/', 'POST', { ...definition, id: 'status-board' })).status,
+    ).toBe(200);
+
+    // One stored before the reservation keeps loading, editing and deleting.
+    await mkdir(join(home, 'integrations', 'status'), { recursive: true });
+    await writeFile(
+      join(home, 'integrations', 'status', 'integration.json'),
+      JSON.stringify({ ...definition, enabled: false }),
+    );
+    const read = await app.request('/status');
+    expect(read.status).toBe(200);
+    expect((await json(read)).data).toMatchObject({ id: 'status' });
+    const edited = await write('/status', 'PUT', { displayName: 'Old status' });
+    expect(edited.status).toBe(200);
+    await expect(loader.loadIntegration('status')).resolves.toMatchObject({
+      displayName: 'Old status',
+    });
+    expect((await app.request('/status', { method: 'DELETE' })).status).toBe(
+      200,
+    );
+    await expect(loader.hasIntegration('status')).resolves.toBe(false);
+  });
+
   test('applies multiple per-tool changes through one atomic service call', async () => {
     const svc = createMockMCPService();
     const app = createToolRoutes(svc as any, vi.fn());

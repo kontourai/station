@@ -220,6 +220,47 @@ describe('OrbitPullRequests', () => {
     expect(time.getAttribute('datetime')).toBe('2026-11-10T12:00:00.000Z');
   });
 
+  // #4834: a GitLab link is merge request `!n` in the row, the button's
+  // name, the draft and the heading over a GitLab-only list.
+  test('a GitLab merge request reads !n and “merge request” throughout', async () => {
+    const gitlab = { provider: 'gitlab', host: 'gitlab.com' };
+    sdk.links.mockResolvedValue(
+      projection([link('42', { checks: 'failing' }, gitlab)]),
+    );
+    sdk.byPullRequest.mockResolvedValue(sentChecks('42', HEAD, ['ci / unit']));
+    const onDraft = renderPanel();
+    const row = await findRow('Change 42');
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Merge requests' }),
+    ).toBeTruthy();
+    expect(row.getByText('gitlab.com/acme/widgets !42 · linked')).toBeTruthy();
+    fireEvent.click(
+      row.getByRole('button', {
+        name: 'Investigate failure for acme/widgets !42',
+      }),
+    );
+    expect(onDraft.mock.calls[0]?.[0]).toMatch(
+      /^Investigate the failure on merge request acme\/widgets !42 \(gitlab\.com\)/,
+    );
+  });
+
+  test('GitHub and GitLab links together head “Pull and merge requests”', async () => {
+    sdk.links.mockResolvedValue(
+      projection([
+        link('41'),
+        link('42', {}, { provider: 'gitlab', host: 'gitlab.com' }),
+      ]),
+    );
+    renderPanel();
+    await screen.findByText('Change 42');
+    expect(
+      screen.getByRole('heading', {
+        level: 3,
+        name: 'Pull and merge requests',
+      }),
+    ).toBeTruthy();
+  });
+
   test('names one pull request once, with every way it is linked', async () => {
     sdk.links.mockResolvedValue(
       projection([

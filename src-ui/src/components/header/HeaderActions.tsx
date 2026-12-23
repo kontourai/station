@@ -337,10 +337,10 @@ export function HeaderActions({
 
   /**
    * #2081. A plain toggle on `onClick` could not close this
-   * popover: the press that reaches it is a `mousedown` outside the panel, and
-   * the panel's own `useClickOutside` shuts it on exactly that, so the toggle
-   * ran against an already-false state and re-opened what the user pressed to
-   * dismiss.
+   * popover: the press that reaches it left the panel, and the panel shut on
+   * exactly that, so the toggle ran against an already-false state and
+   * re-opened what the user pressed to dismiss. The panel now names the bell
+   * as its anchor, so a press on it is the trigger's alone.
    *
    * The trigger takes an OPEN and a CLOSE rather than the toggle this prop
    * used to be: the hook calls one or the other from the press-time state, and
@@ -367,6 +367,7 @@ export function HeaderActions({
     onOpenNotifications,
     onCloseNotifications,
   );
+  const bellRef = useRef<HTMLButtonElement>(null);
 
   // archive#3311: the connection surface is self-describing — status dot +
   // state as visible text + labeled identity — instead of an unlabeled name
@@ -597,6 +598,7 @@ export function HeaderActions({
 
       <div style={{ position: 'relative' }}>
         <button
+          ref={bellRef}
           type="button"
           className="app-toolbar__icon-btn"
           {...notificationTrigger}
@@ -631,6 +633,7 @@ export function HeaderActions({
             isOpen: showNotifications,
             onClose: onCloseNotifications,
             onViewAll: onViewAllNotifications,
+            anchorRef: bellRef,
           }}
           pending={null}
           // Kept mounted after closing, so a failure shows only while open.

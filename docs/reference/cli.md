@@ -1130,6 +1130,12 @@ Each launch argument must be a string. A malformed argument returns
 “Enter a valid credential-free tool server configuration.” and leaves the
 file’s integrations unapplied.
 
+A file that would create a tool server with the id `status` is refused before
+anything is applied, with “The id 'status' is reserved for a Station route.
+Choose another id for this tool server.” `/api/integrations/status` is a
+Station route, so the server refuses that id for every new tool server too. A
+`status` tool server stored before that rule still updates on import.
+
 An import records its progress locally before applying guidance, Agents, or
 integrations. Each target is pending, applied, or uncertain. An error or
 interruption can leave part of an uncertain target applied. Use

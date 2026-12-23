@@ -71,7 +71,7 @@ On a phone: "Next up" shows three rows, with no sideways scroll.
 
 ### `automations-inbox-03` Automation page
 
-On a phone: The same page in one column. Amended while building: a run keeps its "Open in chat" link on a phone and wraps by its own width, with its length and link together under the outcome; the whole row as one link with a trailing chevron waits for a shared link-row primitive, because a page does not carry its own phone breakpoint.
+On a phone: The same page in one column. Amended while building: a run that opens its chat or task is one link with a trailing chevron and no separate link words, through the shared link-row variant in the page styles ([#5776](https://github.com/kontourai/station/issues/5776)); a skipped or running run has no link and no chevron. A file-output automation's run table keeps every column in reach: on a phone each row labels its Duration, Missed and Type in place, and Output never covers another cell ([#5777](https://github.com/kontourai/station/issues/5777)).
 
 1. **A status pill beside the name.** Today Pause is hidden in a clickable status cell. _(layout; slice 5.14)_
 2. **Run now, Pause, Edit and ⋯ (Duplicate, Delete).** All are existing operations. Amended while building: a page header shows at most two labelled actions (#3045), so Run now and Pause or Resume are the buttons, Edit is the first item behind ⋯ above Duplicate and Delete, as the phone render draws, and a Done automation shows Run now alone. _(layout; slice 5.14)_
@@ -117,7 +117,7 @@ On a phone: The same page in one column.
 
 On a phone: The same card in one column.
 
-1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. [#6035](https://github.com/kontourai/station/issues/6035) tracks sharing the frame across cards. _(layout; slice 5.16)_
+1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. Amended while building ([#6035](https://github.com/kontourai/station/issues/6035)): this card is the shared proposal frame, `ProposalCard`, and the Appearance, Task and Device access cards use it too. Each keeps its own words and actions in their order: the Task card keeps its "Task proposal · Review before creating / Accepted / Read only" line above its title (the frame's optional kind line), with Goal, Done when and Suggested first step as its facts, and the Device access card is titled "Device access request" with its state as the tag. _(layout; slice 5.16)_
 2. **"When" reads as a sentence plus the first run.** Cron previews the first run in the schedule’s zone. An exact interval starts counting at creation. _(copy; slice 5.16)_
 3. **"Runs in: This chat · Station Assistant".** A conversation target uses that chat’s current agent. Project proposals run as Tasks, and old proposals without a target still write a file. _(copy; slice 5.16)_
 4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. Submitting unchanged approves the exact proposal. **Create edited copy** makes a separate automation under ordinary creation rules and keeps the proposal open. **Not now** declines it from the quiet note line. The action row holds the two labelled actions (#3045). After approval, **Open automation** follows the stored job identity. _(new screen state; slice 5.16)_

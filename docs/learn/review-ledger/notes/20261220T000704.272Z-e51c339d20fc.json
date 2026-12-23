@@ -1,0 +1,7 @@
+{
+  "revision": "9b5f4c9677108b8bd4314f4a8e336a5f44f55c3d",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Checked: only the cited automations-inbox record's proposal-frame wording changed (the Task card's kind line); the slice summary holds.","inputs":["docs/design/first-release.md","docs/design/first-release-automations-inbox.md"]}
+  ]
+}

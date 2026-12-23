@@ -18,6 +18,7 @@ import {
   writeImportProgress,
 } from './import-progress.js';
 import {
+  assertNewIntegrationIdAvailable,
   validateIntegrationImport,
   writeAgent,
   writeAppConfigGuidance,
@@ -58,6 +59,7 @@ function planImport(
     const { integrations, losses } = parseClaudeDesktopConfig(sourceText);
     for (const integration of integrations) {
       validateIntegrationImport(integration.id, integration);
+      assertNewIntegrationIdAvailable(integration.id, projectHome);
       effects.push({
         target: `integrations/${integration.id}`,
         apply: () => writeIntegration(integration.id, integration, projectHome),
@@ -97,6 +99,7 @@ function planImport(
   }
   for (const integration of plan.integrations) {
     validateIntegrationImport(integration.id, integration);
+    assertNewIntegrationIdAvailable(integration.id, projectHome);
     effects.push({
       target: `integrations/${integration.id}`,
       apply: () => writeIntegration(integration.id, integration, projectHome),

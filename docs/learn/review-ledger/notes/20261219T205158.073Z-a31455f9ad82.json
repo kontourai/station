@@ -1,0 +1,403 @@
+{
+  "revision": "eb77f40bf88a8eb09befc99b80409b61f237e38b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"#6655: added the API route namespace section (root family to /api mapping table, the /agents to /api/agent-runtime naming departure and why, routing before match so auth, scope and refusals match, the four static /api mounts that keep every path under them, the status id reservation and generated notification ids, apiRouteAliasesV1, which callers use /api and the namespace guard with /doc, /ui and / out of its scope) and the status reservation under Create Integration; checked each against api-route-aliases.ts, runtime-http.ts, tools.ts, registry.ts, config-loader-storage.ts and notification-service.ts.","inputs":["docs/reference/api.md","packages/contracts/src/environment-security.ts","src-server/capabilities/__tests__/consumed-capability-flags.test.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/registry.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6655: added that a root family's /api path is routed as its root path before these checks run, so it takes the root row, scope and refusals; checked against installApiRouteAliases (Hono getPath) and the raw-URL readers that now use the routed path. The rest of the table is unchanged.","inputs":["docs/security/remote-access-threat-model.md","packages/contracts/src/environment-security.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"#6655: the HttpInstrumentation note now names both /scheduler/jobs/... and /api/scheduler/jobs/... as redacted to :target; checked against telemetry.ts requestHook and telemetry-span-privacy.test.ts.","inputs":["docs/guides/monitoring.md","src-server/telemetry.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"#6655: the curl checks use /api/integrations/... and say that a Station without apiRouteAliasesV1 serves them without /api; checked against the alias mapping and the unchanged UI routes in tools.ts.","inputs":["examples/mcp-ui-demo/README.md","src-server/routes/agents/tools.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"#6655 changes only ACP operateAllows to decide the routed root path (the /api alias routing itself is installed by configureRuntimeHttp). Checked citing pages: every route, scope, authentication and refusal they describe is unchanged at the paths they name.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6655: configureRuntimeHttp installs the /api alias routing (each root family's /api path routed as its root path before any route matches), and the native-device proof pilot and device-only observation checks decide on that routed path while the signed proof still covers the raw path. No pilot route is a root family; every admission, refusal and screen citing pages describe is unchanged at the paths they name.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655: scopeCurrent decides a family's /api path at its root path, as routed; no native-device admission or scope a citing page describes changes.","inputs":["src-server/security/native-device-request-authority.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6655: scopeCurrent decides a family's /api path at its root path, as routed; no native-device admission or scope a citing page describes changes.","inputs":["src-server/security/native-device-request-authority.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6655: scopeCurrent decides a family's /api path at its root path, as routed; no native-device admission or scope a citing page describes changes.","inputs":["src-server/security/native-device-request-authority.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6655: isRuntimeRequestPrincipalCurrent decides a family's /api path at its root path, as routed; root paths and every other path are unchanged, as citing pages describe.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6655: isRuntimeRequestPrincipalCurrent decides a family's /api path at its root path, as routed; root paths and every other path are unchanged, as citing pages describe.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6655: isRuntimeRequestPrincipalCurrent decides a family's /api path at its root path, as routed; root paths and every other path are unchanged, as citing pages describe.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6655: isRuntimeRequestPrincipalCurrent decides a family's /api path at its root path, as routed; root paths and every other path are unchanged, as citing pages describe.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6655: isRuntimeRequestPrincipalCurrent decides a family's /api path at its root path, as routed; root paths and every other path are unchanged, as citing pages describe.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6655: isRuntimeRequestPrincipalCurrent decides a family's /api path at its root path, as routed; root paths and every other path are unchanged, as citing pages describe.","inputs":["src-server/security/runtime-request-security.ts"]},
+
+    {"path":"deployment/telemetry/README.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6655: scheduler job span redaction also covers /api/scheduler/jobs/... (label /api/scheduler/jobs/:target). Nothing else in span naming, export, privacy or configuration that citing pages describe changes.","inputs":["src-server/telemetry.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6655 adds only the optional apiRouteAliasesV1 field to StationCapabilityFlags; no other handshake, pairing, scope or authority contract that citing pages describe changes.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6655: POST /integrations and POST /integrations/reviewed refuse a new tool server with the reserved id status (400, Station message); api.md documents it. Nothing else citing pages describe changes.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6655: POST /integrations and POST /integrations/reviewed refuse a new tool server with the reserved id status (400, Station message); api.md documents it. Nothing else citing pages describe changes.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6655: POST /integrations and POST /integrations/reviewed refuse a new tool server with the reserved id status (400, Station message); api.md documents it. Nothing else citing pages describe changes.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655: POST /integrations and POST /integrations/reviewed refuse a new tool server with the reserved id status (400, Station message); api.md documents it. Nothing else citing pages describe changes.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"#6655: POST /integrations and POST /integrations/reviewed refuse a new tool server with the reserved id status (400, Station message); api.md documents it. Nothing else citing pages describe changes.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/user/skills.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/registry/README.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"#6655: the reviewed registry install refuses an entry whose id is the reserved status with a 400 message before saving; nothing else in registry or plugin behavior that citing pages describe changes.","inputs":["src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655: saving or publishing a NEW integration under the reserved id status is refused; an existing one keeps saving. No other storage, plugin or trust behavior citing pages describe changes.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6655: saving or publishing a NEW integration under the reserved id status is refused; an existing one keeps saving. No other storage, plugin or trust behavior citing pages describe changes.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"#6655: saving or publishing a NEW integration under the reserved id status is refused; an existing one keeps saving. No other storage, plugin or trust behavior citing pages describe changes.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"#6655: saving or publishing a NEW integration under the reserved id status is refused; an existing one keeps saving. No other storage, plugin or trust behavior citing pages describe changes.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"#6655: get_config, update_config and read_monitoring_events call /api/config/app and /api/monitoring/events, which route to the same handlers; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6655: the engine setup tools read /api/acp/setup, which routes to the same handler; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-platform-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6655: list_agents and get_agent read the bare listing at /api/agent-runtime (the root /agents family) with the body passed through unchanged; tool names, inputs, outputs and policy are unchanged.","inputs":["src-server/tools/station-control-agent-tools.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"#6655: the recording Station installs the same /api alias routing as Station, so a tool's /api call matches its policy route; no documented tool or policy behavior changes.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6655: the recording Station installs the same /api alias routing as Station, so a tool's /api call matches its policy route; no documented tool or policy behavior changes.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"#6655: the recording Station installs the same /api alias routing as Station, so a tool's /api call matches its policy route; no documented tool or policy behavior changes.","inputs":["src-server/tools/__tests__/station-control-policy-routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655 adds the apiRouteAliasesV1 row probing that a family's /api path answers as its root path in personal and hosted mode; no other flag row changes.","inputs":["src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6655 adds apiRouteAliasesV1 to the tabled flag list; no other flag changes.","inputs":["src-server/capabilities/__tests__/consumed-capability-flag-names.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6655: the form refuses a name whose id is the reserved status with an inline message and keeps Add disabled; nothing else in adding a tool server that citing pages describe changes.","inputs":["src-ui/src/views/integrations/AddToolServerDialog.tsx"]},
+
+    {"path":"examples/freefall/README.md","note":"#6655: the form refuses a name whose id is the reserved status with an inline message and keeps Add disabled; nothing else in adding a tool server that citing pages describe changes.","inputs":["src-ui/src/views/integrations/AddToolServerDialog.tsx"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6655 adds only apiRouteAliasesV1: true (served in every mode); no flag a citing page describes changes or is withdrawn.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"#6655 adds only apiRouteAliasesV1: true (served in every mode); no flag a citing page describes changes or is withdrawn.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6655 adds only apiRouteAliasesV1: true (served in every mode); no flag a citing page describes changes or is withdrawn.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6655 adds only apiRouteAliasesV1: true (served in every mode); no flag a citing page describes changes or is withdrawn.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6655 adds a test that a new tool server may not take the id status and a stored one keeps loading, editing and deleting; no behavior a citing page describes changes.","inputs":["src-server/routes/agents/__tests__/tools.routes.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6655 adds a test that the Add form refuses a name making the reserved id status; no dialog behavior a citing page describes changes.","inputs":["src-ui/src/__tests__/AddToolServerDialog.test.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6655 changed only the HttpInstrumentation sentence to name /api/scheduler/jobs/... beside /scheduler/jobs/...; the citing page's claims about monitoring are unaffected.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/design/automations.md","note":"#6655 added one paragraph: a root family's /api path takes the root path's row, scope and refusals. The citing page's claims about route authorization are unaffected.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"#6655 added the API route namespace section and the status id reservation under Create Integration; no existing endpoint description changed, so citing pages' claims are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"#6655 added the API route namespace section and the status id reservation under Create Integration; no existing endpoint description changed, so citing pages' claims are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6655 added the API route namespace section and the status id reservation under Create Integration; no existing endpoint description changed, so citing pages' claims are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6655 adds a test that a native Device gets the same route_not_pilot refusal at a root family's /api path as at its root path; no native proof, pilot route or verification step the citing pages describe changes.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6655 adds a test that a native Device gets the same route_not_pilot refusal at a root family's /api path as at its root path; no native proof, pilot route or verification step the citing pages describe changes.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-native-device-proof-pilot.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"#6655 changes only the comment on /api/notifications: its own mounts keep their explicit rules and every other path under it is routed as the root /notifications family before the table is read. No rule, scope or tier citing pages describe changes.","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

@@ -1,0 +1,51 @@
+/* The proposal frame (ProposalCard.tsx): one raised card for every proposal in
+   chat. The title and status lead, the facts are a label/value list, and the
+   card's own text and actions follow with one gap between each. */
+.proposal-card {
+  display: grid;
+  gap: var(--k-space-2);
+  min-width: 0;
+  padding: var(--k-space-3);
+  border: var(--k-border-thin, 1px) solid var(--k-line-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.proposal-card p {
+  margin-block: 0;
+}
+
+/* What is proposed and where it stands, above the title. */
+.proposal-card__kind {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.proposal-card__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--k-space-1) var(--k-space-3);
+  margin: 0;
+}
+
+.proposal-card__facts dt {
+  color: var(--k-text-muted);
+}
+
+.proposal-card__facts dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* On a phone each label sits over its value. */
+.proposal-card[data-compact] .proposal-card__facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.proposal-card[data-compact] .proposal-card__facts dt:not(:first-child) {
+  margin-top: var(--k-space-2);
+}

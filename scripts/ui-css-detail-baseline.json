@@ -593,9 +593,6 @@
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
       "literal-spacing": 3
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "literal-spacing": 7
-    },
     "src-ui/src/components/editor-controls.css": {
       "literal-spacing": 5
     },
@@ -640,9 +637,6 @@
     },
     "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
       "literal-spacing": 5
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "literal-spacing": 1
     },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "literal-spacing": 1

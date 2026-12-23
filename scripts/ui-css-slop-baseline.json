@@ -265,10 +265,6 @@
     "src-ui/src/components/room/RoomReactions.css": {
       "shadow-literal": 1
     },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "radius-literal": 1,
-      "font-size-relative": 1
-    },
     "src-ui/src/components/status/StatusGlyph.css": {
       "heavy-weight": 1
     },

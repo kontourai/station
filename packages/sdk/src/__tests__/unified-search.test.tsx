@@ -354,6 +354,40 @@ test('malformed typed search hits cannot enter the SDK query cache', async () =>
     kind: 'unavailable',
   });
 });
+test('search asks for the linked pull request forge and accepts it only as text (#4834)', async () => {
+  const withProvider = (await response().json()) as any;
+  withProvider.data.results[0].provider = 'gitlab';
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(new Response(JSON.stringify(withProvider)));
+  vi.stubGlobal('fetch', fetch);
+  const accepted = await searchStation(scopeA.apiBase, request, options);
+  expect(String(fetch.mock.calls[0]![0])).toBe(
+    `${scopeA.apiBase}/api/search?include=provider`,
+  );
+  expect(accepted.results[0]?.provider).toBe('gitlab');
+
+  withProvider.data.results[0].provider = 7;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(withProvider))),
+  );
+  await expect(
+    searchStation(scopeA.apiBase, request, options),
+  ).rejects.toMatchObject({ kind: 'unavailable' });
+});
+test('a row field this client does not know is dropped, not refused (#4834)', async () => {
+  const newer = (await response().json()) as any;
+  const plain = structuredClone(newer.data.results[0]);
+  newer.data.results[0].laterField = { anything: true };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(newer))),
+  );
+  const accepted = await searchStation(scopeA.apiBase, request, options);
+  expect(accepted.results[0]).toEqual(plain);
+  expect('laterField' in accepted.results[0]!).toBe(false);
+});
 test('read-only SDK sends exact resolve locator and refuses malformed success', async () => {
   const fetch = vi
     .fn()

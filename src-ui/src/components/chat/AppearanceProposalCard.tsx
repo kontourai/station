@@ -17,9 +17,9 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
-import { StatusSummary } from '../StatusSummary';
 import { ErrorState, SkeletonBlock } from '../state';
 import './AppearanceProposalCard.css';
+import { ProposalCard } from './ProposalCard';
 
 export function AppearanceProposalCard({
   proposal,
@@ -119,27 +119,46 @@ export function AppearanceProposalCard({
   ].slice(0, 8);
   if (connection && !localPainter)
     return (
-      <section
-        className="appearance-proposal content-stack"
-        aria-label="Appearance proposal"
+      <ProposalCard
+        className="appearance-proposal"
+        label="Appearance proposal"
+        title={proposal.name}
+        badge={{ label: 'Proposed', tone: 'neutral' }}
       >
-        <StatusSummary
-          title={proposal.name}
-          badge={{ label: 'Proposed', tone: 'neutral' }}
-        />
         <p>Switch to this Station to preview its appearance.</p>
-      </section>
+      </ProposalCard>
     );
   if (!enabled) return null;
   return (
-    <section
-      className="appearance-proposal content-stack"
-      aria-label="Appearance proposal"
+    <ProposalCard
+      className="appearance-proposal"
+      label="Appearance proposal"
+      title={shown?.name ?? proposal.name}
+      badge={{ label: status, tone: 'neutral' }}
+      actions={
+        <ActionRow
+          overflowLabel="More appearance proposal actions"
+          primary={
+            <Button
+              variant="primary"
+              disabled={!available || !!settled}
+              pending={pending}
+              onClick={() => void act('preview')}
+            >
+              Preview
+            </Button>
+          }
+          secondary={
+            <Button
+              disabled={!available || !!settled}
+              onClick={() => void act('dismiss')}
+            >
+              Dismiss
+            </Button>
+          }
+        />
+      }
     >
-      <StatusSummary
-        title={shown?.name ?? proposal.name}
-        badge={{ label: status, tone: 'neutral' }}
-      />
       <p>Appearance proposed by your agent</p>
       <div className="appearance-proposal__visual">
         {shown?.visual?.background && (
@@ -202,27 +221,6 @@ export function AppearanceProposalCard({
           }
         />
       )}
-      <ActionRow
-        overflowLabel="More appearance proposal actions"
-        primary={
-          <Button
-            variant="primary"
-            disabled={!available || !!settled}
-            pending={pending}
-            onClick={() => void act('preview')}
-          >
-            Preview
-          </Button>
-        }
-        secondary={
-          <Button
-            disabled={!available || !!settled}
-            onClick={() => void act('dismiss')}
-          >
-            Dismiss
-          </Button>
-        }
-      />
-    </section>
+    </ProposalCard>
   );
 }

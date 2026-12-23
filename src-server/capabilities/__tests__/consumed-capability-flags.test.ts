@@ -56,6 +56,7 @@ import { createDiagnosticsRoutes } from '../../routes/system/diagnostics.js';
 import { createSystemStatusRoutes } from '../../routes/system/system-status-routes.js';
 import { createToolLibraryRoutes } from '../../routes/tool-library.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../runtime/bootstrap/hosted-tenant-mode.js';
+import { installApiRouteAliases } from '../../runtime/routes/api-route-aliases.js';
 import { composeProjectLibraryRoutes } from '../../runtime/routes/runtime-project-library.js';
 import { composePullRequestFeedbackRuntime } from '../../runtime/routes/runtime-pull-request-feedback.js';
 import {
@@ -1284,6 +1285,37 @@ const CONSUMED_FLAGS: Record<
   },
   // POST /config/new-chat-default records the default wherever the runtime
   // mounts the config routes, which it does in every deployment mode.
+  // #6655: a family's `/api` path answers exactly as its root path, through
+  // the alias mapping the runtime HTTP boundary installs on every app.
+  apiRouteAliasesV1: async () => {
+    const loader = new ConfigLoader({
+      projectHomeDir: makeTempDir('api-route-aliases-flag-'),
+      watchFiles: false,
+    });
+    try {
+      await loader.loadAppConfig();
+      const app = new Hono();
+      installApiRouteAliases(app);
+      app.route(
+        '/config',
+        createConfigRoutes(loader, {
+          info: vi.fn(),
+          warn: vi.fn(),
+          error: vi.fn(),
+          debug: vi.fn(),
+        } as never),
+      );
+      const root = await app.request('/config/app');
+      const api = await app.request('/api/config/app');
+      return (
+        root.status === 200 &&
+        api.status === 200 &&
+        (await api.text()) === (await root.text())
+      );
+    } finally {
+      loader.dispose();
+    }
+  },
   newChatDefault: async () => {
     const loader = new ConfigLoader({
       projectHomeDir: makeTempDir('new-chat-default-flag-'),
@@ -1800,6 +1832,7 @@ describe('consumed capability flags match what their routes serve', () => {
     personalAppOrder: { personal: true, hosted: true },
     pluginLayoutApps: { personal: true, hosted: true },
     pluginPaneAppRemoval: { personal: true, hosted: true },
+    apiRouteAliasesV1: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

@@ -750,14 +750,16 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
     );
     // The shell is the only kind of terminal here, so the panel opens one
     // rather than an empty state and a one-option picker (design audit U7).
+    // One shell draws no tab strip (#3047): its own close names it.
     await expect(
-      lowerPanel(page).getByRole('tab', { name: 'Shell 1' }),
+      lowerPanel(page).getByRole('button', { name: 'Close Shell 1' }),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(lowerPanel(page).getByRole('tab')).toHaveCount(0);
     await expect(
       lowerPanel(page).getByRole('dialog', { name: 'New terminal' }),
     ).toHaveCount(0);
-    // The strip follows the title, not the row's centre: the first tab
-    // starts within a few px of the title's TEXT. (The heading's box is
+    // The head's controls follow the title, not the row's centre: the
+    // shell's own controls start within a few px of the title's TEXT. (The heading's box is
     // not enough: a heading that took the free space would end right where
     // the strip starts, with its text far to the left.)
     const titleTextEnd = await lowerPanel(page)
@@ -768,7 +770,7 @@ test.describe('Coding stack — wide (1440px): tools beside Chat', () => {
         return range.getBoundingClientRect().right;
       });
     const tab = (await lowerPanel(page)
-      .getByRole('tab', { name: 'Shell 1' })
+      .locator('.coding-layout__terminal-single')
       .boundingBox())!;
     expect(tab.x - titleTextEnd).toBeGreaterThanOrEqual(0);
     expect(tab.x - titleTextEnd).toBeLessThanOrEqual(16);

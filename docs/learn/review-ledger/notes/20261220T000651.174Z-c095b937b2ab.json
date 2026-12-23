@@ -1,0 +1,7 @@
+{
+  "revision": "9b5f4c9677108b8bd4314f4a8e336a5f44f55c3d",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Edited: the ProposalCard bullet names its optional kind line before the title; checked against ProposalCard and its Task caller.","inputs":["docs/patterns/frontend.md"]}
+  ]
+}

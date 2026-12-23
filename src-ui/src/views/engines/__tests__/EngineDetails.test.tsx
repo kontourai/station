@@ -12,9 +12,24 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   defaultId: undefined as string | undefined,
+  agents: [] as Array<Record<string, unknown>>,
+  projects: [] as Array<Record<string, unknown>>,
 }));
-vi.mock('../../../hooks/useNewChatDefaultEngineId', () => ({
+vi.mock('../../../hooks/useNewChatDefaultEngineId', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../../hooks/useNewChatDefaultEngineId')
+  >()),
   useNewChatDefaultEngineId: () => state.defaultId,
+}));
+vi.mock('../../../contexts/AgentsContext', () => ({
+  useAgents: () => state.agents,
+}));
+vi.mock('../../../contexts/ProjectsContext', () => ({
+  useProjects: () => ({
+    projects: state.projects,
+    isLoading: false,
+    isConfirmedLoaded: true,
+  }),
 }));
 
 import { createConnectionInspector } from '../../../../../src-server/services/connections/connection-inspector.js';
@@ -75,6 +90,8 @@ describe('EngineDetails', () => {
 
   beforeEach(() => {
     state.defaultId = undefined;
+    state.agents = [];
+    state.projects = [];
   });
 
   test('says who owns the sign-in, the models, and the last check', () => {
@@ -172,5 +189,75 @@ describe('EngineDetails', () => {
     expect(screen.getByText('Default for')).toBeTruthy();
     expect(screen.getByText('New chats')).toBeTruthy();
     expect(screen.getByText('Listed when on')).toBeTruthy();
+  });
+
+  // #5873: the row names every Project whose saved default Agent runs on this
+  // engine, after New chats, in the Project list's shape.
+  describe('Default for, with Project defaults', () => {
+    beforeEach(() => {
+      state.agents = [
+        { slug: 'writer', execution: { agentConnectionId: 'claude' } },
+        { slug: 'coder', execution: { agentConnectionId: 'codex' } },
+        { slug: 'station', engineId: 'station' },
+      ];
+      state.projects = [
+        {
+          id: 'p1',
+          slug: 'acme-web',
+          name: 'Acme Web',
+          defaultAgent: 'writer',
+        },
+        { id: 'p2', slug: 'docs', name: 'Docs', defaultAgent: 'writer' },
+        { id: 'p3', slug: 'api', name: 'API', defaultAgent: 'coder' },
+        { id: 'p4', slug: 'plain', name: 'Plain' },
+        {
+          id: 'p5',
+          slug: 'old',
+          name: 'Old',
+          defaultAgent: 'writer',
+          lifecycle: { state: 'archived', changedAt: '2026-12-01T00:00:00Z' },
+        },
+      ];
+    });
+
+    test('names New chats, then every Project that starts on the engine', () => {
+      state.defaultId = 'claude';
+      render(<EngineDetails connection={engine()} engineOn signInOwner="x" />);
+      expect(screen.getByText('Default for')).toBeTruthy();
+      expect(screen.getByText('New chats · Acme Web · Docs')).toBeTruthy();
+    });
+
+    test('names only the Projects when new chats start elsewhere', () => {
+      state.defaultId = 'codex';
+      render(<EngineDetails connection={engine()} engineOn signInOwner="x" />);
+      expect(screen.getByText('Acme Web · Docs')).toBeTruthy();
+      expect(screen.queryByText(/New chats/)).toBeNull();
+    });
+
+    test('omits the row when neither new chats nor any Project starts on the engine', () => {
+      state.defaultId = 'claude';
+      render(
+        <EngineDetails
+          connection={engine({ id: 'gemini' })}
+          engineOn
+          signInOwner="x"
+        />,
+      );
+      expect(screen.queryByText('Default for')).toBeNull();
+    });
+
+    test('reads the Station engine through its own Agent', () => {
+      state.projects = [
+        { id: 'p6', slug: 'ops', name: 'Ops', defaultAgent: 'station' },
+      ];
+      render(
+        <EngineDetails
+          connection={engine({ id: 'station' })}
+          engineOn
+          signInOwner="x"
+        />,
+      );
+      expect(screen.getByText('Ops')).toBeTruthy();
+    });
   });
 });

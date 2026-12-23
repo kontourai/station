@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked: the brief's title, goal, Done when checklist and first step stay readable while loading, after a load failure and read-only; they are now facts in the shared proposal frame.","inputs":["src-ui/src/components/chat/TaskProposalDetails.tsx"]}
+  ]
+}

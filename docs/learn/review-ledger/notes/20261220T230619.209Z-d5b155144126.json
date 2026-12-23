@@ -1,0 +1,7 @@
+{
+  "revision": "ca3cd9c82342521e402a8cd3f4e1ff6308b943f3",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"The Task connections browser fixture now mounts the section inside ConnectionsProvider, as the app does since #6729 made it read the active Station name; prepare, setup download, offer, withdraw and attach behave as this design describes.","inputs":["docs/design/portable-project-identity.md","src-ui/src/__tests__/project-task-connections.browser.test.tsx"]}
+  ]
+}

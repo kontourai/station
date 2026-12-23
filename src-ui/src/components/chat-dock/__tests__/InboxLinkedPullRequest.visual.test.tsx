@@ -141,4 +141,45 @@ describe('inbox linked pull request chip', () => {
     expect(screen.getByRole('button').textContent).toBe('#5591 · Merged');
     expect(container.querySelector('.linked-pr-mark')).toBeNull();
   });
+
+  // #4834: a GitLab link is merge request !n in the chip and its name; a
+  // GitHub link beside it makes the menu name both kinds.
+  const mr = (ref: string, title: string) => ({
+    ...link(ref, { state: 'current', title, pullRequestState: 'OPEN' }),
+    provider: 'gitlab',
+    host: 'gitlab.com',
+  });
+
+  test.each([false, true])(
+    'a GitLab merge request reads !n and “merge request” (preview %s)',
+    (enabled) => {
+      preview(enabled);
+      render(<InboxLinkedPullRequest links={[mr('42', 'Parser fix')]} />);
+      const button = screen.getByRole('button');
+      expect(button.textContent).toBe('!42');
+      expect(button.getAttribute('aria-label')).toMatch(
+        /^Open merge request !42/,
+      );
+      expect(button.getAttribute('aria-label')).not.toMatch(/pull request|#42/);
+    },
+  );
+
+  test('GitLab links count as MRs; with a GitHub link, as PRs and MRs', () => {
+    preview(false);
+    render(
+      <InboxLinkedPullRequest
+        links={[mr('42', 'Parser fix'), mr('43', 'Lexer fix')]}
+      />,
+    );
+    expect(screen.getByRole('button').textContent).toBe('2 MRs');
+    expect(screen.getByRole('button').getAttribute('aria-label')).toBe(
+      'Open one of 2 linked merge requests',
+    );
+    cleanup();
+    render(<InboxLinkedPullRequest links={[open, mr('42', 'Parser fix')]} />);
+    expect(screen.getByRole('button').textContent).toBe('2 PRs and MRs');
+    expect(screen.getByRole('button').getAttribute('aria-label')).toBe(
+      'Open one of 2 linked pull and merge requests',
+    );
+  });
 });

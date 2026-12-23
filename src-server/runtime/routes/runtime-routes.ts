@@ -1415,6 +1415,7 @@ import {
   API_DOCS_LAUNCH_HEADERS,
   renderApiDocsLaunchPage,
 } from './api-docs-launch.js';
+import { rootRoutePathForApiAlias } from './api-route-aliases.js';
 import { createOrchestrationBoardAuthorization } from './board-route-authorization.js';
 import { createClientStreamPresence } from './client-stream-presence.js';
 import {
@@ -10830,7 +10831,10 @@ export function configureRuntimeRoutes(
         runtimeRequestPrincipalMayAccessHttpRoute(
           request,
           context.environmentSecurityService,
-          { method, path: new URL(request.url).pathname },
+          {
+            method,
+            path: rootRoutePathForApiAlias(new URL(request.url).pathname),
+          },
         ),
       apply: runtimeContext.applyAgentConfigurationMutation,
       reconnect: async (config) => {
@@ -17711,8 +17715,9 @@ export function configureRuntimeRoutes(
       }),
     }),
   );
-  // #2586: mounted at the two exact leaves; `/api/notifications` itself is
-  // not a route family, so nothing else under it is reachable.
+  // #2586: mounted at the two exact leaves. Every other path under
+  // `/api/notifications` is the root `/notifications` family's `/api` path
+  // (#6655, api-route-aliases.ts).
   context.app.route(
     '/api/notifications/preferences',
     createNotificationPreferencesRoutes(notificationPreferences),

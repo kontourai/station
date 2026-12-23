@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Glossary change is limited to Live lanes duration wording; nothing this plan cites changed.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","docs/glossary.md"]}
+  ]
+}

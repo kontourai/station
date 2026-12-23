@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Orbit's reading label now names the list by forge; the settings described here are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/OrbitPullRequests.tsx"]}
+  ]
+}

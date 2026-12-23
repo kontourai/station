@@ -1772,11 +1772,30 @@ describe('OrchestrationService', () => {
         expect(engine.stopAll).not.toHaveBeenCalled();
         expect(engine.sessions.has('concurrent-live')).toBe(true);
         expect(engine.sessions.has(threadId)).toBe(cleanup !== 'stops');
-        if (cleanup !== 'stops')
+        if (cleanup !== 'stops') {
           expect(logger.warn).toHaveBeenCalledWith(
             'Failed start session cleanup failed',
             expect.objectContaining({ threadId }),
           );
+          // #4112: the orphaned engine session accepts no turns, while the
+          // unrelated session still does, and it is listed as failed.
+          await expect(
+            runtime.dispatch({
+              type: 'sendTurn',
+              input: { threadId, input: 'after the failed start' },
+            }),
+          ).rejects.toThrow(`Session is unavailable: ${threadId}`);
+          expect(engine.sendTurn).not.toHaveBeenCalled();
+          await runtime.dispatch({
+            type: 'sendTurn',
+            input: { threadId: 'concurrent-live', input: 'still served' },
+          });
+          expect(engine.sendTurn).toHaveBeenCalledOnce();
+          const listed = await runtime.listSessions();
+          expect(
+            listed.find((session) => session.threadId === threadId)?.status,
+          ).toBe('error');
+        }
       } finally {
         persistence.mockRestore();
         hangingStop.resolve();
@@ -1786,6 +1805,118 @@ describe('OrchestrationService', () => {
       }
     },
   );
+
+  // #4112: with persistence healthy during cleanup, the orphaned Session's
+  // failure is stored, not only held in memory: the event log records the
+  // state change to errored, the persisted binding reads `error`, and the
+  // session list shows `error`.
+  test('an orphaned failed start whose stop fails is stored as failed and listed as error', async () => {
+    const threadId = 'orphan-stored-failed';
+    const engine = new FakeAdapter('claude');
+    const stop = engine.stopSession.getMockImplementation()!;
+    engine.stopSession.mockImplementation(async (id) => {
+      if (id === threadId) throw new Error('stop failed');
+      await stop(id);
+    });
+    const runtime = new OrchestrationService({
+      adapterRegistry: createRegistry([engine]),
+      eventBus,
+      eventStore,
+      adapterStopTimeoutMs: 10,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    // Only the start's own attachment write fails; every later write,
+    // including the cleanup's failure record, reaches the store.
+    const persistSession = eventStore.upsertSession.bind(eventStore);
+    let failed = false;
+    const persistence = vi
+      .spyOn(eventStore, 'upsertSession')
+      .mockImplementation((session) => {
+        if (session.threadId === threadId && !failed) {
+          failed = true;
+          throw new Error('injected late session persistence failure');
+        }
+        return persistSession(session);
+      });
+    try {
+      const outcome = await runtime.sessionCommands.execute(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        {},
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        message: 'injected late session persistence failure',
+      });
+      expect(failed).toBe(true);
+      const recorded = eventStore
+        .listEvents(threadId)
+        .map((row) => row.payload)
+        .filter((event) => event.method === 'session.state-changed');
+      expect(recorded).toEqual([
+        expect.objectContaining({
+          to: 'errored',
+          sessionState: 'failed',
+          transitionReason: 'runtime_error',
+          reason: 'Session start failed and its engine did not stop.',
+        }),
+      ]);
+      expect(eventStore.readSessionByThread(threadId)?.status).toBe('error');
+      const listed = await runtime.listSessions();
+      expect(
+        listed.find((session) => session.threadId === threadId)?.status,
+      ).toBe('error');
+    } finally {
+      persistence.mockRestore();
+      revokeStationControlMcpToken(threadId);
+      await runtime.shutdown();
+    }
+  });
+
+  // #4112: a start whose adapter was replaced mid-start fails, and when its
+  // session's stop also fails the replaced adapter is retired. A current
+  // adapter (the late-start cases above) is never retired.
+  test('a failed start on a replaced adapter whose stop fails retires that adapter, not its replacement', async () => {
+    const threadId = 'replaced-mid-start';
+    const engine = new FakeAdapter('claude');
+    const replacement = new FakeAdapter('claude');
+    const adapters: ProviderAdapterShape[] = [engine];
+    const start = engine.startSession.getMockImplementation()!;
+    engine.startSession.mockImplementation(async (input) => {
+      const session = await start(input);
+      adapters.splice(0, 1, replacement);
+      return session;
+    });
+    engine.stopSession.mockImplementation(async () => {
+      throw new Error('stop failed');
+    });
+    const logger = { debug: vi.fn(), warn: vi.fn() };
+    const runtime = new OrchestrationService({
+      adapterRegistry: createRegistry(adapters),
+      eventBus,
+      eventStore,
+      adapterStopTimeoutMs: 10,
+      logger,
+    });
+    try {
+      const outcome = await runtime.sessionCommands.execute(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        {},
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        message: 'claude adapter was replaced while the session was starting.',
+      });
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Failed start session cleanup failed',
+        expect.objectContaining({ threadId }),
+      );
+      await vi.waitFor(() => expect(engine.stopAll).toHaveBeenCalledOnce());
+      expect(replacement.stopAll).not.toHaveBeenCalled();
+    } finally {
+      revokeStationControlMcpToken(threadId);
+      await runtime.shutdown();
+    }
+  });
 
   test('stream routing names only the current lineage session and omits per-token routing work', () => {
     const root = 'stream-routing-root';

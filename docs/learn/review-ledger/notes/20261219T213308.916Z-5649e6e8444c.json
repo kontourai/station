@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Time slot paragraph now says sub-agent work without an open turn shows its last activity on phones and desktop alike, matching ChatDockInboxRows' mobile summary and desktop row.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

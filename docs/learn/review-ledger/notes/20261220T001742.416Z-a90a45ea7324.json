@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"search.ts change is a helper move only; the include=provider opt-in behaviour documented here is unchanged.","inputs":["docs/reference/sdk.md","src-server/routes/search.ts"]}
+  ]
+}

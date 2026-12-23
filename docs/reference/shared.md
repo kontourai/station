@@ -748,12 +748,15 @@ interface ProjectMetadata {
   defaultApprovalMode?: ProjectChatApprovalPosture;
   defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
+  defaultAgent?: AgentId; // saved Agent new chats here start on
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
 
-The operator's Project list includes saved approval fields when set. Read
+The operator's Project list includes saved approval fields and the saved
+default Agent when set; an engine page's **Default for** reads that Agent to
+name the Projects that start on the engine. Read
 `GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
 including their last-used mode when the Project uses that setting.
 

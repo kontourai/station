@@ -1,0 +1,7 @@
+{
+  "revision": "354ff3d895b73b6b49a89d0fadcb18d2944635f0",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Durations rule now states the owner's exception (open chat status pill and no-progress banner keep seconds, everything else on these surfaces compact) and that sub-agent work with no open turn shows recency on phones and desktop; checked against formatDuration, WorkRunDuration, ChatStatusPill, ProgressSilenceObservation and ChatDockInboxRows.","inputs":["docs/glossary.md"]}
+  ]
+}

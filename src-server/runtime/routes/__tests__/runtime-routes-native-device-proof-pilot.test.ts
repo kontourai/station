@@ -2067,6 +2067,42 @@ describe('native Device request-proof pilot over the production composition', ()
     }
   });
 
+  test('a root family answers a native Device the same at its /api path (#6655)', async () => {
+    const h = await setup();
+    const guest = await h.shareAndCreateGuest('alias', 'Alias');
+    const paired = await h.pairNativeDevice('alias-device', guest.login);
+    const peer = await h.startNativePeer(paired);
+    try {
+      await peer.session.establish({
+        username: guest.username,
+        password: GUEST_PASSWORD,
+      });
+      const answer = async (method: string, path: string) => {
+        const response = await peer.nativeFetch(
+          new Request(`${ORIGIN}${path}`, {
+            method,
+            headers: await peer.session.headers(method, path),
+          }),
+        );
+        return { status: response.status, body: await response.json() };
+      };
+      for (const [method, root, api] of [
+        ['GET', '/scheduler/status', '/api/scheduler/status'],
+        ['GET', '/agents', '/api/agent-runtime'],
+        ['POST', '/notifications/n-1/read', '/api/notifications/n-1/read'],
+      ] as const) {
+        const atRoot = await answer(method, root);
+        expect(atRoot, root).toEqual({
+          status: 403,
+          body: { error: { code: 'native_device_proof_route_forbidden' } },
+        });
+        expect(await answer(method, api), api).toEqual(atRoot);
+      }
+    } finally {
+      peer.dispose();
+    }
+  });
+
   test('without a relay connector the capability probe answers configured false and management leaves stay unmounted', async () => {
     const h = await setup();
     const probe = await h.request(

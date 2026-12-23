@@ -447,7 +447,7 @@
     --touch-target-min: 44px;
   }
 
-  .chat-sidebar-toolbar__search kbd {
+  .chat-sidebar-toolbar__search-key {
     display: none;
   }
 

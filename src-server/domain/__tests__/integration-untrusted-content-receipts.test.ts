@@ -978,3 +978,55 @@ describe('the built-in station-browser id is reserved in the store (#6087)', () 
     expect(existsSync(browserPath(home))).toBe(true);
   });
 });
+
+describe('a new integration may not take the id status (#6655)', () => {
+  const status: ToolDef = { ...def, id: 'status' };
+  const statusPath = (home: string) =>
+    join(home, 'integrations', 'status', 'integration.json');
+  const reserved =
+    "The id 'status' is reserved for a Station route. Choose another id for this tool server.";
+
+  test('every writer that would create it refuses', async () => {
+    const home = makeTempDir('station-reserved-status-store-');
+    await expect(
+      new ConfigLoader({ projectHomeDir: home }).saveIntegration(
+        'status',
+        status,
+      ),
+    ).rejects.toThrow(reserved);
+    await expect(saveIntegrationConfig(home, 'status', status)).rejects.toThrow(
+      reserved,
+    );
+    const pluginDir = join(home, 'status-plugin');
+    mkdirSync(join(pluginDir, 'integrations', 'status'), { recursive: true });
+    writeFileSync(
+      join(pluginDir, 'plugin.json'),
+      JSON.stringify({ name: 'status-plugin', version: '1.0.0' }),
+    );
+    writeFileSync(
+      join(pluginDir, 'integrations', 'status', 'integration.json'),
+      JSON.stringify(status),
+    );
+    await expect(
+      publishPluginIntegrations({
+        projectHomeDir: home,
+        pluginName: 'status-plugin',
+        stage: (staging) => copyPluginIntegrations(pluginDir, staging),
+      }),
+    ).rejects.toThrow(reserved);
+    expect(existsSync(statusPath(home))).toBe(false);
+  });
+
+  test('one stored before the reservation keeps taking saves', async () => {
+    const home = makeTempDir('station-reserved-status-legacy-');
+    mkdirSync(join(home, 'integrations', 'status'), { recursive: true });
+    writeFileSync(statusPath(home), JSON.stringify(status));
+    await saveIntegrationConfig(home, 'status', {
+      ...status,
+      displayName: 'Kept status',
+    });
+    await expect(
+      new ConfigLoader({ projectHomeDir: home }).loadIntegration('status'),
+    ).resolves.toMatchObject({ displayName: 'Kept status' });
+  });
+});

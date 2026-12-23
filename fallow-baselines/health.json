@@ -18088,14 +18088,6 @@
         "count": 1
       }
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "complexity_critical": {
-        "count": 1
-      },
-      "crap_critical": {
-        "count": 1
-      }
-    },
     "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx": {
       "complexity_moderate": {
         "count": 1
@@ -18467,11 +18459,6 @@
         "count": 1
       },
       "crap_high": {
-        "count": 1
-      }
-    },
-    "src-ui/src/components/notifications/RowMenu.tsx": {
-      "complexity_moderate": {
         "count": 1
       }
     },
@@ -23834,7 +23821,6 @@
     "packages/telemetry-broker/src/private-usage-store.ts:complexity",
     "src-server/routes/plugins/plugin-validate-routes.ts:complexity",
     "src-server/tools/legacy-service-manifest-quarantine.ts:complexity",
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx:complexity",
     "src-ui/src/utils/heif-normalizer.ts:complexity",
     "src-ui/src/workspace-panes/__tests__/RegionShellParity.test.tsx:hidden coupling",
     "packages/contracts/src/workspace-pane-layout-adapter-helpers.ts:complexity",

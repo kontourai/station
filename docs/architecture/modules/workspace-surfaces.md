@@ -294,7 +294,11 @@ the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
 forge requests. A number can match an unobserved link. Title words require a
 current snapshot. The source reports partial results when history or the
-eight-chat result window is truncated. The palette keeps loaded matches,
+eight-chat result window is truncated. When the request opts in with
+`?include=provider`, each result carries the matched link's forge as
+`provider`, so Search heads these rows "Linked pull request(s)", "Linked merge
+request(s)" or, when they mix, "Linked pull and merge requests"; without the
+opt-in the route leaves the field out for older clients. The palette keeps loaded matches,
 combines duplicates by conversation ID and resolves the chat again on open.
 
 The current Task and message providers return bounded result windows and do

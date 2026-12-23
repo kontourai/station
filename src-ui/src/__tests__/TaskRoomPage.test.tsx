@@ -3,7 +3,13 @@
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
 
@@ -470,6 +476,39 @@ test('Results retries a failed read in place and preserves the kept content', as
   expect(
     screen.getByRole('button', { name: 'Kept investigation' }),
   ).toBeTruthy();
+});
+
+// #4834: a kept GitLab merge request is named as one, `!n`.
+test('results name a kept GitLab merge request !n', async () => {
+  mocks.answers = [];
+  // Only the kept pull request read answers with a link; outputs are empty.
+  mocks.get.mockReset().mockImplementation(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          !String(url).includes('kept-pull-requests')
+            ? { success: true, data: [] }
+            : {
+                success: true,
+                data: [
+                  {
+                    provider: 'gitlab',
+                    host: 'gitlab.com',
+                    nativeId: '41',
+                    repository: { owner: 'team', name: 'app' },
+                    ref: '41',
+                    provenance: { sessionId: 'session' },
+                  },
+                ],
+              },
+        ),
+      ),
+  );
+  mount(<TaskRoomResults task={task} />);
+  const list = await screen.findByRole('list', { name: 'Kept results' });
+  expect(await within(list).findByText('team/app !41')).toBeTruthy();
+  expect(within(list).getByText('Merge request')).toBeTruthy();
+  expect(list.textContent).not.toMatch(/Pull request|#41/);
 });
 
 test('a linked Task renders the imported plan without loading external images', async () => {

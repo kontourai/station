@@ -1547,8 +1547,11 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * sequence of the same terminal event, monotonic across every Session. Turn
    * and invocation ids say whether two facts name the same turn, never which
    * is later; this says which is later, so an older summary never restores a
-   * cut-off or reopens a card for a turn that has since finished. Absent where
-   * the host built the summary without it, and on older hosts.
+   * cut-off or reopens a card for a turn that has since finished. A
+   * process-level error that names no turn carries its own sequence here
+   * with no `lastTurnTerminalTurnId`: it is not assigned to a turn, and a
+   * client orders it by this sequence like any other terminal fact. Absent
+   * where the host built the summary without it, and on older hosts.
    */
   lastTurnTerminalSequence?: number;
   /**

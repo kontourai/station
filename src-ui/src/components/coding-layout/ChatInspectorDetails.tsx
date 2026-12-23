@@ -1,5 +1,8 @@
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
-import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  linkedPullRequestDescription,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
@@ -336,7 +339,8 @@ function Checks({ conversationId }: { conversationId?: string }) {
               <>
                 {' · '}
                 <a href={url} target="_blank" rel="noreferrer">
-                  Open pull request #{link.ref}
+                  Open {pullRequestWording(link).noun}{' '}
+                  {pullRequestWording(link).reference}
                 </a>
               </>
             )}

@@ -7,6 +7,7 @@ import type {
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { CheckGlyph } from '../components/icons/Glyph';
+import { Keycap } from '../components/Keycap';
 import { PageCallout } from '../components/PageCallout';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
@@ -191,7 +192,9 @@ function ModeControl({
         onChange={onChange}
       />
       {!touch && !mobile && !unbound && shortcut && (
-        <span className="appearance__hint">{shortcut} switches modes.</span>
+        <span className="appearance__hint">
+          <Keycap>{shortcut}</Keycap> switches modes.
+        </span>
       )}
     </div>
   );

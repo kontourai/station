@@ -2,6 +2,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ACKNOWLEDGE_ATTENTION_ACTION } from '../attention/notificationRowActions';
 import { Button } from '../Button';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
+import { ErrorState } from '../state';
 
 /** Recorded failure and its attention acknowledgement; mutation feedback is shared. */
 export function SessionDetailErrors({
@@ -42,9 +43,10 @@ export function SessionDetailErrors({
             </div>
           )}
           {dismissFailureError ? (
-            <p className="sessions-detail__error" role="alert">
-              {describeStationFailure(dismissFailureError).body}
-            </p>
+            <ErrorState
+              variant="compact"
+              title={describeStationFailure(dismissFailureError).body}
+            />
           ) : null}
         </div>
       ) : null}

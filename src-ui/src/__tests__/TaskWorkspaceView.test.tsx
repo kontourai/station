@@ -3579,6 +3579,96 @@ describe('TaskWorkspaceView', () => {
     }
   });
 
+  test('Activity names a kept GitLab merge request MR !n (#4834)', async () => {
+    taskSessionSummaries = [
+      {
+        threadId: 'session-alpha',
+        provider: 'claude',
+        status: 'ready',
+        lifecycleState: 'completed',
+        displayTitle: 'Release checks',
+        lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+        controlMode: 'station-owned',
+        answerability: { answerable: true },
+        isLoaded: true,
+        isPersisted: true,
+        eventCount: 2,
+        createdAt: '2026-07-19T00:00:00.000Z',
+        updatedAt: '2026-07-19T00:04:00.000Z',
+      },
+    ];
+    turnReferencesResult.data = [
+      {
+        id: 'answer-fixture',
+        state: 'available',
+        sessionId: 'session-alpha',
+        answer: {
+          role: 'assistant',
+          content: 'The checks passed.',
+          timestamp: '2026-07-19T00:01:00.000Z',
+        },
+        support: { state: 'unassessed' },
+      },
+    ];
+    taskOutputsResult.data = [
+      taskOutput({
+        id: 'file-fixture',
+        createdAt: '2026-07-19T00:02:00.000Z',
+        materialization: { fileName: 'checklist.txt' },
+      }),
+    ];
+    const sdk = await import('@kontourai/station-sdk');
+    const reader = vi.mocked(sdk.getJson);
+    const previous = reader.getMockImplementation();
+    reader.mockImplementation(async (url, options) =>
+      url.endsWith('/kept-pull-requests')
+        ? Response.json({
+            success: true,
+            data: [
+              {
+                provider: 'gitlab',
+                host: 'gitlab.com',
+                nativeId: 'fixture-pr',
+                repository: { owner: 'fixture', name: 'release' },
+                provenance: { sessionId: 'session-alpha' },
+                ref: '12',
+                keptAt: '2026-07-19T00:03:00.000Z',
+              },
+            ],
+          })
+        : ((await previous?.(url, options)) ??
+          Response.json({ success: true, data: [] })),
+    );
+    try {
+      render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+      await screen.findByText('Kept MR !12');
+      const heading = screen.getByRole('heading', { name: 'Activity' });
+      const section = heading.closest('section');
+      expect(section).not.toBeNull();
+      expect(
+        within(section!)
+          .getAllByRole('listitem')
+          .map((row) => row.querySelector('span')?.textContent),
+      ).toEqual([
+        'Release checks finished',
+        'Kept MR !12',
+        'Kept checklist.txt',
+        'Kept an answer from Release checks',
+        'Started Release checks',
+      ]);
+      expect(
+        within(section!).queryByRole('heading', {
+          name: /Ready to review|Blockers/,
+        }),
+      ).toBeNull();
+      expect(
+        screen.getAllByRole('heading', { name: 'Ready to review' }),
+      ).toHaveLength(1);
+    } finally {
+      if (previous) reader.mockImplementation(previous);
+    }
+  });
+
   test('reads Task view deep links and browser Back without carrying the view to a different Task', async () => {
     navigationStore.navigate(
       '/projects/project-alpha/tasks/task-alpha?taskView=conversation',

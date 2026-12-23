@@ -1,4 +1,8 @@
 import {
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
   canTransitionTaskStatus,
   TASK_STATUSES,
   type TaskKeptDeclaredPullRequest,
@@ -475,13 +479,16 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
         ))}
         {prs.data?.map((pr) => (
           <li key={`${pr.provider}:${pr.host}:${pr.nativeId}`}>
-            <span className="task-room-result-kind">Pull request</span>
+            <span className="task-room-result-kind">
+              {pullRequestWording(pr).headingNoun}
+            </span>
             <strong>
-              {pr.repository.owner}/{pr.repository.name} #{pr.ref}
+              {pr.repository.owner}/{pr.repository.name}{' '}
+              {pullRequestWording(pr).reference}
             </strong>
             <span>
               {task.closeOnMerge
-                ? 'Closes Task when all kept PRs merge'
+                ? `Closes Task when all kept ${pullRequestListWording(prs.data ?? []).abbreviation} merge`
                 : 'Kept on this Task'}
             </span>
             <Button onClick={() => void openRun(pr.provenance.sessionId)}>

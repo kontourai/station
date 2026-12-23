@@ -686,6 +686,10 @@ describe('the ⌘H hint', () => {
     stubMedia(() => false);
     renderPage();
     expect(hint()?.textContent).toMatch(/switches modes\.$/);
+    // #5899: the chord is the shared keycap, not plain text.
+    expect(hint()?.querySelector('kbd.keycap')?.textContent).toMatch(
+      /^(⌘H|Ctrl\+H)$/,
+    );
   });
 
   test.each([
