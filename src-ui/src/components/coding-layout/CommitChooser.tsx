@@ -6,13 +6,14 @@ import {
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { useId, useRef, useState } from 'react';
-import { toastStore } from '../../contexts/ToastContext';
+import { useApiBase } from '../../contexts/ApiBaseContext';
 import { copyToClipboard } from '../../lib/clipboard';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
 import { PageCallout } from '../PageCallout';
+import { useCommitChoices } from './commit-choices';
 import './CommitChooser.css';
 
 const CHANGE_WORDS: Record<CodingChangedFile['change'], string> = {
@@ -30,7 +31,15 @@ const files = (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`;
 interface CommitNotice {
   title: string;
   body?: string;
-  action?: { label: string; run: () => void };
+  /** `keep` leaves the notice open to say what the press did. */
+  action?: { label: string; run: () => void; keep?: boolean };
+}
+
+/** A commit that worked, for the notice under the box. */
+export interface CommitResult {
+  title: string;
+  /** What needs reading; without it the notice closes by itself. */
+  body?: string;
 }
 
 const AUTHOR_COMMANDS =
@@ -53,30 +62,51 @@ export function CommitChooser({
   location,
   disabled,
   onStart,
+  onEdit,
   onChooseBranch,
   onCommitted,
 }: {
   location: GitReadLocation;
   disabled: boolean;
+  /** Commit was pressed, whether or not it can go ahead. */
   onStart: () => void;
+  /** The next commit is being put together. */
+  onEdit: () => void;
   /** Open the branch menu, for a repository that is not on a branch. */
   onChooseBranch: () => void;
-  onCommitted: () => void;
+  onCommitted: (result: CommitResult) => void;
 }) {
   const changes = useCodingChangesQuery(location);
   const commit = useGitCommitMutation(location);
   const [message, setMessage] = useState('');
   const [filter, setFilter] = useState('');
-  /** Only what the person changed: a new file follows the default. */
-  const [choices, setChoices] = useState<Record<string, boolean>>({});
+  const { apiBase } = useApiBase();
+  const {
+    choices,
+    choose: remember,
+    recordedTicks,
+  } = useCommitChoices(apiBase, location);
   const headingId = useId();
 
   const all = changes.data?.files ?? [];
   const nested = changes.data?.nested ?? [];
   const undrawn = new Set(changes.data?.undrawn);
   const revision = changes.data?.revision ?? null;
+  /** The list a commit just recorded, until the next read replaces it. */
+  const [recorded, setRecorded] = useState<{
+    revision: string;
+    paths: ReadonlySet<string>;
+  } | null>(null);
+  const settling =
+    recorded !== null && recorded.revision === revision && changes.isFetching;
+  if (recorded && revision !== null && recorded.revision !== revision) {
+    setRecorded(null);
+    setFilter('');
+  }
   const isChosen = (file: CodingChangedFile) =>
-    choices[file.path] ?? !file.concern;
+    settling
+      ? recorded.paths.has(file.path)
+      : (choices[file.path] ?? !file.concern);
   const chosen = all.filter(isChosen);
   const needle = filter.trim().toLowerCase();
   const shown = needle
@@ -84,10 +114,7 @@ export function CommitChooser({
     : all;
   const choose = (list: readonly CodingChangedFile[], value: boolean) => {
     answered();
-    setChoices((current) => ({
-      ...current,
-      ...Object.fromEntries(list.map(({ path }) => [path, value])),
-    }));
+    remember(list, value);
   };
   /** Chosen, and about to be committed, but hidden by the filter. */
   const unseen = needle
@@ -95,16 +122,6 @@ export function CommitChooser({
     : 0;
   const allShownChosen = shown.length > 0 && shown.every(isChosen);
 
-  /** The list a commit just recorded, until the next read replaces it. */
-  const [recorded, setRecorded] = useState<string | null>(null);
-  const settling =
-    recorded !== null && recorded === revision && changes.isFetching;
-  // The recorded list keeps its ticks; the next one starts afresh.
-  if (recorded !== null && revision !== null && recorded !== revision) {
-    setRecorded(null);
-    setChoices({});
-    setFilter('');
-  }
   const locked = disabled || commit.isPending || settling;
   const messageRef = useRef<HTMLInputElement>(null);
   /** What the last press still needed; a refusal comes from the commit itself. */
@@ -112,6 +129,8 @@ export function CommitChooser({
   /** Each press is its own answer: a repeated one appears and is read again. */
   const [attempt, setAttempt] = useState(0);
   const [dismissed, setDismissed] = useState(-1);
+  /** What copying the commands came to, for the press it was offered by. */
+  const [copied, setCopied] = useState<{ attempt: number; ok: boolean }>();
 
   function refusal(error: Error): CommitNotice {
     const code = error instanceof StationHttpError ? error.code : undefined;
@@ -134,20 +153,25 @@ export function CommitChooser({
           body: 'This repository is not on a branch.',
           action: { label: 'Choose a branch', run: onChooseBranch },
         };
-      case 'no-author':
+      case 'no-author': {
+        const answer = copied?.attempt === attempt ? copied : undefined;
         return {
           title,
-          body: 'Git on the computer Station runs on does not know your name and email yet.',
+          body: answer?.ok
+            ? 'Copied. Put in your name and email, then run them in Terminal.'
+            : answer
+              ? 'Station could not copy. In Terminal, set user.name and user.email with git config --global.'
+              : 'Git on the computer Station runs on does not know your name and email yet.',
           action: {
-            label: 'Copy the commands',
-            run: () => {
-              void copyToClipboard(AUTHOR_COMMANDS);
-              toastStore.show(
-                'Copied. Put in your name and email, then run them in Terminal.',
-              );
-            },
+            label: answer?.ok ? 'Copy again' : 'Copy the commands',
+            keep: true,
+            run: () =>
+              void copyToClipboard(AUTHOR_COMMANDS).then((ok) =>
+                setCopied({ attempt, ok }),
+              ),
           },
         };
+      }
       case 'secrets': {
         const secrets = secretPaths(error as StationHttpError);
         return {
@@ -200,11 +224,13 @@ export function CommitChooser({
             : null;
   const answered = () => {
     if (!asked) setDismissed(attempt);
+    onEdit();
   };
 
   const save = () => {
     if (locked || !revision) return;
     setAttempt((count) => count + 1);
+    onStart();
     if (chosen.length === 0) {
       setAsked('files');
       return;
@@ -215,7 +241,6 @@ export function CommitChooser({
       return;
     }
     setAsked(null);
-    onStart();
     commit.mutate(
       {
         message: message.trim(),
@@ -224,14 +249,18 @@ export function CommitChooser({
       },
       {
         onSuccess: ({ changedByHook = [] }) => {
-          toastStore.show(
-            changedByHook.length > 0
-              ? `Committed ${files(chosen.length)}. A Git hook also changed ${changedByHook.length === 1 ? changedByHook[0] : files(changedByHook.length)}.`
-              : `Committed ${files(chosen.length)}.`,
-          );
-          setRecorded(revision);
+          setRecorded({
+            revision,
+            paths: new Set(chosen.map(({ path }) => path)),
+          });
+          recordedTicks();
           setMessage('');
-          onCommitted();
+          onCommitted({
+            title: `Committed ${files(chosen.length)}`,
+            ...(changedByHook.length > 0 && {
+              body: `A Git hook also changed ${changedByHook.length === 1 ? changedByHook[0] : files(changedByHook.length)}.`,
+            }),
+          });
         },
       },
     );
@@ -366,7 +395,11 @@ export function CommitChooser({
           pendingLabel="Committing…"
           onClick={save}
         >
-          {chosen.length > 0 ? `Commit ${files(chosen.length)}` : 'Commit'}
+          {settling
+            ? 'Committed'
+            : chosen.length > 0
+              ? `Commit ${files(chosen.length)}`
+              : 'Commit'}
         </Button>
         {notice && (
           <PageCallout
@@ -383,7 +416,7 @@ export function CommitChooser({
                   <Button
                     size="sm"
                     onClick={() => {
-                      setDismissed(attempt);
+                      if (!notice.action?.keep) setDismissed(attempt);
                       notice.action?.run();
                     }}
                   >

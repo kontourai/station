@@ -4,7 +4,13 @@
 
 import type { GitStatusResult } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 // ── Mutable hook state, reset per test ──────────────────────────────────────
@@ -74,6 +80,9 @@ const state = {
   },
 };
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
 vi.mock('../hooks/useGitStatus', () => ({
   // #2412: git reads name the Project first; the mock keys on the folder.
   useGitStatus: (_projectSlug: string | null, path: string | null) => {
@@ -122,6 +131,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
 }));
 
 import { BranchToolbar } from '../components/coding-layout/BranchToolbar';
+import { forgetCommitChoices } from '../components/coding-layout/commit-choices';
 
 /** The repo-present branch of the union, so callers can extend it. */
 type RepoGitStatus = Extract<GitStatusResult, { isRepo: true }>;
@@ -166,6 +176,7 @@ const MULTI_REPO: ReposResultLike = {
 };
 
 beforeEach(() => {
+  forgetCommitChoices();
   state.commitError = null;
   state.checkoutError = null;
   state.statusPath = null;
@@ -354,6 +365,37 @@ describe('BranchToolbar', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: /Current branch: main/ }),
     );
+    // The answer stays when the row that gave it has gone.
+    expect(screen.getByRole('alert').textContent).toContain('Committed 1 file');
+  });
+
+  test.each([
+    { name: 'leaves by itself', changedByHook: [], stays: false },
+    {
+      name: 'stays when a hook changed files',
+      changedByHook: ['a.ts'],
+      stays: true,
+    },
+  ])('the notice that a commit worked $name', ({ changedByHook, stays }) => {
+    vi.useFakeTimers();
+    try {
+      commitMutate.mockImplementation(
+        (_input: unknown, opts?: { onSuccess?: (result: object) => void }) =>
+          opts?.onSuccess?.({ sha: 'committed', changedByHook }),
+      );
+      render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
+      const input = screen.getByLabelText('Commit message');
+      fireEvent.change(input, { target: { value: 'Ship it' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
+      expect(screen.getByRole('alert')).toBeTruthy();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.queryByRole('alert') !== null).toBe(stays);
+      // The next commit starts: the last answer is over.
+      fireEvent.change(input, { target: { value: 'Next' } });
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('Push is an icon that counts the commits ahead, and bare when none', () => {

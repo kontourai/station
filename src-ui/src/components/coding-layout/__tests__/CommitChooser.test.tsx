@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
-  toast: vi.fn(),
+  copy: vi.fn(),
   commit: {} as Record<string, unknown>,
   changes: {} as Record<string, unknown>,
 }));
@@ -22,11 +22,13 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('../../../contexts/ToastContext', () => ({
-  toastStore: { show: mocks.toast },
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
+vi.mock('../../../lib/clipboard', () => ({ copyToClipboard: mocks.copy }));
 
 import { CommitChooser } from '../CommitChooser';
+import { forgetCommitChoices } from '../commit-choices';
 
 const REVISION = 'b'.repeat(64);
 const FILES: CodingChangedFile[] = [
@@ -46,6 +48,7 @@ function show(files = FILES, revision: string | null = REVISION) {
     location: { projectSlug: 'acme', workingDir: '/repo' },
     disabled: false,
     onStart: vi.fn(),
+    onEdit: vi.fn(),
     onChooseBranch: vi.fn(),
     onCommitted: vi.fn(),
   };
@@ -68,7 +71,8 @@ const commitButton = () =>
 describe('CommitChooser', () => {
   beforeEach(() => {
     mocks.mutate.mockReset();
-    mocks.toast.mockReset();
+    mocks.copy.mockReset();
+    forgetCommitChoices();
     mocks.commit = {};
   });
 
@@ -295,19 +299,82 @@ describe('CommitChooser', () => {
     mocks.changes = { ...mocks.changes, isFetching: true };
     act(() => onSuccess({ sha: 'd' }));
     expect(commitButton().disabled).toBe(true);
-    // It still says what was committed, not what a fresh list would choose.
-    expect(commitButton().textContent).toBe('Commit 2 files');
+    // It still shows what was committed, not what a fresh list would choose.
+    expect(commitButton().textContent).toBe('Committed');
+    expect(screen.getByText('2 of 4 files chosen')).toBeTruthy();
     mocks.changes = {
       ...mocks.changes,
       isFetching: false,
-      data: { diff: '', files: FILES.slice(0, 1), revision: 'c'.repeat(64) },
+      data: {
+        diff: '',
+        files: [
+          FILES[0]!,
+          { path: 'src/new.ts', change: 'new', staged: false },
+        ],
+        revision: 'c'.repeat(64),
+      },
     };
     again();
     expect(commitButton().disabled).toBe(false);
-    expect(box(/bookings/).checked).toBe(true);
+    // Left out stays left out; only a file new to the list starts ticked.
+    expect(box(/bookings/).checked).toBe(false);
+    expect(box(/src\/new\.ts/).checked).toBe(true);
   });
 
-  test('success is a toast that names what a hook changed, and an old Station says it cannot', () => {
+  test('a file left out stays out when the list leaves, and when the file changes again', () => {
+    const { unmount } = show();
+    fireEvent.click(box(/bookings/));
+    unmount();
+    const { again } = show();
+    expect(box(/bookings/).checked).toBe(false);
+    mocks.changes = {
+      ...mocks.changes,
+      data: { diff: '', files: [], revision: 'c'.repeat(64) },
+    };
+    again();
+    mocks.changes = {
+      ...mocks.changes,
+      data: { diff: '', files: FILES, revision: 'd'.repeat(64) },
+    };
+    again();
+    expect(box(/bookings/).checked).toBe(false);
+    expect(box(/weather/).checked).toBe(true);
+  });
+
+  test('a secret ticked for one commit starts unticked for the next', () => {
+    const { again } = show();
+    fireEvent.click(box(/\.env/));
+    write('x');
+    fireEvent.click(commitButton());
+    const { onSuccess } = mocks.mutate.mock.calls[0]![1] as {
+      onSuccess: (result: { sha: string }) => void;
+    };
+    act(() => onSuccess({ sha: 'd' }));
+    mocks.changes = {
+      ...mocks.changes,
+      data: { diff: '', files: FILES, revision: 'c'.repeat(64) },
+    };
+    again();
+    expect(box(/\.env/).checked).toBe(false);
+  });
+
+  test('copying the author commands answers in the same notice', async () => {
+    mocks.copy.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const { again } = show();
+    write('x');
+    fireEvent.click(commitButton());
+    mocks.commit = {
+      error: new StationHttpError(409, 'no author', { code: 'no-author' }),
+    };
+    again();
+    const copy = () => screen.getByRole('button', { name: /^Copy/ });
+    fireEvent.click(copy());
+    expect(await screen.findByText(/Station could not copy/)).toBeTruthy();
+    fireEvent.click(copy());
+    expect(await screen.findByText(/^Copied\. Put in your name/)).toBeTruthy();
+  });
+
+  test('success reports how many files and what a hook changed, and an old Station says it cannot', () => {
     const { props, unmount } = show();
     write('x');
     fireEvent.click(commitButton());
@@ -315,10 +382,10 @@ describe('CommitChooser', () => {
       onSuccess: (result: { sha: string; changedByHook?: string[] }) => void;
     };
     act(() => onSuccess({ sha: 'd', changedByHook: ['src/api/bookings.ts'] }));
-    expect(mocks.toast).toHaveBeenCalledWith(
-      'Committed 3 files. A Git hook also changed src/api/bookings.ts.',
-    );
-    expect(props.onCommitted).toHaveBeenCalledOnce();
+    expect(props.onCommitted).toHaveBeenCalledExactlyOnceWith({
+      title: 'Committed 3 files',
+      body: 'A Git hook also changed src/api/bookings.ts.',
+    });
     unmount();
     show([], null);
     expect(screen.getByText(/too old to commit chosen files/)).toBeTruthy();

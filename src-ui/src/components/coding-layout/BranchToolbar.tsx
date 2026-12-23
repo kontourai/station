@@ -8,6 +8,7 @@ import {
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -26,7 +27,8 @@ import {
 import { resolveActiveRepo } from './activeRepo';
 import './BranchToolbar.css';
 import { SkeletonList } from '../state';
-import { CommitChooser } from './CommitChooser';
+import { CommitChooser, type CommitResult } from './CommitChooser';
+import { CommitResultNotice } from './CommitResultNotice';
 
 /**
  * In-app git toolbar for the coding layout. It is multi-repo aware: it discovers
@@ -306,6 +308,11 @@ export function BranchToolbar({
   // resolved, clean read takes it away; a loading or errored read keeps it,
   // because neither has earned the claim that there is nothing to do.
   const showCommitRow = showCommit && !isClean && repoLocation !== null;
+  /** Kept here because a commit that empties the tree takes the row away. */
+  const [committed, setCommitted] = useState<
+    (CommitResult & { root: string }) | null
+  >(null);
+  const clearCommitted = useCallback(() => setCommitted(null), []);
   useEffect(() => {
     if (showCommitRow || !focusChipWhenRowLeaves.current) return;
     focusChipWhenRowLeaves.current = false;
@@ -647,13 +654,20 @@ export function BranchToolbar({
           location={repoLocation!}
           disabled={!hasActions}
           onStart={() => {
+            clearCommitted();
             if (checkout.error) checkout.reset();
           }}
+          onEdit={clearCommitted}
           onChooseBranch={openMenu}
-          onCommitted={() => {
+          onCommitted={(result) => {
             focusChipWhenRowLeaves.current = true;
+            setCommitted({ ...result, root: repoRoot! });
           }}
         />
+      )}
+
+      {showCommit && committed?.root === repoRoot && (
+        <CommitResultNotice result={committed} onClose={clearCommitted} />
       )}
 
       {error && (

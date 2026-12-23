@@ -115,6 +115,16 @@
   animation: commit-notice-in var(--motion-fast) var(--ease-standard);
 }
 
+/* That a commit worked takes the same place, from the toolbar, because the row
+   leaves when nothing is left to commit. */
+.commit-result {
+  position: absolute;
+  z-index: 3;
+  inset-inline: 12px;
+  bottom: var(--space-4);
+  height: 0;
+}
+
 @keyframes commit-notice-in {
   from {
     opacity: 0;

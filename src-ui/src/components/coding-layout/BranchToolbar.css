@@ -3,6 +3,7 @@
    something to commit). Quiet chrome: chips and icons, one primary button. */
 
 .branch-toolbar {
+  position: relative;
   display: flex;
   flex-direction: column;
   /* 8px: the first row's 44px hit areas reach 6px past its 32px, and must

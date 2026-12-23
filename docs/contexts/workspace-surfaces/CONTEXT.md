@@ -210,7 +210,8 @@ qualification.
 The list above the diff of every file a commit would record, each ticked or not.
 Credential-like new files start unticked. Station commits exactly the ticked
 files as they were listed, through a private index, and refuses with the new
-list when the folder changed since. Files left out keep their staged state.
+list when the folder changed since. Files left out keep their staged state,
+and stay unticked until the page is reloaded.
 _Avoid_: staging area
 
 **Readiness panel**:
