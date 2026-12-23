@@ -751,7 +751,14 @@ describe('ChatMessageList', () => {
     unmount();
   });
 
-  test('consumes a routed message anchor and reveals its transcript row', () => {
+  test.each([
+    ['centres a routed message that fits', 200, 'center'],
+    [
+      'shows a routed message taller than the view from its start',
+      900,
+      'start',
+    ],
+  ])('%s', (_name, height, block) => {
     const previousUrl = window.location.href;
     const previousScrollIntoView = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -761,6 +768,16 @@ describe('ChatMessageList', () => {
       .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
       .mockImplementation(function (this: HTMLElement) {
         return this.getAttribute('role') === 'log' ? 400 : 0;
+      });
+    const row = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return new DOMRect(
+          0,
+          0,
+          300,
+          this.hasAttribute('data-chat-message-key') ? height : 0,
+        );
       });
     const scrollIntoView = vi.fn();
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -792,7 +809,7 @@ describe('ChatMessageList', () => {
           renderOverride={(message) => <>{message.content}</>}
         />,
       );
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView).toHaveBeenCalledWith({ block });
       expect(scrollIntoView.mock.contexts).toEqual([
         screen
           .getByText('the search destination')
@@ -800,6 +817,7 @@ describe('ChatMessageList', () => {
       ]);
     } finally {
       window.history.replaceState(window.history.state, '', previousUrl);
+      row.mockRestore();
       layout.mockRestore();
       if (previousScrollIntoView) {
         Object.defineProperty(
