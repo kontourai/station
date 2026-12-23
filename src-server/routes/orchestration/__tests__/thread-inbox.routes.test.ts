@@ -1872,11 +1872,13 @@ describe('POST /chat whenBusy queue (#3568)', () => {
           { clientTurnId: 'owner-key', state: 'sending' },
         ]);
       expect(world.inbox.inFlight(CONVERSATION, 'owner-key')).toBe(true);
+      // `/chat` with `whenBusy` and the same body is the entry itself, also
+      // while the successor is only reserved.
+      const same = await world.send('owner-key', 'then summarize', {
+        whenBusy: 'queue',
+      });
+      expect(same.status, await same.clone().text()).toBe(202);
       const refusals = [
-        // `/chat` with `whenBusy` and the same body: while the successor is
-        // reserved the inbox cannot hold a follow-up (its binding is not
-        // known yet), so this too would take the live path.
-        await world.send('owner-key', 'then summarize', { whenBusy: 'queue' }),
         // `/chat` without `whenBusy`.
         await world.send('owner-key', 'then summarize'),
         // `/chat` with `whenBusy`, but naming another Agent: the live path.
@@ -2546,18 +2548,22 @@ describe('Start again: a chat whose failed engine start may have left something 
       model: { override: 'opus' },
     },
   };
-  const idle = (world: World) =>
+  const idle = (world: World, conversationId = CONVERSATION) =>
     eventually(() =>
       expect(
         world.service.hasActiveTurn(
-          world.service.currentConversationSessionId(CONVERSATION),
+          world.service.currentConversationSessionId(conversationId),
         ),
       ).toBe(false),
     );
-  const works = async (world: World, key: string, extra = {}) => {
+  const works = async (
+    world: World,
+    key: string,
+    extra: Record<string, unknown> & { conversationId?: string } = {},
+  ) => {
     const sent = await world.send(key, `message ${key}`, extra);
     expect(sent.status, await sent.clone().text()).toBe(200);
-    await idle(world);
+    await idle(world, extra.conversationId);
   };
   const again = (world: World, key: string, extra = {}) =>
     works(world, key, { ...extra, startAgain: true });

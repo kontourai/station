@@ -681,7 +681,11 @@ export function createInboxHarness() {
           try {
             const handle = await executeForegroundMessage(
               {
-                target: { environment: { kind: 'current' }, agent: AGENT },
+                target: {
+                  environment: { kind: 'current' },
+                  agent: AGENT,
+                  ...(payload.model ? { model: payload.model } : {}),
+                },
                 message: payload.message,
                 ...(attachments ? { attachments } : {}),
                 conversationId,
