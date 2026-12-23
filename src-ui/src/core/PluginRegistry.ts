@@ -298,6 +298,8 @@ export class PluginRegistry {
    * refusal or an abort.
    */
   private inventoryRetryable = false;
+  /** The inventory the last load used, to notice a change nobody announced. */
+  private loadedInventory: string | undefined;
   /** Healthy probes still to skip before the next inventory re-read. */
   private healthyProbesToSkip = 0;
   /** Probes skipped after the next re-read; grows up to a ceiling. */
@@ -430,6 +432,7 @@ export class PluginRegistry {
       if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)) {
         return 'ready';
       }
+      this.loadedInventory = JSON.stringify(plugins);
 
       let allBundlesLoaded = true;
       const installable = (plugin: any) =>
@@ -1072,6 +1075,29 @@ export class PluginRegistry {
   }
 
   /** Reload — re-fetch plugin list and load any new bundles */
+  /**
+   * Plugin events are not replayed, so a page whose stream was closed may still
+   * run a plugin that has since been turned off or removed. Reads the inventory
+   * once, and reloads only when it differs from the one this page loaded.
+   */
+  async reloadIfInventoryChanged(): Promise<void> {
+    const { apiBase, apiBaseGeneration, loadedInventory } = this;
+    if (!apiBase || loadedInventory === undefined) return;
+    const inventory = await this.readInventory(
+      apiBase,
+      this.apiBaseAbortController.signal,
+    ).catch(() => undefined);
+    if (
+      !inventory ||
+      'refusedStatus' in inventory ||
+      !this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration) ||
+      this.loadedInventory !== loadedInventory ||
+      JSON.stringify(inventory.plugins) === loadedInventory
+    )
+      return;
+    await this.reload();
+  }
+
   reload(): Promise<PluginRegistrySettledLoadState> {
     if (!this.admitsBundles()) {
       this.setLoadStatus('paused');

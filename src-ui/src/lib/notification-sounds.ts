@@ -2,6 +2,7 @@ import type {
   NotificationSound,
   NotificationSoundPreferences,
 } from '@kontourai/station-contracts/device-settings';
+import { isDocumentVisible } from './documentVisibility';
 
 const SOUND_FREQUENCIES: Record<
   Exclude<NotificationSound, 'none'>,
@@ -72,9 +73,43 @@ export function notificationSoundForCategory(
 }
 
 /** The foreground notification seam calls this after a real delivery arrives. */
+const PLAYED_KEY = 'station:played-notification-sounds';
+const PLAYED_MAX = 20;
+
+/** Whether another tab of this browser already played this one. Marks it. */
+function alreadyPlayed(id: string): boolean {
+  try {
+    const played: unknown = JSON.parse(
+      localStorage.getItem(PLAYED_KEY) ?? '[]',
+    );
+    const ids = Array.isArray(played) ? played : [];
+    if (ids.includes(id)) return true;
+    localStorage.setItem(
+      PLAYED_KEY,
+      JSON.stringify([...ids, id].slice(-PLAYED_MAX)),
+    );
+  } catch {
+    // Without storage the tabs cannot agree, and a sound beats none.
+  }
+  return false;
+}
+
+/**
+ * Several tabs can be connected at once, and each receives the notification.
+ * The one in use plays it at once; the others wait their turn, a visible one
+ * before a hidden one, and stay quiet if it was played meanwhile.
+ */
 export function playDeliveredNotificationSound(
   category: string,
   preferences: NotificationSoundPreferences,
+  id?: string,
 ): void {
-  previewNotificationSound(notificationSoundForCategory(category, preferences));
+  const sound = notificationSoundForCategory(category, preferences);
+  if (sound === 'none') return;
+  const play = () => {
+    if (id === undefined || !alreadyPlayed(id)) previewNotificationSound(sound);
+  };
+  if (id === undefined || (isDocumentVisible() && document.hasFocus())) play();
+  else
+    setTimeout(play, (isDocumentVisible() ? 100 : 400) + Math.random() * 200);
 }

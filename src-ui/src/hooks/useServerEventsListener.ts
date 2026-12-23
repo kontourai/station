@@ -105,6 +105,7 @@ function presentDelivery(
           playDeliveredNotificationSound(
             category,
             deviceSettingsStore.get('featureSettings').notificationSounds,
+            typeof data.id === 'string' ? data.id : undefined,
           );
       })
       .catch(() => {
@@ -350,9 +351,9 @@ export function invalidateQueriesForServerEvent(
  * a reconnect that follows an outage lands beside the health recovery's own
  * refetches (`useQueryCacheReconnectSync`).
  *
- * Not replayed: toasts, navigation and the plugin registry reload. The
- * registry rebuild disposes every loaded plugin, which is too much to do on
- * each reconnect without knowing a plugin event was missed.
+ * Not replayed: toasts and navigation. The registry rebuild disposes every
+ * loaded plugin, which is too much to do on each reconnect, so the registry
+ * first checks whether its inventory changed (`reloadIfInventoryChanged`).
  */
 export function invalidateQueriesForMissedServerEvents(
   queryClient: QueryClient,
@@ -419,6 +420,11 @@ export function useServerEventsListener(
         const event = message.event;
         if (event === GENERAL_EVENTS_RESUMED_EVENT) {
           invalidateQueriesForMissedServerEvents(queryClient, apiBase);
+          void import('../core/PluginRegistry')
+            .then(({ pluginRegistry }) =>
+              pluginRegistry.reloadIfInventoryChanged(),
+            )
+            .catch(() => {});
           return;
         }
         if (
