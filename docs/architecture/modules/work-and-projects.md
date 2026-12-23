@@ -769,7 +769,8 @@ That wording is for a lead that has the reply tools.
 decides this from the Session's recorded tool delivery and the ordinary
 Station Control scope rule, so it reads the same after a restart. Any other lead
 is asked to answer in its chat by comment number, and is not told of the tools
-or a key. The list view carries the same fact as `lead.canReply`, and each sent
+or a key. The message opens by naming the Task, and a chat it starts takes its
+name from that line (`stationPromptName`). The list view carries the same fact as `lead.canReply`, and each sent
 thread the turn its delivery reached as `leadTurn`. Both are omitted for a
 reader who may not open that chat. Once that turn ends with no reply, the card
 says so and opens the exact answer. Sending an unchanged comment again after

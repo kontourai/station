@@ -7,6 +7,7 @@ import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { awaitSettlementWithin } from '../../utils/bounded-async.js';
 import { getActiveRuntimeProjectSlug } from '../bootstrap/runtime-startup.js';
+import type { ToolServerConnectionStatus } from '../mcp/tool-server-connections.js';
 import { ManagedModelUnavailableError } from '../plugins/runtime-provider-resolution.js';
 import { hasNoStationEngineInstanceToBuild } from './agent-engine-classification.js';
 import type { PreparedRuntimeAgentInstance } from './runtime-agent-builder.js';
@@ -43,7 +44,7 @@ export async function reloadRuntimeAgents({
   memoryAdapters: Map<string, any>;
   mcpConfigs: Map<string, { disconnect(): Promise<void> }>;
   preparedMcpConfigs?: Map<string, { disconnect(): Promise<void> }>;
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>;
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>;
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }

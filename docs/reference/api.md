@@ -3315,6 +3315,17 @@ its capture time in `catalogAsOf`, while `GET /api/agents/:slug` returns the
 current saved definition. Wait for the matching row in a settled catalog
 before offering Chat. The example below shows a subset of the fields.
 
+`sharedRequestsIssue` appears on list and detail rows when no model on the
+Agent's saved `execution.sharedTurns` list can serve a shared Task. It is one
+of the `AgentSharedRequestsIssue` codes in
+`@kontourai/station-contracts/enriched-agent`, such as `engine`,
+`provider-off` or `default-model`, and names no connection, address or
+account. `provider-unreadable` means the saved connections could not be read.
+Treat an unknown code as "can't run". Absence is not readiness: installed
+models, audience and approvals are checked on each request. The field sits
+beside `execution`, so the stored settings still match what an editor sends
+back.
+
 
 **Response**:
 ```json
@@ -3525,7 +3536,9 @@ provider turn. An external engine can be usable through orchestration without
 appearing in this active-Agent map. Missing identities return 404; known inactive
 ones return 409; pending activation returns 503. A listed built-in
 `station-browser` entry with no recorded status is left out of `integrations`
-rather than reported disconnected.
+rather than reported disconnected. An integration reads `"connected": false,
+"connecting": true` while its server has not answered yet and Station is still
+trying; its tools join the Agent when it does. One that failed carries `error`.
 
 ```http
 GET /agents/:slug/health
@@ -4433,8 +4446,8 @@ contract or invoke its function.
 
 The typed refusal mapper distinguishes missing files (404), existing files on
 create (409), invalid input (400), and unsafe stored content on read (422).
-Unexpected storage failures reach the runtime's correlated generic 500 boundary;
-they are not all reported as bad requests.
+Unexpected storage failures reach the runtime's correlated error boundary (500, or
+507 `storage_full` on a full disk); they are not all reported as bad requests.
 
 ---
 
@@ -6993,7 +7006,9 @@ some provider-facing reads return plain objects, and fleet routes use
 
 The [runtime error boundary](../../src-server/runtime/bootstrap/runtime-http.ts)
 returns unexpected failures as a generic 500 with
-`{success: false, error: {code: "internal_error", correlationId}}`. A typed
+`{success: false, error: {code: "internal_error", correlationId}}`. When the
+cause is a full disk or a used-up disk quota, it answers 507 with the code
+`storage_full` instead. A typed
 `RouteError` keeps its status and bounded message, with optional `code`,
 `details`, and a correlation ID. Legacy handlers that catch errors locally can
 still return a string `error`; a message substring is not a universal API error

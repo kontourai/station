@@ -697,6 +697,45 @@ describe('resolveRuntimeCorsOrigin', () => {
     });
   });
 
+  test.each(['ENOSPC', 'EDQUOT'])(
+    'says the storage is full when that is why a request failed (%s)',
+    async (code) => {
+      const logger = {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        debug: vi.fn(),
+        trace: vi.fn(),
+        fatal: vi.fn(),
+        child: vi.fn().mockReturnThis(),
+        setLevel: vi.fn(),
+        getLevel: vi.fn(() => 'info' as const),
+      } as Logger;
+      const app = new Hono();
+      configureRuntimeHttp({
+        app: app as never,
+        logger,
+        eventBus: { emit: vi.fn() } as unknown as EventBus,
+      } as Parameters<typeof configureRuntimeHttp>[0]);
+      app.get('/save', () => {
+        throw new Error('Project storage is unavailable', {
+          cause: Object.assign(new Error('write /private/path'), { code }),
+        });
+      });
+
+      const response = await app.request('http://station.test/save');
+
+      expect(response.status).toBe(507);
+      expect(await response.json()).toEqual({
+        success: false,
+        error: { code: 'storage_full', correlationId: expect.any(String) },
+      });
+      const context = vi.mocked(logger.error).mock.calls[0]?.[1];
+      expect(context).toMatchObject({ error: { code } });
+      expect(JSON.stringify(context)).not.toContain('private');
+    },
+  );
+
   test('contains a foreign thrown value before Hono can coerce it', async () => {
     const logger: Logger = {
       info: vi.fn(),

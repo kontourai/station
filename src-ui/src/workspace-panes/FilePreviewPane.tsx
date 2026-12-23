@@ -1384,20 +1384,30 @@ export function FilePreviewPane({
       </button>
     </fieldset>
   ) : null;
+  // A phone's head has room for the view toggle and one control beside the
+  // name: Copy path is the first row of the ⋯ there, which is a sheet.
+  const compactHead = Boolean(headSlots?.compact);
   const barActions = (
     <>
-      <IconButton
-        className="workspace-file-preview__icon"
-        aria-label={copied ? 'Path copied' : 'Copy path'}
-        title={copied ? 'Copied' : `Copy path (${state.path})`}
-        onClick={copyPath}
-      >
-        {copied ? <CheckGlyph /> : <CopyGlyph />}
-      </IconButton>
+      {compactHead ? null : (
+        <IconButton
+          className="workspace-file-preview__icon"
+          aria-label={copied ? 'Path copied' : 'Copy path'}
+          title={copied ? 'Copied' : `Copy path (${state.path})`}
+          onClick={copyPath}
+        >
+          {copied ? <CheckGlyph /> : <CopyGlyph />}
+        </IconButton>
+      )}
       <ActionOverflowMenu
         label="More file actions"
         triggerClassName="icon-button workspace-file-preview__icon"
+        presentation={compactHead ? 'sheet' : 'menu'}
+        sheetTitle={state.path.split('/').at(-1)}
         actions={[
+          ...(compactHead
+            ? [{ key: 'copy-path', label: 'Copy path', onSelect: copyPath }]
+            : []),
           {
             key: 'reveal',
             label: 'Reveal in Files',
