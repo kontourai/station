@@ -7,7 +7,10 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { markHomeStartPainted } from '../../app-shell/after-home-paint';
+import {
+  chatCode,
+  markHomeStartPainted,
+} from '../../app-shell/after-home-paint';
 import { type AgentData, useAgents } from '../../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -24,6 +27,7 @@ import {
 } from '../../hooks/startContext';
 import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
+import { useStationReachable } from '../../hooks/useOwnFailure';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -165,6 +169,9 @@ export function resetHeldHomeDraftsForTests() {
 export function reloadHeldHomeDraftsForTests() {
   for (const store of homeDraftStores.values()) store.reload();
 }
+
+const KEPT_FOR_STATION =
+  "Can't connect to Station. Your message is kept here to start when it's back.";
 
 /**
  * Home's start: the same `StartComposer`, chips and memory as the dock's
@@ -490,6 +497,13 @@ export function HomeStartComposer({
     else restoreDraft(first, rest);
   };
 
+  // Said once, when Start is pressed, and gone when it no longer holds.
+  const reachable = useStationReachable();
+  useEffect(() => {
+    if (reachable)
+      setNotice((shown) => (shown?.text === KEPT_FOR_STATION ? null : shown));
+  }, [reachable]);
+
   const noDock = () =>
     setNotice({
       text: 'No chat dock is open to take this. Open the chat dock and try again; your message is kept here.',
@@ -732,6 +746,13 @@ export function HomeStartComposer({
       return;
     }
     if (inFlight.current) return;
+    // The chat would show the message as "Sends when connected". Without its
+    // code it could show nothing, so the message stays where it can be read.
+    if (!reachable && !chatCode.ready) {
+      if (bound) firstRun?.declineDefault();
+      setNotice({ text: KEPT_FOR_STATION, tone: 'alert' });
+      return;
+    }
     // Whether the dock accepted the bound start and said so: after that the
     // default belongs to the record, and nothing here releases it.
     let committed = false;

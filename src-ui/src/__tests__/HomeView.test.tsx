@@ -23,11 +23,13 @@ import {
   test,
   vi,
 } from 'vitest';
+import { chatCode } from '../app-shell/after-home-paint';
 import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
 import { foundEnginesLede } from '../components/home/found-engines';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
@@ -42,9 +44,13 @@ import { peerRecordSummary } from './fixtures/peer-delegation-record';
 // navigate to `{ type: 'activity' }` now reveals the region surface instead.
 // `useShowSurface` reaches the region model through a provider this file does
 // not mount, so the double is both the stand-in and what the assertions read.
-const platformRef = vi.hoisted(() => ({ mobile: false }));
+const platformRef = vi.hoisted(() => ({
+  mobile: false,
+  apiBase: 'http://station.test',
+}));
 beforeEach(() => {
   platformRef.mobile = false;
+  platformRef.apiBase = 'http://station.test';
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -88,7 +94,7 @@ const authorityRef = vi.hoisted(() => ({
 }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useApiBase: () => ({ apiBase: 'http://station.test' }),
+  useApiBase: () => ({ apiBase: platformRef.apiBase }),
   useHostRequestAuthorityScope: () => authorityRef.current,
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
@@ -814,6 +820,55 @@ describe('HomeView', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /New Project/i }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
+  });
+
+  describe('while the Station cannot be reached', () => {
+    const KEPT = /^Can't connect to Station\. Your message is kept here/;
+    const opened = vi.fn((event: Event) => event.preventDefault());
+    beforeEach(() => {
+      opened.mockClear();
+      window.addEventListener('station:open-new-chat', opened);
+    });
+    afterEach(() => {
+      window.removeEventListener('station:open-new-chat', opened);
+      chatCode.ready = false;
+      act(() => publishStationReachability(true));
+    });
+    const press = async () => {
+      await renderHomeView({ continuation: null, onNavigate: vi.fn() });
+      act(() => publishStationReachability(false));
+      const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'What would you like done?',
+      });
+      fireEvent.change(field, { target: { value: 'Help me plan my day' } });
+      expect(screen.queryByText(KEPT)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      return field;
+    };
+
+    test('Start keeps the message and says why when the chat cannot be shown', async () => {
+      const field = await press();
+      expect(opened).not.toHaveBeenCalled();
+      expect(field.value).toBe('Help me plan my day');
+      // Once, however often it is pressed.
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      expect(screen.getAllByText(KEPT)).toHaveLength(1);
+
+      act(() => publishStationReachability(true));
+      expect(screen.queryByText(KEPT)).toBeNull();
+      expect(field.value).toBe('Help me plan my day');
+      // Nothing starts by itself: the person presses Start.
+      expect(opened).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    test('Start opens the chat, which holds the message, when its code is here', async () => {
+      chatCode.ready = true;
+      await press();
+      expect(opened).toHaveBeenCalledTimes(1);
+      expect(screen.queryByText(KEPT)).toBeNull();
+    });
   });
 
   test('Project creation advertises more than a folder and opens the shared flow', async () => {
@@ -2397,6 +2452,31 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
           name: 'Start your first conversation',
         }),
       ).toHaveLength(hasLocalWork ? 0 : 1);
+    },
+  );
+
+  test.each([
+    ["the Station's own computer", 'http://localhost:4100', false, true],
+    ['another computer', 'https://station.example', false, false],
+    ['a phone', 'http://127.0.0.1:4100', true, false],
+  ])(
+    'says how to see other Stations only where it works: %s',
+    async (_name, apiBase, mobile, helps) => {
+      platformRef.apiBase = apiBase;
+      platformRef.mobile = mobile;
+      fixtures.projects = [];
+      fixtures.sshEnvironments = [BUILD_BOX];
+      fixtures.remoteSessionsError = new StationHttpError(403);
+      try {
+        await renderHomeView({ continuation: null, onNavigate: vi.fn() });
+        expect(screen.getByRole('alert').textContent).toContain(
+          helps
+            ? 'Open Station from this computer to see work on your other Stations.'
+            : "This sign-in can't show work on other computers.",
+        );
+      } finally {
+        fixtures.sshEnvironments = [];
+      }
     },
   );
 

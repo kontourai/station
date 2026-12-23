@@ -47,6 +47,7 @@ import {
   useDockSlotDevice,
 } from '../../hooks/useIsMobile';
 import { useOwnFailure } from '../../hooks/useOwnFailure';
+import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { pagePresses } from '../../lib/page-presses';
 import {
   isRemoteInventoryUnavailable,
@@ -54,6 +55,7 @@ import {
   optionalRemoteInventoryRefetch,
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
+import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
@@ -152,6 +154,12 @@ function useHomeWorkData(): HomeWorkData {
   const ownRemoteFailure = useOwnFailure(
     remoteSessions.isError && !remoteAccessRefused,
   );
+  // Advice the reader can follow: a browser on the Station's own computer. A
+  // phone, or a browser reaching it over the network, is on another one.
+  const { isMobile } = usePlatformProfile();
+  const canOpenHere =
+    !isMobile &&
+    isLoopbackOrigin(new URL(apiBase, window.location.href).origin);
   const remoteReadError =
     remoteSessions.isError &&
     (remoteAccessRefused ? refusalMatters : ownRemoteFailure) &&
@@ -160,9 +168,9 @@ function useHomeWorkData(): HomeWorkData {
           description: remoteAccessRefused
             ? remoteError.status === 401
               ? 'Sign in to this Station to see remote work.'
-              : // The Station's own operator credential is refused too, so this
-                // cannot send the reader to an operator who may be them.
-                "This sign-in can't show work on other computers."
+              : canOpenHere
+                ? 'Open Station from this computer to see work on your other Stations.'
+                : "This sign-in can't show work on other computers."
             : undefined,
           retry: remoteAccessRefused
             ? undefined
@@ -245,6 +253,7 @@ function useHomeWorkData(): HomeWorkData {
       tasks.isError ||
       taskStatus.failed ||
       inventory.isError);
+  const ownWorkError = useOwnFailure(workError);
   // Rows held from an earlier answer say how old they are. A read that failed
   // over held rows dates the rows by its own last answer; offline, by the
   // oldest of the three.
@@ -318,9 +327,10 @@ function useHomeWorkData(): HomeWorkData {
       !agentsLoaded || projectsQuery.isLoading || pickerCatalogLoading,
     workItems,
     workFacts,
-    workLoading,
+    // Quiet, not empty: until the failure is its own, the list still loads.
+    workLoading: workLoading || (workError && !ownWorkError),
     workDegraded: workQueryState === 'degraded',
-    workError,
+    workError: ownWorkError,
     workHeld,
     retryWork: () => void refreshWork.run(true),
     refreshWork,

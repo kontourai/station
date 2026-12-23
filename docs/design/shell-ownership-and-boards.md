@@ -182,6 +182,8 @@ after a refusal retrying cannot change), a failed refresh keeps the held rows
 under a quiet note with Refresh, an offline device says **Offline** instead of
 a failure, and a confirmed empty answer says **Nothing here yet**. The rail
 shows a single mark for the failure, a Retry button only when Retry can help.
+While Station can't be reached, Projects and Apps stay quiet: the connection
+state speaks for them, and they load again when Station returns.
 Escape, focus leaving,
 outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the

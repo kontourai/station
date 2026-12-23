@@ -31,10 +31,10 @@ export function preloadRoute(path: string): Promise<void> {
 let warming = false;
 
 /**
- * Warms each destination in turn, once per page: the first now (the caller
- * has waited for an idle period), each later one in its own idle period, so
- * the chunks' evaluation never lands as one long task in front of the
- * person's next press. Skipped offline and when the browser asks to save
+ * Warms each destination in turn and then the chat, once per page: the first
+ * now (the caller has waited for an idle period), each later one in its own
+ * idle period, so the chunks' evaluation never lands as one long task in front
+ * of the person's next press. Skipped offline and when the browser asks to save
  * data; a pointer or focus on a row still warms that one destination.
  */
 export function warmDestinations(): void {
@@ -49,6 +49,11 @@ export function warmDestinations(): void {
     if (index < destinations.length)
       void preload(destinations[index]).then(() =>
         onIdle(() => warm(index + 1)),
+      );
+    else
+      void import('./chat-preload').then(
+        (m) => m.warmChat(),
+        () => {},
       );
   };
   warm(0);

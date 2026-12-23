@@ -1732,7 +1732,10 @@ or use a screen reader, for its words):
 
 When something needs your attention instead, the bubble opens one short line:
 
-- **Sends when connected**: kept on this device until Station can be reached
+- **Sends when connected**: kept on this device until Station can be reached.
+  If you press **Start** on Home before the app has finished loading the chat,
+  the text stays in Home's field instead, and a line there says why; press
+  **Start** again when Station is back
 - **No answer yet. Resends only if it never arrived.**, after a send that got no
   answer: when Station can be reached it is asked about the message, which is
   sent once only if it never arrived

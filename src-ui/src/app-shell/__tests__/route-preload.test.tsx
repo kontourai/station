@@ -28,6 +28,8 @@ vi.mock('../../views/customize/CustomizeNav', () => ({
 vi.mock('../../views/SettingsView', () => ({
   SettingsView: () => <div data-testid="settings-view" />,
 }));
+const chat = vi.hoisted(() => ({ warm: vi.fn(async () => {}) }));
+vi.mock('../chat-preload', () => ({ warmChat: chat.warm }));
 vi.mock('../RouteViewBoundary', () => ({
   RouteViewBoundary: ({ children }: { children: React.ReactNode }) => (
     <Suspense fallback={<div>Loading route</div>}>{children}</Suspense>
@@ -79,7 +81,7 @@ describe('route-preload', () => {
     });
   });
 
-  test('idle warming reaches every sidebar destination, one per idle period', async () => {
+  test('idle warming reaches every sidebar destination and then the chat, one per idle period', async () => {
     const idle: IdleRequestCallback[] = [];
     vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) =>
       idle.push(callback),
@@ -94,11 +96,14 @@ describe('route-preload', () => {
       warmDestinations();
       await runIdle();
       await runIdle();
-      // The period after Settings has nothing left to warm.
+      // The period after Settings is the chat's.
       await vi.waitFor(() => expect(idle.length).toBe(1));
       // Once per page: a second call starts nothing.
       warmDestinations();
       expect(idle.length).toBe(1);
+      expect(chat.warm).not.toHaveBeenCalled();
+      await runIdle();
+      await vi.waitFor(() => expect(chat.warm).toHaveBeenCalledTimes(1));
     } finally {
       vi.unstubAllGlobals();
     }

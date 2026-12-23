@@ -23,6 +23,11 @@ const subscribe = (listener: () => void) => {
 };
 const read = () => current.reachable;
 
+/** The last known answer, live. */
+export function useStationReachable(): boolean {
+  return useSyncExternalStore(subscribe, read, read);
+}
+
 /** Time for a check to answer, and for a returning Station to serve the part. */
 const SETTLE_MS = 3_000;
 
@@ -33,7 +38,7 @@ const SETTLE_MS = 3_000;
  * with the Station in reach.
  */
 export function useOwnFailure(failed: boolean): boolean {
-  const reachable = useSyncExternalStore(subscribe, read, read);
+  const reachable = useStationReachable();
   const [own, setOwn] = useState(false);
   useEffect(() => {
     if (!failed || !reachable) {
