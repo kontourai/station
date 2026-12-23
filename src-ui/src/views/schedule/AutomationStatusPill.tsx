@@ -3,6 +3,7 @@ import type { AutomationStatus } from './automationRow';
 
 const tone = {
   Active: 'positive',
+  Held: 'neutral',
   Paused: 'neutral',
   Running: 'active',
   Done: 'neutral',

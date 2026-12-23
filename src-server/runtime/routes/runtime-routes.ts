@@ -9461,6 +9461,8 @@ export function configureRuntimeRoutes(
   const scheduledProjectRuns =
     scheduledConversationRuns && context.orchestrationEventStore
       ? composeScheduledProjectRuns({
+          agentService: context.agentService,
+          projectService: context.projectService,
           taskGraphService: context.taskGraphService,
           taskDispatcher: context.taskDispatcher,
           eventStore: context.orchestrationEventStore,

@@ -22,6 +22,7 @@ import { RunNowOutcome } from './AutomationActions';
 import {
   automationAgentSlug,
   automationCreatedOn,
+  automationDestination,
   automationFlag,
   automationStatus,
   hasFinished,
@@ -48,17 +49,13 @@ function whoAndWhere(
 ): string {
   const slug = automationAgentSlug(job);
   const agent = slug ? agents.find((entry) => entry.slug === slug) : undefined;
-  const where = job.projectId
-    ? `a new task in ${projectName(job.projectId) ?? 'a project'}`
-    : job.target?.kind === 'dedicated'
-      ? 'its own chat'
-      : job.target?.kind === 'conversation'
-        ? 'a chat'
-        : 'an output file';
-  const line = [agent?.name ?? slug, agent?.engineDisplayName, where]
+  const where = automationDestination(job, projectName);
+  const who = [agent?.name ?? slug, agent?.engineDisplayName]
     .filter(Boolean)
     .join(' · ');
-  return line.charAt(0).toUpperCase() + line.slice(1);
+  return who
+    ? `${who} · ${where.charAt(0).toLowerCase()}${where.slice(1)}`
+    : where;
 }
 
 /** The strip's squares: shape as well as colour, one per run, oldest first. */
@@ -345,7 +342,11 @@ function AutomationRow({
             {
               key: 'run',
               label: 'Run now',
-              disabled: running || runNow.pending || pending === 'delete',
+              disabled:
+                !!job.projectHold ||
+                running ||
+                runNow.pending ||
+                pending === 'delete',
               onSelect: runNow.start,
             },
             // A finished one-time automation has nothing to pause or
@@ -363,13 +364,15 @@ function AutomationRow({
                     : {
                         key: 'resume',
                         label: 'Resume',
-                        disabled: Boolean(pending),
+                        disabled:
+                          Boolean(pending) || job.projectHold === 'unavailable',
                         onSelect: () => actions.onResume(job),
                       },
                 ]),
             {
               key: 'edit',
               label: 'Edit',
+              disabled: job.projectHold === 'unavailable',
               haspopup: 'dialog' as const,
               onSelect: () => actions.onEdit(job),
             },
