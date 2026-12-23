@@ -190,7 +190,7 @@ export interface MachineLoadReaders {
 
 const execFileAsync = promisify(execFile);
 
-export const hostMachineLoadReaders: MachineLoadReaders = {
+const hostMachineLoadReaders: MachineLoadReaders = {
   platform: process.platform,
   readText: (path) => readFile(path, 'utf8').catch(() => undefined),
   run: (file, args) =>
