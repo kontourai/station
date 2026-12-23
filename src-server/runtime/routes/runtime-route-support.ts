@@ -811,6 +811,8 @@ export function configureRuntimeSupportServices(
     {
       resolveProjectId: resolveSessionProjectId,
       resolveChatTitle,
+      readTurnFilesChanged: (threadId, turnId) =>
+        context.orchestrationEventStore?.readTurnFilesChanged(threadId, turnId),
       peerTasks: {
         store: context.orchestrationEventStore,
         preview: context.featurePreviews.stationFleet,
