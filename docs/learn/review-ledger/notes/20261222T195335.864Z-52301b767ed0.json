@@ -1,0 +1,7 @@
+{
+  "revision": "c109d438a68a82d32748b8d7124ef3b98cf4f69b",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Rechecked the preview-off passage against DictationDestination after its hint became a row reading Local speech is off, with the Feature previews action. The guide states the same condition and destination.","inputs":["docs/guides/local-speech.md","src-ui/src/components/voice/DictationDestination.tsx"]}
+  ]
+}

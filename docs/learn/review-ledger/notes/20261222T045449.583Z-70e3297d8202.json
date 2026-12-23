@@ -1,0 +1,19 @@
+{
+  "revision": "093d93bad419726df32ecbe48ae083aca8f68d1d",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. The collapsed-rail and Apps section claims remain accurate.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. Apps section ownership and icon-rail references are unaffected.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. The recorded focus evidence is historical and unaffected.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. The recorded manager findings are historical and unaffected.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. The recorded workspace-map evidence is historical and unaffected.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. Checked the rail sentence (a warning mark, select it to retry) against ReadFailure.tsx and the rail cases in ProjectSidebarBoards.test.tsx.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"The rail's failed-read mark is now drawn by ReadFailure (mark=\"rail\") for both Projects and Apps instead of a separate component; what each list shows in the rail and expanded is the same as reviewed earlier in this PR. Branding, header and manifest claims are unaffected.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}

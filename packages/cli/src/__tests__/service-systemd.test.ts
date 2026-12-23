@@ -877,6 +877,287 @@ describe('systemd service backend', () => {
   });
 });
 
+type SystemdAnswer = { status: number; stdout: string; stderr?: string };
+type UnitState =
+  | 'absent'
+  | 'stopped'
+  | 'enabled'
+  | 'running'
+  | 'failed'
+  | 'running, file deleted'
+  | 'failed, file deleted';
+
+/**
+ * What `systemctl --user is-active` and `is-enabled` answered for a throwaway
+ * unit, recorded 2026-12-22 on Ubuntu 26.04 and, for the older releases, from
+ * Ubuntu's own systemd packages. 24.04 and 26.04 answered alike.
+ */
+const NO_UNIT_FILE = {
+  status: 1,
+  stdout: '',
+  stderr:
+    'Failed to get unit file state for station-agent.service: No such file or directory\n',
+};
+const OLD_SYSTEMD: Record<UnitState, [SystemdAnswer, SystemdAnswer]> = {
+  absent: [{ status: 3, stdout: 'inactive\n' }, NO_UNIT_FILE],
+  stopped: [
+    { status: 3, stdout: 'inactive\n' },
+    { status: 1, stdout: 'disabled\n' },
+  ],
+  enabled: [
+    { status: 3, stdout: 'inactive\n' },
+    { status: 0, stdout: 'enabled\n' },
+  ],
+  running: [
+    { status: 0, stdout: 'active\n' },
+    { status: 0, stdout: 'enabled\n' },
+  ],
+  failed: [
+    { status: 3, stdout: 'failed\n' },
+    { status: 1, stdout: 'disabled\n' },
+  ],
+  'running, file deleted': [{ status: 0, stdout: 'active\n' }, NO_UNIT_FILE],
+  'failed, file deleted': [{ status: 3, stdout: 'failed\n' }, NO_UNIT_FILE],
+};
+const NEW_SYSTEMD: Record<UnitState, [SystemdAnswer, SystemdAnswer]> = {
+  ...OLD_SYSTEMD,
+  absent: [
+    { status: 4, stdout: 'inactive\n' },
+    { status: 4, stdout: 'not-found\n' },
+  ],
+  'running, file deleted': [
+    { status: 0, stdout: 'active\n' },
+    { status: 4, stdout: 'not-found\n' },
+  ],
+  'failed, file deleted': [
+    { status: 4, stdout: 'failed\n' },
+    { status: 4, stdout: 'not-found\n' },
+  ],
+};
+
+/** A user manager that tracks one unit and gives a release's recorded answers. */
+function recordedSystemd(
+  answers: Record<UnitState, [SystemdAnswer, SystemdAnswer]>,
+  unitPath: string,
+  initial: 'stopped' | 'running' | 'failed' = 'stopped',
+) {
+  let state: string = initial;
+  let enabled = initial === 'running';
+  const calls: string[] = [];
+  const unitState = (): UnitState => {
+    const file = fs.existsSync(unitPath);
+    if (state === 'running') return file ? 'running' : 'running, file deleted';
+    if (state === 'failed') return file ? 'failed' : 'failed, file deleted';
+    if (!file) return 'absent';
+    return enabled ? 'enabled' : 'stopped';
+  };
+  const run = (command: string, args: string[]) => {
+    if (command === 'loginctl') return { status: 0, stdout: 'yes\n' };
+    const [, verb] = args;
+    if (verb === 'is-active') return answers[unitState()][0];
+    if (verb === 'is-enabled') return answers[unitState()][1];
+    calls.push(args.slice(1).join(' '));
+    if (verb === 'enable') enabled = true;
+    if (verb === 'disable') enabled = false;
+    if (verb === 'stop' || (verb === 'disable' && args.includes('--now')))
+      if (state === 'running')
+        // Stopping a unit that already failed leaves it failed.
+        state = 'stopped';
+    if (verb === 'start' || (verb === 'enable' && args.includes('--now')))
+      state = 'running';
+    return { status: 0, stdout: '' };
+  };
+  return { run, calls, unitState };
+}
+
+describe.each([
+  ['Ubuntu 22.04, systemd 249', OLD_SYSTEMD],
+  ['Ubuntu 24.04 and 26.04, systemd 255 and 259', NEW_SYSTEMD],
+] as const)('a service on %s', (_release, answers) => {
+  function host(initial?: 'stopped' | 'running' | 'failed', unit?: string) {
+    const root = makeTempDir('station-systemd-release-');
+    process.env.HOME = root;
+    const unitPath = join(root, '.config/systemd/user/station-agent.service');
+    if (unit !== undefined) {
+      mkdirSync(dirname(unitPath), { recursive: true });
+      fs.writeFileSync(unitPath, unit);
+    }
+    const registration = {
+      platform: 'linux' as const,
+      unitName: 'station-agent.service',
+      unitPath,
+    };
+    const systemd = recordedSystemd(answers, unitPath, initial);
+    const install = () =>
+      installSystemd('agent', {
+        fs,
+        lifecycle: lifecycle(join(root, '.station')),
+        nodePath: '/node',
+        repoPath: '/repo',
+        run: systemd.run,
+        servicePath: '/usr/bin',
+      });
+    return { ...systemd, install, registration, unitPath };
+  }
+  const PRIOR = '[Service]\nExecStart=/prior\n';
+
+  test('installs for the first time, upgrades in place and uninstalls', () => {
+    const { calls, install, registration, run, unitState, unitPath } = host();
+    expect(unitState()).toBe('absent');
+    expect(systemdStatus(registration, { fs, run })).toMatchObject({
+      active: false,
+      enabled: false,
+      error: null,
+      present: false,
+    });
+    install();
+    expect(unitState()).toBe('running');
+    install();
+    expect(calls).toContain('stop station-agent.service');
+    expect(unitState()).toBe('running');
+    uninstallSystemd(registration, { fs, run });
+    expect(unitState()).toBe('absent');
+    expect(fs.existsSync(unitPath)).toBe(false);
+    // Repeating it on a host without the unit is not an error.
+    expect(() => uninstallSystemd(registration, { fs, run })).not.toThrow();
+  });
+
+  test.each(['stopped', 'running', 'failed'] as const)(
+    'reports, replaces and uninstalls a %s service',
+    (initial) => {
+      const status = host(initial, PRIOR);
+      expect(
+        systemdStatus(status.registration, { fs, run: status.run }),
+      ).toMatchObject({
+        active: initial === 'running',
+        enabled: initial === 'running',
+        error: null,
+        present: true,
+      });
+      stopSystemd(status.registration, { fs, run: status.run });
+      expect(status.calls).toEqual(
+        initial === 'running' ? ['stop station-agent.service'] : [],
+      );
+
+      const replaced = host(initial, PRIOR);
+      replaced.install();
+      expect(replaced.unitState()).toBe('running');
+      expect(readFileSync(replaced.unitPath, 'utf8')).not.toBe(PRIOR);
+
+      const removed = host(initial, PRIOR);
+      uninstallSystemd(removed.registration, { fs, run: removed.run });
+      expect(fs.existsSync(removed.unitPath)).toBe(false);
+      expect(removed.unitState()).toBe(
+        initial === 'failed' ? 'failed, file deleted' : 'absent',
+      );
+    },
+  );
+
+  test('refuses to install over a running unit whose file is gone', () => {
+    const { calls, install, unitPath } = host('running');
+    expect(install).toThrow(/Cannot (snapshot|replace)/u);
+    expect(calls).toEqual(['show-environment']);
+    expect(fs.existsSync(unitPath)).toBe(false);
+  });
+});
+
+describe('a unit systemd says it does not have', () => {
+  const absent = { status: 4, stdout: 'not-found\n' };
+  function statusOf(active: SystemdAnswer, enabled: SystemdAnswer) {
+    return systemdStatus(
+      {
+        platform: 'linux',
+        unitName: 'station-agent.service',
+        unitPath: ABSENT_UNIT_PATH,
+      },
+      {
+        fs,
+        run: (command, args) =>
+          command === 'loginctl'
+            ? { status: 0, stdout: 'yes\n' }
+            : args.includes('is-active')
+              ? active
+              : enabled,
+      },
+    );
+  }
+
+  test.each(['inactive', 'unknown', 'not-found', 'failed'])(
+    'is absent when is-active says %s and is-enabled says not-found',
+    (word) => {
+      expect(
+        statusOf({ status: 4, stdout: `${word}\n` }, absent),
+      ).toMatchObject({ active: false, enabled: false, error: null });
+    },
+  );
+
+  test.each([
+    // Its processes may still be ending.
+    ['still stopping', { status: 4, stdout: 'deactivating\n' }, absent],
+    ['still starting', { status: 4, stdout: 'activating\n' }, absent],
+    [
+      'reported with an error',
+      { status: 4, stdout: 'inactive\n', stderr: 'Failed to connect to bus' },
+      absent,
+    ],
+    [
+      'known to is-enabled',
+      { status: 4, stdout: 'inactive\n' },
+      { status: 1, stdout: 'disabled\n' },
+    ],
+    [
+      'not confirmed by is-enabled',
+      { status: 4, stdout: 'inactive\n' },
+      { status: 4, stdout: '', stderr: 'Failed to connect to bus' },
+    ],
+    ['running', { status: 0, stdout: 'active\n' }, absent],
+  ])('is unknown, not absent, when it is %s', (_case, active, enabled) => {
+    expect(statusOf(active, enabled)).toMatchObject({
+      active: null,
+      error: expect.stringMatching(/systemctl is-/u),
+    });
+  });
+
+  test('is replaced when only its file is here, and put back if that fails', () => {
+    // Systemd normally finds a new file by itself. It has not when, say, its
+    // unit path differs from this one: nothing is running, so the file is safe
+    // to replace, and the failed activation restores it.
+    const root = makeTempDir('station-systemd-unread-');
+    process.env.HOME = root;
+    const unitPath = join(root, '.config/systemd/user/station-agent.service');
+    mkdirSync(dirname(unitPath), { recursive: true });
+    fs.writeFileSync(unitPath, '[Service]\nExecStart=/prior\n');
+    const run = vi.fn((command: string, args: string[]) => {
+      if (command === 'loginctl') return { status: 0, stdout: 'yes\n' };
+      if (args.includes('is-active'))
+        return { status: 4, stdout: 'inactive\n' };
+      if (args.includes('is-enabled')) return absent;
+      if (args.includes('enable') && args.includes('--now'))
+        return {
+          status: 1,
+          stderr: 'Unit station-agent.service does not exist',
+        };
+      return { status: 0, stdout: '' };
+    });
+    expect(() =>
+      installSystemd('agent', {
+        fs,
+        lifecycle: lifecycle(join(root, '.station')),
+        nodePath: '/node',
+        repoPath: '/repo',
+        run,
+        servicePath: '/usr/bin',
+      }),
+    ).toThrow(
+      /^systemctl --user enable --now failed: Unit .* does not exist$/u,
+    );
+    expect(run).toHaveBeenCalledWith('systemctl', ['--user', 'daemon-reload']);
+    expect(readFileSync(unitPath, 'utf8')).toBe(
+      '[Service]\nExecStart=/prior\n',
+    );
+  });
+});
+
 describe('installed service boots with the home it was installed for', () => {
   test('a self-rooted --base does not install a root equal to its own home', () => {
     // Regression (#962): the installer stored the DERIVED root and the unit

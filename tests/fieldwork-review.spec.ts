@@ -120,7 +120,7 @@ async function launchFieldworkRun(page: Page) {
     page.getByTestId('fieldwork-launch').click(),
   ]);
   expect(created.status()).toBe(201);
-  await expect(page.getByText('1 proposal')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('1 item')).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe('Fieldwork Review plugin', () => {

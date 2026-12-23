@@ -19,8 +19,12 @@ import {
   useOptionalVoiceProviderContext,
   useVoiceProviderContext,
 } from '../contexts/VoiceProviderContext';
-import { cancelDictation, dictationOwners } from '../providers/voice/dictation';
-import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
+import {
+  cancelDictation,
+  dictationOwners,
+  ownsAudio,
+  useAudioAvailable,
+} from '../providers/voice/voicePlayback';
 
 export interface UseSTTResult {
   supported: boolean;
@@ -38,13 +42,17 @@ export interface UseSTTResult {
 const noopSubscribe = () => () => {};
 
 export function useSTT(token?: symbol): UseSTTResult {
-  return useSTTFor(useVoiceProviderContext().activeSTT, token);
+  const { activeSTT, dictationReason } = useVoiceProviderContext();
+  return useSTTFor(activeSTT, dictationReason, token);
 }
 
 /** `useSTT` for a surface that may render outside the voice provider. */
 export function useOptionalSTT(): UseSTTResult | null {
   const context = useOptionalVoiceProviderContext();
-  const result = useSTTFor(context?.activeSTT ?? null);
+  const result = useSTTFor(
+    context?.activeSTT ?? null,
+    context?.dictationReason,
+  );
   return context ? result : null;
 }
 
@@ -122,7 +130,11 @@ function useDictationCapture(activeSTT: ActiveSTT) {
   return { state, transcript, busy, start, stop, cancel };
 }
 
-function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
+function useSTTFor(
+  activeSTT: ActiveSTT,
+  reason: string | undefined,
+  token?: symbol,
+): UseSTTResult {
   const available = useAudioAvailable(token);
   const { state, transcript, busy, start, stop, cancel } =
     useDictationCapture(activeSTT);
@@ -132,7 +144,9 @@ function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
       ? 'End the active call before dictating.'
       : busy
         ? 'Finish the current dictation first.'
-        : activeSTT?.unsupportedReason,
+        : activeSTT
+          ? activeSTT.unsupportedReason
+          : reason,
     errorMessage: state === 'error' ? activeSTT?.errorMessage : undefined,
     state,
     transcript,

@@ -189,14 +189,15 @@ it cannot establish that observations were recorded, exported, or complete.
 
 ### Browser subscription state has two owners
 
-The browser owns a PushManager subscription; Station owns its paired-device
-registration. The current UI initializes its state from the browser alone.
-[#2759](https://github.com/kontourai/station/issues/2759) tracks reconciliation
-with the selected Station, actionable authentication errors, and clear toggle
-semantics. Separately, an old send's gone-response can clear a replacement
-subscription: [#2753](https://github.com/kontourai/station/issues/2753).
-The channel race was exercised with synthetic state; physical browser delivery
-was not. See the current [Web Push guide](../guides/web-push-notifications.md).
+The browser owns a PushManager subscription. Station owns the paired-device
+registration. The original audit found that the UI trusted browser state
+alone ([#2759](https://github.com/kontourai/station/issues/2759)) and a late
+gone response could clear a replacement subscription
+([#2753](https://github.com/kontourai/station/issues/2753)). The UI now checks
+the selected Station’s registration after browser consent. A gone response
+can clear only the registration generation used for that send. Synthetic
+checks cover the race. Physical delivery still needs separate verification.
+See the [Web Push guide](../guides/web-push-notifications.md).
 
 ### Reusable prompts validate their own input
 

@@ -9201,6 +9201,9 @@ the host scan again by asking. A caller that has just changed what discovery
 would find (an installer ran) asks `POST /acp/registry/recheck`, which runs
 under `orchestration:operate`, reads the `PATH` again on every call (the ten-second
 minimum between captures does not apply to it), and reports what its own look saw.
+When engine discovery and the CLI presence checks finish within the two-second
+budget, a timeout in a parallel credential or Ollama check leaves the fresh
+engine results available. The response excludes retained and unverifiable rows.
 The look's two-second budget also ends its Ollama request, so a later look never
 starts one beside a running one. A check that arrives while another runs waits for
 it and then reads the `PATH` and looks for itself, so it is never answered from an

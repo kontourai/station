@@ -1,0 +1,7 @@
+{
+  "revision": "2182396053836d0e4af79adb996e38ba6eb20039",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked the one changed line in the cited UI instructions: the first-paint limits. This page makes no claim about them.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]}
+  ]
+}

@@ -260,7 +260,9 @@ focused. The bar's 44px row starts under the band, so the grip never lies over
 the title or the controls, and the band's grab area reaches up over the page
 rather than down over them. On a short touch window (540px or less in height,
 such as a phone held sideways), where the bar is 45px, the band is 4px and lies
-over the row's top edge. A full-screen dock hides the page under
+over the row's top edge. In that short window an open bottom dock fills
+the space below the safe area, covering the toolbar even at Half.
+A full-screen dock hides the page under
 it; a drag down from full screen paints the page again for the length of the
 drag, still inert, so the dock uncovers the page and not a blank
 ([`DockShell.css`](../../src-ui/src/components/chat-dock/DockShell.css)).
@@ -289,11 +291,13 @@ it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
-them. A modal dialog supersedes notification chrome. A notice starts under
-the app toolbar, and under a full-screen chat's own bar when there is one, on
-a phone or a computer, so it never stands on that bar's controls
-(`--notice-chat-bar-clearance`). A dock that is not full screen has its bar
-down the window, clear of a notice.
+them. A modal dialog supersedes notification chrome. A notice clears the
+app toolbar and a full-screen Chat bar (`--notice-chat-bar-clearance`).
+When an open bottom dock covers the toolbar on a short touch screen,
+measure from the bottom of the Chat bar alone (`--notice-chat-edge`).
+If the [notification stack](../design/notification-delivery.md) fails to
+load, give Retry its own row above visible page and Project headers.
+Headers behind a maximized dock stay mounted and need no extra space.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;
@@ -389,7 +393,10 @@ Keep one bounded scroll owner per region; use overscroll containment where a
 sheet should not scroll the page behind it. The outer `.app__main` frame uses
 `overflow: clip` where supported so section focus cannot pan the toolbar away;
 its explicit minimum sizes keep phone flex layouts shrinkable. Nested
-`.content-view` and region bodies retain their own scrolling. Older WebViews
+`.content-view` and region bodies retain their own scrolling. When the
+desktop grid gives Chat its own row, `.content-view` uses zero bottom
+padding and scroll padding. Reserving the row a second time can put a
+centered Settings heading behind the toolbar. Older WebViews
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to
@@ -412,6 +419,11 @@ flight; the request stays open in its chat. Its body opens that chat: when the
 phone Chats list covers the chat it names, the list closes and the request's
 card is brought into view. A tap on the queue's own trigger still opens the
 queue while the chat is covered.
+
+With Swipe actions enabled, swiping left on a phone Inbox update reveals
+its available controls. **Snooze** opens the time choices. **Mark done**
+offers Undo. The controls share the row’s height with its content so that
+wrapped labels stay inside the row.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens
@@ -668,7 +680,8 @@ trigger the full available width on a phone. The menu is placed from measured
 geometry: below its trigger when it fits, otherwise on the side with more
 room, capped to that room with internal scroll, kept inside the viewport
 gutters, and re-placed once per frame on scroll and resize; it closes when its
-trigger scrolls out of the viewport. Its layer is the one just above whatever
+trigger scrolls out of the viewport. If its rows change while it is open, it
+stays open and is placed again. Its layer is the one just above whatever
 hosts its trigger: the highest z-index among the trigger's ancestors and among
 the overlays it was opened from, which
 [`ResponsiveDialogSurface`](../../src-ui/src/components/ResponsiveDialogSurface.tsx)
@@ -773,7 +786,11 @@ gesture: one control whose click it owns, plus a second act behind a hold.
 
 [`wantsNativeContextMenu`](../../src-ui/src/lib/native-context-menu.ts) leaves
 three cases to the platform: Shift held on a mouse right-click (`button === 2`),
-a text-entry field, and a press on selected text. The terminal opens its own
+a text-entry field, and a press on selected text. A menu with no pointer
+(0, 0) or no button (`button === -1`) acts on a selection inside its target.
+Android's WebView sends a buttonless one, just outside the selected text, when
+a selection-handle drag ends. Refusing it would hide the selection toolbar
+(Copy, Share, Cite) until the next long-press. The terminal opens its own
 menu (Copy, Paste, Add to chat) and the guard leaves a menu it already
 answered alone. Because the Shift case requires
 the right mouse button, Shift+F10 is meant to open Station's menu. That rests on

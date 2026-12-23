@@ -4563,7 +4563,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         );
       },
       installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
-      authStep: 'Run `claude auth login` before starting Station.',
+      authStep:
+        'Run `claude auth login` on the Station computer, then check the connection.',
       signal: options?.signal,
     });
     const sentence = claudeExecutableSentence(executable);
@@ -4664,7 +4665,8 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           ),
         }),
       installStep: 'Install the Claude CLI and ensure `claude` is on PATH.',
-      authStep: 'Run `claude auth login` before starting Station.',
+      authStep:
+        'Run `claude auth login` on the Station computer, then check the connection.',
       signal,
     });
     // The program set for this engine is there, but is a launcher: say that,

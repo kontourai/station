@@ -1046,7 +1046,7 @@ sections on this device. **Project remote base** shows how many commits the
 checkout is ahead of and behind the repository's locally recorded `origin`
 default branch. The comparison is unavailable when Station cannot resolve that
 branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat and voice settings**. The inspector also
+its folder and tool servers, and links to **Chat settings**. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
@@ -1209,8 +1209,9 @@ Where a Station's own engine already runs chats, Home keeps its usual
 arrangement instead.
 
 With engines installed but none signed in, **Start** reads **Sign in and start**.
-It opens that engine's sign-in, keeps your message in the field while you sign
-in, and sends it on that engine once it can run. That engine also becomes the
+You can cancel while the sign-in window loads. Switching Stations during that
+step closes the window and keeps your draft. If you finish signing in, Station
+sends your message on the selected engine once it can run. That engine also becomes the
 default for new chats, as the line under the message says, unless Station
 already has one. The message is sent only to what you asked for: if, once you are
 signed in, that engine is on a different connection or Station, the page is now
@@ -1288,7 +1289,9 @@ The chat bar’s **Chats** button returns to the work list. Search opens from th
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
 the chat's workspace, branch and changed files, status, background tasks and
-linked pull requests, each opening its own view. On a computer, a wide dock
+linked pull requests, each opening its own view. In the coding inspector,
+use the picker under **This chat** to switch between **Details**, **Usage** and
+the available workspace views. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.

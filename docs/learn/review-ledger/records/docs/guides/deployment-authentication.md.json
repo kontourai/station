@@ -146,7 +146,7 @@
 
     "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
 
-    "patches/better-auth-1.7.15.patch",
+    "patches/better-auth-1.7.16.patch",
 
     "src-server/services/identity/__tests__/local-account-oidc.test.ts",
 

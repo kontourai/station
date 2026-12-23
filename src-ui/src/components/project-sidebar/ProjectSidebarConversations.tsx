@@ -1,3 +1,4 @@
+import type { ProjectMemberAction } from '@kontourai/station-contracts/project-membership';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
@@ -17,7 +18,7 @@ import {
 } from '../project-conversations/ProjectConversationList';
 
 /**
- * The expanded Project's channels and Task rooms in the sidebar (#4794).
+ * The expanded Project's channels in the sidebar (#4794).
  * Loaded with the row's views, off the shell's first bundle.
  */
 export function ProjectSidebarConversations({
@@ -30,6 +31,8 @@ export function ProjectSidebarConversations({
     name: string;
     kind?: unknown;
     sharingEnabled?: boolean;
+    /** What a shared member may do; absent on the operator's own Project. */
+    actions?: readonly ProjectMemberAction[];
   };
   onNavigate?: () => void;
 }) {
@@ -38,6 +41,9 @@ export function ProjectSidebarConversations({
   const search = useProjectSearch();
   const current = currentConversation(project.slug, pathname, search);
   const after = () => onNavigate?.();
+  const canCreateChannel =
+    project.kind !== 'member-project' ||
+    project.actions?.includes('edit') === true;
   return (
     <ProjectConversationList
       variant="sidebar"
@@ -48,15 +54,19 @@ export function ProjectSidebarConversations({
         openProjectRoom(project.slug, channelId);
         after();
       }}
-      onNewChannel={() => {
-        requestNewChannel(project.slug);
-        // The room's own create form answers; stay on the open channel.
-        navigationStore.navigate(projectPath(project.slug), {
-          section: 'room',
-          thread: null,
-        });
-        after();
-      }}
+      onNewChannel={
+        canCreateChannel
+          ? () => {
+              requestNewChannel(project.slug);
+              // The room's own create form answers; stay on the open channel.
+              navigationStore.navigate(projectPath(project.slug), {
+                section: 'room',
+                thread: null,
+              });
+              after();
+            }
+          : undefined
+      }
     />
   );
 }
