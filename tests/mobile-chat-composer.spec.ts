@@ -4467,8 +4467,12 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       page,
     }, testInfo) => {
       await page.setViewportSize({ width: 852, height: 393 });
+      // A live stream: without one the row stays to show Reconnecting, which
+      // the next test covers.
+      await installMockOrchestrationSse(page, { generalEvents: true });
       await mockChatShell(page);
       const textarea = await openComposer(page, true);
+      await waitForMockOrchestrationSse(page);
       await page.evaluate(
         (theme) => document.documentElement.setAttribute('data-theme', theme),
         theme,
@@ -5459,7 +5463,7 @@ test('right-dock composer spans the dock width (#1006)', async ({ page }) => {
   for (let i = 0; i < 3; i++) {
     const cls = (await chatDock.getAttribute('class')) ?? '';
     if (/chat-dock--right/.test(cls)) break;
-    await page.keyboard.press('Meta+Shift+M');
+    await page.keyboard.press('ControlOrMeta+Shift+M');
     await expect
       .poll(async () => (await chatDock.getAttribute('class')) ?? '')
       .not.toBe(cls);

@@ -8,6 +8,7 @@ import {
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../../components/Button';
 import { Keycap } from '../../../components/Keycap';
+import { SkeletonBlock } from '../../../components/state';
 import { useCoarsePointer } from '../../../hooks/useCoarsePointer';
 import { ReviewSendControl } from './ReviewSendControl';
 import { ReviewThreadCard } from './ReviewThreadCard';
@@ -25,6 +26,7 @@ export function ReviewCommentsRail({
   filter: controlledFilter,
   artifactKey,
   onFilterChange,
+  read,
   renderThread,
   ...actions
 }: ReviewThreadActions & {
@@ -32,6 +34,8 @@ export function ReviewCommentsRail({
   counts: TaskReviewCounts;
   filter?: ReviewFilter;
   artifactKey: string;
+  /** Set until the threads have been read, so an empty list isn't a claim. */
+  read?: 'loading' | 'failed';
   onFilterChange?: (filter: ReviewFilter) => void;
   renderThread?: (thread: RailThread) => ReactNode;
 }) {
@@ -133,11 +137,16 @@ export function ReviewCommentsRail({
             )}
           </div>
         ))}
-        {visible.length === 0 && (
-          <p className="review-empty">
-            {filter === 'all' ? 'No comments yet' : `No ${filter} threads`}
-          </p>
-        )}
+        {visible.length === 0 &&
+          (read === 'loading' ? (
+            <SkeletonBlock count={1} label="Loading comments" />
+          ) : (
+            !read && (
+              <p className="review-empty">
+                {filter === 'all' ? 'No comments yet' : `No ${filter} threads`}
+              </p>
+            )
+          ))}
       </div>
       <footer className="review-hotkeys">
         <span>

@@ -231,6 +231,13 @@ function CapturePicker({
   ];
   const selected =
     choices.find((session) => session.key === sessionId) ?? choices[0];
+  const partial =
+    sessions.error ||
+    deviceSessions.error ||
+    projects.error ||
+    (projects.isSuccess && !projectSlug);
+  const failed =
+    sessions.error && (deviceSessions.error || projects.error || !projectSlug);
   return (
     <div className="review-capture-picker">
       <Button
@@ -287,14 +294,15 @@ function CapturePicker({
               withIcon={false}
               label="Loading capture sessions"
             />
-          ) : sessions.error &&
-            (deviceSessions.error || projects.error || !projectSlug) ? (
+          ) : failed ? (
             <ErrorState
               variant="compact"
               title="Couldn't load capture sessions."
             />
           ) : choices.length === 0 ? (
-            <p>Open a Browser or Device session in this Project first.</p>
+            !partial && (
+              <p>Open a Browser or Device session in this Project first.</p>
+            )
           ) : (
             <>
               <label>
@@ -319,10 +327,7 @@ function CapturePicker({
               </Button>
             </>
           )}
-          {(sessions.error ||
-            deviceSessions.error ||
-            projects.error ||
-            (projects.isSuccess && !projectSlug)) && (
+          {partial && !failed && (
             <ErrorState
               variant="compact"
               title="Couldn't load some capture sessions."
@@ -465,6 +470,7 @@ export function TaskReviewTab({
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [selectedThread, setSelectedThread] = useState<string>();
   const [filter, setFilter] = useState<ReviewFilter>('open');
+  const [captured, setCaptured] = useState<string>();
   const resolveAuthor: ReviewThreadActions['resolveAuthor'] = (author) =>
     review.data?.authors?.find(
       (identity) => JSON.stringify(identity.author) === JSON.stringify(author),
@@ -645,6 +651,13 @@ export function TaskReviewTab({
     onOpenCapture: (id) => select('capture', id),
   };
   const content = item.data;
+  // A new Screen is saved before the refreshed list names it.
+  const listing =
+    review.isFetching &&
+    captured === itemId &&
+    !items.some((entry) => entry.id === itemId);
+  const loading =
+    listing || (selected?.status === 'available' && item.isPending);
   return (
     <>
       {checked && !match && (
@@ -675,7 +688,10 @@ export function TaskReviewTab({
                 taskId={task.id}
                 projectId={task.projectId}
                 visible={visible}
-                onCaptured={(id) => select('capture', id)}
+                onCaptured={(id) => {
+                  setCaptured(id);
+                  select('capture', id);
+                }}
               />
             }
             clips={
@@ -700,22 +716,7 @@ export function TaskReviewTab({
           />
         }
         content={
-          kind === 'capture' || selected?.kind === 'capture' ? (
-            content?.status === 'available' && selected?.kind === 'capture' ? (
-              <CaptureImage
-                taskId={task.id}
-                item={content}
-                threads={threads}
-                actions={actions}
-                onCreateThread={createThread}
-                onSelectThread={expand}
-              />
-            ) : (
-              <p className="review-empty">
-                Capture a Browser Screen to add region comments.
-              </p>
-            )
-          ) : review.isLoading || item.isLoading ? (
+          !review.data && review.error ? null : !review.data || loading ? (
             <SkeletonBlock label="Loading Review" />
           ) : item.error ? (
             <ErrorState
@@ -726,6 +727,16 @@ export function TaskReviewTab({
                   Retry item
                 </Button>
               }
+            />
+          ) : content?.status === 'available' &&
+            selected?.kind === 'capture' ? (
+            <CaptureImage
+              taskId={task.id}
+              item={content}
+              threads={threads}
+              actions={actions}
+              onCreateThread={createThread}
+              onSelectThread={expand}
             />
           ) : content?.status === 'available' && content.text !== undefined ? (
             <ReviewDocumentView
@@ -745,6 +756,10 @@ export function TaskReviewTab({
               onCreateThread={createThread}
               onSelectThread={expand}
             />
+          ) : kind === 'capture' && !selected ? (
+            <p className="review-empty">
+              Capture a Browser Screen to add region comments.
+            </p>
           ) : (
             <p className="review-empty">This item is unavailable.</p>
           )
@@ -753,6 +768,7 @@ export function TaskReviewTab({
           <ReviewCommentsRail
             threads={railThreads}
             counts={counts}
+            read={review.data ? undefined : review.error ? 'failed' : 'loading'}
             artifactKey={`${selected?.kind}:${selected?.id}`}
             filter={filter}
             onFilterChange={setFilter}

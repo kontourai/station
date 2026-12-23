@@ -2323,6 +2323,9 @@ export class ConversationLineage {
       // never a low-content one while the conversation said more) before one
       // thread's own messages.
       title:
+        (detail.session.titleSource === 'user'
+          ? detail.session.displayTitle
+          : undefined) ??
         derivedConversationTitle(detail.session.delegation?.title) ??
         meaningfulTitle(
           this.deps.eventStore?.conversationTitle([
