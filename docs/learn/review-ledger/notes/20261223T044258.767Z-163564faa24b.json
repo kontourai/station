@@ -1,0 +1,21 @@
+{
+  "revision": "1b6ae96eadbfcc536be87b6075d9c2e23502ec36",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Corrected how a terminal with history off trims its memory: it drops its oldest records one at a time and stays near 5,000 lines or 2 MiB, where the page said it evicts whole replay windows. Checked against the journal's eviction, its new tests and a browser run with history off, which also showed the new notice. The persisted segment rules, transport and reset text on the page match the unchanged code.","inputs":["docs/design/terminal.md","packages/sdk/src/__tests__/terminal-view/controller.test.ts","packages/sdk/src/terminal-view/controller.ts","src-server/services/terminal/__tests__/terminal-gateway.process.test.ts","src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The TerminalView section now says the view shows and announces a notice when a session reset means output is no longer kept. Checked against the controller, its test and rendered terminals at 1440px and 390px. TerminalView's props and exports are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/terminal-view/controller.test.ts","packages/sdk/src/terminal-view/controller.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reread the terminal socket's reset, fromSeq and replayThrough text and the fields a terminal read returns. The reset now also covers a reader exactly one record behind the size that replaced dropped output; frames, fields and refusals are unchanged.","inputs":["docs/reference/api.md","src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The map names TerminalView and links its owner page. No module, owner or boundary changed; the journal and the view keep their files.","inputs":["docs/architecture/module-map.md","packages/sdk/src/__tests__/terminal-view/controller.test.ts","packages/sdk/src/terminal-view/controller.ts","src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"The decision rests on where the terminal socket is served. Trimming in-memory history and the new notice do not touch origins, tickets or listeners.","inputs":["docs/decisions/terminal-same-origin-only.md","docs/design/terminal.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The guide links the SDK reference for its client entry points. The TerminalView notice adds no export, prop or integration step.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The instructions route contributors to the SDK reference and require public behaviour changes to be recorded there, which this change does.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/src/terminal-view/vendor/nerd-symbols/README.upstream.md","note":"The page describes the vendored symbols font and how it is loaded. TerminalView only gained a notice callback; font loading is unchanged.","inputs":["packages/sdk/src/terminal-view/vendor/nerd-symbols/README.upstream.md","packages/sdk/src/terminal-view/TerminalView.tsx"]}
+  ]
+}

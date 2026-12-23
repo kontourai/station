@@ -58,7 +58,7 @@ for (const width of [390, 1440]) {
         const workspace = page.locator('.personal-board-workspace');
         await expect(workspace).toBeVisible({ timeout: 30_000 });
         await expect(
-          workspace.getByRole('button', { name: /Project watch/ }),
+          workspace.getByRole('button', { name: /^Project watch/ }),
         ).toBeDisabled();
         await expect.poll(() => failedReads).toBeGreaterThan(0);
         const retryProjects = workspace.getByRole('button', {
@@ -82,7 +82,7 @@ for (const width of [390, 1440]) {
             ['Project watch', 'Review desk'].map(async (name) => ({
               name,
               enabled: await workspace
-                .getByRole('button', { name: new RegExp(name) })
+                .getByRole('button', { name: new RegExp(`^${name}`) })
                 .isEnabled(),
             })),
           );
@@ -107,9 +107,9 @@ for (const width of [390, 1440]) {
                   scrollX: view.scrollX,
                   scrollY: view.scrollY,
                 },
-                projectSelection: doc.querySelector<HTMLSelectElement>(
-                  '.personal-board__setup select',
-                )!.value,
+                projectSelection: doc.querySelector(
+                  '.personal-board__setup .choice-menu',
+                )!.textContent,
                 projectsErrorPresent: !!doc.querySelector(
                   '.personal-board-workspace [role="alert"]',
                 ),
@@ -402,24 +402,19 @@ for (const width of [390, 1440]) {
             expect(size, name).toBeGreaterThanOrEqual(16);
           }
         }
+        await workspace.getByRole('button', { name: 'Add a section' }).click();
         await workspace
           .getByRole('button', { name: 'Tasks', exact: true })
           .click();
-        const projectSelect = page.getByRole('combobox', {
-          name: 'Project',
+        const projectSelect = page.getByRole('button', {
+          name: 'Project, All available Projects',
           exact: true,
         });
-        await expect(projectSelect).toHaveValue('');
+        await expect(projectSelect).toBeVisible();
         failProjects = false;
         const retry = workspace.getByRole('button', { name: 'Retry Projects' });
         await retry.focus();
         await page.keyboard.press('Enter');
-        await expect(
-          projectSelect.getByRole('option', {
-            name: 'Recovered Project',
-            exact: true,
-          }),
-        ).toBeAttached();
         await expect(retry).toHaveCount(0);
         await expect(page.getByLabel('Board name')).toHaveValue(
           'Keep my Board draft',
@@ -427,8 +422,17 @@ for (const width of [390, 1440]) {
         await expect(
           page.getByRole('textbox', { name: 'Note', exact: true }),
         ).toHaveValue('Keep this note through retry.');
-        await expect(projectSelect).toHaveValue('');
-        await projectSelect.selectOption(slug);
+        await projectSelect.click();
+        const recovered = page.getByRole('menuitemradio', {
+          name: 'Recovered Project',
+          exact: true,
+        });
+        await expect(recovered).toBeVisible();
+        await recovered.click();
+        const selected = page.getByRole('button', {
+          name: 'Project, Recovered Project',
+          exact: true,
+        });
         await expect(page).toHaveURL(new RegExp(`/boards/${slug}$`));
         if (width === 390)
           await page
@@ -445,7 +449,7 @@ for (const width of [390, 1440]) {
           .getByRole('button', { name: 'Cancel', exact: true })
           .click();
         await expect(page).toHaveURL(new RegExp(`/boards/${slug}$`));
-        await expect(projectSelect).toHaveValue(slug);
+        await expect(selected).toBeVisible();
         await expect(
           page.getByRole('textbox', { name: 'Note', exact: true }),
         ).toHaveValue('Keep this note through retry.');
@@ -482,9 +486,13 @@ for (const width of [390, 1440]) {
         await workspace
           .getByRole('button', { name: 'Edit Board', exact: true })
           .click();
-        await expect(
-          page.getByRole('combobox', { name: 'Project', exact: true }),
-        ).toHaveValue(slug);
+        await workspace
+          .getByRole('button', { name: 'Edit Tasks', exact: true })
+          .click();
+        await workspace
+          .getByRole('button', { name: 'Edit Note', exact: true })
+          .click();
+        await expect(selected).toBeVisible();
         await expect(
           page.getByRole('textbox', { name: 'Note', exact: true }),
         ).toHaveValue('Keep this note through retry.');
@@ -501,20 +509,28 @@ for (const width of [390, 1440]) {
         ).toBe(201);
         try {
           await page.goto(`/boards/${templateSlug}`);
-          const setupProject = workspace.getByRole('combobox', {
-            name: 'Project for a Project watch',
-          });
-          await setupProject.selectOption(slug);
+          await workspace
+            .getByRole('button', {
+              name: 'Project for a Project watch, Choose a Project',
+            })
+            .click();
+          await recovered.click();
           const projectWatch = workspace.getByRole('button', {
-            name: /Project watch/,
+            name: /^Project watch/,
           });
           await expect(projectWatch).toBeEnabled();
           await revealTemplate(projectWatch, 'project-watch');
+          await workspace
+            .getByRole('button', { name: 'Edit Tasks', exact: true })
+            .click();
           await expect(
             page
               .getByRole('group', { name: 'Tasks', exact: true })
-              .getByRole('combobox', { name: 'Project', exact: true }),
-          ).toHaveValue(slug);
+              .getByRole('button', {
+                name: 'Project, Recovered Project',
+                exact: true,
+              }),
+          ).toBeVisible();
           await cancelTemplate();
         } finally {
           expect(
@@ -577,10 +593,17 @@ for (const width of [1280, 390]) {
       });
       await page.getByRole('button', { name: /Daily brief/ }).click();
       await page.getByLabel('Board name').fill('Morning desk');
+      const editNote = page.getByRole('button', {
+        name: 'Edit Note',
+        exact: true,
+      });
+      await editNote.click();
       await page
-        .getByLabel('Note', { exact: true })
+        .getByRole('textbox', { name: 'Note', exact: true })
         .fill('Review pending decisions before starting new work.');
-      await page.getByRole('button', { name: 'Move Note up' }).click();
+      await editNote.click();
+      await page.getByRole('button', { name: 'Reorder Note' }).click();
+      await page.getByRole('button', { name: 'Move to position 3' }).click();
       await page.getByRole('button', { name: 'Preview', exact: true }).click();
       await expect(
         page.getByRole('heading', { name: 'Morning desk' }),
@@ -881,8 +904,8 @@ for (const width of [390, 1440]) {
         await expect(
           page.getByRole('dialog', { name: 'Unsaved Changes' }),
         ).toHaveCount(0);
-        const projectPicker = page.getByRole('combobox', {
-          name: 'Project for a Project watch',
+        const projectPicker = page.getByRole('button', {
+          name: 'Project for a Project watch, Choose a Project',
           exact: true,
         });
         await expect(projectPicker).toHaveCSS('color-scheme', colorScheme);

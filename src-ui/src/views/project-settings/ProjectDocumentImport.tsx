@@ -14,11 +14,12 @@ import {
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field, Select } from '@kontourai/ui/react';
+import { Field } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import { z } from 'zod/v3';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { SkeletonBlock } from '../../components/state';
 import { OutcomeChip } from '../../components/WriteOutcome';
@@ -369,28 +370,34 @@ export function ProjectDocumentImport({
       {saved ? (
         <>
           <Field htmlFor={choiceId} label="Saved imports">
-            <Select
-              id={choiceId}
+            <ChoiceMenu
+              fieldId={choiceId}
+              label="Saved imports"
               value={saved.requestId}
               disabled={busy}
-              onChange={(event) => {
-                const pointer = retainedPointers(authority, projectId).find(
-                  (item) => item.requestId === event.target.value,
-                );
-                if (pointer) setSelectedImport(pointer);
-              }}
-            >
-              {Array.from(
+              options={Array.from(
                 new Map(
                   pointers.map((item) => [item.requestId, item]),
                 ).values(),
-              ).map((pointer) => (
-                <option key={pointer.requestId} value={pointer.requestId}>
-                  {pointer.files[0]?.filename ?? 'Documents'} ·{' '}
-                  {pointer.requestId}
-                </option>
-              ))}
-            </Select>
+              ).map(({ requestId, files }, _, saves) => {
+                const name = files[0]?.filename ?? 'Documents';
+                const shared = saves.some(
+                  (other) =>
+                    other.requestId !== requestId &&
+                    (other.files[0]?.filename ?? 'Documents') === name,
+                );
+                return {
+                  id: requestId,
+                  label: shared ? `${name} · ${requestId.slice(0, 8)}` : name,
+                };
+              })}
+              onChange={(requestId) => {
+                const pointer = retainedPointers(authority, projectId).find(
+                  (item) => item.requestId === requestId,
+                );
+                if (pointer) setSelectedImport(pointer);
+              }}
+            />
           </Field>
           {writing ? (
             <SkeletonBlock count={1} label="Importing documents" />
@@ -487,23 +494,20 @@ export function ProjectDocumentImport({
             </p>
           ) : eligible.length ? (
             <Field htmlFor={choiceId} label="Destination store">
-              <Select
-                id={choiceId}
+              <ChoiceMenu
+                fieldId={choiceId}
+                label="Destination store"
+                placeholder="Choose a Project store"
                 value={target?.id ?? ''}
                 disabled={!canManage || busy}
-                onChange={(event) =>
-                  setDestination(
-                    eligible.find((root) => root.id === event.target.value),
-                  )
+                options={eligible.map((root) => ({
+                  id: root.id,
+                  label: root.displayName,
+                }))}
+                onChange={(rootId) =>
+                  setDestination(eligible.find((root) => root.id === rootId))
                 }
-              >
-                <option value="">Choose a Project store</option>
-                {eligible.map((root) => (
-                  <option key={root.id} value={root.id}>
-                    {root.displayName}
-                  </option>
-                ))}
-              </Select>
+              />
             </Field>
           ) : null}
           {sourcesAvailable && destination && !target && (

@@ -147,7 +147,7 @@ importers:
         version: 1.3.12(patch_hash=e64290ee64e181207ab90e416cad6921794c9ececaf663aa5f777842e1278ab0)(supports-color@7.2.0)
       '@hono/node-server':
         specifier: ^2.1.11
-        version: 2.1.11(hono@4.13.26)
+        version: 2.1.11(hono@4.13.28)
       '@hpke/core':
         specifier: 1.10.1
         version: 1.10.1
@@ -185,8 +185,8 @@ importers:
         specifier: 0.8.0
         version: 0.8.0
       '@kontourai/fieldwork':
-        specifier: 0.15.0
-        version: 0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
+        specifier: 0.15.2
+        version: 0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/flow':
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
@@ -221,8 +221,8 @@ importers:
         specifier: 6.3.0
         version: 6.3.0(supports-color@7.2.0)
       '@kontourai/survey':
-        specifier: 9.0.0
-        version: 9.0.0(supports-color@7.2.0)(typescript@7.0.2)
+        specifier: 9.2.1
+        version: 9.2.1(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/telltale':
         specifier: 0.1.3
         version: 0.1.3
@@ -230,11 +230,11 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@kontourai/ui':
-        specifier: ^1.21.0
-        version: 1.21.0(react@19.3.1)
+        specifier: ^1.21.1
+        version: 1.21.1(react@19.3.1)
       '@kontourai/veritas':
         specifier: 1.12.4
-        version: 1.12.4(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
+        version: 1.12.4(@kontourai/survey@9.2.1(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
       '@modelcontextprotocol/client':
         specifier: 2.5.0
         version: 2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835)
@@ -377,8 +377,8 @@ importers:
         specifier: ^11.4.0
         version: 11.4.0(supports-color@7.2.0)
       hono:
-        specifier: ^4.13.26
-        version: 4.13.26
+        specifier: ^4.13.28
+        version: 4.13.28
       idb-keyval:
         specifier: ^6.3.0
         version: 6.3.0
@@ -652,8 +652,8 @@ importers:
   examples/fieldwork-review:
     dependencies:
       '@kontourai/fieldwork':
-        specifier: 0.15.0
-        version: 0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
+        specifier: 0.15.2
+        version: 0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/station-sdk':
         specifier: ^0.15.0
         version: link:../../packages/sdk
@@ -716,8 +716,8 @@ importers:
         specifier: ^6.3.0
         version: 6.3.0(supports-color@7.2.0)
       '@kontourai/ui':
-        specifier: ^1.21.0
-        version: 1.21.0(react@19.3.1)
+        specifier: ^1.21.1
+        version: 1.21.1(react@19.3.1)
       '@modelcontextprotocol/ext-apps':
         specifier: ^2.1.0
         version: 2.1.0(@modelcontextprotocol/client@2.5.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.5.0)(@modelcontextprotocol/server@2.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -759,8 +759,8 @@ importers:
         specifier: ^0.15.0
         version: link:../sdk
       '@kontourai/ui':
-        specifier: ^1.21.0
-        version: 1.21.0(react@19.3.1)
+        specifier: ^1.21.1
+        version: 1.21.1(react@19.3.1)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -902,8 +902,8 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@kontourai/ui':
-        specifier: ^1.21.0
-        version: 1.21.0(react@19.3.1)
+        specifier: ^1.21.1
+        version: 1.21.1(react@19.3.1)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -960,7 +960,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 2.1.11
-        version: 2.1.11(hono@4.13.26)
+        version: 2.1.11(hono@4.13.28)
       '@kontourai/station-contracts':
         specifier: workspace:*
         version: link:../contracts
@@ -968,8 +968,8 @@ importers:
         specifier: workspace:*
         version: link:../shared
       hono:
-        specifier: 4.13.26
-        version: 4.13.26
+        specifier: 4.13.28
+        version: 4.13.28
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -2444,8 +2444,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/fieldwork@0.15.0':
-    resolution: {integrity: sha512-e+RkOYwqFWGocqYx3gBoUsnbQoWqhQ8x9lyq5gY+tv9zdFxJ22MoAxaNlgdlN9tQsTzYXLHLTzcdNQ6EZ39VVQ==}
+  '@kontourai/fieldwork@0.15.2':
+    resolution: {integrity: sha512-dMTHoXRLbIJ0b43cj9HkgxUXVHqfmWuKUsmQeils/cVJf26L11ql9+R3nhp6Z3lpk0pof9YZAil0tjW4pHKAhA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2542,8 +2542,8 @@ packages:
     engines: {node: '>=22'}
     hasBin: true
 
-  '@kontourai/survey@8.2.0':
-    resolution: {integrity: sha512-7bDjdLKxR38POHumHzQXRS7nu6Ftu0nbwpCsnkEvOYL/xd8i8np94x+V3ftsd8tt4ZvNjbhdlf1tjZzFu8QfVQ==}
+  '@kontourai/survey@8.2.2':
+    resolution: {integrity: sha512-aIE/kQCmEVWquuy36zXeIHfNEC8yeEhsgX7QDzxI1jNcW7pIjpAWLJOAdRwJZspWAdOwqGMD8BBNEZ0uX9ESPA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2554,6 +2554,16 @@ packages:
 
   '@kontourai/survey@9.0.0':
     resolution: {integrity: sha512-Ao3wgabAhxfEcdjE+/FcmN+Y2w7OIA8+EZOh5s188ajVaFDwEExLzNhhEOtS9lIuJzY2+k5efTk0AHBh5sSyNQ==}
+    engines: {node: '>=22'}
+    hasBin: true
+    peerDependencies:
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
+  '@kontourai/survey@9.2.1':
+    resolution: {integrity: sha512-u7TAhaN1/NK01r8RfgtpoRmfPITMOVwcgcuLoISK4y4vs3RAw9b+AyaD9YoPeOB/cYPKIem1BUGGkKnL1w+zBQ==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -2615,8 +2625,8 @@ packages:
       typescript:
         optional: true
 
-  '@kontourai/ui@1.21.0':
-    resolution: {integrity: sha512-EKUibOhUbwtXz8qXss2Sxhsd5Y88PFj8AAYV55WFltJpND5PSUO6bu3lzqWh6VbSd2pmUO18PTa9vcQkt66lAw==}
+  '@kontourai/ui@1.21.1':
+    resolution: {integrity: sha512-LeGsdDIJ/Nr9TaquOykX45fUBMxsC2Jx2Lg56YYOboUauHzMbDFHproPvn9F/sqYaJwagsxkbcVZPLfOmyBg9g==}
     engines: {node: '>=22'}
     peerDependencies:
       react: ^19.0.0
@@ -6086,8 +6096,8 @@ packages:
   help-me@5.0.0:
     resolution: {integrity: sha512-7xgomUX6ADmcYzFik0HzAxh/73YlKR9bmFzf51CZwR+b6YtzU2m0u49hQCqV6SvlqIqsaxovfwdvbnsw3b/zpg==}
 
-  hono@4.13.26:
-    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   hosted-git-info@8.1.0:
@@ -9815,9 +9825,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@hono/node-server@2.1.11(hono@4.13.26)':
+  '@hono/node-server@2.1.11(hono@4.13.28)':
     dependencies:
-      hono: 4.13.26
+      hono: 4.13.28
 
   '@hpke/common@1.13.0': {}
 
@@ -9895,7 +9905,7 @@ snapshots:
   '@kontourai/console-ui@0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@kontourai/console-core': 0.4.0
-      '@kontourai/ui': 1.21.0(react@19.3.1)
+      '@kontourai/ui': 1.21.1(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -9979,7 +9989,7 @@ snapshots:
       commander: 15.0.0
       zod: 4.6.7
 
-  '@kontourai/fieldwork@0.15.0(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)':
+  '@kontourai/fieldwork@0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
       '@kontourai/datum': 0.8.0(playwright@1.66.0)
       '@kontourai/dispatch': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(@kontourai/datum@0.8.0(playwright@1.66.0))
@@ -9987,7 +9997,7 @@ snapshots:
       '@kontourai/lookout': 0.8.7(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)
       '@kontourai/relay': 0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))
       '@kontourai/surface': 4.4.1(supports-color@7.2.0)
-      '@kontourai/survey': 8.2.0(supports-color@7.2.0)(typescript@7.0.2)
+      '@kontourai/survey': 8.2.2(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/traverse': 5.0.1(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/relay@0.7.1(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7)))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.102)(@smithy/signature-v4@5.7.6)(ws@8.23.2)(zod@4.6.7))(playwright@1.66.0)(typescript@7.0.2)
       zod: 4.6.7
     optionalDependencies:
@@ -10124,7 +10134,7 @@ snapshots:
       - kerberos
       - supports-color
 
-  '@kontourai/survey@8.2.0(supports-color@7.2.0)(typescript@7.0.2)':
+  '@kontourai/survey@8.2.2(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
       '@kontourai/surface': 4.4.1(supports-color@7.2.0)
       '@modelcontextprotocol/server': 2.5.0
@@ -10136,6 +10146,17 @@ snapshots:
       - supports-color
 
   '@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2)':
+    dependencies:
+      '@kontourai/surface': 6.3.0(supports-color@7.2.0)
+      '@modelcontextprotocol/server': 2.5.0
+      zod: 4.6.7
+    optionalDependencies:
+      typescript: 7.0.2
+    transitivePeerDependencies:
+      - kerberos
+      - supports-color
+
+  '@kontourai/survey@9.2.1(supports-color@7.2.0)(typescript@7.0.2)':
     dependencies:
       '@kontourai/surface': 6.3.0(supports-color@7.2.0)
       '@modelcontextprotocol/server': 2.5.0
@@ -10182,11 +10203,11 @@ snapshots:
       - canvas
       - playwright
 
-  '@kontourai/ui@1.21.0(react@19.3.1)':
+  '@kontourai/ui@1.21.1(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
-  '@kontourai/veritas@1.12.4(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)':
+  '@kontourai/veritas@1.12.4(@kontourai/survey@9.2.1(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@kontourai/plumb': 0.2.0
       '@kontourai/surface': 6.3.0(supports-color@7.2.0)
@@ -10197,7 +10218,7 @@ snapshots:
       hachure: 0.18.0
       picomatch: 4.0.7
     optionalDependencies:
-      '@kontourai/survey': 9.0.0(supports-color@7.2.0)(typescript@7.0.2)
+      '@kontourai/survey': 9.2.1(supports-color@7.2.0)(typescript@7.0.2)
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - kerberos
@@ -10321,7 +10342,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.26)
+      '@hono/node-server': 2.1.11(hono@4.13.28)
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
@@ -10331,7 +10352,7 @@ snapshots:
       eventsource-parser: 3.1.0
       express: 5.2.1(supports-color@7.2.0)
       express-rate-limit: 8.6.0(express@5.2.1(supports-color@7.2.0))(supports-color@7.2.0)
-      hono: 4.13.26
+      hono: 4.13.28
       jose: 6.3.1
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
@@ -13867,7 +13888,7 @@ snapshots:
 
   help-me@5.0.0: {}
 
-  hono@4.13.26: {}
+  hono@4.13.28: {}
 
   hosted-git-info@8.1.0:
     dependencies:

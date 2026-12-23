@@ -16,12 +16,14 @@ import type {
   ProviderTurnStartResult,
 } from '../../../providers/adapter-shape.js';
 import { inboxPlacementStartPort } from '../../../runtime/routes/conversation-start-ports.js';
+import { derivedConversationTitle } from '../conversation-title.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import { ACTIVE_TURN_FOLD_METHODS } from '../session-lifecycle-service.js';
 import { TURN_DEDUP_MAX_ENTRIES } from '../station-turn-dedup-bindings.js';
 import { createTaskLeadReader } from '../task-question-wake.js';
+import { TaskReviewLeadReader } from '../task-review-lead.js';
 import { TaskReviewSend } from '../task-review-send.js';
 import { ThreadInboxDelivery } from '../thread-inbox.js';
 
@@ -48,6 +50,8 @@ class CountingAdapter extends GateTestAdapter {
     return { threadId: input.threadId, turnId: `turn-${sends.length}` };
   }
 }
+/** Whether the lead has Station's review tools, as the runtime reads it. */
+let canReply = true;
 interface World {
   store: EventStore;
   service: OrchestrationService;
@@ -140,16 +144,29 @@ function boot(path: string, indeterminate: boolean | 'refused' = false): World {
   const task = {
     id: write.taskId,
     projectId: write.projectId,
+    title: 'Refresh the plan picker',
     createdAt: write.taskCreatedAt,
     status: 'in_progress',
     sessionId: LEAD,
   } as TaskRecord;
   const committedAtSubmit: string[][] = [];
+  const leadReader = new TaskReviewLeadReader({
+    eventStore: store,
+    startedEngine: () => 'claude',
+    startedMetadata: () => undefined,
+    callerRecord: () => undefined,
+    target: () => undefined,
+    isOperatorPrincipal: () => false,
+  });
   const send = new TaskReviewSend({
     store: store.taskReviewStore(),
     readTask: () => task,
     readLead: createTaskLeadReader({ eventStore: store, service }),
     conversationOf: (id) => id,
+    leadCanReply: () => canReply,
+    readTurn: (sessionId, turnId) => leadReader.turn(sessionId, turnId),
+    startedTurn: (conversationId, key) =>
+      leadReader.startedTurn(conversationId, key),
     inbox: {
       entry: (...args) => inbox.entry(...args),
       nonDeliveryReason: (...args) => inbox.nonDeliveryReason(...args),
@@ -261,6 +278,7 @@ const read = (w: ReturnType<typeof boot>, threadId: string) =>
 afterEach(async () => {
   for (const w of [...open]) await close(w);
   sends = [];
+  canReply = true;
 });
 
 describe('Task review send over the durable inbox', () => {
@@ -317,6 +335,84 @@ describe('Task review send over the durable inbox', () => {
       w.store.threadInboxStore().list(LEAD)[0]!.payload,
     );
     expect(payload.actor.userId).toBe(OWNER);
+  });
+  test('a lead without the review tools is asked to answer in its chat, by comment number, and is never told of them', async () => {
+    canReply = false;
+    const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));
+    await lead(w);
+    const first = thread(w);
+    const second = thread(w, 'second');
+    expect(
+      await w.send.send(write, {
+        threadIds: [first, second],
+        operationId: 'send',
+        mode: 'send',
+      }),
+    ).toMatchObject({ success: true, data: { status: 'queued' } });
+    await w.inbox.idle();
+    const text = sends[0]!.input;
+    expect(text).toContain('Answer in this chat.');
+    // The chat this opens is named after the Task, not after the instruction.
+    expect(derivedConversationTitle(text)).toBe(
+      'Refresh the plan picker · review comments',
+    );
+    expect(text).toMatch(/^Comment #1$/m);
+    expect(text).toMatch(/^Comment #2$/m);
+    expect(text).toContain('> Please fix the quoted section.');
+    for (const value of ['task_thread_', 'Delivery key', first, second])
+      expect(text).not.toContain(value);
+  });
+  test('an unanswered comment reads as finished after its turn, survives a restart, and can be sent again', async () => {
+    const path = join(makeTempDir('review-send-'), 'events.sqlite');
+    const first = boot(path);
+    await lead(first);
+    const id = thread(first);
+    const sent = await send(first, id);
+    if (!sent.success) throw new Error(sent.error);
+    const key = sent.data.deliveryKey;
+    await first.inbox.idle();
+    await emit(first, 'turn.started', {
+      turnId: 'turn-1',
+      prompt: 'review',
+      invocationId: sends[0]?.invocationId,
+    });
+    expect(first.send.leadTurn(id, key)).toMatchObject({
+      sessionId: LEAD,
+      turnId: 'turn-1',
+      state: 'working',
+    });
+    // While it works, the same unchanged comment is still one delivery.
+    expect(await send(first, id, 'again')).toEqual(sent);
+    await emit(first, 'turn.completed', {
+      turnId: 'turn-1',
+      invocationId: sends[0]?.invocationId,
+    });
+    await close(first, true);
+
+    const second = boot(path);
+    expect(second.send.leadTurn(id, key)?.state).toBe('finished');
+    // The inbox forgets a settled entry after a week. The comment does not.
+    vi.spyOn(second.inbox, 'entry').mockReturnValue(undefined);
+    expect(second.send.leadTurn(id, key)?.state).toBe('finished');
+    expect(second.send.deliveryStatusFor(id, key)).toBe('confirmed');
+    vi.mocked(second.inbox.entry).mockRestore();
+    // A replay of the original request still answers for the original send.
+    expect(await send(second, id)).toEqual(sent);
+    expect(read(second, id).events.map((e) => e.kind)).toEqual([
+      'comment',
+      'sent',
+    ]);
+    const retried = await send(second, id, 'retry');
+    if (!retried.success) throw new Error(retried.error);
+    expect(retried.data.deliveryKey).not.toBe(key);
+    await second.inbox.idle();
+    await vi.waitFor(() => expect(sends).toHaveLength(2));
+    expect(read(second, id).events.map((e) => e.kind)).toEqual([
+      'comment',
+      'sent',
+      'send-failed',
+      'sent',
+    ]);
   });
   test('a busy lead queues until turn.completed and is never steered; the same selection twice has one inbox entry', async () => {
     const w = boot(join(makeTempDir('review-send-'), 'events.sqlite'));

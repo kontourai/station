@@ -31,6 +31,10 @@ import {
   SUPPRESS_NATIVE_ENGINE_ADOPTION_ENV,
 } from '../native-engine-adoption.js';
 
+// The registry lock needs the host's real process probes even when auth is
+// simulating macOS. Bind them before installing the Keychain process mock.
+await vi.hoisted(() => import('@kontourai/station-shared/process-identity'));
+
 const keychain = vi.hoisted(() => ({
   home: undefined as string | undefined,
   password: undefined as string | undefined,
@@ -209,14 +213,16 @@ describe('adoptDetectedNativeEngines (#1575)', () => {
           : join(codexHome, 'auth.json');
       expect(existsSync(credentialFile)).toBe(false);
 
+      const warn = vi.fn();
       const { outcomes } = await runAdoption({
         configLoader,
-        logger: silentLogger,
+        logger: { info: vi.fn(), warn },
         detect: async (command) => command === engine,
         delaysMs: [0],
         env: { USER: 'fixture-user', CODEX_HOME: codexHome },
       });
 
+      expect(warn).not.toHaveBeenCalled();
       expect(outcomes[engine]).toBe(signedIn ? 'adopted' : 'found');
       const { engineConnections } =
         await loadOrCreateAgentRegistry(configLoader);

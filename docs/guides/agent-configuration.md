@@ -30,12 +30,71 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
+### Inspect an Agent’s sources
+
+Open **Customize › Agents** and select a saved Agent. On **Overview**, select
+a skill name to read its instructions or a tool server name to inspect its
+setup. The **Skills** and **Tools** headings open the Agent’s full lists.
+Station checks the Project’s tool library before linking a server. If the
+original installation was replaced, open **Tools** to review the change.
+
+In **Runs on**, select the engine or provider name to inspect its connection.
+For a verified Claude Code or Codex subscription, the weekly balance uses
+the Agent’s selected account or the engine’s active account. Open the
+[subscription](connections.md) to see each reported limit and reset time.
+
+### Choose or repair an engine
+
+In **New agent**, select **Change** beside **Runs on** to choose an engine.
+Station needs a ready provider. For an external engine, select a ready
+connection. **Create** and Enter check the selection before saving. If it
+cannot run, **Runs on** opens with the available fixes. The draft checks
+again when live updates connect. If a connection fixed elsewhere still
+doesn’t appear, select **Refresh providers** or **Refresh engines**.
+Choose a ready connection and submit the same draft again.
+
+A saved Agent can still be starting. The editor keeps your instructions
+editable while Station checks readiness. For an external engine, Station
+also checks that its connection is ready. If a check fails, select **Retry**.
+Once the Agent is ready, choose **Chat** to start a conversation.
+
+For an external engine, **Runs on** shows the account selection when
+available. An Agent without a saved selection follows the engine. If a
+previously selected account is missing, select **Use the engine's account**
+and save to clear the old selection. This changes only this Agent.
+
+Choosing an ACP engine keeps your own Agent editable. You can switch back
+under **Runs on**, duplicate the Agent or delete it. The ready-made Agent
+created by that ACP connection stays read-only.
+
+Open **More actions** to duplicate or delete your own Agent. On a phone,
+save or discard edits first. **Duplicate** is at the bottom of the Agent’s
+section list. When **Add skill** or **Add tool server** is visible, look for
+**Duplicate** in **More agent actions**. Use that menu to select **Delete**
+and check the name in the confirmation before deleting.
+
+If you switch Stations or accounts while adding an engine or saving, creating,
+enabling or deleting an Agent, return to the original Station and account.
+Check **Engines** or **Agents** before trying again. A request that already
+reached Station may have succeeded. Start Chat again from the intended account.
+
+On a saved Agent, **Discard** restores the saved engine and its controls.
+If you change the draft while **Draft it for me** is running, Station keeps
+your edits. Select **Draft it for me** again to request new instructions.
+
 ### Inspect shared Task models
 
 Open **Runs on**. If the Agent has a saved list, choose the model count
 on **Shared Task models** to inspect the exact IDs. Station keeps the
 list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
+
+The row also says when shared requests can't run, for example because the
+Agent uses an external engine or its provider is off, and what to do. The
+Project's Agents settings mark the same Agent **Check setup**, and **Manage
+models** repeats the reason. A list that works for at least one model isn't
+marked. No message doesn't mean ready: Station checks the installed model and
+the person's access when someone asks.
 
 To try a shared answer on a personal Station, enable **Settings → Advanced
 → Feature previews → Shared Task agents**. Use a dedicated Project Agent
@@ -65,11 +124,12 @@ asking again.
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.
-If the connection has a default, change it in **Connections** before choosing
+If the provider has a default, change it in **Providers** before choosing
 a different tag. Station checks the installed tags when you save.
 
 To stop shared requests, choose **Turn off…** and confirm **Turn off**.
-This works even when Ollama is offline. The Agent, its personal model,
+This works even when Ollama is offline. It is final for that Agent: to share
+again, use **Set up** to create a new one. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
 requests. Work that has started may continue. If the last model goes
 offline or is removed, eligible Contributors can open **Past answers**
@@ -170,6 +230,22 @@ Individual tool decisions and Station's permission checks still apply.
 Autopilot can still run a tool without asking. Other engines use their own
 approval rules.
 
+For Agents on Station's own engine, a tool server that does not answer never
+holds up Station. Starting Station or saving a setting waits up to two seconds
+for all tool servers together, then goes on; a message sent in the first
+seconds waits up to five more for tools still on their way. A server that
+answers later gives its tools to those Agents without a restart, under the
+same approval rules, and a turn already running carries on with the tools it
+started with. After about a minute with no answer the
+[Agent's health](../reference/api.md#get-agent-health) says so, and Station
+keeps trying in the background, at most every five minutes. A server that
+refuses is reported at once and tried again when you save a setting or choose
+**Check now** on its page. A connected server keeps its connection when settings are
+saved, unless it no longer answers, or its own settings or a secret bound to
+it changed. After updating the server's program, or a credential kept outside
+Station, choose **Check now** there. A chat does not yet say which tools are
+missing.
+
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the
 **Station tools in chats** Feature Preview on (off by default), as a small set
@@ -205,8 +281,10 @@ give the reason: **Off** when **Station tools in chats** is off for this
 Station (with a link to Feature previews), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
-reads **Already included**: it already has every Station tool. A chat another
-agent starts or delegates
+reads **Already included**: it already has every Station tool. Each chat's
+**This chat** details show what that chat was handed, in the same words, and
+link back to this tab ([Station tools in your own chats](self-configuring-agent.md#station-tools-in-your-own-chats)).
+A chat another agent starts or delegates
 never gets the set, and tools that manage Agents, Connections, Projects and
 plugins are not part of it.
 
@@ -470,6 +548,13 @@ protocol-version field, and there is no era selector to maintain.
 
 ### Guardrails
 
+To restore a default, open the Agent’s **Advanced** page, clear **Region**,
+**Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
+Clearing one override keeps the others. **Steps per turn** is editable for
+custom Agents using Station’s VoltAgent runtime. For the built-in Station
+Agent, change the step limit under
+**Settings → General → Agent runs → Default max turns**.
+
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
 Station guardrail declaration does not establish external enforcement:
@@ -530,10 +615,15 @@ load → MCP connect → ready → chat → reload
 ```
 
 1. **load** — `station-runtime.ts` reads the Agent configuration and resolves its connection and model. Model preference is `execution.modelId` → `spec.model` → connection default → app `defaultModel`; the selected connection determines the provider, not a hardcoded Bedrock choice. The native runtime creates the Agent's conversation memory adapter.
-2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station loads tool schemas and metadata and shares eligible connections across Agents.
+2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station begins them all together, loads tool schemas and metadata, and shares one connection to each server across Agents. An Agent whose server has not answered within the short wait becomes ready without it and is given its tools when it does.
 3. **ready** — the agent is registered in `activeAgents` and available for requests
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
-5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
+5. **reload** — `reloadAgents()` keeps each tool server connection that still answers, connects the others, publishes the new agents, and retires connections nothing uses any more, without a full restart
+
+Saving or deleting an Agent can return before the runtime finishes reloading.
+After a save, Station checks that the Agent appears in the reloaded catalog.
+After a deletion, it checks that the Agent is gone. If you recreate the same
+slug before the reload finishes, Station expects it to appear again.
 
 A Station-engine turn is stored as it runs: outside a crash-durable turn, each
 model step appends the whole response so far under one message ID. Station

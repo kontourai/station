@@ -111,10 +111,14 @@ vi.mock('@kontourai/station-sdk', async () => ({
 let authorityKey = 'test';
 
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
-    authorityKey,
-  }),
+  useHostRequestAuthorityScope: () => {
+    const captured = authorityKey;
+    return {
+      apiBase: 'http://station.test',
+      authorityKey: captured,
+      isCurrent: () => captured === authorityKey,
+    };
+  },
 }));
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -1158,6 +1162,21 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     const [input] = routeMutate.mock.calls[0] ?? [];
     expect(input.connection.config.proxyConnectionId).toBe('cliproxy');
     expect(input.isNew).toBe(false);
+  });
+
+  test('a proxy confirmation cannot route another account’s chats', () => {
+    state.engines = [claude()];
+    renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    authorityKey = 'replacement';
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    expect(routeMutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   test('D3: cancelling the question saves nothing', () => {

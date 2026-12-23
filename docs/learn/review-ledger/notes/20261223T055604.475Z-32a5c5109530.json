@@ -1,0 +1,11 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked delivery, retry and message claims against the sender. The module map and API reference now cover the message for a lead without the reply tools, sending again after an unanswered turn, and keys read from the turn log after pruning.","inputs":["src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked delivery, retry and message claims against the sender. The module map and API reference now cover the message for a lead without the reply tools, sending again after an unanswered turn, and keys read from the turn log after pruning.","inputs":["src-server/services/orchestration/task-review-send.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked delivery, retry and message claims against the sender. The module map and API reference now cover the message for a lead without the reply tools, sending again after an unanswered turn, and keys read from the turn log after pruning.","inputs":["src-server/services/orchestration/task-review-send.ts"]}
+  ]
+}

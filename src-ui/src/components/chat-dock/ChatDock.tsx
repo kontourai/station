@@ -354,11 +354,13 @@ import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
 import { canPutInOrbit, orbitChatCommands } from './orbitChatCommands';
+import { PendingMobileHeader } from './PendingMobileHeader';
 import {
   activateProjectChat,
   focusRoutableChatSession,
   shouldClearProjectChatScope,
 } from './projectChatRequest';
+import type { StationToolsInput } from './SessionContextCard';
 import { SessionContextChip } from './SessionContextChip';
 import {
   SESSION_CONTEXT_CARD_WIDTH,
@@ -601,12 +603,7 @@ function ChatDockMobileHeader(
   return (
     <LazyBoundary
       load={loadMobileHeader}
-      pending={
-        <div
-          className="chat-dock__header chat-dock__mobile-header"
-          aria-hidden="true"
-        />
-      }
+      pending={<PendingMobileHeader {...props} />}
       componentProps={props}
     />
   );
@@ -1004,6 +1001,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     models: availableModels,
     isLiveConfirmed: globalModelsLiveConfirmed,
     modelsLoading: globalModelsLoading,
+    modelsFetching: globalModelsFetching,
+    modelsFailed: globalModelsFailed,
   } = useModelsCatalog();
   const appConfig = useConfig();
   const { isMac } = useKeyboardShortcuts();
@@ -1704,6 +1703,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     availableModels,
     globalModelsLoading,
     globalModelsLiveConfirmed,
+    globalModelsFetching,
+    globalModelsFailed,
     agents,
     sessions,
     orchestrationSessions,
@@ -1730,6 +1731,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     modelConnections,
     modelsLoading,
     modelsStale,
+    modelsChecking,
+    modelsPartial,
     sessionCodingLayout,
     sessionDisplayCwd,
     sessionCwdManaged,
@@ -4961,6 +4964,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     collapseDockForNavigation,
     showSurface,
     showToast,
+    navigate,
   };
   const sessionContextActionsRef = useRef(sessionContextActions);
   sessionContextActionsRef.current = sessionContextActions;
@@ -5004,6 +5008,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionOriginLabel = activeOrchestrationSession?.inputOrigin
     ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
     : undefined;
+  // #6067: the chat's Station tools, only while their preview is on. Keyed
+  // by value, so the memoised card is not rebuilt on every session read.
+  const sessionStationToolsKey =
+    previewFlags.has('station-default-tools') &&
+    activeOrchestrationSession?.stationTools
+      ? JSON.stringify({
+          fact: activeOrchestrationSession.stationTools,
+          engine:
+            activeExecutionAgent?.engineDisplayName ??
+            chatEngineConnection?.name,
+          provider: activeOrchestrationSession.provider,
+          agent: hostConversation ? activeSession?.agentSlug : undefined,
+        } satisfies StationToolsInput)
+      : undefined;
   const sessionContextCardProps = useMemo(() => {
     if (!sessionContextAvailable) return null;
     const actions = () => sessionContextActionsRef.current;
@@ -5075,9 +5093,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
       origin: sessionOriginLabel,
       copyActions,
+      stationTools: sessionStationToolsKey
+        ? {
+            key: sessionStationToolsKey,
+            onOpen: (path: string) => {
+              actions().collapseDockForNavigation();
+              actions().navigate(path);
+            },
+          }
+        : undefined,
       onPresentChange: setSessionContextCardPresent,
     };
   }, [
+    sessionStationToolsKey,
     sessionOriginLabel,
     copyActions,
     sessionContextAvailable,
@@ -8380,6 +8408,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   modelConnections,
                   modelsLoading,
                   modelsStale,
+                  modelsChecking,
+                  modelsPartial,
                   canModelSelect: chatInput.canModelSelect,
                   catalogConnectionId:
                     activeSession.executionMode === EXECUTION_MODE.STATION

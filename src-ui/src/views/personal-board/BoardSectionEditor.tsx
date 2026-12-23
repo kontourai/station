@@ -1,26 +1,26 @@
 import type { PersonalBoardSection } from '@kontourai/station-contracts/personal-board';
+import { useId } from 'react';
 import { Button } from '../../components/Button';
+import { SectionPreview } from '../../components/SectionPreview';
+import { SegmentedChoice } from '../../components/SegmentedChoice';
+import { Toggle } from '../../components/Toggle';
+import { BoardProjectChoice } from './BoardProjectChoice';
 
 export function BoardSectionEditor({
   section,
   onChange,
-  onMove,
   onRemove,
-  first,
-  last,
   projects,
 }: {
   section: PersonalBoardSection;
   onChange: (section: PersonalBoardSection) => void;
-  onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
-  first: boolean;
-  last: boolean;
   projects: { slug: string; name: string }[];
 }) {
+  const widthName = useId();
   return (
     <fieldset className="personal-board__section-editor">
-      <legend>{section.title}</legend>
+      <legend className="sr-only">{section.title || section.kind}</legend>
       <label>
         Section title
         <input
@@ -31,57 +31,30 @@ export function BoardSectionEditor({
           }
         />
       </label>
-      <label>
-        Width
-        <select
-          value={section.width}
-          onChange={(event) =>
-            onChange({
-              ...section,
-              width: event.target.value === 'full' ? 'full' : 'half',
-            })
+      <SegmentedChoice
+        name={widthName}
+        label="Section width"
+        options={
+          [
+            { value: 'half', label: 'Half width' },
+            { value: 'full', label: 'Full width' },
+          ] as const
+        }
+        preview={(width) => <SectionPreview preview={width} />}
+        value={section.width}
+        onChange={(width) => onChange({ ...section, width })}
+      />
+      {(section.kind === 'tasks' ||
+        section.kind === 'attention' ||
+        section.kind === 'recent-work') && (
+        <BoardProjectChoice
+          projects={projects}
+          value={section.projectSlug ?? ''}
+          onChange={(slug) =>
+            onChange({ ...section, projectSlug: slug || undefined })
           }
-        >
-          <option value="half">Half width</option>
-          <option value="full">Full width</option>
-        </select>
-      </label>
-      {'projectSlug' in section ||
-      ['tasks', 'attention', 'recent-work'].includes(section.kind) ? (
-        <label>
-          Project
-          <select
-            value={'projectSlug' in section ? (section.projectSlug ?? '') : ''}
-            onChange={(event) => {
-              if (
-                section.kind === 'tasks' ||
-                section.kind === 'attention' ||
-                section.kind === 'recent-work'
-              )
-                onChange({
-                  ...section,
-                  projectSlug: event.target.value || undefined,
-                });
-            }}
-          >
-            <option value="">All available Projects</option>
-            {'projectSlug' in section &&
-              section.projectSlug &&
-              !projects.some(
-                (project) => project.slug === section.projectSlug,
-              ) && (
-                <option value={section.projectSlug}>
-                  Selected Project unavailable
-                </option>
-              )}
-            {projects.map((project) => (
-              <option key={project.slug} value={project.slug}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+        />
+      )}
       {'limit' in section && (
         <label>
           Items to show
@@ -97,16 +70,14 @@ export function BoardSectionEditor({
         </label>
       )}
       {section.kind === 'tasks' && (
-        <label className="personal-board__check">
-          <input
-            type="checkbox"
-            checked={section.includeCompleted ?? false}
-            onChange={(event) =>
-              onChange({ ...section, includeCompleted: event.target.checked })
-            }
-          />
+        <Toggle
+          checked={section.includeCompleted ?? false}
+          onChange={(includeCompleted) =>
+            onChange({ ...section, includeCompleted })
+          }
+        >
           Include completed tasks
-        </label>
+        </Toggle>
       )}
       {section.kind === 'note' && (
         <label>
@@ -189,24 +160,6 @@ export function BoardSectionEditor({
         </div>
       )}
       <div className="personal-board__section-actions">
-        <div>
-          <Button
-            size="sm"
-            disabled={first}
-            aria-label={`Move ${section.title} up`}
-            onClick={() => onMove(-1)}
-          >
-            Move up
-          </Button>
-          <Button
-            size="sm"
-            disabled={last}
-            aria-label={`Move ${section.title} down`}
-            onClick={() => onMove(1)}
-          >
-            Move down
-          </Button>
-        </div>
         <Button size="sm" onClick={onRemove}>
           Remove section
         </Button>

@@ -1,3 +1,4 @@
+import { formatMeasuredCostUsd } from '@kontourai/station-shared/usage-measurement';
 import { useAnalytics } from '../../contexts/AnalyticsContext';
 import './AchievementsBadge.css';
 
@@ -127,13 +128,14 @@ function AchievementCard({
         )}
         {!achievement.unlocked &&
           !achievement.measurementUnavailableReason &&
+          (!achievement.lowerIsBetter || achievement.progress !== undefined) &&
           achievement.threshold && (
             <div>
               <div className="achievement-progress-header">
                 <span>Progress: {progressPercent}%</span>
                 <span>
                   {achievement.lowerIsBetter
-                    ? `${achievement.progress <= achievement.threshold ? 'Under budget' : 'Over budget'}: $${achievement.progress?.toFixed(4)} / $${achievement.threshold.toFixed(4)}`
+                    ? `${achievement.progress <= achievement.threshold ? 'Under budget' : 'Over budget'}: ${formatMeasuredCostUsd(achievement.progress)} / ${formatMeasuredCostUsd(achievement.threshold)}`
                     : `${achievement.progress?.toLocaleString()} / ${achievement.threshold.toLocaleString()}`}
                 </span>
               </div>

@@ -180,6 +180,7 @@ export function createInvokeRoutes(
           schema: schemaJson,
         } = getBody(c);
         chatRequests.add(1, { op: 'invoke_stream' });
+        await ctx.waitForAgentTools?.(runtimeSlug);
         const configurationLease = captureRuntimeConfigurationLease(ctx);
         requireCurrentRuntimeConfiguration(ctx, configurationLease);
         const appConfig = ctx.appConfig;

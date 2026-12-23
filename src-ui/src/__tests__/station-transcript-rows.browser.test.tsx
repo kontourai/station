@@ -161,6 +161,27 @@ const userMessageHook = APPEARANCE_HOOKS.find(
 )!.selector;
 
 /**
+ * Wait until every finite animation has ended, so a geometry read never sees a
+ * row part-way through its entry slide. Reduced motion only shortens such an
+ * animation: until its first frame has passed the row is still drawn at the
+ * start position.
+ */
+async function finishEntryAnimations(page: Page) {
+  await page.evaluate(async () => {
+    await Promise.allSettled(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().iterations !==
+            Number.POSITIVE_INFINITY,
+        )
+        .map((animation) => animation.finished),
+    );
+  });
+}
+
+/**
  * Mount the rows as the dock lists them. `virtual` wraps each in the
  * virtualizer's row element with no container gap, where a row's own margin
  * is the only spacing.
@@ -238,6 +259,7 @@ async function transcriptFixture(width: number, virtual = false) {
     });
   }
   await fixture.page.locator('.message.assistant p').last().waitFor();
+  await finishEntryAnimations(fixture.page);
   return fixture;
 }
 

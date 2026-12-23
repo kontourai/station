@@ -92,6 +92,20 @@ yourself gets it. A delegated task, a chat an agent or a schedule started, and
 a chat on a hosted Station never do, and a conversation that began before the
 set existed keeps what it had.
 
+To see what one chat has, open **This chat** (the chat's details: the card
+beside a wide dock, the header chip on a narrower one, or **This chat** in
+the Chat actions sheet on a phone). With the preview on it has a **Station
+tools** row: the number of tools, with the list and how they reach the engine
+under it, or **Not in this chat** with the one reason, in the words the
+Agent's row uses, plus the chat's own reasons: another agent started it, it
+began before the preview was on (or a schedule started it), its start asked
+for none, it already holds Station Control (a coordinator), or the engine
+refused the server. **Agent’s tools** opens the Agent's Tools tab. The row
+shows what the chat's latest start was handed (`stationTools` on the Session
+summary, recorded by the resolver that built the start and folded with the
+engine's tool-server receipt); a restart that resolves again records again.
+With the preview off the row is not shown.
+
 Engines differ in how they are held to the list:
 
 - Claude Code: an in-process server that registers only the set. Its
@@ -244,7 +258,10 @@ owed.
 - `task_thread_list {state?}` to read the bound Task's review threads,
   `task_thread_reply {threadId, deliveryKey, body, evidence?}` to answer a sent thread, and
   `task_thread_resolve {threadId, reason}` to resolve it. Only the Task's lead
-  Session can use these tools. Copy `deliveryKey` from the owner message or list:
+  Session can use these tools, and only when it holds Station Control: the
+  built-in Station Agent does, and so does an ACP connection given
+  `station-control`. Other Agents have none of the three. Their review message
+  asks for an answer in the chat instead, by comment number. Copy `deliveryKey` from the owner message or list:
   a stale delivery cannot claim a newer follow-up. A reply to an automatically
   resolved delivery keeps it resolved. They never change Task status. Commit before
   claiming a commit: Station checks that the exact object exists and has type

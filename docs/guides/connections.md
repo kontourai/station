@@ -86,6 +86,10 @@ Starting a Session checks readiness again. A live model catalog alone does not
 verify a completed turn.
 
 If the Engine inventory cannot finish in time, try **Customize → Engines** again shortly.
+A server that accepts connections but never answers does not stop Station from starting
+or hide the list. Its row says it could not be reached or verified, and you can turn it
+off there. If it is the engine you chose for Station's own Agent, your choice stays saved
+and Station uses the engine again once it answers.
 A CLI shown in system diagnostics is a separate PATH observation. An unavailable
 check retains the last observed presence or reports it as unknown.
 
@@ -295,7 +299,9 @@ crowd a quiet one out, and an engine with no usage in the window reports unknown
 capture rather than another engine's coverage.
 
 Reported costs and estimates remain separate. **Tokens**, **Reported cost** and
-**Estimated cost** select the daily chart measure. A cost measure with no values
+**Estimated cost** select the daily chart measure. The chart groups activity
+by UTC day. Capture times, allowance observations and resets use your
+device’s local time. A cost measure with no values
 shows unavailable observations, never a token chart labeled as cost. Mixed
 currencies retain separate totals and a currency selector; Station does not
 convert or combine them. Missing days keep their place and are marked unreported.
@@ -484,7 +490,8 @@ To end a task connection, check both Stations.
 - On the **receiver**, open **Manage Station → Devices with access**. Find
   the **Incoming Station** entry and choose **Change access → Revoke access**.
   This stops future use of that grant. If you see a message to ask the
-  operator, have them revoke it on this Station.
+  operator, have them revoke it on this Station. To keep the connection but
+  hide how busy this computer is, turn off **Share machine load** there.
 - On the **sender**, the operator can choose **Manage Station → Other
   Stations → Remove** with **Local task connections** enabled. Check the name
   and address before confirming. This forgets the stored credential here.
@@ -1013,8 +1020,9 @@ the address and key. The local operator can inspect debug logs for details.
 
 - **Subscriptions** are sign-ins an engine owns: Claude Code, Codex and Muse Code. Station
   reads what is left on each account and draws one bar per account. Accounts are never added
-  together, because two accounts are two allowances. Each bar is the account's tightest
-  provider-reported window ("5-hour limit" or "Weekly limit"), with its reset time. When
+  together. The summary shows the account-wide limit with the least remaining
+  allowance and its reset time when reported. Limits for individual models and
+  features appear on the subscription page. When
   Station cannot read an allowance, the row says so and draws no bar. A subscription row opens
   its own page, where the account is chosen. Only an engine whose sign-in Station verified
   is listed. An engine set to connect through a saved provider's key shares its sign-in check
@@ -1023,7 +1031,8 @@ the address and key. The local operator can inspect debug logs for details.
   fails for any other reason, the page says "Accounts could not be loaded." and "Station could
   not ask <engines> who is signed in." (naming each engine whose read failed) with **Retry**. It
   does not say nothing is signed in, and the count is hidden until the read answers. The Customize list and a
-  subscription's own page read these accounts; the sidebar and other pages make no account request. A
+  subscription's own page read these accounts. Home and the Agent overview show
+  a weekly percentage only when the provider reports an account-wide week. A
   refresh that fails shows words ("Limits could not be loaded.", "Accounts could not be loaded.") instead of
   the earlier numbers, an account whose sign-in could not be checked reads "Status unavailable",
   and a long account label is cut with an ellipsis.
@@ -1041,10 +1050,22 @@ the address and key. The local operator can inspect debug logs for details.
 
 Each provider has a page of its own. Opening a provider row moves focus to the
 **Providers** breadcrumb. Browser Back returns focus to the row you opened.
-A subscription's page lists each account with both
-provider-reported windows and their reset times, one bar per window and never a total, tags the
-account the engine is using, and offers **Use for <engine>** on another one after a
-confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
+A subscription's page shows each limit the provider reports for each account.
+The solid part of a bar shows what remains. The hatched part shows what was
+used. The countdown uses the provider’s reset time. A missing or elapsed
+reset time does not imply a refill. These percentages describe an allowance
+and do not measure tokens or cost.
+
+Station tags the account the engine is using and offers **Use for <engine>**
+on another signed-in account when switching is supported. **Check and switch**
+sends one test message that may be billed. **Cancel** sends nothing. After a
+successful check, the engine uses the new default for chats that start or
+restart on this Station, including other people’s chats. Changing the default
+doesn’t change an Agent’s pinned account. If you
+switch Stations or users during the check, return to the original account
+and check the active label before retrying.
+
+**When an account runs out** is **Ask me**
 unless you choose **Automatically**, and the page says the engine reports the numbers and
 Station does not estimate them. A proxy's page says what is left is not visible to Station and
 shows input and output tokens Station's own engine recorded for that proxy in the last 7 days.

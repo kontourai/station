@@ -180,7 +180,8 @@ preview alongside it.
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
 either from **Files → Add a pane** requires an existing Coding layout.
 If the Project has none, select it in the dock and use the dock’s pane
-chooser to open **Changes** or **Terminal**.
+chooser to open **Changes** or **Terminal**. In a Coding layout on a phone,
+the picker at the start of the header lists its panes.
 
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
@@ -668,6 +669,11 @@ The switch sends your draft, or a short catch-up request if your draft is empty.
 Select **Details** to see what carries over. To check or change approvals,
 use the control at the bottom of the picker.
 
+If the model you chose is no longer offered, a line above the message box says
+so and names the model used instead. If Station could not check the list, the
+line says your choice is kept. When a different model answered than the one
+asked for, the chat says so once, above the first such reply.
+
 ## Start Your First Chat
 
 Home and the chat dock use the same start composer. On Home it sits under
@@ -1046,8 +1052,24 @@ On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
-and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Project remote base** shows how many commits the
+and linked changes. **Checks** shows GitHub pull requests and GitLab merge
+requests with their reported CI status. Open a title to visit the change.
+Empty Checks and Lineage sections stay out of the way. **Customize** lets
+you hide or reorder these sections on this device. Drag a section by its grip, tap the grip and choose a
+position, or focus the grip and use the arrow keys.
+
+**Context** shows the current engine’s window. **Usage** keeps turns and tokens
+by engine across the chat, including when you return to an earlier engine.
+A missing reading means the engine hasn’t reported it. In **Engine history**,
+use the session range to revisit older sessions, three at a time. Model changes
+within a session and subagent activity cover recent turns.
+
+Use **Open files** to browse the chat’s checkout. In the desktop app, when
+this Station runs locally, **Open in** also offers the system file manager
+and supported editors found in standard install locations. Confirm the
+folder in the desktop prompt. Remote Stations keep file browsing in Station.
+
+**Project remote base** shows how many commits the
 checkout is ahead of and behind the repository's locally recorded `origin`
 default branch. The comparison is unavailable when Station cannot resolve that
 branch in the Project repository. **Setup** shows the chat's agent, model and account,
@@ -1295,11 +1317,21 @@ unsent message stay in place when switching back to a conversation. Collapsing a
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
 the chat's workspace, branch and changed files, status, background tasks and
 linked pull requests, each opening its own view. In the coding inspector,
-use the picker under **This chat** to switch between **Details**, **Usage** and
-the available workspace views. On a computer, a wide dock
+use the section picker beside the close button to switch between **Details**, **Usage** and
+the available workspace views. With the **Station tools in chats** preview on,
+it also says which Station tools the chat has, or why it has none, with a link
+to the Agent's tools. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
+
+In **Details**, **This chat and delegated work** combines recorded tokens and
+costs for the conversation and its children. The weekly limit belongs to the
+engine account shown above the bar. It covers that account across chats.
+If the provider supplies a reset time, it appears below the bar. Switching
+engines can change that allowance while earlier work stays in the chat totals.
+For a chat on another Station, open **Usage** on that Station to check its
+account limits. A matching connection name here can refer to a different account.
 
 On a phone, scroll to the top of Home or Chats and pull down. Release when the
 ring fills. On Home this refreshes **Continue** and **Recent work** together.
