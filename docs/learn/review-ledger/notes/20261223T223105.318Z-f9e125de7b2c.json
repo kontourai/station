@@ -1,0 +1,39 @@
+{
+  "revision": "bc8531fe4a5121f64dc1dbcb47338ae6d73d714b",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Context compaction stays a preview: restored main's sentences that the context-compaction preview offers Compact and /compact only where Station owns compaction, and that turning the preview off holds a request not yet generating a summary. Corrected the opening paragraph I wrote earlier so it calls compaction a default-off Feature preview. Tool folding and the inspector keep their graduated wording. Checked against the restored compactionEnabled gates in context-efficiency-runtime.ts and useContextCompaction.ts.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md","src-server/runtime/context-efficiency-runtime.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Restored main's sentence that the context-compaction preview offers /compact when Station owns compaction, matching useSlashCommands.ts, which again offers it only while the preview is listed on.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useSlashCommands.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Restored main's context-compaction row in the Feature previews table and dropped saved automatic compaction from the saved-off carry list, since context-efficiency-runtime.ts no longer settles a retired choice and gates reconcile on the preview again.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Removed context-compaction from the December 21 table, corrected the count to 122 switches, pointed the next-review link back at the restored lifecycle record, and added the postponed note that Station's own automatic shortening replaces it. docs:feature-previews:check reports 7 of 15 offered.","inputs":["docs/plans/feature-preview-review.md","src-server/routes/system/__tests__/feature-previews.routes.test.ts","src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the compaction parts changed back to main: the context-compaction bind, the 404 feature_preview_disabled refusal, the policy recheck and response guard (the #6722 fix), the cache view's summary fields and the reconcile gate; the saved-off settle is gone. agent-efficiency.md describes this behavior.","inputs":["src-server/runtime/context-efficiency-runtime.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Main's /compact gate on the listed context-compaction preview is back. commands.md says so; sdk.md cites this hook only for the absent per-keystroke option channel, which did not change.","inputs":["src-ui/src/hooks/useSlashCommands.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Main's /compact gate on the listed context-compaction preview is back. commands.md says so; sdk.md cites this hook only for the absent per-keystroke option channel, which did not change.","inputs":["src-ui/src/hooks/useSlashCommands.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Removed the graduated context-compaction catalog entry; the inspector entry stays. feature-previews.md, settings.md, the plan and the rich-skill-experience README cite the catalog for its offered and graduated entries, which they still describe correctly.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Removed the graduated context-compaction catalog entry; the inspector entry stays. feature-previews.md, settings.md, the plan and the rich-skill-experience README cite the catalog for its offered and graduated entries, which they still describe correctly.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Removed the graduated context-compaction catalog entry; the inspector entry stays. feature-previews.md, settings.md, the plan and the rich-skill-experience README cite the catalog for its offered and graduated entries, which they still describe correctly.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Removed the graduated context-compaction catalog entry; the inspector entry stays. feature-previews.md, settings.md, the plan and the rich-skill-experience README cite the catalog for its offered and graduated entries, which they still describe correctly.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The personal-host graduated list no longer expects context-compaction; feature-previews.md and the plan describe the graduated entries and match.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The personal-host graduated list no longer expects context-compaction; feature-previews.md and the plan describe the graduated entries and match.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"abstraction-review.md links the command guide for argument validation and literal substitution, which did not change; only the /compact preview sentence did.","inputs":["docs/guides/commands.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"shared-task-channels.md, agent-efficiency.md and feature-previews.md cite other sections; the change adds the context-compaction preview row and shortens the carry list.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"shared-task-channels.md, agent-efficiency.md and feature-previews.md cite other sections; the change adds the context-compaction preview row and shortens the carry list.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"shared-task-channels.md, agent-efficiency.md and feature-previews.md cite other sections; the change adds the context-compaction preview row and shortens the carry list.","inputs":["docs/user/settings.md"]}
+  ]
+}
