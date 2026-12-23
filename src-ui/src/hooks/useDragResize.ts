@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { captureDragPointer } from '../lib/captureDragPointer';
 
 interface UseDragResizeOptions {
   setIsDragging: (value: boolean) => void;
@@ -85,58 +86,18 @@ export function useDragResize({
       onDragStart?.();
       setIsDragging(true);
 
-      const pointerId = e.pointerId;
-      const target = e.currentTarget;
-      target.setPointerCapture?.(pointerId);
+      cleanupRef.current = captureDragPointer(e, {
+        onFrame: (move) => applyMove(move.clientX, move.clientY),
+        onFinish: () => {
+          cleanupRef.current = null;
+          setIsDragging(false);
+        },
+      });
 
       // Align the first frame with the pointer immediately (rather than
       // waiting for the next rAF-coalesced move) so a drag starting from the
       // collapsed state doesn't jump before it starts growing.
       applyMove(e.clientX, e.clientY);
-
-      let rafId: number | null = null;
-      let pending: { x: number; y: number } | null = null;
-      let settled = false;
-
-      const flush = () => {
-        rafId = null;
-        if (pending) applyMove(pending.x, pending.y);
-      };
-
-      const onMove = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId) return;
-        pending = { x: ev.clientX, y: ev.clientY };
-        if (rafId === null) rafId = requestAnimationFrame(flush);
-      };
-
-      const cleanup = () => {
-        if (settled) return;
-        settled = true;
-        if (rafId !== null) {
-          cancelAnimationFrame(rafId);
-          rafId = null;
-        }
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
-        target.removeEventListener('lostpointercapture', cleanup);
-        if (target.hasPointerCapture?.(pointerId)) {
-          target.releasePointerCapture?.(pointerId);
-        }
-        if (cleanupRef.current === cleanup) cleanupRef.current = null;
-        setIsDragging(false);
-      };
-
-      const onUp = (ev: PointerEvent) => {
-        if (ev.pointerId !== pointerId) return;
-        cleanup();
-      };
-
-      cleanupRef.current = cleanup;
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-      target.addEventListener('lostpointercapture', cleanup, { once: true });
     },
     [applyMove, onDragStart, setIsDragging],
   );

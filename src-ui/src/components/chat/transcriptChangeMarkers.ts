@@ -5,7 +5,10 @@ import {
   isSupportedTurnProvenanceEnvelope,
   type TurnProvenanceEngine,
 } from '@kontourai/station-contracts/turn-provenance';
-import { answeredByAnotherModel } from '@kontourai/station-shared/model-names';
+import {
+  answeredByAnotherModel,
+  nameOneModel,
+} from '@kontourai/station-shared/model-names';
 import type { ChatMessage } from '../../types';
 import { isStationMarkerRow } from './message-bubble/visibleContent';
 
@@ -300,6 +303,8 @@ export function transcriptChangeFacts(
   // What the last turn with a report said, so a run of answers from the same
   // other model is told once, where it starts.
   let told: TranscriptModelChange | undefined;
+  // What a short name stood for in this chat: the model that answered to it.
+  const answersTo = new Map<string, string>();
   messages.forEach((message, index) => {
     const parts = message.contentParts ?? [];
     const handoff = parts.find(
@@ -358,9 +363,22 @@ export function transcriptChangeFacts(
     const change = modelChangeBetween(previous, current);
     // One line per answer: who was asked explains the change of model too.
     if (other && (other.from !== told?.from || other.to !== told.to))
-      set(index, { answeredBy: other });
+      set(index, {
+        answeredBy: {
+          from: answersTo.get(other.from) ?? other.from,
+          to: other.to,
+        },
+      });
     else if (change) set(index, { modelChange: change });
     if (current.reported) told = other;
+    if (
+      !other &&
+      !current.rerouted &&
+      current.requested &&
+      current.reported &&
+      nameOneModel(current.requested, current.reported)
+    )
+      answersTo.set(current.requested, current.reported);
     if (current.engine) lastEngine = current.engine;
     previous = current;
   });
