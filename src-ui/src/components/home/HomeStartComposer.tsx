@@ -168,7 +168,7 @@ export function reloadHeldHomeDraftsForTests() {
 }
 
 const KEPT_FOR_STATION =
-  "Can't connect to Station. Your message is kept here to start when it's back.";
+  "Can't connect to Station. Your message stays here until you press Start again.";
 
 /**
  * Home's start: the same `StartComposer`, chips and memory as the dock's

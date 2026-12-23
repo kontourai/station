@@ -822,7 +822,8 @@ describe('HomeView', () => {
   });
 
   describe('while the Station cannot be reached', () => {
-    const KEPT = /^Can't connect to Station\. Your message is kept here/;
+    const KEPT =
+      /^Can't connect to Station\. Your message stays here until you press Start again/;
     const opened = vi.fn((event: Event) => event.preventDefault());
     const recheck = vi.fn();
     beforeEach(() => {
