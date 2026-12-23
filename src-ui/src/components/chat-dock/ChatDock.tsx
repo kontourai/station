@@ -354,6 +354,7 @@ import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
 import { canPutInOrbit, orbitChatCommands } from './orbitChatCommands';
+import { PendingMobileHeader } from './PendingMobileHeader';
 import {
   activateProjectChat,
   focusRoutableChatSession,
@@ -601,12 +602,7 @@ function ChatDockMobileHeader(
   return (
     <LazyBoundary
       load={loadMobileHeader}
-      pending={
-        <div
-          className="chat-dock__header chat-dock__mobile-header"
-          aria-hidden="true"
-        />
-      }
+      pending={<PendingMobileHeader {...props} />}
       componentProps={props}
     />
   );
