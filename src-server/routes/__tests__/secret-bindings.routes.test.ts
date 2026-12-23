@@ -247,7 +247,10 @@ test('bind/unbind are structured consumer operations and surface a non-atomic sa
       await app.request('/github/migrate-stored-env', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ executionReview: 'e'.repeat(64), bindings: {} }),
+        body: JSON.stringify({
+          executionReview: 'e'.repeat(64),
+          bindings: { TOKEN: { bindingId: 'github', expectedRevision: 1 } },
+        }),
       })
     ).status,
   ).toBe(200);
