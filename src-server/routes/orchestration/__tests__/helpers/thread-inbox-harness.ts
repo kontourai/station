@@ -933,9 +933,17 @@ export function createInboxHarness() {
             ]),
           ),
         headSequence: (id) => store.readSessionInventoryHighWater(id),
-        turnEvents: (id, turn, methods, limit, invocation) =>
+        turnEvents: (id, turn, methods, limit, invocation, window) =>
           store
-            .listTurnEventsByMethods(id, turn, methods, limit, invocation)
+            .listTurnEventsByMethods(
+              id,
+              turn,
+              methods,
+              limit,
+              invocation,
+              undefined,
+              window,
+            )
             .map(({ method, payload, turnId }) => ({
               method,
               payload,

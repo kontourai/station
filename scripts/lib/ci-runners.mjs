@@ -62,22 +62,25 @@ const light = ({ depot, blacksmith }) => ({
   blacksmith: blacksmith.replace('-4vcpu-', '-2vcpu-'),
 });
 
-const usesProvider = (name, mergeQueueOnly) =>
-  mergeQueueOnly
-    ? `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue') && github.event_name == 'merge_group'`
-    : `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`;
+const usesProvider = (name, scope) =>
+  ({
+    all: `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`,
+    beforeLanding: `(vars.STATION_CI_RUNNERS == '${name}' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == '${name}-queue' && github.event_name == 'merge_group')`,
+    mergeQueue: `(vars.STATION_CI_RUNNERS == '${name}' || vars.STATION_CI_RUNNERS == '${name}-queue') && github.event_name == 'merge_group'`,
+  })[scope];
 
 /**
- * `mergeQueueOnly` keeps a job on GitHub everywhere but the merge queue. A
- * provider bills a Windows minute as four, and pull requests rarely wait for it.
+ * `scope` says where a provider may run the job; elsewhere it stays on GitHub.
+ * `mergeQueue` is for Windows, which a provider bills as four minutes each, and
+ * `beforeLanding` for the iOS build, a Mac job nobody waits for after landing.
  */
 export function runnerSwitch(
   githubImage,
-  { small = false, mergeQueueOnly = false } = {},
+  { small = false, scope = 'all' } = {},
 ) {
   const reviewed = REVIEWED_RUNNERS[githubImage];
   const { depot, blacksmith } = small ? light(reviewed) : reviewed;
-  return `\${{ ${usesProvider('depot', mergeQueueOnly)} && '${depot}' || ${usesProvider('blacksmith', mergeQueueOnly)} && '${blacksmith}' || '${githubImage}' }}`;
+  return `\${{ ${usesProvider('depot', scope)} && '${depot}' || ${usesProvider('blacksmith', scope)} && '${blacksmith}' || '${githubImage}' }}`;
 }
 
 /**
@@ -106,11 +109,8 @@ export function resolveReviewedRunners(source) {
       '',
     );
   for (const image of Object.keys(REVIEWED_RUNNERS)) {
-    for (const mergeQueueOnly of [false, true])
-      resolved = resolved.replaceAll(
-        runnerSwitch(image, { mergeQueueOnly }),
-        image,
-      );
+    for (const scope of ['all', 'beforeLanding', 'mergeQueue'])
+      resolved = resolved.replaceAll(runnerSwitch(image, { scope }), image);
     if (image.startsWith('ubuntu-'))
       resolved = resolved.replaceAll(
         runnerSwitch(image, { small: true }),
