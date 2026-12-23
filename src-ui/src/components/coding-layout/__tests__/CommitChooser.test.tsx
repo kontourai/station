@@ -172,7 +172,7 @@ describe('CommitChooser', () => {
     fireEvent.change(screen.getByLabelText('Filter files to commit'), {
       target: { value: 'nothing here' },
     });
-    expect(screen.getByText('No file matches this filter')).toBeTruthy();
+    expect(screen.getByText('Nothing matches this filter')).toBeTruthy();
     // What the button would commit is never out of sight without a word.
     fireEvent.click(
       screen.getByRole('button', { name: /^9 chosen, not shown here/ }),

@@ -352,7 +352,7 @@ export function CommitChooser({
             </li>
           ))}
           {needle && shown.length === 0 && (
-            <li className="commit-chooser__row">No file matches this filter</li>
+            <li className="commit-chooser__row">Nothing matches this filter</li>
           )}
           {!needle &&
             nested.map((path) => (
