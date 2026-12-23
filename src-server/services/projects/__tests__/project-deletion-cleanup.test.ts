@@ -195,6 +195,33 @@ test('a deletion under way is left to itself, also by a second Station', async (
   expect(f.notes()).toEqual([]);
 });
 
+test('a refused Delete removes nothing, now or later', async () => {
+  const f = setup();
+  const station = f.start();
+  await station.begin(pier);
+  // Somebody replaced the Project meanwhile, so its id is gone too.
+  f.remove();
+  f.put('pier', 'id-new');
+  await station.abandon(pier.id);
+  expect(f.notes()).toEqual([]);
+  await station.finish(pier.id);
+  await f.start().finish();
+  expect(f.step).not.toHaveBeenCalled();
+});
+
+test('a refused Delete leaves the note of the Station that did remove the Project', async () => {
+  const f = setup();
+  const [refused, other] = [f.start(), f.start()];
+  await other.begin(pier);
+  await refused.begin(pier);
+  f.remove();
+  f.put('birch', 'id-birch');
+  await other.removed(pier.id);
+  await refused.abandon(pier.id);
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledOnce();
+});
+
 test('without a stored note, Delete does not begin', async () => {
   const f = setup();
   mkdirSync(join(f.home, 'config'), { recursive: true });

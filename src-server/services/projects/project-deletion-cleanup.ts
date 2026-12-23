@@ -108,6 +108,20 @@ export class ProjectDeletionCleanup {
     await this.put(note);
   }
 
+  /**
+   * Delete was refused: it removed nothing, so nothing may follow from it. The
+   * note stays only when another process did remove this Project.
+   */
+  async abandon(id: string): Promise<void> {
+    try {
+      await this.change((notes) =>
+        notes.filter((note) => note.id !== id || note.removed || note.erase),
+      );
+    } finally {
+      this.active.delete(id);
+    }
+  }
+
   /** After Delete with its Project, whether it worked or not; at start, all. */
   async finish(only?: string): Promise<void> {
     if (only !== undefined) {

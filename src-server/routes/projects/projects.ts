@@ -391,7 +391,7 @@ interface ProjectRouteDeps {
   /** Removes what a Project left outside its folder, now or at the next start. */
   deletionCleanup?: Pick<
     ProjectDeletionCleanup,
-    'begin' | 'removed' | 'finish'
+    'begin' | 'removed' | 'abandon' | 'finish'
   >;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
@@ -1885,7 +1885,18 @@ export function createProjectRoutes(
           );
         else await projectService.deleteProject(revision);
       } catch (error) {
-        await finishDeletion(projectId);
+        const refused =
+          error instanceof FileStorageConflictError ||
+          error instanceof FileStorageNotFoundError;
+        if (refused)
+          await deps.deletionCleanup
+            ?.abandon(projectId)
+            .catch((failure: unknown) =>
+              logger.error('A refused Project deletion is still noted', {
+                error: errorMessage(failure),
+              }),
+            );
+        else await finishDeletion(projectId);
         throw error;
       }
       // Without this mark the next start is only more careful, so a failure

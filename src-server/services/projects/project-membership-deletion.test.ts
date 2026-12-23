@@ -4,6 +4,7 @@ import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
+import { deploymentAccountPrincipal } from '../identity/deployment-authentication-service.js';
 import { ProjectManifestStore } from './project-manifest-store.js';
 import { createProjectMembershipRuntime } from './project-membership-runtime.js';
 import type { ProjectMembershipAuthority } from './project-membership-service.js';
@@ -55,6 +56,19 @@ describe('deleting a shared Project forgets who could see it', () => {
       .filter((entry) => entry.isFile())
       .map((entry) => join(entry.parentPath, entry.name))
       .filter((file) => readFileSync(file).includes(word));
+
+  it('counts the invited people who lose access, never the owner under another device', async () => {
+    const { project, join } = await share('ferry');
+    const count = (asking: string) =>
+      membership.service.countMembers(project.id, asking);
+    // The owner shared it on the computer and asks on the phone.
+    expect(count('human:device:phone')).toBe(0);
+    const guest = deploymentAccountPrincipal('station', 'theo', 'Theo');
+    await join(guest);
+    expect(count('human:device:phone')).toBe(1);
+    expect(count(mara.id)).toBe(1);
+    expect(count(guest.id)).toBe(0);
+  });
 
   it('frees the name, wipes invitations and members, and lets nobody into the new Project', async () => {
     const old = await share('pricing');

@@ -21,6 +21,7 @@ import {
   eraseRows,
   tableExists,
 } from '../../utils/erase-rows.js';
+import { isDeploymentAccountPrincipalId } from '../identity/deployment-authentication-service.js';
 
 export class ProjectMembershipRefusal extends Error {
   constructor(
@@ -129,7 +130,11 @@ export class ProjectMembershipStore {
       .all(localProjectId)
       .map((row) => String(row.principal_id));
   }
-  /** How many people besides `ownerId` can open this Project now. */
+  /**
+   * How many people besides `ownerId` lose this Project with it. Membership
+   * lets in accounts only: the Station's owner is a member too, under any of
+   * their own devices, and needs no membership.
+   */
   countMembers(localProjectId: string, ownerId: string): number {
     return this.db
       .prepare('SELECT record FROM project_members WHERE project_id=?')
@@ -137,7 +142,9 @@ export class ProjectMembershipStore {
       .map((row) => this.parseMember(row.record))
       .filter(
         ({ status, principal }) =>
-          status === 'active' && principal.id !== ownerId,
+          status === 'active' &&
+          principal.id !== ownerId &&
+          isDeploymentAccountPrincipalId(principal.id),
       ).length;
   }
   /**

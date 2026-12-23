@@ -64,7 +64,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 const origin = fixtureOrigin;
-const stationId = 'room-members-fixture';
 const operator = humanPrincipal('fixture', 'operator', 'Operator');
 const authority = {
   current: async () => ({ principal: operator, verifiedEmails: [] }),
@@ -85,6 +84,8 @@ export async function projectAuthorityFixture() {
   vi.stubEnv('ALLOWED_ORIGINS', origin);
   const security = new EnvironmentSecurityService({ homeDir: home });
   await security.initialize();
+  // One Station, one id: channels, membership and accounts all name it.
+  const stationId = security.devicePairing.environmentId();
   const logger = createLogger({
     name: 'project-operator-boundary-test',
     level: 'error',
