@@ -149,7 +149,8 @@ npm run lab:collaboration -- --check=all
 available security and account checks, records its remaining acceptance scope,
 and exits **3**. Failures exit **1**, retain private `failure.txt`
 diagnostics, and never print assertion payloads that could contain fixture
-credentials. Successful security-only runs without `--keep` remove their own
+credentials: only each error's type, its system code and the repository source
+lines it came from. Successful security-only runs without `--keep` remove their own
 temporary state. Retained homes contain disposable private keys and credentials;
 share the report instead of the whole home.
 

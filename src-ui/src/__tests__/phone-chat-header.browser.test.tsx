@@ -49,6 +49,8 @@ import { ChatDockMobileHeader } from '@/components/chat-dock/ChatDockMobileHeade
 import { ChatDockHeader } from '@/components/chat-dock/ChatDockHeader';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
 import { MobileInboxPanel } from '@/components/chat-dock/MobileInboxPanel';
+import { deriveDockSlotGeometry } from '@/hooks/dock-slot-geometry';
+import { reportRegionClearance } from '@/regions/region-clearance';
 
 const phone = window.matchMedia('(max-width: 768px)').matches;
 const noop = () => {};
@@ -74,7 +76,7 @@ function RegionBar({ full, children }) {
 function Shell() {
   const [scene, setScene] = React.useState({
     bar: 'workspace', dock: 'full', showing: 'chat', unread: 0, working: 0,
-    workingHere: false, bare: false,
+    workingHere: false, bare: false, region: 'bottom', height: 420,
   });
   const [inboxTools, setInboxTools] = React.useState(null);
   window.setScene = (next) => setScene((current) => ({ ...current, ...next }));
@@ -91,6 +93,14 @@ function Shell() {
   // As ChatDock chooses: a phone's minimised bar and its Chats list are the
   // dock's own bar whichever bar an open chat has.
   const bar = phone && (collapsed || scene.showing === 'inbox') ? 'dock' : scene.bar;
+  const side = scene.region !== 'bottom';
+  // The clearance writer, as DockShell reports its placement and height.
+  React.useLayoutEffect(() => {
+    reportRegionClearance(scene.region, deriveDockSlotGeometry({
+      placement: scene.region, isOpen: !collapsed, height: scene.height, width: 400,
+    }));
+    return () => reportRegionClearance(scene.region, null);
+  });
   return (
     <div className="app app--with-sidebar" style={{ height: '100dvh' }}>
       <div className={'app__main' + (phone && full ? ' app__main--mobile-dock-fullscreen' : '')}>
@@ -108,15 +118,16 @@ function Shell() {
             ) : <h1>Home</h1>}
           </div>
         </main>
-        <section id="chat-dock" data-testid="dock" data-region="bottom" aria-label="Dock"
-          className={['chat-dock', collapsed ? 'is-collapsed' : '', full ? 'is-maximized' : '', 'chat-dock--bottom'].join(' ')}
+        <section id="chat-dock" data-testid="dock" data-region={scene.region} aria-label="Dock"
+          className={['chat-dock', collapsed ? 'is-collapsed' : '', full ? 'is-maximized' : '', 'chat-dock--' + scene.region].join(' ')}
           style={{
             '--chat-visual-viewport-height': window.innerHeight + 'px',
             '--chat-visual-viewport-top': '0px',
             '--chat-visual-viewport-bottom': '0px',
-            height: collapsed ? 'calc(var(--chat-dock-header-height) + var(--safe-bottom, 0px))'
+            height: side ? undefined
+              : collapsed ? 'calc(var(--chat-dock-header-height) + var(--safe-bottom, 0px))'
               : full ? 'calc(var(--chat-visual-viewport-height) - var(--app-toolbar-total-height))'
-              : '420px',
+              : scene.height + 'px',
           }}>
           <ChatDockResizeHandle mode={phone ? 'mobile-snap' : 'desktop-free'}
             snap={collapsed ? 'collapsed' : full ? 'full' : 'half'} currentHeight={420}
@@ -182,6 +193,13 @@ function Shell() {
     </div>
   );
 }
+// A stack of notices, each its own: more than fit above a dock dragged high.
+window.raiseMany = (count) => {
+  for (let index = 0; index < count; index += 1) {
+    const id = toastStore.show('Notice ' + (index + 1) + ': the export finished, its file is ready to open, and the three reports it names were saved beside it in the project folder.', undefined, 0);
+    toastStore.pause(id, 'focus', true);
+  }
+};
 window.raise = () => {
   const id = toastStore.show(${JSON.stringify(NOTICE)}, undefined, 0);
   toastStore.pause(id, 'focus', true);
@@ -421,9 +439,17 @@ function measure(page: Page) {
       backOwner: backBox
         ? Boolean(at(backBox.left + 22, backBox.middle)?.closest('.chats-back'))
         : null,
-      clearance: getComputedStyle(document.documentElement)
-        .getPropertyValue('--notice-chat-bar-clearance')
-        .trim(),
+      // What the notice's top edge adds under the toolbar, resolved: a
+      // bottom dock's rule is a step that is 0px with room above the bar.
+      clearance: (() => {
+        const probe = document.createElement('div');
+        probe.style.cssText =
+          'position: fixed; height: var(--notice-chat-bar-clearance, 0px)';
+        document.body.append(probe);
+        const height = probe.getBoundingClientRect().height;
+        probe.remove();
+        return height;
+      })(),
     };
   });
 }
@@ -836,7 +862,7 @@ test('at 390px a notice stands under a full-screen chat bar, and the bar keeps o
       expect(mini.titleStart, theme).toBe(dock.titleStart);
       expect(mini.lineType, theme).toEqual(dock.lineType);
       // No chat bar under the toolbar: the notice keeps its place there.
-      expect(mini.clearance, theme).toBe('');
+      expect(mini.clearance, theme).toBe(0);
     }
     expect(errors).toEqual([]);
   } finally {
@@ -961,7 +987,7 @@ test('at 1440px the dock bars follow the same rule and the notice keeps its plac
       await page.getByTestId('toast-card').waitFor();
       const noticed = await measure(page);
       await capture(page, `desktop-notice-1440-${theme}`);
-      expect(noticed.clearance, theme).toBe('');
+      expect(noticed.clearance, theme).toBe(0);
       expect(noticed.card!.top - noticed.toolbar!.bottom, theme).toBe(8);
       await page.getByRole('button', { name: 'Dismiss notification' }).click();
       await page.getByTestId('toast-card').waitFor({ state: 'detached' });
@@ -1010,9 +1036,157 @@ test('at 1440px the dock bars follow the same rule and the notice keeps its plac
   }
 });
 
+/** Each bar control a notice card (or the stack's overflow row) lies over. */
+function coveredBarControls(page: Page) {
+  return page.evaluate(() => {
+    const stack = document
+      .querySelector('.notification-container')!
+      .getBoundingClientRect();
+    const bar = document.querySelector(
+      '#chat-dock :is(.chat-workspace-header, .chat-dock__mobile-header, .chat-dock__header)',
+    )!;
+    const notices = [
+      ...document.querySelectorAll(
+        '.notification-container :is([data-testid="toast-card"], .notification-container__overflow)',
+      ),
+    ].map((notice) => {
+      // What of it shows: the stack scrolls what it cannot hold.
+      const box = notice.getBoundingClientRect();
+      return {
+        whole: box.top >= stack.top - 0.5 && box.bottom <= stack.bottom + 0.5,
+        left: Math.max(box.left, stack.left),
+        right: Math.min(box.right, stack.right),
+        top: Math.max(box.top, stack.top),
+        bottom: Math.min(box.bottom, stack.bottom),
+      };
+    });
+    const covered = [...bar.querySelectorAll('button, a, [role="button"]')]
+      .filter((control) => {
+        const box = control.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          notices.some(
+            (notice) =>
+              notice.left < box.right &&
+              notice.right > box.left &&
+              notice.top < box.bottom &&
+              notice.bottom > box.top,
+          )
+        );
+      })
+      .map(
+        (control) => control.getAttribute('aria-label') ?? control.textContent,
+      );
+    return {
+      covered,
+      notices: notices.length,
+      // A notice that shows whole: the stack is not squeezed to nothing.
+      whole: notices.filter((notice) => notice.whole).length,
+      stackBottom: Math.round(stack.bottom),
+      stackTop: Math.round(stack.top),
+      // The furthest the stack may grow: its top plus its resolved cap.
+      stackReach: Math.round(
+        stack.top +
+          Number.parseFloat(
+            getComputedStyle(document.querySelector('.notification-container')!)
+              .maxHeight,
+          ),
+      ),
+      barTop: Math.round(bar.getBoundingClientRect().top),
+      barBottom: Math.round(bar.getBoundingClientRect().bottom),
+    };
+  });
+}
+
+test.each([
+  [1440, 900],
+  [390, 844],
+] as const)(
+  'at %ix%i a stack of notices never covers a dock bar’s controls, in any placement or height',
+  async (width, _height) => {
+    const { browser, page, errors } = await mount(width);
+    try {
+      await page.evaluate(() => window.raiseMany(8));
+      await page.getByTestId('toast-card').first().waitFor();
+      const placements: [string, Record<string, unknown>, number?][] = [
+        ['collapsed', { region: 'bottom', dock: 'collapsed' }],
+        ['half open', { region: 'bottom', dock: 'half', height: 420 }],
+        // A Project page's bar under the toolbar moves the stack's top down
+        // (`--notification-project-bar-edge`, ProjectFrame.tsx); the room
+        // above the dock starts there too.
+        [
+          'half open under a Project bar',
+          { region: 'bottom', dock: 'half', height: 420 },
+          width > 768 ? 96 : 140,
+        ],
+        // A page's actions header moves the stack's top down too
+        // (`--notification-header-height`, NotificationContainer.css).
+        [
+          'half open under a page’s actions',
+          { region: 'bottom', dock: 'half', height: 420, covered: 'actions' },
+        ],
+        // On a computer, as high as the page's floor lets the dock go.
+        ...(width > 768
+          ? ([
+              [
+                'at the page floor under a Project bar',
+                { region: 'bottom', dock: 'half', height: 720 },
+                96,
+              ],
+            ] as [string, Record<string, unknown>, number?][])
+          : []),
+        // Dragged to within 40px of the toolbar.
+        ['dragged high', { region: 'bottom', dock: 'half', height: 760 }],
+        ['full screen', { region: 'bottom', dock: 'full' }],
+        ...(width > 768
+          ? ([
+              ['right', { region: 'right', dock: 'half' }],
+              ['left', { region: 'left', dock: 'half' }],
+            ] as [string, Record<string, unknown>, number?][])
+          : []),
+      ];
+      for (const [name, next, projectBarEdge] of placements) {
+        await page.evaluate((edge) => {
+          const root = document.documentElement.style;
+          if (edge === undefined)
+            root.removeProperty('--notification-project-bar-edge');
+          else root.setProperty('--notification-project-bar-edge', `${edge}px`);
+        }, projectBarEdge);
+        await scene(page, { showing: 'chat', covered: 'none', ...next });
+        if (next.covered === 'actions')
+          await page.locator('.page__actions button').waitFor();
+        const found = await coveredBarControls(page);
+        expect(found.notices, name).toBeGreaterThan(1);
+        expect(
+          found.whole,
+          `${name}: ${JSON.stringify(found)}`,
+        ).toBeGreaterThan(0);
+        expect(found.covered, `${name}: ${JSON.stringify(found)}`).toEqual([]);
+        if (projectBarEdge !== undefined || next.covered) {
+          // However many notices arrive, the room the stack may fill ends
+          // above the dock's bar, or the stack starts under it.
+          expect(
+            found.stackReach <= found.barTop + 0.5 ||
+              found.stackTop >= found.barBottom - 0.5,
+            `${name}: ${JSON.stringify(found)}`,
+          ).toBe(true);
+        }
+        await page.screenshot({
+          path: resolve(out, `notices-${name.replace(/ /g, '-')}-${width}.png`),
+        });
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
 declare global {
   interface Window {
     setScene(next: Record<string, unknown>): void;
     raise(): void;
+    raiseMany(count: number): void;
   }
 }

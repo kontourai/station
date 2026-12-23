@@ -180,7 +180,8 @@ preview alongside it.
 Use **Changes** to inspect a Git diff and **Terminal** for a shell. Opening
 either from **Files → Add a pane** requires an existing Coding layout.
 If the Project has none, select it in the dock and use the dock’s pane
-chooser to open **Changes** or **Terminal**.
+chooser to open **Changes** or **Terminal**. In a Coding layout on a phone,
+the picker at the start of the header lists its panes.
 
 Check that the Agent can both answer a question about a file and run a
 Station tool before you rely on it for work.
@@ -666,6 +667,11 @@ message. A pick on a different route asks you to confirm before switching.
 The switch sends your draft, or a short catch-up request if your draft is empty.
 Select **Details** to see what carries over. To check or change approvals,
 use the control at the bottom of the picker.
+
+If the model you chose is no longer offered, a line above the message box says
+so and names the model used instead. If Station could not check the list, the
+line says your choice is kept. When a different model answered than the one
+asked for, the chat says so once, above the first such reply.
 
 ## Start Your First Chat
 
@@ -1321,7 +1327,9 @@ The chat bar’s **Chats** button returns to the work list. Search opens from th
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
 Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **Details**:
 the chat's workspace, status, background tasks, inventory, setup, usage and
-work, in one scroll. In the coding inspector,
+work, in one scroll. With the **Station tools in chats** preview on, Setup
+also says which Station tools the chat has, or why it has none, with a link to
+the Agent's tools. In the coding inspector,
 use the section picker beside the close button to switch between **Details**
 and the available workspace views (**Files**, **Changes**, **Terminal**). On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind

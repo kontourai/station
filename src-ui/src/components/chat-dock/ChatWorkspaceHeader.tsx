@@ -144,7 +144,9 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   }, [slots, fullscreen, isMobile]);
 
   const docked = !fullscreen && !isMobile;
-  const canMaximize = (docked || isMobile) && chrome.canMaximize;
+  // A full-screen placement (a layout's centre, the Chats page) is not a
+  // dock: there is nothing to size, on a phone as on a computer.
+  const canMaximize = !fullscreen && chrome.canMaximize;
   const compactChanges = !isMobile && width <= 560;
   const changeLabel = changes
     ? `${changes.count} ${changes.count === 1 ? 'file' : 'files'}`
@@ -213,12 +215,14 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
 export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   const coarse = useCoarsePointer();
   const { isMobile, chrome, inbox } = props;
+  // A phone host's own leading control (the Coding view's tool picker), as
+  // the dock's mobile header draws it: the same place on every chat screen.
+  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   // A subagent on screen covers this chat. The bar names it as the parent's
   // child, with the way back, and drops the parent's own status and changes:
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
-  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const childTrail = isMobile ? null : trail;
   const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;

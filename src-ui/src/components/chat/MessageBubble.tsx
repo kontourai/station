@@ -767,18 +767,20 @@ function MessageBubbleComponent({
     reasoningPart?.content && reasoningPart.content.trim().length > 0
       ? reasoningPart.content
       : undefined;
-  // `modelOptions` (effort, thinking, …) describe Station's REQUEST, so they
-  // ride the claim that names the requested model. When the envelope observed
-  // only the model the engine reported back, they ride that claim instead —
-  // never silently dropped (the pre-archive#1434 badge always carried them), and
-  // always prefixed so they cannot read as something the engine reported.
-  const requestOptionsSlot =
-    modelIdentity.source === 'envelope'
-      ? (
-          modelIdentity.claims.find((claim) => claim.slot !== 'reported') ??
-          modelIdentity.claims[0]
-        )?.slot
-      : undefined;
+  // The row names one model: the one that answered, or the one asked for when
+  // the engine reported none. When the two differ the transcript says so once,
+  // above the first such reply, and the reply's details keep both.
+  const modelClaims =
+    modelIdentity.source === 'envelope' ? modelIdentity.claims : [];
+  const answerModel =
+    modelClaims.find((claim) => claim.slot !== 'requested') ?? modelClaims[0];
+  // `modelOptions` (effort, thinking, …) describe Station's REQUEST, so the
+  // tooltip says whose they are: they cannot read as something the engine
+  // reported.
+  const answerModelTitle = [
+    ...modelClaims.map((claim) => claim.description),
+    ...(modelOptionsTitle ? [`Station requested: ${modelOptionsTitle}`] : []),
+  ].join(' · ');
   // If session lineage names an Agent that has since been deleted, `rowAgent`
   // preserves its durable id and an identicon seed instead of borrowing the
   // chat's Agent’s name/icon. Only a legacy single-session transcript may
@@ -1025,32 +1027,20 @@ function MessageBubbleComponent({
         )}
 
       {/* archive#1434: with an envelope on the row, model identity comes
-            from it and only from it, and each slot it observed is named. */}
-      {isAssistant &&
-        modelIdentity.source === 'envelope' &&
-        modelIdentity.claims.length > 0 && (
-          <div className="message__model-claims">
-            {modelIdentity.claims.map((claim) => (
-              <span
-                key={claim.slot}
-                className="message__model-claim"
-                title={
-                  modelOptionsTitle && claim.slot === requestOptionsSlot
-                    ? `${claim.description} · Station requested: ${modelOptionsTitle}`
-                    : claim.description
-                }
-              >
-                {/* The space is a real text node, not CSS spacing: a
-                      screen reader and a copy-paste both read the DOM text,
-                      and "Requestedsonnet-latest" is not what a person sees. */}
-                <span className="message__model-claim-label">
-                  {claim.label}
-                </span>{' '}
-                {claim.value}
-              </span>
-            ))}
-          </div>
-        )}
+            from it and only from it. */}
+      {isAssistant && answerModel && (
+        <div className="message__model-claims">
+          <span className="message__model-claim" title={answerModelTitle}>
+            {/* The space is a real text node, not CSS spacing: a screen
+                  reader and a copy-paste both read the DOM text, and
+                  "Requestedsonnet-latest" is not what a person sees. */}
+            <span className="message__model-claim-label">
+              {answerModel.slot === 'requested' ? 'Requested' : 'Model'}
+            </span>{' '}
+            {answerModel.value}
+          </span>
+        </div>
+      )}
     </>
   );
   // #1536 B3: the same precondition the Basis route applies. A turn whose
@@ -1360,11 +1350,6 @@ function MessageBubbleComponent({
       </button>
     ) : null;
   const plainAnswer = chatWorkspace && isAssistant && !sender;
-  const answerModel =
-    modelIdentity.source === 'envelope'
-      ? (modelIdentity.claims.find((claim) => claim.slot !== 'requested') ??
-        modelIdentity.claims[0])
-      : undefined;
   const replySignature = showReplySignature && (
     <ReplySignature
       model={

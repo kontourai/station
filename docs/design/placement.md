@@ -72,6 +72,10 @@ checkout still uses the Station-scoped preview in either mode.
 
 ## Mobile tool navigation (2026-10-27)
 
+The picker's box, the row a tool's bar holds and the sheet's rows changed on
+2026-12-18; see [Coding header family](#coding-header-family-2026-12-18). The
+navigation described here is unchanged.
+
 On a phone, the Coding workbench replaces its trailing icon rail and breadcrumb
 with a compact header. On the Chat page the workbench bar takes no row: the
 tool picker (glyph and caret, named for a screen reader) leads the chat's own
@@ -99,6 +103,93 @@ Mounted browser evidence is in
 it covers phone tool selection, full-width content, draft preservation, dismissal,
 and desktop resizing in both themes. Its Chat and tool occupants are fixtures;
 it does not establish live terminal, provider, or native-shell behavior.
+
+## Coding header family (2026-12-18)
+
+The Coding page's headers had grown apart. Measured in a running Station at
+390px and 1440px: row heights of 40, 44, 45, 49, 53, 54 and 57px, an
+uppercase tracked label on Files beside 13px semibold titles elsewhere, icons
+from 13px to 18px, actions at 28, 30, 32 and 44px with pill, 3px, 4px, 6px and
+9px corners, and typed `+` and `×` beside glyphs. A panel's
+close sat in the trailing corner only when the pane happened to put something
+in the head's leading slot, so it moved by about 360px between the Diff's two
+views and sat beside the title on Files and Browser. On a phone a tool had two
+header rows (the bar, then the pane's own), the picker was a different control
+in a different place on the Chat page and on a tool, its label was cut off
+with room to spare, and an open chat with the Chat workspace preview on had no
+picker at all. On a computer with that preview on, a 40px bar that said only
+"Chat" sat above the chat's own header.
+
+Four placements for the pane picker were weighed, each rendered from the
+shipped components:
+
+- **Where it was.** No cost in rows on Chat; two rows on a tool; the picker
+  moved between panes and was missing from one.
+- **The picker leading the one header row on every pane.** No row on Chat
+  (it rides in the chat's own header), one row on a tool instead of two,
+  nothing moves between panes, and Chat keeps its one Back. The picker is at
+  the leading edge, away from a thumb; the sheet it opens is at the bottom.
+- **A tab strip for the usual panes with the rest behind a picker.** One tap
+  to any usual pane, and every pane named at once. It needs a row of its own,
+  so Chat gets two stacked header rows, and four tabs and a picker fill a
+  390px row with no room for a fifth.
+- **A bottom bar on a phone.** In thumb reach and one tap to any pane, but a
+  bar on the bottom edge is 73px with the touch edge's minimum inset, taken
+  from every pane including the conversation, under the reply composer, and it
+  has to hide while the keyboard is up. A computer would still need the rail.
+
+The second was built. A computer keeps the rail: where there is width, every
+pane is one click and none is hidden behind a menu. The rail and the picker
+are the same list in the same order with the same glyphs and counts.
+
+- **One head row per pane, drawn by the workbench.** The bar is a pane's head
+  when the pane is the page, as the side and lower panel heads are beside
+  Chat. `PaneHeadSlots` is offered in the stack as well, so Files, the
+  Terminal, the Diff and a File preview draw no row of their own there. The
+  2026-10 notes that say a pane "on its own (a drill-in page, a region) keeps
+  its own rows" and that the bar offers no slots on a drill-in page now hold
+  for a region only.
+- **The row is the Chat header's.** 44px, an 8px gutter, 4px between controls,
+  that header's title type, the shared `IconButton` at 28px with a 16px glyph
+  and 44px on touch. This replaces the 40px row, 12px padding, 13px title and
+  32px close recorded in the notes above.
+- **The Diff pane's own rows.** Under its head, the git row (the Changes and
+  Pull requests switch, the branch, Push) and the bar of the Pull requests
+  list and of a review are the same row: 44px, the 8px gutter, 4px between
+  controls, the title type, and 28px controls with 16px glyphs. In the
+  workbench a phone or touch screen makes them 44px like the head's. A Diff
+  pane placed in another layout keeps 28px controls with 44px hit areas, and
+  the two Pull requests bars space their icons 16px apart so those areas do
+  not overlap. These rows were 49px with a 12px gutter, 13px type, 13px
+  glyphs and 30px icons.
+- **Order.** The way in or back, the name, the pane's own strip, its actions,
+  one **⋯**, and the close in the trailing corner. The leading slot holds the
+  row's free space even when empty, so the corner never moves.
+- **A phone.** The picker, Back and the name lead every row. The picker is
+  one 52 by 44px box holding the pane's glyph and a caret; its name says the
+  pane and the title beside it shows it. Back goes to Chat, or to Files from a
+  File preview. The Diff's tools and a File preview's Copy path fold behind
+  the pane's **⋯**, which is a sheet with the host's rows merged in.
+- **The Tools sheet.** One column of the shared sheet rows, the pane on
+  screen marked, counts at a row's end, Add tool, then the Browser address
+  field under a rule. It was a two-column grid with the address form in one
+  cell.
+- **Removed.** The bar's row above Chat when the Chat workspace preview's
+  header already names the conversation; the size control in a full-screen
+  placement, where it changed only the address; the Terminal's second `+`
+  beside its empty state's own button; the accent rule along the top of the
+  Chat column, which the centre was meant to drop and had kept since the
+  subagent root wrapped the pane.
+- **Not built.** One tap from Chat to the tool last used. Back is the one tap
+  from a tool to Chat; the other direction is the picker and a row. A control
+  for it would be a fourth leading control in the chat's phone header.
+
+[coding-header-family.browser.test.tsx](../../src-ui/src/__tests__/coding-header-family.browser.test.tsx)
+measures the rows at 390px and 1440px in both themes, with stand-in pane
+bodies. [conversation-pull-request-links.spec.ts](../../tests/conversation-pull-request-links.spec.ts)
+measures the real Diff pane's git row and Pull requests bar inside the
+workbench's root at both widths. Neither establishes physical-device or
+native-shell geometry.
 
 ## The two layers
 
@@ -2193,7 +2284,7 @@ per conversation.** The Chat workspace Book exception is described above.
 - **No session count.** Under the naming bar there is no "N sessions" text
   and no count badge: the inbox beside Chat enumerates the chats. The
   Terminal's head "+"
-  appears once a terminal exists (the empty state's own "New Terminal" says
+  appears once a terminal exists (the empty state's own "New terminal" says
   it first), and a file row truncates with an ellipsis and a full-name title
   rather than widening its panel.
 

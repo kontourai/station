@@ -47,6 +47,7 @@ import {
   resolveBindingStatus,
 } from '../utils/execution';
 import {
+  modelIdentityLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -84,6 +85,7 @@ type ComposerChatSlice = Pick<
   | 'attachmentStages'
   | 'model'
   | 'requestedModel'
+  | 'droppedModel'
   | 'agentConnectionId'
   | 'providerOptions'
   | 'executionMode'
@@ -108,6 +110,7 @@ function selectComposerSlice(
     attachmentStages: state.attachmentStages,
     model: state.model,
     requestedModel: state.requestedModel,
+    droppedModel: state.droppedModel,
     agentConnectionId: state.agentConnectionId,
     providerOptions: state.providerOptions,
     executionMode: state.executionMode,
@@ -136,6 +139,8 @@ interface UseChatInputOptions {
   > | null;
   availableModels: SelectableModel[];
   modelsStale?: boolean;
+  /** The last read of the list failed or covers only part of it. */
+  modelsUnchecked?: boolean;
   bindingStatus?: BindingStatus;
   /**
    * The chat's backing engine connection (a model connection for
@@ -205,6 +210,7 @@ export function useChatInput({
   orchestrationSession,
   availableModels,
   modelsStale = false,
+  modelsUnchecked = false,
   bindingStatus,
   runtimeConnection,
   agentDefaultModel,
@@ -453,6 +459,17 @@ export function useChatInput({
     resolvedTurnModel.kind === 'override'
       ? resolvedTurnModel.modelId
       : activeChatState?.model;
+  const chosenModel = activeChatState?.requestedModel;
+  const modelNotice =
+    chosenModel == null && activeChatState?.droppedModel
+      ? `${modelIdentityLabel(activeChatState.droppedModel)} is no longer offered. Using ${
+          currentModel ? modelIdentityLabel(currentModel) : 'the default model'
+        }.`
+      : modelsUnchecked &&
+          chosenModel &&
+          !availableModels.some((model) => model.id === chosenModel)
+        ? 'Couldn’t check the model list. Your choice is kept.'
+        : undefined;
   const support = resolvedBindingStatus.capabilityState;
   const runtimeHasSessionOptions = availableModels.some((model) => {
     const capabilities = model.capabilities;
@@ -1253,6 +1270,7 @@ export function useChatInput({
 
       updateChat(sessionId, {
         requestedModel: model.id,
+        droppedModel: undefined,
         requestedModelSource: 'session override',
         ...(isProviderSwitch
           ? {
@@ -1464,6 +1482,7 @@ export function useChatInput({
       // `undefined` would mean no picker request and fall back to the last
       // runtime-reported model/options at the send seam.
       requestedModel: null,
+      droppedModel: undefined,
       requestedModelSource: defaultModelSource ?? 'agent default',
       requestedProviderOptions: undefined,
       ...(defaultProviderId
@@ -1603,6 +1622,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      modelNotice,
       modelQuery,
       commandQuery,
       slashCommands:
@@ -1664,6 +1684,7 @@ export function useChatInput({
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      modelNotice,
       modelQuery,
       commandQuery,
       slashCommands,

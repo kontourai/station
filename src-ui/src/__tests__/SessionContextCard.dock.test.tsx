@@ -103,6 +103,10 @@ const fixture = vi.hoisted(() => ({
     // Details Work's own read, told from Usage's tool-call outcomes (main's).
     work: boolean;
   }>,
+  // #6067: the Station tools in chats preview, and the chat's Session
+  // summary as Station returns it.
+  stationToolsPreview: false,
+  orchestrationSession: null as unknown,
 }));
 
 vi.mock('@kontourai/station-sdk/session-inventory', async (importOriginal) => {
@@ -375,6 +379,7 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
     activeChatAgent: undefined,
     activeChatModelLabel: undefined,
     activeSessionForHook: null,
+    activeOrchestrationSession: fixture.orchestrationSession,
     activeOrchestrationSessionRead: 'present',
     gitStatus: fixture.git,
     sessionProjectName: 'Demo project',
@@ -491,6 +496,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
           ? [{ id: 'chat-workspace', enabled: true }]
           : []),
         ...(fixture.sideChats ? [{ id: 'side-chats', enabled: true }] : []),
+        ...(fixture.stationToolsPreview
+          ? [{ id: 'station-default-tools', enabled: true }]
+          : []),
       ],
     }),
     useConversationInventoryQuery: () => ({ data: [] }),
@@ -615,6 +623,8 @@ beforeEach(() => {
   fixture.inventoryReads = [];
   fixture.openAnswerDetails = null;
   deviceSettingsStore.reset('developerToolsEnabled');
+  fixture.stationToolsPreview = false;
+  fixture.orchestrationSession = null;
   // The one layout fact the fit reads: the transcript column's width. The
   // surface is the dock body less the card's column while the card shows;
   // the column is the surface less anything beside the transcript in it.
@@ -2295,4 +2305,120 @@ describe('the Details gear and the lists it opens', () => {
       expect(sheet.textContent?.match(/Parser fix/g)).toHaveLength(1);
     },
   );
+});
+
+/**
+ * #6067: what Station tools the chat has, as its Session summary recorded
+ * them, in Details' Setup on a computer and in the phone's sheet.
+ */
+describe('the chat’s Station tools', () => {
+  const DELIVERED = {
+    tools: ['list_conversations', 'read_conversation', 'delegate_task'],
+    route: 'session-key',
+  };
+  const withStationTools = (stationTools: unknown) => {
+    fixture.stationToolsPreview = true;
+    fixture.orchestrationSession = {
+      threadId: 'thread-1',
+      provider: 'codex',
+      stationTools,
+    };
+  };
+  const stationRow = (root: ParentNode = document) =>
+    root.querySelector<HTMLElement>('[data-station-tools]');
+
+  test('a chat with them shows the count, lists them on expand and links to the Agent', async () => {
+    withStationTools(DELIVERED);
+    await renderDetailsDock(undefined, ['Setup']);
+    await waitFor(() => expect(stationRow(card() ?? document)).not.toBeNull());
+    const row = stationRow(card()!)!;
+    const toggle = within(row).getByRole('button', { name: '3 tools' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const list = document.getElementById(
+      toggle.getAttribute('aria-controls')!,
+    )!;
+    expect(list.hidden).toBe(true);
+    fireEvent.click(toggle);
+    expect(list.hidden).toBe(false);
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(DELIVERED.tools);
+    expect(list.textContent).toContain('Codex');
+    fireEvent.click(within(row).getByRole('button', { name: 'Agent’s tools' }));
+    expect(window.location.pathname).toBe('/agents/codex');
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe(
+      'tools',
+    );
+  });
+
+  test('a chat without them says so and why', async () => {
+    withStationTools({ tools: [], reason: 'agent-started' });
+    await renderDetailsDock(undefined, ['Setup']);
+    await waitFor(() => expect(stationRow(card() ?? document)).not.toBeNull());
+    const row = stationRow(card()!)!;
+    expect(row.textContent).toContain('Not in this chat');
+    expect(row.textContent).toContain('Another agent started this chat.');
+    // Where it can be changed is the Agent, so the link stays.
+    within(row).getByRole('button', { name: 'Agent’s tools' });
+    expect(within(row).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  test('with the preview off nothing new shows, whatever the Session recorded', async () => {
+    withStationTools(DELIVERED);
+    fixture.stationToolsPreview = false;
+    await renderDetailsDock(undefined, ['Setup']);
+    // Setup has drawn its rows: the folder it runs in is among them.
+    await waitFor(() => expect(card()!.textContent).toContain('Folder'));
+    expect(stationRow(card()!)).toBeNull();
+    expect(card()!.textContent).not.toContain('Station tools');
+  });
+
+  test('a chat another Station holds offers no link to an Agent here', async () => {
+    withStationTools(DELIVERED);
+    fixture.session = {
+      ...SESSION,
+      stationBindingInvalid: true,
+    } as unknown as ChatSession;
+    await renderDetailsDock(undefined, ['Setup']);
+    await waitFor(() => expect(stationRow(card() ?? document)).not.toBeNull());
+    expect(
+      within(stationRow(card()!)!).queryByRole('button', {
+        name: 'Agent’s tools',
+      }),
+    ).toBeNull();
+  });
+
+  describe('on a phone', () => {
+    beforeEach(() => {
+      stubPhone();
+    });
+
+    test.each([
+      [DELIVERED, '3 tools'],
+      [{ tools: [], reason: 'removed' }, 'Removed from this agent.'],
+    ])('the sheet carries the same row (%#)', async (stationTools, text) => {
+      withStationTools(stationTools);
+      renderDock();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Chat actions' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: 'Details — Working' }),
+      );
+      const dialog = await screen.findByRole('dialog', { name: 'Details' });
+      await unfoldDetails(['Setup']);
+      await waitFor(() => expect(stationRow(dialog)).not.toBeNull());
+      const row = stationRow(dialog);
+      expect(row!.textContent).toContain(text);
+      fireEvent.click(
+        within(row!).getByRole('button', { name: 'Agent’s tools' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
+      );
+      expect(window.location.pathname).toBe('/agents/codex');
+    });
+  });
 });
