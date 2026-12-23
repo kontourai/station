@@ -294,12 +294,16 @@ export function ChatDetailsWorkSummary({ data, details }: BlocksProps) {
           : `Checks failing on ${failing}`}
       </SummaryAlert>
     );
+  // Otherwise the folded line says what is in Work, from what Details
+  // already holds: the changed files, the pull requests and running tasks.
+  const changed = details.gitStatus?.isRepo
+    ? details.gitStatus.changes.length
+    : 0;
   const running = details.backgroundTasksRunning;
-  if (running > 0)
-    return (
-      <>
-        {running} background {running === 1 ? 'task' : 'tasks'} running
-      </>
-    );
-  return rows.length ? <>{pulls}</> : null;
+  const parts = [
+    changed > 0 && `${changed} ${changed === 1 ? 'file' : 'files'} changed`,
+    rows.length > 0 && pulls,
+    running > 0 && `${running} ${running === 1 ? 'task' : 'tasks'} running`,
+  ].filter(Boolean);
+  return parts.length ? <>{parts.join(' · ')}</> : null;
 }
