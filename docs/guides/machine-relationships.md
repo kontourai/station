@@ -180,8 +180,9 @@ Fleet reports model sharing only to a Device with `inference:invoke`.
 
 On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or
-clear the field for no limit. To pause new work, choose **Pause incoming
-work**. Choose **Save capacity** to apply the change. Existing turns can
+clear the field for no limit. To pause new work, turn off **Accept new tasks
+and replies from connected Stations**. Choose **Save capacity** to apply
+the change. Existing turns can
 finish. An uncertain turn keeps its slot until
 Station knows how it ended. The setting survives restart and stays in force
 when the preview is off. Re-enable the preview to change it. This limit

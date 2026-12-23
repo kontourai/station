@@ -563,7 +563,13 @@ function createRuntimeMessageProjection(
   // sessions, whose request ids are only unique per session).
   const openApprovalParts = new Map<
     string,
-    { part: MessagePart; subagent: boolean; nonblocking?: true }
+    {
+      part: MessagePart;
+      subagent: boolean;
+      nonblocking?: true;
+      /** The turn that asked: the one named, else the one then open. */
+      turnKey: string | undefined;
+    }
   >();
   // #2316: the session whose `tool.started` created each tool part. Call ids
   // are only unique per session, and a lineage window folds several, so an
@@ -623,6 +629,7 @@ function createRuntimeMessageProjection(
     openApprovalParts.set(approvalKey(ev.threadId, ev.requestId), {
       part: target,
       subagent: isSubagentApprovalRequest(ev.payload),
+      turnKey: turnKey(ev.threadId, ev.turnId ?? turnIdentity),
     });
   };
   const approvalKey = (threadId: string, requestId: string) =>
@@ -912,7 +919,7 @@ function createRuntimeMessageProjection(
 
   /** station#3415: markers that arrived during the open turn. */
   let heldMarkers: Array<{
-    ev: { eventId?: string; createdAt?: string };
+    ev: { eventId?: string; createdAt?: string; method?: string };
     text: { betweenTurns: string; duringTurn: string };
     extra?: Pick<MessagePart, 'modelReroute'>;
   }> = [];
@@ -1129,7 +1136,7 @@ function createRuntimeMessageProjection(
     }
   };
   const holdOrPushMarker = (
-    ev: { eventId?: string; createdAt?: string },
+    ev: { eventId?: string; createdAt?: string; method?: string },
     text: { betweenTurns: string; duringTurn: string },
     extra?: Pick<MessagePart, 'modelReroute'>,
   ) => {
@@ -1236,6 +1243,19 @@ function createRuntimeMessageProjection(
         waitingClaudeTurn = undefined;
       }
     }
+    // Adapters can report the end of an EARLIER turn, or of a send that never
+    // started, while the next turn streams. The open turn keeps its buffers,
+    // identity and requests. A terminal that names no turn still ends it.
+    const endedKey =
+      ev.method === 'turn.completed' ||
+      ev.method === 'turn.aborted' ||
+      (ev.method === 'runtime.error' && !isDeferredRetriableTurnError(ev))
+        ? turnKey(ev.threadId, ev.turnId)
+        : undefined;
+    const endsAnotherTurn =
+      endedKey !== undefined &&
+      turnIdentity !== undefined &&
+      endedKey !== turnKey(turnSessionId, turnIdentity);
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||
@@ -1245,6 +1265,7 @@ function createRuntimeMessageProjection(
         const owner =
           open.part.approvalThreadId ?? open.part.inputRequestRecord?.threadId;
         if (owner !== ev.threadId) continue;
+        if (endsAnotherTurn && open.turnKey !== endedKey) continue;
         if (!approvalRetiredBy(ev.method, open.subagent)) continue;
         // The pending-requests strip's rule (`pendingRequestRows.ts`): an
         // asynchronous question outlives the end of its turn.
@@ -1252,6 +1273,24 @@ function createRuntimeMessageProjection(
         retireApprovalCard(open.part, ev.createdAt);
         openApprovalParts.delete(key);
       }
+    }
+    if (endsAnotherTurn) {
+      if (ev.method === 'turn.aborted' && !standingUnresolved)
+        revokedAnswerTurns.add(endedKey);
+      if (ev.method === 'runtime.error') {
+        // After the open turn, never inside either answer, and said once.
+        const text = `Another turn failed: ${ev.message}`;
+        const ownRow =
+          messages[assistantMessageIndexByTurn.get(endedKey) ?? -1];
+        if (
+          !ownRow?.parts.some(
+            (part) => part.runtimeError && part.text?.includes(ev.message),
+          ) &&
+          !heldMarkers.some((held) => held.text.duringTurn === text)
+        )
+          holdOrPushMarker(ev, { betweenTurns: text, duringTurn: text });
+      }
+      return;
     }
     switch (ev.method) {
       case 'turn.started': {
@@ -1888,6 +1927,7 @@ function createRuntimeMessageProjection(
             part,
             subagent: isSubagentApprovalRequest(ev.payload),
             ...(ev.blocking === false ? { nonblocking: true as const } : {}),
+            turnKey: turnKey(ev.threadId, ev.turnId ?? turnIdentity),
           });
           return part;
         };
@@ -2305,7 +2345,11 @@ function createRuntimeMessageProjection(
           }
         }
       }
-      emitAssistantTurn(openTurnSessionExited);
+      // Another turn's failure is news now, not when the open one ends.
+      emitAssistantTurn(
+        openTurnSessionExited ||
+          heldMarkers.some((held) => held.ev.method === 'runtime.error'),
+      );
     }
     return messages.map((projected) => {
       const message =

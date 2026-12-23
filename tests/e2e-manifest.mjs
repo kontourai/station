@@ -2158,6 +2158,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/task-capture-evidence.spec.ts',
+    bucket: 'extended',
+    surface: 'Task review',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      'One isolated Station follows a Device capture through a pinned comment, a scripted ACP Agent reply with a verified commit, a claimed receipt and the same Screen, resolve and reload, sharing with an invited Viewer, withdrawal and restart. The Device list and picture come from a loopback stand-in; no Simulator, model or account is used.',
+    exceptions: [],
+  },
+  {
     path: 'tests/task-code-review.spec.ts',
     bucket: 'extended',
     surface: 'Task code review',

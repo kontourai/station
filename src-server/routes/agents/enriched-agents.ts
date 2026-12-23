@@ -26,6 +26,7 @@ import type {
 } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { selectEngineAgentAdoption } from '../../domain/agent-registry.js';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { managedEngineRefusalFor } from '../../security/managed-engine-limits.js';
 import { agentDefinitionFingerprint } from '../../services/agents/agent-definition-fingerprint.js';
 import {
@@ -39,6 +40,7 @@ import { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execu
 export { CATALOG_REFRESHING_REASON } from '../../services/execution-target/execution-target-resolver.js';
 
 import { sessionAgentStartUnavailableReason } from '../../services/orchestration/session-agent-resolution.js';
+import { sharedRequestsIssue } from '../../services/projects/task-room-shared-agent.js';
 import type { Logger } from '../../utils/logger.js';
 import { sleep } from '../../utils/sleep.js';
 import { errorMessage, param } from '../schemas/schemas.js';
@@ -208,6 +210,8 @@ export interface EnrichedAgentDeps {
     slug: string,
   ) => { reason: string; at: string } | undefined;
   listProjectSlugs?: () => string[] | Promise<string[]>;
+  /** The stored connections, for Agents with a saved shared Task list. */
+  listProviderConnections?: IStorageAdapter['listProviderConnections'];
 }
 
 export function isExternalEngineConnection(
@@ -965,6 +969,38 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     };
   }
 
+  /**
+   * Say why a saved shared Task list can't be served. Decided for the response,
+   * not the cached catalog, because it follows the connections. One read serves
+   * every Agent, and only when one has a list. An unreadable file must not hide
+   * the catalog, which is also how an operator turns the list off.
+   */
+  function withSharedRequestIssues(agents: CatalogEntry[]): CatalogEntry[] {
+    if (
+      !deps.listProviderConnections ||
+      !agents.some((agent) => agent.execution?.sharedTurns)
+    )
+      return agents;
+    let connections: ReturnType<
+      IStorageAdapter['listProviderConnections']
+    > | null = null;
+    try {
+      connections = deps.listProviderConnections();
+    } catch (error: unknown) {
+      deps.logger.warn('Failed to read connections for shared Task models', {
+        error: errorMessage(error),
+      });
+    }
+    return agents.map((agent) => {
+      const issue = sharedRequestsIssue(connections, {
+        name: agent.name,
+        prompt: agent.prompt ?? '',
+        execution: agent.execution,
+      });
+      return issue ? { ...agent, sharedRequestsIssue: issue } : agent;
+    });
+  }
+
   function cacheEntriesFor(slugFilter?: string): CatalogEntry[] | null {
     if (!lastStableCatalog) return null;
     if (Date.now() - lastStableCatalog.capturedAtMs > CATALOG_CACHE_MAX_AGE_MS)
@@ -1046,7 +1082,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       // delegated-child denial catalog remains on GET /:slug, where the user
       // explicitly asks for one Agent's details. Keeping it out of every list
       // row also avoids implying these patterns are tools the Agent owns.
-      const catalogAgents = agents.map(
+      const catalogAgents = withSharedRequestIssues(agents).map(
         ({
           deniedCommandCatalog: _denials,
           stationTools: _stationTools,
@@ -1076,7 +1112,9 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
         attributionTimeoutMs: deps.detailAttributionTimeoutMs ?? 1_000,
         slugFilter: slug,
       });
-      const payload = agents.find((agent) => agent.slug === slug);
+      const payload = withSharedRequestIssues(agents).find(
+        (agent) => agent.slug === slug,
+      );
       if (!payload) {
         return c.json({ success: false, error: 'Agent not found' }, 404);
       }

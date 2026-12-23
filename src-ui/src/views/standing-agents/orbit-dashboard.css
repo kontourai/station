@@ -139,3 +139,18 @@
 .orbit-dashboard .content-stack {
   gap: var(--k-space-2);
 }
+
+.orbit-dashboard .orbit-panel-editor {
+  gap: var(--k-space-5);
+  max-inline-size: 36rem;
+}
+
+.orbit-panel-editor legend {
+  padding: 0 0 var(--k-space-2);
+  font-weight: var(--st-w-strong);
+}
+
+.orbit-panel-editor .orbit-panel-line {
+  justify-content: flex-start;
+  gap: var(--k-space-3);
+}

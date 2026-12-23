@@ -2,20 +2,17 @@ import {
   setShowEstimatedCosts,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
+import { Toggle } from '../Toggle';
 
 export function EstimatedCostsSetting() {
   const checked = useShowEstimatedCosts();
   return (
-    <label>
-      <input
-        type="checkbox"
-        role="switch"
-        aria-checked={checked}
-        aria-label="Show estimated costs"
-        checked={checked}
-        onChange={(event) => setShowEstimatedCosts(event.target.checked)}
-      />{' '}
+    <Toggle
+      label="Show estimated costs"
+      checked={checked}
+      onChange={setShowEstimatedCosts}
+    >
       Show estimates
-    </label>
+    </Toggle>
   );
 }

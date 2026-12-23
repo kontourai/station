@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
   automationRunPromptName,
   isLowContentPrompt,
+  stationPromptName,
+  taskReviewPromptOpening,
 } from '../conversation-title.js';
 
 describe('isLowContentPrompt', () => {
@@ -72,5 +74,31 @@ describe('automationRunPromptName', () => {
     'Ask: [Station] The automation "quoted" is running.',
   ])('is undefined for anything else (%s)', (prompt) => {
     expect(automationRunPromptName(prompt)).toBeUndefined();
+  });
+});
+
+describe('a chat opened by review comments', () => {
+  test.each([
+    ['Refresh the plan picker', 'Refresh the plan picker · review comments'],
+    ['Say "hello"\nto guests', "Say 'hello' to guests · review comments"],
+    ['  ', 'Untitled · review comments'],
+  ])('is named after the Task %j', (title, name) => {
+    const message = `${taskReviewPromptOpening(title)}\nThe owner asks you…`;
+    expect(stationPromptName(message)).toBe(name);
+  });
+
+  test('keeps the kind in view for a long Task name', () => {
+    const name = stationPromptName(taskReviewPromptOpening('word '.repeat(60)));
+    expect(name).toMatch(/^word .*… · review comments$/);
+    expect(Array.from(name ?? '').length).toBeLessThanOrEqual(66);
+  });
+
+  test('leaves other messages alone', () => {
+    expect(
+      stationPromptName('Review comments on the Task "x"'),
+    ).toBeUndefined();
+    expect(
+      stationPromptName('[Station] This is a run of the automation "Nightly".'),
+    ).toBe('Nightly');
   });
 });

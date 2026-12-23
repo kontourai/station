@@ -264,8 +264,9 @@ The top edge of a phone dock is a grab band: a solid full-width strip
 (`--dock-grip-band`, 8px) with the grip centred in it, there at every size, at
 rest and during a drag, and tinted with the brand colour while dragged or
 focused. The bar's 44px row starts under the band, so the grip never lies over
-the title or the controls, and the band's grab area reaches up over the page
-rather than down over them. On a short touch window (540px or less in height,
+the title or the controls. When collapsed, the band stops at the dock edge so
+the last visible pixels of the page still take taps. An open, partial dock
+extends its grab area up over the page. On a short touch window (540px or less in height,
 such as a phone held sideways), where the bar is 45px, the band is 4px and lies
 over the row's top edge. In that short window an open bottom dock fills
 the space below the safe area, covering the toolbar even at Half.
@@ -883,6 +884,10 @@ In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
 or, when reading a subagent, to its parent. Back wears one mark about the chats
 behind the one on screen: a green dot while any of them is working, and the
 number with unread replies. The same facts are its description.
+The first time a chat opens, its title, the line under it and Back show while the
+rest of the bar loads
+([`PendingMobileHeader`](../../src-ui/src/components/chat-dock/PendingMobileHeader.tsx)).
+The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
