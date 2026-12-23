@@ -1705,8 +1705,8 @@ the turn ends.
 
 If the engine stops offering the model a waiting message asked for, Station does
 not send it on another one. The queue waits, the chat shows as needing you, and
-the line above the queue lets you choose a model for all waiting messages or only
-the first. New messages wait behind it. To drop the message instead, cancel it.
+a line above the message box lets you choose a model for all waiting messages or
+only the first. New messages wait behind it. To drop the message instead, cancel it.
 
 The app attempts to save a text message on this device before sending it. If
 the write fails or times out, it sends without that saved row and keeps the
