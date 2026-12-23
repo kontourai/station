@@ -269,19 +269,23 @@ async function expectWaysOut(
 ): Promise<void> {
   const state = join(install.installRoot, 'runtime', 'service-state.json');
   const decided = readStationHomeUpdateHold(install.home) === null;
-  const { status } = spawnSync(
-    process.execPath,
-    ['-e', installerCheck, state],
-    { windowsHide: true },
-  );
-  // 0: go on. 3: unpack this version and name its `service recover`.
-  expect(status, when).toBe(decided ? 0 : 3);
+  const installerSays = () =>
+    spawnSync(process.execPath, ['-e', installerCheck, state], {
+      windowsHide: true,
+    }).status;
+  const status = installerSays();
+  // 0: go on. 3: unpack this version and name its `service recover`. 4: the
+  // copy was moved, but the record not closed: start the service once.
+  expect(decided ? [0, 4] : [3], when).toContain(status);
   const text = existsSync(state) ? readFileSync(state, 'utf8') : '';
   // Not begun: a launcher that gave up retries when it is started, as ever.
   if (!decided && /"protocol":\s*1,.*needs-operator/s.test(text)) return;
   const said = await launch(install);
-  if (decided) expect(said, when).toBeNull();
-  else expect(said, when).toContain(`service recover --base='${install.home}'`);
+  if (decided) {
+    expect(said, when).toBeNull();
+    expect(installerSays(), when).toBe(0);
+  } else
+    expect(said, when).toContain(`service recover --base='${install.home}'`);
 }
 
 // Damaged records take the way of `gone`; every combination passes, and takes
