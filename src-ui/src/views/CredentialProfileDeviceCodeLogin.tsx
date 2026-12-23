@@ -108,7 +108,7 @@ function DeviceCodeLoginSurface({
     return (
       <p>
         The Station operator can grant this device{' '}
-        <strong>Start engine sign-in</strong> under Change access.
+        <strong>Start engine sign-in</strong> under Change.
       </p>
     );
 

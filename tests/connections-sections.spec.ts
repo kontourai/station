@@ -607,7 +607,7 @@ test.describe('Customize page', () => {
     await expect(
       page
         .getByRole('navigation', { name: 'Station' })
-        .getByRole('link', { name: 'Devices with access 1', exact: true }),
+        .getByRole('link', { name: 'Your devices 1', exact: true }),
     ).toBeVisible();
     // The old addresses still open the screen the relay invites name.
     await page.goto('/connections/computers');

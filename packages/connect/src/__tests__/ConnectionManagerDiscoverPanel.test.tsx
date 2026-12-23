@@ -71,7 +71,7 @@ describe('connection candidate panel', () => {
       .querySelectorAll('li');
     expect([...causes].map((cause) => cause.textContent)).toEqual([
       expect.stringMatching(
-        /isn’t advertising.*Let nearby devices find this Station under Station › Devices with access/,
+        /isn’t advertising.*Let nearby devices find this Station under Station › Your devices/,
       ),
       expect.stringMatching(/only accepts local connections/),
       expect.stringMatching(/different or guest Wi-Fi/),

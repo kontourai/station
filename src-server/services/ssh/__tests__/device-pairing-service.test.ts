@@ -1805,7 +1805,7 @@ describe('DevicePairingService', () => {
         clientInstanceId: '22222222-2222-4222-8222-222222222222',
       }),
     ).toThrow(
-      'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.',
+      'This Station has already granted as many devices as it allows. Remove one under Station › Your devices, then try again.',
     );
     expect(service.verifyCredential(first.credential)).toBe(true);
 

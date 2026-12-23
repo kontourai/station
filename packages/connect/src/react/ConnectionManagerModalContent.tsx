@@ -1109,7 +1109,7 @@ export function ConnectionManagerModalContent({
               onClick={() => go('devices')}
               className="station-connect-btn station-connect-btn--primary"
             >
-              Devices with access
+              Your devices
             </button>
             <button
               type="button"

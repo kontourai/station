@@ -117,7 +117,7 @@ test('cancel leaves the sender untouched and confirmation removes only the revie
   client.setQueryData(key, {});
   const dialog = await review();
   expect(dialog.getByText(/Laptop will forget/).textContent).toContain(
-    'Devices with access on Studio',
+    'Your devices on Studio',
   );
   expect(dialog.getByText(/studio.example.test/).textContent).toContain(
     peer.environmentId,

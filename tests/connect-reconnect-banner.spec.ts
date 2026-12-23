@@ -1541,12 +1541,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await chooser
                 .getByRole('button', {
-                  name: 'Connect a device',
+                  name: 'Add your phone',
                 })
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Connect a device',
+                  name: 'Add your phone',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -2548,12 +2548,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await stations
                 .getByRole('button', {
-                  name: 'Devices with access',
+                  name: 'Your devices',
                   exact: true,
                 })
                 .tap();
               const devices = page.getByRole('dialog', {
-                name: 'Devices with access',
+                name: 'Your devices',
               });
               await expect(devices).toBeVisible();
               await devices
@@ -2562,12 +2562,12 @@ test.describe('compatibility-aware reconnect', () => {
 
               await stations
                 .getByRole('button', {
-                  name: 'Connect a device',
+                  name: 'Add your phone',
                   exact: true,
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Connect a device',
+                name: 'Add your phone',
               });
               await expect(invite).toBeVisible();
               await invite

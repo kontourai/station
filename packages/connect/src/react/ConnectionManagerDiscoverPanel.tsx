@@ -37,7 +37,7 @@ interface ConnectionManagerDiscoverPanelProps {
  * connections and has no HTTPS address advertises nothing.
  */
 const NOT_FOUND_CAUSES = [
-  'It isn’t advertising. On the computer, turn on Let nearby devices find this Station under Station › Devices with access.',
+  'It isn’t advertising. On the computer, turn on Let nearby devices find this Station under Station › Your devices.',
   'It only accepts local connections, like the desktop app without an HTTPS address.',
   'This device is on a different or guest Wi-Fi.',
   'You reach it only over Tailscale. Nearby discovery sees only the local network.',

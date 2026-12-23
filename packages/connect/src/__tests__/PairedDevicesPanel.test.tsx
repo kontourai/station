@@ -265,7 +265,7 @@ describe('PairedDevicesPanel', () => {
 
     await screen.findByText('Still allowed');
     const withAccess = screen.getByRole('region', {
-      name: 'Devices with access',
+      name: 'Your devices',
     });
     const revoked = screen.getByRole('region', { name: 'Removed devices' });
 
@@ -308,7 +308,7 @@ describe('PairedDevicesPanel', () => {
     const remove = await screen.findByRole('button', {
       name: 'Remove Pixel 9',
     });
-    // The word Station › Devices with access shows too.
+    // The word Station › Your devices shows too.
     expect(remove.textContent).toBe(PAIRING_LABELS.removeDevice);
     fireEvent.click(remove);
     expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
@@ -832,7 +832,7 @@ describe('PairedDevicesPanel', () => {
     renderPanel({ onPairDevice });
 
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Connect a device' }),
+      await screen.findByRole('button', { name: 'Add your phone' }),
     );
     expect(onPairDevice).toHaveBeenCalledTimes(1);
   });

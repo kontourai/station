@@ -1,5 +1,5 @@
 /**
- * #6048 slice 6: before Connect a device puts a typed address in a pairing
+ * #6048 slice 6: before Add your phone puts a typed address in a pairing
  * code, the host checks that the address answers as this Station. Mounted by
  * `configureDevicePairingHostRoutes`, which supplies the caller checks; the
  * probe lives in `services/connections/tailscale-serve-exposure.ts`.

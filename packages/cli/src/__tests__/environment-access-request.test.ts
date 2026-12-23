@@ -315,7 +315,7 @@ describe('environment access pairing', () => {
 
     test('off loopback it names no Station it cannot know the port of', async () => {
       const text = await printed(API_BASE);
-      expect(text).toContain('Station › Devices with access, or run there:');
+      expect(text).toContain('Station › Your devices, or run there:');
       expect(text).toContain('environment access approve req-42');
       // A command the requester cannot know the port of would fail as printed.
       expect(text).not.toContain('<station-port>');

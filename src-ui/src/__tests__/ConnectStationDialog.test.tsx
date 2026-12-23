@@ -1374,7 +1374,7 @@ describe('Connect Station grant composition', () => {
     ).toBeTruthy();
     expect(screen.getByText('Where to approve it')).toBeTruthy();
     expect(
-      screen.getByText('At the top of Station › Devices with access'),
+      screen.getByText('At the top of Station › Your devices'),
     ).toBeTruthy();
     expect(screen.getByText('007 120')).toBeTruthy();
     fireEvent.click(

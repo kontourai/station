@@ -32,8 +32,8 @@ describe('connection-manager-modal-utils', () => {
     expect(getConnectionManagerTitle('add')).toBe('Add Station');
     expect(getConnectionManagerTitle('request-access')).toBe('Request Access');
     expect(getConnectionManagerTitle('pair-code')).toBe('Enter a pairing code');
-    expect(getConnectionManagerTitle('pair-host')).toBe('Connect a device');
-    expect(getConnectionManagerTitle('devices')).toBe('Devices with access');
+    expect(getConnectionManagerTitle('pair-host')).toBe('Add your phone');
+    expect(getConnectionManagerTitle('devices')).toBe('Your devices');
     expect(getConnectionManagerTitle('discover')).toBe('Nearby Stations');
   });
 
@@ -84,7 +84,7 @@ describe('connection-manager-modal-utils', () => {
 
   it('does not nag for access when the connection is managed outside the row', () => {
     // `not-required` does not infer protected-route authority from loopback.
-    // Durable pairing stays available from Devices with access / Request access.
+    // Durable pairing stays available from Your devices / Request access.
     expect(
       connectionNeedsAccessRequest(
         connection({ credentialState: 'not-required' }),

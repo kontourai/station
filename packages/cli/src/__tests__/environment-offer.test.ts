@@ -592,7 +592,7 @@ describe('environment offer', () => {
       expect(String(failure)).not.toContain('--https=443 off');
       if (originForbidden) {
         expect(String(failure)).toContain(
-          'Add https://station.tailnet.ts.net:8444 under Station › Devices with access › Allowed addresses',
+          'Add https://station.tailnet.ts.net:8444 under Station › Your devices › Allowed addresses',
         );
         expect(String(failure)).not.toContain('--allowed-origin=');
         expect(

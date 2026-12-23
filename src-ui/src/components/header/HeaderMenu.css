@@ -19,7 +19,7 @@
   border-color: transparent;
 }
 
-/* #4519: "Connect a device" under a managed policy without remote clients.
+/* #4519: "Add your phone" under a managed policy without remote clients.
    Drawn like a refused row (muted, no hover fill); the policy's sentence and
    Get help link show below the footer (`.station-switcher__managed-note`). */
 .menu-row.station-switcher__row--refused,

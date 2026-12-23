@@ -91,7 +91,7 @@ const STATION_COLUMNS = [
   'Station',
   'Your access',
   'Default mode',
-  'Devices with access',
+  'Your devices',
   'Tokens, 7 days',
   'Actions',
 ] as const;

@@ -568,7 +568,7 @@ export function CustomizeLanding() {
             icon={CUSTOMIZE_ITEM_GLYPHS.station}
             label="Station"
             route={STATION_PATH}
-            summary="Devices with access, people and other Stations"
+            summary="Your devices, people and other Stations"
           />
         </ul>
       </PageGroup>

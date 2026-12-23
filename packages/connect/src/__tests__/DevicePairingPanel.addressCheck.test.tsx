@@ -151,7 +151,7 @@ describe('the address check on the connect screen (first-run-10 and 11)', () => 
     );
     expect(note.textContent).not.toContain('own address');
     expect(note.textContent).toContain(
-      'Station › Devices with access › Allowed addresses',
+      'Station › Your devices › Allowed addresses',
     );
     expect(note.textContent).toContain(window.location.origin);
     expect(

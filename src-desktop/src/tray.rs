@@ -311,7 +311,7 @@ fn build_tray_menu<R: Runtime>(
     let connected_clients = MenuItem::with_id(
         app,
         "tray-connected-clients",
-        "Devices with access: unavailable",
+        "Your devices: unavailable",
         false,
         None::<&str>,
     )?;
@@ -692,7 +692,7 @@ impl PrimaryHealthTarget for NativePrimaryHealthTarget<'_> {
         set_menu_item_enabled(&menu.manage, "Manage Station", model.navigation_enabled);
         set_menu_item_enabled(
             &menu.connected_clients,
-            "Devices with access",
+            "Your devices",
             model.navigation_enabled,
         );
         set_menu_item_enabled(
@@ -817,8 +817,8 @@ fn apply_poller_failure_ui(state: &TrayState) {
     set_menu_item_enabled(&menu.manage, "Manage Station", false);
     let _ = menu
         .connected_clients
-        .set_text("Devices with access: unavailable");
-    set_menu_item_enabled(&menu.connected_clients, "Devices with access", false);
+        .set_text("Your devices: unavailable");
+    set_menu_item_enabled(&menu.connected_clients, "Your devices", false);
     set_menu_item_enabled(&menu.desktop_updates, "Desktop app updates", false);
     let _ = menu.server_updates.set_text(SERVER_UPDATE_SETTINGS_LABEL);
     set_menu_item_enabled(&menu.server_updates, "Connected server updates", false);
@@ -2040,13 +2040,13 @@ struct ConnectedClientsResponse {
 /// every unavailable authority/transport/shape path stays explicitly unknown.
 fn connected_clients_label(app: &AppHandle, context: &TrayContext) -> String {
     let Some(origin) = context.snapshot.api_origin.as_deref() else {
-        return "Devices with access: unavailable".to_string();
+        return "Your devices: unavailable".to_string();
     };
     // The tray counts only for the local server it trusts. A host-enrolled
     // active Station counts there only when its binding names this runtime's
     // home, and is read only over its pinned listener (#6019).
     let Ok(consumer) = crate::pinned_native_consumer::for_local_station(app, origin) else {
-        return "Devices with access: unavailable".to_string();
+        return "Your devices: unavailable".to_string();
     };
     connected_clients_label_at(&consumer.target, &consumer.credential)
 }
@@ -2056,7 +2056,7 @@ fn connected_clients_label_at(
     credential: &str,
 ) -> String {
     let Some(endpoint) = target.url("/api/client-presence/summary") else {
-        return "Devices with access: unavailable".to_string();
+        return "Your devices: unavailable".to_string();
     };
     let request = match ureq::http::Request::builder()
         .method("GET")
@@ -2065,11 +2065,11 @@ fn connected_clients_label_at(
         .body(Vec::new())
     {
         Ok(request) => request,
-        Err(_) => return "Devices with access: unavailable".to_string(),
+        Err(_) => return "Your devices: unavailable".to_string(),
     };
     let mut response = match target.agent(crate::native_http_agent_config()).run(request) {
         Ok(response) if response.status().as_u16() == 200 => response,
-        _ => return "Devices with access: unavailable".to_string(),
+        _ => return "Your devices: unavailable".to_string(),
     };
     let mut body = String::new();
     if response
@@ -2080,10 +2080,10 @@ fn connected_clients_label_at(
         .is_err()
         || body.len() as u64 > CONNECTED_CLIENTS_BODY_LIMIT
     {
-        return "Devices with access: unavailable".to_string();
+        return "Your devices: unavailable".to_string();
     }
     connected_clients_label_from_body(&body)
-        .unwrap_or_else(|| "Devices with access: unavailable".to_string())
+        .unwrap_or_else(|| "Your devices: unavailable".to_string())
 }
 
 fn connected_clients_label_from_body(body: &str) -> Option<String> {
@@ -2095,7 +2095,7 @@ fn connected_clients_label_from_body(body: &str) -> Option<String> {
         return None;
     }
     if parsed.connected_devices == 0 && parsed.connected_clients == 0 {
-        return Some("Devices with access: none connected".to_string());
+        return Some("Your devices: none connected".to_string());
     }
     let devices = match parsed.connected_devices {
         1 => "1 device".to_string(),
@@ -2105,7 +2105,7 @@ fn connected_clients_label_from_body(body: &str) -> Option<String> {
         1 => "1 client".to_string(),
         count => format!("{count} clients"),
     };
-    Some(format!("Devices with access: {devices} · {clients}"))
+    Some(format!("Your devices: {devices} · {clients}"))
 }
 
 fn station_core_update_url(manifest: &ServiceManifest) -> Result<String, String> {
@@ -3860,21 +3860,21 @@ mod tests {
                 r#"{"connectedClients":0,"connectedDevices":0,"observedAt":1}"#
             )
             .as_deref(),
-            Some("Devices with access: none connected")
+            Some("Your devices: none connected")
         );
         assert_eq!(
             connected_clients_label_from_body(
                 r#"{"connectedClients":1,"connectedDevices":1,"observedAt":1}"#
             )
             .as_deref(),
-            Some("Devices with access: 1 device · 1 client")
+            Some("Your devices: 1 device · 1 client")
         );
         assert_eq!(
             connected_clients_label_from_body(
                 r#"{"connectedClients":5,"connectedDevices":2,"observedAt":1}"#
             )
             .as_deref(),
-            Some("Devices with access: 2 devices · 5 clients")
+            Some("Your devices: 2 devices · 5 clients")
         );
         assert!(connected_clients_label_from_body("not-json").is_none());
         assert!(connected_clients_label_from_body(
@@ -3955,9 +3955,9 @@ mod tests {
         let target = pinned_target(&enrolled, "https://127.0.0.1:1");
         assert_eq!(
             connected_clients_label_at(&target, &enrolled.credential),
-            "Devices with access: 1 device · 1 client"
+            "Your devices: 1 device · 1 client"
         );
-        let unavailable = "Devices with access: unavailable";
+        let unavailable = "Your devices: unavailable";
         assert_eq!(
             connected_clients_label_at(&target, "not-the-credential"),
             unavailable

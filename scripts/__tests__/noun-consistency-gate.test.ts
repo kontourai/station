@@ -837,14 +837,14 @@ describe('noun-consistency-gate', () => {
         // The first-release replacements and nearby legitimate copy.
         '<p>Add a provider</p>',
         '<p>Runs through: Claude subscription</p>',
-        '<p>Connect a device</p>',
+        '<p>Add your phone</p>',
         '<p>Repair a device</p>',
         // The pairing labels that replace them (#6048).
-        '<p>Devices with access</p>',
+        '<p>Your devices</p>',
         '<p>Scan a QR code</p>',
         '<p>Enter a pairing code</p>',
         '<p>Shown under the QR code on your computer.</p>',
-        '<p>Choose Connect a device to add a phone or computer.</p>',
+        '<p>Choose Add your phone to add a phone or computer.</p>',
         '<p>Add a view</p>',
         '<p>Files</p>',
         '<p>Show chats</p>',

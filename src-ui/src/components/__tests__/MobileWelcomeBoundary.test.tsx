@@ -173,7 +173,7 @@ describe('fresh phone connection entry', () => {
           .getAllByRole('listitem')
           .map((step) => step.textContent),
       ).toEqual([
-        'On the computer running Station, open the Station menu at the top right and choose Connect a device.',
+        'On the computer running Station, open the Station menu at the top right and choose Add your phone.',
         'Open your phone’s Camera app and point it at the QR code.',
         'Tap the Station link the camera shows. This app opens and asks you to confirm.',
       ]);

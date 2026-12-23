@@ -62,7 +62,7 @@ describe('the Station page’s left list', () => {
         .getAllByRole('link')
         .map((link) => link.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      expect.stringMatching(/^Devices with access/),
+      expect.stringMatching(/^Your devices/),
       expect.stringMatching(/^People/),
       expect.stringMatching(/^Other Stations/),
     ]);
@@ -71,12 +71,12 @@ describe('the Station page’s left list', () => {
     expect(
       within(device).getByRole('link', { name: /Stations you can open/ }),
     ).toBeTruthy();
-    expect(within(device).queryByText('Devices with access')).toBeNull();
+    expect(within(device).queryByText('Your devices')).toBeNull();
   });
 
   it('marks the current section, counts each and flags a request waiting on Devices', () => {
     render(<StationNav section="devices" />);
-    const devices = screen.getByRole('link', { name: /Devices with access/ });
+    const devices = screen.getByRole('link', { name: /Your devices/ });
     expect(devices.getAttribute('aria-current')).toBe('page');
     expect(devices.textContent).toContain('3');
     expect(devices.textContent).toContain('1 request waiting');
@@ -93,7 +93,7 @@ describe('the Station page’s left list', () => {
     const people = screen.getByRole('link', { name: 'People' });
     expect(people.textContent).toBe('People');
     expect(
-      screen.getByRole('link', { name: 'Devices with access' }).textContent,
+      screen.getByRole('link', { name: 'Your devices' }).textContent,
     ).not.toMatch(/\d/);
   });
 

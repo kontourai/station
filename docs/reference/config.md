@@ -181,7 +181,7 @@ See the [delegation grants decision](../decisions/delegation-grants.md).
 `config/app.json`. Changing it requires the bound Station owner (the local
 operator, or one of the owner's own devices with
 [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Let nearby
-devices find this Station**, on the Station page under Devices with access,
+devices find this Station**, on the Station page under Your devices,
 changes that intent without changing listener binding, ports or firewall rules.
 
 The authorized config read also reports `lanDiscoveryStatus`, an observation
@@ -217,7 +217,7 @@ refused for an agent; any other caller, a paired owner device included, gets
 the typed `404` `feature_preview_disabled` refusal (`previewId:
 "lan-listener"`), and under a managed policy without `remote` clients with `403`
 `managed-policy-remote-clients`. Turning it off is always accepted. **Accept
-connections from this Wi-Fi**, under Devices with access, changes it.
+connections from this Wi-Fi**, under Your devices, changes it.
 
 Turning it on records the network (default-route interface, subnet and gateway
 MAC address) in `config/lan-listener-network.json`, owner-readable only;

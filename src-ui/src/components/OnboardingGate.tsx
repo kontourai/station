@@ -202,7 +202,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         setPairingLinkError(
           (current) =>
             current ??
-            'Previous pairing attempts could not be fully recovered. Check Devices with access on the computer before creating another invitation.',
+            'Previous pairing attempts could not be fully recovered. Check Your devices on the computer before creating another invitation.',
         );
       if (!disposed && held[0])
         setPendingExchange((current) => current ?? held[0]);

@@ -24,7 +24,7 @@ function json(body: unknown, status = 200) {
 const TYPED = 'https://station.example.com';
 
 /**
- * A Station with no HTTPS route, so Connect a device opens on its address
+ * A Station with no HTTPS route, so Add your phone opens on its address
  * form. `check` is how it answers the typed-address check: a result, or an
  * HTTP status for a host that has no check (an older Station's 404).
  */
@@ -94,7 +94,7 @@ async function typeAndCreate(request: typeof fetch, address = TYPED) {
   fireEvent.click(screen.getByRole('button', { name: 'Create pairing code' }));
 }
 
-describe('Connect a device: checking a typed address (#6048)', () => {
+describe('Add your phone: checking a typed address (#6048)', () => {
   test('an address that answers as this Station gets its code', async () => {
     const { request, checked, created } = station('same-station');
     await typeAndCreate(request);

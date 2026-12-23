@@ -962,13 +962,13 @@ check the role beside it.
 | Commenter or higher | Ask the Station operator to check this browser’s access. |
 | No role shown | Check both the Project role and browser permission. Station couldn’t verify the role. |
 
-Under **Devices with access**, the operator matches the approved account
-and browser, chooses **Change access**, selects **Participate in shared
+Under **Your devices**, the operator matches the approved account
+and browser, chooses **Change**, selects **Participate in shared
 Projects** and chooses **Save**. This applies to every shared Project on
 that browser. Each Project role still limits what the person can do.
 **Standard** adds a terminal permission to the Device. A guest account
 still cannot open a terminal. Choose **Cancel** to discard an edit or
-reopen **Change access** to confirm the saved choice.
+reopen **Change** to confirm the saved choice.
 
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check access** to check immediately.

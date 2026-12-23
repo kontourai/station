@@ -115,7 +115,7 @@ describe('the manager panels on a page', () => {
     expect(
       screen.queryByRole('region', { name: 'Manage access to this Station' }),
     ).toBeNull();
-    expect(screen.queryByText('Devices with access')).toBeNull();
+    expect(screen.queryByText('Your devices')).toBeNull();
     // The same panel in the dialog still carries them.
     render(
       <ConnectionsProvider store={seededStore()}>

@@ -61,7 +61,7 @@ function RemoveTaskConnection({
         isOpen={open}
         variant="danger"
         title={`Remove the connection to ${name}?`}
-        message={`${sender} will forget this task connection. To revoke access, open Devices with access on ${name}.`}
+        message={`${sender} will forget this task connection. To revoke access, open Your devices on ${name}.`}
         details={
           <>
             <div>

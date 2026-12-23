@@ -1303,7 +1303,7 @@ describe('OnboardingGate', () => {
     ],
     ['a development desktop build', true, 'dev', 'nightly', 'stable'],
   ] as const)(
-    'Connect a device makes links for the app that matches %s (#6048)',
+    'Add your phone makes links for the app that matches %s (#6048)',
     async (_name, isTauri, channel, buildChannel, expected) => {
       currentStatus = {
         ...chatReadyStatus(),

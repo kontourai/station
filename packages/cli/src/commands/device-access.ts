@@ -256,7 +256,7 @@ export async function runDevicesCommand(
     write(`No paired devices on ${channel.target}.`);
     return;
   }
-  write(`Devices with access on ${channel.target}:`);
+  write(`Your devices on ${channel.target}:`);
   for (const device of devices)
     write(
       `  ${shortId(device.id)}  ${terminalSafeText(device.name)}  last seen ${

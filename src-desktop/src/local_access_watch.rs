@@ -157,7 +157,7 @@ pub(crate) fn refresh(app: AppHandle, target: Option<Target>) {
                 let mut notification = notify_rust::Notification::new();
                 notification
                     .summary("A device is asking to connect")
-                    .body("Review it in Station › Devices with access. You’ll type the number it shows.")
+                    .body("Review it in Station › Your devices. You’ll type the number it shows.")
                     .action("default", "Review")
                     .timeout(300000);
                 #[cfg(target_os = "macos")]

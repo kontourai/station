@@ -718,14 +718,14 @@ export default function CommandPalette({
       keywords: ['chat', 'dock', 'open', 'new'],
       run: () => showChatPageOrDock(() => setDockState(true)),
     });
-    // Connect a device and Add a provider lead the Actions beside New chat
-    // and New project (`navigation-22` 4). Connect a device is the Station
+    // Add your phone and Add a provider lead the Actions beside New chat
+    // and New project (`navigation-22` 4). Add your phone is the Station
     // menu's own: it asks the connections dialog to invite another device, and
     // is left out where this device has no Station of its own to invite to.
     if (offersConnectDevice) {
       list.push({
         id: 'action:connect-device',
-        label: 'Connect a device',
+        label: 'Add your phone',
         group: ACTIONS_GROUP,
         kind: 'Station',
         keywords: ['connect', 'device', 'pair', 'phone', 'invite', 'add'],

@@ -154,7 +154,7 @@ export function PermissionsSettings({
       to: '#permission-exceptions',
     },
     {
-      name: 'Devices with access',
+      name: 'Your devices',
       value: devices?.length ?? 'Unavailable',
       to: stationSectionPath('devices'),
     },

@@ -870,7 +870,7 @@ function PeerFleetCard({
       load={reading?.state === 'shared' ? reading.load : undefined}
       loadHint={
         reading?.state === 'not-shared' &&
-        'To see its CPU, memory and disk space, turn on Share machine load for this connection on that Station, under Devices with access.'
+        'To see its CPU, memory and disk space, turn on Share machine load for this connection on that Station, under Your devices.'
       }
     />
   );

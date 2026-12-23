@@ -10347,7 +10347,7 @@ function shareAnswerPairingScreens(): Screen[] {
             .getByRole('status')
             .filter({ hasText: 'Requested.' });
           await expect(status).toHaveText(
-            'Requested. Approve this browser in Devices with access, then share again.',
+            'Requested. Approve this browser in Your devices, then share again.',
           );
           await expect.poll(() => exchanges).toBeGreaterThan(0);
           const number = dialog.getByText('482 913', { exact: true });
@@ -10356,7 +10356,7 @@ function shareAnswerPairingScreens(): Screen[] {
             dialog.getByText('Whoever approves types this number.'),
           ).toBeVisible();
           const devices = dialog.getByRole('button', {
-            name: 'Open Devices with access',
+            name: 'Open Your devices',
           });
           await expect(devices).toBeVisible();
           await expect(dialog.locator('.share-answer__pairing')).toHaveCSS(
@@ -10397,7 +10397,7 @@ const SCREENS: Screen[] = [
         afterGoto: async (page) => {
           const controls = page.getByRole('group', { name: 'Server controls' });
           await expect(
-            controls.getByRole('button', { name: 'Connect a device' }),
+            controls.getByRole('button', { name: 'Add your phone' }),
           ).toBeVisible();
           await expect(
             controls.getByRole('button', { name: 'Server updates' }),
