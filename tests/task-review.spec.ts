@@ -923,6 +923,7 @@ syncBuiltinESMExports();
           .getByText('Refresh the plan picker · review comments', {
             exact: true,
           })
+          .filter({ visible: true })
           .first(),
       ).toBeVisible();
       await device.screenshot({
