@@ -93,11 +93,12 @@ uses v1 through a disposable local endpoint. The separate
 [prebuilt installer smoke](../../scripts/smoke-install-prebuilt-archive.sh)
 uses two locally built Stable archives and fixture signing keys to exercise
 install, start, upgrade and uninstall without Node.js on the installer's PATH.
-Its workflow covers Linux x64 and macOS arm64; only the Linux leg also installs
-a systemd user service that runs the fixed service launcher, and checks that
+Its workflow covers Linux x64 and macOS arm64; only the Linux legs also install
+a systemd user service that runs the fixed service launcher, and check that
 `station upgrade` hands the upgraded archive to that launcher, which trials
-and commits it before the service serves it.
-These source definitions are
+and commits it before the service serves it. Those legs also stop the service
+with `station service stop` and bring the same version back with
+`station service start`. These source definitions are
 not executed receipts or public-release proof. See the
 [archive install contract](../../docs/guides/release-channel-ports.md#prebuilt-archives-and-source-releases)
 for layout, runtime, upgrade and service boundaries.
