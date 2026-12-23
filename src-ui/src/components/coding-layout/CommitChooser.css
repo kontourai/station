@@ -67,8 +67,11 @@
   white-space: nowrap;
 }
 
-.commit-chooser__tag {
+.commit-chooser__tags {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
   margin-inline-start: auto;
   color: var(--text-secondary);
   font-size: var(--k-text-sm);
@@ -138,11 +141,8 @@
     flex: 1 1 calc(100% - 4rem - var(--space-3));
   }
 
-  .commit-chooser__tag {
-    margin-inline-start: 0;
-  }
-
-  .commit-chooser__path + .commit-chooser__tag {
+  .commit-chooser__tags {
+    flex: 1 1 100%;
     margin-inline-start: calc(4rem + var(--space-3));
   }
 

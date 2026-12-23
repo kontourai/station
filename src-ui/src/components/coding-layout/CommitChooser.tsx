@@ -270,21 +270,23 @@ export function CommitChooser({
                     {/* The end names the file, so the start gives way. */}
                     <bdi>{file.path}</bdi>
                   </span>
-                  {file.staged && (
-                    <span className="commit-chooser__tag">Staged</span>
-                  )}
-                  {undrawn.has(file.path) && isChosen(file) && (
-                    <span className="commit-chooser__tag">
-                      Contents not shown below
-                    </span>
-                  )}
-                  {file.concern && (
-                    <span className="commit-chooser__tag commit-chooser__tag--look">
-                      {isChosen(file)
-                        ? `Check first: ${file.concern}`
-                        : `Left out: ${file.concern}`}
-                    </span>
-                  )}
+                  <span className="commit-chooser__tags">
+                    {file.staged && (
+                      <span className="commit-chooser__tag">Staged</span>
+                    )}
+                    {undrawn.has(file.path) && isChosen(file) && (
+                      <span className="commit-chooser__tag">
+                        Contents not shown below
+                      </span>
+                    )}
+                    {file.concern && (
+                      <span className="commit-chooser__tag commit-chooser__tag--look">
+                        {isChosen(file)
+                          ? `Check first: ${file.concern}`
+                          : `Left out: ${file.concern}`}
+                      </span>
+                    )}
+                  </span>
                 </span>
               </Checkbox>
             </li>
@@ -299,7 +301,7 @@ export function CommitChooser({
                 <span className="commit-chooser__path" title={path}>
                   <bdi>{path}</bdi>
                 </span>
-                <span className="commit-chooser__tag">
+                <span className="commit-chooser__tags">
                   A repository of its own
                 </span>
               </li>

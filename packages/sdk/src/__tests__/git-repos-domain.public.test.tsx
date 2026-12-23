@@ -572,6 +572,7 @@ describe('git writes', () => {
         code: 'secrets',
         error,
         files: [{ path: '.env', reason: 'environment file' }],
+        details: { files: [{ path: '.env', reason: 'environment file' }] },
       }),
     );
     const { result } = renderHook(
@@ -587,6 +588,7 @@ describe('git writes', () => {
     expect(result.current.error).toMatchObject({
       status: 409,
       code: 'secrets',
+      details: { files: [{ path: '.env', reason: 'environment file' }] },
     });
   });
 

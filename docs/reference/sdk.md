@@ -3502,13 +3502,14 @@ If the folder no longer matches `revision`, nothing is committed and the route
 returns `409 changes-moved`. A file left out keeps its change, and stays staged
 if it was. During a merge, cherry-pick or revert Git records everything or
 nothing, so leaving a file out returns `409 partial-merge`. `409 detached-head`
-and `409 no-author` name what to set up first. Station skips nested
-repositories. If the index has unresolved conflicts, `/api/coding/git/commit` returns
-`409 unresolved-conflicts` before staging anything. Resolve and stage those
-files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha,
-changedByHook? }`); the second lists files a Git hook changed.
-The server resolves the Project's own folder from `projectSlug`.
-`workingDir` selects a repository inside it.
+and `409 no-author` name what to set up first. A `409 secrets` names the files
+in `error.details.files`. Station skips nested repositories. If the index has
+unresolved conflicts, `/api/coding/git/commit` returns `409
+unresolved-conflicts` before staging anything. Resolve and stage those files in
+Git before retrying. Success resolves to `GitCommitResult` (`{ sha,
+changedByHook? }`); the second lists files a Git hook changed. The server
+resolves the Project's own folder from `projectSlug`. `workingDir` selects a
+repository inside it.
 
 ### `useGitPushMutation(location)`
 
