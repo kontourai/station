@@ -493,8 +493,12 @@ Changes and Pull requests switch, the branch, Push) and the bar of the Pull
 requests list and of a review. They take the gutter, the gap, the type and the
 control and glyph sizes above, including 44px controls on a phone or touch
 screen in the workbench. A Diff pane placed in another layout keeps 28px
-controls with 44px hit areas; the Pull requests bars space their icons 16px
-apart so those areas do not overlap.
+git-row controls with 44px hit areas, and its Pull requests bars draw their
+icons as 44px boxes side by side. When the branch moves below the switch on a
+phone, each line of the git row is 44px, so no hit area reaches past the
+pane. The Pull requests list and a review, bar included, read in one centred
+60rem column; a narrower pane keeps a 16px gutter for their text, and the bar
+reaches out to the head's 8px.
 
 A phone's head has room for the picker, Back, the name and one or two
 controls. The slots say so (`compact`): the Diff folds its four tools behind
