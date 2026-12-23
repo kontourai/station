@@ -1,0 +1,11 @@
+{
+  "revision": "b14e85438aaa5344102d46e1ef60be1c3fc03e8b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Read the kit token and control claims against ui 1.21.1, and moved this page's lockfile source to that version. The release changes only the light status color values, not token names, motion, contrast exports or controls, so the guidance stays accurate.","inputs":["docs/guides/responsive-ui.md","package.json#/dependencies/@kontourai~1ui","pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1","pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0"]},
+
+    {"path":"docs/guides/theming.md","note":"Read the kit token and control claims against ui 1.21.1, and moved this page's lockfile source to that version. The release changes only the light status color values, not token names, motion, contrast exports or controls, so the guidance stays accurate.","inputs":["docs/guides/theming.md","package.json#/dependencies/@kontourai~1ui","pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1","pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read the kit token and control claims against ui 1.21.1, and moved this page's lockfile source to that version. The release changes only the light status color values, not token names, motion, contrast exports or controls, so the guidance stays accurate.","inputs":["docs/patterns/frontend.md","package.json#/dependencies/@kontourai~1ui","pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1","pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0"]}
+  ]
+}

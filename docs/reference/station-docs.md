@@ -101,7 +101,7 @@ omits that finding rather than treating an unknown inventory as empty.
 
 Projects present themselves as layouts — arrangements of panels for a particular way of working. Layouts can come from Station or from plugins, so a project page can be a chat surface, a review workbench, a readiness console, or a domain-specific vertical.
 
-Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's Conversation and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
+Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's **Chat** tab and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
 
 **Recap Project** prepares a prompt to review in the Room. Choose an Agent and
 explicitly **Ask in room** to request a cited recap with freshness and coverage
@@ -109,8 +109,8 @@ limits. Preparing it does not execute work or replace an existing draft.
 
 Open the Project’s **Files** tab. Under **Folder and repositories**, check the
 project folder, manage repositories and connections, review learning, and
-inspect any enabled S3 prefixes. Use **Knowledge libraries** to register or
-attach a library and import documents. Use **Knowledge** for document
+inspect any enabled S3 prefixes. Use **Knowledge libraries** to create,
+register or attach a library and import documents. Use **Knowledge** for document
 categories and project rules.
 
 Repositories appear as provider and owner/repository links. Used for new chats names the selected repository; checkout details name the owning Station beside local paths. Source and Station access can show bounded operator-only GitHub CLI observations with the Repository sign-in details preview enabled. CLI sign-in and scopes do not prove repository permissions. Source registration does not grant execution or expose connector credentials. Project Knowledge registrations bind to the durable Project ID; an older unbound registration needs explicit operator attachment. Experimental S3 sources remain disabled by default pending AWS acceptance. See the [Knowledge guide](../guides/knowledge.md) and [Project membership](../design/project-membership.md).
@@ -284,9 +284,11 @@ one-time timestamp (`at`); manual runs are also supported. The product calls
 these Automations. The form starts with instructions, then offers wall-clock
 presets and exact intervals with a schedule read-back. A job with a `target` runs each time as a turn in its
 conversation, on that conversation's engine and approval mode, and its result
-is in the chat; a job without one invokes a Station-engine Agent with
-unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. `add_job` can create a paused built-in
+is in the chat. A Project schedule starts a Task in that Project under the
+creator's current permissions. An external monitor observes its source and
+can start a bounded Task. Other jobs without a target invoke a Station-engine
+Agent with unattended-deny approval policy and write output to a file.
+The scheduler records each outcome. `add_job` can create a paused built-in
 automation with `enabled: false`. `propose_job` accepts a readable
 `displayName` on its own and Station derives the stored slug on approval.
 Approval creates the exact proposed job. Editing makes a separate automation

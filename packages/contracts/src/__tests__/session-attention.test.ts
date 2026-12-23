@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'vitest';
+import type { OrchestrationSessionSummary } from '../orchestration.js';
 import type { ProviderSession } from '../provider.js';
 import {
+  orchestrationLifecycleLabel,
   type SessionAttentionSubject,
   sessionAttentionDisposition,
+  sessionLadderWord,
 } from '../session-attention.js';
 import { SESSION_LIFECYCLE_STATES } from '../session-lifecycle.js';
 
@@ -42,6 +45,58 @@ function* allSubjects(): Generator<SessionAttentionSubject> {
 }
 
 describe('sessionAttentionDisposition ordering (station#3227 B1)', () => {
+  test.each([true, false])(
+    'a current loss stays Blocked across transport closure (answerable %s)',
+    (answerable) => {
+      const observedAt = '2026-12-20T00:00:00.000Z';
+      const session: OrchestrationSessionSummary = {
+        threadId: 'session',
+        provider: 'claude',
+        controlMode: 'station-owned',
+        createdAt: observedAt,
+        updatedAt: observedAt,
+        isLoaded: false,
+        isPersisted: true,
+        eventCount: 3,
+        lifecycleState: 'blocked',
+        status: 'closed',
+        answerability: answerable
+          ? { answerable: true }
+          : {
+              answerable: false,
+              qualification: 'provider_absent',
+              observedBy: 'station',
+              observedAt,
+            },
+        turnObservationLost: {
+          boundaryId: 'b',
+          providerTurnId: 't',
+          invocationId: 'i',
+        },
+      };
+      expect(sessionAttentionDisposition(session)).toEqual({
+        state: 'awaiting',
+        via: 'blocked',
+      });
+      expect(orchestrationLifecycleLabel(session)).toBe('Needs attention');
+      expect(sessionLadderWord(session)).toBe('Blocked');
+      expect(
+        orchestrationLifecycleLabel({
+          ...session,
+          turnObservationLost: undefined,
+          pendingReview: true,
+        }),
+      ).toBe('Completed');
+      expect(
+        orchestrationLifecycleLabel({
+          ...session,
+          turnObservationLost: undefined,
+          lifecycleState: 'idle',
+        }),
+      ).toBe('Completed');
+    },
+  );
+
   test('`failed` outranks everything — including a closed transport status and a sticky pendingReview (#1296)', () => {
     for (const subject of allSubjects()) {
       if (subject.lifecycleState !== 'failed') continue;

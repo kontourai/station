@@ -1,6 +1,6 @@
 {
   "kind": "controlled-component-captures",
-  "meaning": "Before and after access refusal in the same current component, not a comparison of code revisions. Actual route/SDK cache behavior is established by the caller tests separately. Other images illustrate current working configuration, compaction, supervision, and usage fixtures.",
+  "meaning": "The learning comparisons show access granted and refused in the same components. Separate caller tests cover route and SDK cache behavior. The other images show working configuration, compaction, supervision and usage fixtures.",
   "limits": [
     "No live account, provider, billing, installed/native or Windows acceptance",
     "Synthetic owner DTOs; no production user content"
@@ -18,7 +18,7 @@
     "pageErrors": []
   },
   "sourceFilesRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
-  "sourceFilesScope": "The source hashes below are the bytes the working-configuration, compaction, supervision and usage captures were rendered from. The learning captures were retaken later; their sources are under learningCaptures.",
+  "sourceFilesScope": "The working configuration, compaction and supervision images use the original source revision below. See learningCaptures and usageCapture for the later captures.",
   "sourceFiles": [
     {
       "path": "packages/sdk/src/query-domains/learningReview.ts",
@@ -31,10 +31,6 @@
     {
       "path": "src-ui/src/components/editor-controls.css",
       "sha256": "e70c06cdb1aff3b22b266995d1b7ce8316e5193dad7c1ebc0e59c2d7d1ec9d0a"
-    },
-    {
-      "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
-      "sha256": "d4fa3f778d80491346f5db115466601230dbc23b98a2b6456bf560fd7ce3de41"
     },
     {
       "path": "src-ui/src/index.css",
@@ -137,6 +133,28 @@
       "agent-efficiency-learning-1440-dark.png"
     ]
   },
+  "usageCapture": {
+    "capturedRevision": "aa974f8e557e4ec94cca84470c993bfa99cb821a",
+    "harness": "Chromium and the shared choice controls browser fixture mounted UsageRollupPanel with the app styles and bundled fonts in UTC. The synthetic response covers two of three turns. Claude Code reports 120 input and 38 output tokens and 0.37 USD. Codex reports 53 input and 24 output tokens with no cost. A completed Task remains visible on an empty receipt page. Expand Tokens & costs and turn off estimates. Capture the light desktop panel. Both themes fit both widths without horizontal scrolling.",
+    "viewports": [
+      "390x844 touch",
+      "1440x900"
+    ],
+    "sourceFiles": [
+      {
+        "path": "src-ui/src/components/usage-stats/UsageRollupPanel.tsx",
+        "sha256": "b3ad61173278e0290835189870af7c4de2425cd9eb1e374f78f562da9dd0db55"
+      },
+      {
+        "path": "src-ui/src/components/usage-stats/UsageRollupPanel.css",
+        "sha256": "4e72e8e557e1d3b5f33f351c890770a54460d5dccb13e3358ab191e4895980bc"
+      },
+      {
+        "path": "src-ui/src/index.css",
+        "sha256": "19fc4e5a7890f0a1203f0b75814e2532c28ac750406b93d635c0f4b8a1c31677"
+      }
+    ]
+  },
   "artifacts": [
     {
       "path": "agent-efficiency-learning-390-light.png",
@@ -168,7 +186,7 @@
     },
     {
       "path": "agent-efficiency-usage.png",
-      "sha256": "0bb86aa091669a95f24137fc10ae4acd658901ebe32c27212d1a3d1c5f7364a9"
+      "sha256": "a8d6309a27da75cbb78a7f864e42ca387eb63eddafbcc431a094a285836ec617"
     }
   ]
 }

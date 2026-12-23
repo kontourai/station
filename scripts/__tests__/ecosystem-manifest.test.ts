@@ -22,6 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 import { createPackagedReleaseManifest } from '../lib/container-release-metadata.mjs';
 import { rollingManifestUrl } from '../lib/public-release-locations.mjs';
 import {
@@ -135,7 +136,7 @@ describe('ecosystem manifest', () => {
   });
 
   it('runs the clean-macOS dry-run before the owner-gated publish boundary', () => {
-    const contents = readFileSync(workflow, 'utf8');
+    const contents = resolveReviewedRunners(readFileSync(workflow, 'utf8'));
     expect(contents).toContain('runs-on: macos-latest');
     expect(contents).toContain(
       'scripts/exercise-ecosystem-packaging-dry-run.sh',

@@ -1,0 +1,39 @@
+{
+  "revision": "e0a68f7917980fccc024a36aad8f43e0ad90a0ca",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the reference to Monitoring. The usage chart, group menu and breakdown reuse the existing rollup. The recorded abstraction findings and telemetry ownership remain accurate.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Fleet placement in Chromium with long Station names and explicit selection. The draft remains unsent and the composer still owns dispatch.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/FleetPlacement.browser.test.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the Usage disclosure in MonitoringView. The surrounding section now supplies the heading and the same Monitoring navigation and access apply.","inputs":["docs/design/developer-surface.md","src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Reviewed the shared checkbox recipe and its exclusions. Styling stays in the existing control recipe and the component hygiene check found no additions.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed account activity, allowance history and currency choice handlers. Menu selection keeps account scope, provider permissions and sign-in paths intact.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Updated the receiving Station steps to use the positive intake switch. Checked its inverse draining value, explicit save, unchanged task limit and separate local work.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/RunnerCapacityControls.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Documented grouping, the top five token bars, paged details, source coverage and rate provenance. Confirmed zero and missing values, mixed currencies and partially priced estimates in focused tests.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/OutsideEngineUsage.tsx","src-ui/src/components/usage-stats/UsageRollupPanel.tsx","src-ui/src/components/usage-stats/UsageViews.tsx","src-ui/src/pages/ProfilePage.tsx","src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed shared control recipes, visible keyboard focus and mobile target rules. The existing ChoiceMenu and Toggle owners handle selection and state.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the device estimate switch in a mounted Usage and chat session, retaining reported costs. Fleet tests now operate the intake switch with the existing save and preview behavior.","inputs":["docs/user/settings.md","src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the shared providers example against Profile. Only the nested Usage heading is suppressed. Existing provider context and dependencies are unchanged.","inputs":["examples/shared-providers/README.md","src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Inspected the dated compaction fixture. Its automatic checkbox has since become a switch. The threshold and retained Task state still apply. The guide distinguishes this historical image from the current layout.","inputs":["docs/learn/media/agent-efficiency-compaction.png","src-ui/src/components/conversation-stats/ContextCompactionControl.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the historical usage fixture with an incomplete source and a wide table. The guide now describes the current expandable layout. Original capture provenance and billing limitations remain unchanged.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Inspected updates-after-390-dark.png against the shared checkbox change. The update preference uses the existing switch. Release actions and the recorded update state remain unchanged. The dated fixture is preserved.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Inspected updates-after-1440-light.png against the shared checkbox change. The update preference uses the existing switch. Release actions and the recorded update state remain unchanged. The dated fixture is preserved.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Inspected updates-history-after-390-dark.png against the shared checkbox change. The update preference uses the existing switch. Release actions and the recorded update state remain unchanged. The dated fixture is preserved.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Inspected updates-notes-after-390-light.png against the shared checkbox change. The update preference uses the existing switch. Release actions and the recorded update state remain unchanged. The dated fixture is preserved.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Added the current breakdown, partial pricing and receipt path. Identified the older compaction and usage layouts in the controlled examples and retained their original evidence limits.","inputs":["docs/guides/agent-efficiency.md"]}
+  ]
+}

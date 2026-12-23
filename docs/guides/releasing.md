@@ -62,7 +62,7 @@ separate claims.
 
 ## Dependency advisory admission
 
-Feature PRs, merge groups and Nightly builds do not run advisory audits. One
+Feature PRs, merge groups and Nightly builds do not wait for advisory audits. One
 central six-hourly scan owns disclosure tracking; its assigned owner and
 operational-versus-finding distinction are documented in
 [dependency security](dependency-security.md#where-the-scan-runs).
@@ -88,8 +88,10 @@ old tag staging/reruns remain tag-owned YAML. Protected publication/provider
 environments must enforce the admitted workflow source. Main-dispatched release
 publication can check old source afresh, but pre-pnpm-11/lock-v9 sources fail
 closed rather than gaining compatibility by passing a tag name.
-Nightly calls skip advisory execution, not their signing, integrity, provenance,
-functional or provider checks. Local tests do not establish completed hosted
+Nightly scans its own source and checks the decision before each publisher. By
+default a bad decision only warns; see
+[Nightly publication](dependency-security.md#nightly-publication). Signing,
+integrity, provenance, functional and provider checks always block. Local tests do not establish completed hosted
 publication or all-artifact acceptance.
 
 ### Expired release scans
@@ -117,7 +119,7 @@ undo an earlier write or replace the signature and provenance checks.
 | Main source qualification | Every full-regression phase and Android viewport tests | Opens or updates one repair episode; source remains unqualified |
 | Scheduled delivery validation | All five packaging/platform families after successful source qualification | Retains delivery failure; does not turn the source receipt into artifact proof |
 | Internal development | Local/dev build with focused and smoke evidence | Must be identified as unqualified; never advertised as a qualified RC or Stable |
-| Nightly | Exact-source lint, typecheck, native boundary and critical browser smoke, then signed artifact and platform/provider gates | Failed source or artifact admission blocks publication |
+| Nightly | Exact-source lint, typecheck, native boundary and critical browser smoke, then signed artifact and platform/provider gates. Publishers also check a dependency security decision | Failed source or artifact admission blocks publication; a failed security decision warns unless [enforcement](dependency-security.md#nightly-publication) is on |
 | Release candidate | Frozen qualified source, Stable-identity signed/staged inventory, store test delivery, installation/update evidence and owner-approved prerelease | Blocks RC publication |
 | Stable | Authenticated transfer of accepted RC bytes and store builds, current qualification/advisory admission and verified public authorities; or a separately accepted direct-final draft | Blocks final publication |
 
@@ -128,7 +130,7 @@ The authorities are [CI](../../.github/workflows/ci.yml),
 compatibility. `PR: CI` owns it and shares the affected-test plan rather than
 installing and computing it again in another workflow. It checks the
 candidate diff and validates the exact same-run affected-test plan, requiring
-all bounded `fast-checks` evidence. Unknown/global paths and broad consumer
+the repository source scans and all bounded `fast-checks` evidence. Unknown/global paths and broad consumer
 coverage remain explicitly deferred to main/release full qualification
 ([merge integration](testing.md#merge-integration-required)). A passing queue
 check is not a full source-qualification receipt. Security, Windows portable
@@ -245,7 +247,7 @@ The [evidence resolver](../../scripts/qualification-evidence.mjs) can reuse a
 successful run for the same exact source from an admitted main, release or
 manual `PR: CI` workflow, within 24 hours. Historical Nightly runs that actually
 completed full qualification remain eligible; the new usability gate is not.
-It requires all twelve canonical source jobs (including three process-heavy
+It requires all fourteen canonical source jobs (including five process-heavy
 slices) to have completed successfully in
 the current run attempt, bound to the same source, plus an unexpired receipt
 artifact and a final run/attempt identity check. Trusted main and historical
@@ -348,10 +350,10 @@ command above; failed-source repair stays in its existing bounded episode.
 
 `STATION_QUALIFICATION_RUNNER_PROFILE` selects `free` (default), `expanded` or `custom`.
 Free runs at most two ordinary and one process-heavy corpus jobs concurrently;
-Expanded runs four and two. On Free the three process-heavy slices therefore
-run one after another, not side by side; each slice gets about a third of
-the files and its own 30-minute deadline. That headroom is unmeasured until
-a hosted run reports per-slice durations. Every matrix leg and canonical phase remains.
+Expanded runs four and two. On Free the five process-heavy slices therefore
+run one after another, not side by side; each slice gets about a fifth of
+the files and its own 30-minute deadline. With three slices the longest took
+25 minutes on 2026-12-22 and passed 30 the next day. Every matrix leg and canonical phase remains.
 Unknown profiles fail before fanout. Custom requires positive integer
 `STATION_QUALIFICATION_ORDINARY_SLOTS` (1–4),
 `STATION_QUALIFICATION_PROCESS_HEAVY_SLOTS` (1–2), and
@@ -369,7 +371,9 @@ each on top of the one ahead of it, with up to three entries per merge batch.
 One merge-group build peaked at seven concurrent jobs when measured on
 2026-11-13. Measured across all workflows from 06:46Z to 17:30Z on 2026-11-14,
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
-inside the twelve-runner reserve; the reserve stays a planning bound. PR source
+inside the twelve-runner reserve; the reserve stays a planning bound. Each build
+has since gained the source scans, one job of about six minutes, so two builds
+can reach thirteen; that has not been measured. PR source
 computation is bounded separately at nine slots for ordinary PRs (five shard,
 three statics and one for the release-bot PR; see [testing](testing.md)). Every
 leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
@@ -397,6 +401,12 @@ group described above; integration uses source-specific groups and release
 qualification has its own group. The class input is validated before fanout.
 These groups do not reserve slots across other repositories.
 
+The bounds above were sized for GitHub's shared pool of twenty runners and have
+not been remeasured with a
+[paid provider](private-runner-partition.md#choosing-who-runs-ci), which sets no
+job limit. They apply to every job that runs on GitHub. The PR slots apply only
+while PR checks run there.
+
 The current operating choice is the existing Free shared pool. Coordinate
 repository budgets before increasing concurrency: Station, Flow Agents and
 other organization workflows compete for the same total and macOS limits.
@@ -417,7 +427,8 @@ iOS build to the macOS critical path. Other workflows still compete for the
 shared pool. An admitted iOS build can run after a failed macOS job if the
 workflow is still active. GitHub has cancelled macOS jobs it could not place
 on busy weekdays. A failed or cancelled build blocks native cohort
-publication. The npm Nightly CLI can still publish after source admission.
+publication. The npm Nightly CLI can still publish after source admission and
+its security decision.
 Portable publication requires source admission and the native staging plan's
 reservation outputs. Recover a runner cancellation as a staging failure.
 
@@ -598,9 +609,11 @@ trigger admission is not check success or publication proof.
    product number (`0.2.0` for the first planned full-release train); published
    CLI/library packages keep independent versions. See
    [version authority](native-releases.md#product-version-and-release-cut).
-2. Qualify that exact source, or reuse an admitted receipt within its original
+2. Run both [advisory scans](dependency-security.md#before-tagging-a-release) on
+   that source, so a known finding stops the release before a full qualification.
+   Then qualify that exact source, or reuse an admitted receipt within its original
    24-hour lifetime. A green ancestor or diagnostic subset does not qualify it.
-3. Create an immutable signed `vX.Y.Z-rc.N` tag, N from 1 to 98. `Release: Stage`
+3. Run both scans again just before tagging, then create an immutable signed `vX.Y.Z-rc.N` tag, N from 1 to 98. `Release: Stage`
    builds Stable identity and bare `X.Y.Z`, delivers the store test builds, and
    creates its draft only after platform, signing, advisory, provenance and
    inventory gates pass. Retain failed tags and receipts; do not move them.

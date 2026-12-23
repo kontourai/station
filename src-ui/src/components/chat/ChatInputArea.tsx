@@ -294,6 +294,7 @@ interface ChatInputAreaProps {
    */
   busyQueueTakesFiles?: boolean;
   busySteeringUnavailableReason?: string;
+  busySteeringDiagnostic?: string;
   /** Hold the draft as a follow-up instead of steering the open turn. */
   onQueueFollowUp?: () => Promise<void>;
   queueToolbarRef?: (element: HTMLDivElement | null) => void;
@@ -469,7 +470,8 @@ interface ChatInputAreaProps {
    */
   modelResetOffered?: boolean;
   onModelClose: () => void;
-  onModelOpen: () => void;
+  /** Omit for a fixed reply target. A known identity remains visible. */
+  onModelOpen?: () => void;
   onModelRuntimeOptionChange: (
     key: string,
     value: string | number | boolean | null | undefined,
@@ -502,6 +504,8 @@ interface ChatInputAreaProps {
   voiceError?: string;
   onVoiceStart?: () => void;
   onVoiceStop?: () => void;
+  /** Discards a recording without adding its words. */
+  onVoiceCancel?: () => void;
   /**
    * Delegate / Commands / Files / Task-context grouped into one "+" menu
    * (docs/design/chat-composer.md §3.2). Omitted when the active session has
@@ -959,6 +963,7 @@ type ChildReplyProps = Pick<
   | 'voiceError'
   | 'onVoiceStart'
   | 'onVoiceStop'
+  | 'onVoiceCancel'
   | 'turnInFlight'
   | 'allowDraftWhileDisabled'
   | 'onRestorePortableDraft'
@@ -1045,6 +1050,7 @@ function ChatInputAreaContent({
   busySteeringKind = 'native',
   busyQueueTakesFiles = false,
   busySteeringUnavailableReason,
+  busySteeringDiagnostic,
   busyFollowUp = 'queue',
   onQueueFollowUp,
   followUpPresentation,
@@ -1143,6 +1149,7 @@ function ChatInputAreaContent({
   voiceError,
   onVoiceStart,
   onVoiceStop,
+  onVoiceCancel,
   secondaryActions,
   secondaryActionsPending = false,
   agentLabel,
@@ -1518,8 +1525,6 @@ function ChatInputAreaContent({
   ]
     .filter(Boolean)
     .join(' ');
-  // A turn is in flight. Steer is the default on engines that can take
-  // mid-turn input; otherwise Enter queues until this turn finishes.
   const mentionLocation =
     workingDirectory && mentionProjectSlug
       ? { projectSlug: mentionProjectSlug, workingDir: workingDirectory }
@@ -2054,7 +2059,7 @@ function ChatInputAreaContent({
       const priority = transcriptSpace < -0.5;
       // A dock held at its minimum height above a tall keyboard extends past
       // the top of what the person can see; the transcript's own Discard can
-      // sit in that hidden part, so only the visible transcript counts.
+      // sit in that hidden part even if there is room below it.
       const hiddenAbove = Math.max(
         0,
         (window.visualViewport?.offsetTop ?? 0) -
@@ -2063,8 +2068,8 @@ function ChatInputAreaContent({
       body.toggleAttribute(
         'data-composer-retry-action',
         !priority &&
-          transcriptSpace - hiddenAbove <
-            RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
+          (hiddenAbove > 0 ||
+            transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX) &&
           root.querySelector('.chat-input__queued-retry-actions') !== null,
       );
       if (priority) {
@@ -2159,6 +2164,9 @@ function ChatInputAreaContent({
     });
     const observeRows = () => {
       observer.disconnect();
+      // The keyboard can consume the safe-area padding without resizing
+      // the field. Recompute the reserved height when the content box changes.
+      observer.observe(root);
       observer.observe(textarea);
       if (body) {
         observer.observe(body);
@@ -2460,7 +2468,9 @@ function ChatInputAreaContent({
               : 'Switch to Steer'
           : queuesFiles
             ? 'Messages with attachments are queued.'
-            : (busySteeringUnavailableReason ?? modeLabel)
+            : (busySteeringDiagnostic ??
+              busySteeringUnavailableReason ??
+              modeLabel)
       }
       aria-pressed={canSteer ? steeringSelected : undefined}
       tabIndex={hideMobileSubmit ? -1 : 0}
@@ -2484,7 +2494,6 @@ function ChatInputAreaContent({
     // biome-ignore lint/a11y/noStaticElementInteractions: delegates pointer focus protection for composer buttons.
     <div
       className="chat-input"
-      data-surface="composer"
       data-phone-compact={phoneCompact || undefined}
       data-turn-live={turnInFlight || undefined}
       data-has-draft={hasSendableDraft || undefined}
@@ -2574,7 +2583,7 @@ function ChatInputAreaContent({
         </div>
       </div>
 
-      <div className="chat-input__capsule">
+      <div className="chat-input__capsule" data-surface="composer">
         {phoneCompact && (
           <div className="chat-input__phone-leading">
             {(!childReply || modelSupportsAttachments) && (
@@ -3344,8 +3353,14 @@ function ChatInputAreaContent({
               voiceState !== undefined &&
               onVoiceStart &&
               onVoiceStop &&
-              (!phoneCompact || (!hasSendableDraft && !suggestion)) && (
+              // Typing beside a recording must not take its Stop away.
+              (!phoneCompact ||
+                (!hasSendableDraft && !suggestion) ||
+                voiceState === 'listening' ||
+                voiceState === 'transcribing') && (
                 <VoiceOrb
+                  // A press still checking the Station belongs to its chat.
+                  key={sessionId}
                   state={voiceState}
                   supported={voiceSupported ?? false}
                   unsupportedReason={voiceUnsupportedReason}
@@ -3356,6 +3371,8 @@ function ChatInputAreaContent({
                   }
                   onStart={onVoiceStart}
                   onStop={onVoiceStop}
+                  onCancel={onVoiceCancel}
+                  rightAnchored={phoneCompact}
                   call={call}
                 />
               )
@@ -3456,52 +3473,54 @@ function ChatInputAreaContent({
           <span className="chat-controls-row__spacer" />
           {contextMeter}
           {!phoneCompact && autopilot}
-          <div className="composer-choices chat-input__settings">
-            <AgentModelChip
-              buttonRef={modelButtonRef}
-              agentMark={agentIcon}
-              engineId={
-                agentIcon && agentIconEngine === sessionEngineId
-                  ? undefined
-                  : sessionEngineId
-              }
-              // The trigger shows the model without its route
-              // ("zai-coding-plan/GLM-5.4" reads "GLM-5.4"), as the start
-              // composer and the chat header do; the accessible name, the
-              // description and the picker keep it whole.
-              model={shortModelLabel(
-                modelLabel,
-                availableModels.map((option) => modelOptionLabel(option)),
-              )}
-              effort={effortLabel}
-              label={modelAccessibleLabel}
-              description={modelDescription}
-              // The move shows on the closed trigger; a next-turn move has
-              // its own notice above the draft instead.
-              notice={
-                agentEngineMove && !agentEngineMove.nextTurn
-                  ? 'Default differs'
-                  : undefined
-              }
-              safety={
-                showApprovalMode &&
-                (approval.displayedMode === 'never' ||
-                  approval.hasPendingState ||
-                  approvalModeOverride?.state === 'requested')
-                  ? approval.approvalLabel
-                  : undefined
-              }
-              open={modelPickerOpen}
-              disabled={childReply}
-              onOpen={() => {
-                modelReturnDraft.current =
-                  textareaRef.current === document.activeElement
-                    ? textareaRef.current
-                    : null;
-                onModelOpen?.();
-              }}
-            />
-          </div>
+          {(onModelOpen || childReply || model || setupAgentLabel) && (
+            <div className="composer-choices chat-input__settings">
+              <AgentModelChip
+                buttonRef={modelButtonRef}
+                agentMark={agentIcon}
+                engineId={
+                  agentIcon && agentIconEngine === sessionEngineId
+                    ? undefined
+                    : sessionEngineId
+                }
+                // The trigger shows the model without its route
+                // ("zai-coding-plan/GLM-5.4" reads "GLM-5.4"), as the start
+                // composer and the chat header do; the accessible name, the
+                // description and the picker keep it whole.
+                model={shortModelLabel(
+                  modelLabel,
+                  availableModels.map((option) => modelOptionLabel(option)),
+                )}
+                effort={effortLabel}
+                label={modelAccessibleLabel}
+                description={modelDescription}
+                // The move shows on the closed trigger; a next-turn move has
+                // its own notice above the draft instead.
+                notice={
+                  agentEngineMove && !agentEngineMove.nextTurn
+                    ? 'Default differs'
+                    : undefined
+                }
+                safety={
+                  showApprovalMode &&
+                  (approval.displayedMode === 'never' ||
+                    approval.hasPendingState ||
+                    approvalModeOverride?.state === 'requested')
+                    ? approval.approvalLabel
+                    : undefined
+                }
+                open={modelPickerOpen}
+                disabled={!onModelOpen}
+                onOpen={() => {
+                  modelReturnDraft.current =
+                    textareaRef.current === document.activeElement
+                      ? textareaRef.current
+                      : null;
+                  onModelOpen?.();
+                }}
+              />
+            </div>
+          )}
           {/* On a phone Send and the mode picker take no room until there is
               something to send, so Stop sits after them, at the row's edge,
               and typing never moves it. Desktop keeps Stop first; its mode
@@ -3764,6 +3783,7 @@ export function ChildInstructionForm({
         voiceError={voice?.error}
         onVoiceStart={voice?.onStart}
         onVoiceStop={voice?.onStop}
+        onVoiceCancel={voice?.onCancel}
       />
     );
   const ready = !!text.trim() && !!onSubmit && !sending;

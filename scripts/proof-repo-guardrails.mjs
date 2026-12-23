@@ -162,7 +162,7 @@ if (systemRuntime.includes('await fetch(')) {
 const catalog = readRequiredSource(
   '../packages/sdk/src/query-domains/catalog.ts',
 );
-if (catalog.includes('fetch(')) {
+if (hasRawFetchCall(catalog)) {
   errors.push(
     'catalog.ts must not inline HTTP transport after extracting catalogRequests.ts.',
   );
@@ -218,7 +218,7 @@ if (skillsQueryDomain.includes('useConvertSkillToPlaybookMutation')) {
 // views carry what it used to. These guardrails follow the surface rather than
 // the noun: the view that absorbed it must not carry the retired surface back.
 const skillsView = readRequiredSource('../src-ui/src/views/SkillsView.tsx');
-if (skillsView.includes('fetch(')) {
+if (hasRawFetchCall(skillsView)) {
   errors.push('SkillsView must not issue raw fetch() calls.');
 }
 for (const retiredInlineSkillsSnippet of [
@@ -284,7 +284,7 @@ if (existsSync(promptsViewPath)) {
 }
 
 const registryView = readRequiredSource('../src-ui/src/views/RegistryView.tsx');
-if (registryView.includes('fetch(')) {
+if (hasRawFetchCall(registryView)) {
   errors.push('RegistryView must not issue raw fetch() calls.');
 }
 if (!registryView.includes('useRegistryItemsQuery')) {
@@ -304,7 +304,7 @@ if (!integrationsView.includes('useIntegrationsQuery')) {
 const projectsContext = readRequiredSource(
   '../src-ui/src/contexts/ProjectsContext.tsx',
 );
-if (projectsContext.includes('fetch(')) {
+if (hasRawFetchCall(projectsContext)) {
   errors.push('ProjectsContext must not issue raw fetch() calls.');
 }
 if (!projectsContext.includes('useProjectsQuery')) {
@@ -327,27 +327,19 @@ const agentsContext = readRequiredSource(
 if (hasRawFetchCall(agentsContext)) {
   errors.push('AgentsContext must not issue raw fetch() calls.');
 }
-for (const requiredHook of [
-  'useAgentsQuery',
-  // Either create-mutation variant satisfies the intent (the shared SDK
-  // hook, never raw fetch): the Detailed variant is the same mutation
-  // preserving the create envelope's warnings (station#3027 Enable).
-  ['useCreateAgentDetailedMutation', 'useCreateAgentMutation'],
-  'useUpdateAgentMutation',
-  'useDeleteAgentMutation',
-]) {
-  const candidates = Array.isArray(requiredHook)
-    ? requiredHook
-    : [requiredHook];
-  if (!candidates.some((hook) => agentsContext.includes(hook))) {
-    errors.push(`AgentsContext must use ${candidates.join(' or ')}.`);
-  }
+if (!agentsContext.includes('useAgentsQuery')) {
+  errors.push('AgentsContext must use useAgentsQuery.');
 }
+// Startup loads AgentsContext, so it only reads. The Agent editor owns every
+// write, checked with the other write owners below.
+const agentEditor = readRequiredSource(
+  '../src-ui/src/views/agent-editor/useAgentsViewModel.ts',
+);
 
 const authContext = readRequiredSource(
   '../src-ui/src/contexts/AuthContext.tsx',
 );
-if (authContext.includes('fetch(')) {
+if (hasRawFetchCall(authContext)) {
   errors.push('AuthContext must not issue raw fetch() calls.');
 }
 for (const requiredHook of ['useAuthStatusQuery', 'useRenewAuthMutation']) {
@@ -359,7 +351,7 @@ for (const requiredHook of ['useAuthStatusQuery', 'useRenewAuthMutation']) {
 const analyticsContext = readRequiredSource(
   '../src-ui/src/contexts/AnalyticsContext.tsx',
 );
-if (analyticsContext.includes('fetch(')) {
+if (hasRawFetchCall(analyticsContext)) {
   errors.push('AnalyticsContext must not issue raw fetch() calls.');
 }
 if (!analyticsContext.includes('useAnalyticsRescanMutation')) {
@@ -406,7 +398,7 @@ for (const requiredHelper of [
 const monitoringContext = readRequiredSource(
   '../src-ui/src/contexts/MonitoringContext.tsx',
 );
-if (monitoringContext.includes('fetch(')) {
+if (hasRawFetchCall(monitoringContext)) {
   errors.push('MonitoringContext must not issue raw fetch() calls.');
 }
 for (const requiredHook of [
@@ -1411,6 +1403,17 @@ const browserPushRegistration = readRequiredSource(
 );
 for (const [label, source, owner, helpers] of [
   [
+    'Agent editor',
+    agentEditor,
+    '@kontourai/station-sdk',
+    [
+      // The Detailed variant keeps the create envelope's warnings (#3027).
+      'useCreateAgentDetailedMutation',
+      'useUpdateAgentMutation',
+      'useDeleteAgentMutation',
+    ],
+  ],
+  [
     'usePushNotifications',
     pushNotifications,
     './web-push-browser-registration',
@@ -1544,7 +1547,7 @@ if (!enginesPage.includes('useEngineConnectionsQuery')) {
 const providerSettingsView = readRequiredSource(
   '../src-ui/src/views/ProviderSettingsView.tsx',
 );
-if (providerSettingsView.includes('fetch(')) {
+if (hasRawFetchCall(providerSettingsView)) {
   errors.push('ProviderSettingsView must not issue raw fetch() calls.');
 }
 if (!providerSettingsView.includes('useModelConnectionsQuery')) {
@@ -1568,7 +1571,7 @@ if (!knowledgeConnectionView.includes('useGlobalKnowledgeStatusQuery')) {
 const customizeGroups = readRequiredSource(
   '../src-ui/src/views/customize/useCustomizeGroups.ts',
 );
-if (customizeGroups.includes('fetch(')) {
+if (hasRawFetchCall(customizeGroups)) {
   errors.push('The Customize list must not issue raw fetch() calls.');
 }
 // The `/connections` resolver this replaced once carried its own attention
@@ -1629,7 +1632,7 @@ if (hasRawFetchCall(projectFrame)) {
 }
 
 const aiEnrichHook = readRequiredSource('../src-ui/src/hooks/useAIEnrich.ts');
-if (aiEnrichHook.includes('fetch(')) {
+if (hasRawFetchCall(aiEnrichHook)) {
   errors.push('useAIEnrich must not issue raw fetch() calls.');
 }
 if (!aiEnrichHook.includes('invoke(')) {
@@ -1637,7 +1640,7 @@ if (!aiEnrichHook.includes('invoke(')) {
 }
 
 const brandingHook = readRequiredSource('../src-ui/src/hooks/useBranding.ts');
-if (brandingHook.includes('fetch(')) {
+if (hasRawFetchCall(brandingHook)) {
   errors.push('useBranding must not issue raw fetch() calls.');
 }
 if (!brandingHook.includes('useBrandingQuery')) {
@@ -1647,7 +1650,7 @@ if (!brandingHook.includes('useBrandingQuery')) {
 const recentAgentsHook = readRequiredSource(
   '../src-ui/src/hooks/useRecentAgents.ts',
 );
-if (recentAgentsHook.includes('fetch(')) {
+if (hasRawFetchCall(recentAgentsHook)) {
   errors.push('useRecentAgents must not issue raw fetch() calls.');
 }
 if (!recentAgentsHook.includes('telemetry.track')) {
@@ -1726,7 +1729,7 @@ if (
 const newProjectModal = readRequiredSource(
   '../src-ui/src/components/modals/NewProjectModal.tsx',
 );
-if (newProjectModal.includes('fetch(')) {
+if (hasRawFetchCall(newProjectModal)) {
   errors.push('NewProjectModal must not issue raw fetch() calls.');
 }
 for (const requiredHook of [
@@ -1739,7 +1742,7 @@ for (const requiredHook of [
 }
 
 const settingsView = readRequiredSource('../src-ui/src/views/SettingsView.tsx');
-if (settingsView.includes('fetch(')) {
+if (hasRawFetchCall(settingsView)) {
   errors.push('SettingsView must not issue raw fetch() calls.');
 }
 if (!settingsView.includes('useConfigProvenanceQuery')) {
@@ -1810,7 +1813,7 @@ if (!layoutAssignmentModal.includes('selectedProjects.size')) {
 }
 
 const agentsView = readRequiredSource('../src-ui/src/views/AgentsView.tsx');
-if (agentsView.includes('fetch(')) {
+if (hasRawFetchCall(agentsView)) {
   errors.push('AgentsView must not issue raw fetch() calls.');
 }
 
@@ -1933,7 +1936,7 @@ if (mainEntry.includes('LayoutsProvider')) {
 const pathAutocomplete = readRequiredSource(
   '../src-ui/src/components/PathAutocomplete.tsx',
 );
-if (pathAutocomplete.includes('fetch(')) {
+if (hasRawFetchCall(pathAutocomplete)) {
   errors.push('PathAutocomplete must not issue raw fetch() calls.');
 }
 if (!pathAutocomplete.includes('useFileSystemBrowseQuery')) {
@@ -1943,7 +1946,7 @@ if (!pathAutocomplete.includes('useFileSystemBrowseQuery')) {
 const slashCommandsHook = readRequiredSource(
   '../src-ui/src/hooks/useSlashCommands.ts',
 );
-if (slashCommandsHook.includes('fetch(')) {
+if (hasRawFetchCall(slashCommandsHook)) {
   errors.push('useSlashCommands must not issue raw fetch() calls.');
 }
 for (const requiredHelper of ['useProviderCommandsQuery']) {
@@ -1957,7 +1960,7 @@ for (const requiredHelper of ['useProviderCommandsQuery']) {
 const sessionManagementViewModel = readRequiredSource(
   '../src-ui/src/hooks/useSessionManagementViewModel.ts',
 );
-if (sessionManagementViewModel.includes('fetch(')) {
+if (hasRawFetchCall(sessionManagementViewModel)) {
   errors.push(
     'useSessionManagementViewModel must not issue raw fetch() calls.',
   );
@@ -1971,7 +1974,7 @@ if (!sessionManagementViewModel.includes('useConversationInventoryQuery')) {
 const sessionManagementMenu = readRequiredSource(
   '../src-ui/src/hooks/useSessionManagementMenu.ts',
 );
-if (sessionManagementMenu.includes('fetch(')) {
+if (hasRawFetchCall(sessionManagementMenu)) {
   errors.push('useSessionManagementMenu must not issue raw fetch() calls.');
 }
 for (const requiredHelper of [
@@ -1988,7 +1991,7 @@ for (const requiredHelper of [
 const acpConnectionsHook = readRequiredSource(
   '../src-ui/src/hooks/useACPConnections.ts',
 );
-if (acpConnectionsHook.includes('fetch(')) {
+if (hasRawFetchCall(acpConnectionsHook)) {
   errors.push('useACPConnections must not issue raw fetch() calls.');
 }
 if (!acpConnectionsHook.includes('useACPConnectionsQuery')) {
@@ -2051,7 +2054,7 @@ for (const requiredHook of [
 const monitoringView = readRequiredSource(
   '../src-ui/src/views/MonitoringView.tsx',
 );
-if (monitoringView.includes('fetch(')) {
+if (hasRawFetchCall(monitoringView)) {
   errors.push('MonitoringView must not issue raw fetch() calls.');
 }
 if (!monitoringView.includes('useOrchestrationSessionsQuery')) {
@@ -2070,7 +2073,7 @@ if (activeChatsStoreSource.includes('./ConversationsContext')) {
 const messageBubble = readRequiredSource(
   '../src-ui/src/components/chat/MessageBubble.tsx',
 );
-if (messageBubble.includes('fetch(')) {
+if (hasRawFetchCall(messageBubble)) {
   errors.push('MessageBubble must not issue raw fetch() calls.');
 }
 const messageBubbleUtils = readRequiredSource(

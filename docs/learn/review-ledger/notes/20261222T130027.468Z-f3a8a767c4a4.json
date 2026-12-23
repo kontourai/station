@@ -1,0 +1,11 @@
+{
+  "revision": "4b8e01282842a62488e41335e3f1dc4f80c18914",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Two ratchet tests that now start a child process were added to the process-heavy list, as these pages require. The manifest's groups, ownership rules and limits are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Two ratchet tests that now start a child process were added to the process-heavy list, as these pages require. The manifest's groups, ownership rules and limits are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Two ratchet tests that now start a child process were added to the process-heavy list, as these pages require. The manifest's groups, ownership rules and limits are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

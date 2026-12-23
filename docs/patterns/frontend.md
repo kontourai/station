@@ -28,7 +28,9 @@ explains that exception.
 Current SDK organization is split: `queryFactories.ts` contains shared query
 configurations, `queries.ts` is largely an export surface,
 `query-domains/` owns feature hooks, `client/` owns transport-facing operations,
-and `query-core.ts` supplies common React Query policy. Context hooks in
+and `query-core.ts` supplies common React Query policy. Home loads
+`queryFactories.ts`, so keys that only on-demand views read belong with their
+`query-domains/` owner, as the Task room's do. Context hooks in
 `hooks.ts` consume host-provided values; they are not interchangeable with a
 remote query. Plugin view models remain in the plugin, not in the public SDK.
 

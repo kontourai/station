@@ -367,11 +367,17 @@ without an HTTP status. The probe keeps its original `reason` for compatibility.
 The coordinator uses the additional evidence to keep rate limits, scope refusals
 and verification failures out of the pairing state. It
 consults this classifier on each failure and, for a terminal reason, stops
-scheduling its automatic retry ladder (surfaced as a new `blocked: boolean`
-on `ConnectionHealthSnapshot` / `ConnectionStatusResult`). It resumes on the next explicit
-`trigger()` — already reachable through a manual "Try now", the browser
-regaining network, or a saved-credential change). The coordinator keeps its own
-multi-endpoint polling loop; it does not instantiate `ConnectionSupervisor`.
+scheduling automatic retries and reports `blocked: true` on
+`ConnectionHealthSnapshot` and `ConnectionStatusResult`. When an application
+request rejects a browser Device session between probes, the hook stops the
+pending check and timer. Returning to the tab leaves polling paused. **Try now**,
+regaining network connectivity or pairing again can start a new health check.
+The separate authority observation retries transient errors on reconnect.
+If a protected request already returned 401, a throttled follow-up check
+keeps the workspace closed and leaves **Review Station** available. Pairing
+again verifies the replacement grant. Shared consumers start one health check
+for the new credential. The coordinator owns multi-endpoint polling
+independently of `ConnectionSupervisor`.
 The hook shares coordinators through a registry, which is separate from the
 proposed reusable supervisor registry (#1096). See the
 [supervisor](../../packages/connect/src/core/ConnectionSupervisor.ts),
@@ -754,6 +760,15 @@ server address: the phone needs a reachable HTTPS address, not localhost.
 The panel warns when the address is a loopback one, and remembers the last
 reachable address an offer was created with for that Station, offering it back
 as the field's starting value the next time (#2228).
+
+If the desktop app’s own access needs review, choose **Reconnect this
+Station**. The pairing panel pauses its request and device checks while the
+app tries to reconnect. Any code already on screen still expires on time.
+If reconnecting fails, the checks stay paused and you can try again.
+If the app still cannot load the reconnect action, quit and reopen
+Station. A successful reconnect refreshes the lists. It does not repeat a
+failed request to create a code.
+
 Scan the code with the phone's Camera app to open the selected
 installed Station channel. Under the code the panel says which app it opens
 (**Opens Station** or **Opens Station Nightly**), and **Change** opens **More
@@ -785,14 +800,12 @@ created it. Use a reachable HTTPS endpoint for that scan flow. Browser camera
 and mixed-content restrictions still apply. The
 QR contains that offer only—never a bearer credential. A 10-character manual
 code plus the Station address is available when camera access is unavailable.
-Where the browser has no camera API, the Stations dialog does not offer **Scan
-a QR code** and says to use the Station address or a pairing code, the pairing
-dialog is titled **Enter a pairing code** and opens on code entry, and the
-Connect Station dialog has no **Scan QR** method. Only when the page is not a
-secure context (plain HTTP) does code entry add the note "Camera scanning
-requires HTTPS or localhost."; a secure page without the API gets no note. Where
-the API exists but a capture attempt finds no camera, both dialogs switch to
-code entry without an error or a note.
+Without a camera API, the Stations dialog keeps the address and pairing code
+options and omits **Scan a QR code**. The pairing dialog opens on **Enter a
+pairing code**, and **Connect a Station** omits **Scan QR**. On an insecure page,
+code entry explains that scanning requires HTTPS or localhost. If a scan finds
+no camera, both dialogs switch to code entry and announce “No camera here.
+Type the code instead.”
 
 For another browser, set **Browser app address** to a reachable Station web
 address and choose **Copy browser link**. That address must serve the web UI

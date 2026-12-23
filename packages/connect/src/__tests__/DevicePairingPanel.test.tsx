@@ -3824,38 +3824,95 @@ describe('device pairing panels', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
-  test('a failed reconnect says what to do next (#2228)', async () => {
-    const onReconnect = vi.fn().mockResolvedValue(false);
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const path = new URL(String(input)).pathname;
-      if (path === '/api/pairing/requests') return response({ requests: [] });
-      if (path === '/api/pairing/devices') return response({ devices: [] });
-      if (path === '/api/pairing/offers' && init?.method === 'POST') {
-        return response({ error: { code: 'authentication_required' } }, 401);
-      }
-      return response({ error: 'unexpected' }, 500);
-    });
-
-    render(
-      <HostDevicePairingPanel
-        apiBase="https://station.example.test"
-        publicEndpoint="https://station.public.test"
-        getCredential={() => 'operator-credential'}
-        onCancel={vi.fn()}
-        onReconnect={onReconnect}
-      />,
-    );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Create pairing code' }),
-    );
-    await screen.findByRole('alert');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Reconnect this Station' }),
-    );
-
-    expect(
-      await screen.findByText(/Quit and reopen Station, then try again/),
-    ).toBeTruthy();
+  test('a failed reconnect stays paused through polling and rerender until explicit retry (#2228)', async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = deferred<boolean>();
+      const onReconnect = vi
+        .fn()
+        .mockResolvedValueOnce(false)
+        .mockReturnValueOnce(retry.promise);
+      const request = vi.fn(
+        async (input: RequestInfo | URL, _init?: RequestInit) => {
+          const path = new URL(String(input)).pathname;
+          if (path === '/api/pairing/requests')
+            return response({ requests: [] });
+          if (path === '/api/pairing/devices') return response({ devices: [] });
+          if (path === '/api/pairing/endpoint-check')
+            return response({
+              endpoint: 'https://station.public.test',
+              result: 'same-station',
+            });
+          if (path === '/api/pairing/offers')
+            return response(
+              { error: { code: 'authentication_required' } },
+              401,
+            );
+          throw new Error('Unexpected pairing request');
+        },
+      );
+      const panel = (credential = 'retired-fixture') => (
+        <HostDevicePairingPanel
+          apiBase="https://station.example.test"
+          publicEndpoint="https://station.public.test"
+          getCredential={() => credential}
+          onCancel={vi.fn()}
+          onReconnect={onReconnect}
+          request={request}
+        />
+      );
+      const view = render(panel());
+      await act(async () => undefined);
+      await act(async () => {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Create pairing code' }),
+        );
+      });
+      const reconnect = () =>
+        screen.getByRole('button', { name: 'Reconnect this Station' });
+      const before = request.mock.calls.length;
+      expect(
+        request.mock.calls.map(([url]) => new URL(String(url)).pathname),
+      ).toEqual([
+        '/api/pairing/requests',
+        '/api/pairing/devices',
+        '/api/pairing/endpoint-check',
+        '/api/pairing/offers',
+      ]);
+      await act(async () => {
+        fireEvent.click(reconnect());
+      });
+      expect(screen.getByRole('alert').textContent).toMatch(/reopen Station/);
+      view.rerender(panel());
+      await act(async () => vi.advanceTimersByTimeAsync(3000));
+      expect(request).toHaveBeenCalledTimes(before);
+      expect(onReconnect).toHaveBeenCalledOnce();
+      fireEvent.click(reconnect());
+      expect(
+        screen
+          .getByRole('button', { name: 'Reconnecting…' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+      view.rerender(panel('fresh-fixture'));
+      await act(async () => vi.advanceTimersByTimeAsync(2000));
+      expect(request).toHaveBeenCalledTimes(before);
+      await act(async () => retry.resolve(true));
+      expect(onReconnect).toHaveBeenCalledTimes(2);
+      expect(
+        request.mock.calls
+          .slice(before)
+          .map(([input, init]) => [
+            new URL(String(input)).pathname,
+            new Headers(init?.headers).get('Authorization'),
+          ]),
+      ).toEqual([
+        ['/api/pairing/requests', 'Bearer fresh-fixture'],
+        ['/api/pairing/devices', 'Bearer fresh-fixture'],
+      ]);
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('the Reconnect control appears only for the auth class of an offered reconnect (#2228)', async () => {
@@ -4768,6 +4825,64 @@ describe('Pair phone quick flow (owner-device standing, 2026-11-02)', () => {
     ).toBe(true);
     expect(screen.queryByRole('radio', { name: /127\.0\.0\.1/ })).toBeNull();
     expect(screen.queryByRole('radio', { name: /Local network/ })).toBeNull();
+  });
+
+  test('a visible pairing code expires while reconnect pauses protected reads', async () => {
+    vi.useFakeTimers();
+    try {
+      const retry = deferred<boolean>();
+      const { request } = quickPairRequest();
+      render(
+        <HostDevicePairingPanel
+          quickPair
+          apiBase="http://127.0.0.1:3774"
+          publicEndpoint="http://127.0.0.1:3774"
+          getCredential={() => 'device'}
+          request={request}
+          onReconnect={() => retry.promise}
+          onCancel={vi.fn()}
+        />,
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByText('CODE1')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy();
+      fireEvent.click(screen.getByText('More options'));
+      fireEvent.change(screen.getByLabelText('Browser app address'), {
+        target: { value: 'https://browser.example.test' },
+      });
+      expect(
+        screen.getByRole('button', { name: 'Copy browser link' }),
+      ).toBeTruthy();
+      request.mockImplementation(async () =>
+        response({ error: { code: 'authentication_required' } }, 401),
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Reconnect this Station' }),
+      );
+      const before = request.mock.calls.length;
+      await act(async () => vi.advanceTimersByTimeAsync(5 * 60_000));
+      expect(screen.getByText('This code expired.')).toBeTruthy();
+      expect(screen.queryByText('CODE1')).toBeNull();
+      expect(screen.queryByTestId('pairing-qr')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Copy/ })).toBeNull();
+      expect(
+        screen.getByRole('radio', { name: /:8443/ }).hasAttribute('disabled'),
+      ).toBe(true);
+      for (const name of ['New code', 'Reconnecting…']) {
+        expect(
+          screen.getByRole('button', { name }).hasAttribute('disabled'),
+        ).toBe(true);
+      }
+      expect(request).toHaveBeenCalledTimes(before);
+      await act(async () => retry.resolve(false));
+      expect(
+        screen.getByRole('button', { name: 'Reconnect this Station' }),
+      ).toBeTruthy();
+      expect(request).toHaveBeenCalledTimes(before);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('switching route replaces the code and cancels the old one', async () => {

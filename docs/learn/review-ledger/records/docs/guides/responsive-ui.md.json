@@ -214,7 +214,7 @@
 
     "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0"
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.1"
   ],
 
   "checks": [

@@ -3,7 +3,14 @@
   display: grid;
   gap: var(--k-space-4);
 }
+/* Unavailable, but still focusable: a disabled button would drop focus. */
+.project-sources__refresh[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 /* The panel's prose is body type, not the page's inherited size. */
+.project-sources > p,
+.project-sources__diagnostics,
 .project-sources__form {
   font-size: var(--st-body);
 }
@@ -48,6 +55,9 @@
   gap: var(--k-space-2);
   font-size: var(--st-body);
 }
+.project-sources__import-actions {
+  justify-self: end;
+}
 .project-sources__form label {
   display: grid;
   gap: var(--k-space-2);
@@ -56,7 +66,11 @@
   justify-self: start;
 }
 .project-sources
-  :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]),
+    select:not(.control),
+    textarea
+  ) {
   box-sizing: border-box;
   min-width: 0;
   min-height: 44px;

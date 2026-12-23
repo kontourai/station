@@ -2291,6 +2291,16 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
     /^\/api\/projects\/[^/]+\/plugin-draft\/lease\/?$/.test(path)
   )
     return [];
+  // Room streams deliver message changes, typing and presence. These writes
+  // leave Project metadata intact. Invalidating it per message can repeatedly
+  // cancel the Project reads needed to keep the room mounted.
+  if (
+    method === 'POST' &&
+    /^\/api\/projects\/[^/]+\/(?:room|channels\/[^/]+)\/(?:messages(?:\/[^/]+\/(?:edit|delete|reactions))?|typing|presence)\/?$/.test(
+      path,
+    )
+  )
+    return [];
   const keys: string[] = [];
 
   if (
@@ -2316,6 +2326,12 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
   )
     keys.push('tasks');
   if (path.includes('/knowledge')) keys.push('knowledge');
+  if (path.startsWith('/api/registry/layouts/')) {
+    // A layout override changes the availability of already-open Project
+    // panes. Only removal can also uninstall the contributing plugin.
+    keys.push('projects', 'registry');
+    if (method !== 'DELETE') return keys;
+  }
   if (path.includes('/registry')) keys.push('skills', 'integrations', 'agents');
 
   return [...new Set(keys)];

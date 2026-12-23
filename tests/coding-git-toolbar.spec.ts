@@ -1,5 +1,6 @@
+import { WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page, test } from '@playwright/test';
-import { selectCodingPane } from './helpers/coding-stack';
+import { seedDeclaredDevStack, selectCodingPane } from './helpers/coding-stack';
 import {
   installMockOrchestrationSse,
   seedOrchestrationRoutes,
@@ -279,9 +280,12 @@ test.describe('Coding layout git branch toolbar', () => {
     currentBranch = 'main';
     await installMockOrchestrationSse(page);
     await seedOrchestrationRoutes(page);
+    await seedDeclaredDevStack(page, [
+      WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+    ]);
     await seedGitRoutes(page);
     await page.goto('/projects/dev/layouts/code');
-    await selectCodingPane(page, 'Diff');
+    await selectCodingPane(page, 'Changes');
   });
 
   test('shows the current branch and lists branches in the switcher', async ({
@@ -325,9 +329,12 @@ test.describe('Coding layout multi-repo toolbar', () => {
   test.beforeEach(async ({ page }) => {
     await installMockOrchestrationSse(page);
     await seedOrchestrationRoutes(page);
+    await seedDeclaredDevStack(page, [
+      WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR_ID,
+    ]);
     await seedMultiRepoRoutes(page);
     await page.goto('/projects/dev/layouts/code');
-    await selectCodingPane(page, 'Diff');
+    await selectCodingPane(page, 'Changes');
   });
 
   test('lists discovered repos and switching updates the branch', async ({

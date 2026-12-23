@@ -6,7 +6,9 @@ import {
 } from '@kontourai/station-contracts/standing-agents';
 import { Field } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { SectionLayoutEditor } from '../../components/SectionLayoutEditor';
 import { ErrorState } from '../../components/state';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
@@ -41,11 +43,12 @@ export function OrbitDashboardEditor({
     onDirty(JSON.stringify(next) !== JSON.stringify(initial));
   };
   const valid = isOrbitDashboard(value);
-  const move = (index: number) => {
-    const next = sections.slice();
-    next.splice(index - 1, 0, ...next.splice(index, 1));
-    change({ ...value, sections: next });
-  };
+  const previews = {
+    reply: 'text',
+    pullRequests: 'checklist',
+    runs: 'timeline',
+    schedule: 'schedule',
+  } as const;
   return (
     <form
       className="orbit-panel-editor content-stack"
@@ -73,41 +76,25 @@ export function OrbitDashboardEditor({
       ) : null}
       <fieldset disabled={update.isPending} className="content-stack">
         <legend>Cards</legend>
-        {[
-          ...sections,
-          ...ORBIT_SECTIONS.filter((key) => !sections.includes(key)),
-        ].map((key, index) => {
-          const checked = sections.includes(key);
-          return (
-            <div className="orbit-panel-line" key={key}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() =>
-                    change({
-                      ...value,
-                      sections: checked
-                        ? sections.filter((item) => item !== key)
-                        : [...sections, key],
-                    })
-                  }
-                />
-                {sectionNames[key]}
-              </label>
-              {checked && index > 0 ? (
-                <Button
-                  variant="ghost"
-                  type="button"
-                  aria-label={`Move ${sectionNames[key]} up`}
-                  onClick={() => move(index)}
-                >
-                  Move up
-                </Button>
-              ) : null}
-            </div>
-          );
-        })}
+        <SectionLayoutEditor
+          items={sections}
+          inactive={ORBIT_SECTIONS.filter((key) => !sections.includes(key))}
+          describe={(key) => ({
+            id: key,
+            label: sectionNames[key],
+            preview: previews[key],
+            shown: sections.includes(key),
+          })}
+          onToggle={(key, shown) =>
+            change({
+              ...value,
+              sections: shown
+                ? [...sections, key]
+                : sections.filter((item) => item !== key),
+            })
+          }
+          onReorder={(sections) => change({ ...value, sections })}
+        />
       </fieldset>
       <fieldset disabled={update.isPending} className="content-stack">
         <legend>Shortcuts</legend>
@@ -188,18 +175,24 @@ export function OrbitDashboardEditor({
           description={describeStationFailure(update.error).body}
         />
       ) : null}
-      <div className="orbit-panel-line">
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={!valid || update.isPending}
-        >
-          Save dashboard
-        </Button>
-        <Button type="button" disabled={update.isPending} onClick={cancel}>
-          Cancel
-        </Button>
-      </div>
+      <ActionRow
+        align="end"
+        overflowLabel="Dashboard actions"
+        primary={
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={!valid || update.isPending}
+          >
+            Save dashboard
+          </Button>
+        }
+        secondary={
+          <Button type="button" disabled={update.isPending} onClick={cancel}>
+            Cancel
+          </Button>
+        }
+      />
     </form>
   );
 }

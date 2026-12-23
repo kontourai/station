@@ -174,6 +174,8 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'published only from the `@kontourai/station-sdk/secret-bindings-query` subpath for the access-managed, lazy Integrations surface; deliberately excluded from the root barrel to avoid eager bytes.',
   pluginLocalSources:
     '#2323 S4: the operator-only local plugin source status, published only from the `@kontourai/station-sdk/plugin-local-sources-query` subpath for the lazy Plugins view; kept out of the root barrel so the app entry does not carry it.',
+  'plugin-home-role':
+    'Home status and revocation are checked through the public plugins.ts exports.',
   'plugin-mutations':
     'implementation detail folded into plugins.ts via `export *`.',
   'plugin-queries':
@@ -222,10 +224,6 @@ const PUBLIC_DOMAIN_EXCLUSIONS: Record<string, string[]> = {
     // root SDK module as a plugin-shared namespace, so re-exporting this
     // hook there defeats the Pane contract's no-default-bundle-cost boundary.
     'useProjectWorkspacePanesQuery',
-    'useProjectWorkspaceFilePreviewQuery',
-    // The File Preview's Changes read lives beside the preview read, at
-    // `@kontourai/station-sdk/workspace-file-preview`, for the same reason.
-    'useProjectWorkspaceFileChangesQuery',
   ],
 };
 
@@ -580,8 +578,9 @@ describe('sdk public barrel re-exports the Workspace Pane contract API (#1369/#1
   });
 
   it('keeps the file-preview transport and hook opt-in through its dedicated SDK subpath', async () => {
-    const [sdk, previewSdk] = await Promise.all([
+    const [sdk, client, previewSdk] = await Promise.all([
       import('../index'),
+      import('../client'),
       import('../workspace-file-preview'),
     ]);
     const packageJson = JSON.parse(fs.readFileSync(SDK_PACKAGE_PATH, 'utf8'));
@@ -601,6 +600,13 @@ describe('sdk public barrel re-exports the Workspace Pane contract API (#1369/#1
     );
     expect(typeof previewSdk.readProjectWorkspaceFileChanges).toBe('function');
     expect(typeof previewSdk.isRepositoryBusyError).toBe('function');
+    // The React-free client publishes the same reads, without the hooks.
+    expect(client).toMatchObject({
+      previewProjectWorkspaceFile: previewSdk.previewProjectWorkspaceFile,
+      readProjectWorkspaceFileChanges:
+        previewSdk.readProjectWorkspaceFileChanges,
+      isRepositoryBusyError: previewSdk.isRepositoryBusyError,
+    });
   });
 
   it('publishes every host-action hook through the documented Pane subpath', async () => {

@@ -677,33 +677,35 @@ test.each(['completed', 'aborted', 'error'] as const)(
       createdAt: '2026-09-06T00:00:00.000Z',
       turnId: 'current-turn',
     };
-    handleTurnCompletedEvent('http://station.test', {
-      ...base,
-      method: 'turn.completed',
-      turnId: 'previous-turn',
-    });
+    const endTurn = (turnId: string) => {
+      if (terminal === 'completed') {
+        handleTurnCompletedEvent('http://station.test', {
+          ...base,
+          turnId,
+          method: 'turn.completed',
+        });
+      } else if (terminal === 'error') {
+        handleRuntimeErrorEvent({
+          ...base,
+          turnId,
+          method: 'runtime.error',
+          severity: 'error',
+          message: 'Provider refused',
+        });
+      } else {
+        handleTurnAbortedEvent({
+          ...base,
+          turnId,
+          method: 'turn.aborted',
+          reason: 'stopped',
+        });
+      }
+    };
+    endTurn('previous-turn');
     expect(activeChatsStore.getSnapshot()[id].conversationOpenPending).not.toBe(
       true,
     );
-    if (terminal === 'completed') {
-      handleTurnCompletedEvent('http://station.test', {
-        ...base,
-        method: 'turn.completed',
-      });
-    } else if (terminal === 'error') {
-      handleRuntimeErrorEvent({
-        ...base,
-        method: 'runtime.error',
-        severity: 'error',
-        message: 'Provider refused',
-      });
-    } else {
-      handleTurnAbortedEvent({
-        ...base,
-        method: 'turn.aborted',
-        reason: 'stopped',
-      });
-    }
+    endTurn('current-turn');
     expect(activeChatsStore.getSnapshot()[id]).toMatchObject({
       conversationOpenPending: true,
       input: 'preserved draft',

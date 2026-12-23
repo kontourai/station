@@ -57,6 +57,15 @@ dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
+The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)
+loads on the first live notice. If the download fails, **Retry** keeps the
+current page and its draft open. It requests a fresh copy of the failed
+Station module, including its styles, and draws notices still waiting in
+memory. **Reload** restarts the entire page. Save any pending edits first.
+When a lost Station connection returns, Station retries a failed download once
+without a press. If the Inbox menu also failed to load, this message moves to its
+own row above the header so both **Retry** buttons stay reachable.
+
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
 specific updates grouped together. Closing the summary or letting a routine
@@ -75,6 +84,11 @@ the record stays in history without a toast or chime. After the reader clears
 the silence check, a failure to load the alert renderer falls back to plain
 text. A Station change cancels pending feedback for the previous Station.
 
+A [stored Inbox read](../../src-ui/src/hooks/useAttentionInbox.ts) that starts
+before the event stream connects refreshes once after the first connection
+catches up. This brings in updates saved during startup without replaying
+their alerts or sounds.
+
 The bell shows up to three **Needs you** rows and five **Updates**.
 **Open inbox** opens the full list, where the person can filter by Project or
 search. The bell and the Inbox use the same viewer-scoped count and context
@@ -84,6 +98,14 @@ and bulk completion are held behind **Undo** and only save eligible
 updates at the displayed revision. The row menu includes the available
 snooze choices. On phones, drag the shared handle to resize the bell sheet.
 The **Swipe actions** preview exposes available management actions by swipe.
+
+An [Inbox answer](../../src-ui/src/components/attention/NeedsInputReply.tsx)
+stays bound to the inspected question. If Station reports a model,
+the composer shows its name and keeps the choice fixed.
+While Station confirms the answer, the composer shows **Sending…**. If the
+outcome is uncertain, **Retry same answer** reuses the original text, files
+and turn identifier. After confirmation, the receipt replaces the actions
+while the list refreshes.
 
 When a chat fails across several Sessions, the bell and Inbox
 show one failure row for its current Session and count the failures together.

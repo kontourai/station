@@ -51,8 +51,13 @@ const unregistered = [
   },
 ];
 
+let accessCurrent = true;
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'setup',
+    isCurrent: () => accessCurrent,
+  }),
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => undefined,
@@ -101,6 +106,14 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
   }),
 }));
 
+vi.mock('@kontourai/station-sdk/engine-setup', () => ({
+  useEngineStationTools: () => ({
+    query: { data: { selected: false, supported: true } },
+    enable: {},
+    repair: {},
+  }),
+}));
+
 vi.mock('@kontourai/station-sdk', async (importActual) => ({
   ...(await (async () => {
     const actual =
@@ -123,6 +136,7 @@ import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/c
 import { NotConnectedEngineDetail } from '../views/NotConnectedEngineDetail';
 
 afterEach(() => {
+  accessCurrent = true;
   for (const mock of Object.values(mocks)) mock.mockReset();
 });
 
@@ -374,6 +388,22 @@ describe('a saved engine that never connected', () => {
       }),
     );
     await vi.waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('stub'));
+  });
+
+  test('a queued Remove confirmation cannot delete the other account’s saved command', () => {
+    render(<Page index={0} custom />);
+    fireEvent.click(
+      within(openOverflow('Manage Stub Engine')).getByRole('menuitem', {
+        name: 'Remove engine',
+      }),
+    );
+    const confirmation = screen.getByRole('alertdialog');
+    accessCurrent = false;
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Remove' }),
+    );
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   test('Edit setup shows saved arguments as set and leaves them and environment settings out of a rename', async () => {

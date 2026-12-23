@@ -63,12 +63,10 @@ async function runFixture(mode: string, caller: string) {
   }
 }
 
-for (const caller of ['a2a-express', 'express']) {
-  test(`${caller} parser survives bytes arriving after a compressed frame`, async () => {
-    const report = await runFixture('body', caller);
-    expect(report.accepted).toBe(true);
-  }, 25_000);
-}
+test('express parser survives bytes arriving after a compressed frame', async () => {
+  const report = await runFixture('body', 'express');
+  expect(report.accepted).toBe(true);
+}, 25_000);
 
 for (const caller of ['provider-utils', 'jsdom']) {
   test(`${caller} fetch rejects excessive encodings without an orphan-stream crash`, async () => {

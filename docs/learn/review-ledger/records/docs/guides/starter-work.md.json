@@ -146,7 +146,17 @@
 
     "src-ui/src/workspace-panes/TaskTeamInvitation.tsx",
 
-    "src-ui/src/__tests__/task-team-invitation.browser.test.tsx"
+    "src-ui/src/__tests__/task-team-invitation.browser.test.tsx",
+
+    "src-ui/src/views/task-workspace/TaskRelationships.tsx",
+
+    "src-ui/src/views/task-workspace/TaskOverview.css",
+
+    "src-ui/src/views/task-workspace/TaskRelationships.test.tsx",
+
+    "src-ui/src/views/project-page/ProjectTasksSection.css",
+
+    "src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx"
   ],
 
   "checks": [

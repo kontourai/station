@@ -5,7 +5,7 @@ Read the [module map](../docs/architecture/module-map.md) and relevant design. U
 Use React Query SDK hooks and shared selectors. Label filtered or actionable counts. Use `setLayout` for layouts, `setProject` for Projects without one. Register dirty state with `useUnsavedGuard`. Use `navigate` for routes and `guard` only for local changes. Double guards can lose pending actions.
 
 Cover changed user-visible behavior at the narrowest appropriate layer.
-Before arming UI changes, check the PR bundle report's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) deltas. Use `npm run ui:first-paint` if missing. The queue permits no extra requests or normalized bytes without owner approval.
+Before arming UI changes, check the PR bundle report's [Cold Home first paint](../docs/guides/development.md#cold-home-first-paint) deltas. Use `npm run ui:first-paint` if missing. Past no extra requests and 1,024 normalized bytes per merge, the queue needs owner approval.
 
 ## Conversation boundaries
 

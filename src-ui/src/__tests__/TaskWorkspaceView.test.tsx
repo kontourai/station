@@ -39,10 +39,32 @@ import {
 } from './fixtures/coding-diff-process';
 import { installCodeViewViewport } from './helpers/code-view-viewport';
 
-vi.mock('../views/task-workspace/TaskRelationships', () => ({
-  TaskRelationships: ({ kind }: { kind: string }) =>
-    kind === 'work-chats' ? <section aria-label="Linked chats" /> : null,
-}));
+vi.mock('../views/task-workspace/TaskRelationships', async (importOriginal) => {
+  const original =
+    await importOriginal<
+      typeof import('../views/task-workspace/TaskRelationships')
+    >();
+  return {
+    ...original,
+    TaskRelationships: (
+      props: Parameters<typeof original.TaskRelationships>[0],
+    ) =>
+      props.kind === 'work-chats' ? (
+        <section aria-label="Linked chats" />
+      ) : (
+        <original.TaskRelationships {...props} />
+      ),
+  };
+});
+vi.mock(
+  '@kontourai/station-sdk/task-relationships',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@kontourai/station-sdk/task-relationships')
+    >()),
+    useTaskChildrenQuery: () => ({ isSuccess: true, data: { children: [] } }),
+  }),
+);
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
   TaskWriteBackSection: ({ canSend }: { canSend?: boolean }) => (
     <div data-testid="task-write-back-section" data-send={canSend} />
@@ -174,7 +196,7 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
-let taskSessionSummaries: OrchestrationSessionSummary[] = [];
+let taskSessionSummaries: OrchestrationSessionSummary[] | undefined = [];
 let taskExecutionEvents: CanonicalRuntimeEvent[] = [];
 vi.mock('../hooks/orchestration/useSessionTranscriptEvents', () => ({
   useSessionTranscriptEvents: () => ({
@@ -915,6 +937,25 @@ describe('TaskWorkspaceView', () => {
     });
   });
 
+  test('a subtask title survives Task views and still guards leaving from Plan', () => {
+    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const title = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: 'Subtask title' });
+    fireEvent.change(title(), { target: { value: 'Check the release notes' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(title().value).toBe('Check the release notes');
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+    act(() => navigationStore.navigate('/tasks/other'));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(title().value).toBe('Check the release notes');
+    act(() => navigationStore.navigate('/tasks/other'));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(window.location.pathname).toBe('/tasks/other');
+  });
+
   test('opens on Overview and preserves the live plan draft across Task views', () => {
     roomDocumentResult.data = {
       kind: 'snapshot',
@@ -1604,6 +1645,28 @@ describe('TaskWorkspaceView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(screen.getByDisplayValue('Retained async context')).toBeTruthy();
     expect(screen.getByText(/Task room is unavailable/i)).toBeTruthy();
+  });
+
+  test('the Task header drops Not started after a confirmed room request without repeating the stored status', () => {
+    const unassigned = { sessionId: undefined, agentId: undefined };
+    queryResult.data = graph(unassigned);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    expect(screen.getByText('Not started')).toBeTruthy();
+    queryResult.data = graph({ ...unassigned, hasDispatchedRoomRequest: true });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByText('Not started')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Status: In progress. Change status',
+      }),
+    ).toBeTruthy();
+    const activity = within(
+      view.container.querySelector<HTMLElement>('.task-room-attention')!,
+    );
+    expect(activity.queryByText('In progress')).toBeNull();
+    expect(activity.getByText('agent/task-alpha')).toBeTruthy();
   });
 
   test('an unassigned To do Task starts one request for the explicitly chosen agent in the same Project and Task', async () => {
@@ -3401,24 +3464,49 @@ describe('TaskWorkspaceView', () => {
     },
   );
 
-  test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
+  const completed: OrchestrationSessionSummary = {
+    threadId: 'session-alpha',
+    provider: 'claude',
+    status: 'ready',
+    lifecycleState: 'completed',
+    displayTitle: 'Release checks',
+    lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
+    controlMode: 'station-owned',
+    answerability: { answerable: true },
+    isLoaded: true,
+    isPersisted: true,
+    eventCount: 2,
+    createdAt: '2026-07-19T00:00:00.000Z',
+    updatedAt: '2026-07-19T00:04:00.000Z',
+  };
+
+  test('a canceled Task keeps its status while its current run is unreadable and after it finishes', () => {
+    queryResult.data = graph({ status: 'canceled' });
+    taskSessionSummaries = undefined;
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    const activity = within(
+      view.container.querySelector<HTMLElement>('.task-room-attention')!,
+    );
+    expect.soft(activity.queryByText('Not started')).toBeNull();
+    const original = { ...completed, currentSessionId: 'session-beta' };
+    taskSessionSummaries = [original];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect.soft(activity.queryByText('Run status unavailable')).toBeTruthy();
     taskSessionSummaries = [
-      {
-        threadId: 'session-alpha',
-        provider: 'claude',
-        status: 'ready',
-        lifecycleState: 'completed',
-        displayTitle: 'Release checks',
-        lifecycleChangedAt: '2026-07-19T00:04:00.000Z',
-        controlMode: 'station-owned',
-        answerability: { answerable: true },
-        isLoaded: true,
-        isPersisted: true,
-        eventCount: 2,
-        createdAt: '2026-07-19T00:00:00.000Z',
-        updatedAt: '2026-07-19T00:04:00.000Z',
-      },
+      original,
+      { ...completed, threadId: 'session-beta' },
     ];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(activity.getByText('Idle')).toBeTruthy();
+    expect(
+      screen.getByText('Canceled', { selector: 'summary span' }),
+    ).toBeTruthy();
+  });
+
+  test('Activity merges kept answers, file outputs, pull requests and Task sessions newest first', async () => {
+    taskSessionSummaries = [completed];
     turnReferencesResult.data = [
       {
         id: 'answer-fixture',

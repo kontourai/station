@@ -1,0 +1,15 @@
+{
+  "revision": "a930ea6930d5a59c536e5e3197ca91786979bb27",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"A test was added for a steered, stopped turn's late result. These pages cite the suite for Claude event mapping, which is otherwise unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"A test was added for a steered, stopped turn's late result. These pages cite the suite for Claude event mapping, which is otherwise unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"A test was added for a steered, stopped turn's late result. These pages cite the suite for Claude event mapping, which is otherwise unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A test was added for a steered, stopped turn's late result. These pages cite the suite for Claude event mapping, which is otherwise unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"A stopped turn's late result named by its steer is now recognized as late instead of ending the running turn. The turn contract described here is unchanged; the adapter now keeps it in this case.","inputs":["src-server/providers/adapters/claude-sdk-turns.ts"]}
+  ]
+}

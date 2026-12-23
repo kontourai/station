@@ -24,6 +24,7 @@ import {
 } from '../../../utils/internal-api-token.js';
 import { RuntimeEventLog } from '../../conversation/runtime-event-log.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
@@ -147,7 +148,7 @@ describe('telemetry producer management over the production composition', () => 
         ],
       }),
       eventBus: new EventBus(),
-      taskGraphService: { listTasks: () => [] },
+      taskGraphService: routeTaskGraphStub(),
     });
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],

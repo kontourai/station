@@ -30,6 +30,58 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
 
+### Inspect an Agent’s sources
+
+Open **Customize › Agents** and select a saved Agent. On **Overview**, select
+a skill name to read its instructions or a tool server name to inspect its
+setup. The **Skills** and **Tools** headings open the Agent’s full lists.
+Station checks the Project’s tool library before linking a server. If the
+original installation was replaced, open **Tools** to review the change.
+
+In **Runs on**, select the engine or provider name to inspect its connection.
+For a verified Claude Code or Codex subscription, the weekly balance uses
+the Agent’s selected account or the engine’s active account. Open the
+[subscription](connections.md) to see each reported limit and reset time.
+
+### Choose or repair an engine
+
+In **New agent**, select **Change** beside **Runs on** to choose an engine.
+Station needs a ready provider. For an external engine, select a ready
+connection. **Create** and Enter check the selection before saving. If it
+cannot run, **Runs on** opens with the available fixes. The draft checks
+again when live updates connect. If a connection fixed elsewhere still
+doesn’t appear, select **Refresh providers** or **Refresh engines**.
+Choose a ready connection and submit the same draft again.
+
+A saved Agent can still be starting. The editor keeps your instructions
+editable while Station checks readiness. For an external engine, Station
+also checks that its connection is ready. If a check fails, select **Retry**.
+Once the Agent is ready, choose **Chat** to start a conversation.
+
+For an external engine, **Runs on** shows the account selection when
+available. An Agent without a saved selection follows the engine. If a
+previously selected account is missing, select **Use the engine's account**
+and save to clear the old selection. This changes only this Agent.
+
+Choosing an ACP engine keeps your own Agent editable. You can switch back
+under **Runs on**, duplicate the Agent or delete it. The ready-made Agent
+created by that ACP connection stays read-only.
+
+Open **More actions** to duplicate or delete your own Agent. On a phone,
+save or discard edits first. **Duplicate** is at the bottom of the Agent’s
+section list. When **Add skill** or **Add tool server** is visible, look for
+**Duplicate** in **More agent actions**. Use that menu to select **Delete**
+and check the name in the confirmation before deleting.
+
+If you switch Stations or accounts while adding an engine or saving, creating,
+enabling or deleting an Agent, return to the original Station and account.
+Check **Engines** or **Agents** before trying again. A request that already
+reached Station may have succeeded. Start Chat again from the intended account.
+
+On a saved Agent, **Discard** restores the saved engine and its controls.
+If you change the draft while **Draft it for me** is running, Station keeps
+your edits. Select **Draft it for me** again to request new instructions.
+
 ### Inspect shared Task models
 
 Open **Runs on**. If the Agent has a saved list, choose the model count
@@ -256,13 +308,47 @@ access** shows its roles or required permission. It grants no execution rights.
 For setup questions, contact a Project Owner or Admin. **Setup help** names
 active human contacts only when the [Project access read](../../src-server/routes/projects/project-membership-routes.ts)
 allows member administration. A refused read leaves only the role names.
-Neither this role nor starting a run establishes individual maintainership.
+Neither this role nor starting a run makes someone the maintainer.
 For an unavailable Agent, the [profile](../../src-ui/src/components/room/RoomAgentProfileDetails.tsx)
 can suggest which setting to check without exposing connection details.
 Choose **Refresh profile** to recheck catalog access and availability.
-The catalog reports no runner activity or funding. Missing availability stays
-unknown, even after a reply. You can also inspect these profiles while
-[choosing a team](starter-work.md#invite-a-team).
+Missing availability stays unknown, even after a reply. The Station operator
+also sees whether the Agent is working now or idle. You can inspect these
+profiles while [choosing a team](starter-work.md#invite-a-team).
+
+#### Name a maintainer
+
+A maintainer is the person to ask about a Project Agent. The role grants no
+access. An Agent without one works as before, and working alone needs no setup.
+
+With **Task collaboration** on, open **Project settings → Agents → Project
+agents** and select an Agent. Members who can run work find the same list
+under **Project agents** on the shared Project page.
+
+| Action | Who can | What happens |
+| --- | --- | --- |
+| **Maintain it myself** | Operator, Owner or Admin | You become maintainer when there is none |
+| **Offer** | The same people and the maintainer | The person is notified. Nothing changes until they accept |
+| **Accept** or **Decline** | Only the person named | They must still be able to run work in the Project and see the Agent |
+| **Suspend** | The same people and the maintainer | Running chats stop and new work is refused |
+| **Resume** | The same people and the maintainer | The Agent takes work again. Stopped chats continue when someone messages them |
+
+If the maintainer leaves the Project or can no longer run work there, Station
+stops the Agent and refuses new work until someone accepts it. Restoring that
+person's access does not resume it. An Admin can take it over at once.
+
+A suspension covers chats, Tasks, Open Factory runs, schedules, automations,
+delegation, voice and direct API calls. A schedule that comes due meanwhile records why its run did not start. Station asks a running engine to stop and ends open voice. An engine may
+already have finished an action. A direct API call or schedule already waiting
+for its model finishes that reply. Tool calls Station checks are refused from
+then on. Changing the engine keeps the maintainer, history and any suspension.
+Moving the Agent to another Project keeps only a suspension. Turning the
+preview off keeps every hold in force, with **Resume** still available.
+
+[The service](../../src-server/services/agents/agent-stewardship-service.ts)
+decides who can act. Records live in `security/agent-stewardship.json` in the
+Station home. An older Station ignores that file, so resume or hand over held
+Agents before downgrading if you rely on them staying stopped.
 
 The Station operator installs and connects sources. Project Admins and Owners
 can create and edit Project agents and attach permitted installed sources. An
@@ -436,6 +522,13 @@ protocol-version field, and there is no era selector to maintain.
 
 ### Guardrails
 
+To restore a default, open the Agent’s **Advanced** page, clear **Region**,
+**Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
+Clearing one override keeps the others. **Steps per turn** is editable for
+custom Agents using Station’s VoltAgent runtime. For the built-in Station
+Agent, change the step limit under
+**Settings → General → Agent runs → Default max turns**.
+
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
 Station guardrail declaration does not establish external enforcement:
@@ -500,6 +593,21 @@ load → MCP connect → ready → chat → reload
 3. **ready** — the agent is registered in `activeAgents` and available for requests
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
 5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
+
+Saving or deleting an Agent can return before the runtime finishes reloading.
+After a save, Station checks that the Agent appears in the reloaded catalog.
+After a deletion, it checks that the Agent is gone. If you recreate the same
+slug before the reload finishes, Station expects it to appear again.
+
+A Station-engine turn is stored as it runs: outside a crash-durable turn, each
+model step appends the whole response so far under one message ID. Station
+merges those records when it reads the conversation for a model, so each tool
+call is sent once and the history limit counts messages. Text, tool results and
+attachments in earlier records are kept unless a later one repeats them. A
+message sent during the turn keeps its place between the steps. Stored files
+and the transcript people read are unchanged. The conversation list's message
+count and the Agent's message statistics count each response once. The read is
+[`memory-adapter-prompt-view.ts`](../../src-server/adapters/file/memory-adapter-prompt-view.ts).
 
 The **Crash-durable Station Agent** Feature Preview is off by default. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
@@ -620,13 +728,16 @@ have their own controls. Open each question to send its answer.
 
 ### Pending approvals in the Inbox
 
-`/notifications` is the Inbox: it puts active operator attention ahead of
-ordinary notification history. An approval or `review_pending` item with an
-exact request reference opens the request's decision controls. An approval
-without that reference uses its persisted notification's Allow/Deny actions;
-`review_pending` without one opens the session. A local input reply targets the
-exact request in its Session. For a task on a paired Station, the Inbox can
-forward a permitted decision or answer a question bound to the paired
+Open the Inbox at `/inbox`. Older `/notifications` links redirect there.
+The Inbox puts active requests ahead of ordinary notification history.
+For a local approval or `review_pending` item, Station inspects the exact
+request and offers only the decisions it allows. Without an exact request
+reference, open the chat to review it. A local input reply targets the
+exact request in its Session. A confirmed answer replaces the reply and
+snooze controls while the Inbox refreshes.
+
+For a task on a paired Station, the Inbox can forward a permitted
+decision or answer a question bound to the paired
 Station's request and event. When the required access or request details
 are missing, the card directs you to the paired Station. The header
 badge is the same deduplicated active-attention count shown in the Inbox.

@@ -6,6 +6,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -85,6 +86,7 @@ function mount(member = false) {
               onPointerDown: () => {},
               onPointerMove: () => {},
               onPointerUp: () => {},
+              onLostPointerCapture: () => {},
               onPointerCancel: () => {},
               onKeyDown: () => {},
             },
@@ -162,6 +164,50 @@ test('Archive carries the captured Station scope and refuses a stale scope', asy
   fixture.current = false;
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Archive' }));
   expect(fixture.mutate).toHaveBeenCalledTimes(1);
+});
+
+test('the phone returns from Delete to this Project’s actions on Cancel and Escape', async () => {
+  fixture.phone = true;
+  _setApiBase('https://station.example.test');
+  const request = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(
+        input instanceof Request ? input.url : input.toString(),
+      );
+      expect(url.pathname).toBe('/api/projects/docs-site/deletion-preview');
+      expect(init?.method ?? 'GET').toBe('GET');
+      return Response.json({
+        success: true,
+        data: {
+          removes: { layouts: 0, knowledgeDocuments: 0, schedules: 0 },
+          stops: { runningSessions: 0 },
+          keeps: { tasks: 2, sessions: 0 },
+        },
+      });
+    },
+  );
+  vi.stubGlobal('fetch', request);
+  mount();
+  const trigger = () =>
+    screen.getByRole('button', { name: 'Docs Site actions' });
+  for (const method of ['Cancel', 'Escape']) {
+    fireEvent.click(trigger());
+    const action = await screen.findByRole('menuitem', { name: 'Delete…' });
+    action.focus();
+    fireEvent.click(action);
+    const dialog = await screen.findByRole('alertdialog', {
+      name: 'Delete Project',
+    });
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
+    await within(dialog).findByText(/2 Tasks/);
+    expect(document.activeElement).toBe(cancel);
+    if (method === 'Escape') fireEvent.keyDown(cancel, { key: 'Escape' });
+    else fireEvent.click(cancel);
+    await waitFor(() => expect(document.activeElement).toBe(trigger()));
+  }
+  expect(
+    request.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET'),
+  ).toBe(true);
 });
 
 test('Delete… shows Removes and Keeps before confirming', async () => {

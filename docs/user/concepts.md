@@ -113,7 +113,8 @@ in the panel that reported the error.
 | --- | --- |
 | **Search unavailable**, **Channels unavailable**, **Room unavailable. Check your connection and Project access.**, **Couldn't load this thread**, **Couldn't load history** | Select **Retry** in the search, channel, room or history panel. |
 | **Couldn't load layouts**, **Couldn't load the Library**, **Couldn't open this file** | Select **Retry** in the affected panel. |
-| **Couldn't load project knowledge**, **Couldn't load project rules**, **Couldn't load libraries**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
+| **Couldn't load project knowledge**, **Couldn't load project rules**, **Could not load records** | Select **Retry** in the affected knowledge panel. |
+| **Couldn't load knowledge libraries** | Select **Retry libraries** in the same section. |
 | **Couldn't load document categories** | Select **Retry categories**. |
 | **Couldn't load indexing status** | Select **Retry indexing status**. |
 | **Couldn't load this document** | Choose **Retry** in the open document. |
@@ -276,6 +277,9 @@ inline and offers **Download** for the rest.
   layout; hidden files (such as `.git` or `.env`) and installed-package folders are
   skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
   of uploaded data in each Project.
+- To remove an upload, open its **More actions** menu and choose **Remove…**.
+  Confirm to delete the Library copy. The original file stays in your folder.
+  If removal fails, check the file list before trying again.
 - The operator’s chats in the Project can read the Library on every engine. Agents
   list it with `list_project_library` and read a file with
   `read_project_library_file`. A chat started before its Project was recorded

@@ -28,10 +28,12 @@ import { lookupProcessBirthFingerprint } from '../packages/shared/src/process-id
 import {
   e2eManifest,
   getProductE2EExecutionPhases,
+  getPrSmokeSpecs,
   getSpecsForSuite,
   PR_BROWSER_SMOKE_CONTRACT,
   validateE2EManifest,
 } from '../tests/e2e-manifest.mjs';
+import { changedPathsForGitRange } from './classify-ci-change.mjs';
 import {
   ACCOUNT_DISABLED_HEADING,
   ACCOUNT_DISABLED_REASON,
@@ -40,7 +42,10 @@ import {
   partitionAccountDependentSpecs,
   renderAccountDisabledMarkdown,
 } from './lib/account-requirement.mjs';
-import { spawnSyncBounded } from './lib/bounded-capture.mjs';
+import {
+  execFileSyncBounded,
+  spawnSyncBounded,
+} from './lib/bounded-capture.mjs';
 import { copyBoundedE2EEvidence } from './lib/e2e-latest-evidence.mjs';
 import {
   resolveE2ERunnerSelection,
@@ -2357,10 +2362,12 @@ export function suiteStationE2EEnv(suite, selectedSpecs = undefined) {
   const museProvider =
     suite === 'smoke-live' && !humanOnly ? SMOKE_LIVE_MUSE_PROVIDER : undefined;
   // #875: explicit in every branch for the same inherited-environment reason
-  // as the Muse override. Only the screenshot server requests suppression;
-  // the server still requires its temp-home + e2e-screenshot instance
+  // as the Muse override. Only the screenshot and clean-install servers
+  // request suppression, so engines installed on the host never reach them;
+  // the server still requires its temp-home + matching e2e instance
   // conjunction before honoring this value.
-  const suppressNativeEngineAdoption = suite === 'screenshot' ? '1' : undefined;
+  const suppressNativeEngineAdoption =
+    suite === 'screenshot' || isCleanInstallE2ESuite(suite) ? '1' : undefined;
   if (suite === 'starter-clean-install') {
     return {
       STATION_E2E_FIRST_RUN: '1',
@@ -2565,6 +2572,37 @@ export function selectAccountRunnableSpecs(
   return { runnable, disabled };
 }
 
+/**
+ * The smoke for the change since `STATION_PR_SMOKE_BASE`. Without a base (a
+ * local or Nightly run) it is the standing journeys; a base that cannot be
+ * compared runs everything.
+ */
+export function prSmokeSpecsForRun({
+  base = process.env.STATION_PR_SMOKE_BASE,
+  cwd = process.cwd(),
+} = {}) {
+  if (!base) return getSpecsForSuite('pr-smoke');
+  let changed = null;
+  try {
+    const after = execFileSyncBounded('git', ['rev-parse', 'HEAD'], {
+      cwd,
+      encoding: 'utf8',
+      windowsHide: true,
+    }).trim();
+    changed = changedPathsForGitRange({
+      before: base,
+      after,
+      mode: 'candidate',
+      cwd,
+    });
+  } catch (error) {
+    console.error(
+      `[e2e] pr-smoke: cannot compare with ${base}, so every journey runs: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+  return getPrSmokeSpecs(changed);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const suite = parseSuite(argv);
@@ -2577,7 +2615,8 @@ async function main() {
       `E2E manifest is invalid:\n${manifestResult.errors.join('\n')}`,
     );
   }
-  const suiteSpecs = getSpecsForSuite(suite);
+  const suiteSpecs =
+    suite === 'pr-smoke' ? prSmokeSpecsForRun() : getSpecsForSuite(suite);
   const {
     specs: selectedSpecs,
     grep,
@@ -2753,6 +2792,10 @@ async function main() {
                 // BEFORE the two spreads so a suite that ever does want a
                 // device helper can still name one explicitly.
                 STATION_MOBILE_DEVICE_HUB_URL: undefined,
+                // A cloud CI host can lend its own identity to any process
+                // that asks the metadata service. Station then lists that
+                // account's models, is refused, and answers 500.
+                AWS_EC2_METADATA_DISABLED: 'true',
                 ...stationE2EEnv,
                 ...e2eProviderConfigEnv(
                   suite,
@@ -2931,7 +2974,9 @@ async function main() {
     const criticalSmoke =
       suite === 'pr-smoke' &&
       !grep &&
-      specs.length === PR_BROWSER_SMOKE_CONTRACT.journeys.length;
+      PR_BROWSER_SMOKE_CONTRACT.journeys.every(({ path }) =>
+        specs.includes(path),
+      );
     const reporter = [
       ...new Set([
         ...(process.env.PW_REPORTER || 'line').split(','),
@@ -3013,6 +3058,9 @@ async function main() {
                   )
                 : {}),
               STATION_E2E_UI_DIR: join(process.cwd(), `dist-ui-${instance}`),
+              STATION_CRITICAL_BROWSER_SPECS: criticalSmoke
+                ? specs.join(',')
+                : undefined,
               STATION_CRITICAL_BROWSER_REPORT: criticalSmoke
                 ? join(
                     process.cwd(),

@@ -133,11 +133,18 @@ under the existing local content lock so a delayed repair cannot replace a
 newer projection.
 
 If publication fails before state commits, compensation restores the previous
-pointer and cancels its exact fence. It does not restore mutable package/data
-snapshots. If a backend loses the commit acknowledgement, inspection checks
-whether the new selection committed before any compensation; an unknown result
-remains unavailable. Parent-PID death, elapsed time and local close are never
-used as deletion evidence.
+pointer and cancels its exact fence. It leaves live plugin data in place.
+If a backend loses the commit acknowledgement, Station checks the recorded
+selection before attempting compensation. An unknown result remains
+unavailable. Parent-PID death, elapsed time and local close are never used as
+deletion evidence.
+
+When removal fails while the journal still selects the reviewed generation,
+Station checks the pointer before cancelling its retirement fence. It restores
+a missing pointer and leaves an unchanged one in place. The uninstall
+transaction can then restore contributions under fresh admission so the
+operator can retry removal. A conflicting materialization, data scope or
+artifact digest keeps admission closed.
 
 Filesystem compatibility uses a narrowly validated directory pointer on the
 local adapter only: POSIX symlink or Windows directory junction. All target
@@ -357,6 +364,11 @@ managed dependencies must be installed first; pending dependencies must be
 recovered first, from leaves to parent. Changed bytes, grants, dependency
 selections, or activation evidence require a new preview or a reviewed original
 source. A previously ready installation is not a pending recovery candidate.
+
+A provider or app setting saved while a plugin activates makes the runtime
+refuse that reload. The same activation then reloads again, up to three passes
+and always under its deadline. The recorded decision is prepared once and the
+plugin is admitted once, after a pass succeeds.
 
 An activation that outruns the runtime's activation deadline, or fails after
 the installation is saved, also leaves a pending recovery candidate. The

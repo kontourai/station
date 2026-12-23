@@ -101,7 +101,7 @@ these opt-ins are absent.
 ### Turn it on from Settings
 
 Without these variables, the Station operator can turn the same configuration
-on in **Settings → System → Project sharing with local accounts**
+on in **Settings → Advanced → System → Project sharing with local accounts**
 ([#4305](https://github.com/kontourai/station/issues/4305)). The control is a
 Feature Preview. When accounts are off, select **Show setup** under
 **Accounts and sign-in**. This enables **Project sharing setting**
@@ -201,7 +201,7 @@ records or SDK responses. Account subjects are opaque persisted IDs, qualified b
 this Station's issuer. Better Auth's required internal email column uses a
 reserved `.invalid` address; it is never emitted as contact or identity evidence.
 
-**Settings → System → Accounts and sign-in** lets an operator
+**Settings → Advanced → System → Accounts and sign-in** lets an operator
 disable sign-in, revoke account sessions or create a password-recovery link.
 Confirm the person's identity before sharing that recovery link privately. The
 link expires after 20 minutes and can reset the password once; reset revokes old
@@ -226,17 +226,21 @@ Settings → Feature previews. With it on:
   **Passkey**. Station checks the invitation when the passkey request starts
   and again before it creates the account.
 - **Sign in.** Choose **Passkey**. You can leave the username blank.
-- **Manage.** Under **Passkeys**, choose **Add** or **Remove**. Adding
-  one needs a sign-in from the last 15 minutes, so someone holding an old
-  session cannot quietly add a credential. The same session must still be
+- **Manage.** In a shared Project, expand **Account** beside your name to
+  find **Passkeys** and **Sign out**. Under **Passkeys**, choose **Add** or
+  **Remove**. To add a passkey, you must have signed in within the last
+  15 minutes. This prevents someone with an old session from quietly
+  adding a credential. The same session must still be
   current when the credential is saved: signing out or revoking that session
   during the ceremony prevents the addition. Sign in again before retrying.
   Station refuses to remove a passkey-only account's last passkey.
 - **Recover.** Open the operator's recovery link and choose **Passkey**
   beside **Update password**. The link is the same single-use, 20-minute token,
   so whichever path completes first uses it. Like a password reset, it ends the
-  account's other sessions. Existing passkeys stay; the member can remove the
-  lost one after signing in.
+  account's other sessions. Existing passkeys stay. To remove a lost passkey,
+  compare the **Added** date and local time under **Passkeys**. Check the same
+  details in the confirmation before selecting **Remove passkey**. If you
+  cannot tell the keys apart, choose **Cancel**.
 
 Every passkey must verify the person (PIN or biometric). Station uses Better
 Auth's maintained passkey plugin for the WebAuthn ceremony and stores public
@@ -605,7 +609,11 @@ streamed chunk. The audited administration endpoints below and the scoped
 [Project agent and tool-library routes](../reference/api.md#project-tool-library)
 are additional Project mutations admitted here. Admins and Owners may author
 constrained agents and request permitted tool sources; only Owners change
-Project tool policy. Exact Project Room leaves separately admit discussion,
+Project tool policy. The same routes let a member read the
+[maintainers](agent-configuration.md#name-a-maintainer) and saved teams of Agents
+they can see, and accept or decline an Agent offered to them. A maintainer can
+also suspend, resume and hand over that Agent without being an Admin. Only
+Admins and Owners change saved teams. Exact Project Room leaves separately admit discussion,
 presence, typing (`discuss`), the member directory and the one live stream for
 a Project's channels (`view`, #4798), note edits, channel create/rename/topic/archive (`edit`) and explicit
 Agent requests under their current membership actions and transport permission;
@@ -816,7 +824,7 @@ Station can verify that origin for the published Project. If clipboard
 access fails, select and copy the address in the dialog. If you see **This computer only**,
 choose **Feature previews** and turn on **Project sharing setting**.
 When that preview is already on, choose **Sign-in address** to open
-**Settings → System**. The deployment may control this value.
+**Settings → Advanced → System**. The deployment may control this value.
 Verify that the teammate can reach
 the chosen address before sending a fresh link.
 
@@ -831,8 +839,8 @@ For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.
 When **Project sharing setting** is off, choose **Feature previews** to enable
-it. Once enabled, **Sharing setup** opens **Settings → System** to configure
-account sign-in. Opening either shortcut leaves settings unchanged.
+it. Once enabled, **Sharing setup** opens **Settings → Advanced → System**
+to configure account sign-in. Opening either shortcut leaves settings unchanged.
 
 The invitation form shows the configured sign-in address. Loopback addresses
 are marked as usable only on the same computer; choose an address the recipient
@@ -862,7 +870,7 @@ below. Account sign-in and Project membership alone do not approve a Device.
 
 Use **Project members** to change roles or revoke membership, and **Invitations**
 to inspect acceptance or cancel a pending link. Account recovery and session
-revocation remain in **Settings → System**. A guest Project admin needs
+revocation remain in **Settings → Advanced → System**. A guest Project admin needs
 **Participate in shared Projects** on their browser to change members or
 invitations. Only the Station operator can approve that browser. Account
 access, Device permissions, Project roles and shared compute stay separate.
@@ -965,8 +973,15 @@ reopen **Change access** to confirm the saved choice.
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check access** to check immediately.
 The role comes from **My access**. Only the current Task room can enable replies.
-**Still read-only** means replies remain unavailable. If Station couldn't
-check, choose **Retry access**.
+**Still read-only** means replies remain unavailable. After a role change,
+choose **Refresh shared Tasks** to check reply permission again.
+
+If a refresh fails, keep the Task open. Choose **Retry** for the Task list
+or **Retry access** for reply permission. Your draft stays in this tab while
+Station checks access. If the same Task is still shared and you can reply,
+the draft returns. If you already tried to send it, **Retry reply** checks
+the same reply without posting a second copy. Reloading the page or losing
+access to the Task clears the draft.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again. A saved Brief edit appears

@@ -5,12 +5,20 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { AgentEditorCredentialProfile } from '../views/agent-editor/AgentEditorCredentialProfile';
+import { buildAgentUpdatePayload } from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
 
 let recovery: unknown = null;
 let isLoading = false;
 let isError = false;
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'editor',
+    isCurrent: () => true,
+  }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useCredentialRecoveryQuery: () => ({ data: recovery, isLoading, isError }),
 }));
@@ -121,20 +129,34 @@ describe('AgentEditorCredentialProfile (station#3551)', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  // agent-engine-unification.md §5: a capability the engine cannot deliver is
-  // an authoring-time validation state, never a silent drop.
-  test('surfaces a pin authored against an engine that cannot deliver it', () => {
-    recovery = null;
-    render(
-      <AgentEditorCredentialProfile
-        form={createForm({ credentialProfileRef: 'work-account' })}
-        setForm={vi.fn()}
-        locked={false}
-      />,
-    );
-    expect(screen.getByText(/has no separate accounts/i)).toBeTruthy();
-    expect(screen.getByDisplayValue('work-account')).toBeTruthy();
-  });
+  test.each([null, withProfiles([])])(
+    'a missing pinned account can be cleared even without alternatives (%j)',
+    (accounts) => {
+      recovery = accounts;
+      const form = createForm({ credentialProfileRef: 'work-account' });
+      const setForm = vi.fn();
+      render(
+        <AgentEditorCredentialProfile
+          form={form}
+          setForm={setForm}
+          locked={false}
+        />,
+      );
+      const picker = screen.getByRole('combobox', { name: 'Account' });
+      expect(picker).toHaveProperty('value', 'work-account');
+      expect(screen.getByText(/is unavailable on this engine/)).toBeTruthy();
+      expect(setForm).not.toHaveBeenCalled();
+      fireEvent.change(picker, { target: { value: '' } });
+      expect(setForm).toHaveBeenCalledOnce();
+      const next = setForm.mock.calls[0][0](form);
+      expect(next.execution.credentialProfileRef).toBeUndefined();
+      expect(next.execution.agentConnectionId).toBe('claude');
+      const body = JSON.parse(
+        JSON.stringify(buildAgentUpdatePayload(next, form)),
+      );
+      expect(body.execution).toEqual({ agentConnectionId: 'claude' });
+    },
+  );
 
   test('lists enrolled accounts and names the connection fallback', () => {
     recovery = withProfiles(
@@ -215,9 +237,26 @@ describe('AgentEditorCredentialProfile (station#3551)', () => {
     expect(
       screen.getByText('deleted-account (not on this engine)'),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/will fail rather than run on a different/i),
-    ).toBeTruthy();
+    expect(screen.getByText(/is unavailable on this engine/i)).toBeTruthy();
+  });
+
+  test('an engine without account switching offers no enrollment instructions', () => {
+    recovery = {
+      ...withProfiles([]),
+      application: { capability: 'unsupported' },
+    };
+    render(
+      <AgentEditorCredentialProfile
+        form={createForm()}
+        setForm={vi.fn()}
+        locked={false}
+      />,
+    );
+    expect(screen.getByLabelText('Account').textContent).toBe(
+      "Uses the engine's account",
+    );
+    expect(screen.queryByText(/Add them/)).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   test('says so when the engine supports accounts but none are enrolled', () => {
@@ -229,15 +268,11 @@ describe('AgentEditorCredentialProfile (station#3551)', () => {
         locked={false}
       />,
     );
-    // The next action is visible and describes the field, not hidden in a tooltip.
-    const hint = screen.getByText(
-      "No separate accounts yet. Add them on the engine's page in Customize › Engines.",
+    expect(screen.getByLabelText('Account').textContent).toBe(
+      "Uses the engine's account",
     );
-    expect(
-      screen
-        .getByRole('combobox', { name: 'Account' })
-        .getAttribute('aria-describedby'),
-    ).toBe(hint.id);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.getByText(/No separate accounts yet/)).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'More about Account' }),
     ).toBeNull();

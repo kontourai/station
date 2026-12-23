@@ -83,6 +83,13 @@ test('Task refresh and policy controls send current Session/revision and preserv
   );
   await screen.findByRole('button', { name: 'Refresh Task context' });
   expect(screen.getByText(/No summary model is called/)).toBeTruthy();
+  const automatic = screen.getByRole('switch', {
+    name: /Compact automatically/,
+    checked: false,
+  });
+  fireEvent.click(automatic);
+  expect(automatic.getAttribute('aria-checked')).toBe('true');
+  expect(api.mutate).not.toHaveBeenCalled();
   fireEvent.change(
     screen.getByLabelText('Confirmed context threshold (5–90%)'),
     { target: { value: '75' } },
@@ -91,7 +98,7 @@ test('Task refresh and policy controls send current Session/revision and preserv
   await waitFor(() => expect(api.mutate).toHaveBeenCalledTimes(1));
   expect(api.mutate.mock.calls[0][3]).toEqual({
     threshold: 75,
-    autoEnabled: false,
+    autoEnabled: true,
     expectedCurrentSessionId: 'current-session',
     expectedRevision: 7,
   });

@@ -16,6 +16,8 @@
 }
 
 .terminal-command__header > span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-2);
@@ -44,7 +46,10 @@
 }
 
 .terminal-command pre {
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  hyphens: none;
+  text-align: start;
   color: var(--k-text);
 }
 

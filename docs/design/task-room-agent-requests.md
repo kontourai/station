@@ -198,8 +198,11 @@ must not assume durable request support without this versioned response.
 This path is mounted in the personal runtime. GET retains the existing
 orchestration read grant and POST the existing operate/admission gates. The
 composer refreshes the journal before a fresh request and after its
-acknowledgement. Room SSE refreshes history and Task status; there is no
-five-second polling card. Reconciliation is coalesced. Completed-answer
+acknowledgement. Room SSE refreshes history and Task status. When the
+request settles, the SDK also refreshes the open Task graph. For an
+In progress Task without a lead Session, a readable confirmed dispatch
+clears **Not started** from the header. The status control shows progress
+once. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
@@ -323,7 +326,7 @@ the same receipt check keeps a delivered answer from showing as blocked.
 Station can still publish subsequent replies in that thread. Without a receipt,
 the unreadable turn stays blocked until reconciliation can confirm it.
 
-Conversation hides brief revision links and presence events; Details retains the raw
+Chat hides brief revision links and presence events. Details retains the raw
 history. Owner history rebuilds display names and run identities from durable
 principal, agent and Session sources. The Project shared-work history projection
 retains anonymized Participant/Agent labels and filters owner status and thread
@@ -331,7 +334,7 @@ fragments. Direct personal Task-room history for an admitted member is a separat
 projection of room-published history; opening a private Session still needs its
 own authority.
 Answers are clamped with Show more, and Keep remains disabled after confirmation.
-The Conversation view groups replies to an agent answer by its Session. The thread replaces
+The Chat tab groups replies to an agent answer by its Session. The thread replaces
 the desktop rail and fills the room on narrow screens. A reply uses
 `POST /api/orchestration/delegations/:sessionId/continue` with `taskRoomReply`
 (Task identity, creation time and operation ID). The server verifies the exact

@@ -18,8 +18,10 @@ export function useModelsCatalog(): {
   models: Model[];
   isLiveConfirmed: boolean;
   modelsLoading: boolean;
+  modelsFetching: boolean;
 } {
-  const { data, error, isFetchedAfterMount, isLoading } = useModelsQuery();
+  const { data, error, isFetchedAfterMount, isFetching, isLoading } =
+    useModelsQuery();
 
   const models = useMemo(() => {
     if (!data) return [];
@@ -60,5 +62,6 @@ export function useModelsCatalog(): {
     models,
     isLiveConfirmed: isFetchedAfterMount && !error,
     modelsLoading: isLoading,
+    modelsFetching: isFetching,
   };
 }

@@ -1,0 +1,57 @@
+{
+  "revision": "b8ce6c1e996928f4810b562233c2993dea78121a",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Added useConfigProvenanceQuery: checked its slug argument, provenance values, restored data and refetchOnMount option against agentAdmin.ts, query-core.ts and SettingsView.tsx.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Comment only: names the restored-read behavior of useConfigProvenanceQuery. No hook, request, cache key or export changed.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Comment only: names the restored-read behavior of useConfigProvenanceQuery. No hook, request, cache key or export changed.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Comment only: names the restored-read behavior of useConfigProvenanceQuery. No hook, request, cache key or export changed.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Comment only: names the restored-read behavior of useConfigProvenanceQuery. No hook, request, cache key or export changed.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Comment only: names the restored-read behavior of useConfigProvenanceQuery. No hook, request, cache key or export changed.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Comment only: names the restored-read behavior of useConfigProvenanceQuery. No hook, request, cache key or export changed.","inputs":["packages/sdk/src/query-domains/agentAdmin.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One added hook entry. Export paths, integration steps and the SDK scope rules that link here are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"One added hook entry. Export paths, integration steps and the SDK scope rules that link here are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The two provenance reads now refetch out-of-date data on mount. Sections, deep links, batched save, provenance badges, preview toggles and telemetry controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The two provenance reads now refetch out-of-date data on mount. Sections, deep links, batched save, provenance badges, preview toggles and telemetry controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The two provenance reads now refetch out-of-date data on mount. Sections, deep links, batched save, provenance badges, preview toggles and telemetry controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"The two provenance reads now refetch out-of-date data on mount. Sections, deep links, batched save, provenance badges, preview toggles and telemetry controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The two provenance reads now refetch out-of-date data on mount. Sections, deep links, batched save, provenance badges, preview toggles and telemetry controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"The two provenance reads now refetch out-of-date data on mount. Sections, deep links, batched save, provenance badges, preview toggles and telemetry controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Provenance read refetches on mount. Rename is still offered only once the lock is known.","inputs":["src-ui/src/views/station/StationIdentityLine.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Provenance read refetches on mount. Discovery controls and managed state behave as documented.","inputs":["src-ui/src/views/station/NearbyDiscovery.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Rows moved to the shared PageRow controls. Ordering, hiding, adding and removing Project views behave as documented.","inputs":["src-ui/src/views/project-settings/ViewsSection.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Find apps became a shared link row with the same destination. The Add view catalog claims are unchanged.","inputs":["src-ui/src/components/app-views/AddViewMenu.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Project view row padding and divider only. Views still orders and hides tabs, and phone targets stay 44px.","inputs":["src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/user/settings.md","note":"Project view row padding and divider only. Views still orders and hides tabs, and phone targets stay 44px.","inputs":["src-ui/src/views/ProjectSettingsView.css"]},
+
+    {"path":"docs/design/motion.md","note":"Project views scenes save the hidden preference through the Project route and check row alignment. Screen names, sizes, runner flags and capture rules are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Project views scenes save the hidden preference through the Project route and check row alignment. Screen names, sizes, runner flags and capture rules are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Project views scenes save the hidden preference through the Project route and check row alignment. Screen names, sizes, runner flags and capture rules are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Project views scenes save the hidden preference through the Project route and check row alignment. Screen names, sizes, runner flags and capture rules are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The reset case waits for the saved provenance copy before reloading. The journeys this matrix lists for settings are unchanged.","inputs":["tests/settings.spec.ts"]}
+  ]
+}

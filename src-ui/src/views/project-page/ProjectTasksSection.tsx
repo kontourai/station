@@ -629,28 +629,30 @@ export function ProjectTasksSection({
           {phone && needsYouControl}
           {presentationControl}
           {!phone && needsYouControl}
-          {flags.has('tracker-issues') && <IssueTrackerButton slug={slug} />}
-          {canImport && (
-            <Button
-              onClick={() => {
-                setStartFromWorkItemError('');
-                setImportProject(importScope);
-              }}
-            >
-              Import issue
-            </Button>
-          )}
-          {(starterId !== 'start-task' ||
-            starterLaunchProblem === 'retry-state-corrupt') && (
-            <Button
-              className="project-tasks-section__new"
-              variant={starterId === 'start-task' ? 'secondary' : 'primary'}
-              aria-label={phone ? 'New task' : undefined}
-              onClick={() => requestTaskShaping({ projectSlug: slug })}
-            >
-              {phone ? <PlusGlyph /> : 'New task'}
-            </Button>
-          )}
+          <div className="project-tasks-section__actions">
+            {flags.has('tracker-issues') && <IssueTrackerButton slug={slug} />}
+            {canImport && (
+              <Button
+                onClick={() => {
+                  setStartFromWorkItemError('');
+                  setImportProject(importScope);
+                }}
+              >
+                Import issue
+              </Button>
+            )}
+            {(starterId !== 'start-task' ||
+              starterLaunchProblem === 'retry-state-corrupt') && (
+              <Button
+                className="project-tasks-section__new"
+                variant={starterId === 'start-task' ? 'secondary' : 'primary'}
+                aria-label={phone ? 'New task' : undefined}
+                onClick={() => requestTaskShaping({ projectSlug: slug })}
+              >
+                {phone ? <PlusGlyph /> : 'New task'}
+              </Button>
+            )}
+          </div>
         </div>
       }
     >

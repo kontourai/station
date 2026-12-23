@@ -76,10 +76,12 @@ vi.mock('../client/project-task-rooms', () => ({
 
 import {
   adoptCommittedProjectTaskRoomDocument,
+  commandProjectTaskRoomLive,
   ProjectTaskRoomProtocolError,
   projectTaskRoomQueries,
   refetchAuthoritativeProjectTaskRoomDocument,
   useAppendProjectTaskRoomOutputFeedbackMutation,
+  useCommandProjectTaskRoomLiveMutation,
   useProjectTaskRoomDocumentQuery,
   useProjectTaskRoomHistoryQuery,
   useProjectTaskRoomStream,
@@ -199,6 +201,46 @@ test.each(['in-flight', 'failed'] as const)(
     }
   },
 );
+
+test('a disabled history read ignores stream progress, reads once when enabled, and is not retried after a refusal', async () => {
+  const refusal = Object.assign(new Error('Room not found'), { status: 404 });
+  historyRead.mockReset().mockRejectedValue(refusal);
+  const client = new QueryClient();
+  const view = renderHook(
+    ({ enabled }) => {
+      useProjectTaskRoomStream('held-task');
+      return useProjectTaskRoomHistoryQuery('held-task', { enabled });
+    },
+    {
+      initialProps: { enabled: false },
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  try {
+    const progress = () =>
+      act(async () => {
+        callbacks!.onEvent({ kind: 'room', value: {} });
+        callbacks!.onEvent({ kind: 'snapshot', value: {} });
+      });
+    await waitFor(() => expect(callbacks).toBeDefined());
+    await progress();
+    expect(historyRead).not.toHaveBeenCalled();
+
+    view.rerender({ enabled: true });
+    await waitFor(() => expect(view.result.current.error).toBe(refusal));
+    await progress();
+    expect(historyRead).toHaveBeenCalledTimes(1);
+    expect(
+      client.getQueryState(projectTaskRoomQueries.history('held-task').queryKey)
+        ?.error,
+    ).toBe(refusal);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
 
 test('committed settlement replaces only its exact observed document object', () => {
   const client = new QueryClient();
@@ -980,6 +1022,38 @@ test('a gap recovery GET cannot overwrite a later committed SSE', async () => {
   expect(
     client.getQueryData(projectTaskRoomQueries.document('task-1').queryKey),
   ).toEqual({ kind: 'snapshot', revision: 'rev3', text: 'three' });
+});
+
+test('a live command uses its captured Station and refuses a retired session before dispatch', async () => {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const hook = renderHook(
+    () => useCommandProjectTaskRoomLiveMutation('task-1'),
+    { wrapper },
+  );
+  let current = true;
+  const requestScope = {
+    apiBase: 'https://first.test',
+    authorityKey: 'first',
+    isCurrent: () => current,
+  };
+  const input = { command: 'depart' as const, requestScope };
+  await hook.result.current.mutateAsync(input);
+  expect(commandProjectTaskRoomLive).toHaveBeenCalledExactlyOnceWith(
+    requestScope.apiBase,
+    'task-1',
+    { command: 'depart' },
+    { requestScope },
+  );
+  current = false;
+  await expect(hook.result.current.mutateAsync(input)).rejects.toThrow(
+    'Task room connection changed',
+  );
+  expect(commandProjectTaskRoomLive).toHaveBeenCalledTimes(1);
+  hook.unmount();
+  client.clear();
 });
 
 test('feedback loses delivery authority without adopting an old connection settlement', async () => {

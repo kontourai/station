@@ -1,0 +1,11 @@
+{
+  "revision": "38740c27c5b580baf20d9e86c7ac2f5ff5a6e497",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The bulk confirmation now shows the Project's name in place of its slug. No statement on this page names either.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"The bulk confirmation now shows the Project's name in place of its slug. No statement on this page names either.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The bulk confirmation now shows the Project's name in place of its slug. No statement on this page names either.","inputs":["src-ui/src/components/review/ReviewLayout.tsx"]}
+  ]
+}
