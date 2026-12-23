@@ -143,13 +143,16 @@ export function ProjectOverviewSection({
             {composer}
             {reservedHeight !== undefined ? (
               <div
-                className="project-overview__lists"
+                className="project-overview__lists card-stack"
                 style={{ height: reservedHeight, overflow: 'hidden' }}
               >
                 <SkeletonList count={2} label="Loading Tasks" />
               </div>
             ) : (
-              <div ref={recordHeight} className="project-overview__lists">
+              <div
+                ref={recordHeight}
+                className="project-overview__lists card-stack"
+              >
                 {tasksRead.isError && (
                   <ErrorState
                     variant="compact"
@@ -170,6 +173,7 @@ export function ProjectOverviewSection({
                 {waiting.length > 0 && (
                   <PageSection
                     title="Waiting on you"
+                    bodyClassName="page-section__body--rows"
                     actions={<Count value={waiting.length} />}
                   >
                     <ul className="project-overview__rows">
@@ -178,7 +182,10 @@ export function ProjectOverviewSection({
                   </PageSection>
                 )}
                 {(progressing.length > 0 || runningChats.length > 0) && (
-                  <PageSection title="In progress">
+                  <PageSection
+                    title="In progress"
+                    bodyClassName="page-section__body--rows"
+                  >
                     <ul className="project-overview__rows">
                       {progressing.map((id) => taskRow(id))}
                       {runningChats.map((chat) => (
@@ -203,7 +210,10 @@ export function ProjectOverviewSection({
                   </PageSection>
                 )}
                 {sessions.length > 0 && (
-                  <PageSection title="Recent chats">
+                  <PageSection
+                    title="Recent chats"
+                    bodyClassName="page-section__body--rows"
+                  >
                     <ul className="project-overview__rows">
                       {sessions.slice(0, 5).map((chat) => (
                         <li

@@ -23,6 +23,7 @@ export function ProjectViewsCard({
   return (
     <PageSection
       title="Views"
+      bodyClassName="page-section__body--rows"
       actions={
         addView && (
           <Button

@@ -69,18 +69,7 @@
   padding-inline: var(--k-space-2);
 }
 
-/* Tasks and chats under the composer, one column rhythm apart; nothing to
-   list leaves no gap. */
-.project-overview__lists {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-6);
-}
-
-.project-overview__lists > * {
-  margin-block: 0;
-}
-
+/* Tasks and chats under the composer; nothing to list leaves no gap. */
 .project-overview__lists:empty {
   display: none;
 }

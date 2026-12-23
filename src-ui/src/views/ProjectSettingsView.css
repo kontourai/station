@@ -224,6 +224,10 @@
 .project-settings__content {
   max-inline-size: 45rem;
 }
+/* The section list is beside the cards, not one of them. */
+.project-settings__editor {
+  column-gap: var(--k-space-6);
+}
 
 .project-settings__title {
   display: flex;
@@ -234,9 +238,6 @@
 }
 
 .project-settings__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-6);
   border: 0;
   padding: 0;
   margin: 0;

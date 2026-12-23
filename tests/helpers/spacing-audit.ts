@@ -14,6 +14,8 @@ import type { Page } from '@playwright/test';
  * - `line-left` / `line-right`: whatever starts, or ends, the lines of one
  *   card or column, 1 to 6 px apart.
  * - `boxes-touch`: two outlined boxes of different kinds without a gap.
+ * - `card-gap`: two cards that follow each other in one column, with nothing
+ *   between them, at another distance than the usual 16 px.
  * - `row-title` / `row-end`: rows of one list whose titles start, or whose
  *   last items end, at different distances from the row's edge.
  * - `padding-x` / `padding-y`: opposite sides of one box differ.
@@ -119,6 +121,7 @@ export const SPACING_AUDIT = `(() => {
   const add = (kind, el, px, detail, rect, more) => findings.push({ kind, at: label(el), text: say(el), px: round(px), detail, box: box(rect || el.getBoundingClientRect()), ...more });
 
   // --- Column edges -------------------------------------------------------
+  const main_ = (el) => el.closest('main') !== null;
   const headings = all.filter((el) => el.matches('h1, h2, h3, h4, [role="heading"]') && lines(el).length);
   const columnItems = [
     ...headings.filter((h) => !h.closest(CONTROL) && !['center', 'right', 'end'].includes(css(h).textAlign)).map((el) => {
@@ -199,6 +202,27 @@ export const SPACING_AUDIT = `(() => {
         add('line-' + side, b.el, d, '"' + say(a.el).slice(0, 24) + '" ' + side + ' ' + round(groups[i - 1].at - c.left) + ', "' + say(b.el).slice(0, 24) + '" ' + round(groups[i].at - c.left) + ' in ' + label(container), { left: c.left, top: top - 8, width: c.width, height: bottom - top + 16 }, { host: label(container), with: label(a.el), a: box(a.r), b: box(b.r) });
       }
     }
+  }
+
+  const textEls = all.filter((el) => !el.closest('svg, pre, code, kbd, textarea') && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.data.trim()));
+  // --- Distance between cards ---------------------------------------------
+  // Entries of one list (tasks, choices) have their own, closer rhythm.
+  const listed = (el) => el.matches('li, label, article, [role="listitem"], [role="option"]');
+  for (const a of cards) {
+    if (listed(a) || !main_(a)) continue;
+    const p = a.getBoundingClientRect();
+    let next = null;
+    for (const b of cards) {
+      if (b === a || a.contains(b) || b.contains(a)) continue;
+      const q = b.getBoundingClientRect();
+      if (q.top < p.bottom - 1 || Math.abs(q.left - p.left) > 1.5 || Math.abs(q.right - p.right) > 1.5) continue;
+      if (!next || q.top < next.q.top) next = { b, q };
+    }
+    if (!next || listed(next.b)) continue;
+    const gap = next.q.top - p.bottom;
+    if (gap > 64 || Math.abs(gap - 16) < 1) continue;
+    const between = textEls.some((el) => { const r = el.getBoundingClientRect(); return r.top >= p.bottom - 1 && r.bottom <= next.q.top + 1 && r.left < p.right && r.right > p.left; });
+    if (!between) add('card-gap', next.b, Math.abs(gap - 16), 'gap ' + round(gap) + ' px below ' + label(a), { left: p.left, top: p.bottom - 24, width: p.width, height: gap + 48 }, { with: label(a) });
   }
 
   // --- Boxes of different kinds without a gap -----------------------------
@@ -317,7 +341,6 @@ export const SPACING_AUDIT = `(() => {
   }
 
   // --- Touching and crossing ----------------------------------------------
-  const textEls = all.filter((el) => !el.closest('svg, pre, code, kbd, textarea') && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.data.trim()));
   for (const el of textEls) {
     const own = lines(el);
     if (!own.length) continue;

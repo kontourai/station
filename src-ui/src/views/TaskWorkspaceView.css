@@ -229,6 +229,10 @@
   padding: 1rem;
 }
 
+.task-room-panel > .task-workspace__section + .task-workspace__section {
+  margin-block-start: var(--k-space-4);
+}
+
 .task-workspace__section-heading {
   display: flex;
   align-items: flex-start;
@@ -2193,10 +2197,6 @@
 .task-overview {
   width: min(100%, 760px);
   margin-inline: 0;
-}
-
-.task-overview > .page-columns__main {
-  gap: var(--k-space-4);
 }
 
 .task-room-rail-content__body {

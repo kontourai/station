@@ -888,7 +888,7 @@ function ProjectSettingsEditor({
             )}
             {unavailable ?? (
               <fieldset
-                className="project-settings__fields"
+                className="project-settings__fields card-stack"
                 aria-labelledby={headingId}
                 disabled={write.pending}
               >
