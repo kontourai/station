@@ -2,7 +2,7 @@ import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { AttentionCard } from '../../components/attention/AttentionCard';
 import { unavailableSourcesNotice } from '../../components/attention/AttentionSection';
 import { Button } from '../../components/Button';
@@ -34,7 +34,7 @@ import {
   useAttentionInbox,
 } from '../../hooks/useAttentionInbox';
 import { isPendingPairingRequest } from '../../utils/attention';
-import { type HeldRow, useHeldRows } from './held-rows';
+import { type HeldRow, useHeldRows, useOnList } from './held-rows';
 import { AppMessages, Mentions, SnoozedEntries } from './InboxExtras';
 import {
   entryProject,
@@ -99,6 +99,9 @@ function Inbox({
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
   const { ref, columns } = useInboxColumns();
+  // In one column the page scrolls as a whole; side by side each part does.
+  const needsColumn = useRef<HTMLDivElement>(null);
+  const finishedColumn = useRef<HTMLDivElement>(null);
   const [params, setParams] = useState(readParams);
   useEffect(() => {
     const sync = () => setParams(readParams());
@@ -112,8 +115,16 @@ function Inbox({
   };
 
   const lists = inboxLists(inbox.items, inbox.notifications, snooze.enabled);
-  const needs = useHeldRows(lists.needsYou, inbox.attentionComplete);
-  const done = useHeldRows(lists.finished, inbox.notificationsComplete);
+  const needs = useHeldRows(
+    lists.needsYou,
+    inbox.attentionComplete,
+    useOnList(columns === 1 ? ref : needsColumn),
+  );
+  const done = useHeldRows(
+    lists.finished,
+    inbox.notificationsComplete,
+    useOnList(columns === 1 ? ref : finishedColumn),
+  );
 
   const slugs = new Set([
     ...lists.needsYou.map(({ item }) => entryProject(item) ?? NO_PROJECT),
@@ -293,11 +304,11 @@ function Inbox({
 
   return (
     <div className="inbox-page" ref={ref} data-columns={columns}>
-      <div className="inbox-page__column">
+      <div className="inbox-page__column" ref={needsColumn}>
         {needsYou}
         <Mentions />
       </div>
-      <div className="inbox-page__column">
+      <div className="inbox-page__column" ref={finishedColumn}>
         {finished}
         <AppMessages />
       </div>

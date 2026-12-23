@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 export interface IncomingRow<T> {
   key: string;
@@ -31,37 +37,88 @@ export function holdRows<T>(
 
 const pageHidden = () => document.visibilityState === 'hidden';
 
+/** How long after a touch or a scroll a finger is still likely to come back. */
+const RECENT_TOUCH_MS = 5_000;
+/** How often a waiting row asks whether the person has left the list. */
+const RECHECK_MS = 1_000;
+
 /**
- * Holds a list still while the person is on the page (`holdRows`). Until
- * `settled`, the first reads are still coming in and every row shows. After
- * that a new row waits for `showNew`, or for the page to be out of sight.
+ * Whether somebody is on the list right now, so that moving a row could put
+ * another button under their finger or lose their place: they press, point at
+ * or have focus in one of its rows, have scrolled down, or touched it a moment
+ * ago. Someone who only waits at the top is not.
+ */
+export function useOnList(ref: RefObject<HTMLElement | null>) {
+  const touched = useRef(Number.NEGATIVE_INFINITY);
+  useEffect(() => {
+    const list = ref.current;
+    if (!list) return;
+    const onTouch = () => {
+      touched.current = performance.now();
+    };
+    const events = ['pointerdown', 'touchmove', 'wheel', 'keydown'] as const;
+    for (const event of events)
+      list.addEventListener(event, onTouch, { passive: true });
+    return () => {
+      for (const event of events) list.removeEventListener(event, onTouch);
+    };
+  }, [ref]);
+  return useCallback(() => {
+    const list = ref.current;
+    if (!list) return false;
+    return (
+      list.scrollTop > 0 ||
+      performance.now() - touched.current < RECENT_TOUCH_MS ||
+      list.contains(document.activeElement) ||
+      list.querySelector(':is(article, li, a, button):hover') !== null
+    );
+  }, [ref]);
+}
+
+/**
+ * Holds a list still while the person is on it (`holdRows`). Until `settled`,
+ * the first reads are still coming in and every row shows. After that a new
+ * row waits only while `onList` says so, and comes in once they have left.
  */
 export function useHeldRows<T>(
   incoming: readonly IncomingRow<T>[],
   settled: boolean,
+  onList: () => boolean,
 ) {
   const shown = useRef<{ rows: HeldRow<T>[]; release: number } | null>(null);
   const [release, setRelease] = useState(0);
-  const showNew = () => setRelease((count) => count + 1);
+  const showNew = useCallback(() => setRelease((count) => count + 1), []);
 
-  const held =
+  const all = {
+    rows: incoming.map((row) => ({ ...row, gone: false })),
+    waiting: 0,
+  };
+  const kept =
     shown.current?.release === release && !pageHidden()
       ? holdRows(shown.current.rows, incoming)
-      : {
-          rows: incoming.map((row) => ({ ...row, gone: false })),
-          waiting: 0,
-        };
+      : all;
+  // Asked only when something new is there: a row that merely left its source
+  // keeps its place either way.
+  const held = kept.waiting > 0 && !onList() ? all : kept;
 
   useEffect(() => {
     shown.current = settled ? { rows: held.rows, release } : null;
   });
+  const waiting = held.waiting > 0;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      if (pageHidden() || !onList()) showNew();
+    }, RECHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting, onList, showNew]);
   useEffect(() => {
     const onChange = () => {
-      if (pageHidden()) setRelease((count) => count + 1);
+      if (pageHidden()) showNew();
     };
     document.addEventListener('visibilitychange', onChange);
     return () => document.removeEventListener('visibilitychange', onChange);
-  }, []);
+  }, [showNew]);
 
   return { ...held, showNew };
 }

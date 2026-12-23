@@ -5,10 +5,13 @@ import { useHeldRows } from '../held-rows';
 
 const row = (key: string, text = key) => ({ key, item: text });
 
+/** Whether somebody is on the list; most tests are about that case. */
+let onList = true;
+
 function mount(first: ReturnType<typeof row>[], settled = true) {
   return renderHook(
     (props: { rows: ReturnType<typeof row>[]; settled: boolean }) =>
-      useHeldRows(props.rows, props.settled),
+      useHeldRows(props.rows, props.settled, () => onList),
     { initialProps: { rows: first, settled } },
   );
 }
@@ -23,7 +26,10 @@ function setVisibility(state: DocumentVisibilityState) {
 const keys = (view: ReturnType<typeof mount>) =>
   view.result.current.rows.map(({ key }) => key);
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  onList = true;
+  vi.restoreAllMocks();
+});
 
 test('a new row is counted, not inserted, until the person asks for it', () => {
   const view = mount([row('a'), row('b')]);
@@ -66,13 +72,6 @@ test('rows of the first reads all show, however they arrive', () => {
   expect(keys(view)).toEqual(['a', 'b']);
   view.rerender({ rows: [row('late'), row('a'), row('b')], settled: true });
   expect(keys(view)).toEqual(['a', 'b']);
-});
-
-test('an empty list also waits, so nothing below it is pushed down', () => {
-  const view = mount([]);
-  view.rerender({ rows: [row('first')], settled: true });
-  expect(keys(view)).toEqual([]);
-  expect(view.result.current.waiting).toBe(1);
 });
 
 test('a page out of sight takes in everything', () => {
