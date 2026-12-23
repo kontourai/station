@@ -327,22 +327,14 @@ const agentsContext = readRequiredSource(
 if (hasRawFetchCall(agentsContext)) {
   errors.push('AgentsContext must not issue raw fetch() calls.');
 }
-for (const requiredHook of [
-  'useAgentsQuery',
-  // Either create-mutation variant satisfies the intent (the shared SDK
-  // hook, never raw fetch): the Detailed variant is the same mutation
-  // preserving the create envelope's warnings (station#3027 Enable).
-  ['useCreateAgentDetailedMutation', 'useCreateAgentMutation'],
-  'useUpdateAgentMutation',
-  'useDeleteAgentMutation',
-]) {
-  const candidates = Array.isArray(requiredHook)
-    ? requiredHook
-    : [requiredHook];
-  if (!candidates.some((hook) => agentsContext.includes(hook))) {
-    errors.push(`AgentsContext must use ${candidates.join(' or ')}.`);
-  }
+if (!agentsContext.includes('useAgentsQuery')) {
+  errors.push('AgentsContext must use useAgentsQuery.');
 }
+// Startup loads AgentsContext, so it only reads. The Agent editor owns every
+// write, checked with the other write owners below.
+const agentEditor = readRequiredSource(
+  '../src-ui/src/views/agent-editor/useAgentsViewModel.ts',
+);
 
 const authContext = readRequiredSource(
   '../src-ui/src/contexts/AuthContext.tsx',
@@ -1410,6 +1402,17 @@ const browserPushRegistration = readRequiredSource(
   '../src-ui/src/hooks/web-push-browser-registration.ts',
 );
 for (const [label, source, owner, helpers] of [
+  [
+    'Agent editor',
+    agentEditor,
+    '@kontourai/station-sdk',
+    [
+      // The Detailed variant keeps the create envelope's warnings (#3027).
+      'useCreateAgentDetailedMutation',
+      'useUpdateAgentMutation',
+      'useDeleteAgentMutation',
+    ],
+  ],
   [
     'usePushNotifications',
     pushNotifications,

@@ -29,6 +29,8 @@ import {
   type TaskReviewFailure,
   type TaskReviewFilter,
   type TaskReviewItem,
+  type TaskReviewLead,
+  type TaskReviewLeadTurn,
   type TaskReviewRefusalCode,
   type TaskReviewThread,
   type TaskReviewThreadSummary,
@@ -190,6 +192,17 @@ interface Dependencies {
     threadId: string,
     deliveryKey: string,
   ): 'confirmed' | 'unconfirmed';
+  /** The Task's live lead; undefined for a reader who may not open its chat. */
+  readLead?(
+    taskId: string,
+    request: Request,
+  ): Promise<TaskReviewLead | undefined>;
+  /** The turn a delivery reached, under the same rule as {@link readLead}. */
+  readLeadTurn?(
+    threadId: string,
+    deliveryKey: string,
+    request: Request,
+  ): TaskReviewLeadTurn | undefined;
   memory: Pick<TaskMemoryStore, 'readSummary'>;
   outputs: Pick<TaskOutputModule, 'list' | 'read' | 'readContent'>;
   readPlan(
@@ -859,7 +872,9 @@ export class TaskReviewModule {
   ): Promise<TaskReviewView> {
     const entries = this.deps.store.listThreadEntries(access.write);
     const artifacts = await this.artifacts(access, request);
-    const summaries = this.summaries(access, artifacts, undefined, entries);
+    const summaries = this.summaries(access, artifacts, undefined, entries).map(
+      (thread) => this.withLeadTurn(thread, request),
+    );
     const threads = summaries.filter((thread) => thread.status === 'available');
     for (const thread of threads) {
       const id = artifactId(thread.artifact);
@@ -899,6 +914,7 @@ export class TaskReviewModule {
       ])
         if (event) authorRefs.set(JSON.stringify(event.author), event.author);
     const authors = this.deps.readAuthors?.([...authorRefs.values()], request);
+    const lead = await this.readLead(access, request);
     assertCurrent(access);
     const responseThreads = state
       ? summaries.filter(
@@ -927,7 +943,47 @@ export class TaskReviewModule {
       counts: countThreads(threads),
       limits: TASK_REVIEW_LIMITS,
       ...(authors ? { authors } : {}),
+      ...(lead ? { lead } : {}),
     };
+  }
+
+  private async readLead(access: TaskReviewAccess, request: Request) {
+    try {
+      return await this.deps.readLead?.(access.write.taskId, request);
+    } catch (error) {
+      this.deps.logger.warn('task review lead unavailable', {
+        taskId: access.write.taskId,
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+      return undefined;
+    }
+  }
+
+  /** Read on every list, like delivery standing: a turn ends with no review event. */
+  private withLeadTurn(
+    thread: TaskReviewThreadSummary,
+    request: Request,
+  ): TaskReviewThreadSummary {
+    if (
+      thread.status !== 'available' ||
+      thread.baseState !== 'sent' ||
+      thread.deliveryKey === undefined
+    )
+      return thread;
+    try {
+      const leadTurn = this.deps.readLeadTurn?.(
+        thread.threadId,
+        thread.deliveryKey,
+        request,
+      );
+      return leadTurn ? { ...thread, leadTurn } : thread;
+    } catch (error) {
+      this.deps.logger.warn('task review lead turn unavailable', {
+        threadId: thread.threadId,
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+      return thread;
+    }
   }
 
   async readAgentThreads(

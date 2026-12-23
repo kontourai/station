@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeEngineSetupFailure } from '../../utils/stationFailure';
@@ -47,8 +48,9 @@ export function AutomaticEnginePreparation({
   isCurrent: () => boolean;
 }) {
   const status = useSystemStatus();
-  const connect = useConnectAndMaterializeEngineMutation();
-  const materialize = useMaterializeEngineAgentMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const connect = useConnectAndMaterializeEngineMutation({ requestScope });
+  const materialize = useMaterializeEngineAgentMutation({ requestScope });
   const attempted = useRef(false);
   const active = useRef(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +63,8 @@ export function AutomaticEnginePreparation({
     };
   }, []);
   const prepare = useEffectEvent(async () => {
+    const current = () =>
+      active.current && isCurrent() && requestScope?.isCurrent();
     const candidates = buildFirstRunEngineOptions({
       engines: status.data?.externalEngines ?? [],
       agents,
@@ -72,7 +76,7 @@ export function AutomaticEnginePreparation({
     let failureMessage: string | undefined;
     let startingNotice: string | undefined;
     for (const candidate of candidates) {
-      if (!active.current || !isCurrent()) return;
+      if (!current()) return;
       lastEngine = candidate.engineId;
       setEngineName(
         engineDisplayLabel(candidate.engineId) ?? candidate.engineId,
@@ -83,10 +87,10 @@ export function AutomaticEnginePreparation({
           : candidate.engineConnectionId
             ? await materialize.mutateAsync(candidate.engineConnectionId)
             : undefined;
-        if (!active.current || !isCurrent()) return;
+        if (!current()) return;
         if (result) {
           await refresh();
-          if (active.current && isCurrent()) {
+          if (current()) {
             if (result.warnings?.length)
               onComplete(lastEngine, result.warnings.join('\n'));
             else onComplete(lastEngine);
@@ -94,7 +98,7 @@ export function AutomaticEnginePreparation({
           return;
         }
       } catch (failure) {
-        if (!active.current || !isCurrent()) return;
+        if (!current()) return;
         if (isEngineStillStarting(failure)) {
           startingNotice = userFacingErrorMessage(failure);
         } else {
@@ -102,14 +106,15 @@ export function AutomaticEnginePreparation({
         }
       }
     }
-    if (!active.current || !isCurrent()) return;
+    if (!current()) return;
     await refresh();
-    if (active.current && isCurrent())
-      onComplete(lastEngine, failureMessage, startingNotice);
+    if (current()) onComplete(lastEngine, failureMessage, startingNotice);
   });
   useEffect(() => {
     if (
       attempted.current ||
+      !requestScope?.isCurrent() ||
+      !isCurrent() ||
       status.isLoading ||
       status.isFetching ||
       !status.data
@@ -118,10 +123,24 @@ export function AutomaticEnginePreparation({
     attempted.current = true;
     onStart();
     void prepare().catch((failure) => {
-      if (active.current && isCurrent())
+      if (active.current && isCurrent() && requestScope.isCurrent())
         setError(userFacingErrorMessage(failure));
     });
-  }, [status.data, status.isLoading, status.isFetching, isCurrent, onStart]);
+  }, [
+    status.data,
+    status.isLoading,
+    status.isFetching,
+    isCurrent,
+    onStart,
+    requestScope,
+  ]);
+  if (!requestScope)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Your access changed. Open a new chat."
+      />
+    );
   if (status.error || error)
     return (
       <ErrorState

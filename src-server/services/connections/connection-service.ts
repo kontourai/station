@@ -227,6 +227,8 @@ const MODEL_INVENTORY_MAX_CONNECTIONS = 64;
 const MODEL_INVENTORY_DISCOVERY_CONCURRENCY = 4;
 const MODEL_INVENTORY_DIAGNOSTIC_ID = 'station:model-inventory';
 
+class ObsoleteModelInventoryError extends Error {}
+
 export class ModelSelectionRequiredError extends Error {
   readonly modelOptions: ModelOption[];
 
@@ -284,12 +286,37 @@ class InventorySiblingAbort extends Error {
   }
 }
 
+/**
+ * How long one read waits for every readiness check together. A check that has
+ * not answered by then costs its own row, never the read. Just above the
+ * engines' own ten-second program checks, so those still decide themselves and
+ * only a check with no limit of its own is cut off here.
+ */
+const CONNECTION_CHECK_TIMEOUT_MS = 12_000;
+
 /** What a runtime inventory read may start; both default to included. */
 interface RuntimeConnectionInspectionOptions {
   signal?: AbortSignal;
+  /** Overrides `CONNECTION_CHECK_TIMEOUT_MS` for a read with less time. */
+  checkTimeoutMs?: number;
+  /** Engines checked at once; one that never answers holds its place. */
+  concurrency?: number;
+  /**
+   * `false` reads engines without asking the model connections anything.
+   * Station's own engine then reads as having no ready provider.
+   */
+  includeModelConnections?: boolean;
   includeModelCatalog?: boolean;
   includeCommands?: boolean;
   includePrerequisites?: boolean;
+}
+
+function connectionCheckSignal(
+  options: Pick<RuntimeConnectionInspectionOptions, 'checkTimeoutMs'> = {},
+): AbortSignal {
+  return AbortSignal.timeout(
+    options.checkTimeoutMs ?? CONNECTION_CHECK_TIMEOUT_MS,
+  );
 }
 
 interface ModelCatalogCacheEntry {
@@ -1377,8 +1404,11 @@ export class ConnectionService {
     connections: ConnectionConfig[];
     failures: ConnectionInventoryFailure[];
   }> {
+    const checkSignal = connectionCheckSignal(options);
     const discoveryPromise = this.discoverModelConnections({
       signal: options.signal,
+      checkSignal,
+      includePrerequisites: options.includePrerequisites,
     });
     const modelsPromise = discoveryPromise.then((discovery) =>
       discovery.sources.map((item) => item.connection),
@@ -1388,7 +1418,8 @@ export class ConnectionService {
       modelsPromise,
       this.listRuntimeConnectionsForModels(modelsPromise, {
         ...options,
-        boundAdapterObservations: Boolean(options.signal),
+        checkSignal,
+        boundAdapterObservations: true,
       }),
     ]);
     return {
@@ -1411,11 +1442,17 @@ export class ConnectionService {
    * archive#3748: `failures` travels with the rows so a caller can never mistake
    * "could not read this" for "you have none of these".
    */
-  async listModelConnectionInventory(signal?: AbortSignal): Promise<{
+  async listModelConnectionInventory(
+    signal?: AbortSignal,
+    checkSignal?: AbortSignal,
+  ): Promise<{
     connections: ConnectionConfig[];
     failures: ConnectionInventoryFailure[];
   }> {
-    const discovery = await this.discoverModelConnections({ signal });
+    const discovery = await this.discoverModelConnections({
+      signal,
+      checkSignal,
+    });
     return {
       connections: discovery.sources
         .map((item) => item.connection)
@@ -1426,8 +1463,10 @@ export class ConnectionService {
 
   async listModelConnections(
     signal?: AbortSignal,
+    checkSignal?: AbortSignal,
   ): Promise<ConnectionConfig[]> {
-    return (await this.listModelConnectionInventory(signal)).connections;
+    return (await this.listModelConnectionInventory(signal, checkSignal))
+      .connections;
   }
 
   /**
@@ -1450,6 +1489,7 @@ export class ConnectionService {
     options: {
       connections?: ProviderConnectionConfig[];
       signal?: AbortSignal;
+      checkSignal?: AbortSignal;
       epoch?: number;
       concurrency?: number;
       includePrerequisites?: boolean;
@@ -1463,30 +1503,52 @@ export class ConnectionService {
       options.connections ?? this.providerService.listProviderConnections();
     const epoch = options.epoch ?? this.modelInventoryEpoch;
     const failures: ConnectionInventoryFailure[] = [];
+    const checkSignal = options.checkSignal ?? connectionCheckSignal();
     const discoverOne = async (
       connection: ProviderConnectionConfig,
     ): Promise<ModelConnectionInventorySource> => {
+      // A provider that is turned off is not checked: turning off one that
+      // does not answer must not wait for it.
       const prerequisites =
-        options.includePrerequisites === false
+        options.includePrerequisites === false || !connection.enabled
           ? []
-          : await this.collectModelPrerequisites(connection, options.signal);
-      const base = toModelConnection(connection, prerequisites);
+          : await this.checkedModelPrerequisites(
+              connection,
+              options.signal,
+              checkSignal,
+            );
+      const base = {
+        ...toModelConnection(connection, prerequisites ?? []),
+        // Not checked is neither ready nor missing something.
+        ...(prerequisites === null && connection.enabled
+          ? { status: 'degraded' as const }
+          : {}),
+      };
       const provider = createLLMProvider(connection);
       if (!provider) this.modelCatalogCache.delete(connection.id);
       const discovered: FilteredModelCatalog = withoutCredentialEntries(
-        provider
-          ? await safeListModelCatalog(
-              provider,
-              configuredModelsFor(connection),
-              undefined,
-              options.signal,
-            )
-          : { source: 'unavailable', models: [] },
+        prerequisites === null
+          ? {
+              source: 'unavailable',
+              models: configuredModelsFor(connection),
+              reason: 'It did not answer in time.',
+              reasonKind: 'unreachable',
+            }
+          : provider
+            ? await safeListModelCatalog(
+                provider,
+                configuredModelsFor(connection),
+                undefined,
+                options.signal,
+              )
+            : { source: 'unavailable', models: [] },
         connection,
       );
       throwIfAborted(options.signal);
       if (epoch !== this.modelInventoryEpoch) {
-        throw new Error('Model inventory generation is obsolete.');
+        throw new ObsoleteModelInventoryError(
+          'Model inventory generation is obsolete.',
+        );
       }
       // RT-06 review H2: this listing's own catalogue fetch IS a check —
       // a real model-catalog request made with this exact configuration,
@@ -1593,10 +1655,14 @@ export class ConnectionService {
     connections: AgentConnectionView[];
     failures: ConnectionInventoryFailure[];
   }> {
-    const inventoryPromise = this.listModelConnectionInventory(options.signal);
+    const checkSignal = connectionCheckSignal(options);
+    const inventoryPromise =
+      options.includeModelConnections === false
+        ? Promise.resolve({ connections: [], failures: [] })
+        : this.listModelConnectionInventory(options.signal, checkSignal);
     const connections = await this.listRuntimeConnectionsForModels(
       inventoryPromise.then((inventory) => inventory.connections),
-      { ...options, boundAdapterObservations: Boolean(options.signal) },
+      { ...options, checkSignal, boundAdapterObservations: true },
     );
     return { connections, failures: (await inventoryPromise).failures };
   }
@@ -1760,12 +1826,14 @@ export class ConnectionService {
   async listRuntimeConnectionCatalog(
     options: RuntimeConnectionInspectionOptions = {},
   ): Promise<AgentConnectionView[]> {
+    const checkSignal = connectionCheckSignal(options);
     return this.listRuntimeConnectionsForModels(
-      this.listModelConnections(options.signal),
+      this.listModelConnections(options.signal, checkSignal),
       {
         ...options,
+        checkSignal,
         registryAuthoritative: false,
-        boundAdapterObservations: Boolean(options.signal),
+        boundAdapterObservations: true,
       },
     );
   }
@@ -1777,6 +1845,7 @@ export class ConnectionService {
       acpConnections?: ACPConnectionConfig[];
       appConfig?: AppConfig;
       signal?: AbortSignal;
+      checkSignal?: AbortSignal;
       concurrency?: number;
       includeCommands?: boolean;
       includeModelCatalog?: boolean;
@@ -1788,11 +1857,14 @@ export class ConnectionService {
       boundAdapterObservations?: boolean;
     } = {},
   ): Promise<AgentConnectionView[]> {
-    const [appConfig, acpConnections, models] = await raceWithSignal(
+    // Both kinds of connection are checked under one limit, so the engines do
+    // not wait for the models: a silent model server would use up their time.
+    const modelsPromise = Promise.resolve(modelsInput);
+    void modelsPromise.catch(() => undefined);
+    const [appConfig, acpConnections] = await raceWithSignal(
       Promise.all([
         options.appConfig ?? this.getAppConfig(),
         options.acpConnections ?? this.getACPConnections(),
-        modelsInput,
       ]),
       options.signal,
     );
@@ -1843,6 +1915,7 @@ export class ConnectionService {
     const inspection = await inspector.inspect({
       kind: 'runtime-capability-inventory',
       signal: options.signal,
+      checkSignal: options.checkSignal ?? connectionCheckSignal(),
       concurrency: options.concurrency,
       includeCommands: options.includeCommands,
       includeModelCatalog: options.includeModelCatalog,
@@ -1858,6 +1931,7 @@ export class ConnectionService {
       );
     }
     const runtimes = inspection.connections;
+    const models = await raceWithSignal(modelsPromise, options.signal);
 
     const hasReadyModel = models.some(
       (model) =>
@@ -2468,13 +2542,50 @@ export class ConnectionService {
 
     await this.invalidateQuotaSnapshot(connection.id);
 
-    const saved = await this.getConnection(connection.id);
+    const saved =
+      connection.kind === 'model'
+        ? await this.reloadSavedProvider(connection.id)
+        : await this.getConnection(connection.id);
     if (!saved) {
       throw new Error(
         `Failed to reload connection '${connection.id}' after save.`,
       );
     }
     return saved;
+  }
+
+  private async reloadSavedProvider(
+    id: string,
+  ): Promise<ConnectionConfig | null> {
+    // A change to an unrelated engine default invalidates discovery too.
+    // Recheck only the saved row, once, without repeating the write or
+    // starting engines. Never acknowledge a replacement as our own save.
+    const read = () =>
+      this.providerService
+        .listProviderConnections()
+        .find((row) => row.id === id);
+    const stored = read();
+    if (!stored || this.disposed) return null;
+    const fingerprint = valueFingerprint(stored);
+    const unchanged = () => {
+      const current = read();
+      return (
+        !this.disposed && current && valueFingerprint(current) === fingerprint
+      );
+    };
+    const inspect = async () => {
+      const { sources } = await this.discoverModelConnections({
+        connections: [stored],
+      });
+      return unchanged() ? (sources[0]?.connection ?? null) : null;
+    };
+    try {
+      return await inspect();
+    } catch (error) {
+      if (!(error instanceof ObsoleteModelInventoryError) || !unchanged())
+        throw error;
+      return inspect();
+    }
   }
 
   private async prepareModelConnectionForSave(
@@ -5107,6 +5218,21 @@ export class ConnectionService {
                 ?.proxyConnectionId,
           ) ?? null,
     });
+  }
+
+  /** Null when the connection did not answer its check in time. */
+  private async checkedModelPrerequisites(
+    connection: ProviderConnectionConfig,
+    signal: AbortSignal | undefined,
+    checkSignal: AbortSignal,
+  ): Promise<Prerequisite[] | null> {
+    const limit = signal ? AbortSignal.any([signal, checkSignal]) : checkSignal;
+    try {
+      return await this.collectModelPrerequisites(connection, limit);
+    } catch (error) {
+      if (signal?.aborted || !checkSignal.aborted) throw error;
+      return null;
+    }
   }
 
   private async collectModelPrerequisites(
