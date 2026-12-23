@@ -73,12 +73,7 @@ import { useHomeViewModel } from '../../views/home/useHomeViewModel';
 import { LazyWorkMap } from '../../views/work-follow-up/LazyWorkMap';
 import { useHeldRows, useOnList } from './held-rows';
 import { type DetailEntry, InboxDetail } from './InboxDetail';
-import {
-  AppMessages,
-  EarlierFailures,
-  Mentions,
-  SnoozedEntries,
-} from './InboxExtras';
+import { EarlierFailures, Mentions, SnoozedEntries } from './InboxExtras';
 import { readRememberedProject, rememberProject } from './remembered-project';
 import { UnsentRow } from './UnsentRow';
 import { useInboxColumns } from './useInboxColumns';
@@ -563,7 +558,6 @@ function Inbox({
       <DiscardModal />
       <div className="inbox-page__column" ref={finishedColumn}>
         {finished}
-        <AppMessages />
         {/* Until "All work" has a page of its own, the map stays reachable. */}
         {flags.has('work-follow-up') && <LazyWorkMap />}
       </div>

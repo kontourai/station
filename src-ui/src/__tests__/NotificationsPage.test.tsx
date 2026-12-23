@@ -2502,9 +2502,6 @@ test('Mark done by keyboard moves on to the next row, and is not echoed as a mes
     undoLatestAction();
   });
   expect(menus()).toHaveLength(2);
-  expect(
-    screen.queryByRole('region', { name: 'Recent app messages' }),
-  ).toBeNull();
 });
 
 test('a failed read keeps the settings action and retries the scoped queries', () => {
@@ -2686,29 +2683,6 @@ describe('Notification inbox preview', () => {
   });
   afterEach(() => {
     previews = [];
-  });
-
-  test('keeps quiet app updates reviewable in the Inbox preview', () => {
-    const id = toastStore.showToolActivity({
-      sessionId: 'session-1',
-      toolName: 'Build',
-      agentName: 'Builder',
-      conversationTitle: 'Release chat',
-      status: 'completed',
-    });
-    toastStore.present([id], 'quiet');
-    const view = mount();
-    const messages = within(
-      screen.getByRole('region', { name: 'Recent app messages' }),
-    );
-    expect(messages.getByText('Builder finished Build')).toBeTruthy();
-    expect(messages.getByText('Release chat')).toBeTruthy();
-    expect(messages.getByRole('button', { name: 'Review' })).toBeTruthy();
-    previews = [];
-    view.refresh();
-    expect(
-      screen.queryByRole('region', { name: 'Recent app messages' }),
-    ).toBeNull();
   });
 
   test('keeps the selected request on refresh, groups both feeds and restores the original page when disabled', () => {

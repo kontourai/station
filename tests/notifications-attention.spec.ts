@@ -179,11 +179,8 @@ test.describe('Inbox with persisted Station updates', () => {
         .press('Enter');
       await expect(page).toHaveURL(/\/inbox$/);
       await expect(toast).toHaveCount(0);
-      await expect(
-        page
-          .getByRole('region', { name: 'Recent app messages' })
-          .getByText('Your alerts are ready'),
-      ).toBeVisible();
+      // A pop-up is not an Inbox entry.
+      await expect(page.getByText('Your alerts are ready')).toHaveCount(0);
       await page.goto('/settings?view=notifications');
       await alerts.selectOption('all');
       await page.setViewportSize({ width: 390, height: 844 });

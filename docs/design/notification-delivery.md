@@ -68,7 +68,9 @@ own row above the header so both **Retry** buttons stay reachable.
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
 specific updates grouped together. Closing the summary or letting a routine
-group settle moves those updates to **Recent app messages** for this Station.
+group settle ends those pop-ups; no list of past pop-ups is kept. News of an
+agent or the Station has its entry in the Inbox. An answer to what the person
+just did has none, so its failures pop up even with **Quiet** alerts.
 Live actions stay in memory only. Choosing a card opens its destination or
 details. Commands still require their labeled buttons. Minimizing Undo leaves
 its remaining time intact. Approvals stay in their separate queue.
@@ -160,11 +162,9 @@ browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
 for the chat the person is reading.
 
-[NotificationsPage](../../src-ui/src/pages/NotificationsPage.tsx) shows local
-recent messages separately from server attention. Persistence is opt-in through
-caller-approved `recallText`, bounded by count and age, and scoped to the selected
-Station on this device. Raw messages, metadata, details, and actions are not
-persisted as recall. Switching Stations clears active notices and rejects stale
+Pop-ups live in memory only. Nothing of them is stored, and one that needs the
+person later must be an Inbox entry or a Station condition instead. Switching
+Stations clears active notices and rejects stale
 scoped callbacks. Approval requests retain their separate server-backed lifecycle.
 
 Durable connection, pairing, local-service, and recovery conditions live in

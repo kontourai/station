@@ -401,8 +401,8 @@ from its authorized Session. The collapsed map opens the same channel list as
 an expanded Project and keeps one tab stop across its rows.
 
 Local connection and recovery facts are owned by the Station control and remain
-readable offline. Short client outcomes use toasts and local recent-message recall;
-that recall is separate from the projected attention count. App and server update
+readable offline. Short client outcomes use toasts, which are not kept once they
+leave the screen and are in no attention count. App and server update
 actions share the sidebar Updates panel while retaining separate mechanisms.
 
 Independent-review receipts and the "run independent review" action move

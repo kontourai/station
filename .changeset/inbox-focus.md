@@ -10,6 +10,9 @@ before the update do not count. Tasks that are blocked, up for review or ask a
 question count too, once each. A follow-up that is due appears there while the
 Work map preview is on.
 
+The list of recent pop-up messages is gone. With quiet alerts, Station still tells
+you when something you did failed.
+
 Adds `isAttentionRequest`, `isKnownAttentionKind`, `OPT_IN_ATTENTION_KINDS`,
 `AttentionItemBase.earlier`, `FollowUpDueAttentionItem`,
 `TaskWaitingAttentionItem`, `taskWaitsFor`,

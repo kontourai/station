@@ -16,12 +16,7 @@ import {
   formatSnoozeUntil,
   type useInboxSnooze,
 } from '../../components/notifications/snooze';
-import { reviewAppMessage } from '../../components/notifications/ToastActivity';
 import { ErrorState, readFailureRetryable } from '../../components/state';
-import {
-  toastStore,
-  useNotificationHistory,
-} from '../../contexts/ToastContext';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
   afterInitialStartup,
@@ -236,60 +231,5 @@ export function Mentions() {
         </ul>
       )}
     </section>
-  );
-}
-
-/** The short messages Station showed, for someone who missed one. */
-export function AppMessages() {
-  const messages = useNotificationHistory().filter(
-    (item) => (item.dismissed || !item.undo) && item.type !== 'tool-approval',
-  );
-  if (messages.length === 0) return null;
-  return (
-    <Folded label={`Recent app messages · ${messages.length}`}>
-      <ul className="inbox-page__card" aria-label="Recent app messages">
-        {messages.map((item) => {
-          const repeats = item.occurrences ?? 1;
-          return (
-            <li key={item.id} className="inbox-page__extra">
-              <ExtraRow
-                title={`${item.message}${repeats > 1 ? ` ×${repeats}` : ''}`}
-                detail={[
-                  item.type === 'error'
-                    ? 'Error'
-                    : item.type === 'warning'
-                      ? 'Warning'
-                      : undefined,
-                  item.conversationTitle,
-                  formatNotificationTime(
-                    new Date(item.timestamp).toISOString(),
-                  ),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              >
-                {!item.dismissed && item.presentation === 'quiet' && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => reviewAppMessage(item.id)}
-                  >
-                    Review
-                  </Button>
-                )}
-              </ExtraRow>
-            </li>
-          );
-        })}
-      </ul>
-      <Button
-        variant="ghost"
-        tone="link"
-        size="sm"
-        onClick={() => toastStore.clearRecentMessages(true)}
-      >
-        Clear messages
-      </Button>
-    </Folded>
   );
 }

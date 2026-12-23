@@ -9,7 +9,6 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
-import { reviewAppMessage } from '../components/notifications/ToastActivity';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { PRESENCE_FALLBACK_MS } from '../hooks/usePresenceList';
 
@@ -223,27 +222,16 @@ test('operation updates and explicit groups replace actions; old completions can
   expect(latest).toHaveBeenCalledTimes(2);
 });
 
-test('recall persists only bounded safe text, scoped to its Station, with no replayable actions', () => {
-  toastStore.upsert({ message: 'Private transient diagnostic', duration: 0 });
-  mount();
-  expect(localStorage.length).toBe(0);
-  const action = vi.fn();
-  for (let index = 0; index < 55; index++)
-    toastStore.upsert({
-      message: `raw secret ${index}`,
-      recallText: `Safe summary ${index} ${'x'.repeat(600)}`,
-      duration: 0,
-      detail: 'sensitive diagnostic',
-      sessionId: 'private-thread',
-      actions: [{ label: 'Do not save', onClick: action }],
-    });
-  const saved = localStorage.getItem('station:toast-recall:v1:station-a')!;
-  expect(saved).not.toMatch(
-    /raw secret|sensitive diagnostic|private-thread|Do not save|onClick/,
-  );
-  const entries = JSON.parse(saved) as Array<{ message: string }>;
-  expect(entries).toHaveLength(50);
-  expect(entries.every((entry) => entry.message.length <= 500)).toBe(true);
+test('a message that left the screen leaves nothing behind', () => {
+  const before = localStorage.length;
+  const id = toastStore.upsert({ message: 'Saved' });
+  toastStore.dismiss(id);
+  expect(toastStore.getHistorySnapshot()).toEqual([]);
+  expect(localStorage.length).toBe(before);
+});
+
+test('a Station change clears its messages and refuses late ones', () => {
+  toastStore.upsert({ message: 'Saved', stationScope: 'station-a' });
   toastStore.bindScope('station-b');
   expect(toastStore.getHistorySnapshot()).toHaveLength(0);
   expect(
@@ -253,25 +241,7 @@ test('recall persists only bounded safe text, scoped to its Station, with no rep
     }),
   ).toBe('');
   toastStore.bindScope('station-a');
-  expect(toastStore.getSnapshot()).toHaveLength(0);
-  expect(toastStore.getHistorySnapshot()).toHaveLength(50);
-  expect(
-    toastStore
-      .getHistorySnapshot()
-      .every(
-        (entry) =>
-          entry.dismissed &&
-          !entry.actions &&
-          !entry.metadata &&
-          !entry.sessionId,
-      ),
-  ).toBe(true);
-  toastStore.runAction(toastStore.getHistorySnapshot()[0]!.id, 0);
-  expect(action).not.toHaveBeenCalled();
-  toastStore.clearRecentMessages();
-  expect(
-    JSON.parse(localStorage.getItem('station:toast-recall:v1:station-a')!),
-  ).toEqual([]);
+  expect(toastStore.getHistorySnapshot()).toHaveLength(0);
 });
 
 test('approval requests remain durable under transient traffic and clear by request identity', () => {
@@ -394,9 +364,10 @@ test('a burst becomes one reviewable group without displacing a failure or repla
   act(() => {
     toastStore.show('Done 1', undefined, 5000, undefined, undefined, 'success');
   });
+  // The dismissed one is gone, so this is a new message and not its repeat.
   expect(toastStore.getHistorySnapshot()[0]).toMatchObject({
     message: 'Done 1',
-    occurrences: 2,
+    occurrences: 1,
     timestamp: Date.now(),
   });
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -464,13 +435,11 @@ test('Important only keeps failures and requests, while Project Off also quiets 
   expect(screen.queryByText('muted failed')).toBeNull();
   expect(screen.queryByText('active done')).toBeNull();
   expect(
-    toastStore
-      .getHistorySnapshot()
-      .filter((item) => item.presentation === 'quiet'),
-  ).toHaveLength(2);
+    toastStore.getHistorySnapshot().map(({ message }) => message),
+  ).not.toEqual(expect.arrayContaining(['muted failed', 'active done']));
 });
 
-test('Quiet retains actions in memory, leaves approval decisions explicit and drops callbacks on a Station change', () => {
+test('Quiet still says that something the person did failed, and leaves out news and successes', () => {
   const approve = vi.fn();
   const retry = vi.fn();
   toastStore.showToolApproval({
@@ -479,22 +448,38 @@ test('Quiet retains actions in memory, leaves approval decisions explicit and dr
     toolName: 'Read',
     actions: [{ label: 'Allow', onClick: approve }],
   });
-  const id = toastStore.upsert({
-    message: 'Sync failed',
+  toastStore.upsert({
+    message: "Couldn't save",
     tone: 'error',
     actions: [{ label: 'Retry', onClick: retry }],
   });
+  toastStore.upsert({ message: 'Saved', tone: 'success' });
+  // The Inbox has these two: the Station's own news, and a chat's.
+  toastStore.show(
+    'Nightly job failed',
+    undefined,
+    5000,
+    undefined,
+    {},
+    'error',
+  );
+  toastStore.showTurnActivity({
+    sessionId: 'other',
+    conversationTitle: 'Review',
+    message: 'Turn stopped',
+    failed: true,
+    onNavigate: vi.fn(),
+  });
   preview('quiet');
-  expect(screen.queryByText('Sync failed')).toBeNull();
+  for (const absent of ['Saved', 'Nightly job failed', 'Turn stopped'])
+    expect(screen.queryByText(absent)).toBeNull();
+  expect(screen.getByText("Couldn't save")).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: '1 pending approval' }));
   expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
   expect(approve).not.toHaveBeenCalled();
   fireEvent.keyDown(document, { key: 'Escape' });
-  act(() => reviewAppMessage(id));
-  expect(screen.getByRole('dialog').textContent).toContain('Sync failed');
   const action = screen.getByRole('button', { name: 'Retry' });
   act(() => toastStore.bindScope('station-b'));
-  expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(action);
   expect(retry).not.toHaveBeenCalled();
 });
@@ -514,11 +499,7 @@ test('review holds the selected group steady while later messages join the summa
   advance(8000);
   expect(screen.queryByRole('button', { name: 'Review 4 updates' })).toBeNull();
   expect(screen.queryByTestId('toast-card')).toBeNull();
-  expect(
-    toastStore
-      .getHistorySnapshot()
-      .filter((item) => item.presentation === 'quiet'),
-  ).toHaveLength(4);
+  expect(toastStore.getHistorySnapshot()).toEqual([]);
 });
 
 test('a minimized Undo that fails can be dismissed', async () => {

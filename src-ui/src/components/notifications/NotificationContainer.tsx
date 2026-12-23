@@ -769,10 +769,7 @@ export function NotificationContainer({
     setQueue('all');
   }, [openRequest]);
   const transientNotifications = activeNotifications.filter(
-    (item) =>
-      !belongsToApprovalQueue(item) &&
-      (!deferAlerts || item.undo) &&
-      (preview || item.presentation !== 'quiet'),
+    (item) => !belongsToApprovalQueue(item) && (!deferAlerts || item.undo),
   );
   const {
     cards: stackedTransients,

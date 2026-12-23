@@ -135,7 +135,6 @@ test.each([true, false])(
     fireEvent.click(
       screen.getByRole('button', { name: 'Minimize undo notice' }),
     );
-    act(() => toastStore.clearRecentMessages(true));
     advance(UNDO_WINDOW_MS - 2001);
     expect(commit).not.toHaveBeenCalled();
     const undo = screen.getByRole('button', { name: 'Undo' });

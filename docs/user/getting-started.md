@@ -1603,7 +1603,7 @@ an unsent next stage. Secret questions and tool approvals use the ordinary
 conversation controls.
 
 
-### Station status, updates, and recent messages
+### Station status, updates, and alerts
 
 Open the Station control in the toolbar, then **Station details**, for connection
 repair, pairing requests, local-service recovery, and recovered-copy information.
@@ -1621,10 +1621,8 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Inbox** keeps recent app messages on one line at its end. Only messages explicitly approved for safe
-recall survive a reload, on this device and for the selected Station. Actions and
-raw error details are never saved in that recall. Approvals keep their existing
-durable request flow.
+Station keeps no list of past alerts. What needs you later has its own entry in
+**Inbox**, such as a failed chat or a message that was not sent.
 
 ### See what needs you
 
@@ -2768,7 +2766,7 @@ together. Opening a mention in its room marks it read.
 
 With this preview, choose **Settings → Notifications → Show alerts** on each
 device. **Important only** keeps requests and failures. **Quiet** keeps
-approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+approvals, Undo and anything you did that failed. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
 checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
@@ -2776,8 +2774,7 @@ checkmark; Expressive also animates page changes, dialogs and menus. Your device
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
 sideways or choose **×** to hide an alert. This minimizes Undo for the time
-left. Find quiet and grouped updates under **Recent app messages** in the
-Inbox while the Station is open.
+left. News of your chats and automations stays in the **Inbox**.
 
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset

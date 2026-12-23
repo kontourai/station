@@ -57,8 +57,6 @@ export type UndoableAction = {
   commit: () => Promise<unknown>;
   /** Shown, with the error's own words when it has some, if `commit` fails. */
   failureMessage: string;
-  /** Keep both notices out of recent messages: the row itself shows it. */
-  unlisted?: boolean;
   /** Local follow-up after Undo, such as returning to the restored page. */
   onUndo?: () => void;
   /**
@@ -144,7 +142,6 @@ function undo(entry: Entry) {
     message: entry.restoredMessage,
     tone: 'success',
     duration: 4000,
-    unlisted: entry.unlisted,
   });
 }
 
@@ -173,7 +170,6 @@ export function offerUndoableAction(action: UndoableAction): void {
     tone: 'info',
     duration: UNDO_WINDOW_MS,
     undo: true,
-    unlisted: action.unlisted,
     actions: [{ label: 'Undo', onClick: () => undo(entry) }],
     onDismiss: (reason) => settle(entry, reason),
   });

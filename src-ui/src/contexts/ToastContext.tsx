@@ -54,7 +54,7 @@ type ToastAction = {
   inMenu?: boolean;
 };
 
-type Presentation = 'grouped' | 'quiet' | 'compact';
+type Presentation = 'grouped' | 'compact';
 
 type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
@@ -63,9 +63,6 @@ type Toast = {
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
-  /** Only confirms what the person just did: left out of recent messages. */
-  unlisted?: boolean;
-  recallText?: string;
   occurrences?: number;
   pendingAction?: number;
   actionError?: string;
@@ -108,16 +105,12 @@ export type ToastOptions = {
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
-  /** Only confirms what the person just did: left out of recent messages. */
-  unlisted?: boolean;
   message: string;
   tone?: ToastTone;
   duration?: number;
   sessionId?: string;
   actions?: ToastAction[];
   detail?: string;
-  /** Explicitly safe text for recall; never pass raw diagnostics or credentials. */
-  recallText?: string;
   /** Runs once when this toast leaves the screen, for any reason. */
   onDismiss?: (reason: ToastDismissReason) => void;
 };
@@ -128,9 +121,6 @@ type Expiration = {
   visible: boolean;
   paused: Set<string>;
 };
-const RECALL_KEY = 'station:toast-recall:v1:';
-const RECALL_LIMIT = 50;
-const RECALL_AGE = 7 * 24 * 60 * 60 * 1000;
 const ordinary = (toast: Toast) =>
   ['info', 'success', 'warning', 'error'].includes(toast.type ?? 'info');
 
@@ -163,8 +153,6 @@ class ToastStore {
         for (const id of this.expirations.keys()) this.schedule(id);
       });
     }
-    this.loadRecall();
-    this.historySnapshot = [...this.history];
   }
 
   isCurrentScope(scope?: string) {
@@ -176,72 +164,7 @@ class ToastStore {
     this.clear();
     this.history = [];
     this.stationScope = scope;
-    this.loadRecall();
     this.notifyHistory();
-  }
-
-  private loadRecall() {
-    try {
-      const raw: unknown = JSON.parse(
-        localStorage.getItem(RECALL_KEY + this.stationScope) ?? '[]',
-      );
-      if (!Array.isArray(raw)) return;
-      this.history = raw.slice(0, RECALL_LIMIT).flatMap((item) => {
-        if (
-          !item ||
-          typeof item !== 'object' ||
-          typeof item.message !== 'string' ||
-          typeof item.id !== 'string' ||
-          typeof item.timestamp !== 'number' ||
-          !Number.isFinite(item.timestamp) ||
-          item.timestamp < Date.now() - RECALL_AGE ||
-          item.timestamp > Date.now() ||
-          !['info', 'success', 'warning', 'error'].includes(item.type)
-        )
-          return [];
-        return [
-          {
-            id: item.id.slice(0, 160),
-            message: item.message.slice(0, 500),
-            recallText: item.message.slice(0, 500),
-            timestamp: item.timestamp,
-            type: item.type as ToastTone,
-            stationScope: this.stationScope,
-            dismissed: true,
-          },
-        ];
-      });
-    } catch {
-      /* Storage can be unavailable or contain invalid data. */
-    }
-  }
-
-  private persistRecall() {
-    try {
-      const entries = this.history
-        .filter(
-          (item) =>
-            ordinary(item) &&
-            item.recallText &&
-            item.timestamp >= Date.now() - RECALL_AGE,
-        )
-        .slice(0, RECALL_LIMIT);
-      const key = RECALL_KEY + this.stationScope;
-      if (entries.length === 0 && localStorage.getItem(key) === null) return;
-      localStorage.setItem(
-        key,
-        JSON.stringify(
-          entries.map((item) => ({
-            id: item.id.slice(0, 160),
-            message: item.recallText!.slice(0, 500),
-            type: item.type ?? 'info',
-            timestamp: item.timestamp,
-          })),
-        ),
-      );
-    } catch {
-      /* Recall is optional when storage is full or disabled. */
-    }
   }
 
   private schedule(id: string) {
@@ -331,7 +254,6 @@ class ToastStore {
       stationScope: scope,
       dedupeKey: options.dedupeKey,
       undo: options.undo,
-      unlisted: options.unlisted,
       message: stripAnsi(options.message),
       type: options.tone ?? 'info',
       sessionId: options.sessionId,
@@ -340,9 +262,6 @@ class ToastStore {
       metadata: options.detail
         ? { detail: stripAnsi(options.detail) }
         : metadata,
-      recallText: options.recallText
-        ? stripAnsi(options.recallText).slice(0, 500)
-        : undefined,
       occurrences: existing
         ? (existing.occurrences ?? 1) +
           (repeat || (!options.id && options.dedupeKey) ? 1 : 0)
@@ -408,13 +327,11 @@ class ToastStore {
       actions: toast.actions,
       dedupeKey: toast.dedupeKey,
       undo: toast.undo,
-      unlisted: toast.unlisted,
       sessionId: toast.sessionId,
       detail:
         typeof toast.metadata?.detail === 'string'
           ? toast.metadata.detail
           : undefined,
-      recallText: toast.recallText,
       ...patch,
     });
   }
@@ -504,15 +421,11 @@ class ToastStore {
   };
 
   private notifyHistory = () => {
-    // Active approvals cannot be evicted by transient traffic.
-    const active = this.history.filter((item) => !item.dismissed);
-    const recent = this.history
-      .filter((item) => item.dismissed)
-      .slice(0, this.maxHistory);
-    this.history = [...active, ...recent].sort(
-      (a, b) => b.timestamp - a.timestamp,
-    );
-    this.persistRecall();
+    // A message that left the screen is gone: what matters later is an entry
+    // in the Inbox, not a copy of its pop-up.
+    this.history = this.history
+      .filter((item) => !item.dismissed)
+      .sort((a, b) => b.timestamp - a.timestamp);
     this.historySnapshot = [...this.history];
     this.historyListeners.forEach((listener) => listener());
   };
@@ -534,7 +447,6 @@ class ToastStore {
               ordinary(toast) &&
               !toast.metadata &&
               !toast.dedupeKey &&
-              !toast.recallText &&
               !this.dismissHandlers.has(toast.id) &&
               !toast.actions?.length &&
               toast.type === tone &&
@@ -797,16 +709,6 @@ class ToastStore {
     this.notify();
     this.notifyHistory();
     for (const id of closing) this.runDismissHandler(id, 'closed');
-  }
-
-  clearRecentMessages(includeActivity = false) {
-    const clearable = (item: Toast & { dismissed?: boolean }) =>
-      (item.dismissed || (!item.undo && item.pendingAction === undefined)) &&
-      (ordinary(item) || (includeActivity && item.type !== 'tool-approval'));
-    this.history = this.history.filter((item) => !clearable(item));
-    for (const toast of [...this.toasts])
-      if (clearable(toast)) this.dismiss(toast.id);
-    this.notifyHistory();
   }
 
   clearHistory() {

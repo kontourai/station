@@ -33,7 +33,6 @@ import {
   isDeferredNotification,
   useInboxSnooze,
 } from '../components/notifications/snooze';
-import { reviewAppMessage } from '../components/notifications/ToastActivity';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
@@ -48,7 +47,6 @@ import { AttachedNotice } from '../components/state/AttachedNotice';
 import { Tabs, tabElementId, tabPanelElementId } from '../components/Tabs';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useProjects } from '../contexts/ProjectsContext';
-import { toastStore, useNotificationHistory } from '../contexts/ToastContext';
 import { useAttentionInbox } from '../hooks/useAttentionInbox';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
@@ -359,7 +357,6 @@ export function NotificationsPage() {
             unsnoozingInstanceKey={snooze.unsnoozingInstanceKey}
           />
         )}
-        <RecentAppMessages includeActivity />
       </>
     );
   }
@@ -604,7 +601,6 @@ export function NotificationsPage() {
                     </div>
                   </PageSection>
                 )}
-                {activeTab === 'all' && <RecentAppMessages />}
               </>
             )}
           </>
@@ -697,92 +693,5 @@ function SnoozedSection({
         ))}
       </ul>
     </PageSection>
-  );
-}
-
-function RecentAppMessages({
-  includeActivity = false,
-}: {
-  includeActivity?: boolean;
-}) {
-  const history = useNotificationHistory();
-  const messages = history.filter(
-    (item) =>
-      (item.dismissed || !item.undo) &&
-      !item.unlisted &&
-      (includeActivity
-        ? item.type !== 'tool-approval'
-        : ['info', 'success', 'warning', 'error'].includes(
-            item.type ?? 'info',
-          )),
-  );
-  if (!messages.length) return null;
-  return (
-    <section
-      className="notifications-page__app-messages"
-      aria-label="Recent app messages"
-    >
-      <div className="notifications-page__section-heading">
-        <h2 className="notifications-page__section-title">
-          Recent app messages
-        </h2>
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => toastStore.clearRecentMessages(includeActivity)}
-        >
-          Clear recent messages
-        </Button>
-      </div>
-      <p className="notifications-page__section-note">
-        Short messages Station showed you in the last seven days, including ones
-        you closed.
-      </p>
-      <ol>
-        {messages.map((item) => (
-          <li key={item.id}>
-            <div className="notifications-page__app-message-meta">
-              <span
-                className={`notifications-page__app-message-tone is-${item.type ?? 'info'}`}
-              >
-                {item.type === 'error'
-                  ? 'Error'
-                  : item.type === 'warning'
-                    ? 'Warning'
-                    : item.type === 'success'
-                      ? 'Success'
-                      : 'Message'}
-              </span>
-              <time dateTime={new Date(item.timestamp).toISOString()}>
-                {new Date(item.timestamp).toLocaleTimeString([], {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                })}
-              </time>
-            </div>
-            <p>
-              {item.message}
-              {includeActivity &&
-                (item.occurrences ?? 1) > 1 &&
-                ` ×${item.occurrences}`}
-            </p>
-            {includeActivity && item.conversationTitle && (
-              <span>{item.conversationTitle}</span>
-            )}
-            {includeActivity &&
-              !item.dismissed &&
-              item.presentation === 'quiet' && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => reviewAppMessage(item.id)}
-                >
-                  Review
-                </Button>
-              )}
-          </li>
-        ))}
-      </ol>
-    </section>
   );
 }

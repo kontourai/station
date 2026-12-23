@@ -15,11 +15,9 @@ export function ToastSummary({
 }) {
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
-  const hide = () =>
-    toastStore.present(
-      items.map((item) => item.id),
-      'quiet',
-    );
+  const hide = () => {
+    for (const item of items) toastStore.dismiss(item.id);
+  };
   const settle = useEffectEvent(hide);
   const newest = items[0]?.id;
   const paused = reviewing || hover || focus || importantCount > 0;

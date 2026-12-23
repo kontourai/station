@@ -100,56 +100,6 @@
   border-top: 1px solid var(--k-line);
 }
 
-.notifications-page__app-messages {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.notifications-page__app-messages ol {
-  margin: var(--k-space-1) 0 0;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  list-style: none;
-}
-
-.notifications-page__app-messages li {
-  padding: var(--k-space-3) var(--k-space-4);
-  background: var(--k-panel);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-}
-
-.notifications-page__app-messages li + li {
-  border-top: 1px solid var(--k-line);
-}
-
-.notifications-page__app-messages li p {
-  margin: var(--k-space-1) 0 0;
-}
-
-.notifications-page__app-message-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--k-space-4);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
-.notifications-page__app-message-tone {
-  font-weight: 600;
-}
-
-.notifications-page__app-message-tone.is-error {
-  color: var(--k-negative);
-}
-
-.notifications-page__app-message-tone.is-warning {
-  color: var(--k-caution);
-}
-
 /* ── Snoozed ── */
 .notifications-page__snoozed {
   margin: 0;
