@@ -784,7 +784,6 @@ export class StationRuntime {
   >;
   private readonly pluginInstallationHost: PluginInstallationHost;
   private configLoader: ConfigLoader;
-  private readonly agentStewardship: AgentStewardshipStore;
   private appConfig!: AppConfig;
   private logger: Logger;
   private readonly buildProvenanceSnapshot?: BuildProvenanceSnapshot;
@@ -1964,7 +1963,7 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       projectToolPolicy: () => {
-        this.agentStewardship.assertMayWork(input.agent!.slug);
+        this.assertAgentMayWork(input.agent!.slug);
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
@@ -2189,7 +2188,6 @@ export class StationRuntime {
         new UntrustedConversationMarks(projectHomeDir),
         (message, meta) => this.logger?.warn(message, meta),
       );
-      this.agentStewardship = new AgentStewardshipStore(projectHomeDir);
       this.configLoader = openedConfigLoader = new ConfigLoader({
         projectHomeDir,
         watchFiles: true,
@@ -4520,6 +4518,16 @@ export class StationRuntime {
     }
   }
 
+  /**
+   * #6397: throws while the Agent is held. Read for each start and tool call,
+   * as the tool policy beside it is.
+   */
+  private assertAgentMayWork(slug: string): void {
+    new AgentStewardshipStore(
+      this.configLoader.getProjectHomeDir(),
+    ).assertMayWork(slug);
+  }
+
   private assertAgentConfigurationRevisions(
     expected: {
       provider: number;
@@ -5366,7 +5374,7 @@ export class StationRuntime {
           storageAdapter: this.storageAdapter,
           repositoryAcquisitions: this.repositoryAcquisitions,
           validateProjectTools: async (slug, spec, input) => {
-            this.agentStewardship.assertMayWork(slug);
+            this.assertAgentMayWork(slug);
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
@@ -6796,7 +6804,7 @@ export class StationRuntime {
       ) => {
         // Only a call made during a turn. This also runs while Station builds
         // its agents, and a held Agent must still load so it can be resumed.
-        if (invocation) this.agentStewardship.assertMayWork(slug);
+        if (invocation) this.assertAgentMayWork(slug);
         const foreground = currentNativeForegroundRelay()?.project;
         const sessionProject = invocation?.sessionId
           ? this.orchestrationEventStore.readConversationProjectSlug(
