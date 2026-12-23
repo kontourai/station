@@ -37,12 +37,12 @@
  * would make the measurement pass by re-borrowing the chunk this issue is
  * about, rather than by owning the frame).
  *
- * COVERAGE BOUNDARY. The route has FOUR returns that render this frame. The
+ * COVERAGE BOUNDARY. The route has FIVE returns that render this frame. The
  * browser measurement is expensive and lands on one of them (the builtin-pane
- * branch), so the cheap DOM sweep above it renders all four and asserts each
+ * branch), so the cheap DOM sweep above it renders all five and asserts each
  * still emits the frame root and its measure column — dropping the classes
  * from any single return reds. What no test covers is a per-branch geometry
- * DIFFERENCE, which nothing in the component can produce: all four return the
+ * DIFFERENCE, which nothing in the component can produce: all five return the
  * same two elements.
  *
  * WHAT THIS FIXTURE DOES NOT REPRODUCE: `setContent` has no base URL, so
@@ -114,6 +114,7 @@ const harness = vi.hoisted(() => ({ builtinRendererPresent: true }));
 type CatalogEntryFixture = {
   descriptor: { id: string; name: string; description: string };
   instance: { instanceId: string; boundContext: { projectId: string } };
+  layout?: { id: string; name: string };
   availability: {
     state:
       | 'available'
@@ -215,6 +216,14 @@ vi.mock('../WorkspacePaneStandardDataView', () => ({
   WorkspacePaneStandardDataView: () => <div data-testid="standard-data" />,
 }));
 
+vi.mock('../TurnOnLayout', () => ({
+  TurnOnLayout: ({ layout }: { layout: { name: string } }) => (
+    <button type="button" data-testid="turn-on-layout">
+      Turn on {layout.name}
+    </button>
+  ),
+}));
+
 vi.mock('../WorkspacePaneAvailabilityList', () => ({
   WorkspacePaneAvailabilityList: () => <div data-testid="availability-list" />,
 }));
@@ -275,7 +284,7 @@ function assertModelsARouteWithoutTheProjectPageChunk(): void {
 }
 
 /**
- * The four returns that render the frame, and the catalog shape that reaches
+ * The five returns that render the frame, and the catalog shape that reaches
  * each. Their ORDER in the component is the selection rule: standard-data
  * first, then a builtin renderer, then a contributed one, and the unavailable
  * page last — so each fixture below has to defeat the branches above it, not
@@ -328,6 +337,23 @@ const FRAMED_BRANCHES = [
         source: 'primary',
         renderer: { kind: 'mcp-tool-ui', ref: 'ui://pane/flow' },
       };
+      harness.builtinRendererPresent = false;
+    },
+  },
+  {
+    name: 'turned-off page',
+    panes: ['turn-on-layout'],
+    occupant: 'turn-on-layout',
+    apply() {
+      catalogMock.entries[0].availability = {
+        state: 'not-configured',
+        reason: {
+          code: 'distribution-disabled',
+          source: 'distribution-policy',
+        },
+      };
+      catalogMock.entries[0].layout = { id: 'plugin:demo:flow', name: 'Flow' };
+      catalogMock.entries[0].selectedRenderer = undefined;
       harness.builtinRendererPresent = false;
     },
   },
@@ -404,8 +430,8 @@ describe('the workspace pane route owns the frame it renders (#1636)', () => {
     assertModelsARouteWithoutTheProjectPageChunk();
   });
 
-  // The browser measurement below lands on ONE of the four returns that
-  // render the frame. This is what keeps the other three from quietly losing
+  // The browser measurement below lands on ONE of the five returns that
+  // render the frame. This is what keeps the other four from quietly losing
   // it: dropping the classes from any single return reds here.
   test.each(FRAMED_BRANCHES.map((branch) => [branch.name, branch.occupant]))(
     'the %s branch renders the frame root and its measure column',
@@ -427,6 +453,16 @@ describe('the workspace pane route owns the frame it renders (#1636)', () => {
       ).not.toBeNull();
     },
   );
+
+  test('a turned-off pane is named once, with its reason and its way back', () => {
+    selectBranch('turned-off page');
+    const { container } = renderRoute();
+    const name = catalogMock.entries[0].descriptor.name;
+    expect(
+      container.querySelector('[data-workspace-pane-route]')?.textContent,
+    ).toBe(`${name} is turned offIts layout, Flow, is turned off.Turn on Flow`);
+    expect(container.querySelectorAll('h2')).toHaveLength(1);
+  });
 });
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
