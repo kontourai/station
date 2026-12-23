@@ -838,6 +838,8 @@ interface SecretBindingServiceOptions {
   logger?: {
     info(message: string, attributes?: Record<string, unknown>): void;
   };
+  /** Tool servers connected before a value they were given changed. */
+  onIntegrationValuesChanged?: (integrationIds: readonly string[]) => void;
 }
 
 /**
@@ -858,6 +860,7 @@ export class FileSecretBindingAdministration
   readonly #runner: SecretRunner;
   readonly #environment: Record<string, string | undefined>;
   readonly #logger?: SecretBindingServiceOptions['logger'];
+  readonly #onIntegrationValuesChanged?: SecretBindingServiceOptions['onIntegrationValuesChanged'];
 
   constructor(homeDir: string, options: SecretBindingServiceOptions = {}) {
     this.#store = new SecretBindingFileStore(homeDir);
@@ -866,6 +869,17 @@ export class FileSecretBindingAdministration
     this.#runner = options.secretRunner ?? defaultSecretRunner;
     this.#environment = options.environment ?? process.env;
     this.#logger = options.logger;
+    this.#onIntegrationValuesChanged = options.onIntegrationValuesChanged;
+  }
+
+  #integrationValuesChanged(binding: SecretBinding): void {
+    this.#onIntegrationValuesChanged?.([
+      ...new Set(
+        [...binding.grants, ...(binding.oauthClientGrants ?? [])].map(
+          ({ integrationId }) => integrationId,
+        ),
+      ),
+    ]);
   }
 
   async list(viewer?: SecretBindingViewer): Promise<SecretBindingView[]> {
@@ -960,6 +974,7 @@ export class FileSecretBindingAdministration
           };
           return { document: withBinding(document, next), result: next };
         });
+        this.#integrationValuesChanged(replaced);
         this.#audit('replace', {
           bindingId: replaced.id,
           revision: replaced.revision,
@@ -1123,6 +1138,8 @@ export class FileSecretBindingAdministration
           };
           return { document: withBinding(document, next), result: next };
         });
+        if ('integrationId' in input.grant)
+          this.#onIntegrationValuesChanged?.([input.grant.integrationId]);
         this.#audit('unbind', {
           bindingId: ungranted.id,
           ...grantAuditIdentifiers(input.grant),
@@ -1159,6 +1176,7 @@ export class FileSecretBindingAdministration
         };
         return { document: withBinding(document, next), result: next };
       });
+      this.#integrationValuesChanged(revoked);
       this.#audit('revoke', {
         bindingId: revoked.id,
         revision: revoked.revision,

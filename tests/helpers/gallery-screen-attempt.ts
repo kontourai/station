@@ -43,6 +43,11 @@ export interface ScreenAttemptPorts<Audit> {
   afterAudit(): Promise<void>;
   /** A viewport image of the failed state, used only when no photo was taken. */
   fallbackScreenshot(): Promise<void>;
+  /**
+   * Replaces the screen's page before `cleanup` takes away what it shows, so
+   * the app cannot react to that and disturb the next screen.
+   */
+  leavePage(): Promise<void>;
   cleanup(): Promise<void>;
   /** Milliseconds on a monotonic clock, and a plain wait. */
   now(): number;
@@ -191,7 +196,11 @@ export async function attemptScreen<Audit>(
       };
     }
   } finally {
-    await ports.cleanup();
+    try {
+      await ports.leavePage();
+    } finally {
+      await ports.cleanup();
+    }
   }
 }
 

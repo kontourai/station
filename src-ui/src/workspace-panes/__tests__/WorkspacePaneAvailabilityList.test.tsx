@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { captureTroubleshootSeeds } from '../../components/troubleshoot/__tests__/captureTroubleshootSeeds';
+import { TurnOnLayout } from '../TurnOnLayout';
 import { WorkspacePaneAvailabilityList } from '../WorkspacePaneAvailabilityList';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspacePaneAvailabilityPresentation';
 import { presentWorkspacePaneAvailability } from '../workspacePaneAvailabilityPresentation';
@@ -23,6 +24,15 @@ const extensionLoadStatus = vi.hoisted(() => ({
   state: 'degraded',
   failedPluginNames: [],
   failure: 'remote-isolation',
+}));
+const layoutAction = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  isPending: false,
+  error: null as Error | null,
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useRegistryLayoutActionMutation: () => layoutAction,
 }));
 vi.mock('../../core/PluginRegistry', () => ({
   pluginRegistry: {
@@ -257,6 +267,66 @@ describe('WorkspacePaneAvailabilityList', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+
+  test('a pane someone turned off says so with its reason, and turns its layout on when it has one', () => {
+    const off = {
+      state: 'not-configured' as const,
+      reason: {
+        code: 'distribution-disabled' as const,
+        source: 'distribution-policy' as const,
+      },
+      action: { type: 'setup' as const, code: 'enable-distribution' as const },
+    };
+    const layout = { id: 'plugin:review:parity', name: 'Stack Parity' };
+    const props = {
+      onSelect: vi.fn(),
+      onAction: vi.fn(() => ''),
+      canExecuteAction: () => true,
+    };
+    const { rerender } = render(
+      <WorkspacePaneAvailabilityList
+        entries={[{ ...entry('Notes', off), layout }]}
+        {...props}
+      />,
+    );
+    expect(screen.queryByText('Setup needed')).toBeNull();
+    expect(screen.getByText('Turned off')).toBeTruthy();
+    // In plain sight: nothing to unfold.
+    expect(
+      screen.getByText('Its layout, Stack Parity, is turned off.'),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn on Stack Parity' }),
+    );
+    expect(layoutAction.mutate).toHaveBeenCalledWith({
+      id: 'plugin:review:parity',
+      action: 'enable',
+    });
+
+    // Its plugin or Kit declares it: there is no layout to turn on.
+    rerender(
+      <WorkspacePaneAvailabilityList
+        entries={[entry('Alone', off)]}
+        {...props}
+      />,
+    );
+    expect(screen.getByText('Turned off')).toBeTruthy();
+    expect(
+      screen.getByText('This pane is turned off on this Station.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  test('says why a layout could not be turned on', () => {
+    layoutAction.error = new Error('offline');
+    render(
+      <TurnOnLayout
+        layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
+      />,
+    );
+    expect(screen.getByRole('status').textContent).not.toBe('');
+    layoutAction.error = null;
   });
 
   test('maps bounded state, reason, and action codes without host diagnostics', () => {

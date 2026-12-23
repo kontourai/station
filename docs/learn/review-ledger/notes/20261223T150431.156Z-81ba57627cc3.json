@@ -1,0 +1,7 @@
+{
+  "revision": "0bec4fc008827f5ad80fe9dbc539ba7c4413eefd",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Rewrote the disable paragraph. Checked it live on desktop and phone with a layout pane: Disable and Enable reach open pages without a reload, the pane says it is turned off and can turn its layout on. The itemPolicies sentence was checked against listPluginWorkspacePaneContributions and setEnabled.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]}
+  ]
+}
