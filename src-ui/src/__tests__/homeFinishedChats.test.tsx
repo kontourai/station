@@ -163,6 +163,27 @@ test('Mark done says so with an Undo, and the row then offers Reopen', async () 
   expect(labels()).toContain('Mark done');
 });
 
+// The row can be far up the list, so the failure is a toast that names it.
+test('a Mark done this browser cannot save says which chat, and offers it again', () => {
+  const { container } = mount();
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError');
+  });
+  open();
+  choose('Mark done');
+  const page = container.textContent;
+  const toast = () => toastStore.getSnapshot().at(-1)!;
+  expect(toast().message).toBe(
+    '“Tide table format” was not changed. This browser could not save it.',
+  );
+  toastStore.runAction(toast().id, 0);
+  expect(toast().occurrences).toBe(2);
+  expect(container.textContent).toBe(page);
+  full.mockRestore();
+  toastStore.runAction(toast().id, 0);
+  expect(toast().message).toBe('Marked done');
+});
+
 test('where done is kept on the Station, it is written there', () => {
   work.supported = true;
   mount();

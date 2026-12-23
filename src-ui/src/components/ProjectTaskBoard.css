@@ -72,6 +72,7 @@
 }
 
 .task-card {
+  position: relative;
   display: grid;
   /* A hold opens the row's menu; iOS must not preview its link over it. */
   -webkit-touch-callout: none;
@@ -83,6 +84,20 @@
   border-radius: var(--st-radius-card);
   color: var(--k-text);
   overflow-wrap: anywhere;
+}
+
+/* How a move or Mark done ended, over the card it is about: a chip that comes
+   and goes never changes the card's height, so no other card shifts. */
+.task-card .write-outcome {
+  position: absolute;
+  z-index: 1;
+  inset-block-end: var(--k-space-1);
+  inset-inline-end: var(--k-space-1);
+  max-width: calc(100% - 2 * var(--k-space-1));
+  padding: var(--k-space-1);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  animation: component-motion-fade-in var(--motion-fast) var(--ease-out);
 }
 
 .task-card > .inbox-row__flag {

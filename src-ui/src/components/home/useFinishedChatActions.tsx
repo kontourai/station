@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
+import { toastStore } from '../../contexts/ToastContext';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
@@ -44,12 +45,28 @@ export function useFinishedChatActions({
   enabled: boolean;
 }): {
   actionsFor: (item: HomeWorkItem) => FinishedChatActions | undefined;
-  /** The Rename dialog, and a notice when a change could not be saved. */
+  /** The Rename dialog. */
   surfaces: ReactNode;
 } {
   const workState = useConversationWorkState();
   const { dismissed } = useInboxDismissals(workItems, workFacts);
-  const dismissals = useInboxDismissActions(workItems, workFacts);
+  // A toast, not a line in the page: the row may be far up the list, and Home
+  // must not shift under the pointer.
+  const dismissals = useInboxDismissActions(
+    workItems,
+    workFacts,
+    (item, retry) =>
+      toastStore.upsert(
+        {
+          id: 'home-chat-not-kept',
+          message: `“${item.title}” was not changed. This browser could not save it.`,
+          tone: 'error',
+          actions: [{ label: 'Try again', onClick: retry }],
+        },
+        undefined,
+        true,
+      ),
+  );
   const [renaming, setRenaming] = useState<{
     conversationId: string;
     agentSlug: string;
@@ -108,34 +125,29 @@ export function useFinishedChatActions({
             : undefined,
       };
     },
-    surfaces: (
-      <>
-        {dismissals.notice}
-        {renaming && (
-          <LazyBoundary
-            load={loadChatRenameDialog}
-            pending={null}
-            surface={{ id: 'rename-chat', label: 'Rename chat' }}
-            componentProps={{
-              conversationId: renaming.conversationId,
-              agentSlug: renaming.agentSlug,
-              title: renaming.title,
-              named: renaming.named,
-              returnFocusTarget: renaming.trigger,
-              onRename: (title: string, byPerson: boolean) => {
-                // An open chat holds its own copy, which its row shows first.
-                const open = renaming.chatSessionId;
-                if (open && activeChatsStore.getSnapshot()[open])
-                  activeChatsStore.updateChat(open, {
-                    title,
-                    titleByPerson: byPerson || undefined,
-                  });
-              },
-              onClose: () => setRenaming(null),
-            }}
-          />
-        )}
-      </>
+    surfaces: renaming && (
+      <LazyBoundary
+        load={loadChatRenameDialog}
+        pending={null}
+        surface={{ id: 'rename-chat', label: 'Rename chat' }}
+        componentProps={{
+          conversationId: renaming.conversationId,
+          agentSlug: renaming.agentSlug,
+          title: renaming.title,
+          named: renaming.named,
+          returnFocusTarget: renaming.trigger,
+          onRename: (title: string, byPerson: boolean) => {
+            // An open chat holds its own copy, which its row shows first.
+            const open = renaming.chatSessionId;
+            if (open && activeChatsStore.getSnapshot()[open])
+              activeChatsStore.updateChat(open, {
+                title,
+                titleByPerson: byPerson || undefined,
+              });
+          },
+          onClose: () => setRenaming(null),
+        }}
+      />
     ),
   };
 }

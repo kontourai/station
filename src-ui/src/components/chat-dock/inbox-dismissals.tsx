@@ -102,6 +102,8 @@ export function useInboxDismissals(
 export function useInboxDismissActions(
   items: HomeWorkItem[],
   facts?: WorkFactsById,
+  /** Shows a change this device could not keep; without it, `notice` does. */
+  onNotKept?: (item: HomeWorkItem, retry: () => void) => void,
 ) {
   const { namespace } = useAuthorityPersistence();
   const currentNamespace = useRef(namespace);
@@ -142,10 +144,11 @@ export function useInboxDismissActions(
       dropInboxUndo();
       setError(null);
     } catch {
-      setError('Could not restore this conversation. Try again.');
+      if (onNotKept) onNotKept(item, () => restore(item));
+      else setError('Could not restore this conversation. Try again.');
     }
   };
-  return {
+  const actions = {
     async dismissSelected(item: HomeWorkItem) {
       if (currentNamespace.current !== namespace)
         throw new Error('Station changed');
@@ -167,7 +170,9 @@ export function useInboxDismissActions(
       try {
         dismissInboxItem(item, facts?.get(item.id), namespace, reviewedChecks);
       } catch {
-        setError('Could not save dismissal. Try again.');
+        if (onNotKept)
+          onNotKept(item, () => actions.dismiss(item, reviewedChecks));
+        else setError('Could not save dismissal. Try again.');
         return;
       }
       // The dismissal is saved; a toast failure must not report otherwise,
@@ -211,6 +216,7 @@ export function useInboxDismissActions(
       </div>
     ) : null,
   };
+  return actions;
 }
 
 let lastDismissToast: string | null = null;
