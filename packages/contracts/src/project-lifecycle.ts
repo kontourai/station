@@ -94,25 +94,52 @@ export function projectHeldRefusalMessage(
     : 'This Project is archived. Unarchive it to continue.';
 }
 
+/** How many there are, or `null` when that could not be read. Never 0 for unknown. */
+export type ProjectDeletionCount = number | null;
+
 /**
  * `GET /api/projects/:slug/deletion-preview`: what Delete removes and what it
- * keeps, counted from the same records the delete acts on.
+ * keeps, counted from the same records the delete acts on. An optional field
+ * is absent on a Station that does not report it.
  */
 export interface ProjectDeletionPreview {
   readonly removes: {
     /** Layouts stored with the Project. */
-    readonly layouts: number;
-    /** Knowledge documents stored with the Project. */
-    readonly knowledgeDocuments: number;
-    readonly libraryFiles?: number;
+    readonly layouts: ProjectDeletionCount;
+    /**
+     * Knowledge documents stored with the Project. Documents of a category
+     * kept in a repository or a chosen folder stay and are not counted.
+     */
+    readonly knowledgeDocuments: ProjectDeletionCount;
+    /** Project memory notes. */
+    readonly memoryNotes?: ProjectDeletionCount;
+    /** Walkthroughs and Task recordings. */
+    readonly recordings?: ProjectDeletionCount;
+    /** Skills that belong to the Project. */
+    readonly skills?: ProjectDeletionCount;
+    /** Apps that stored data with the Project. */
+    readonly appData?: ProjectDeletionCount;
+    /** Knowledge libraries stored inside the Project's own folder. */
+    readonly knowledgeLibraries?: ProjectDeletionCount;
+    readonly libraryFiles?: ProjectDeletionCount;
     /** Scheduled jobs that belong to the Project. */
-    readonly schedules: number;
+    readonly schedules: ProjectDeletionCount;
+    /** Anything else in the Project's folder. */
+    readonly otherFiles?: ProjectDeletionCount;
   };
   /** Running turns in the Project's chats that Delete stops. */
-  readonly stops: { readonly runningSessions: number };
-  /** Kept: still readable after the Project is gone. */
+  readonly stops: { readonly runningSessions: ProjectDeletionCount };
+  /** Kept on the Station after the Project is gone. */
   readonly keeps: {
-    readonly tasks: number;
-    readonly sessions: number;
+    readonly tasks: ProjectDeletionCount;
+    readonly sessions: ProjectDeletionCount;
+    /** Stored, but nobody can open a channel without its Project. */
+    readonly channelMessages?: ProjectDeletionCount;
+    /** Automations that start work in the Project. They no longer start. */
+    readonly automations?: ProjectDeletionCount;
+    /** Agents that belong to the Project. */
+    readonly agents?: ProjectDeletionCount;
+    /** Names of the Project's knowledge libraries. Their files stay. */
+    readonly knowledgeLibraries?: readonly string[] | null;
   };
 }

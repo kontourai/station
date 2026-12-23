@@ -1,0 +1,157 @@
+import { readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import type {
+  ProjectDeletionCount,
+  ProjectDeletionPreview,
+} from '@kontourai/station-contracts/project-lifecycle';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { isCanonicalPathWithin } from '../../utils/path-containment.js';
+import { countWalkthroughs } from '../walkthroughs/walkthrough-service.js';
+import { ProjectMemoryStore } from './project-memory-store.js';
+
+type Count = () => number | Promise<number>;
+
+/**
+ * Everything that is stored in a Project's folder, which Delete removes as a
+ * whole. A name that is missing here is still counted, as an other file, so
+ * the question before Delete never leaves out something that goes.
+ */
+const NAMED_ENTRIES: ReadonlySet<string> = new Set([
+  'project.json',
+  'manifest.json',
+  'layouts',
+  'knowledge',
+  'memory',
+  'walkthroughs',
+  'skills',
+  'plugin-data',
+]);
+
+export interface ProjectDeletionSources {
+  storage: Pick<IStorageAdapter, 'listLayouts' | 'listKnowledgeStoreRoots'>;
+  homeDir: string;
+  knowledgeDocuments?: Count;
+  /** Absent when this Station has no Library. */
+  libraryFiles?: Count;
+  schedules?: Count;
+  runningSessions?: Count;
+  tasks?: Count;
+  sessions?: Count;
+  channelMessages?: Count;
+  automations?: Count;
+  agents?: Count;
+  /** A count that could not be read is reported as unknown, never as 0. */
+  unreadable: (what: string, error: unknown) => void;
+}
+
+async function entries(path: string): Promise<string[]> {
+  try {
+    return (await readdir(path)).filter((name) => name !== '.DS_Store');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+/** What deleting `project` removes, stops and keeps, read from the records themselves. */
+export async function readProjectDeletion(
+  project: Pick<ProjectConfig, 'id' | 'slug'>,
+  sources: ProjectDeletionSources,
+): Promise<ProjectDeletionPreview> {
+  const { storage, homeDir } = sources;
+  const folder = join(homeDir, 'projects', project.slug);
+  const known = async <T>(
+    what: string,
+    read: (() => T | Promise<T>) | undefined,
+  ): Promise<T | null> => {
+    if (!read) return null;
+    try {
+      return await read();
+    } catch (error) {
+      sources.unreadable(what, error);
+      return null;
+    }
+  };
+  const count = (what: string, read: Count | undefined) =>
+    known<number>(what, read) as Promise<ProjectDeletionCount>;
+
+  // An earlier Station stored a library inside the Project's folder. That one
+  // goes with it; every other library keeps its place.
+  const libraries = await known('knowledge libraries', async () => {
+    const roots = storage
+      .listKnowledgeStoreRoots()
+      .filter(
+        (root) =>
+          root.scope.kind === 'project' &&
+          (root.projectId
+            ? root.projectId === project.id
+            : root.scope.projectSlug === project.slug),
+      );
+    const goes = roots.filter((root) =>
+      isCanonicalPathWithin(folder, root.storeRoot),
+    );
+    return {
+      removed: goes.map((root) => root.storeRoot),
+      kept: roots
+        .filter((root) => !goes.includes(root))
+        .map((root) => root.displayName),
+    };
+  });
+
+  return {
+    removes: {
+      layouts: await count(
+        'views',
+        () => storage.listLayouts(project.slug).length,
+      ),
+      knowledgeDocuments: await count(
+        'knowledge documents',
+        sources.knowledgeDocuments,
+      ),
+      memoryNotes: await count(
+        'memory notes',
+        async () =>
+          (await new ProjectMemoryStore(homeDir).listNotes(project.slug))
+            .length,
+      ),
+      recordings: await count('recordings', () =>
+        countWalkthroughs(homeDir, project.slug),
+      ),
+      skills: await count(
+        'skills',
+        async () => (await entries(join(folder, 'skills'))).length,
+      ),
+      appData: await count(
+        'app data',
+        async () => (await entries(join(folder, 'plugin-data'))).length,
+      ),
+      knowledgeLibraries: libraries?.removed.length ?? null,
+      otherFiles: await count('other files', async () => {
+        const inside = libraries?.removed ?? [];
+        return (await entries(folder)).filter(
+          (name) =>
+            !NAMED_ENTRIES.has(name) &&
+            !inside.some((root) =>
+              isCanonicalPathWithin(join(folder, name), root),
+            ),
+        ).length;
+      }),
+      ...(sources.libraryFiles
+        ? { libraryFiles: await count('Library files', sources.libraryFiles) }
+        : {}),
+      schedules: await count('schedules', sources.schedules),
+    },
+    stops: {
+      runningSessions: await count('running chats', sources.runningSessions),
+    },
+    keeps: {
+      tasks: await count('Tasks', sources.tasks),
+      sessions: await count('chats', sources.sessions),
+      channelMessages: await count('channel messages', sources.channelMessages),
+      automations: await count('automations', sources.automations),
+      agents: await count('agents', sources.agents),
+      knowledgeLibraries: libraries?.kept ?? null,
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import { join, resolve, sep } from 'node:path';
 import {
   KnowledgeDocumentMeta,
   KnowledgeNamespaceConfig,
@@ -37,7 +38,10 @@ import {
 } from './knowledge-namespaces.js';
 import { observeKnowledgeOperation } from './knowledge-observability.js';
 import { searchKnowledgeDocuments } from './knowledge-search.js';
-import { DEFAULT_KNOWLEDGE_NAMESPACE } from './knowledge-storage.js';
+import {
+  DEFAULT_KNOWLEDGE_NAMESPACE,
+  knowledgeVectorNamespace,
+} from './knowledge-storage.js';
 
 const DEFAULT_NS = DEFAULT_KNOWLEDGE_NAMESPACE;
 /** The built-in `rules` namespace (`project-rules.md`), superseded by the Project brief. */
@@ -199,6 +203,34 @@ export class KnowledgeService {
       resolveStorageDir: (slug, targetNamespace) =>
         this.resolveStorageDir(slug, targetNamespace),
     });
+  }
+
+  /** The documents that go when their Project does. */
+  async countDocumentsInProject(projectSlug: string): Promise<number> {
+    const project = join(resolve(this.dataDir), 'projects', projectSlug, sep);
+    let count = 0;
+    for (const { id } of this.listNamespaces(projectSlug)) {
+      // A category kept in a repository or another folder stays there.
+      if (resolve(this.resolveStorageDir(projectSlug, id)).startsWith(project))
+        count += (await this.listDocuments(projectSlug, id)).length;
+    }
+    return count;
+  }
+
+  /**
+   * Clears a Project's search index, which holds its documents' words. The
+   * categories are read now: once the Project is deleted they are unknown.
+   */
+  prepareIndexRemoval(projectSlug: string): () => Promise<void> {
+    const namespaces = this.listNamespaces(projectSlug).map(({ id }) =>
+      knowledgeVectorNamespace(projectSlug, id),
+    );
+    return async () => {
+      const vectorDb = this.resolveVectorDb();
+      if (!vectorDb) return;
+      for (const namespace of namespaces)
+        await vectorDb.deleteNamespace(namespace);
+    };
   }
 
   async deleteDocument(

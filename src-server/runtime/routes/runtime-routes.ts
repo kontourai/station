@@ -9594,6 +9594,9 @@ export function configureRuntimeRoutes(
       : undefined;
   // The scheduler is composed after the Project routes; Delete reads it late.
   let projectScheduler: SchedulerService | undefined;
+  let projectAutomations:
+    | ReturnType<typeof configureRuntimeSupportServices>['automationStore']
+    | undefined;
 
   // A Session killed for exhausting its workload memory continues once,
   // through the same inbox (capped, idempotent per dead turn). The person's
@@ -13742,6 +13745,7 @@ export function configureRuntimeRoutes(
             ),
           remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
+        knowledge: context.knowledgeService,
         countProjectTasks: ({ id, slug }) => {
           // A different Project's exact ID takes precedence over this slug.
           const refs =
@@ -13749,6 +13753,20 @@ export function configureRuntimeRoutes(
               ? [id, slug]
               : [id];
           return context.taskGraphService.countProjectTasks(refs);
+        },
+        countProjectChannelMessages: ({ id }) =>
+          roomStore.store.countProjectMessages({
+            stationId:
+              context.environmentSecurityService.devicePairing.environmentId(),
+            localProjectId: id,
+          }),
+        countProjectAutomations: ({ id, slug }) => {
+          if (!projectAutomations)
+            throw new Error('Automations are not ready yet');
+          return projectAutomations
+            .read()
+            .rules.filter(({ action }) => [id, slug].includes(action.projectId))
+            .length;
         },
         countProjectSessions: (slug) =>
           (context.orchestrationEventStore?.readSessions() ?? []).filter(
@@ -17023,6 +17041,7 @@ export function configureRuntimeRoutes(
   roomMentionNotifications = notificationService;
   agentOfferNotifications = notificationService;
   projectScheduler = schedulerService;
+  projectAutomations = automationStore;
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>
     readAutomationTaskProjection(automationLedger.getExisting(), task);

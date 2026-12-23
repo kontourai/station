@@ -1,10 +1,14 @@
-import type { ProjectDeletionPreview } from '@kontourai/station-contracts/project-lifecycle';
+import type {
+  ProjectDeletionCount,
+  ProjectDeletionPreview,
+} from '@kontourai/station-contracts/project-lifecycle';
 import {
   useDeleteProjectMutation,
   useProjectDeletionPreviewQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import './ProjectLifecycleSection.css';
@@ -13,30 +17,81 @@ function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+type Counted = [
+  count: ProjectDeletionCount | undefined,
+  one: string,
+  many?: string,
+];
+
+/** Only what there is. A count Station couldn't read is named, never left out or shown as 0. */
+function named(rows: Counted[]): { lines: string[]; unknown: string[] } {
+  return {
+    lines: rows.flatMap(([count, one, many]) =>
+      count ? [plural(count, one, many)] : [],
+    ),
+    unknown: rows.flatMap(([count, one, many]) =>
+      count === null ? [many ?? `${one}s`] : [],
+    ),
+  };
+}
+
 /** Delete's confirmation: what goes, what stops, what stays. */
 export function deletionPreviewLines(preview: ProjectDeletionPreview): {
   removes: string[];
+  removesUnknown: string[];
   stops: string[];
   keeps: string[];
+  keepsUnknown: string[];
+  notes: string[];
 } {
+  const { removes, stops, keeps } = preview;
+  const goes = named([
+    [removes.knowledgeDocuments, 'knowledge document'],
+    [removes.memoryNotes, 'memory note'],
+    [removes.libraryFiles, 'Library file'],
+    [removes.recordings, 'recording'],
+    [removes.skills, 'Project skill'],
+    [removes.layouts, 'saved view'],
+    [removes.appData, 'app’s data', 'apps’ data'],
+    [removes.knowledgeLibraries, 'knowledge library', 'knowledge libraries'],
+    [removes.schedules, 'schedule'],
+    [removes.otherFiles, 'other file'],
+  ]);
+  const running = named([[stops.runningSessions, 'running chat']]);
+  const stays = named([
+    [keeps.tasks, 'Task'],
+    [keeps.sessions, 'chat'],
+    [keeps.agents, 'agent'],
+  ]);
+  const channels = named([[keeps.channelMessages, 'channel message']]);
+  const automations = named([[keeps.automations, 'automation']]);
+  const libraries = keeps.knowledgeLibraries;
   return {
-    removes: [
-      'Project settings',
-      ...(preview.removes.layouts > 0 ? ['saved views'] : []),
-      plural(preview.removes.knowledgeDocuments, 'knowledge document'),
-      ...(preview.removes.libraryFiles
-        ? [plural(preview.removes.libraryFiles, 'Library file')]
-        : []),
-      plural(preview.removes.schedules, 'schedule'),
-    ],
-    stops:
-      preview.stops.runningSessions > 0
-        ? [plural(preview.stops.runningSessions, 'running chat')]
-        : [],
+    removes: ['Project settings', ...goes.lines],
+    removesUnknown: goes.unknown,
+    stops: [...running.lines, ...running.unknown],
     keeps: [
-      plural(preview.keeps.tasks, 'Task'),
-      plural(preview.keeps.sessions, 'chat'),
+      ...stays.lines,
       'the repository checkout, pushed branches and pull requests',
+    ],
+    keepsUnknown: [
+      ...stays.unknown,
+      ...channels.unknown,
+      ...automations.unknown,
+      ...(libraries === null ? ['knowledge libraries'] : []),
+    ],
+    notes: [
+      ...channels.lines.map(
+        (line) =>
+          `${line} ${line.startsWith('1 ') ? 'stays' : 'stay'} stored, but can’t be opened without the Project.`,
+      ),
+      ...automations.lines.map(
+        (line) => `${line} can’t start work here any more.`,
+      ),
+      ...(libraries ?? []).map(
+        (name) =>
+          `Your library “${name}” stays and can be disconnected under Customize > Knowledge.`,
+      ),
     ],
   };
 }
@@ -50,6 +105,26 @@ function isNotFound(error: unknown): boolean {
   );
 }
 
+/** A count never leaves its noun behind on the line above. */
+function Items({ items }: { items: string[] }) {
+  return items.map((item, index) => (
+    <Fragment key={item}>
+      {index > 0 && ', '}
+      {/^\d/.test(item) ? (
+        <span className="project-lifecycle__count">{item}</span>
+      ) : (
+        item
+      )}
+    </Fragment>
+  ));
+}
+
+/** What Station couldn't count, as the start of a sentence. */
+function uncounted(kinds: string[]): string {
+  const list = kinds.join(', ');
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)}. Station couldn’t count these.`;
+}
+
 function ProjectDeletionSummary({
   preview,
 }: {
@@ -58,29 +133,57 @@ function ProjectDeletionSummary({
   const lines = preview.data ? deletionPreviewLines(preview.data) : undefined;
   const previewMissing = isNotFound(preview.error);
   return lines ? (
-    <dl className="project-lifecycle__counts">
-      <dt>Removes</dt>
-      <dd>{lines.removes.join(', ')}</dd>
-      {lines.stops.length > 0 && (
-        <>
-          <dt>Stops</dt>
-          <dd>{lines.stops.join(', ')}</dd>
-        </>
+    <>
+      <dl className="project-lifecycle__counts">
+        <dt>Removes</dt>
+        <dd>
+          <Items items={lines.removes} />
+        </dd>
+        {lines.removesUnknown.length > 0 && (
+          <>
+            <dt>Also removes</dt>
+            <dd>{uncounted(lines.removesUnknown)}</dd>
+          </>
+        )}
+        {lines.stops.length > 0 && (
+          <>
+            <dt>Stops</dt>
+            <dd>
+              <Items items={lines.stops} />
+            </dd>
+          </>
+        )}
+        <dt>Keeps</dt>
+        <dd>
+          <Items items={lines.keeps} />
+        </dd>
+        {lines.keepsUnknown.length > 0 && (
+          <>
+            <dt>Also keeps</dt>
+            <dd>{uncounted(lines.keepsUnknown)}</dd>
+          </>
+        )}
+      </dl>
+      {lines.notes.length > 0 && (
+        <ul className="project-lifecycle__notes">
+          {lines.notes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       )}
-      <dt>Keeps</dt>
-      <dd>{lines.keeps.join(', ')}</dd>
-    </dl>
+    </>
   ) : preview.isError && !previewMissing ? (
     <p className="editor-error">
-      Counts unavailable.{' '}
+      Station couldn’t count what this removes.{' '}
       <Button variant="ghost" onClick={() => void preview.refetch()}>
         Retry
       </Button>
     </p>
   ) : previewMissing ? (
     <p className="station-dialog__message">
-      Removes Project settings and saved views. Tasks, chats, the checkout,
-      pushed branches and pull requests stay.
+      Removes everything saved with the Project, such as documents, memory notes
+      and Library files. This Station can’t count them. Tasks, chats, the
+      checkout, pushed branches and pull requests stay.
     </p>
   ) : (
     <p className="project-lifecycle__status" role="status">
@@ -92,6 +195,17 @@ function ProjectDeletionSummary({
 export function ProjectDeletionPreviewDetails({ slug }: { slug: string }) {
   const preview = useProjectDeletionPreviewQuery(slug);
   return <ProjectDeletionSummary preview={preview} />;
+}
+
+/** Whether Delete takes more than the Project's own settings with it. */
+function hasContent(preview: ProjectDeletionPreview | undefined): boolean {
+  if (!preview) return true;
+  const lines = deletionPreviewLines(preview);
+  return (
+    lines.removes.length > 1 ||
+    lines.removesUnknown.length > 0 ||
+    lines.stops.length > 0
+  );
 }
 
 export function ProjectDeleteConfirm({
@@ -112,6 +226,11 @@ export function ProjectDeleteConfirm({
   const deleteMutation = useDeleteProjectMutation();
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const preview = useProjectDeletionPreviewQuery(slug, { enabled: open });
+  // The tick is for these counts. If they change, it has to be set again.
+  const shown = preview.data ? JSON.stringify(preview.data) : 'uncounted';
+  const [accepted, setAccepted] = useState<string | null>(null);
+  const counting = !preview.data && !preview.isError;
+  const needsTick = !counting && hasContent(preview.data);
   async function deleteProject() {
     setDeleteError(null);
     try {
@@ -128,15 +247,32 @@ export function ProjectDeleteConfirm({
       returnFocusTarget={returnFocusTarget}
       title="Delete Project"
       overlayClassName="responsive-sheet"
-      message={`Delete "${name}"? This cannot be undone.`}
-      details={<ProjectDeletionSummary preview={preview} />}
+      message={`Delete "${name}"? This can’t be undone.`}
+      details={
+        <>
+          <ProjectDeletionSummary preview={preview} />
+          {needsTick && (
+            <div className="project-lifecycle__accept">
+              <Checkbox
+                checked={accepted === shown}
+                disabled={deleteMutation.isPending}
+                onChange={(checked) => setAccepted(checked ? shown : null)}
+              >
+                Delete all of this for good
+              </Checkbox>
+            </div>
+          )}
+        </>
+      }
       confirmLabel="Delete"
+      confirmDisabled={counting || (needsTick && accepted !== shown)}
       variant="danger"
       pending={deleteMutation.isPending}
       error={deleteError}
       onConfirm={() => void deleteProject()}
       onCancel={() => {
         setDeleteError(null);
+        setAccepted(null);
         onClose();
       }}
     />

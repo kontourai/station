@@ -136,12 +136,26 @@ test('Pause banner, Schedules and Delete counts fit and stay usable in both them
           expect(Math.round(box.y + box.height)).toBe(1000);
         }
         expect(await dialog.textContent()).toContain(
-          'Project settings, saved views, 14 knowledge documents, 2 schedules',
+          'Project settings, 14 knowledge documents, 2 saved views, 2 schedules',
         );
         await page.screenshot({
           path: `${output}/${width}-${theme}-delete.png`,
           fullPage: true,
         });
+        const confirm = dialog.getByRole('button', {
+          name: 'Delete',
+          exact: true,
+        });
+        expect(await confirm.isDisabled()).toBe(true);
+        const accept = dialog.getByRole('checkbox');
+        if (width === 390)
+          expect(
+            (await accept.boundingBox())?.height ?? 0,
+          ).toBeGreaterThanOrEqual(44);
+        // By keyboard: tick, then on to the button that is now ready.
+        await accept.focus();
+        await page.keyboard.press('Space');
+        expect(await confirm.isEnabled()).toBe(true);
         await dialog.getByRole('button', { name: 'Cancel' }).click();
         await dialog.waitFor({ state: 'detached' });
       }

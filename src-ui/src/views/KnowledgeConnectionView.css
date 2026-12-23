@@ -77,3 +77,11 @@
 .knowledge-view__test-result--fail {
   color: var(--st-danger-ink, var(--k-text));
 }
+
+.knowledge-status__leftover:focus {
+  outline: none;
+}
+
+.knowledge-status__leftover:empty {
+  display: contents;
+}

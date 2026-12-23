@@ -40,10 +40,7 @@ import {
   type ProjectCheckoutFreshness,
 } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
-import {
-  PROJECT_LIFECYCLE_ACTIONS,
-  type ProjectDeletionPreview,
-} from '@kontourai/station-contracts/project-lifecycle';
+import { PROJECT_LIFECYCLE_ACTIONS } from '@kontourai/station-contracts/project-lifecycle';
 import type {
   ProjectMemberAction,
   ProjectMembershipScope,
@@ -106,6 +103,7 @@ import {
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
+import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import {
   layoutPluginBindingWithheld,
   resolveLayoutPaneReferences,
@@ -128,6 +126,7 @@ import {
   ProjectCreationConflict,
   ProjectCreationService,
 } from '../../services/projects/project-creation-service.js';
+import { readProjectDeletion } from '../../services/projects/project-deletion-preview.js';
 import {
   discoverProjectIconCandidates,
   withDiscoveredProjectIcon,
@@ -380,9 +379,18 @@ interface ProjectRouteDeps {
     list(projectId: string): Promise<ProjectSchedule[]>;
     remove(job: ProjectSchedule): Promise<void>;
   };
+  /** Counts the documents Delete removes, and clears their search index. */
+  knowledge?: Pick<
+    KnowledgeService,
+    'countDocumentsInProject' | 'prepareIndexRemoval'
+  >;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
+  countProjectChannelMessages?: (project: Pick<ProjectConfig, 'id'>) => number;
+  countProjectAutomations?: (
+    project: Pick<ProjectConfig, 'id' | 'slug'>,
+  ) => number;
   /**
    * archive#3778 — `OperatingStateService.hasBuilderRun`, the ONE Builder-run
    * predicate the Board's nav entry and route guard already consume. Injected
@@ -660,6 +668,13 @@ export function createProjectCatalogueReader(
       );
     }
   };
+}
+
+function bound<T>(
+  count: ((subject: T) => number) | undefined,
+  subject: T,
+): (() => number) | undefined {
+  return count && (() => count(subject));
 }
 
 export function createProjectRoutes(
@@ -1754,28 +1769,37 @@ export function createProjectRoutes(
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
         return c.json({ success: false, error: 'Project not found' }, 404);
       const project = storageAdapter.getProject(slug);
-      const preview: ProjectDeletionPreview = {
-        removes: {
-          layouts: storageAdapter.listLayouts(slug).length,
-          knowledgeDocuments: storageAdapter.listDocuments(slug).length,
-          schedules:
-            (await deps.projectSchedules?.list(project.id))?.length ?? 0,
-          ...(deps.libraryUploads
-            ? {
-                libraryFiles: (await deps.libraryUploads.list(project.id))
-                  .uploads.length,
-              }
-            : {}),
-        },
-        stops: {
-          runningSessions:
-            deps.projectLifecycle?.runningThreadIds(slug).length ?? 0,
-        },
-        keeps: {
-          tasks: deps.countProjectTasks?.(project) ?? 0,
-          sessions: deps.countProjectSessions?.(slug) ?? 0,
-        },
-      };
+      const { knowledge, libraryUploads, projectLifecycle, projectSchedules } =
+        deps;
+      const preview = await readProjectDeletion(project, {
+        storage: storageAdapter,
+        homeDir: projectHomeDir,
+        knowledgeDocuments:
+          knowledge && (() => knowledge.countDocumentsInProject(slug)),
+        libraryFiles:
+          libraryUploads &&
+          (async () => (await libraryUploads.list(project.id)).uploads.length),
+        schedules:
+          projectSchedules &&
+          (async () => (await projectSchedules.list(project.id)).length),
+        runningSessions:
+          projectLifecycle &&
+          (() => projectLifecycle.runningThreadIds(slug).length),
+        tasks: bound(deps.countProjectTasks, project),
+        sessions: bound(deps.countProjectSessions, slug),
+        channelMessages: bound(deps.countProjectChannelMessages, project),
+        automations: bound(deps.countProjectAutomations, project),
+        agents:
+          deps.listAgents &&
+          (async () =>
+            (await deps.listAgents!()).filter((agent) => agent.project === slug)
+              .length),
+        unreadable: (what, error) =>
+          logger.warn('Delete preview count is unavailable', {
+            what,
+            error: errorMessage(error),
+          }),
+      });
       return c.json({ success: true, data: preview });
     } catch (error: unknown) {
       const failure = projectReadFailure(error, 'Project');
@@ -1807,6 +1831,7 @@ export function createProjectRoutes(
           409,
         );
       const schedules = await deps.projectSchedules?.list(projectId);
+      const removeIndex = deps.knowledge?.prepareIndexRemoval(slug);
       // The Library folder moves aside and returns if the bound delete fails.
       if (deps.libraryUploads)
         await deps.libraryUploads.removeProject(projectId, () =>
@@ -1815,6 +1840,11 @@ export function createProjectRoutes(
       else await projectService.deleteProject(revision);
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
+      await removeIndex?.().catch((error: unknown) =>
+        logger.error("Clearing a deleted Project's search index failed", {
+          error: errorMessage(error),
+        }),
+      );
       // Missing Projects hold their jobs. A cleanup failure cannot undo Delete.
       for (const job of schedules ?? []) {
         try {

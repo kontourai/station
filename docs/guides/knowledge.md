@@ -1087,6 +1087,16 @@ even under the same clock and path. Legacy registrations can omit it. This is no
 a record-content version or an execution grant; restoring metadata can retain
 its identifier.
 
+Deleting a Project removes its knowledge documents and their search index. Its
+registered libraries stay, with their files. **Customize > Knowledge** lists
+them under **Libraries of deleted Projects**, where the operator can disconnect
+them.
+
+When Station starts, it also removes the search index in its own `vectordb`
+folder of any Project whose folder no longer exists, and logs the names. It
+keeps an index it can't be sure about. It never touches a library, a repository
+or an index folder outside the Station home.
+
 ### Import documents from your computer
 
 In **Files → Knowledge libraries → Import documents**, choose a registered default-format

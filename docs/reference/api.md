@@ -676,9 +676,15 @@ Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 
 `GET /api/projects/:slug/deletion-preview` counts what
-`DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
-uploads, the Project's schedules), the running chats it stops, and what it
-keeps (Tasks, chats). The Task count includes records saved with the Project's
+`DELETE /api/projects/:slug` removes: Layouts, knowledge documents, memory
+notes, recordings, Project skills, app data, Library uploads, the Project's
+schedules, a knowledge library stored inside the Project's folder, and any
+other file there. It also counts the running chats Delete stops and what it
+keeps: Tasks, chats, agents, automations, channel messages, and the names of
+registered knowledge libraries. Channel messages stay stored but can't be
+opened without the Project. Documents of a category kept in a repository or a
+chosen folder stay and are not counted. A count that can't be read is `null`,
+never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
@@ -686,9 +692,10 @@ Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
 edit or replacement while chats stop or jobs are read returns 409 without
 deleting jobs or Library uploads. After removal, Station attempts to clear
-the retired Library folder, remove each listed job by its recorded ID and
-end the Project's terminals. A Library cleanup failure does not skip the
-other steps. A folder that changed identity is left untouched.
+the retired Library folder, clear the search index of its knowledge
+documents, remove each listed job by its recorded ID and end the Project's
+terminals. A Library cleanup failure does not skip the other steps. A folder
+that changed identity is left untouched.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard

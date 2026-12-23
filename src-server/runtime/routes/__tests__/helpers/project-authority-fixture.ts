@@ -9,10 +9,12 @@ import { afterEach, expect, vi } from 'vitest';
 import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../../domain/file-storage-adapter.js';
 import { KnowledgeStoreProvider } from '../../../../knowledge-store/knowledge-store-provider.js';
+import { LanceDBProvider } from '../../../../providers/lancedb-provider.js';
 import { FeaturePreviewRegistry } from '../../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../../services/identity/application-session-runtime.js';
 import { deploymentAccountPrincipal } from '../../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../../services/identity/local-account-runtime.js';
+import { KnowledgeService } from '../../../../services/knowledge/knowledge-service.js';
 import { EventBus } from '../../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../../services/orchestration/event-store.js';
 import { FileTreeService } from '../../../../services/projects/file-tree-service.js';
@@ -121,6 +123,7 @@ export async function projectAuthorityFixture() {
   });
   const app = new Hono();
   const eventBus = new EventBus();
+  const searchIndex = new LanceDBProvider({ dataDir: join(home, 'vectordb') });
   const context = deepStub({
     app,
     port: 4321,
@@ -140,6 +143,12 @@ export async function projectAuthorityFixture() {
     localAccounts: accounts,
     applicationSessions,
     storageAdapter: storage,
+    knowledgeService: new KnowledgeService(
+      () => searchIndex,
+      () => null,
+      home,
+      storage,
+    ),
     knowledgeStoreProvider: new KnowledgeStoreProvider(storage),
     projectService: projects,
     fileTreeService: new FileTreeService(),

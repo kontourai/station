@@ -143,6 +143,27 @@ function store(path: string) {
   );
 }
 /** Project-owned immutable imports. Only a directory rename publishes a complete artifact. */
+/** How many Walkthroughs and Task recordings are stored with a Project. */
+export async function countWalkthroughs(
+  projectHomeDir: string,
+  slug: string,
+): Promise<number> {
+  const root = join(projectHomeDir, 'projects', slug, 'walkthroughs');
+  let count = 0;
+  for (const folder of [root, join(root, '.task-clips')]) {
+    const entries = await readdir(folder, { withFileTypes: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      },
+    );
+    count += entries.filter(
+      (e) => e.isDirectory() && isWalkthroughId(e.name),
+    ).length;
+  }
+  return count;
+}
+
 export class WalkthroughService {
   readonly #admissions = new Map<string, Promise<WalkthroughImportStatus>>();
   readonly #running = new Map<string, Promise<void>>();

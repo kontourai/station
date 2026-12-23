@@ -296,6 +296,21 @@ describe('Delete', () => {
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
+  test('a count that fails is unknown, and the others are still told', async () => {
+    const { app, storage, library } = await harness({ library: true });
+    vi.spyOn(storage, 'listLayouts').mockImplementation(() => {
+      throw new Error('Views are unreadable');
+    });
+    vi.spyOn(library!, 'list').mockRejectedValue(new Error('Library is busy'));
+    const preview = await app.request('/atlas/deletion-preview');
+    expect(preview.status).toBe(200);
+    expect((await json(preview)).data.removes).toMatchObject({
+      layouts: null,
+      libraryFiles: null,
+      schedules: 2,
+    });
+  });
+
   test('Delete removes the counted Library files with the Project', async () => {
     const { app, library } = await harness({ library: true });
     await library!.write('id-atlas', 'notes/brief.md', Buffer.from('brief'));
@@ -391,9 +406,27 @@ describe('Delete', () => {
     const preview = await app.request('/atlas/deletion-preview');
     expect(preview.status).toBe(200);
     expect((await json(preview)).data).toEqual({
-      removes: { layouts: 1, knowledgeDocuments: 0, schedules: 2 },
+      removes: {
+        layouts: 1,
+        // This Station was built without these readers: unknown, never 0.
+        knowledgeDocuments: null,
+        memoryNotes: 0,
+        recordings: 0,
+        skills: 0,
+        appData: 0,
+        knowledgeLibraries: 0,
+        otherFiles: 0,
+        schedules: 2,
+      },
       stops: { runningSessions: 3 },
-      keeps: { tasks: 7, sessions: 12 },
+      keeps: {
+        tasks: 7,
+        sessions: 12,
+        channelMessages: null,
+        automations: null,
+        agents: 0,
+        knowledgeLibraries: [],
+      },
     });
 
     const deleted = await app.request('/atlas', { method: 'DELETE' });

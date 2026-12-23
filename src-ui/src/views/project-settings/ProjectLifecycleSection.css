@@ -37,3 +37,21 @@
   margin: 0;
   font-size: var(--k-text-sm);
 }
+
+.project-lifecycle__notes {
+  display: grid;
+  gap: var(--k-space-1);
+  margin: var(--k-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.project-lifecycle__accept {
+  margin-top: var(--k-space-3);
+}
+
+.project-lifecycle__count {
+  white-space: nowrap;
+}
