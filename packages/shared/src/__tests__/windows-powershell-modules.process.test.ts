@@ -5,10 +5,10 @@
  * really cannot be set or proven is still refused.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { installerInheritedEnv } from '../prebuilt-archive.js';
 import {
   assertWindowsPathsTrusted,
@@ -19,16 +19,8 @@ import {
 } from '../windows-path-trust.js';
 import { windowsPowerShellProgram } from '../windows-system-utility.mjs';
 
-const directories: string[] = [];
-function temporary(): string {
-  const directory = mkdtempSync(join(tmpdir(), 'station-ps-modules-'));
-  directories.push(directory);
-  return directory;
-}
-afterEach(() => {
-  for (const directory of directories.splice(0))
-    rmSync(directory, { recursive: true, force: true });
-});
+const temporaryDirectory = trackTempDirs();
+const temporary = (): string => temporaryDirectory('station-ps-modules-');
 
 describe('programs for Windows PowerShell', () => {
   const decoded = (program: string) =>
