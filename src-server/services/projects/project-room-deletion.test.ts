@@ -34,7 +34,7 @@ const bytes = Buffer.from(`${SECRET} in a file`);
 const upload = (name: string, content = bytes) => ({
   kind: 'file' as const,
   name,
-  mimeType: 'text/plain',
+  mimeType: 'text/plain' as const,
   size: content.length,
   dataUrl: `data:text/plain;base64,${content.toString('base64')}`,
 });
