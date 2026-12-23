@@ -1531,8 +1531,9 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
       await restarted.lookup('conversation:crash', 'key-crash'),
     ).toMatchObject({ outcome: 'not-received' });
     const replay = await restarted.send('conversation:crash', 'key-crash');
-    expect(replay.status).toBe(400);
+    expect(replay.status).toBe(409);
     expect(await replay.json()).toMatchObject({
+      code: 'session_start_held',
       error:
         "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
     });

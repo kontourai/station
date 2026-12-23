@@ -1608,7 +1608,7 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     expect(kept.unsentMessages ?? []).toEqual([]);
     expect(kept.queuedMessageFailure).toMatchObject({
       code: 'provider_session_start_failed',
-      message: 'Try again in a moment.',
+      message: 'native session is gone.',
     });
     await vi.advanceTimersByTimeAsync(5_000);
     await vi.dynamicImportSettled();
