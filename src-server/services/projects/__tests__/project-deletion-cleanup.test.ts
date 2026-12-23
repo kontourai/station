@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -17,11 +18,7 @@ function setup(run: () => unknown = () => true) {
   const home = temp('project-deletion-');
   const step = vi.fn(run);
   const reported = vi.fn();
-  const start = () =>
-    new ProjectDeletionCleanup(home, {
-      steps: [{ name: 'channels', run: step }],
-      report: reported,
-    });
+  const file = join(home, 'config', 'project-deletions.json');
   const put = (slug: string, id: string) => {
     mkdirSync(join(home, 'projects', slug), { recursive: true });
     writeFileSync(
@@ -29,15 +26,29 @@ function setup(run: () => unknown = () => true) {
       JSON.stringify({ id, slug }),
     );
   };
+  const remove = () =>
+    rmSync(join(home, 'projects', 'pier'), { recursive: true });
+  /** A Station process of its own. */
+  const start = () =>
+    new ProjectDeletionCleanup(home, {
+      steps: [{ name: 'channels', run: step }],
+      report: reported,
+    });
   put('pier', pier.id);
-  const file = join(home, 'config', 'project-deletions.json');
   return {
     home,
     step,
     reported,
     start,
     put,
-    remove: () => rmSync(join(home, 'projects', 'pier'), { recursive: true }),
+    remove,
+    /** Station stopped after removing the Project, before cleaning up. */
+    stopped: async () => {
+      const station = start();
+      await station.begin(pier);
+      remove();
+      await station.removed(pier.id);
+    },
     notes: () =>
       existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [],
   };
@@ -45,11 +56,10 @@ function setup(run: () => unknown = () => true) {
 
 test('what Delete began is finished at the next start, once', async () => {
   const f = setup();
-  await f.start().begin(pier);
-  f.remove();
-  // Station stopped here.
+  await f.stopped();
   await f.start().finish();
-  expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  expect(f.step).toHaveBeenCalledOnce();
+  expect(f.step.mock.calls[0]).toMatchObject([pier]);
   expect(f.notes()).toEqual([]);
   await f.start().finish();
   expect(f.step).toHaveBeenCalledOnce();
@@ -65,10 +75,9 @@ test.each([
   ],
 ])('a step that %s runs again later', async (_name, first) => {
   const f = setup(first);
-  await f.start().begin(pier);
-  f.remove();
+  await f.stopped();
   await f.start().finish();
-  expect(f.notes()).toEqual([pier]);
+  expect(f.notes()).toMatchObject([pier]);
   f.step.mockImplementation(() => true);
   await f.start().finish();
   expect(f.step).toHaveBeenCalledTimes(2);
@@ -83,37 +92,80 @@ test('a Project that is still there keeps everything', async () => {
   expect(f.notes()).toEqual([]);
 });
 
+test('a Project that was restored under another folder name keeps everything', async () => {
+  const f = setup();
+  await f.stopped();
+  f.put('pier-restored', pier.id);
+  await f.start().finish();
+  expect(f.step).not.toHaveBeenCalled();
+  expect(f.notes()).toEqual([]);
+
+  // The same when Delete itself never got to remove it.
+  const g = setup();
+  await g.start().begin(pier);
+  renameSync(
+    join(g.home, 'projects', 'pier'),
+    join(g.home, 'projects', 'moved'),
+  );
+  await g.start().finish();
+  expect(g.step).not.toHaveBeenCalled();
+});
+
 test('a new Project with the same name is not touched by the old order', async () => {
   const f = setup();
-  await f.start().begin(pier);
-  f.remove();
+  await f.stopped();
   // Created again with the same name before Station finished the deletion.
   f.put('pier', 'id-new');
   await f.start().finish();
   // Only the old Project's ID reaches what removes things.
-  expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  expect(f.step).toHaveBeenCalledOnce();
+  expect(f.step.mock.calls[0]).toMatchObject([{ id: 'id-pier' }]);
   expect(
     JSON.parse(
       readFileSync(join(f.home, 'projects', 'pier', 'project.json'), 'utf8'),
     ).id,
   ).toBe('id-new');
   expect(f.notes()).toEqual([]);
-  await f.start().finish();
-  expect(f.step).toHaveBeenCalledOnce();
 });
 
-test('nothing goes when it cannot be told whether the Project is gone', async () => {
+test('nothing goes while any Project record cannot be read', async () => {
   const f = setup();
-  await f.start().begin(pier);
-  const record = join(f.home, 'projects', 'pier', 'project.json');
-  writeFileSync(record, '{broken');
+  await f.stopped();
+  f.put('atlas', 'id-atlas');
+  writeFileSync(join(f.home, 'projects', 'atlas', 'project.json'), '{broken');
   await f.start().finish();
   // The whole folder of Projects is missing, for example an unmounted disk.
-  rmSync(join(f.home, 'projects'), { recursive: true });
+  renameSync(join(f.home, 'projects'), join(f.home, 'elsewhere'));
   await f.start().finish();
   expect(f.step).not.toHaveBeenCalled();
   expect(f.reported).toHaveBeenCalledTimes(2);
-  expect(f.notes()).toEqual([pier]);
+  expect(f.notes()).toMatchObject([pier]);
+});
+
+test('without the mark that this deletion removed it, an empty folder proves nothing', async () => {
+  const f = setup();
+  await f.start().begin(pier);
+  f.remove();
+  await f.start().finish();
+  expect(f.step).not.toHaveBeenCalled();
+  expect(f.notes()).toMatchObject([pier]);
+  // Another Project can be read, so the folder is really there.
+  f.put('atlas', 'id-atlas');
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledOnce();
+  expect(f.notes()).toEqual([]);
+});
+
+test('a folder without a Project record does not hold the clean-up up', async () => {
+  const f = setup();
+  await f.stopped();
+  // Something wrote into the folder after the Project was gone.
+  mkdirSync(join(f.home, 'projects', 'pier', 'plugin-data'), {
+    recursive: true,
+  });
+  await f.start().finish();
+  expect(f.step).toHaveBeenCalledOnce();
+  expect(f.notes()).toEqual([]);
 });
 
 test('without a note, a missing Project is nobody’s business', async () => {
@@ -123,18 +175,33 @@ test('without a note, a missing Project is nobody’s business', async () => {
   expect(f.step).not.toHaveBeenCalled();
 });
 
-test('a deletion under way is left to itself', async () => {
+test('a deletion under way is left to itself, also by a second Station', async () => {
   const f = setup();
-  const cleanup = f.start();
-  await cleanup.begin(pier);
-  // Another Project's deletion, or the one at start, ends meanwhile.
-  await cleanup.finish('id-other');
-  await cleanup.finish();
+  const station = f.start();
+  await station.begin(pier);
+  await station.finish('id-other');
+  await station.finish();
   expect(f.notes()).toEqual([pier]);
-  f.remove();
-  await cleanup.finish(pier.id);
-  expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  // Another process on the same home starts, sees the Project and drops the
+  // note. The deletion goes on from what it knows itself.
+  await f.start().finish();
   expect(f.notes()).toEqual([]);
+  f.remove();
+  await station.removed(pier.id);
+  expect(f.notes()).toMatchObject([{ ...pier, removed: true }]);
+  await station.finish(pier.id);
+  expect(f.step).toHaveBeenCalledOnce();
+  expect(f.notes()).toEqual([]);
+});
+
+test('without a stored note, Delete does not begin', async () => {
+  const f = setup();
+  mkdirSync(join(f.home, 'config'), { recursive: true });
+  writeFileSync(join(f.home, 'config', 'project-deletions.json'), '{broken');
+  const station = f.start();
+  await expect(station.begin(pier)).rejects.toThrow();
+  await station.finish(pier.id);
+  expect(f.step).not.toHaveBeenCalled();
 });
 
 test('people are forgotten last, and slow work waits for the next start', async () => {
@@ -174,18 +241,25 @@ test('people are forgotten last, and slow work waits for the next start', async 
   const deleting = start();
   await deleting.begin(pier);
   f.remove();
+  await deleting.removed(pier.id);
   await deleting.finish(pier.id);
   expect(ran).toEqual(['channels']);
   filesFree = true;
-  await deleting.finish(pier.id);
-  // Nobody waits for the rebuild while Delete is answered.
-  expect(ran).toEqual(['channels', 'channels', 'members']);
-  expect(f.notes()).toEqual([{ ...pier, erase: true }]);
   await start().finish();
-  expect(ran.slice(3)).toEqual(['rebuild']);
-  expect(f.notes()).toEqual([{ ...pier, erase: true }]);
+  expect(ran.slice(1)).toEqual(['channels', 'members', 'rebuild']);
+  expect(f.notes()).toMatchObject([{ ...pier, erase: true }]);
   fileFree = true;
   await start().finish();
   expect(ran.slice(4)).toEqual(['rebuild']);
   expect(f.notes()).toEqual([]);
+
+  // Nobody waits for the rebuild while Delete is answered.
+  f.put('pier', pier.id);
+  const again = start();
+  await again.begin(pier);
+  f.remove();
+  await again.removed(pier.id);
+  await again.finish(pier.id);
+  expect(ran.slice(5)).toEqual(['channels', 'members']);
+  expect(f.notes()).toMatchObject([{ ...pier, erase: true }]);
 });

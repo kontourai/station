@@ -390,7 +390,10 @@ interface ProjectRouteDeps {
     'countDocumentsInProject' | 'prepareIndexRemoval'
   >;
   /** Removes what a Project left outside its folder, now or at the next start. */
-  deletionCleanup?: Pick<ProjectDeletionCleanup, 'begin' | 'finish'>;
+  deletionCleanup?: Pick<
+    ProjectDeletionCleanup,
+    'begin' | 'removed' | 'finish'
+  >;
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
@@ -1886,6 +1889,13 @@ export function createProjectRoutes(
         await finishDeletion(projectId);
         throw error;
       }
+      // Without this mark the next start is only more careful, so a failure
+      // here must not make an applied Delete look failed.
+      await deps.deletionCleanup?.removed(projectId).catch((error: unknown) =>
+        logger.error('A deleted Project could not be marked', {
+          error: errorMessage(error),
+        }),
+      );
       deps.projectLifecycle?.forget(slug);
       projectOps.add(1, { op: 'delete' });
       await removeIndex?.().catch((error: unknown) =>

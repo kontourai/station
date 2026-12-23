@@ -12851,6 +12851,7 @@ export function configureRuntimeRoutes(
     notifications: () => roomMentionNotifications,
     scheduler: () => projectScheduler,
     membership: context.projectMembership,
+    storage: context.storageAdapter,
     stationName: (stationId) => peerCredentialStore.get(stationId)?.label,
     report: (message, meta) => context.logger.warn(message, meta),
   });

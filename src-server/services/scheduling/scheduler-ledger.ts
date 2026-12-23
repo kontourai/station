@@ -735,8 +735,8 @@ export interface SchedulerLedger {
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
   /**
    * Removes what a removed job left: its history, what its runs gave back, and
-   * the file its instructions were imported from. `false` while the job still
-   * exists or a run of it is going: try again later.
+   * where else its name is kept. `false` while the job still exists or a run of
+   * it is going: try again later.
    */
   forget(jobId: string): boolean;
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
@@ -1143,7 +1143,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       this.migrateRequestKeys();
       this.importLegacyJsonOnce();
       this.recordPreOwnerJobsOnce();
-      this.eraseEarlierLeftoversOnce();
+      this.removeImportedFiles();
+      this.eraseEarlierLeftovers();
       this.db.exec(DELETED_TEXT_WATCH);
     } catch (error) {
       LIVE_OWNER_IDS.delete(this.owner.id);
@@ -1681,26 +1682,24 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       )
         return undefined;
       const runs = this.db
-        .prepare('SELECT id, job_name FROM scheduler_logs WHERE job_id = ?')
-        .all(jobId) as { id: string; job_name: string }[];
+        .prepare('SELECT id FROM scheduler_logs WHERE job_id = ?')
+        .all(jobId) as { id: string }[];
       for (const { id } of runs)
         this.db
           .prepare('DELETE FROM scheduler_run_conversations WHERE run_id = ?')
           .run(id.replace(/-\d+$/, ''));
-      this.db.prepare('DELETE FROM scheduler_logs WHERE job_id = ?').run(jobId);
+      for (const table of [
+        'scheduler_logs',
+        'scheduler_fatigue_announcements',
+        'scheduler_proposal_creates',
+      ])
+        this.db.prepare(`DELETE FROM ${table} WHERE job_id = ?`).run(jobId);
       return runs;
     });
     if (!found) return false;
     for (const { id } of found)
       if (/^[0-9a-f-]{36}-\d+$/i.test(id))
         rmSync(join(this.logsDirectory, `${id}.log`), { force: true });
-    // Everything in these files was imported when this ledger was first
-    // opened. They still hold every job's instructions as they were then.
-    for (const name of new Set(found.map((run) => run.job_name)))
-      if (isCanonicalLegacyJobName(name))
-        rmSync(join(this.logsDirectory, `${name}.json`), { force: true });
-    for (const name of ['jobs.json', 'jobs.json.previous'])
-      rmSync(join(this.directory, name), { force: true });
     return true;
   }
 
@@ -4728,43 +4727,76 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   private emptyWriteAheadAfterDelete(): void {
     try {
       if (!this.db.prepare('SELECT 1 FROM deleted_text LIMIT 1').get()) return;
-      this.db.exec('PRAGMA busy_timeout = 0');
-      try {
-        const { busy } = this.db
-          .prepare('PRAGMA wal_checkpoint(TRUNCATE)')
-          .get() as { busy: number };
-        if (busy === 0) this.db.exec('DELETE FROM deleted_text');
-      } finally {
-        this.db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`);
-      }
+      if (this.withoutWaiting(() => this.emptyWriteAhead()))
+        this.db.exec('DELETE FROM deleted_text');
     } catch {
       // The rows are gone and overwritten; only the copy in the log waits.
     }
   }
 
-  /**
-   * Jobs removed before `secure_delete` left their text behind. Rebuilding the
-   * file once clears it, before this Station claims anything. Another process
-   * with the file open makes it fail; the next opening tries again.
-   */
-  private eraseEarlierLeftoversOnce(): void {
-    const key = 'earlier-leftovers-erased';
-    if (
-      this.db
-        .prepare('SELECT 1 FROM scheduler_ledger_meta WHERE key = ?')
-        .get(key)
-    )
-      return;
+  /** `false` while another process reads: it answers so without an error. */
+  private emptyWriteAhead(): boolean {
+    const { busy } = this.db
+      .prepare('PRAGMA wal_checkpoint(TRUNCATE)')
+      .get() as { busy: number };
+    return busy === 0;
+  }
+
+  private withoutWaiting<T>(work: () => T): T {
+    this.db.exec('PRAGMA busy_timeout = 0');
     try {
-      this.db.exec('VACUUM');
-      this.db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-      this.db
-        .prepare(
-          'INSERT OR IGNORE INTO scheduler_ledger_meta(key, value) VALUES (?, ?)',
-        )
-        .run(key, new Date().toISOString());
+      return work();
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${this.busyTimeoutMs}`);
+    }
+  }
+
+  /**
+   * Before this Station claims anything. A process that stopped between
+   * deleting text and emptying the write-ahead file left it there, so that is
+   * done at every opening. The rebuild clears what was removed before
+   * `secure_delete`, once. Neither waits for another process or fails because
+   * of one: the next opening tries again.
+   */
+  private eraseEarlierLeftovers(): void {
+    const key = 'earlier-leftovers-erased';
+    try {
+      this.withoutWaiting(() => {
+        const rebuilt = this.db
+          .prepare('SELECT 1 FROM scheduler_ledger_meta WHERE key = ?')
+          .get(key);
+        if (!rebuilt) this.db.exec('VACUUM');
+        if (this.emptyWriteAhead() && !rebuilt)
+          this.db
+            .prepare(
+              'INSERT OR IGNORE INTO scheduler_ledger_meta(key, value) VALUES (?, ?)',
+            )
+            .run(key, new Date().toISOString());
+      });
     } catch {
       // Tried again at the next opening.
+    }
+  }
+
+  /**
+   * The files from before this database hold the instructions of every job as
+   * they were then, and an earlier Station would bring deleted jobs back from
+   * them. Everything in them is imported once `importLegacyJsonOnce` returns.
+   */
+  private removeImportedFiles(): void {
+    const jobs = join(this.directory, 'jobs.json');
+    if (!existsSync(jobs)) return;
+    try {
+      const imported = JSON.parse(readFileSync(jobs, 'utf8')) as {
+        name?: unknown;
+      }[];
+      for (const { name } of imported)
+        if (typeof name === 'string' && isCanonicalLegacyJobName(name))
+          rmSync(join(this.logsDirectory, `${name}.json`), { force: true });
+      rmSync(`${jobs}.previous`, { force: true });
+      rmSync(jobs, { force: true });
+    } catch {
+      // Never a reason not to open: the next opening tries again.
     }
   }
 
@@ -5314,6 +5346,9 @@ const DELETED_TEXT_WATCH = `
     BEGIN INSERT INTO deleted_text VALUES (1); END;
   CREATE TEMP TRIGGER IF NOT EXISTS deleted_log_text
     AFTER DELETE ON main.scheduler_logs
+    BEGIN INSERT INTO deleted_text VALUES (1); END;
+  CREATE TEMP TRIGGER IF NOT EXISTS deleted_reason_text
+    AFTER DELETE ON main.scheduler_fatigue_announcements
     BEGIN INSERT INTO deleted_text VALUES (1); END;
   CREATE TEMP TRIGGER IF NOT EXISTS deleted_claim_text
     AFTER DELETE ON main.scheduler_claims

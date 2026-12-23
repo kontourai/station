@@ -1,5 +1,6 @@
 import { lstat, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { livingProjectIds } from '../projects/project-deletion-cleanup.js';
 
 /** `knowledgeVectorNamespace`: `project-<slug>`, or `project-<slug>:<category>`. */
 const PROJECT_INDEX = /^project-([^:]+)(?::.+)?$/;
@@ -15,7 +16,8 @@ async function isFolder(path: string): Promise<boolean> {
  * Only this home's own index folder is touched, because another folder may
  * serve other Stations. An index goes only when its Project's folder is
  * certainly not there. Any other answer, such as a folder that cannot be
- * read, keeps it.
+ * read, keeps it. A folder of Projects without a single readable one proves
+ * nothing: its disk may not be there, or a backup is only half restored.
  */
 export async function removeDeletedProjectIndexes(
   homeDir: string,
@@ -25,7 +27,7 @@ export async function removeDeletedProjectIndexes(
   let names: string[];
   try {
     if (!(await isFolder(projects)) || !(await isFolder(indexes))) return [];
-    await readdir(projects);
+    if ((await livingProjectIds(homeDir)).size === 0) return [];
     names = await readdir(indexes);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];

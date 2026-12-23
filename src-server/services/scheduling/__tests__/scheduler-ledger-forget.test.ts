@@ -1,4 +1,10 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect, test } from 'vitest';
@@ -145,4 +151,55 @@ test('a reader in another process never makes a removal fail', () => {
   f.create('later', 'Something later');
   expect(f.files()).toEqual([]);
   f.ledger.close();
+});
+
+test('the files from before the database go once they are imported', () => {
+  const directory = temp('scheduler-forget-');
+  mkdirSync(join(directory, 'logs'));
+  writeFileSync(
+    join(directory, 'jobs.json'),
+    JSON.stringify([
+      {
+        name: 'digest',
+        prompt: WORD,
+        enabled: true,
+        createdAt: at(0).toISOString(),
+      },
+    ]),
+  );
+  writeFileSync(join(directory, 'logs', 'digest.json'), '[]');
+  const f = open(directory);
+  expect(readdirSync(directory).filter((n) => n.startsWith('jobs'))).toEqual(
+    [],
+  );
+  expect(readdirSync(join(directory, 'logs'))).toEqual([]);
+  expect(f.ledger.remove('digest')).toEqual({ kind: 'removed' });
+  expect(f.files()).toEqual([]);
+  f.ledger.close();
+  // An earlier Station would not bring the deleted job back.
+  const again = open(directory);
+  expect(again.ledger.list()).toMatchObject({ kind: 'available', value: [] });
+  again.ledger.close();
+});
+
+test('what a stopped process left in the write-ahead file goes at the next opening', () => {
+  const f = open();
+  f.create('digest', WORD);
+  f.create('other', 'Something else');
+  const path = join(f.directory, 'scheduler.sqlite');
+  // Keeps the write-ahead file: only the last connection to close empties it.
+  const reader = new DatabaseSync(path);
+  reader.exec('BEGIN');
+  reader.prepare('SELECT COUNT(*) FROM scheduler_jobs').get();
+  f.ledger.remove('digest');
+  f.ledger.close();
+  expect(f.files()).not.toEqual([]);
+  // Not while somebody reads, and not marked as done either.
+  const early = open(f.directory);
+  early.ledger.close();
+  reader.exec('COMMIT');
+  const later = open(f.directory);
+  expect(later.files()).toEqual([]);
+  later.ledger.close();
+  reader.close();
 });

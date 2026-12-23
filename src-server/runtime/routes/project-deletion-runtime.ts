@@ -1,16 +1,25 @@
 import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
+import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
 import { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
+import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
 import type { ProjectRoomAgentModule } from '../../services/projects/project-room-agent-module.js';
-import type { ProjectRoomCoordinatorStore } from '../../services/projects/project-room-coordinator-store.js';
+import {
+  openProjectRoomCoordinatorStore,
+  type ProjectRoomCoordinatorStore,
+} from '../../services/projects/project-room-coordinator-store.js';
 import { projectDeletionBlock } from '../../services/projects/project-room-deletion.js';
 import type { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
 import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
 import { readMirrorDeployment } from './project-room-mirror-transport.js';
 import { mirrorSetupPath } from './project-room-setup-storage.js';
+
+const COORDINATOR_FILE = 'project-room-coordinator.sqlite';
+const MEMBERSHIP_FILE = 'project-membership.sqlite';
 
 /** A part that is opened after the routes. Until then the step is tried later. */
 function ready<T>(part: T | undefined, name: string): T {
@@ -26,11 +35,13 @@ export function composeProjectDeletion(deps: {
   rooms: ProjectRoomStore;
   roomService: ProjectRoomService;
   roomAgents: () => ProjectRoomAgentModule | undefined;
-  /** `null` when this Station runs no channel coordinator. */
+  /** `null` when this Station runs no channel coordinator now. */
   coordinator: () => ProjectRoomCoordinatorStore | null | undefined;
   notifications: () => NotificationService | undefined;
   scheduler: () => Pick<SchedulerService, 'forgetJobs'> | undefined;
+  /** `undefined` while sharing Projects is switched off. */
   membership: ProjectMembershipService | undefined;
+  storage: IStorageAdapter;
   stationName: (stationId: string) => string | null | undefined;
   report: (message: string, meta: object) => void;
 }) {
@@ -38,10 +49,42 @@ export function composeProjectDeletion(deps: {
     stationId: deps.stationId(),
     localProjectId,
   });
-  const coordinator = () => {
+  /**
+   * A part that is switched off now may have been on when the Project was
+   * used. Its file then still holds what has to go, so it is opened for that.
+   * Without a file there is nothing: the part was never used.
+   */
+  function withCoordinator<T>(
+    use: (store: ProjectRoomCoordinatorStore) => T,
+  ): T | undefined {
     const store = deps.coordinator();
-    return store === null ? null : ready(store, 'The channel coordinator');
-  };
+    if (store !== null) return use(ready(store, 'The channel coordinator'));
+    if (!existsSync(join(deps.home, 'security', COORDINATOR_FILE)))
+      return undefined;
+    const opened = openProjectRoomCoordinatorStore(deps.home);
+    try {
+      return use(opened.store);
+    } finally {
+      opened.close();
+    }
+  }
+  function withMembership<T>(
+    use: (membership: ProjectMembershipService) => T,
+  ): T | undefined {
+    if (deps.membership) return use(deps.membership);
+    if (!existsSync(join(deps.home, 'security', MEMBERSHIP_FILE)))
+      return undefined;
+    const opened = createProjectMembershipRuntime(
+      deps.home,
+      deps.stationId(),
+      deps.storage,
+    );
+    try {
+      return use(opened.service);
+    } finally {
+      opened.close();
+    }
+  }
 
   /** A copy made by hand is named only in its private settings file. */
   function copyByHand(localProjectId: string) {
@@ -69,21 +112,21 @@ export function composeProjectDeletion(deps: {
       },
       {
         name: 'schedules',
-        run: ({ jobIds }) =>
-          jobIds && ready(deps.scheduler(), 'The scheduler').forgetJobs(jobIds),
+        run: ({ id, jobIds }) =>
+          jobIds &&
+          ready(deps.scheduler(), 'The scheduler').forgetJobs(id, jobIds),
       },
       {
         name: 'channels',
         run: async ({ id }) => {
           const agents = ready(deps.roomAgents(), 'Agents in channels');
-          const coordinated = coordinator();
           const result = await deps.roomService.deleteProject(here(id), {
             forgetRequests: (ids) => agents.forget(ids),
-            forgetCoordinator: (project) => coordinated?.deleteProject(project),
-            members: (deps.membership?.everMembers(id) ?? []).map((person) => ({
-              kind: 'person',
-              id: person,
-            })),
+            forgetCoordinator: (project) =>
+              withCoordinator((store) => store.deleteProject(project)),
+            members: (
+              withMembership((membership) => membership.everMembers(id)) ?? []
+            ).map((person) => ({ kind: 'person', id: person })),
           });
           return result.complete;
         },
@@ -92,7 +135,8 @@ export function composeProjectDeletion(deps: {
         name: 'members',
         // The steps before it still ask who the members were.
         afterAll: true,
-        run: ({ id }) => deps.membership?.deleteProject(id),
+        run: ({ id }) =>
+          withMembership((membership) => membership.deleteProject(id)),
       },
     ],
     // These rebuild whole files, so they wait for a start.
@@ -105,11 +149,12 @@ export function composeProjectDeletion(deps: {
       },
       {
         name: 'channel coordinator',
-        run: () => coordinator()?.eraseLeftovers() ?? true,
+        run: () => withCoordinator((store) => store.eraseLeftovers()) ?? true,
       },
       {
         name: 'members',
-        run: () => deps.membership?.eraseLeftovers() ?? true,
+        run: () =>
+          withMembership((membership) => membership.eraseLeftovers()) ?? true,
       },
     ],
     report: deps.report,
@@ -150,7 +195,9 @@ export function composeProjectDeletion(deps: {
         }),
         ...(blocked ? { blocked } : {}),
         losingAccess:
-          deps.membership?.countMembers(localProjectId, ownerId) ?? 0,
+          withMembership((membership) =>
+            membership.countMembers(localProjectId, ownerId),
+          ) ?? 0,
       };
     },
   };

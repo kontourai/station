@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  rmdirSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -17,7 +18,13 @@ function home(projects: string[], indexes: string[]) {
   const root = temp('deleted-project-indexes-');
   mkdirSync(join(root, 'projects'));
   mkdirSync(join(root, 'vectordb'));
-  for (const slug of projects) mkdirSync(join(root, 'projects', slug));
+  for (const slug of projects) {
+    mkdirSync(join(root, 'projects', slug));
+    writeFileSync(
+      join(root, 'projects', slug, 'project.json'),
+      JSON.stringify({ id: `id-${slug}`, slug }),
+    );
+  }
   for (const name of indexes) {
     mkdirSync(join(root, 'vectordb', name));
     writeFileSync(join(root, 'vectordb', name, 'vectors.json'), '[]');
@@ -56,10 +63,18 @@ test('removes every index of a deleted Project and no other', async () => {
   expect(await removeDeletedProjectIndexes(root)).toEqual([]);
 });
 
-test('a Project without a readable record keeps its index', async () => {
-  const root = home(['atlas'], ['project-atlas']);
+test('while a Project record cannot be read, no index goes', async () => {
+  const root = home(['atlas', 'birch'], ['project-atlas', 'project-pier']);
   writeFileSync(join(root, 'projects', 'atlas', 'project.json'), '{broken');
+  await expect(removeDeletedProjectIndexes(root)).rejects.toThrow();
+  expect(readdirSync(join(root, 'vectordb'))).toHaveLength(2);
+});
+
+test('an empty folder of Projects proves nothing', async () => {
+  const root = home([], ['project-pier']);
+  mkdirSync(join(root, 'projects', 'half-restored'));
   expect(await removeDeletedProjectIndexes(root)).toEqual([]);
+  expect(readdirSync(join(root, 'vectordb'))).toEqual(['project-pier']);
 });
 
 test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
@@ -77,9 +92,9 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
 );
 
 test('leaves an index folder that lives elsewhere alone', async () => {
-  const root = temp('deleted-project-indexes-');
   const shared = home([], ['project-pier']);
-  mkdirSync(join(root, 'projects'));
+  const root = home(['atlas'], []);
+  rmdirSync(join(root, 'vectordb'));
   symlinkSync(join(shared, 'vectordb'), join(root, 'vectordb'));
   expect(await removeDeletedProjectIndexes(root)).toEqual([]);
   expect(readdirSync(join(shared, 'vectordb'))).toEqual(['project-pier']);

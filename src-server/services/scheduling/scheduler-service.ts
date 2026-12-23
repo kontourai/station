@@ -349,11 +349,17 @@ export class SchedulerService {
    * what they left: history, what their runs gave back, their instructions.
    * `false` while a run of one is going.
    */
-  async forgetJobs(jobIds: readonly string[]): Promise<boolean> {
+  async forgetJobs(
+    projectId: string,
+    jobIds: readonly string[],
+  ): Promise<boolean> {
     const wanted = new Set(jobIds);
     for (const job of await this.builtin.listJobs()) {
       const id = job.unattendedPrincipal?.jobId;
-      if (id && wanted.has(id)) await this.builtin.removeJob(job.name, id);
+      if (!id || !wanted.has(id)) continue;
+      // Somebody gave it another Project meanwhile: it lives, with its history.
+      if (job.projectId !== projectId) wanted.delete(id);
+      else await this.builtin.removeJob(job.name, id);
     }
     return [...wanted].map((id) => this.builtin.forgetJob(id)).every(Boolean);
   }
