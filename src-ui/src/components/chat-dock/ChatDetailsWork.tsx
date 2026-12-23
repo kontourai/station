@@ -49,11 +49,12 @@ import { Tag } from '../Tag';
 import type { ChatDetailsIntent } from './chatDetailsIntent';
 import { ToolCallOutcomeStrip } from './ToolCallOutcomeStrip';
 
-const fileLetters = {
-  added: 'A',
-  modified: 'M',
-  deleted: 'D',
-  renamed: 'R',
+/** Each file's change in words, as Changes names it: never a bare letter. */
+const fileChangeWords = {
+  added: 'Added',
+  modified: 'Changed',
+  deleted: 'Deleted',
+  renamed: 'Renamed',
 } satisfies Record<TurnChangedFile['status'], string>;
 
 /**
@@ -130,10 +131,7 @@ function ChangedFiles({
         <ul className="chat-details-work__list">
           {files.map((file) => (
             <li key={file.path}>
-              <Tag>
-                <span aria-hidden="true">{fileLetters[file.status]}</span>
-                <span className="sr-only">{file.status}</span>
-              </Tag>{' '}
+              <Tag>{fileChangeWords[file.status]}</Tag>{' '}
               <bdi>
                 {file.previousPath ? `${file.previousPath} → ` : ''}
                 {file.path}

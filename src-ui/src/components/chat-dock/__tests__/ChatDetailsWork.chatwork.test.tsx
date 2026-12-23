@@ -136,7 +136,7 @@ const earlierOutput: SessionInventoryV2Row = {
   },
 };
 
-function mount(rows = outcomeRows) {
+function mount(rows = outcomeRows, answers: readonly ChatMessage[] = []) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -168,6 +168,7 @@ function mount(rows = outcomeRows) {
   const messages = [
     { id: 'm0', role: 'user', content: 'Start', sessionId: earlier },
     { id: 'm1', role: 'user', content: 'Continue', sessionId },
+    ...answers,
   ] as unknown as ChatMessage[];
   render(
     <QueryClientProvider client={client}>
@@ -216,4 +217,32 @@ test('Before handoff 1 reads the earlier execution’s outputs only once opened'
   const outputs = within(toggle.closest('div')!.parentElement!);
   expect(await outputs.findByText('Earlier report')).toBeTruthy();
   expect(reads.filter((path) => path.includes(`/${earlier}/`))).toHaveLength(1);
+});
+
+test('changed files say what happened to each file in words, not letters', async () => {
+  mount(outcomeRows, [
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Done.',
+      sessionId,
+      answerEligible: true,
+      changedFiles: {
+        status: 'available',
+        files: [
+          { path: 'tests/capture/fonts.ts', status: 'added' },
+          { path: 'scripts/capture.mjs', status: 'modified' },
+        ],
+      },
+    } as unknown as ChatMessage,
+  ]);
+  const added = (await screen.findByText('tests/capture/fonts.ts')).closest(
+    'li',
+  )!;
+  expect(added.textContent).toMatch(/^Added\s/);
+  const changed = screen.getByText('scripts/capture.mjs').closest('li')!;
+  expect(changed.textContent).toMatch(/^Changed\s/);
+  // No bare status letter is left for a reader to decode.
+  expect(within(added).queryByText('A')).toBeNull();
+  expect(within(changed).queryByText('M')).toBeNull();
 });
