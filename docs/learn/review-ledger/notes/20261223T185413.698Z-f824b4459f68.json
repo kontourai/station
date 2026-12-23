@@ -1,0 +1,49 @@
+{
+  "revision": "235855fc67b061773a6da9c232f0a0e584f7b46b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Task output rows and review threads now carry the mark that lets a right-click open its existing ⋯ menu; work-facts.ts gains whether a chat can be renamed. The map's ownership text for these folders is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/home/work-facts.ts","src-ui/src/views/task-workspace/TaskOutputsSection.tsx","src-ui/src/views/task-workspace/review/ReviewThreadCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the row menu text against ChatDockInboxRows.tsx: the menu lists the row's own actions, and Rename is passed only by Home, so the dock's menus are as described. A dismissal the browser cannot keep still shows in the dock's list.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/components/inbox-row/inbox-row-actions.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"A toast now carries the mark that lets a right-click open its existing ⋯ menu. Its buttons, menu contents, timing and swipe are unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Project view rows now leave Shift+right-click, fields and selected text to the browser. Which regions a view can open in, as this page describes, is unchanged.","inputs":["docs/design/placement.md","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"A local account row now carries the mark that lets a right-click open its existing ⋯ menu. The section, its actions and who sees it are unchanged.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/LocalAccountsSection.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The Project row opens its menu from its chevron too, for a mouse only, and Board and view rows leave Shift+right-click to the browser. The row menus, the collapsed rail and the phone drawer are as described.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Only Shift+right-click on a Board row changed: the browser keeps it. Nothing this page says about Boards or plugins depends on it.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"A toast now carries the mark that lets a right-click open its existing ⋯ menu. Troubleshoot still joins an error toast with fewer than two actions; seen on Home's new notice for a chat the browser could not mark done.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/notifications/NotificationContainer.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"inbox-dismissals.tsx can now hand a failure to its caller. Undo and its shortcut are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/inbox-dismissals.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"A memory review card now carries the mark that lets a right-click open its existing ⋯ menu. The choices and what each one does are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/views/settings/MemoryReview.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only Shift+right-click on a Board row changed. The plugin steps on this page are unaffected.","inputs":["docs/guides/plugins.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Merged this section with main's text on holds and Files, and added the marked row, links inside an item and Rename. Checked in Chromium on a production build: the menus against their ⋯, and holds against main at 390, 820 and 1024 px with each build confirmed.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"work-facts.ts gains whether a chat can be renamed. This page makes no claim about it.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"A Task card's move result now sits over the card, and its menu repeats actions the card and Task page have. Grouping, Needs you and opening a Task are as described.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/TaskProjectLayouts.browser.test.tsx","src-ui/src/components/ProjectTaskBoard.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"work-facts.ts reads canRename, which the contract already documents. It is kept off Home's work item, so the Home role projection described here is unchanged.","inputs":["docs/reference/contracts.md","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"The Project row's menu still opens on a right-click or a long press, as this dated review says; a right-click on the chevron opens it as well.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"A saved theme now carries the mark that lets a right-click open its existing ⋯ menu. Opened it on a real saved theme: Favorite, Duplicate, Export theme pack and Delete, as this page lists.","inputs":["docs/user/appearance.md","src-ui/src/pages/AppearanceStudio.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"The automation's name is marked as the row's own link, so a right-click on it opens the row's menu, as this page says.","inputs":["docs/user/automations.md","src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Library files and follow-ups now carry the mark that lets a right-click open its existing ⋯ menu. Nothing this page says about them changed.","inputs":["docs/user/concepts.md","src-ui/src/views/project-page/ProjectLibrarySection.tsx","src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added Rename to what a finished chat on Home offers. Renamed a real chat from Home, saw it after a reload, and cleared it again. Other Home and chat list text still matches.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/components/inbox-row/inbox-row-actions.ts","src-ui/src/views/home/work-facts.ts","src-ui/src/views/work-follow-up/WorkDetail.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"A Board row's ⋯ menu is unchanged; only Shift+right-click now stays with the browser.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Device computers, local accounts and routines now carry the mark that lets a right-click open its existing ⋯ menu, and pinned rows leave Shift+right-click to the browser. The settings described here are unchanged.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/PinnedRows.tsx","src-ui/src/views/settings/DeviceHostsPanel.tsx","src-ui/src/views/settings/LocalAccountsSection.tsx","src-ui/src/views/standing-agents/StandingAgentInspector.tsx"]}
+  ]
+}
