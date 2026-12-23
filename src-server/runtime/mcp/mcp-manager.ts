@@ -85,6 +85,19 @@ import {
   loaderErrorClass,
   loaderStackFrames,
 } from './tool-load-failure.js';
+import {
+  reopenToolServer,
+  ToolServerConnectingError,
+  type ToolServerConnectionSources,
+  type ToolServerConnectionStatus,
+  type ToolServerOpener,
+  toolServerConnectionsFor,
+} from './tool-server-connections.js';
+import {
+  classifyMCPError,
+  failedToolServerStatus,
+  publicMCPConnectionError,
+} from './tool-server-failure.js';
 
 /**
  * Create MCP server configuration from tool definition
@@ -182,6 +195,156 @@ async function createNativeStationControlTools(
   );
 }
 
+/** How this loader connects `toolDef`, for the connection its Agents share. */
+function toolServerOpener(
+  toolId: string,
+  toolDef: ToolDef,
+  sources: ToolServerConnectionSources,
+  reconnecting = false,
+): ToolServerOpener<MCPConnection> {
+  const { configLoader, serverPort, integrationSecretResolver, logger } =
+    sources;
+  return {
+    open: async (claim) => {
+      const startedAt = performance.now();
+      try {
+        const connection = await establishMcpSecretChild(
+          {
+            integrationId: toolId,
+            def: toolDef,
+            resolver: integrationSecretResolver,
+            isBuiltinStationControl: isBuiltinStationControl(toolId, toolDef),
+          },
+          async (resolvedSecrets) =>
+            claim.connect(
+              withResolvedMCPEnvironment(
+                toolId,
+                toolDef,
+                resolvedSecrets
+                  ? { ...toolDef.env, ...resolvedSecrets }
+                  : toolDef.env,
+              ),
+              await runtimeOAuthConnectOptions(
+                createRuntimeOAuthProvider(
+                  configLoader,
+                  toolDef,
+                  serverPort,
+                  integrationSecretResolver,
+                ),
+              ),
+            ),
+        );
+        const currentDefinition = await configLoader.loadIntegration(toolId);
+        if (
+          !claim.isCurrent() ||
+          !sameMCPConnectionDefinition(toolDef, currentDefinition)
+        )
+          throw new MCPLocalCustodyError('stale');
+        const { negotiation } = connection;
+        const attributes = {
+          era: negotiation.era,
+          protocol_version: boundedProtocolVersion(negotiation.protocolVersion),
+          fallback: String(negotiation.fellBackToLegacy),
+          extensions: boundedExtensionCount(negotiation.extensionIds.length),
+          outcome: 'success',
+        };
+        mcpNegotiations.add(1, attributes);
+        mcpNegotiationDuration.record(
+          performance.now() - startedAt,
+          attributes,
+        );
+        mcpLifecycle.add(1, {
+          event: reconnecting ? 'reconnect' : 'connect',
+          server: toolId,
+        });
+        logger.debug('MCP client connected', {
+          tool: toolId,
+          era: negotiation.era,
+          protocolVersion: negotiation.protocolVersion,
+          extensionCount: negotiation.extensionIds.length,
+        });
+        return connection;
+      } catch (error) {
+        const attributes = {
+          era: 'unknown',
+          protocol_version: 'unknown',
+          fallback: 'unknown',
+          extensions: '0',
+          outcome: 'failure',
+          error_class: classifyMCPError(error),
+        };
+        mcpNegotiations.add(1, attributes);
+        mcpNegotiationDuration.record(
+          performance.now() - startedAt,
+          attributes,
+        );
+        mcpLifecycle.add(1, { event: 'error', server: toolId });
+        throw error;
+      }
+    },
+    check: async (connection, timeoutMs) => {
+      const tools = await connection.readTools?.(timeoutMs);
+      if (tools) connection.tools = tools;
+      return connection.isUsable?.() !== false;
+    },
+    // A refusal needs somebody to change something; silence may just end.
+    retryable: (error) => classifyMCPError(error) === 'timeout',
+    reopen: () =>
+      reopenToolServer(toolId, toolDef, sources, (id, current, from) =>
+        toolServerOpener(id, current, from, true),
+      ),
+  };
+}
+
+/** Whether loading `spec` opens a shared connection to this server. */
+function opensSharedConnection(toolId: string, toolDef: ToolDef): boolean {
+  return (
+    toolDef.enabled !== false &&
+    toolDef.kind === 'mcp' &&
+    !toolDef.credentialOwnership &&
+    builtinStationApiServerId(toolId, toolDef) === undefined
+  );
+}
+
+/**
+ * Begin connecting every tool server these Agents use, all together, so the
+ * loads that follow share one wait instead of taking one each. Whatever goes
+ * wrong here is reported by the load that needs the server.
+ */
+export async function beginToolServerConnections(
+  agents: readonly { slug: string; tools: AgentSpec['tools'] }[],
+  sources: ToolServerConnectionSources,
+  opener: (
+    toolId: string,
+    toolDef: ToolDef,
+    sources: ToolServerConnectionSources,
+  ) => ToolServerOpener<unknown> = toolServerOpener,
+): Promise<void> {
+  const home = sources.configLoader.getProjectHomeDir();
+  const wanted = new Set<string>();
+  for (const { slug, tools } of agents)
+    for (const toolId of tools?.mcpServers ?? []) {
+      if (toolId === 'station-control' && slug !== 'station') continue;
+      // An Agent reviewed for one installation never connects another one.
+      const reviewed = tools?.mcpServerInstances?.[toolId];
+      if (!reviewed || readIntegrationInstanceId(home, toolId) === reviewed)
+        wanted.add(toolId);
+    }
+  await Promise.all(
+    [...wanted].map(async (toolId) => {
+      const toolDef = await sources.configLoader
+        .loadIntegration(toolId)
+        .catch(() => undefined);
+      if (!toolDef || !opensSharedConnection(toolId, toolDef)) return;
+      // Asking an established connection whether it still answers takes time;
+      // the load that needs it joins the question already asked.
+      void toolServerConnectionsFor(sources.custody)
+        .begin(toolId, toolDef, opener(toolId, toolDef, sources))
+        .catch(() => undefined);
+    }),
+  );
+}
+
 /**
  * Create MCP tools for a tool definition
  */
@@ -190,7 +353,7 @@ async function createMCPTools(
   toolId: string,
   toolDef: ToolDef,
   mcpConfigs: Map<string, MCPConnection>,
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>,
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>,
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -203,12 +366,12 @@ async function createMCPTools(
   serverPort: number,
   integrationSecretResolver: IntegrationSecretResolver | undefined,
   custody: MCPLocalConnectionCustody,
+  /** Fences this load against a change made since it read `toolDef`. */
   claim: MCPLocalClaim,
-  retain: () => void,
   /**
-   * Mirrors `retain`: a one-way signal back to the per-tool loop, so the loop
-   * learns what THIS call did rather than inferring it from a runtime-wide map
-   * a concurrent agent load also writes (#1486).
+   * A one-way signal back to the per-tool loop, so the loop learns what THIS
+   * call did rather than inferring it from a runtime-wide map a concurrent
+   * agent load also writes (#1486).
    */
   onFailureRecorded: () => void,
 ): Promise<Tool<any>[]> {
@@ -223,105 +386,49 @@ async function createMCPTools(
     if (mcpConfig.isUsable?.() === false)
       throw new MCPLocalCustodyError('stale');
   } else {
-    const startedAt = performance.now();
-    const reconnecting = mcpConnectionStatus.has(mcpKey);
     try {
-      mcpConfig = await establishMcpSecretChild(
-        {
-          integrationId: toolId,
-          def: toolDef,
-          resolver: integrationSecretResolver,
-          isBuiltinStationControl: isBuiltinStationControl(toolId, toolDef),
-        },
-        async (resolvedSecrets) =>
-          claim.connect(
-            withResolvedMCPEnvironment(
-              toolId,
-              toolDef,
-              resolvedSecrets
-                ? { ...toolDef.env, ...resolvedSecrets }
-                : toolDef.env,
-            ),
-            await runtimeOAuthConnectOptions(
-              createRuntimeOAuthProvider(
-                configLoader,
-                toolDef,
-                serverPort,
-                integrationSecretResolver,
-              ),
-            ),
-          ),
+      if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
+      mcpConfig = await toolServerConnectionsFor(custody).connect(
+        toolId,
+        toolDef,
+        toolServerOpener(
+          toolId,
+          toolDef,
+          {
+            configLoader,
+            serverPort,
+            integrationSecretResolver,
+            custody,
+            logger,
+          },
+          mcpConnectionStatus.has(mcpKey),
+        ),
       );
-      const currentDefinition = await configLoader.loadIntegration(toolId);
-      if (
-        !claim.isCurrent() ||
-        !sameMCPConnectionDefinition(toolDef, currentDefinition)
-      )
-        throw new MCPLocalCustodyError('stale');
+      if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
       const concurrent = mcpConfigs.get(mcpKey);
       if (concurrent && concurrent !== mcpConfig) {
-        const cleanup = await custody.release(claim);
-        if (cleanup.state !== 'settled' || concurrent.isUsable?.() === false)
-          throw new MCPLocalCustodyError(
-            cleanup.state === 'failed' ? 'failed' : 'stale',
-          );
+        if (concurrent.isUsable?.() === false)
+          throw new MCPLocalCustodyError('stale');
         mcpConfig = concurrent;
       } else {
         mcpConfigs.set(mcpKey, mcpConfig);
-        retain();
       }
       isNewConfig = true;
-
-      const { negotiation } = mcpConfig;
-      const attributes = {
-        era: negotiation.era,
-        protocol_version: boundedProtocolVersion(negotiation.protocolVersion),
-        fallback: String(negotiation.fellBackToLegacy),
-        extensions: boundedExtensionCount(negotiation.extensionIds.length),
-        outcome: 'success',
-      };
-      mcpNegotiations.add(1, attributes);
-      mcpNegotiationDuration.record(performance.now() - startedAt, attributes);
-      mcpLifecycle.add(1, {
-        event: reconnecting ? 'reconnect' : 'connect',
-        server: toolId,
-      });
-      logger.debug('MCP client connected', {
-        agent: agentSlug,
-        tool: toolId,
-        era: negotiation.era,
-        protocolVersion: negotiation.protocolVersion,
-        extensionCount: negotiation.extensionIds.length,
-      });
     } catch (error) {
+      if (error instanceof ToolServerConnectingError) throw error;
       const publicError = captureToolServerOperationFailure(
         error,
         'connect',
         toolId,
         logger,
       );
-      const errorClass = classifyMCPError(error);
-      const attributes = {
-        era: 'unknown',
-        protocol_version: 'unknown',
-        fallback: 'unknown',
-        extensions: '0',
-        outcome: 'failure',
-        error_class: errorClass,
-      };
-      mcpNegotiations.add(1, attributes);
-      mcpNegotiationDuration.record(performance.now() - startedAt, attributes);
-      mcpConnectionStatus.set(mcpKey, {
-        connected: false,
-        error: publicMCPConnectionError(toolId, errorClass),
-      });
+      mcpConnectionStatus.set(mcpKey, failedToolServerStatus(toolId, error));
       // Tell the caller's catch that THIS iteration already classified the
       // failure at the seam that still held the original error — it can say
       // "did not respond in time" where the catch, which only sees the wrapped
       // ToolServerOperationError, would recompose the generic reachability
       // line (#1486).
       onFailureRecorded();
-      mcpLifecycle.add(1, { event: 'error', server: toolId });
       throw publicError;
     }
   }
@@ -433,10 +540,10 @@ type AgentToolLoadPhase = 'preconnect' | 'connect';
  * made. A callback can only fire for this call.
  */
 function recordFailedToolLoadStatus(
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>,
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>,
   toolId: string,
   alreadyRecorded: boolean,
-  status: { connected: boolean; error?: string },
+  status: ToolServerConnectionStatus,
 ): void {
   if (alreadyRecorded) return;
   mcpConnectionStatus.set(toolId, status);
@@ -476,7 +583,7 @@ export async function loadAgentTools(
   spec: AgentSpec,
   configLoader: ConfigLoader,
   mcpConfigs: Map<string, MCPConnection>,
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>,
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>,
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -692,9 +799,6 @@ export async function loadAgentTools(
           custody,
           claim,
           () => {
-            retained = true;
-          },
-          () => {
             failureRecordedByConnectSeam = true;
           },
         );
@@ -731,7 +835,13 @@ export async function loadAgentTools(
         }
       }
     } catch (error) {
-      if (phase === 'preconnect' && isLoaderProgrammingFailure(error)) {
+      if (error instanceof ToolServerConnectingError) {
+        mcpConnectionStatus.set(entry, { connected: false, connecting: true });
+        logger.info('Agent loaded without a tool server still connecting', {
+          agent: agentSlug,
+          toolId: entry,
+        });
+      } else if (phase === 'preconnect' && isLoaderProgrammingFailure(error)) {
         // Never connected, and the shape is one only Station's own code or
         // configuration produces: report the real class, do not assert a
         // connection outcome that was never observed (#1486).
@@ -885,7 +995,7 @@ function createPrincipalScopedMCPTools(
   toolId: string,
   toolDef: ToolDef,
   spec: AgentSpec,
-  mcpConnectionStatus: Map<string, { connected: boolean; error?: string }>,
+  mcpConnectionStatus: Map<string, ToolServerConnectionStatus>,
   integrationMetadata: Map<
     string,
     { type: string; transport?: string; toolCount?: number }
@@ -1027,7 +1137,7 @@ async function runtimeOAuthConnectOptions(
 }
 
 function createRuntimeOAuthProvider(
-  configLoader: ConfigLoader,
+  configLoader: Pick<ConfigLoader, 'getProjectHomeDir'>,
   def: ToolDef,
   serverPort: number,
   integrationSecretResolver: IntegrationSecretResolver | undefined,
@@ -1181,40 +1291,6 @@ function boundedExtensionCount(count: number): string {
   if (count === 1) return '1';
   if (count <= 4) return '2-4';
   return '5+';
-}
-
-function classifyMCPError(error: unknown): string {
-  const name =
-    error instanceof Error ? error.constructor?.name.toLowerCase() : '';
-  const message = error instanceof Error ? error.message.toLowerCase() : '';
-  if (name.includes('timeout') || message.includes('timed out'))
-    return 'timeout';
-  if (
-    name.includes('protocol') ||
-    message.includes('protocol') ||
-    message.includes('json-rpc')
-  ) {
-    return 'protocol';
-  }
-  if (
-    name.includes('spawn') ||
-    message.includes('enoent') ||
-    message.includes('connection') ||
-    message.includes('fetch')
-  ) {
-    return 'transport';
-  }
-  return 'unknown';
-}
-
-function publicMCPConnectionError(toolId: string, errorClass: string): string {
-  const recovery =
-    errorClass === 'timeout'
-      ? 'The server did not respond in time.'
-      : errorClass === 'protocol'
-        ? 'The server did not complete MCP negotiation.'
-        : 'The server command or endpoint could not be reached.';
-  return `Could not connect to integration '${toolId}'. ${recovery} Check its setup and credentials.`;
 }
 
 /**

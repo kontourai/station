@@ -721,7 +721,8 @@ export function streamPrimaryAgentChat({
               },
               isCurrent: () =>
                 runtimeConfigurationLeaseIsCurrent(ctx, configurationLease) &&
-                ctx.activeAgents.get(slug) === nativeRuntimeAgent,
+                (ctx.isRuntimeAgentCurrent?.(slug, nativeRuntimeAgent) ??
+                  ctx.activeAgents.get(slug) === nativeRuntimeAgent),
             },
             invokeAgent,
           )
