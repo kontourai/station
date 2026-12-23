@@ -71,7 +71,16 @@ for (const width of [390, 1440])
       const press = await page
         .getByRole('button', { name: 'Try again' })
         .boundingBox();
-      expect(press?.height).toBeGreaterThanOrEqual(28);
+      expect(press?.height).toBeGreaterThanOrEqual(width === 390 ? 44 : 28);
+      // One line of text leaves the strip as tall as the line it covers.
+      if (width === 1440)
+        expect(
+          await strip.evaluate(
+            (element) =>
+              element.getBoundingClientRect().height -
+              (element.parentElement?.getBoundingClientRect().height ?? 0),
+          ),
+        ).toBe(0);
 
       // The same failure again is seen and read out, without moving either.
       await page.getByRole('button', { name: 'Try again' }).click();

@@ -94,7 +94,9 @@
 /* The press area is the whole height of the line. */
 .attached-notice__strip .button {
   flex: none;
-  min-block-size: calc(var(--attached-notice-line) - 2 * var(--k-border-thin));
+  min-block-size: var(--attached-notice-line);
+  /* Over the strip's own border, so the full height does not make it grow. */
+  margin-block: calc(-1 * var(--k-border-thin));
   color: var(--st-on-soft);
   font-size: inherit;
 }
