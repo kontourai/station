@@ -264,14 +264,14 @@ test('a chat page and a solid toolbar follow the area the iOS keyboard leaves vi
       .poll(read)
       .toEqual({ ...atRest, barTop: 330, barIsSolid: true });
 
-    // Pinched in and panned: the bar is solid, the page stays where it is.
+    // Pinched in and panned to the end: the bar is solid, the page stays.
     await page.evaluate(() =>
-      window.__moveViewport({ height: 422, offsetTop: 200, scale: 2 }),
+      window.__moveViewport({ height: 422, offsetTop: 422, scale: 2 }),
     );
     await expect.poll(read).toEqual({
       ...atRest,
-      barTop: 200,
-      chatBelowBar: -200,
+      barTop: 422,
+      chatBelowBar: -422,
       barIsSolid: true,
     });
 
