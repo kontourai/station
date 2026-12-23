@@ -105,6 +105,13 @@
 .attached-notice__strip .button--link {
   text-decoration: underline;
 }
+/* The notice's own ink on its own tint, also under the pointer: the general
+   hover colors are made for the page, not for a tinted strip. */
+.attached-notice__strip .button:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--st-on-soft);
+}
 .attached-notice__dismiss {
   margin-inline-start: auto;
 }
@@ -146,11 +153,5 @@
 @keyframes attached-notice-flash {
   from {
     opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .attached-notice__strip[data-tone],
-  .attached-notice__flash {
-    animation: none;
   }
 }
