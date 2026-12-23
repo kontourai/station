@@ -278,11 +278,13 @@ test('Retry keeps keyboard focus through another failure and then recovery', asy
 
 test('creating a library moves focus from the withdrawn button to its confirmation', async () => {
   let roots: unknown[] = [];
+  let creates = 0;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method !== 'POST')
         return new Response(JSON.stringify({ success: true, data: roots }));
+      creates += 1;
       roots = [root];
       return new Response(JSON.stringify({ success: true, data: root }));
     }),
@@ -302,8 +304,11 @@ test('creating a library moves focus from the withdrawn button to its confirmati
   );
   const create = await screen.findByRole('button', { name: 'Create library' });
   create.focus();
+  // A double press still creates one library.
+  fireEvent.click(create);
   fireEvent.click(create);
   const notice = await screen.findByText('Created Notes.');
   await waitFor(() => expect(create.isConnected).toBe(false));
   expect(document.activeElement).toBe(notice);
+  expect(creates).toBe(1);
 });

@@ -112,12 +112,17 @@ export function KnowledgeConnectionView() {
   const [testError, setTestError] = useState<string | null>(null);
   const testIsCurrent = !dirty && testedDataDir === savedDataDir;
 
-  // Kept apart from the mutation: resetting that to clear an old error would
-  // also drop a save that has just started.
+  // Set by the press itself. The mutation reports its own state a moment later,
+  // when a second press or an edit could already have arrived.
+  const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<Error | null>(null);
   const saveMutation = useSaveModelConnectionMutation({
-    onError: setSaveError,
+    onError: (error) => {
+      setSaving(false);
+      setSaveError(error);
+    },
     onSuccess: (_saved, { connection }) => {
+      setSaving(false);
       const saved = connection.config.dataDir as string;
       setJustSaved({
         dataDir: saved,
@@ -399,6 +404,7 @@ export function KnowledgeConnectionView() {
                         onClick={() => {
                           setTestedDataDir(null);
                           setSaveError(null);
+                          setSaving(true);
                           saveMutation.mutate({
                             connection: {
                               ...vectorDb,
@@ -410,7 +416,7 @@ export function KnowledgeConnectionView() {
                             isNew: false,
                           });
                         }}
-                        pending={saveMutation.isPending}
+                        pending={saving}
                         disabled={!dirty}
                       >
                         Save
@@ -424,12 +430,12 @@ export function KnowledgeConnectionView() {
                           testMutation.mutate(vectorDb.id);
                         }}
                         pending={testMutation.isPending}
-                        disabled={dirty || saveMutation.isPending}
+                        disabled={dirty || saving}
                       >
                         Test connection
                       </Button>
                       <span role="status">
-                        {dirty && !saveMutation.isPending ? (
+                        {dirty && !saving ? (
                           <span className="knowledge-view__test-result knowledge-status__quiet">
                             Save to test this directory.
                           </span>
