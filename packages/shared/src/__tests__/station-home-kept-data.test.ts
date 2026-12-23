@@ -13,7 +13,7 @@ import {
   truncateSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { createStationHomeUpdateBackup } from '../station-home-archive.js';
@@ -27,6 +27,7 @@ import {
 } from '../station-home-kept-data.js';
 import { ensureStationHomeSchemaSync } from '../station-home-schema.js';
 import { describeStationHomeUpdateChoices } from '../station-home-update-copy.js';
+import { readStationHomeUpdateHold } from '../station-home-update-hold.js';
 import {
   inspectStationHomeUpdateCopies,
   keepCurrentStationHomeData,
@@ -36,7 +37,10 @@ import {
   type StationHomeUpdateRestoreOptions,
   stationHomeStateFingerprint,
 } from '../station-home-update-restore.js';
-import { readStationHomeUpdateChoices } from '../station-home-update-settle.js';
+import {
+  readStationHomeUpdateChoices,
+  settleStationHomeUpdate,
+} from '../station-home-update-settle.js';
 
 /** The backup on another volume than the home, with `free` bytes there. */
 const otherVolume = vi.hoisted(() => ({ backup: '', free: Infinity }));
@@ -45,7 +49,8 @@ vi.mock('node:fs', async (original) => {
   return {
     ...fs,
     renameSync: (from: string, to: string) => {
-      if (from === otherVolume.backup)
+      const { backup } = otherVolume;
+      if (backup && dirname(from) === dirname(backup) && to.startsWith(home))
         throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' });
       fs.renameSync(from, to);
     },
@@ -500,17 +505,84 @@ describe('the earlier copy', () => {
     expect(existsSync(backupDir)).toBe(true);
   });
 
-  asUser('leaves no partial copy behind when it cannot be read', () => {
+  it('is kept as it is when it is damaged, also from another volume', () => {
     otherVolume.backup = backupDir;
-    const file = join(backupDir, 'home', 'zz-store.bin');
-    chmodSync(file, 0o000);
-    try {
-      expect(() => keepEarlierStationHomeData(home, backupDir)).toThrow();
-    } finally {
-      chmodSync(file, 0o600);
-    }
-    expect(readdirSync(keptDir)).toEqual([]);
+    rmSync(join(backupDir, 'home', 'projects'), { recursive: true });
+    const kept = keepCurrentStationHomeData({ homeDir: home, backupDir });
+    expect(kept).toBe(join(keptDir, 'damaged-1'));
+    expect(existsSync(join(kept, 'home', 'zz-store.bin'))).toBe(true);
+    expect(read('trial-only.json')).toBe('"trial"');
   });
+
+  asUser('leaves a damaged one that cannot be read on its own volume', () => {
+    otherVolume.backup = backupDir;
+    chmodSync(join(backupDir, 'home', 'zz-store.bin'), 0o000);
+    const kept = keepCurrentStationHomeData({ homeDir: home, backupDir });
+    expect(existsSync(join(kept, 'home', 'zz-store.bin'))).toBe(true);
+    expect(readdirSync(keptDir)).toEqual(['record.json']);
+    // Out of the folder that an older launcher clears.
+    expect(dirname(kept)).not.toBe(dirname(backupDir));
+    expect(existsSync(backupDir)).toBe(false);
+  });
+
+  it.each([
+    ['damaged', Infinity],
+    ['whole, but too large for the disk', 1_000],
+  ])(
+    'another backup on another volume never blocks a choice (%s)',
+    (what, free) => {
+      const installRoot = join(home, '..', '..', 'install');
+      const backups = join(installRoot, 'runtime', 'update-backups');
+      const other = join(backups, '7c9e6679-7425-40de-944b-e07fc1f90ae7');
+      const own = join(backups, '0f8fad5b-d9cb-469f-a165-70867728950e');
+      mkdirSync(backups, { recursive: true });
+      if (what === 'damaged') mkdirSync(other);
+      else cpSync(backupDir, other, { recursive: true });
+      renameSync(backupDir, own);
+      write(
+        join(home, 'service', 's.json'),
+        JSON.stringify({ platform: process.platform, installRoot }),
+      );
+      const state = join(installRoot, 'runtime', 'service-state.json');
+      write(
+        state,
+        JSON.stringify({
+          protocol: 1,
+          activeVersion: '1.0.0',
+          update: {
+            id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+            status: 'needs-operator',
+            fromVersion: '1.0.0',
+            targetVersion: '1.1.0',
+            attempts: 1,
+          },
+        }),
+      );
+      const hold = readStationHomeUpdateHold(home);
+      if (!hold) throw new Error('the home is not held');
+      // The update's own is damaged too: only the current data can be used.
+      rmSync(join(own, 'home', 'projects'), { recursive: true });
+      otherVolume.backup = own;
+      otherVolume.free = free;
+      const said = vi.spyOn(console, 'error').mockReturnValue(undefined);
+      settleStationHomeUpdate(hold, 'current');
+      said.mockRestore();
+      expect(readStationHomeUpdateHold(home)).toBeNull();
+      expect(JSON.parse(readFileSync(state, 'utf8')).update.reason).toBe(
+        'current-data-chosen',
+      );
+      expect(readdirSync(backups)).toEqual([]);
+      if (what !== 'damaged')
+        expect(
+          existsSync(
+            join(
+              installRoot,
+              'runtime/kept-update-backups/7c9e6679-7425-40de-944b-e07fc1f90ae7/home/zz-store.bin',
+            ),
+          ),
+        ).toBe(true);
+    },
+  );
 
   it('does not fail a finished restore when a second copy does not fit', () => {
     restore();

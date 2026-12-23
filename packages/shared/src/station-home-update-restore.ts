@@ -42,7 +42,7 @@ import {
   rmSync,
   symlinkSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fsyncDirectorySync, fsyncFileSync } from './fs-windows-compat.js';
 import {
   archiveInternals as archive,
@@ -619,15 +619,19 @@ function copyTree(from: string, to: string): void {
 
 /**
  * Copies the backup to another volume. The original stays until the copy is
- * on disk and every byte of it has been read back; a copy that fails is
- * removed, so a retry on a nearly full disk does not find it fuller.
+ * on disk and `verify` accepts it; a copy that fails is removed, so a retry
+ * on a nearly full disk does not find it fuller.
  */
-function copyAcrossVolumes(backupDir: string, earlier: string): void {
-  const partial = `${earlier}.${randomUUID()}.tmp`;
+function copyAcrossVolumes(
+  backupDir: string,
+  target: string,
+  verify: (copy: string) => boolean,
+): void {
+  const partial = `${target}.${randomUUID()}.tmp`;
   const sizes: number[] = [];
   visitLeaves(backupDir, [], (leaf) => sizes.push(lstatSync(leaf).size));
   archive.assertFreeSpace(
-    dirname(earlier),
+    dirname(target),
     sizes,
     undefined,
     'a copy of the earlier data',
@@ -639,12 +643,43 @@ function copyAcrossVolumes(backupDir: string, earlier: string): void {
       if (!lstatSync(leaf).isSymbolicLink()) fsyncFileSync(leaf);
     });
     archive.syncDirectoryTree(partial);
-    if (!isWholeCopy(partial, backupDir))
-      fail('the copy of the earlier data did not match it');
-    renameSync(partial, earlier);
+    if (!verify(partial)) fail('the copy of the earlier data did not match it');
+    renameSync(partial, target);
   } catch (error) {
     rmSync(partial, { recursive: true, force: true });
     throw error;
+  }
+}
+
+/**
+ * Moves a backup out of the folder that launchers clear, but not off its own
+ * volume: for one that cannot be kept with the home. Returns where it is.
+ */
+export function setBackupAside(backupDir: string): string {
+  const root = join(dirname(dirname(backupDir)), 'kept-update-backups');
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const name = basename(backupDir);
+  const target = join(
+    root,
+    existsLink(join(root, name)) ? `${name}.${randomUUID()}` : name,
+  );
+  renameSync(backupDir, target);
+  fsyncDirectorySync(root);
+  return target;
+}
+
+/**
+ * A backup that is itself damaged, on another volume than the home. There is
+ * nothing to check a copy against, and what is wrong with it may keep it from
+ * being read, so it must never stand in the way of using the current data.
+ */
+function keepDamagedBackup(backupDir: string, keptDir: string): string {
+  const target = join(keptDir, nextKeptName(keptDir, 'damaged'));
+  try {
+    copyAcrossVolumes(backupDir, target, () => true);
+    return target;
+  } catch {
+    return setBackupAside(backupDir);
   }
 }
 
@@ -677,7 +712,10 @@ export function keepEarlierStationHomeData(
     renameSync(backupDir, earlier);
   } catch (error) {
     if (!crossesVolumes(error)) throw error;
-    copyAcrossVolumes(backupDir, earlier);
+    if (!isWholeBackup(backupDir)) return keepDamagedBackup(backupDir, keptDir);
+    copyAcrossVolumes(backupDir, earlier, (copy) =>
+      isWholeCopy(copy, backupDir),
+    );
   }
   fsyncDirectorySync(keptDir);
   return earlier;

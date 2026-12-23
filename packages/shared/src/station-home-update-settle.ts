@@ -56,6 +56,7 @@ import {
   measureStationHomeState,
   restoreStationHomeUpdateBackup,
   type StationHomeUpdateCopies,
+  setBackupAside,
   stationHomeDataFormat,
 } from './station-home-update-restore.js';
 
@@ -283,7 +284,7 @@ function closeLauncherRecord(
   const others = updateBackups(hold.installRoot).filter(
     (path) => path !== hold.backupDir,
   );
-  for (const other of others) keepEarlierStationHomeData(hold.homeDir, other);
+  for (const other of others) keepOtherBackup(hold.homeDir, other);
   const { state: path } = serviceUpdatePaths(hold.installRoot);
   const { settling: _settling, ...state } = readLauncherRecord(path);
   const update = state.update;
@@ -314,6 +315,18 @@ function closeLauncherRecord(
     },
   });
   others.forEach(removeSpareBackup);
+}
+
+/** Not part of the choice, so it never keeps the record from being closed. */
+function keepOtherBackup(homeDir: string, backupDir: string): void {
+  try {
+    keepEarlierStationHomeData(homeDir, backupDir);
+  } catch (error) {
+    // Not enough room beside the home, say. It is safe from launchers here.
+    console.error(
+      `An older backup could not be kept with your data (${(error as Error).message}). It is in ${setBackupAside(backupDir)}`,
+    );
+  }
 }
 
 /** One whose every byte is kept with the home, or in it; on another volume it

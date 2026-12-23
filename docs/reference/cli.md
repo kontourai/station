@@ -3288,7 +3288,8 @@ Station never deletes a kept copy itself. Copies are in
 `<home>/service/kept-data/<update id>/`, readable only by your account:
 `earlier` is the data from before an update whose current data was chosen,
 `replaced-<n>` what a restore replaced and `damaged-<n>` a copy that failed its
-check. `service status` lists them with their place and size. The server's card
+check. A backup that is on another disk and cannot be copied from there stays
+with the install, in `runtime/kept-update-backups/`; the command says so. `service status` lists them with their place and size. The server's card
 in **Updates** shows what they take up in all, and where. They move with the
 home, but `station home backup` does not include them. Deleting one shows its date and
 size beside those of the data Station uses now, needs `--confirm`, and is
