@@ -1,21 +1,27 @@
 import { useContext } from 'react';
 import { ArrowLeftGlyph } from '../icons/Glyph';
 import type { ChatDockMobileHeaderProps } from './ChatDockMobileHeader';
+import { dockChromeActions } from './dockChromeActions';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 
 /**
  * The phone bar while its own file loads, the first time a chat opens: the
  * chat's name and the way back, in the places `ChatDockMobileHeader` draws
  * them, so nothing moves when it arrives. The bar's menu and controls come
- * with it. The Chats list's bar names itself and has no way back to draw.
+ * with it, and their room is kept so a long line is cut the same way. The Chats list's bar names itself and has no way back to draw.
  */
 export function PendingMobileHeader({
   inboxActive = false,
   hasConversation = true,
+  draftOpen = false,
   sessionTitle,
   identityLine,
   stationName,
   agentIdentity,
+  automationLabel,
+  automationHeldReason,
+  sessionProjectMismatchLabel,
+  sentFromApp,
   dockToggle,
   extentToggle,
   onToggleInbox,
@@ -33,10 +39,28 @@ export function PendingMobileHeader({
     );
   const under = [
     stationName,
+    automationLabel && 'Automation',
+    automationHeldReason && 'Automation chat',
     agentIdentity && (identityLine || agentIdentity.name),
+    sessionProjectMismatchLabel,
+    sentFromApp && `Sent from ${sentFromApp}`,
   ]
     .filter(Boolean)
     .join(' · ');
+  const controls = dockChromeActions({
+    dock: collapsed ? 'collapsed' : 'open',
+    showing: inboxActive
+      ? 'inbox'
+      : draftOpen
+        ? 'start'
+        : hasConversation
+          ? 'chat'
+          : 'none',
+    maximized: Boolean(extentToggle?.maximized),
+    canMaximize: Boolean(extentToggle),
+    phone: true,
+    menuHasRows: true,
+  }).order.length;
   return (
     <div className="chat-dock__header chat-dock__mobile-header">
       <div className="chat-dock__mobile-leading">
@@ -65,6 +89,13 @@ export function PendingMobileHeader({
           )}
         </span>
       </div>
+      <div
+        aria-hidden="true"
+        style={{
+          flex: 'none',
+          width: `calc(${controls} * var(--touch-target-min))`,
+        }}
+      />
     </div>
   );
 }

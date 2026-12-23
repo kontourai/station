@@ -390,8 +390,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         const text = await under.textContent();
         const box = (target: typeof title) =>
           target.evaluate((node) => {
-            const { x, y, height } = node.getBoundingClientRect();
-            return [x, y, height].map(Math.round);
+            const { x, y, width, height } = node.getBoundingClientRect();
+            return [x, y, width, height].map(Math.round);
           });
         const places = () =>
           Promise.all([box(bar), box(title), box(under), box(back)]);

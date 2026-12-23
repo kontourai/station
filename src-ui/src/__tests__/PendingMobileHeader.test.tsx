@@ -38,3 +38,23 @@ test('the Chats list has no way back to offer, and an empty collapsed bar claims
   );
   expect(container.textContent).toBe('');
 });
+
+test('keeps room for the controls the bar will bring', () => {
+  const room = (props: Partial<Parameters<typeof PendingMobileHeader>[0]>) => {
+    const { container, unmount } = render(
+      <PendingMobileHeader sessionTitle="Harbour tides" {...props} />,
+    );
+    const { width } = (
+      container.firstElementChild!.lastElementChild as HTMLElement
+    ).style;
+    unmount();
+    return width;
+  };
+  const extentToggle = { maximized: false, onToggle: vi.fn() };
+  const three = 'calc(3 * var(--touch-target-min))';
+  const two = 'calc(2 * var(--touch-target-min))';
+  expect(room({ dockToggle: open, extentToggle })).toBe(three);
+  expect(room({ dockToggle: open })).toBe(two);
+  // The New chat composer is already open, so the bar does not offer it.
+  expect(room({ dockToggle: open, extentToggle, draftOpen: true })).toBe(two);
+});
