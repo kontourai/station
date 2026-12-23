@@ -85,7 +85,13 @@ This conservative rendering subset is not full VT/emulator fidelity; extending
 it requires a rendering contract and security review.
 
 Journal limits are constructor configuration: disk defaults to 16 MiB and 5,000
-lines; memory to 2 MiB and 5,000 lines, with 64 KiB disk segments. Whole records
+lines; memory to 2 MiB and 5,000 lines. The size is a ceiling and the lines are
+a floor. Up to 5,000 lines always stay unless they pass the size limit, and the
+oldest piece goes once 5,000 newer lines exist. So the line limit applies first
+until lines average about 3,300 characters on disk, or 400 in memory. A disk
+segment ends at 64 KiB or 313 lines, so trimming one drops a small share.
+Trimming deletes the oldest segment first and never the newest. A segment that
+cannot be deleted is kept and tried again on the next append. Whole records
 and oldest segments are evicted, so retained history can be smaller than a limit.
 `persist: false` keeps only the memory tail. Output records never split Unicode
 code points. A resume older than retained output reports `reset`; the caller
@@ -798,7 +804,7 @@ and then returns to its own. Journals written before resize records replay as
 before, at the view's size. An older Station cannot read a journal with
 resize records. Resize metadata counts against the pending-write, memory and
 read budgets. With history off, the tail drops its oldest records one at a
-time, so it stays near its limit of 5,000 lines or 2 MiB. The size in effect
+time, within the same 5,000-line floor and 2 MiB ceiling. The size in effect
 takes the place of the last record dropped, so replay keeps its recorded grid
 even after the original resize has been evicted. A reader that had not reached
 that record is reset, and the view says "Some earlier output is no longer
@@ -818,7 +824,7 @@ Retention is configurable in Settings › Host options (implemented, #3994):
 | Keep terminal history (`terminalHistoryEnabled`) | On | | Off: terminals opened afterwards keep only the in-memory tail and write nothing to disk |
 | Terminal history location (`terminalHistoryDirectory`) | `<home>/terminal-journals` | absolute path | Ended terminals' journals move there; a running one moves after it ends |
 | Terminal history maximum age (`terminalHistoryMaxAgeDays`) | 30 days | 1–3650 | An ended terminal's journal is deleted this long after it ended |
-| Maximum history per terminal (`terminalHistoryMaxTerminalMiB`) | 16 MiB | 1 MiB–1 GiB | Oldest segments are compacted away first |
+| Maximum history per terminal (`terminalHistoryMaxTerminalMiB`) | 16 MiB | 1 MiB–1 GiB | Oldest segments are compacted away first, also once 5,000 newer lines exist |
 | Maximum total history (`terminalHistoryMaxTotalMiB`) | 1024 MiB | 16 MiB–1 TiB, at least the per-terminal maximum | The oldest ended terminals are expired first; running ones are pinned |
 
 The service reads them before each open and each usage read, and on start,
