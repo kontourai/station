@@ -86,6 +86,7 @@ const css = [
   '../../components/Segmented.css',
   '../FilePreviewPane.css',
   '../../components/TaskMarkdown.css',
+  '../InertRenderedMarkdown.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
@@ -318,9 +319,11 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
       }
     });
 
-    test('rendered Markdown keeps its bullets, indent and paragraph spacing', async () => {
+    test('rendered Markdown keeps its bullets, spacing and headings larger than its text', async () => {
       const { container, unmount } = render(
-        <InertRenderedMarkdown content={'# Title\n\nFirst.\n\n- one\n- two'} />,
+        <InertRenderedMarkdown
+          content={'# Title\n\n## Section\n\nFirst.\n\n- one\n- two'}
+        />,
       );
       const markup = container.innerHTML;
       unmount();
@@ -336,6 +339,15 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
             gap: Number.parseFloat(style.marginBlockStart),
           };
         });
+        const [title, section, text] = await page
+          .locator('h1, h2, p')
+          .evaluateAll((nodes) =>
+            nodes.map((node) =>
+              Number.parseFloat(getComputedStyle(node).fontSize),
+            ),
+          );
+        expect(title).toBeGreaterThan(section!);
+        expect(section).toBeGreaterThan(text!);
         expect(list.bullets).toBe('disc');
         expect(list.indent).toBeGreaterThan(8);
         expect(list.gap).toBeGreaterThan(0);

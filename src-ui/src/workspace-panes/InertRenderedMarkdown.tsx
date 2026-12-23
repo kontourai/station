@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import '../components/TaskMarkdown.css';
+import './InertRenderedMarkdown.css';
 
 /**
  * Deliberately isolated behind the rendered-preview lazy boundary: Markdown
@@ -7,7 +8,10 @@ import '../components/TaskMarkdown.css';
  */
 export function InertRenderedMarkdown({ content }: { content: string }) {
   return (
-    <section aria-label="Rendered Markdown preview" className="task-markdown">
+    <section
+      aria-label="Rendered Markdown preview"
+      className="task-markdown rendered-document"
+    >
       <ReactMarkdown
         skipHtml
         components={{

@@ -1,0 +1,14 @@
+/* A document someone opened to read: the shared Markdown rules at the
+   preview's own text size, with its headings above that rather than below. */
+.task-markdown.rendered-document {
+  font-size: var(--k-text-md);
+}
+.task-markdown.rendered-document h1 {
+  font-size: var(--k-text-lg);
+}
+.task-markdown.rendered-document h2 {
+  font-size: calc((var(--k-text-md) + var(--k-text-lg)) / 2);
+}
+.task-markdown.rendered-document > :is(h1, h2, h3):not(:first-child) {
+  margin-block-start: var(--k-space-4);
+}
