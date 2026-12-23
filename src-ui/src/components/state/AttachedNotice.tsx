@@ -29,6 +29,17 @@ export interface AttachedNoticeMessage {
   attempt?: number;
 }
 
+/**
+ * The person's tries at a read, for `attempt`. Its automatic tries do not
+ * count: `pressedAt` is the read's failure count when Retry was first pressed.
+ */
+export function triesFrom(
+  pressedAt: number | undefined,
+  failures: number,
+): number | undefined {
+  return pressedAt === undefined ? undefined : failures - pressedAt + 1;
+}
+
 const TONE_GLYPH = {
   warning: WarningGlyph,
   danger: WarningGlyph,

@@ -22,6 +22,7 @@ import {
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
 import { SkeletonBlock } from '../components/state';
+import { AttachedNotice, triesFrom } from '../components/state/AttachedNotice';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import {
@@ -37,7 +38,6 @@ import {
 } from '../performance/interactive-workspace-performance-hooks';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { projectTaskRoomEditorPaneId } from './ProjectTaskRoomPresence';
-import { TaskPlanNotice } from './TaskPlanNotice';
 import type { WorkspacePaneHostRuntime } from './workspacePaneHostRuntime';
 
 import './TaskRoomComposer.css';
@@ -78,6 +78,8 @@ export function TaskRoomEditorPane({
   const batch = useSubmitProjectTaskRoomBatchMutation(taskId);
   const [text, setText] = useState('');
   const [editing, setEditing] = useState(!startInPreview);
+  /** The failures so far when the person first pressed Retry. */
+  const [retriedAt, setRetriedAt] = useState<number>();
   const [authoritativeText, setAuthoritativeText] = useState('');
   const [appliedDocument, setAppliedDocument] =
     useState<AuthoritativeRoomDocument>();
@@ -785,24 +787,29 @@ export function TaskRoomEditorPane({
             {editing ? 'View brief' : 'Edit brief'}
           </Button>
         )}
-        {(document.isError || document.data?.kind === 'unavailable') && (
-          <TaskPlanNotice
-            title="Couldn't load the latest brief"
-            attempt={document.errorUpdateCount}
-            action={
-              // While editing, Reload brief below does this.
-              editing ? undefined : (
-                <Button
-                  size="sm"
-                  disabled={document.isFetching}
-                  onClick={() => void document.refetch()}
-                >
-                  Retry
-                </Button>
-              )
-            }
-          />
-        )}
+        <AttachedNotice
+          place="over"
+          notice={
+            document.isError || document.data?.kind === 'unavailable'
+              ? {
+                  tone: 'warning',
+                  text: "Couldn't load the latest brief",
+                  attempt: triesFrom(retriedAt, document.errorUpdateCount),
+                  // While editing, Reload brief below does this.
+                  action: editing
+                    ? undefined
+                    : {
+                        label: 'Retry',
+                        pending: document.isFetching,
+                        onClick: () => {
+                          setRetriedAt((at) => at ?? document.errorUpdateCount);
+                          void document.refetch();
+                        },
+                      },
+                }
+              : null
+          }
+        />
       </div>
       {startInPreview && editing && writable && (
         <p className="task-room-hint">Changes save automatically.</p>
