@@ -113,6 +113,7 @@ test('an open review closes once, even while the run list is still refreshing', 
       runs: [
         {
           id: 'run-1',
+          name: 'Vendor renewal',
           proposalCount: 1,
           createdAt: '2026-01-01T00:00:00Z',
           open: false,
@@ -133,13 +134,21 @@ test('an open review closes once, even while the run list is still refreshing', 
   await tick();
   const button = (name: string) =>
     screen.getByRole<HTMLButtonElement>('button', { name });
-  expect(button('Close review').disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Close review' })).toBeNull();
 
+  expect(
+    screen.getByRole('button', { name: /^Vendor renewal\s*1 item · / }),
+  ).toBeTruthy();
+  button('Open review').focus();
   fireEvent.click(button('Open review'));
   await tick();
   expect(listReads).toBe(2);
   expect(screen.getByTitle('Fieldwork review')).toBeTruthy();
-  expect(button('Open review').disabled).toBe(false);
+  // Nothing competes with the open review, and focus is not lost with the
+  // button that opened it.
+  expect(screen.queryByRole('button', { name: 'Open review' })).toBeNull();
+  expect(button('Close review').className).toContain('secondary');
+  expect(document.activeElement?.textContent).toBe('Vendor renewal');
 
   fireEvent.click(button('Close review'));
   await tick();
@@ -213,4 +222,57 @@ test('one outcome shows at a time, and a refused read gives its reason', async (
   expect(screen.getByText('Review opened.')).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();
   client.clear();
+});
+
+test('a review opens in the current theme and an open one follows a change', async () => {
+  document.documentElement.dataset.theme = 'light';
+  const opened: unknown[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/open')) {
+      opened.push(JSON.parse(String(init?.body)));
+      return Response.json({
+        review: { url: 'http://127.0.0.1:53122/#cap=fixture' },
+      });
+    }
+    return Response.json({
+      runs: [
+        {
+          id: 'run-1',
+          proposalCount: 1,
+          createdAt: '2026-01-01T00:00:00Z',
+          open: false,
+        },
+      ],
+    });
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FieldworkReview />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Open review' }));
+  const frame = await screen.findByTitle<HTMLIFrameElement>('Fieldwork review');
+  expect(opened).toEqual([{ theme: 'light' }]);
+
+  const sent = vi.fn();
+  Object.defineProperty(frame, 'contentWindow', {
+    value: { postMessage: sent },
+  });
+  // Nothing is posted into a frame that has not loaded the review yet.
+  await act(async () => {
+    document.documentElement.dataset.theme = 'dark';
+  });
+  expect(sent).not.toHaveBeenCalled();
+  fireEvent.load(frame);
+  await act(async () => {
+    document.documentElement.dataset.theme = 'light';
+  });
+  expect(sent.mock.calls).toEqual(
+    ['dark', 'light'].map((theme) => [
+      { kind: 'FieldworkHostTheme', theme },
+      'http://127.0.0.1:53122',
+    ]),
+  );
+  expect(screen.getByTitle('Fieldwork review')).toBe(frame);
+  delete document.documentElement.dataset.theme;
 });

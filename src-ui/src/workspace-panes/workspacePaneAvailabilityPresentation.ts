@@ -32,6 +32,11 @@ export interface WorkspacePaneAvailabilityCatalogEntry {
   /** Present only after this descriptor has a real placed occurrence. */
   instance?: Pick<WorkspacePaneInstance, 'instanceId'>;
   availability: WorkspacePaneAvailability;
+  /**
+   * The layout this pane comes from, when a person can turn it on and off.
+   * Absent for a pane its plugin or Kit declares itself, or an older server.
+   */
+  layout?: { id: string; name: string };
   /** A UI-local registry fact; it never changes the availability contract. */
   rendererGate?: 'remote-isolation';
   /**
@@ -58,6 +63,11 @@ interface WorkspacePaneAvailabilityPresentation {
   actionLabel?: string;
   reviewExtensions?: boolean;
   /**
+   * Someone turned this pane off: a choice, not a fault, so its reason is shown
+   * without being asked for. `layout` is what to turn on again, if anything is.
+   */
+  turnedOff?: { layout?: { id: string; name: string } };
+  /**
    * This presentation reports a fact still being determined, not a verdict.
    * A host may render a skeleton; every host at least stops saying "unavailable".
    */
@@ -81,7 +91,7 @@ const REASON_LABELS: Record<WorkspacePaneAvailabilityReasonCode, string> = {
     'Plugin activation is pending. Review recovery in Apps › Library.',
   'installation-unavailable':
     'The plugin installation is unavailable. Check its status in Apps › Library.',
-  'distribution-disabled': 'This pane is disabled by its distribution policy.',
+  'distribution-disabled': 'This pane is turned off on this Station.',
   'distribution-policy-unknown':
     'This pane’s distribution policy has not been confirmed.',
   'unsupported-host': 'This host does not support this pane.',
@@ -168,6 +178,7 @@ export function presentWorkspacePaneCatalogEntry(
     entry.availability,
     entry.rendererGate,
     entry.rendererResolution,
+    entry.layout,
   );
   if (entry.instance || presentation.state !== 'available') return presentation;
   const guidance =
@@ -187,7 +198,20 @@ export function presentWorkspacePaneAvailability(
   availability: WorkspacePaneAvailability,
   rendererGate?: WorkspacePaneAvailabilityCatalogEntry['rendererGate'],
   rendererResolution?: WorkspacePaneAvailabilityCatalogEntry['rendererResolution'],
+  layout?: WorkspacePaneAvailabilityCatalogEntry['layout'],
 ): WorkspacePaneAvailabilityPresentation {
+  // Not "Setup needed": nothing is missing, somebody made this choice. A pane
+  // its plugin or Kit declares itself has no layout to turn on again.
+  if (availability.reason.code === 'distribution-disabled')
+    return {
+      state: availability.state,
+      stateLabel: 'Turned off',
+      reasonCode: availability.reason.code,
+      reasonLabel: layout
+        ? `Its layout, ${layout.name}, is turned off.`
+        : REASON_LABELS['distribution-disabled'],
+      turnedOff: { layout },
+    };
   const extensionsDisabled =
     rendererGate === 'remote-isolation' &&
     (availability.reason.code === 'renderer-missing' ||

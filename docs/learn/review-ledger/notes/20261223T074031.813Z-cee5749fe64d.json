@@ -1,0 +1,9 @@
+{
+  "revision": "fff9c479c405391cb577e0f0c18399d6982c6d5f",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK reference link after its model choice paragraph gained the partial list case. No export or integration step changed.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference link after its model choice paragraph gained the partial list case. The package rules and exports are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

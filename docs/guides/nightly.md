@@ -181,6 +181,16 @@ publish versioned `vX.Y.Z-nightly.YYYYMMDDNN` releases and replace the rolling
 `v0.1.11-nightly.247504`). Without the gate, or on a direct dispatch, the run
 stops after the dry run and uploads only short-lived run artifacts.
 
+The caller reads the reserved version code from the plan artifact of the same
+run (`nightly-cohort-plan-<run id>`), in its `native-reservation` job, and
+checks that the plan names this source and run. It does not use the native
+stage's outputs, because those can arrive empty when GitHub could not start one
+of that stage's jobs, even though planning succeeded. So a macOS or iOS build
+that failed, or that GitHub never gave a Mac, does not hold the server back.
+Cancelling the run still does. The publish job checks the run's
+[dependency security decision](dependency-security.md#nightly-publication)
+as before.
+
 This is the platform-array schema v2 manifest. On macOS and Linux, `install.sh`
 selects the host's archive, verifies its signed size and digest, and installs
 it under `versions/<version>` with its bundled Node.js and a forwarding

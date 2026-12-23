@@ -384,7 +384,7 @@
     "@kontourai/dispatch": "0.8.1",
     "@kontourai/ephemeris": "0.4.1",
     "@kontourai/ferry": "0.8.0",
-    "@kontourai/fieldwork": "0.15.1",
+    "@kontourai/fieldwork": "0.15.2",
     "@kontourai/flow": "6.0.0",
     "@kontourai/flow-agents": "11.5.0",
     "@kontourai/agent-runtime": "0.1.0",

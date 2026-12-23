@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useEffect } from 'react';
 import { PLUGIN_NAME, pluginUrl, type RunSummary, requestJson } from './api';
+import { hostTheme } from './theme';
 
 interface RunContext {
   apiBase: string;
@@ -75,7 +76,11 @@ export function useOpenReview(
           context.projectSlug,
           `/runs/${encodeURIComponent(runId)}/open`,
         ),
-        { method: 'POST' },
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme: hostTheme() }),
+        },
       ),
     onSuccess: ({ review }, runId) => {
       onSuccess(runId, review.url);

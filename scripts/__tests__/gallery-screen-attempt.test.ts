@@ -44,6 +44,7 @@ function fakePorts(
     failedRequests?: FailedRequestRecord[];
     controls?: ControlBox[][];
     stepError?: string;
+    leaveError?: string;
     cleanupError?: string;
     settleWindowMs?: number;
     auditMs?: number;
@@ -81,6 +82,10 @@ function fakePorts(
     },
     fallbackScreenshot: async () => {
       calls.push('fallback');
+    },
+    leavePage: async () => {
+      calls.push('leave-page');
+      if (options.leaveError) throw new Error(options.leaveError);
     },
     cleanup: async () => {
       calls.push('cleanup');
@@ -130,7 +135,7 @@ describe('one attempt', () => {
       ).toThrow(/integer from 1 to 5000/);
   });
 
-  it('checks for a surface before the photo and after the audit, then cleans up', async () => {
+  it('checks for a surface before the photo and after the audit, then leaves the page and cleans up', async () => {
     const { ports, calls } = fakePorts();
     const outcome = await attemptScreen(ports);
     expect(outcome.ok).toBe(true);
@@ -144,6 +149,7 @@ describe('one attempt', () => {
       'controls',
       'surfaces',
       'after-audit',
+      'leave-page',
       'cleanup',
     ]);
     if (outcome.ok)
@@ -170,7 +176,13 @@ describe('one attempt', () => {
     });
     expect(calls).not.toContain('screenshot');
     expect(calls).not.toContain('audit');
-    expect(calls).toContain('fallback');
+    // The failed state is photographed before the page is left.
+    expect(calls.slice(-3)).toEqual(['fallback', 'leave-page', 'cleanup']);
+  });
+
+  it('cleans up even when the page cannot be left', async () => {
+    const { ports, calls } = fakePorts({ leaveError: 'page crashed' });
+    await expect(attemptScreen(ports)).rejects.toThrow('page crashed');
     expect(calls.at(-1)).toBe('cleanup');
   });
 

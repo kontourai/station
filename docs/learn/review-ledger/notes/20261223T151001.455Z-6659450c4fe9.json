@@ -1,0 +1,19 @@
+{
+  "revision": "fa382a6595e097261fa78ab1035e21d67712b9dd",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Read the page's package claims against the fieldwork 0.15.2 update, the only dependency that moved. It names no Fieldwork version, and its text stays accurate.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Read the page's package claims against the fieldwork 0.15.2 update, the only dependency that moved. It names no Fieldwork version, and its text stays accurate.","inputs":["docs/design/ai-sdk-engine.md","package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Read the page's package claims against the fieldwork 0.15.2 update, the only dependency that moved. It names no Fieldwork version, and its text stays accurate.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the lock diff for fieldwork 0.15.2. Only that first-party package moved and its own dependencies are the same, so Fieldwork still resolves Zod 4.6.7 and the recorded versions stand.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the lock diff for fieldwork 0.15.2. Only that first-party package moved and its own dependencies are the same, so no SDK, service or data collection was added and the disclosures are unchanged.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the lock diff for fieldwork 0.15.2. Only that first-party package moved and its own dependencies are the same, so no SDK, service or data collection was added and the disclosures are unchanged.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Read the page against the plugin. The pin is 0.15.2, the theme paragraph matches the open route and the frame message, and routes still return summaries and a capability URL. A summary now also carries the run's readable name.","inputs":["examples/fieldwork-review/README.md","examples/fieldwork-review/package.json#/dependencies/@kontourai~1fieldwork","examples/fieldwork-review/server/__tests__/plugin-server.test.ts","examples/fieldwork-review/server/plugin.mjs","examples/fieldwork-review/src/api.ts","examples/fieldwork-review/src/components.tsx","examples/fieldwork-review/src/hooks.ts","examples/fieldwork-review/src/index.tsx","pnpm-lock.yaml#/importers/examples~1fieldwork-review/dependencies/@kontourai~1fieldwork"]}
+  ]
+}

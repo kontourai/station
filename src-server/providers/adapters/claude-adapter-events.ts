@@ -7,6 +7,7 @@ import type {
   TerminalReason,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
+import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import {
   CLAUDE_ARTIFACT_TOOL_NAME,
   parseClaudeArtifactPublish,
@@ -1311,7 +1312,8 @@ export function mapClaudeSdkMessage({
     if (
       message.parent_tool_use_id === null &&
       typeof message.message?.model === 'string' &&
-      message.message.model.trim()
+      // `<synthetic>` text (an API error, a usage limit) names no model.
+      isReportableChildWorkModelId(message.message.model)
     ) {
       record.lastReportedModel = message.message.model.trim();
     }

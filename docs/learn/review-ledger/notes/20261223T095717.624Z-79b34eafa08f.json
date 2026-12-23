@@ -1,0 +1,13 @@
+{
+  "revision": "06cadd583fead7623edb554bb383b82815295c1a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Read the inventory rule. The waiting phone bar is a new file with a control, so it is listed with the test that measures it, as the rule asks.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Searched for the action inventory and touch sizes. The page describes tokens and themes; one more inventory row changes none of them.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Searched for the action inventory. The page covers server patterns and does not describe its rows.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Read the responsive and touch target passages. The new row follows them: a shared toolbar button at 44px, checked at phone width.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

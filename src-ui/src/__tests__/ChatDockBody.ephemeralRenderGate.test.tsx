@@ -170,6 +170,7 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     removalUnblocksSend: false,
     modelSelectionReason: undefined,
     modelsStale: false,
+    modelNotice: undefined,
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,

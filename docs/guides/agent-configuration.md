@@ -89,6 +89,13 @@ on **Shared Task models** to inspect the exact IDs. Station keeps the
 list when you change approval settings. It locks the engine and model
 selection while the list is present. A copy starts without the list.
 
+The row also says when shared requests can't run, for example because the
+Agent uses an external engine or its provider is off, and what to do. The
+Project's Agents settings mark the same Agent **Check setup**, and **Manage
+models** repeats the reason. A list that works for at least one model isn't
+marked. No message doesn't mean ready: Station checks the installed model and
+the person's access when someone asks.
+
 To try a shared answer on a personal Station, enable **Settings → Advanced
 → Feature previews → Shared Task agents**. Use a dedicated Project Agent
 with instructions safe for the whole audience. An answer can reflect those
@@ -117,11 +124,12 @@ asking again.
 To change the list, open **Project settings → Agents → Manage models** as
 the operator. Select the local tags to share on the saved connection, then
 choose **Save**. Unavailable tags stay visible until you remove them.
-If the connection has a default, change it in **Connections** before choosing
+If the provider has a default, change it in **Providers** before choosing
 a different tag. Station checks the installed tags when you save.
 
 To stop shared requests, choose **Turn off…** and confirm **Turn off**.
-This works even when Ollama is offline. The Agent, its personal model,
+This works even when Ollama is offline. It is final for that Agent: to share
+again, use **Set up** to create a new one. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
 requests. Work that has started may continue. If the last model goes
 offline or is removed, eligible Contributors can open **Past answers**
@@ -221,6 +229,22 @@ server is replaced or if an older configuration has no recorded review.
 Individual tool decisions and Station's permission checks still apply.
 Autopilot can still run a tool without asking. Other engines use their own
 approval rules.
+
+For Agents on Station's own engine, a tool server that does not answer never
+holds up Station. Starting Station or saving a setting waits up to two seconds
+for all tool servers together, then goes on; a message sent in the first
+seconds waits up to five more for tools still on their way. A server that
+answers later gives its tools to those Agents without a restart, under the
+same approval rules, and a turn already running carries on with the tools it
+started with. After about a minute with no answer the
+[Agent's health](../reference/api.md#get-agent-health) says so, and Station
+keeps trying in the background, at most every five minutes. A server that
+refuses is reported at once and tried again when you save a setting or choose
+**Check now** on its page. A connected server keeps its connection when settings are
+saved, unless it no longer answers, or its own settings or a secret bound to
+it changed. After updating the server's program, or a credential kept outside
+Station, choose **Check now** there. A chat does not yet say which tools are
+missing.
 
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the
@@ -589,10 +613,10 @@ load → MCP connect → ready → chat → reload
 ```
 
 1. **load** — `station-runtime.ts` reads the Agent configuration and resolves its connection and model. Model preference is `execution.modelId` → `spec.model` → connection default → app `defaultModel`; the selected connection determines the provider, not a hardcoded Bedrock choice. The native runtime creates the Agent's conversation memory adapter.
-2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station loads tool schemas and metadata and shares eligible connections across Agents.
+2. **MCP connect** — Station negotiates connections for enabled integrations that the Agent may use. Attachments created with **Give to agents** require the same installation instance. Station begins them all together, loads tool schemas and metadata, and shares one connection to each server across Agents. An Agent whose server has not answered within the short wait becomes ready without it and is given its tools when it does.
 3. **ready** — the agent is registered in `activeAgents` and available for requests
 4. **chat** — `POST /api/agents/:slug/chat` streams a response; the runtime creates an `InjectableStream` to interleave approval events with model output
-5. **reload** — `reloadAgents()` prepares the replacement connection set, publishes the new agents, and retires superseded connections without a full restart
+5. **reload** — `reloadAgents()` keeps each tool server connection that still answers, connects the others, publishes the new agents, and retires connections nothing uses any more, without a full restart
 
 Saving or deleting an Agent can return before the runtime finishes reloading.
 After a save, Station checks that the Agent appears in the reloaded catalog.

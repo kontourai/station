@@ -572,6 +572,12 @@ test('a missing connection never substitutes another and offline turn-off requir
     name: 'Turn off shared requests?',
     description: `New and waiting requests for ${saved.name} will stop. Work in progress may continue.`,
   });
+  // The decision is made here, so this is where it says it is final.
+  expect(
+    within(prompt).getByText(
+      "You can't turn shared requests back on for this agent. Its audience and past answers stay in place.",
+    ),
+  ).toBeTruthy();
   fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
   expect(writes).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Turn off…' }));
@@ -590,19 +596,89 @@ test('an unsupported engine offers inspection and turn-off without a model switc
       {
         ...saved,
         execution: { ...saved.execution, agentConnectionId: 'custom' },
+        sharedRequestsIssue: 'engine',
       },
     ],
   });
+  expect(await screen.findByText('Check setup')).toBeTruthy();
+  expect(
+    screen.getByText("Shared requests can't run on this engine."),
+  ).toBeTruthy();
   await manage();
   await screen.findByText('Unavailable');
   expect(
-    screen.getByText('This agent needs a local model without extra options.'),
+    within(screen.getByRole('dialog')).getByText(
+      "Shared requests can't run on this engine. Turn off shared requests below and set up a new agent. You can't turn them back on for this one.",
+    ),
   ).toBeTruthy();
   expect(screen.queryByRole('checkbox', { name: 'other' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Turn off…' })).toHaveProperty(
     'disabled',
     false,
   );
+});
+
+test.each([
+  {
+    name: 'no local models are listed',
+    provider: { ...local, config: {} },
+    text: /^Can't find these models\. Check Ollama in Providers\.$/,
+  },
+  {
+    name: 'a default is set',
+    provider: {
+      ...local,
+      config: { ...local.config, defaultModel: 'tiny:1b' },
+    },
+    text: /^Only the default model can be used\. Change it in Providers\.$/,
+  },
+])(
+  'with no reason from the server, Manage models only says what it sees when $name',
+  async ({ provider, text }) => {
+    mount({ agents: [saved], providers: [provider] });
+    await manage();
+    const dialog = within(screen.getByRole('dialog'));
+    expect(
+      await dialog.findByText(
+        (_, node) =>
+          node?.children.length === 1 &&
+          text.test(node.textContent?.replace(/\s+/g, ' ') ?? ''),
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('Check setup')).toBeNull();
+  },
+);
+
+test('a healthy list gives no advice', async () => {
+  mount({ agents: [saved] });
+  await manage();
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByRole('checkbox', { name: 'other' });
+  expect(dialog.textContent).not.toMatch(/Providers|default/);
+});
+
+test('Manage models follows a connection that was just fixed', async () => {
+  const { state } = mount({
+    agents: [{ ...saved, sharedRequestsIssue: 'provider-off' }],
+  });
+  expect(await screen.findByText('Check setup')).toBeTruthy();
+  await manage();
+  const dialog = within(screen.getByRole('dialog'));
+  expect(
+    dialog.getByText(/This agent's provider is turned off\./),
+  ).toBeTruthy();
+  state.agents = [saved];
+  await waitFor(() =>
+    expect(dialog.getByRole('button', { name: 'Refresh' })).toHaveProperty(
+      'disabled',
+      false,
+    ),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() =>
+    expect(dialog.queryByText(/provider is turned off/)).toBeNull(),
+  );
+  expect(screen.queryByText('Check setup')).toBeNull();
 });
 
 test('a failed inventory read leaves saved IDs visible and allows turn-off', async () => {

@@ -21,6 +21,7 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from '../../tests/helpers/gallery-document-tracker';
+import { leaveForEmptyPage } from '../../tests/helpers/gallery-leave-page';
 import {
   captureScreens,
   failedScreenFields,
@@ -155,6 +156,7 @@ interface FixtureScreen {
     | 'route-push'
     | 'render-error'
     | 'cross-origin'
+    | 'open-dialog'
     | 'leaves-with-history-change';
   failChunk?: number[];
   abortAfterMs?: number;
@@ -229,6 +231,16 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
       setTimeout(() => history.pushState(null, '', '?routed'), 100);
     chunk.then(done, fail);
   }
+  // An open dialog, as the app shows one: it adds a history entry, and closes
+  // and goes back when what it is about is taken away.
+  if (mode === 'open-dialog') {
+    localStorage.setItem('screen-setting', 'dark');
+    history.pushState(null, '', '?dialog');
+    window.addEventListener('gallery-leave', () => {
+      localStorage.setItem('dialog-went-back', '1');
+      history.back();
+    });
+  }
   // The outgoing document changes its history, then issues a script request,
   // while the next screen's navigation is pending.
   if (mode === 'leaves-with-history-change')
@@ -245,6 +257,11 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
   async function capture(
     screens: FixtureScreen[],
     audit: (page: Page, screen: string) => Promise<unknown> = async () => null,
+    options: {
+      /** Keeps the screen's page through its cleanup, to observe that page. */
+      stayOnPage?: boolean;
+      cleanedUp?: (page: Page) => Promise<void>;
+    } = {},
   ) {
     const context = await browser.newContext({
       viewport: { width: 800, height: 600 },
@@ -288,12 +305,16 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
             readControls: async () => [],
             audit: () => audit(page, screen.name),
             fallbackScreenshot: async () => {},
+            leavePage: async () => {
+              if (!options.stayOnPage) await leaveForEmptyPage(page, origin);
+            },
             cleanup: async () => {
               await page.unroute(chunk);
               // Source text: this lane has no DOM lib.
               await page.evaluate(
                 "window.dispatchEvent(new Event('gallery-leave'))",
               );
+              await options.cleanedUp?.(page);
             },
             now: () => performance.now(),
             wait: (ms) => page.waitForTimeout(ms),
@@ -436,13 +457,44 @@ describe('the capture loop against a real page', { timeout: 60_000 }, () => {
     ]);
   });
 
-  it("does not count the outgoing page's history change as the next document", async () => {
-    const { results } = await capture([
-      { name: 'outgoing', mode: 'leaves-with-history-change' },
-      // A render error: no failed chunk of its own, held so the outgoing
-      // page acts while this navigation is pending.
-      { name: 'next', mode: 'render-error', navigationDelayMs: 400 },
+  it('leaves a screen with an open dialog before its cleanup, which can still read its storage', async () => {
+    const seen: unknown[] = [];
+    const { results } = await capture(
+      [
+        { name: 'dialog', mode: 'open-dialog' },
+        { name: 'next', mode: 'lazy' },
+      ],
+      undefined,
+      {
+        cleanedUp: async (page) => {
+          seen.push(
+            await page.evaluate(
+              "[location.pathname, localStorage.getItem('screen-setting'), localStorage.getItem('dialog-went-back')]",
+            ),
+          );
+        },
+      },
+    );
+    // The dialog's page never saw the cleanup, so it never went back.
+    expect(seen).toEqual([
+      ['/gallery-between-screens', 'dark', null],
+      ['/gallery-between-screens', 'dark', null],
     ]);
+    expect(results.get('dialog')?.final.ok).toBe(true);
+    expect(results.get('next')?.final.ok).toBe(true);
+  });
+
+  it("does not count the outgoing page's history change as the next document", async () => {
+    const { results } = await capture(
+      [
+        { name: 'outgoing', mode: 'leaves-with-history-change' },
+        // A render error: no failed chunk of its own, held so the outgoing
+        // page acts while this navigation is pending.
+        { name: 'next', mode: 'render-error', navigationDelayMs: 400 },
+      ],
+      undefined,
+      { stayOnPage: true },
+    );
     const next = results.get('next');
     expect(next?.final.ok).toBe(false);
     if (next?.final.ok !== false) return;

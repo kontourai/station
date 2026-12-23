@@ -1,0 +1,11 @@
+{
+  "revision": "dfa62313846be38ea4d6f63ebe69813299e768d8",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The contracts reference gained two helpers that name a chat opened by review comments. No term, boundary rule or integration step on this page depends on them.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The contracts reference gained two helpers that name a chat opened by review comments. No term, boundary rule or integration step on this page depends on them.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The contracts reference gained two helpers that name a chat opened by review comments. No term, boundary rule or integration step on this page depends on them.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T18:34:36Z | nightly-npm | 0.13.0-nightly.20261223.51403784955 | `3fef22e` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51403784955) |
 | 2026-12-23T11:27:07Z | nightly-npm | 0.13.0-nightly.20261223.51314744319 | `15ca3a6` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51314744319) |
 | 2026-12-23T03:17:51Z | nightly-npm | 0.13.0-nightly.20261223.51232767726 | `699b1fe` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51232767726) |
 | 2026-12-22T22:39:44Z | nightly-npm | 0.13.0-nightly.20261222.51186375134 | `af981b9` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51186375134) |
@@ -704,6 +705,46 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-23T18:34:36Z · nightly-npm · 0.13.0-nightly.20261223.51403784955
+
+- Ship SHA: `3fef22e0808f2de9fc6040c399e19ed91ab80d03`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261223.51403784955 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `15ca3a6` ([full sha](https://github.com/kontourai/station/commit/15ca3a60a32c806a68e344b76b618eb19878e12b)):
+
+**Features**
+
+- [#6976](https://github.com/kontourai/station/pull/6976) feat(chat): say when a chat's model isn't the one you picked
+- [#6846](https://github.com/kontourai/station/pull/6846) feat(ui): preview settings and bring checkout actions and CI into Chat Details
+- [#6947](https://github.com/kontourai/station/pull/6947) feat(fleet): show how each machine is coping, and share it with consent
+
+**Fixes**
+
+- [#6982](https://github.com/kontourai/station/pull/6982) fix(agents): say why an agent can't take shared requests and what to do
+- [#6981](https://github.com/kontourai/station/pull/6981) fix(tools): start Station and apply settings while a tool server is silent
+- [#6974](https://github.com/kontourai/station/pull/6974) fix(tasks): name review chats after the Task and show who has a sent comment
+- [#6980](https://github.com/kontourai/station/pull/6980) fix(chat): keep the running answer whole when an earlier turn ends late
+- [#6975](https://github.com/kontourai/station/pull/6975) fix(deps): show readable Survey and Fieldwork review labels
+- [#6977](https://github.com/kontourai/station/pull/6977) fix(ui): bring failed parts back, with their styles, once Station returns
+- [#6918](https://github.com/kontourai/station/pull/6918) fix(usage): explain what Detailed sends and keep amounts and receipts readable
+- [#6979](https://github.com/kontourai/station/pull/6979) fix(chat): make phone chat selection boxes clear and easy to see
+- [#6970](https://github.com/kontourai/station/pull/6970) fix(terminal): keep and scroll back at least 5,000 lines
+- [#6971](https://github.com/kontourai/station/pull/6971) fix(chat): let a chat go on after its new engine refused to start
+
+**CI / workflow**
+
+- [#6955](https://github.com/kontourai/station/pull/6955) ci(browser): run the Inbox tests when the files they cover change
+
+**Other**
+
+- [#6985](https://github.com/kontourai/station/pull/6985) test: remove timing races that fail the full test run
+- [#6973](https://github.com/kontourai/station/pull/6973) test(gallery): leave each screen before its cleanup
+- [#6968](https://github.com/kontourai/station/pull/6968) test(terminal): run the history privacy suite in the Windows floor
 
 ## 2026-12-23T11:27:07Z · nightly-npm · 0.13.0-nightly.20261223.51314744319
 

@@ -1,0 +1,27 @@
+{
+  "revision": "0bec4fc008827f5ad80fe9dbc539ba7c4413eefd",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Searched every page that cites the pane route for its unavailable, disabled and turned-off wording. Only the distribution guide describes it, and has its own note. The route's frame, addresses, renderer choice and relationship handling are unchanged; one more return names a turned-off pane.","inputs":["src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"]}
+  ]
+}

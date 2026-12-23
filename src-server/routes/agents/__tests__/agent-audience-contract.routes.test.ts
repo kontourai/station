@@ -32,6 +32,10 @@ import {
 } from '../../../services/plugins/tool-library-service.js';
 import { projectMcpServers } from '../../../services/projects/project-tools.js';
 import { createAgentRoutes } from '../agents.js';
+import {
+  agentCatalogReadSeam,
+  createEnrichedAgentRoutes,
+} from '../enriched-agents.js';
 
 const makeTempDir = trackTempDirs();
 
@@ -1070,6 +1074,30 @@ test('a reviewed model change and offline turn-off preserve personal defaults an
   expect(await read()).toEqual({ ...initial, execution: personal });
   expect((await update('helper', change(['writer'], saved))).status).toBe(409);
   expect((await read()).execution).toEqual(personal);
+});
+
+test('an Agent whose shared requests can’t run can still be turned off from what the operator was shown', async () => {
+  const f = await sharedModelFixture();
+  await f.providers.deleteProviderConnection('local');
+  const catalog = createEnrichedAgentRoutes({
+    ...agentCatalogReadSeam(f.agentService),
+    agentMetadataMap: f.metadata,
+    activeAgents: new Map(),
+    defaultModel: '',
+    defaultTools: { mcpServers: [], autoApprove: [] },
+    getRuntimeConnections: async () => [],
+    listProviderConnections: () => f.providers.listProviderConnections(),
+    logger: { warn: vi.fn(), error: vi.fn() } as never,
+  });
+  const { data } = (await (await catalog.request('/helper')).json()) as any;
+  expect(data.sharedRequestsIssue).toBe('provider-missing');
+  const off = f.change(null);
+  Object.assign(off.editorSave.sharedTaskModels, {
+    expectedExecution: data.execution,
+    definitionFingerprint: data.definitionFingerprint,
+  });
+  expect((await f.update('helper', off)).status).toBe(200);
+  expect((await f.read()).execution?.sharedTurns).toBeUndefined();
 });
 
 test('shared model management requires a current operator, writable Device, personal preview and exact Project', async () => {

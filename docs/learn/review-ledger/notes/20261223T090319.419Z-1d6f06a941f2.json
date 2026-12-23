@@ -1,0 +1,7 @@
+{
+  "revision": "1744a55be18e0cca840ae08a582d738ccdf29217",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The Gallery capture now replaces each screen's page with an empty same-origin one before that screen's cleanup.  Checked the reduced-motion screenshot bucket: its screens, viewports and media settings are unchanged.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]}
+  ]
+}

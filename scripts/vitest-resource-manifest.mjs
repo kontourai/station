@@ -755,6 +755,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // SIGKILLed process proves stale-sidecar reclamation.
   'packages/shared/src/__tests__/instance-registry.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
+  // Real child processes contend for a lock whose release was made to fail.
+  'packages/shared/src/__tests__/file-mutation-lock-release.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',
   'scripts/__tests__/builder-delivery-viewer-import-gate.test.ts',

@@ -73,9 +73,16 @@ observed package and readiness state. Overrides live separately in
 `config/distribution-lifecycle.json`. A cached catalog is an observation;
 applying a layout resolves it again through the live owner.
 
-When you disable a layout, connected Projects refresh their pane catalog.
-An open pane from that layout shows as unavailable. Enabling the layout
-restores the pane at its saved address if the plugin is still ready.
+When you disable a layout, connected Projects refresh without a reload. An open pane
+made from one of that layout's tabs says it is turned off and offers to turn the layout
+on again, which restores the pane at its saved address if the plugin is still ready. A
+plugin layout already saved in a Project stays there and its tabs still open. It loses
+only the arrangement its plugin declares, such as Chat in the centre, until you enable
+it again.
+
+Disabling a layout does not stop its plugin's code; remove the plugin to do that. A pane
+a plugin declares in `workspacePanes` is not a layout, so **Browse layouts** does not list
+it and it has no switch in Station. Only the profile's `itemPolicies` can turn it off.
 
 Each change of a plugin item's override also advances that item's revision,
 written in the same document and the same atomic write, as a top-level

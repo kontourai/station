@@ -2,7 +2,10 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
-import { localLabEnvironment } from './lib/local-collaboration-process.mjs';
+import {
+  labFailureLocations,
+  localLabEnvironment,
+} from './lib/local-collaboration-process.mjs';
 
 const args = process.argv.slice(2);
 if (args.includes('--help')) {
@@ -109,6 +112,9 @@ if (args.includes('--help')) {
     process.stderr.write(
       'Local lab FAILED; see retained private failure.txt.\n',
     );
+    // A hosted run does not keep that file, so also say where it failed.
+    for (const line of labFailureLocations(error))
+      process.stderr.write(`Local lab failure: ${line}\n`);
     process.exitCode = 1;
   } finally {
     process.off('SIGINT', interrupted);

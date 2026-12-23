@@ -357,6 +357,7 @@ import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
 import { NewChatUnavailableError } from './newChatErrors';
 import { canPutInOrbit, orbitChatCommands } from './orbitChatCommands';
+import { PendingMobileHeader } from './PendingMobileHeader';
 import {
   activateProjectChat,
   focusRoutableChatSession,
@@ -604,12 +605,7 @@ function ChatDockMobileHeader(
   return (
     <LazyBoundary
       load={loadMobileHeader}
-      pending={
-        <div
-          className="chat-dock__header chat-dock__mobile-header"
-          aria-hidden="true"
-        />
-      }
+      pending={<PendingMobileHeader {...props} />}
       componentProps={props}
     />
   );
@@ -1008,6 +1004,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     isLiveConfirmed: globalModelsLiveConfirmed,
     modelsLoading: globalModelsLoading,
     modelsFetching: globalModelsFetching,
+    modelsFailed: globalModelsFailed,
   } = useModelsCatalog();
   const appConfig = useConfig();
   const { isMac } = useKeyboardShortcuts();
@@ -1717,6 +1714,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     globalModelsLoading,
     globalModelsLiveConfirmed,
     globalModelsFetching,
+    globalModelsFailed,
     agents,
     sessions,
     orchestrationSessions,
@@ -1744,6 +1742,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     modelsLoading,
     modelsStale,
     modelsChecking,
+    modelsPartial,
     sessionCodingLayout,
     sessionDisplayCwd,
     sessionCwdManaged,
@@ -8393,6 +8392,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   modelsLoading,
                   modelsStale,
                   modelsChecking,
+                  modelsPartial,
                   canModelSelect: chatInput.canModelSelect,
                   catalogConnectionId:
                     activeSession.executionMode === EXECUTION_MODE.STATION

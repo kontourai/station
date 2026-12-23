@@ -1,7 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { pairedRoomHosts } from './fixtures/project-room-continuity.js';
+
+// Each host also ticks by itself every 10 real seconds, while these tests move
+// their own clock and run every tick themselves. On a slow runner a background
+// source heartbeat could reach the standby after `advance()`, so the standby
+// looked fresh and its takeover tick returned instead of refusing (#6688).
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 async function fixture() {
   const pair = await pairedRoomHosts();

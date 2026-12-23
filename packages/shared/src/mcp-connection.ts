@@ -142,6 +142,12 @@ export interface MCPConnection {
   ) => Promise<T>;
   /** Present on owned connections; false after a local retirement fence. */
   isUsable?: () => boolean;
+  /**
+   * The server's current catalog, which also shows that it still answers.
+   * `undefined` when it offers none, or while other work is under way on the
+   * connection, which must not be judged by how soon it answers this.
+   */
+  readTools?: (timeoutMs: number) => Promise<MCPToolInfo[] | undefined>;
   localState?: () => ReturnType<MCPPreparedConnection['inspect']>;
 }
 
@@ -561,22 +567,25 @@ export function prepareMCPConnection(
 
             // Discover tools
             assertCurrent();
-            const catalog = negotiation.serverCapabilities?.tools
-              ? (await rawClient.listTools()).tools
+            const describeTools = (
+              catalog: Awaited<ReturnType<Client['listTools']>>['tools'],
+            ): MCPToolInfo[] =>
+              catalog.map((t) => ({
+                name: `${def.id}_${t.name}`,
+                originalName: t.name,
+                serverId: def.id,
+                description: t.description,
+                readOnly: t.annotations?.readOnlyHint,
+                inputSchema: t.inputSchema,
+                _meta: isObjectRecord((t as { _meta?: unknown })._meta)
+                  ? (t as { _meta: Record<string, unknown> })._meta
+                  : undefined,
+                ui: extractMCPToolUIMetadata(t),
+              }));
+            const tools = negotiation.serverCapabilities?.tools
+              ? describeTools((await rawClient.listTools()).tools)
               : [];
             assertCurrent();
-            const tools: MCPToolInfo[] = catalog.map((t) => ({
-              name: `${def.id}_${t.name}`,
-              originalName: t.name,
-              serverId: def.id,
-              description: t.description,
-              readOnly: t.annotations?.readOnlyHint,
-              inputSchema: t.inputSchema,
-              _meta: isObjectRecord((t as { _meta?: unknown })._meta)
-                ? (t as { _meta: Record<string, unknown> })._meta
-                : undefined,
-              ui: extractMCPToolUIMetadata(t),
-            }));
 
             const guardedClient = new Proxy(rawClient, {
               get(target, property) {
@@ -612,6 +621,16 @@ export function prepareMCPConnection(
               disconnect: handle.close,
               isUsable: () => current() && phase === 'connected',
               localState: handle.inspect,
+              readTools: async (timeoutMs) => {
+                assertCurrent();
+                if (!negotiation.serverCapabilities?.tools || pending.size)
+                  return undefined;
+                const { tools: catalog } = await guardedClient.listTools(
+                  undefined,
+                  { timeout: timeoutMs, cacheMode: 'refresh' },
+                );
+                return describeTools(catalog);
+              },
               readEventStream: async (input, receive, signal, headers) => {
                 const controller = new AbortController();
                 const scope: EventStreamScope = {

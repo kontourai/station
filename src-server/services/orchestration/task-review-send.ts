@@ -3,6 +3,7 @@ import {
   CLIENT_ORIGIN_VERSION,
   UNKNOWN_CLIENT_REPORTED_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
+import { taskReviewPromptOpening } from '@kontourai/station-contracts/conversation-title';
 import { isSessionLifecycleStateStopped } from '@kontourai/station-contracts/session-lifecycle';
 import {
   deriveThreadState,
@@ -75,11 +76,13 @@ function quotedBody(text: string): string {
 }
 
 function message(
+  taskTitle: string,
   threads: readonly TaskReviewThread[],
   deliveryKey: string,
   canReply: boolean,
 ): string | undefined {
   const introduction = [
+    taskReviewPromptOpening(taskTitle),
     ...(canReply
       ? [
           `Delivery key for these threads: ${JSON.stringify(deliveryKey)}. Include this exact deliveryKey in task_thread_reply.`,
@@ -391,6 +394,7 @@ export class TaskReviewSend {
     let reason: string | undefined;
     if (!reusedKey) {
       const text = message(
+        task.title,
         selected,
         deliveryKey,
         this.ports.leadCanReply(lead.conversationId),

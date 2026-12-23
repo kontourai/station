@@ -4,6 +4,31 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-23
 
+Nightly npm package `0.13.0-nightly.20261223.51403784955`
+
+[`3fef22e`](https://github.com/kontourai/station/commit/3fef22e0808f2de9fc6040c399e19ed91ab80d03)
+
+### Features
+
+- [#6976](https://github.com/kontourai/station/pull/6976) feat(chat): say when a chat's model isn't the one you picked
+- [#6846](https://github.com/kontourai/station/pull/6846) feat(ui): preview settings and bring checkout actions and CI into Chat Details
+- [#6947](https://github.com/kontourai/station/pull/6947) feat(fleet): show how each machine is coping, and share it with consent
+
+### Fixes
+
+- [#6982](https://github.com/kontourai/station/pull/6982) fix(agents): say why an agent can't take shared requests and what to do
+- [#6981](https://github.com/kontourai/station/pull/6981) fix(tools): start Station and apply settings while a tool server is silent
+- [#6974](https://github.com/kontourai/station/pull/6974) fix(tasks): name review chats after the Task and show who has a sent comment
+- [#6980](https://github.com/kontourai/station/pull/6980) fix(chat): keep the running answer whole when an earlier turn ends late
+- [#6975](https://github.com/kontourai/station/pull/6975) fix(deps): show readable Survey and Fieldwork review labels
+- [#6977](https://github.com/kontourai/station/pull/6977) fix(ui): bring failed parts back, with their styles, once Station returns
+- [#6918](https://github.com/kontourai/station/pull/6918) fix(usage): explain what Detailed sends and keep amounts and receipts readable
+- [#6979](https://github.com/kontourai/station/pull/6979) fix(chat): make phone chat selection boxes clear and easy to see
+- [#6970](https://github.com/kontourai/station/pull/6970) fix(terminal): keep and scroll back at least 5,000 lines
+- [#6971](https://github.com/kontourai/station/pull/6971) fix(chat): let a chat go on after its new engine refused to start
+
+## 2026-12-23
+
 Nightly npm package `0.13.0-nightly.20261223.51314744319`
 
 [`15ca3a6`](https://github.com/kontourai/station/commit/15ca3a60a32c806a68e344b76b618eb19878e12b)
@@ -193,14 +218,3 @@ Nightly npm package `0.13.0-nightly.20261221.50880611351`
 - [#6777](https://github.com/kontourai/station/pull/6777) fix(projects): count retained Tasks by slug and ID before deletion
 - [#6769](https://github.com/kontourai/station/pull/6769) fix(projects): keep settings panel anchors unique and focus the labelled heading
 - [#6780](https://github.com/kontourai/station/pull/6780) fix(settings): show confirmed usage sharing choices and retry status in place
-
-## 2026-12-21
-
-Nightly desktop `0.2.0-nightly.20261221.1` · Nightly for Android `0.2.0-nightly.20261221.1` · Nightly npm package `0.13.0-nightly.20261221.50772375716`
-
-[`9be4dd4`](https://github.com/kontourai/station/commit/9be4dd43a69d2cdc2e53f7982546a229518f55a0)
-
-### Features
-
-- [#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets
-- [#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios

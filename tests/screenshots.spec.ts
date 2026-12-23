@@ -84,6 +84,7 @@ import {
   createDocumentTracker,
   observeGalleryRequests,
 } from './helpers/gallery-document-tracker';
+import { leaveForEmptyPage } from './helpers/gallery-leave-page';
 import { createAuthenticatedE2ERequest } from './helpers/gallery-request';
 import {
   captureScreens,
@@ -13390,6 +13391,7 @@ test('build gallery — capture key screens', async ({ page }) => {
               animations: 'disabled',
             });
           },
+          leavePage: () => leaveForEmptyPage(page, origin),
           cleanup: async () => {
             faultAttempt?.release();
             faultAttempt = null;

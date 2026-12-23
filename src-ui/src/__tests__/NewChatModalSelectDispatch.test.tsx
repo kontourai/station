@@ -716,6 +716,7 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
     });
     expect(materializeMock).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
+    // No Enable here, so nothing says to use it.
     expect(screen.getByRole('alert').textContent).toMatch(
       /no authored Agent definition/i,
     );
@@ -783,6 +784,9 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
       ...ENABLEABLE_ALIAS,
       unavailableReason: SERVER_REASON,
     } as AgentData;
+    /** What a person reads beside Enable. The server's sentence stays out. */
+    const SHOWN_REASON =
+      "Codex isn't turned on for chats yet. Enable it to start chatting.";
 
     function reasonNode(slug: string) {
       return document.getElementById(`agent-${slug}-unavailable`);
@@ -799,14 +803,14 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
       // The sentence is not a visible node: its only occurrence carries the
       // screen-reader-only class.
       const reason = reasonNode('codex');
-      expect(reason?.textContent).toBe(SERVER_REASON);
+      expect(reason?.textContent).toBe(SHOWN_REASON);
       expect(reason?.className).toContain(
         'new-chat-modal__agent-reason--assistive',
       );
       // Every node in the picker that carries the sentence is the muted one —
       // no group header, selection feedback, or second copy prints it.
       const carriers = Array.from(document.querySelectorAll('*')).filter(
-        (element) => element.textContent === SERVER_REASON,
+        (element) => element.textContent === SHOWN_REASON,
       );
       expect(carriers).toHaveLength(1);
       expect(carriers[0]).toBe(reason);
@@ -822,13 +826,14 @@ describe('NewChatModal select dispatch invariant (#3013)', () => {
       const describedBy = row.getAttribute('aria-describedby');
       expect(describedBy).toBe('agent-codex-unavailable');
       expect(document.getElementById(describedBy as string)?.textContent).toBe(
-        SERVER_REASON,
+        SHOWN_REASON,
       );
       // Sighted parity: the hover title on the row carries it too (the row
       // button is disabled, so a title there would never surface).
       expect(
         row.closest('.new-chat-modal__agent-row')?.getAttribute('title'),
-      ).toBe(SERVER_REASON);
+      ).toBe(SHOWN_REASON);
+      expect(document.body.textContent).not.toContain('authored Agent');
     });
 
     test('Enter on the enableable row still announces something meaningful', async () => {
