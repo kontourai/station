@@ -197,6 +197,24 @@ test.each([45, 110])(
   30_000,
 );
 
+// Pasted and dictated words arrive in one piece, not key by key.
+test('words pasted or dictated right after Enter are the next message', async () => {
+  const { type, enter, result } = chat();
+  type('Alpha note');
+  enter();
+  act(() => result.current.handleInputChange(`${box()}the pasted words`));
+  await reaches(1);
+  act(() => sends[0]!.leave());
+  await settle(sends[0]!, true);
+  expect(box()).toBe('the pasted words');
+  enter();
+  await reaches(2);
+  expect(sends.map((send) => send.text)).toEqual([
+    'Alpha note',
+    'the pasted words',
+  ]);
+});
+
 test('a second Enter on the emptied box sends nothing more', async () => {
   const { type, enter } = chat();
   type('Alpha note');
