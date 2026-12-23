@@ -1,23 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import {
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { load } from 'js-yaml';
-import {
-  afterAll,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-} from 'vitest';
+import { beforeAll, beforeEach, describe, expect, test } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { loadDesktopUpdaterKeys } from '../lib/desktop-updater-keys.mjs';
 import { createNativeReleaseConfig } from '../lib/native-release-config.mjs';
 import { verifyTauriUpdaterSignature } from '../lib/tauri-updater-signature.mjs';
@@ -31,6 +23,9 @@ const TAG = 'v9.8.7-rc.1';
 
 /** Throwaway keys from the real Tauri signer; deleted with the directory. */
 describe('signing desktop updates for Stable', () => {
+  // Both trackers remove their directories, keys included, if a test fails.
+  const makeSharedDir = trackTempDirs({ lifetime: 'file' });
+  const makeTempDir = trackTempDirs();
   let work: string;
   let keysFile: string;
   let artifactsRoot: string;
@@ -59,7 +54,7 @@ describe('signing desktop updates for Stable', () => {
     );
 
   beforeAll(() => {
-    work = mkdtempSync(join(tmpdir(), 'station-sign-updates-'));
+    work = makeSharedDir('station-sign-updates-');
     keysFile = join(work, 'keys.json');
     for (const channel of ['stable', 'nightly']) {
       const made = spawnSync(
@@ -80,11 +75,10 @@ describe('signing desktop updates for Stable', () => {
       expect(made.status, made.stderr).toBe(0);
     }
   }, 60_000);
-  afterAll(() => rmSync(work, { recursive: true, force: true }));
   beforeEach(() => {
     writeKeys(publicKey('stable'), publicKey('nightly'));
-    artifactsRoot = mkdtempSync(join(work, 'artifacts-'));
-    outputDir = mkdtempSync(join(work, 'output-'));
+    artifactsRoot = makeTempDir('station-sign-updates-artifacts-');
+    outputDir = makeTempDir('station-sign-updates-output-');
     for (const { artifact, archive } of desktopUpdateArchives(TAG)) {
       mkdirSync(join(artifactsRoot, artifact));
       writeFileSync(
@@ -168,7 +162,7 @@ describe('signing desktop updates for Stable', () => {
           .split('\n')
           .filter((line) => line.includes('throwaway-updater.key'));
         expect(lines, job).toHaveLength(2);
-        const temp = mkdtempSync(join(work, 'runner-'));
+        const temp = makeTempDir('station-sign-updates-runner-');
         const githubEnv = join(temp, 'env');
         const made = spawnSync(
           'bash',
@@ -177,6 +171,7 @@ describe('signing desktop updates for Stable', () => {
             cwd: root,
             encoding: 'utf8',
             env: { ...process.env, RUNNER_TEMP: temp, GITHUB_ENV: githubEnv },
+            windowsHide: true,
           },
         );
         expect(made.status, made.stderr).toBe(0);
@@ -202,7 +197,12 @@ describe('signing desktop updates for Stable', () => {
             '9.8.7',
             archive,
           ],
-          { cwd: root, encoding: 'utf8', env: { ...process.env, ...exported } },
+          {
+            cwd: root,
+            encoding: 'utf8',
+            env: { ...process.env, ...exported },
+            windowsHide: true,
+          },
         );
         expect(signed.status, signed.stderr).toBe(0);
         expect(readdirSync(temp)).toContain('archive.tar.gz.sig');
