@@ -76,10 +76,10 @@ function accessNotice(notice: LocalUiAccessNotice): string {
   const freshLink =
     'Get a fresh one with `station open`, or from Station in the menu bar or tray.';
   if (status === 403)
-    return `This sign-in link was already used or replaced, or this address isn't trusted. ${freshLink} (403)`;
+    return `This sign-in link no longer works: it was already used or replaced, or this address isn’t allowed. ${freshLink}`;
   if (status === 429)
-    return 'Too many sign-ins right now. Try this link again shortly (429).';
-  return `Station refused this sign-in link. ${freshLink} (${status})`;
+    return 'Too many sign-ins right now. Try this link again shortly.';
+  return `Station refused this sign-in link. ${freshLink}`;
 }
 
 export default function GuidedConnect({

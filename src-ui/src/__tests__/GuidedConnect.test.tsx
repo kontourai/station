@@ -388,6 +388,20 @@ describe('GuidedConnect', () => {
     },
   );
 
+  test.each([
+    [403, /already used or replaced, or this address isn’t allowed/],
+    [429, /Too many sign-ins right now/],
+    [500, /Station refused this sign-in link/],
+  ])(
+    'explains a refused sign-in link (%s) without its status number',
+    (status, text) => {
+      render(<GuidedConnect notice={{ kind: 'launcher-refused', status }} />);
+      const notice = screen.getByRole('alert').textContent ?? '';
+      expect(notice).toMatch(text);
+      expect(notice).not.toContain(String(status));
+    },
+  );
+
   test('says why this browser landed here inside the full-screen layer (#2612)', () => {
     const { container } = render(
       <GuidedConnect notice="This sign-in link was already used, or a newer one replaced it." />,
