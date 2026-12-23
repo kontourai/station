@@ -161,6 +161,50 @@ test('the next start finishes an interrupted creation once, without being asked'
   expect(f.storage.listProjects()).toHaveLength(1);
 });
 
+test.each([
+  ['the mark was written', 'attempt'],
+  ['the request was saved', 'request'],
+  ['the folder was made', 'folder'],
+  ['the Project was made', 'project'],
+  ['the mark was removed', 'unmarked'],
+] as const)(
+  'Station stopped after %s: two repeats at once end in one Project',
+  async (_, stoppedAfter) => {
+    const f = fixture();
+    vi.stubEnv('STATION_HOME', f.home);
+    try {
+      const id = randomUUID();
+      const { workingDirectory: _folder, ...request } = f.request;
+      const make = (projectId: string) =>
+        f.projects.createProject(request, projectId);
+      const folder = defaultedProjectWorkingDirectory('research', f.home);
+      const reserved = await cutOff(f, id, request, async (projectId) => {
+        if (stoppedAfter === 'project' || stoppedAfter === 'unmarked')
+          await make(projectId);
+      });
+      const { receipt, attempt } = files(f, id);
+      if (stoppedAfter === 'attempt') rmSync(receipt);
+      if (stoppedAfter === 'folder') mkdirSync(folder, { recursive: true });
+      if (stoppedAfter === 'unmarked') rmSync(attempt);
+
+      // The start leaves what a repeat is already working on.
+      const [, first, second] = await Promise.all([
+        new ProjectCreationService(f.home, f.storage).finishInterrupted(make),
+        new ProjectCreationService(f.home, f.storage).create(id, request, make),
+        f.service.create(id, request, make),
+      ]);
+      expect(first.phase).toBe('created');
+      expect(second.projectId).toBe(first.projectId);
+      if (stoppedAfter !== 'attempt') expect(first.projectId).toBe(reserved);
+      expect(f.storage.listProjects()).toHaveLength(1);
+      expect(existsSync(folder)).toBe(true);
+      expect(existsSync(attempt)).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  },
+);
+
 test('a Project that was made before Station stopped is found, and deleting it is final', async () => {
   const f = fixture();
   const id = randomUUID();
