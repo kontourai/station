@@ -2,11 +2,11 @@ import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -72,6 +72,13 @@ function json(body: unknown) {
   };
 }
 
+function read(data: unknown) {
+  return (route: Route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json({ success: true, data }))
+      : rejectUnexpectedFixtureRequest(route);
+}
+
 async function seedRoutes(
   page: Page,
   executionRequests: Array<Record<string, unknown>>,
@@ -81,6 +88,10 @@ async function seedRoutes(
   blockedRecovery = false,
   continueOnRecovery?: Record<string, unknown>,
 ) {
+  await page.addInitScript((project) => {
+    localStorage.setItem('lastProject', project);
+    localStorage.removeItem('recentAgents');
+  }, PROJECT.slug);
   const prepared = new Map<string, Record<string, unknown>>();
   // Either fixture stops the started turn on a usage limit.
   const stopped = blockedRecovery || continueOnRecovery !== undefined;
@@ -174,20 +185,15 @@ async function seedRoutes(
     page.route('**/api/models/capabilities', (route) =>
       route.fulfill(json({ success: true, data: [] })),
     ),
-    page.route('**/api/projects', (route) =>
-      route.fulfill(json({ success: true, data: [PROJECT] })),
-    ),
-    page.route('**/api/projects/default', (route) =>
-      route.fulfill(
-        json({
-          success: true,
-          data: {
-            ...PROJECT,
-            createdAt: '2026-04-12T00:00:00Z',
-            updatedAt: '2026-04-12T00:00:00Z',
-          },
-        }),
-      ),
+    page.route('**/api/projects', read([PROJECT])),
+    page.route(`**/api/projects/${PROJECT.slug}/layouts`, read([])),
+    page.route(
+      `**/api/projects/${PROJECT.slug}`,
+      read({
+        ...PROJECT,
+        createdAt: '2026-04-12T00:00:00Z',
+        updatedAt: '2026-04-12T00:00:00Z',
+      }),
     ),
     page.route('**/api/agents', (route) =>
       route.fulfill(
@@ -401,8 +407,9 @@ async function seedRoutes(
     page.route('**/agents/*/conversations/*/messages', (route) =>
       route.fulfill(json({ success: true, data: [] })),
     ),
-    page.route('**/api/conversations**', (route) =>
-      route.fulfill(json({ conversations: [] })),
+    page.route(
+      (url) => url.pathname === '/api/conversations',
+      read({ items: [], hasMore: false }),
     ),
     page.route('**/events', (route) => route.abort()),
   ]);
@@ -415,10 +422,6 @@ async function seedRoutes(
  * controls row (an existing reservation limit this spec does not cover).
  */
 async function openDockStartComposer(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('lastProject', 'default');
-    localStorage.removeItem('recentAgents');
-  });
   await page.goto('/?dock=open&maximize=true');
   const add = page
     .locator('#chat-dock')
@@ -443,10 +446,6 @@ async function openDockStartComposer(page: Page) {
 
 /** Home's start composer, which hands its start to the dock (a phone). */
 async function openHomeStartComposer(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('lastProject', 'default');
-    localStorage.removeItem('recentAgents');
-  });
   await page.goto('/');
   const composer = page.getByRole('form', { name: 'Start work' });
   await expect(
@@ -454,6 +453,7 @@ async function openHomeStartComposer(page: Page) {
       panel.getByRole('button', { name: /^Agent: Codex/ }),
     ),
   ).toBeVisible({ timeout: 15_000 });
+  await closeRunSetup(page);
   return {
     composer,
     started: () =>
@@ -530,19 +530,55 @@ for (const [label, width] of [
               document.documentElement.setAttribute('data-theme', value),
             theme,
           );
-          await page.getByRole('button', { name: 'Send mode: Queue' }).click();
+          await page.emulateMedia({
+            reducedMotion: theme === 'light' ? 'reduce' : 'no-preference',
+          });
+          const queue = page.getByRole('button', { name: 'Send mode: Queue' });
+          if (phase === 'unavailable') {
+            await expect(queue).toHaveAttribute(
+              'title',
+              'Steering unavailable: the host did not report a durability profile.',
+            );
+          }
+          await queue.click();
           const mode = page.getByRole('dialog', {
             name: 'Send mode',
             exact: true,
           });
-          await expect(
-            mode.getByRole('button', { name: /Steer (this turn|when safe)/ }),
-          ).toBeDisabled();
+          const steer = mode.getByRole('button', {
+            name: /Steer (this turn|when safe)/,
+          });
+          await expect(steer).toBeDisabled();
+          if (label === 'phone') {
+            await mode.evaluate(async (panel) => {
+              await Promise.all(
+                panel.getAnimations().map((animation) => animation.finished),
+              );
+            });
+            await expect
+              .poll(() =>
+                steer.evaluate((button) => {
+                  const grip = button
+                    .closest('[role=dialog]')
+                    ?.parentElement?.querySelector(
+                      '.responsive-sheet-handle__grip',
+                    );
+                  if (!grip) return null;
+                  const label = document.createRange();
+                  label.selectNodeContents(button);
+                  return (
+                    label.getBoundingClientRect().top -
+                    grip.getBoundingClientRect().bottom
+                  );
+                }),
+              )
+              .toBeGreaterThanOrEqual(0);
+          }
           await expect(
             mode.getByText(
               phase === 'pending'
                 ? 'Loading steering support…'
-                : 'Steering unavailable: the host did not report a durability profile.',
+                : 'Station couldn’t confirm steering support. Queue your message for the next turn.',
             ),
           ).toBeVisible();
           await evidence(
@@ -552,6 +588,9 @@ for (const [label, width] of [
           );
           await page.keyboard.press('Escape');
           await expect(mode).toBeHidden();
+          await expect(input.getByRole('textbox')).toHaveValue(
+            'keep this follow-up',
+          );
         }
       }
     } finally {
@@ -811,10 +850,13 @@ for (const [label, viewport] of [
     await expect
       .poll(() => executionRequests.length, { timeout: 15_000 })
       .toBe(1);
-    expect(executionRequests[0]).toMatchObject({ message: 'read these notes' });
-    // The file went through the new chat's own staging and rode the send.
     expect(prepared.size).toBe(1);
-    expect(JSON.stringify(executionRequests[0])).toContain('stage-0');
+    expect(executionRequests[0]).toMatchObject({
+      message: 'read these notes',
+      attachmentRefs: [
+        { stageId: 'stage-0', name: NOTES.name, source: 'current-composer' },
+      ],
+    });
     await evidence(page, testInfo, `start-composer-sent-${label}.png`);
   });
 
@@ -883,7 +925,7 @@ for (const [label, viewport] of [
     });
   });
 
-  test(`${label}: the unavailable microphone dialog contains reverse Tab from its panel`, async ({
+  test(`${label}: dictation setup opens, holds focus and closes by keyboard`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -897,15 +939,25 @@ for (const [label, viewport] of [
     await installMockOrchestrationSse(page);
     await seedRoutes(page, executionRequests);
     const { composer } = await openStartComposer(page, label);
-    const mic = composer.getByRole('button', {
-      name: 'Microphone unavailable',
-    });
-    await mic.focus();
-    await mic.press('Enter');
-    const dialog = page.getByRole('dialog', {
-      name: 'Microphone unavailable',
-    });
-    await expect(dialog).toBeFocused();
+    const mic = composer.getByRole('button', { name: 'Set up dictation' });
+    await expect(mic).toBeVisible();
+    // By keyboard alone: Tab from the message box to the microphone.
+    await composer
+      .getByRole('textbox', { name: 'What would you like done?' })
+      .focus();
+    let reached = false;
+    for (let tabs = 0; tabs < 15 && !reached; tabs += 1) {
+      await page.keyboard.press('Tab');
+      reached = await mic.evaluate((el) => el === document.activeElement);
+    }
+    expect(reached, 'Tab reaches Set up dictation').toBe(true);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Set up dictation' });
+    await expect
+      .poll(() =>
+        dialog.evaluate((panel) => panel.contains(document.activeElement)),
+      )
+      .toBe(true);
     await page.keyboard.press('Shift+Tab');
     await expect(dialog.locator(':focus')).toHaveCount(1);
     await page.keyboard.press('Escape');
@@ -1277,30 +1329,27 @@ test.describe('on a touch phone', () => {
     const field = composer.getByRole('textbox', {
       name: 'What would you like done?',
     });
-    const mic = composer.getByRole('button', {
-      name: 'Microphone unavailable',
-    });
-    await expect(mic).toHaveAttribute('aria-disabled', 'true');
-    // The control is aria-disabled for recording, but its actual hit area
-    // remains a touch target for the explanation.
+    // With nobody chosen to hear them, the microphone opens setup.
+    const mic = composer.getByRole('button', { name: 'Set up dictation' });
+    await expect(mic).not.toHaveAttribute('aria-disabled', 'true');
     const micBox = await mic.boundingBox();
     expect(micBox).toBeTruthy();
     await page.touchscreen.tap(
       micBox!.x + micBox!.width / 2,
       micBox!.y + micBox!.height / 2,
     );
-    const reason = page.getByRole('dialog', { name: 'Microphone unavailable' });
-    await expect(reason).toContainText(/unavailable|not supported/i);
-    await reason.evaluate((panel) =>
+    const setup = page.getByRole('dialog', { name: 'Set up dictation' });
+    await expect(setup.getByRole('button', { name: 'Record' })).toBeDisabled();
+    await setup.evaluate((panel) =>
       Promise.all(panel.getAnimations().map((animation) => animation.finished)),
     );
-    const reasonBox = await reason.boundingBox();
-    expect(reasonBox).toBeTruthy();
-    expect(reasonBox!.x).toBeGreaterThanOrEqual(0);
-    expect(reasonBox!.y).toBeGreaterThanOrEqual(0);
-    expect(reasonBox!.x + reasonBox!.width).toBeLessThanOrEqual(390);
-    expect(reasonBox!.y + reasonBox!.height).toBeLessThanOrEqual(844);
-    await evidence(page, testInfo, 'touch-microphone-reason-phone.png');
+    const setupBox = await setup.boundingBox();
+    expect(setupBox).toBeTruthy();
+    expect(setupBox!.x).toBeGreaterThanOrEqual(0);
+    expect(setupBox!.y).toBeGreaterThanOrEqual(0);
+    expect(setupBox!.x + setupBox!.width).toBeLessThanOrEqual(390);
+    expect(setupBox!.y + setupBox!.height).toBeLessThanOrEqual(844);
+    await evidence(page, testInfo, 'touch-dictation-setup-phone.png');
     await page.keyboard.press('Escape');
     await field.tap();
     await closeRunSetup(page);

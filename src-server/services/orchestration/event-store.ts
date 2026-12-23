@@ -893,12 +893,17 @@ const SESSION_INVENTORY_GROUP_METHODS: Readonly<
  * `cumulativeCostSegmentsFor`.
  * Shared by the windowed usage rollup and the per-conversation usage tree so
  * the two cannot attribute one event differently.
+ *
+ * The two-method lookups are pinned to the history index. Left to itself
+ * SQLite takes `(thread_id, sequence)` to satisfy the ORDER BY and, when no
+ * configuration names the field, walks the thread's whole history once per
+ * usage row.
  */
 const USAGE_RECEIPT_EVENT_SELECT = `SELECT e.id, e.provider, e.thread_id, e.turn_id, e.method, e.payload,
                 e.created_at, e.observed_at, e.sequence, e.global_sequence,
                 COALESCE(cs.conversation_id, h.thread_id) AS conversation_id,
                 (SELECT json_extract(config.payload, '$.metadata.taskId')
-                   FROM orchestration_events config
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
                   WHERE config.thread_id = e.thread_id
                     AND config.sequence <= e.sequence
                     AND config.method IN ('session.started', 'session.configured')
@@ -923,7 +928,7 @@ const USAGE_RECEIPT_EVENT_SELECT = `SELECT e.id, e.provider, e.thread_id, e.turn
                       OR json_type(config.payload, '$.model') = 'text')
                   ORDER BY config.sequence DESC LIMIT 1) AS model,
                 (SELECT json_quote(json_extract(config.payload, '$.metadata.usageAccountKey'))
-                   FROM orchestration_events config
+                   FROM orchestration_events config INDEXED BY idx_events_history_projection
                   WHERE config.thread_id = e.thread_id
                     AND config.sequence <= e.sequence
                     AND config.method IN ('session.started', 'session.configured')
@@ -8507,11 +8512,13 @@ export class EventStore extends SessionListingReader {
     const payload = omitTranscriptBodies
       ? "CASE WHEN json_valid(payload) THEN json_remove(payload, '$.prompt', '$.attachments', '$.outputText', '$.delta') ELSE payload END"
       : 'payload';
+    // `+sequence` sorts the named rows instead of walking the thread's whole
+    // history in order. Not INDEXED BY: this also reads the archive database.
     const rows = this.retention.read(threadId, (db) =>
       (db === this.db ? this.cachedStatement.bind(this) : db.prepare.bind(db))(
         `SELECT ${payload} AS payload, observed_at FROM orchestration_events WHERE thread_id = ?
        ${methods ? `AND (method IN (${methods.map(() => '?').join(', ')}) ${includeLatest ? 'OR sequence = (SELECT MAX(sequence) FROM orchestration_events WHERE thread_id = ?)' : ''})` : ''}
-       ORDER BY sequence ASC`,
+       ORDER BY ${methods && !includeLatest ? '+sequence' : 'sequence'} ASC`,
       ).all(
         threadId,
         ...(methods ?? []),
@@ -9837,7 +9844,7 @@ export class EventStore extends SessionListingReader {
                        THEN 1 ELSE 0 END AS resumed,
                   CASE WHEN method = 'token-usage.updated'
                        THEN json_extract(payload, '$.reportedCostUsd') END AS cost
-             FROM orchestration_events${maximumEvidenceRows === undefined ? '' : ' INDEXED BY idx_events_history_projection'}
+             FROM orchestration_events INDEXED BY idx_events_history_projection
             WHERE thread_id IN (${chunk.map(() => '?').join(', ')})
               AND method IN ('session.started', 'token-usage.updated')
               AND json_valid(payload)
@@ -11594,7 +11601,7 @@ export class EventStore extends SessionListingReader {
         `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND method IN (${placeholders})
-           ORDER BY sequence ASC`,
+           ORDER BY +sequence ASC`,
       )
       .all(threadId, ...methods)
       .map((row) => this.mapEventRow(row));
@@ -11605,7 +11612,8 @@ export class EventStore extends SessionListingReader {
    * `limit` rows, through the `(thread_id, turn_id, sequence)` index, so
    * reading a settled turn's output never scans the rest of a long Session or
    * an unbounded turn. A caller that must know whether the turn had more asks
-   * for one row past its bound.
+   * for one row past its bound. `window: 'latest'` keeps the turn's last
+   * `limit` rows instead of its first, still oldest first.
    */
   listTurnEventsByMethods(
     threadId: string,
@@ -11614,6 +11622,7 @@ export class EventStore extends SessionListingReader {
     limit: number,
     invocationId?: string,
     afterSequence = 0,
+    window: 'earliest' | 'latest' = 'earliest',
   ): PersistedRuntimeEvent[] {
     if (methods.length === 0) {
       throw new Error('An event-method query requires at least one method');
@@ -11625,14 +11634,14 @@ export class EventStore extends SessionListingReader {
       throw new Error('A turn event cursor must be a non-negative integer');
     }
     const placeholders = methods.map(() => '?').join(', ');
-    return (
+    const rows = (
       this.db
         .prepare(
           `SELECT id, provider, thread_id, turn_id, method, payload, created_at, sequence, global_sequence
            FROM orchestration_events
            WHERE thread_id = ? AND turn_id = ? AND sequence > ? AND method IN (${placeholders})
              ${invocationId === undefined ? '' : "AND json_extract(payload, '$.invocationId') = ?"}
-           ORDER BY sequence ASC
+           ORDER BY sequence ${window === 'latest' ? 'DESC' : 'ASC'}
            LIMIT ?`,
         )
         .all(
@@ -11644,6 +11653,7 @@ export class EventStore extends SessionListingReader {
           limit,
         ) as Record<string, unknown>[]
     ).map((row) => this.mapEventRow(row));
+    return window === 'latest' ? rows.reverse() : rows;
   }
 
   listEventsByMethodsAfterSequence(
@@ -19015,13 +19025,16 @@ export class EventStore extends SessionListingReader {
     // duplicate payload projection; preparation itself is part of the
     // bounded startup query budget.
     if (threads.length === 0) return;
+    // A chat without a project never leaves this set, so this runs for it on
+    // every boot. `+sequence` keeps SQLite on a `(thread_id, method)` index: to
+    // satisfy a plain ORDER BY it would walk the thread's whole history.
     const selectProject = this.db.prepare(
       `SELECT payload FROM orchestration_events
        WHERE thread_id = ?
          AND method IN ('session.started', 'session.configured')
          AND json_valid(payload)
          AND json_type(payload, '$.metadata.projectSlug') = 'text'
-       ORDER BY sequence DESC
+       ORDER BY +sequence DESC
        LIMIT 1`,
     );
     const updateProject = this.db.prepare(

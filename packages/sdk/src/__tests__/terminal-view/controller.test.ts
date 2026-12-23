@@ -316,6 +316,7 @@ afterEach(() => {
 async function startController(
   shared?: ReturnType<typeof sharedSession>,
   createWorker = inThreadPort,
+  onOutputDropped?: () => void,
 ) {
   const root = document.createElement('div');
   root.getBoundingClientRect = () => DOMRect.fromRect(rect);
@@ -333,6 +334,7 @@ async function startController(
       createWorker,
       createRenderer: () => renderer,
       measureCell,
+      onOutputDropped,
     },
   );
   const { session, output } = shared ?? fakeSession();
@@ -345,9 +347,10 @@ async function startController(
 async function startStoredController({
   recordInitialSize = true,
   createWorker = inThreadPort,
+  onOutputDropped = () => {},
 } = {}) {
   rect = { width: 80 * 8, height: 24 * 16 };
-  const view = await startController(undefined, createWorker);
+  const view = await startController(undefined, createWorker, onOutputDropped);
   const sockets: SessionSocket[] = [];
   const store = new TerminalSessionStore({
     apiBase: 'http://127.0.0.1:4198/prefix',
@@ -780,7 +783,8 @@ describe('TerminalController', () => {
   it.each(['reset', 'session replacement'] as const)(
     'does not reuse a recorded grid after %s',
     async (boundary) => {
-      const f = await startStoredController();
+      const onOutputDropped = vi.fn();
+      const f = await startStoredController({ onOutputDropped });
       try {
         await f.resizeView(100, 40);
         let session = f.session;
@@ -814,6 +818,10 @@ describe('TerminalController', () => {
         expect(text).not.toContain('line-01');
         f.socket.ready(channel, seq);
         expect(session.state).toBe('ready');
+        // Another terminal's history is a fresh screen, not a loss.
+        expect(onOutputDropped).toHaveBeenCalledTimes(
+          boundary === 'reset' ? 1 : 0,
+        );
       } finally {
         f.dispose();
       }
