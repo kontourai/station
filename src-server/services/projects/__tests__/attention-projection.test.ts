@@ -1289,6 +1289,27 @@ describe('AttentionProjectionService', () => {
       expect(item.title).not.toContain(secretKey);
     });
 
+    test('a turn recovery found cut off says so instead of asking for input', async () => {
+      const projection = makeService({
+        sessions: [
+          baseSession({
+            threadId: 'thread-cut-off',
+            lifecycleState: 'needs_input',
+            transitionReason: 'runtime_exit',
+          }),
+        ],
+        sessionEvents: { 'thread-cut-off': [] },
+      });
+
+      expect((await projection.list()).items[0]).toEqual(
+        expect.objectContaining({
+          kind: 'needs_input',
+          title: 'Interrupted',
+          body: 'This work was cut off before it finished.',
+        }),
+      );
+    });
+
     test('the no-open-request fallback yields an honest minimal needs_input item (no implied detail)', async () => {
       const projection = makeService({
         sessions: [

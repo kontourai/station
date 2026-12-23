@@ -1097,7 +1097,7 @@ function ScopedInputReply({
 function LegacyNeedsInputAction({ item }: { item: NeedsInputAttentionItem }) {
   return (
     <>
-      <p>Open the session to answer this request.</p>
+      <p>Open the session to continue.</p>
       <OpenSessionLink href={item.openHref} />
     </>
   );

@@ -40,8 +40,10 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
 import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
 import {
+  SESSION_STATUS_WORDS,
   type SessionAwaitingVia,
   sessionAttentionDisposition,
+  sessionAttentionKind,
 } from '@kontourai/station-contracts/session-attention';
 import {
   foldedSessionLifecycleState,
@@ -1020,7 +1022,11 @@ export class AttentionProjectionService {
             // The paired Station's own presented question, when it sent one.
             ...(peerBody ? { body: peerBody } : {}),
           }
-        : fallbackLifecyclePresentation(via, session.blockedReason);
+        : fallbackLifecyclePresentation(
+            via,
+            session.blockedReason,
+            sessionAttentionKind(session) === 'interrupted',
+          );
 
     const requestReference =
       kind === 'review_pending' && openRequest
@@ -1789,9 +1795,16 @@ function peerOpenRequestForPresentation(
 function fallbackLifecyclePresentation(
   via: SessionAwaitingVia,
   blockedReason?: string,
+  interrupted = false,
 ): { title: string; body?: string } {
   switch (via) {
     case 'needs_input':
+      // Recovery stamps a cut-off turn `needs_input`: nobody asked anything.
+      if (interrupted)
+        return {
+          title: SESSION_STATUS_WORDS.interrupted,
+          body: 'This work was cut off before it finished.',
+        };
       return {
         title: 'Input needed',
         body: 'Waiting on this session — no request details are available.',
