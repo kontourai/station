@@ -393,6 +393,12 @@ against, where it was. The chat dock follows the visible area through
 behind it stay on screen above the dock instead of scrolling off and leaving a
 blank band. The value is 0 wherever the visible area starts at the layout
 viewport's top.
+While the value is above 0 the document element also carries
+`data-viewport-moved`: `keyboard`, or `zoom` when the reader pinched in and
+panned. The toolbar is then solid, because page content passes under it. For
+`keyboard`, a page that is a chat moves down by the same distance, so its header
+stays under the toolbar and its transcript gives up the height. The single-pane
+page is the exception: its chat scrolls and is taller than the screen.
 [useSoftKeyboardTarget](../../src-ui/src/hooks/useSoftKeyboardTarget.ts) derives
 an open software keyboard from a focused text entry plus a keyboard-sized
 inset; the collapsed phone dock bar hides while it types into another surface.

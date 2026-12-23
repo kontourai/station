@@ -428,6 +428,36 @@ test('a phone stack re-fits to the window when the chrome above it settles', () 
   }
 });
 
+test('a phone stack ends above the iOS keyboard, which scrolls the document', () => {
+  harness.isMobile = true;
+  // Measured on an iPhone: the document scrolls 330px, the visible area is
+  // 384px tall, and client positions are counted from the visible area.
+  vi.stubGlobal(
+    'visualViewport',
+    Object.assign(new EventTarget(), { height: 384, offsetTop: 330, scale: 1 }),
+  );
+  const rect = vi
+    .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: HTMLElement) {
+      const y = this.classList.contains('coding-workbench')
+        ? 53
+        : this === window.document.documentElement
+          ? -330
+          : 0;
+      return DOMRect.fromRect({ y, width: 390, height: 0 });
+    });
+  try {
+    renderStack();
+    const stack =
+      window.document.querySelector<HTMLElement>('.coding-workbench')!;
+    // From 53px below the top of the visible area to its bottom edge.
+    expect(Number.parseFloat(stack.style.height)).toBe(384 - 53);
+  } finally {
+    rect.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 test('dismissing the phone tool sheet leaves the active tool unchanged', async () => {
   harness.isMobile = true;
   renderStack();

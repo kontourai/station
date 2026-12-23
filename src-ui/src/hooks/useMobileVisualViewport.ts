@@ -62,6 +62,14 @@ export const VISUAL_VIEWPORT_BOTTOM_INSET_VAR =
 const VISUAL_VIEWPORT_TOP_VAR = '--visual-viewport-top';
 
 /**
+ * Present while the visible area starts below the top of the layout viewport,
+ * and why: `keyboard` when WebKit scrolled the document for the software
+ * keyboard, `zoom` when a reader zoomed in and moved around. Page content
+ * passes under the toolbar in both; only the keyboard asks a page to move.
+ */
+const VISUAL_VIEWPORT_MOVED_ATTRIBUTE = 'data-viewport-moved';
+
+/**
  * Install the document-scoped publisher of the bottom inset and the top
  * offset. Called once, from `main.tsx`, beside
  * `installAndroidSafeArea` — the same shape as the `--safe-*` projection, and
@@ -75,6 +83,7 @@ export function installVisualViewportInset(
   const store = visualViewportStore(target);
   let publishedBottom = '';
   let publishedTop = '';
+  let publishedMoved: string | null = null;
   const apply = () => {
     const { bottomInset, offsetTop } = store.getSnapshot();
     const bottom = `${bottomInset}px`;
@@ -86,6 +95,13 @@ export function installVisualViewportInset(
     if (top !== publishedTop) {
       publishedTop = top;
       root.style.setProperty(VISUAL_VIEWPORT_TOP_VAR, top);
+    }
+    const zoomed = (target.visualViewport?.scale ?? 1) > 1.01;
+    const moved = offsetTop > 0 ? (zoomed ? 'zoom' : 'keyboard') : null;
+    if (moved !== publishedMoved) {
+      publishedMoved = moved;
+      if (moved) root.setAttribute(VISUAL_VIEWPORT_MOVED_ATTRIBUTE, moved);
+      else root.removeAttribute(VISUAL_VIEWPORT_MOVED_ATTRIBUTE);
     }
   };
   const unsubscribe = store.subscribe(apply);
