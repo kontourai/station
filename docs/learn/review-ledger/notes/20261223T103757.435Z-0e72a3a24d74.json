@@ -1,0 +1,13 @@
+{
+  "revision": "1e9a6bdf224960ee841334ec32956a65917fddbb",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Read the owner table row for MCP connection and tool adaptation against mcp-manager.ts and tool-server-connections.ts; the rest is untouched.","inputs":["docs/architecture.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Read the new tool server paragraph and lifecycle steps 2 and 5 against tool-server-connections.ts, late-tool-servers.ts and a run of the built app with silent, late and healthy servers.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Read the Agent health section against agent-tools.ts and the response of the built app.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Read the MCPConnection excerpt against mcp-connection.ts.","inputs":["docs/reference/shared.md"]}
+  ]
+}

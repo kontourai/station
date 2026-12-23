@@ -3315,6 +3315,17 @@ its capture time in `catalogAsOf`, while `GET /api/agents/:slug` returns the
 current saved definition. Wait for the matching row in a settled catalog
 before offering Chat. The example below shows a subset of the fields.
 
+`sharedRequestsIssue` appears on list and detail rows when no model on the
+Agent's saved `execution.sharedTurns` list can serve a shared Task. It is one
+of the `AgentSharedRequestsIssue` codes in
+`@kontourai/station-contracts/enriched-agent`, such as `engine`,
+`provider-off` or `default-model`, and names no connection, address or
+account. `provider-unreadable` means the saved connections could not be read.
+Treat an unknown code as "can't run". Absence is not readiness: installed
+models, audience and approvals are checked on each request. The field sits
+beside `execution`, so the stored settings still match what an editor sends
+back.
+
 
 **Response**:
 ```json
@@ -3525,7 +3536,9 @@ provider turn. An external engine can be usable through orchestration without
 appearing in this active-Agent map. Missing identities return 404; known inactive
 ones return 409; pending activation returns 503. A listed built-in
 `station-browser` entry with no recorded status is left out of `integrations`
-rather than reported disconnected.
+rather than reported disconnected. An integration reads `"connected": false,
+"connecting": true` while its server has not answered yet and Station is still
+trying; its tools join the Agent when it does. One that failed carries `error`.
 
 ```http
 GET /agents/:slug/health

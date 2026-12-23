@@ -67,6 +67,7 @@ export function useDockChatInput({
     imageAttachmentRefusal,
     modelSupportsAttachments,
     modelsStale,
+    modelsUnchecked,
     sessionDisplayCwd,
   } = chat;
   const attachmentCapabilities = useMemo(
@@ -97,6 +98,7 @@ export function useDockChatInput({
     runtimeConnection: chatEngineConnection,
     availableModels: effectiveModels,
     modelsStale,
+    modelsUnchecked,
     attachmentCapabilities,
     workingDirectory: sessionDisplayCwd,
     mentionRequestScope: connection
