@@ -299,6 +299,13 @@ interface UiServerDeps {
   backendExcludedPrefixes?: readonly string[];
   /** Backend-owned HTML paths that bypass the navigation SPA fallback. */
   backendNavigationPrefixes?: string[];
+  /** How long to wait for Station, for a test that cannot take minutes. */
+  waitLimits?: {
+    idleMs: number;
+    probeEveryMs: number;
+    silenceMs: number;
+    totalMs: number;
+  };
   readinessFile?: string;
   /** What the supervisor writes about failed starts (`start-record.ts`). */
   startRecordFile?: string;
@@ -416,6 +423,7 @@ function createUiRequestHandler(
     hostedTenantAuthorities,
     immutableAsset,
     documentCsp,
+    waitLimits,
   } = deps;
   const canonicalRoot = fs.realpathSync(dir);
   const containedAsset = (rawUrl: string) => {
@@ -643,7 +651,18 @@ function createUiRequestHandler(
   // `Content-Type`-based `proxyReq.setTimeout(0)` below, which disables the
   // timeout once a streaming SSE response is confirmed, while still
   // protecting non-SSE responses that hang mid-body.
-  const PROXY_UPSTREAM_TIMEOUT_MS = 30_000;
+  const PROXY_UPSTREAM_TIMEOUT_MS = waitLimits?.idleMs ?? 30_000;
+  // Silence does not mean Station failed: installing a plugin or cloning a
+  // repository takes minutes, and an answer of "unavailable" made the page say
+  // that work had failed while it went on and succeeded. So once the idle time
+  // above is up, this proxy asks Station itself, and waits on for as long as it
+  // answers. `silenceMs` bounds how long Station may stay quiet, as a busy one
+  // can for a while, and `totalMs` bounds the wait as a whole.
+  const { probeEveryMs, silenceMs, totalMs } = waitLimits ?? {
+    probeEveryMs: 10_000,
+    silenceMs: 30_000,
+    totalMs: 10 * 60_000,
+  };
   // #263: the live readiness check's budget for the sibling backend's
   // `/api/system/identity` answer. It used to be 750ms against a call measured
   // at 0.12s-29s on a healthy, loaded host (every sample a correct 200), so a
@@ -823,6 +842,7 @@ function createUiRequestHandler(
     );
     let upstreamResponded = false;
     let timedOut = false;
+    let waitingSince: number | undefined;
     let upstreamResponse: import('node:http').IncomingMessage | undefined;
     const proxyReq = http.request(
       {
@@ -858,6 +878,9 @@ function createUiRequestHandler(
             contentType.startsWith('text/event-stream')
           ) {
             proxyReq.setTimeout(0);
+          } else if (waitingSince !== undefined) {
+            // `waitWhileStationAnswers` had switched it off.
+            proxyReq.setTimeout(PROXY_UPSTREAM_TIMEOUT_MS);
           }
           res.writeHead(proxyRes.statusCode || 502, {
             ...proxyRes.headers,
@@ -885,9 +908,41 @@ function createUiRequestHandler(
       if (mediaUpload && !upstreamResponded)
         proxyReq.setTimeout(mediaUpload.responseMs);
     });
-    proxyReq.on('timeout', () => {
+    const giveUp = () => {
       timedOut = true;
       proxyReq.destroy(new Error('Upstream request timed out'));
+    };
+    // The request itself is never sent again: whatever it asked for may be done.
+    const waitWhileStationAnswers = () => {
+      const started = Date.now();
+      waitingSince = started;
+      proxyReq.setTimeout(0);
+      let lastAnswer = started;
+      let next: ReturnType<typeof setTimeout> | undefined;
+      const over = () => upstreamResponded || proxyReq.destroyed;
+      const ask = () => {
+        if (over()) return;
+        checkLiveReady(tenantId, silenceMs, res, (state) => {
+          if (over()) return;
+          const now = Date.now();
+          if (state === 'ready') lastAnswer = now;
+          if (now - lastAnswer >= silenceMs || now - started >= totalMs) {
+            giveUp();
+            return;
+          }
+          next = setTimeout(ask, probeEveryMs);
+        });
+      };
+      proxyReq.once('close', () => {
+        if (next) clearTimeout(next);
+      });
+      ask();
+    };
+    proxyReq.on('timeout', () => {
+      // An upload still arriving, and an answer that stopped halfway, keep the
+      // plain limit: there the silence is the failure.
+      if (mediaUpload || upstreamResponded || !req.complete) giveUp();
+      else waitWhileStationAnswers();
     });
     proxyReq.on('error', () => {
       if (res.writableEnded || res.destroyed) return;
@@ -1218,6 +1273,7 @@ function createUiRequestHandler(
       settled = true;
       if (state === 'ready') hostAnswered = true;
       if (deadline) clearTimeout(deadline);
+      res.off('close', abandon);
       respond(state);
     };
     deadline = setTimeout(() => {
@@ -1228,12 +1284,13 @@ function createUiRequestHandler(
     // for this check, so release the backend socket and the timer now rather
     // than holding both until the budget runs out. Same signal, for the same
     // reason, as `proxyToBackend`'s `res.on('close')` above.
-    res.once('close', () => {
+    const abandon = () => {
       if (res.writableEnded || settled) return;
       settled = true;
       if (deadline) clearTimeout(deadline);
       request?.destroy();
-    });
+    };
+    res.once('close', abandon);
     void declaredReady()
       .then((ready) => {
         if (settled) return;

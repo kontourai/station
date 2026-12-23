@@ -8654,19 +8654,8 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     const addr = upstream.address();
     upstreamPort = typeof addr === 'object' && addr ? addr.port : 0;
 
-    // Monkey-patch a near-instant timeout for this test only, mirroring the
-    // real request options shape uiRequestHandler passes to http.request —
-    // the real PROXY_UPSTREAM_TIMEOUT_MS (30s) would make this test slow.
-    const originalRequest = http.request.bind(http);
-    const patchedHttp = {
-      ...http,
-      request: (
-        options: import('node:http').RequestOptions,
-        cb?: (res: import('node:http').IncomingMessage) => void,
-      ) => originalRequest({ ...options, timeout: 100 }, cb),
-    };
-    const patchedHandler = lifecycle.uiRequestHandler({
-      http: patchedHttp as unknown as typeof import('node:http'),
+    const handler = lifecycle.uiRequestHandler({
+      http,
       crypto: await import('node:crypto'),
       fs,
       path,
@@ -8676,8 +8665,14 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       upstreamPort,
       backendPrefixes: lifecycle.UI_PROXY_BACKEND_PREFIXES,
       internalApiToken: 'test-only-internal-api-token',
+      waitLimits: {
+        idleMs: 100,
+        probeEveryMs: 20,
+        silenceMs: 100,
+        totalMs: 400,
+      },
     });
-    const server = http.createServer(patchedHandler);
+    const server = http.createServer(handler);
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const addr2 = server.address();
     const port = typeof addr2 === 'object' && addr2 ? addr2.port : 0;
