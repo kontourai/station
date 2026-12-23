@@ -42,7 +42,11 @@ import type { LineageUsageAggregate } from '@kontourai/station-shared/usage-line
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
-import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import {
+  excludeChatErrorMarkers,
+  latestMessageVersions,
+  storedMessageCount,
+} from '../../adapters/file/memory-adapter-prompt-view.js';
 import { ReservedAgentIdentityError } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { ConversationRecord } from '../../domain/storage-adapter.js';
@@ -620,7 +624,8 @@ async function _listPersonalFileConversationItems(
               title: conversation.title,
               createdAt: conversation.createdAt,
               updatedAt: conversation.updatedAt,
-              messageCount: messages.length,
+              // #6883: messages, not step records of one message.
+              messageCount: storedMessageCount(messages),
               mutable: true,
               ...(titleSource ? { titleSource } : {}),
               answerability: { answerable: true as const },
@@ -2258,7 +2263,9 @@ export function createConversationRoutes(
         // Model-bound: the title prompt quotes every user message, so the
         // failed-turn marker (a UI record) is excluded, not just scrubbed.
         const messages = excludeChatErrorMarkers(
-          await adapter.getMessages(getUserId(), conversationId),
+          latestMessageVersions(
+            await adapter.getMessages(getUserId(), conversationId),
+          ),
         );
         const textFor = (role: string) =>
           messages
