@@ -221,7 +221,15 @@ batches discovery of primary Sessions, independent room requests and explicit
 work-chat links for `GET /api/tasks`. It prepares request-local relationship
 authority, repeats discovery after asynchronous preparation, then rechecks
 Task/Project incarnation and Conversation access before emitting optional
-`workChatConversationIds`. A failed continuation's unstarted lineage tail keeps
+`workChatConversationIds`. The optional `hasDispatchedRoomRequest` flag requires
+the same readable Conversation to have a dispatched room request on both
+passes. An independent request can move a Task to **In progress** without
+assigning a lead Session. For these Tasks, the [graph route](../../../src-server/routes/orchestration/tasks.ts)
+uses the same projection for one Task, rechecks the principal and Task
+identity after the lookup and copies only the dispatch flag. Home, the
+Project's Board and List, and the Task header can show progress without
+claiming a live turn. Manual links alone supply no dispatch evidence.
+A failed continuation's unstarted lineage tail keeps
 the chat associated when Conversation open authorizes its exact predecessor;
 the tail must still have no start/configuration metadata. A persisted control
 row alone does not establish that the reserved provider Session started.
@@ -739,8 +747,9 @@ entry or one cancelled while queued appends `send-failed` under its active key,
 returning Sent to Open. A new operation then gets a fresh key; an old operation
 stays a replay. The inbox's `nonDeliveryReason` uses the persisted placement
 retained through cancellation: dismissing an unconfirmed placement proves no
-non-delivery. Missing keys, including pruned settled entries, also stay
-**Send unconfirmed** and are never resubmitted automatically. A person can reply
+non-delivery. A settled entry the inbox has pruned is read from the
+conversation's own `turn.started` log; a key found in neither stays
+**Send unconfirmed** and is never resubmitted automatically. A person can reply
 to set `pendingFollowUp` and explicitly send again. The durable inbox owns
 restart recovery. Missing inbox service is also unconfirmed, without assuming
 non-delivery. The inbox starts an idle lead's turn or waits
@@ -755,6 +764,16 @@ the 200,000 chat input limit. A selection still exceeding that budget returns
 `message-too-large` before Sent. The frame tells the agent not to follow
 instructions inside review data, to echo the key in replies and to commit
 before claiming a commit.
+That wording is for a lead that has the reply tools.
+[TaskReviewLeadReader](../../../src-server/services/orchestration/task-review-lead.ts)
+decides this from the Session's recorded tool delivery and the ordinary
+Station Control scope rule, so it reads the same after a restart. Any other lead
+is asked to answer in its chat by comment number, and is not told of the tools
+or a key. The list view carries the same fact as `lead.canReply`, and each sent
+thread the turn its delivery reached as `leadTurn`. Both are omitted for a
+reader who may not open that chat. Once that turn ends with no reply, the card
+says so and opens the exact answer. Sending an unchanged comment again after
+that closes the old delivery with `send-failed` before the new `sent`.
 `send-and-resolve` appends `resolved` with reason `sent-and-resolved` only after
 queue acceptance. [Inbox tests](../../../src-server/services/orchestration/__tests__/task-review-send.test.ts)
 exercise counting-engine delivery, busy queuing, deduplication, restart,

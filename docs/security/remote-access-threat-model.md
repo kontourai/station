@@ -2207,7 +2207,27 @@ supplies the peer credential store. A missing credential or remote authenticatio
 rejection is reported as `authenticationRequired`; loopback arrival does not
 bypass the remote Station's authentication.
 
-Opening one of those rows reads its history through the same tunnel and
+**Machine load.** A connected Station can read how busy this machine is
+(CPU, memory and disk space levels with the numbers behind them) only while
+the owner shares it with that connection. The
+[load route](../../src-server/routes/system/resource-posture-routes.ts)
+checks the [stored choice](../../src-server/services/peers/machine-load-sharing.ts)
+before and after it samples. Its answer has no process, path, Project or
+Session details. Delegation credentials are refused on
+`GET /api/system/resource-posture`, which their read scope used to admit.
+The choice starts on when the owner approves a new connection with the box
+ticked, and off for every other connection. Only the owner in person can set
+it, at the host or on one of their own devices. `access:approve` and
+`access:devices` alone cannot, and an agent request is refused. A missing or
+unreadable store shares no load. The choice does not cover the stable facts on
+`GET /api/system/machine`: a grant with `orchestration:read` can read the
+platform, architecture, total memory and CPU count. The [sending
+relay](../../src-server/services/peers/peer-machine-load-service.ts) presents
+its credential only after the saved address identifies itself as the same
+Station. It accepts no caller address, refuses redirects and bounds the
+answer at 4,096 bytes.
+
+Opening one of those SSH session rows reads its history through the same tunnel and
 bearer (`GET /api/environments/ssh/sessions/:environmentId/:threadId/history`,
 [route](../../src-server/routes/operations/ssh-environments.ts)). This
 includes external Claude, Codex, OpenCode and Grok sessions. The remote

@@ -1,0 +1,7 @@
+{
+  "revision": "739778d3bf8a96e36dcf31e7bd073385fd27b48f",
+
+  "notes": [
+    {"path":"examples/fieldwork-review/README.md","note":"Only the plugin's tests changed: they now find the saved review by its own folder. The README's refusal and storage statements still match.","inputs":["examples/fieldwork-review/README.md","examples/fieldwork-review/server/__tests__/plugin-server.test.ts"]}
+  ]
+}

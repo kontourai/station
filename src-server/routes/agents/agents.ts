@@ -979,7 +979,11 @@ export function createAgentRoutes(
       }> = await captureConfigurationMutation(
         applyAgentConfigurationMutation,
         (beginMutation) => agentService.deleteAgent(slug, beginMutation),
-        { resolveAgentSlug: () => slug, activationMode: 'defer' },
+        {
+          resolveAgentSlug: () => slug,
+          activationMode: 'defer',
+          expectedAgentPresence: 'absent',
+        },
       );
 
       const result = mutation.value;

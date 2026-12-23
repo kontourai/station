@@ -73,6 +73,11 @@
   overflow-wrap: anywhere;
 }
 
+.task-benchmark input[type="file"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .task-benchmark summary,
 .task-benchmark input[type="file"],
 .task-benchmark input[type="file"]::file-selector-button {

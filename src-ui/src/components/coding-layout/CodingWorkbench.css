@@ -629,7 +629,7 @@
   flex: 0 1 auto;
 }
 
-.coding-workbench__bar-spacer {
+.coding-workbench:not([data-mobile]) .coding-workbench__bar-spacer {
   flex: 1 1 auto;
 }
 

@@ -89,6 +89,10 @@
   margin-top: 0;
   font-size: var(--k-text-sm);
 }
+/* Under the choices it is inside their section, where the card's gap ends. */
+.home-card__below fieldset + .usage-telemetry-disclosure__included-content {
+  margin-top: var(--k-space-3);
+}
 .home-card__below .usage-telemetry-disclosure__included-content h3 {
   font-size: var(--k-text-md);
   margin: 0;

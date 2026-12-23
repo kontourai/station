@@ -90,6 +90,7 @@ function app(authority: StationControlRequestAuthority | undefined) {
     editJob: vi.fn(async () => 'updated'),
     runJob: vi.fn(async () => ({ outcome: 'completed', message: 'started' })),
     enableJob: vi.fn(async () => undefined),
+    restartMonitor: vi.fn(async () => 'restarted'),
     getJobLogs: vi.fn(async (name: string) => [
       {
         id: `${name}-run-1`,
@@ -147,6 +148,7 @@ function app(authority: StationControlRequestAuthority | undefined) {
       send('PUT', `/jobs/${name}`, body),
     run: (name: string) => send('POST', `/jobs/${name}/run`, {}),
     enable: (name: string) => send('PUT', `/jobs/${name}/enable`),
+    restart: (name: string) => send('POST', `/jobs/${name}/monitor/restart`),
     logs: (name: string) => send('GET', `/jobs/${name}/logs`),
     list: () => send('GET', '/jobs'),
   };
@@ -197,6 +199,12 @@ describe('scheduler routes and a held automation chat’s Agent (#5869)', () => 
     expect((await h.enable('into-held')).status).toBe(200);
   });
 
+  test('monitor restart: a held Agent cannot let a monitor start new Tasks', async () => {
+    const h = app(agent('rule-session', 'held'));
+    await expectHeld(await h.restart('untargeted'));
+    expect(h.service.restartMonitor).not.toHaveBeenCalled();
+  });
+
   test.each([
     ['an ordinary chat’s Agent', agent('other-session', 'other')],
     ['a person in the app', undefined],
@@ -207,6 +215,7 @@ describe('scheduler routes and a held automation chat’s Agent (#5869)', () => 
     expect((await h.edit('untargeted')).status).toBe(200);
     expect((await h.run('untargeted')).status).toBe(200);
     expect((await h.enable('untargeted')).status).toBe(200);
+    expect((await h.restart('untargeted')).status).toBe(200);
   });
 });
 

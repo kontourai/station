@@ -348,6 +348,7 @@
   background: var(--k-positive);
 }
 
+.automations-row__status--held .automations-row__status-dot,
 .automations-row__status--paused .automations-row__status-dot {
   border: 1.5px solid var(--k-text-muted);
   background: transparent;

@@ -340,6 +340,7 @@ import {
   automationChatSendsOutside,
 } from '../automation-chat-held-refusal.js';
 import { assertBoundedJsonResponse } from '../chat/bounded-response.js';
+import { mayReachRenameRoute } from '../chat/conversation-rename.js';
 import {
   errorMessage,
   getBody,
@@ -3279,7 +3280,19 @@ export function createOrchestrationRoutes(
         signal,
         ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
       });
-      return c.json({ success: true, data });
+      const mayRename = mayReachRenameRoute(c);
+      return c.json({
+        success: true,
+        data: data.map((session) => ({
+          ...session,
+          canRename:
+            mayRename &&
+            orchestrationService.canUserRenameSession(
+              session.threadId,
+              authority,
+            ),
+        })),
+      });
     } catch (error) {
       // SessionInventoryReader rejects with the request's exact abort reason.
       // A store failure can race the disconnect and must still reach Hono.

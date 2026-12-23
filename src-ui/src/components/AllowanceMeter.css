@@ -1,33 +1,47 @@
 .allowance-meter {
+  --meter-fill: var(--k-positive);
+  --allowance-track: var(--k-line-strong);
+  appearance: var(--st-drawn-control, none);
   inline-size: 100%;
   block-size: var(--k-space-2);
-  accent-color: var(--k-positive);
+  border: 0;
+  border-radius: var(--k-radius-sm);
+  /* Forced colors paint this, so an empty track keeps a visible edge. */
+  outline: var(--k-border-thin) solid transparent;
+  outline-offset: calc(-1 * var(--k-border-thin));
+  background-color: var(--allowance-track);
+  accent-color: var(--meter-fill);
+  overflow: hidden;
 }
 .allowance-meter--low {
-  accent-color: var(--k-caution);
+  --meter-fill: var(--k-caution);
+}
+.allowance-meter--critical {
+  accent-color: var(--k-negative);
 }
 
-/* The native meter paints its own bar; give it the page's track and the tone
-   of the state, so it reads the same in both themes. */
+/* Remove Chromium's inset rows without changing WebKit's native display. */
+.allowance-meter::-webkit-meter-inner-element {
+  grid-template-rows: 0 1fr 0;
+}
 .allowance-meter::-webkit-meter-bar {
-  border: 0;
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-line-strong);
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: none;
+  background: transparent;
 }
-.allowance-meter::-webkit-meter-optimum-value,
-.allowance-meter::-webkit-meter-suboptimum-value,
-.allowance-meter::-webkit-meter-even-less-good-value {
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-positive);
-}
-.allowance-meter--low::-webkit-meter-optimum-value,
-.allowance-meter--low::-webkit-meter-suboptimum-value,
-.allowance-meter--low::-webkit-meter-even-less-good-value {
-  background: var(--k-caution);
+.allowance-meter::-webkit-meter-optimum-value {
+  background: var(--meter-fill);
 }
 .allowance-meter::-moz-meter-bar {
-  background: var(--k-positive);
+  background: var(--meter-fill);
 }
-.allowance-meter--low::-moz-meter-bar {
-  background: var(--k-caution);
+.allowance-meter--critical::-webkit-meter-optimum-value,
+.allowance-meter--critical::-webkit-meter-suboptimum-value,
+.allowance-meter--critical::-webkit-meter-even-less-good-value {
+  background: var(--k-negative);
+}
+.allowance-meter--critical::-moz-meter-bar {
+  background: var(--k-negative);
 }

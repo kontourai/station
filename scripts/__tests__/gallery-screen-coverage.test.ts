@@ -8,7 +8,10 @@ import {
   GALLERY_SCREEN_ENTRIES,
   GALLERY_SHELL_ENTRIES,
 } from '../../tests/gallery-screen-sources.mjs';
-import { selectGalleryScreens } from '../gallery-pr-selection.mjs';
+import {
+  MAX_PR_GALLERY_SCREENS,
+  selectGalleryScreens,
+} from '../gallery-pr-selection.mjs';
 import {
   galleryCoverage,
   isGalleryUiPath,
@@ -57,7 +60,9 @@ describe('ui module graph', () => {
     'src-ui/src/Button.tsx': 'export const Button = 1;',
     'src-ui/src/main.css': '',
     'src-ui/src/helper.ts': 'export const helper = 1;',
-    'src-ui/src/View.tsx': "import './View.css';",
+    'src-ui/src/View.tsx':
+      "import './View.css'; import styles from './Inline.css?inline';",
+    'src-ui/src/Inline.css': '',
     'src-ui/src/View.css': '',
   });
   const graph = createUiModuleGraph(root);
@@ -88,6 +93,7 @@ describe('ui module graph', () => {
     expect(eager.has('src-ui/src/View.css')).toBe(false);
     const all = graph.closure(['src-ui/index.html'], { followDynamic: true });
     expect(all.has('src-ui/src/View.css')).toBe(true);
+    expect(all.has('src-ui/src/Inline.css')).toBe(true);
     expect(all.has('src-ui/src/types.ts')).toBe(false);
   });
 
@@ -99,7 +105,7 @@ describe('ui module graph', () => {
 });
 
 describe('gallery screen sources', () => {
-  it('narrows only fully mapped PRs and widens mixed, deleted and shared paths', () => {
+  it('captures the UI part of a mixed PR and defers shell, deleted and unmapped UI paths', () => {
     const paths = [
       'src-ui/src/views/schedule/automation-page.css',
       'src-ui/src/components/monitoring/event-entry/utils.ts',
@@ -115,16 +121,57 @@ describe('gallery screen sources', () => {
       'src-ui/src/main.tsx',
       'src-ui/src/Deleted.tsx',
       'src-ui/src/Deleted.ts',
-      'src-ui/src/views/schedule/automationRow.d.ts',
-      'package.json',
-      'tests/screenshots.spec.ts',
     ]) {
       expect(
         selectGalleryScreens([...paths, path], { moduleGraph }),
         path,
       ).toBeNull();
     }
+    // Other Gallery inputs are left to Nightly without dropping the UI part.
+    const other = [
+      'packages/contracts/src/index.ts',
+      // Types only, so it renders nothing itself.
+      'src-ui/src/views/schedule/automationRow.d.ts',
+      'package.json',
+      'tests/screenshots.spec.ts',
+    ];
+    expect(selectGalleryScreens([...paths, ...other], { moduleGraph })).toEqual(
+      selection,
+    );
+    expect(selectGalleryScreens(other, { moduleGraph })).toBeNull();
   }, 60000);
+
+  it('defers a selection too large for the PR job', () => {
+    const path = 'src-ui/src/Shared.tsx';
+    const loadedBy = (count: number) => {
+      // Screens can share an entry list, and a closure depends only on what
+      // the list names, so whole groups are loaded until `count` is reached.
+      const sizes = new Map<string, number>();
+      for (const entries of Object.values(GALLERY_SCREEN_ENTRIES)) {
+        const key = entries.join('\0');
+        sizes.set(key, (sizes.get(key) ?? 0) + 1);
+      }
+      const loaded = new Set<string>();
+      let left = count;
+      for (const [key, size] of [...sizes].sort(([, x], [, y]) => y - x)) {
+        if (size > left) continue;
+        loaded.add(key);
+        left -= size;
+      }
+      expect(left).toBe(0);
+      return {
+        closure: (from: readonly string[]) =>
+          new Set(loaded.has(from.join('\0')) ? [path] : []),
+      };
+    };
+    const select = (count: number) =>
+      selectGalleryScreens([path], { moduleGraph: loadedBy(count) });
+    expect(Object.keys(GALLERY_SCREEN_ENTRIES).length).toBeGreaterThan(
+      MAX_PR_GALLERY_SCREENS + 1,
+    );
+    expect(select(MAX_PR_GALLERY_SCREENS)).toHaveLength(MAX_PR_GALLERY_SCREENS);
+    expect(select(MAX_PR_GALLERY_SCREENS + 1)).toBeNull();
+  });
 
   it('names entries the app actually loads from its HTML entry', () => {
     const graph = createUiModuleGraph(process.cwd());
@@ -230,6 +277,44 @@ describe('gallery screen sources', () => {
     expect(
       galleryCoverage({ changedPaths: ['docs/guides/testing.md'] }),
     ).toBeNull();
+  });
+
+  it('skips screen closures for shell-only changes and deduplicates shared screen entry lists', () => {
+    const base = createUiModuleGraph(process.cwd());
+    const closureCalls: Array<{
+      entries: readonly string[];
+      followDynamic: boolean;
+    }> = [];
+    const countingGraph = {
+      edges: base.edges,
+      closure(entries: readonly string[], options: { followDynamic: boolean }) {
+        closureCalls.push({ entries, followDynamic: options.followDynamic });
+        return base.closure(entries, options);
+      },
+    };
+    const shellOnly = galleryCoverage({
+      changedPaths: ['src-ui/src/App.tsx'],
+      moduleGraph: countingGraph,
+    });
+    expect(shellOnly?.screens).toBe('all');
+    expect(closureCalls).toHaveLength(1);
+    expect(closureCalls[0].followDynamic).toBe(false);
+
+    closureCalls.length = 0;
+    const screenOnly = galleryCoverage({
+      changedPaths: ['src-ui/src/views/ScheduleView.tsx'],
+      moduleGraph: countingGraph,
+    });
+    expect(screenOnly?.screens).toContain('schedule');
+    const uniqueEntryTuples = new Set(
+      Object.values(GALLERY_SCREEN_ENTRIES).map((entries) =>
+        entries.join('\0'),
+      ),
+    );
+    expect(closureCalls).toHaveLength(1 + uniqueEntryTuples.size);
+    expect(uniqueEntryTuples.size).toBeLessThan(
+      Object.keys(GALLERY_SCREEN_ENTRIES).length,
+    );
   });
 });
 

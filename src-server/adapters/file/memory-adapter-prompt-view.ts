@@ -27,6 +27,10 @@
  * sub-marker is filtered.
  */
 import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
+import {
+  DURABLE_AUTHORED_ID_PREFIX,
+  isStationMessageId,
+} from '../../domain/station-message-ids.js';
 import { currentNativeMemoryHistory } from '../../runtime/conversation/authorized-turn-correlation.js';
 
 /** Must match the literal prefix `chat-lifecycle.ts` persists. */
@@ -93,6 +97,210 @@ export function isContentlessAssistantMessage(message: unknown): boolean {
   });
 }
 
+/** A stored message's id, or undefined when it has none to merge by. */
+function storedMessageId(message: unknown): string | undefined {
+  const id =
+    message && typeof message === 'object'
+      ? (message as { id?: unknown }).id
+      : undefined;
+  return typeof id === 'string' && id !== '' ? id : undefined;
+}
+
+function storedParts(message: unknown): unknown[] | undefined {
+  const parts =
+    message && typeof message === 'object'
+      ? (message as { parts?: unknown }).parts
+      : undefined;
+  return Array.isArray(parts) ? parts : undefined;
+}
+
+type StoredPart = Record<string, unknown>;
+
+/** A tool part whose call has not settled: a later version may complete it. */
+function isPendingToolPart(part: StoredPart): boolean {
+  return (
+    typeof part.toolCallId === 'string' &&
+    typeof part.state === 'string' &&
+    part.state.startsWith('input-')
+  );
+}
+
+const isAssistant = (message: unknown): boolean =>
+  (message as { role?: unknown } | undefined)?.role === 'assistant';
+
+/**
+ * Whether `later` carries everything `earlier` does, so it can replace it.
+ * Only a response is stored step by step; any other message is replaced only
+ * by an exact repeat, because a client may reuse an id for a new message.
+ */
+function carriesEveryPart(later: unknown, earlier: unknown): boolean {
+  const laterParts = storedParts(later);
+  const earlierParts = storedParts(earlier);
+  if (!laterParts || !earlierParts) return false;
+  if (
+    (later as { role?: unknown }).role !== (earlier as { role?: unknown }).role
+  )
+    return false;
+  if (!isAssistant(earlier))
+    return JSON.stringify(laterParts) === JSON.stringify(earlierParts);
+  let from = 0;
+  return earlierParts.every((value) => {
+    // An unreadable part has no fields to compare, only its own bytes.
+    const part = (value ?? {}) as StoredPart;
+    const serialized = JSON.stringify(value);
+    for (let index = from; index < laterParts.length; index++) {
+      const candidate = (laterParts[index] ?? {}) as StoredPart;
+      const carried =
+        (isPendingToolPart(part) && candidate.toolCallId === part.toolCallId) ||
+        ((part.type === 'text' || part.type === 'reasoning') &&
+          candidate.type === part.type &&
+          typeof part.text === 'string' &&
+          typeof candidate.text === 'string' &&
+          candidate.text.startsWith(part.text)) ||
+        JSON.stringify(laterParts[index]) === serialized;
+      if (carried) {
+        from = index + 1;
+        return true;
+      }
+    }
+    return false;
+  });
+}
+
+/**
+ * A durable turn replayed after its records were stored writes them all
+ * again. The first copy is dropped when the later one carries every record of
+ * it, so a finished request is not read as asked again. Anything else stored
+ * in between keeps both copies where they are.
+ */
+function withoutReplayedTurns<T>(records: T[]): T[] {
+  const firstById = new Map<string, number>();
+  const lastById = new Map<string, number>();
+  records.forEach((record, index) => {
+    const id = storedMessageId(record);
+    if (id === undefined) return;
+    if (!firstById.has(id)) firstById.set(id, index);
+    lastById.set(id, index);
+  });
+  const dropped = new Set<number>();
+  for (const [id, first] of firstById) {
+    const last = lastById.get(id) ?? first;
+    if (first === last || !id.startsWith(DURABLE_AUTHORED_ID_PREFIX)) continue;
+    const span = records.slice(first, last);
+    const replayed = span.every((record) => {
+      const recordId = storedMessageId(record);
+      const copy = recordId === undefined ? -1 : (lastById.get(recordId) ?? -1);
+      return copy >= last && carriesEveryPart(records[copy], record);
+    });
+    if (replayed)
+      for (let index = first; index < last; index++) dropped.add(index);
+  }
+  return dropped.size
+    ? records.filter((_, index) => !dropped.has(index))
+    : records;
+}
+
+/**
+ * #6883: stored step records as the messages they are versions of.
+ *
+ * Outside a durable turn an engine writes a turn's response at each step,
+ * under the turn's one message id, as the whole response so far; the file
+ * store appends every write. Read back as is, each step became its own
+ * message: the model saw every tool call once per later step, and a history
+ * limit counted records, so a 12-call turn filled the window and pushed the
+ * question out.
+ *
+ * In a run of consecutive records with one id, a record is replaced by the
+ * next one that carries everything it does. A record the next one does not
+ * carry is kept, so nothing stored is lost; one with no id, or an empty one,
+ * is never merged.
+ *
+ * Filter records before this, because a merged record has only its last
+ * version's time. Apply a history limit after it, and only then
+ * `withoutRepeatedParts`.
+ */
+export function mergeStepRecords<T>(stored: T[]): T[] {
+  const records = withoutReplayedTurns(stored);
+  return records.filter((record, index) => {
+    const id = storedMessageId(record);
+    const next = records[index + 1];
+    return !(
+      id !== undefined &&
+      storedMessageId(next) === id &&
+      carriesEveryPart(next, record)
+    );
+  });
+}
+
+/**
+ * #6883: the messages to send, without the parts an earlier one of them
+ * already sends. A mid-turn steer is stored between two step records of the
+ * response that answered it, which leaves two versions of that response. The
+ * later one keeps only what the earlier lacks, so the model reads the steer
+ * after the tool result it followed and before the response to it, as the
+ * turn itself did.
+ *
+ * It must see only the messages being sent: trimmed against a version the
+ * history limit then cut off, the shared parts would reach the model from
+ * neither.
+ */
+export function withoutRepeatedParts<T>(messages: T[]): T[] {
+  const latestById = new Map<string, T>();
+  return messages.flatMap((message) => {
+    const id = storedMessageId(message);
+    if (id === undefined || !(isAssistant(message) || isStationMessageId(id)))
+      return [message];
+    // Two roles under one id are two messages.
+    const key = `${isAssistant(message) ? 'response' : 'person'}:${id}`;
+    const earlier = latestById.get(key);
+    latestById.set(key, message);
+    if (!isAssistant(message))
+      return earlier !== undefined && carriesEveryPart(message, earlier)
+        ? []
+        : [message];
+    const earlierParts =
+      earlier === undefined ? undefined : storedParts(earlier);
+    const parts = storedParts(message);
+    if (!earlierParts || !parts) return [message];
+    let shared = 0;
+    while (
+      shared < earlierParts.length &&
+      shared < parts.length &&
+      JSON.stringify(parts[shared]) === JSON.stringify(earlierParts[shared])
+    )
+      shared++;
+    if (shared === 0) return [message];
+    return shared === parts.length
+      ? []
+      : [{ ...message, parts: parts.slice(shared) }];
+  });
+}
+
+/** The last `limit` messages, or all of them without a limit. */
+export function lastMessages<T>(messages: T[], limit?: number): T[] {
+  return limit && messages.length > limit ? messages.slice(-limit) : messages;
+}
+
+/** Every stored message once, for a reader with no limit of its own. */
+export function latestMessageVersions<T>(records: T[]): T[] {
+  return withoutRepeatedParts(mergeStepRecords(records));
+}
+
+/**
+ * How many messages are stored, counting step records of one message once
+ * (#6883), and each record with no id on its own.
+ */
+export function storedMessageCount(messages: readonly unknown[]): number {
+  const ids = new Set<string>();
+  let anonymous = 0;
+  for (const message of messages) {
+    const id = storedMessageId(message);
+    if (id === undefined) anonymous++;
+    else ids.add(id);
+  }
+  return ids.size + anonymous;
+}
+
 /** Filters `[CHAT_ERROR]` marker messages out of a message list. */
 export function excludeChatErrorMarkers<T>(messages: T[]): T[] {
   return messages.filter((message) => !isChatErrorMarkerMessage(message));
@@ -154,8 +362,20 @@ export function createPromptOnlyMemoryView(
             nativeMemory.currentSessionId === args[1]
           )
             return nativeMemory.read(target, ...args);
-          const messages = await target.getMessages(...args);
-          return excludeChatErrorMarkers(messages);
+          // #6883: the limit counts messages, so it applies after records
+          // of one message are merged.
+          const [userId, conversationId, options, context] = args;
+          const messages = mergeStepRecords(
+            excludeChatErrorMarkers(
+              await target.getMessages(
+                userId,
+                conversationId,
+                options ? { ...options, limit: undefined } : options,
+                context,
+              ),
+            ),
+          );
+          return withoutRepeatedParts(lastMessages(messages, options?.limit));
         };
       }
       // Bind to `target` (the real adapter), never to the proxy, so

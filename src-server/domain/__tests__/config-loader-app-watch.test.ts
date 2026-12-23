@@ -46,6 +46,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitForNextFileTime } from '../../__test-utils__/file-clock.js';
 
 /**
  * A watcher that arms and then delivers exactly what the test tells it to.
@@ -157,6 +158,7 @@ describe('app config launchability', () => {
       appStats.count = 0;
       await vi.advanceTimersByTimeAsync(4_999);
       expect(appStats.count).toBe(0);
+      waitForNextFileTime(appPath, join(tempDir, 'clock-probe'));
       const before = statSync(appPath, { bigint: true });
       if (kind === 'rewrite') {
         writeFileSync(appPath, '{"defaultModel":"after!"}');
@@ -214,6 +216,7 @@ describe('app config launchability', () => {
     const { revisions, events, watcher } = startLoader();
     await ready(watcher);
 
+    waitForNextFileTime(appPath, join(tempDir, 'clock-probe'));
     writeFileSync(appPath, '{"defaultModel":"model-b"}', 'utf8');
 
     await vi.waitFor(() => expect(revisions).toEqual([1]), {

@@ -8,6 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test, vi } from 'vitest';
+import { waitForNextFileTime } from '../../../__test-utils__/file-clock.js';
 import {
   discoverProjectIconCandidates,
   withDiscoveredProjectIcon,
@@ -159,7 +160,11 @@ describe('project icon discovery', () => {
     probes.length = 0;
     await expect(discoverProjectIconCandidates(root)).resolves.toEqual([]);
     expect(probes).toEqual([root]);
-    writeFileSync(join(root, 'apps', 'web', 'public', 'favicon.png'), PNG);
+    // The cache compares folder times. The probe lives outside the workspace,
+    // because writing it there would change them.
+    const artwork = join(root, 'apps', 'web', 'public');
+    waitForNextFileTime(artwork, join(workspace(), 'clock-probe'));
+    writeFileSync(join(artwork, 'favicon.png'), PNG);
     expect((await discoverProjectIconCandidates(root))[0].relativePath).toBe(
       'apps/web/public/favicon.png',
     );

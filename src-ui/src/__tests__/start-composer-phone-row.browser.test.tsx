@@ -152,13 +152,34 @@ const SHOWS: Record<
   },
 };
 
-const settled = (page: import('@playwright/test').Page) =>
-  page.evaluate(
+/**
+ * The line under the box names the model once React has rendered what the
+ * control's size observer reported, which can take more than two frames. A case
+ * that expects the line there, or gone, waits for that; its own assertions report a
+ * line that never gets there.
+ */
+const settled = async (
+  page: import('@playwright/test').Page,
+  named?: boolean,
+) => {
+  await page.evaluate(
     () =>
       new Promise((done) =>
         requestAnimationFrame(() => requestAnimationFrame(done)),
       ),
   );
+  if (named === undefined) return;
+  await page
+    .waitForFunction(
+      (expected) =>
+        [...document.querySelector('.start-composer__location')!.children].some(
+          (item) => item.textContent?.startsWith('Uses '),
+        ) === expected,
+      named,
+      { timeout: 5_000 },
+    )
+    .catch(() => undefined);
+};
 
 const readBar = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
@@ -270,7 +291,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.getByRole('button', { name: 'Dictate message' }).waitFor();
       const show = async (
         name: keyof typeof NAMES,
-        width: number,
+        width: (typeof WIDTHS)[number],
         marked = false,
       ) => {
         await page.setViewportSize({ width, height: 844 });
@@ -282,7 +303,10 @@ for (const theme of ['dark', 'light'] as const)
           { model: NAMES[name].label, marked },
         );
         // The location line follows the control's label a frame later.
-        await settled(page);
+        await settled(
+          page,
+          marked ? undefined : SHOWS[name][width] !== 'whole',
+        );
         return readBar(page);
       };
       for (const name of Object.keys(NAMES) as Array<keyof typeof NAMES>)
@@ -466,7 +490,7 @@ for (const theme of ['dark', 'light'] as const)
         await page.setViewportSize({ width, height: 844 });
         await page.getByRole('button', { name: 'Dictate message' }).waitFor();
         // The location line follows the control's label a frame later.
-        await settled(page);
+        await settled(page, width === 360);
         const found = {
           field: await box('.start-composer__box'),
           actions: await box('.start-composer__actions'),
@@ -705,3 +729,76 @@ for (const theme of ['dark', 'light'] as const)
       await browser.close();
     }
   });
+
+// Home with no project: no workspace choice, and the folder is a help "i"
+// right after the model's name. The name wraps in its own box rather than
+// sending the "i" to a line of its own (seen at 1080px-wide Android: "Runs on
+// …  Uses Default (recommended)" then a lone "i").
+const helpFixture = fixture
+  .replace(
+    "project={{status: 'ready', label: 'Station', isGlobal: false, folder: 'Runs in kontourai/station'}}",
+    "project={{status: 'ready', label: 'No project', isGlobal: true, folder: 'Chats without a project run in your home folder.', folderIsHelp: true}}",
+  )
+  .replace('workspace={{mode, onChange: setMode}}', '')
+  .replace(
+    "useState({model: 'zai-coding-plan/GLM-5.4', marked: false})",
+    "useState({model: 'Default (recommended)', marked: false})",
+  );
+
+test('the folder\'s "i" stays on the model\'s line at phone widths', async () => {
+  expect(helpFixture).toContain('folderIsHelp: true');
+  expect(helpFixture).not.toContain('workspace={{mode');
+  const { browser, page, errors } = await scrollBrowserFixture(helpFixture);
+  try {
+    // Every width a phone can be: the lone "i" shows only where the Station
+    // and the name share a line and the "i" no longer fits after them.
+    let crowded = 0;
+    const widths = [...Array.from({ length: 51 }, (_, i) => 320 + i * 4), 1440];
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.getByRole('button', { name: 'Dictate message' }).waitFor();
+      await settled(page);
+      const row = await page.evaluate(() => {
+        const location = document.querySelector('.start-composer__location')!;
+        const box = (selector: string) => {
+          const found = location.querySelector(selector);
+          if (!found) return null;
+          const rect = found.getBoundingClientRect();
+          return {
+            top: rect.top,
+            bottom: rect.bottom,
+            left: rect.left,
+            right: rect.right,
+          };
+        };
+        return {
+          model: box('.start-composer__model'),
+          tip: box('.info-tip'),
+          station: box('.start-composer__station'),
+        };
+      });
+      const at = `${width}px`;
+      expect(row.tip, at).not.toBeNull();
+      if (width % 40 === 0)
+        await page.screenshot({ path: `${OUT}/${width}-folder-help.png` });
+      if (!row.model) continue; // Wide enough that the bar shows the name.
+      if (
+        row.station &&
+        row.station.top < row.model.bottom &&
+        row.station.bottom > row.model.top
+      )
+        crowded += 1;
+      // The "i" shares a line with the name: their boxes overlap vertically.
+      expect(row.tip!.top, at).toBeLessThan(row.model.bottom);
+      expect(row.tip!.bottom, at).toBeGreaterThan(row.model.top);
+      // And it follows the name, not the row's far edge.
+      expect(row.tip!.left - row.model.right, at).toBeLessThan(24);
+    }
+    // Some widths put the Station and the name on one line with the "i"
+    // after them, or the sweep never reached the case it guards.
+    expect(crowded).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

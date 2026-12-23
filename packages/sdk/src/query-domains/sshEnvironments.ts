@@ -3,14 +3,15 @@ import {
   type OrchestrationSessionEventWindow,
   withNormalizedAnswerability,
 } from '@kontourai/station-contracts/orchestration';
+import type { StationMachineFacts } from '@kontourai/station-contracts/system-status';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
-import { apiErrorMessage } from '../api-core';
 import { envelopeError } from '../client/api-error-message';
 import { hasCapability } from '../client/capability';
 import {
   authenticatedFetch,
   type ClientRequestOptions,
+  readEnvelopeOrThrow,
   readJsonBody,
   StationHttpError,
 } from '../client/http';
@@ -79,6 +80,8 @@ export type SshEnvironmentState =
        * never started and will never stop; 'managed' for one this connect
        * started or reused. Omitted for `attach` profiles. */
       serverKind?: 'managed' | 'external';
+      /** OS and architecture seen on this connect. Older hosts omit it. */
+      machine?: StationMachineFacts;
     }
   | {
       phase: 'error';
@@ -221,11 +224,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     `${apiBase}/api/environments/ssh${suffix}`,
     init,
   );
-  const result = (await response.json()) as ApiEnvelope<T>;
-  if (!response.ok || !result.success || result.data === undefined) {
-    throw new Error(apiErrorMessage(result, 'SSH environment request failed'));
-  }
-  return result.data;
+  const data = await readEnvelopeOrThrow<T>(response);
+  if (data === undefined) throw new Error('SSH environment request failed');
+  return data;
 }
 
 export function fetchSshEnvironments(): Promise<SshEnvironmentView[]> {
@@ -459,12 +460,7 @@ export function useRemoveSshEnvironmentMutation() {
         `${apiBase}/api/environments/ssh/${encodeURIComponent(id)}`,
         { method: 'DELETE' },
       );
-      const result = (await response.json()) as ApiEnvelope<never>;
-      if (!response.ok || !result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to remove SSH environment'),
-        );
-      }
+      await readEnvelopeOrThrow(response);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({

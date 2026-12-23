@@ -2245,6 +2245,28 @@ describe('SchedulerService', () => {
     expect(providers.find((p) => p.id === 'built-in')).toBeDefined();
   });
 
+  test('the weekly forecast omits a held Project schedule without disabling it', () => {
+    const [held, active] = service.projectWeek(
+      ['unavailable', undefined].map((hold) => ({
+        provider: 'built-in',
+        name: hold ?? 'active',
+        enabled: true,
+        prompt: 'brief',
+        projectId: 'atlas',
+        cron: '0 9 * * 1',
+        ...(hold ? { projectHold: 'unavailable' as const } : {}),
+      })),
+      '2026-12-14',
+    );
+    expect(active?.weekOccurrences?.times).toEqual([
+      '2026-12-14T09:00:00.000Z',
+    ]);
+    expect(held).toMatchObject({
+      enabled: true,
+      weekOccurrences: { times: [], truncated: false },
+    });
+  });
+
   test('addJob and listJobs round-trip', async () => {
     await service.addJob({ name: 'svc-job', prompt: 'hello' });
     const jobs = await service.listJobs();

@@ -531,6 +531,17 @@ export function deriveReadModelSession(options: {
   return nextSession;
 }
 
+/** The summary option for the name a person gave `threadId`'s conversation. */
+export function conversationNameOption(
+  eventStore: Pick<EventStore, 'conversationNamesForThreads'> | undefined,
+  threadId: string,
+): { conversationName?: string } {
+  const conversationName = threadId
+    ? eventStore?.conversationNamesForThreads([threadId]).get(threadId)
+    : undefined;
+  return conversationName === undefined ? {} : { conversationName };
+}
+
 export function buildOrchestrationSessionSummary(options: {
   /** `threadId`: the session's own answer where it differs from its engine's. */
   readDurabilityProfile?: (
@@ -598,6 +609,12 @@ export function buildOrchestrationSessionSummary(options: {
    * same prompt two different ways.
    */
   conversationFirstPromptedTurn?: CanonicalRuntimeEvent;
+  /**
+   * The name a person gave this conversation
+   * (`EventStore.conversationNamesForThreads`). It is the `displayTitle`, over
+   * a delegation's title and every prompt.
+   */
+  conversationName?: string;
   /** Read time for `attachedSourceActivity`; defaults to the wall clock. */
   now?: number;
   /**
@@ -670,6 +687,7 @@ export function buildOrchestrationSessionSummary(options: {
   const reportedApprovalReviewer = extractApprovalReviewer(events);
   const conversationIdentity = extractConversationIdentity(events);
   const displayTitle =
+    options.conversationName ??
     (delegation?.title ? displayPromptTitle(delegation.title) : undefined) ??
     // The conversation's first prompt comes before this thread's own events,
     // so one pass over both lets a meaningful later prompt outrank a
@@ -831,6 +849,9 @@ export function buildOrchestrationSessionSummary(options: {
     ...(delegation ? { delegation } : {}),
     ...(inputOrigin ? { inputOrigin } : {}),
     ...(displayTitle ? { displayTitle } : {}),
+    ...(options.conversationName !== undefined
+      ? { titleSource: 'user' as const }
+      : {}),
     ...effectiveSelection,
     ...((selectionReceipt.requestedModel ?? effectiveSelection.effectiveModel)
       ? {
