@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   mkdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -19,6 +20,23 @@ import {
   stationHomeUpdateRecoverCommand,
 } from '../station-home-update-hold.js';
 
+const { cases } = JSON.parse(
+  readFileSync(
+    join(
+      import.meta.dirname,
+      'fixtures',
+      'station-home-update-hold-cases.json',
+    ),
+    'utf8',
+  ),
+) as {
+  cases: {
+    name: string;
+    state: string | null;
+    backups: string[];
+    held: string | null;
+  }[];
+};
 const makeTempDir = trackTempDirs();
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 let root = '';
@@ -150,6 +168,18 @@ describe('readStationHomeUpdateHold', () => {
     expect(readStationHomeUpdateHold(home)).toBeNull();
     writeFileSync(join(home, 'service', 'stable.json'), 'not json');
     expect(readStationHomeUpdateHold(home)).toBeNull();
+  });
+});
+
+describe('the cases the desktop app checks too', () => {
+  it.each(cases)('$name', ({ state, backups, held }) => {
+    rmSync(backupDir, { recursive: true });
+    for (const name of backups)
+      mkdirSync(join(installRoot, 'runtime', 'update-backups', name));
+    const record = join(installRoot, 'runtime', 'service-state.json');
+    if (state === null) rmSync(record);
+    else writeFileSync(record, state);
+    expect(readStationHomeUpdateHold(home)?.state ?? null).toBe(held);
   });
 });
 

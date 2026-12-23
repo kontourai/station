@@ -146,6 +146,7 @@
     "./station-home-kept-data": "./src/station-home-kept-data.ts",
     "./station-home-update-copy": "./src/station-home-update-copy.ts",
     "./station-home-update-hold": "./src/station-home-update-hold.ts",
+    "./station-home-progress": "./src/station-home-progress.ts",
     "./station-home-update-restore": "./src/station-home-update-restore.ts",
     "./station-home-update-settle": "./src/station-home-update-settle.ts",
     "./harness-questions": "./src/harness-questions.ts",

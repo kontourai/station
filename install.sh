@@ -2330,18 +2330,32 @@ if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher
     try { backups = fs.readdirSync(path.join(runtime, "update-backups")).filter((name) => /^[0-9a-f-]{36}$/.test(name)); } catch {}
     const state = read(process.argv[1]);
     // Unreadable: with an earlier copy there, a person can still settle it.
-    if (!state || typeof state !== "object") process.exit(backups.length > 0 ? 3 : 1);
-    if (state.update?.status === "needs-operator") process.exit(3);
-    if (state.update?.status === "pending") {
-      const holder = read(path.join(runtime, "service-state.lock"));
-      try { if (Number.isInteger(holder?.pid)) { process.kill(holder.pid, 0); process.exit(2); } } catch (error) { if (error?.code === "EPERM") process.exit(2); }
-      process.exit(3);
+    // (The rule is readStationHomeUpdateHold in station-home-update-hold.ts.)
+    const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+    const update = object(state) ? state.update : undefined;
+    if (!object(update) || typeof update.id !== "string" || typeof update.status !== "string") {
+      if (object(state) && update === undefined && "protocol" in state) process.exit(0);
+      process.exit(backups.length > 0 ? 3 : 1);
     }
+    if (update.status !== "pending" && update.status !== "needs-operator") process.exit(0);
+    if (update.status === "pending") {
+      const lock = path.join(runtime, "service-state.lock");
+      const pid = read(lock)?.pid;
+      let running = false;
+      if (Number.isInteger(pid) && pid > 0) try { process.kill(pid, 0); running = true; } catch (error) { running = error?.code === "EPERM"; }
+      if (running) {
+        // After a restart of the computer the id can belong to anything.
+        const started = Date.parse(require("node:child_process").spawnSync("/bin/ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }).stdout ?? "");
+        if (Number.isNaN(started) || started <= fs.statSync(lock).mtimeMs + 60000) process.exit(2);
+      }
+    }
+    process.exit(backups.includes(update.id) ? 3 : 4);
   ' "$launcher_state" || {
     launcher_state_status=$?
     case "$launcher_state_status" in
       2) fail "the Station service in $install_root is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed" ;;
       3) unsettled_update=true ;;
+      4) fail "the last update of the Station service in $install_root did not finish, and left no earlier data to put back. Start the service once so that it can finish: $launcher service start --base=$station_home ; then run this installer again. Nothing was changed" ;;
       *) fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed" ;;
     esac
   }

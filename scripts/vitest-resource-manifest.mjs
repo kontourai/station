@@ -756,6 +756,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'packages/shared/src/__tests__/instance-registry.test.ts',
   // Runs one `sh` to prove the command a refusal names is safe to paste.
   'packages/shared/src/__tests__/station-home-update-hold.test.ts',
+  // Runs small node children to prove when a quiet command is ended.
+  'packages/shared/src/__tests__/station-home-progress.test.ts',
   'packages/shared/src/__tests__/lifecycle-events.test.ts',
   // #2012: a real child runtime races the home maintenance ownership fence.
   'packages/shared/src/__tests__/station-home-lifecycle.test.ts',

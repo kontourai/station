@@ -18,7 +18,8 @@ import {
   recordCorruptionObserved,
   SQLITE_CORRUPTION_MARKER_FILE,
 } from '../sqlite-corruption-marker.js';
-import { createStationHomeBackup,
+import {
+  createStationHomeBackup,
   createStationHomeUpdateBackup,
   readStationHomeBackupManifest,
   readStationHomeRecovery,
@@ -26,13 +27,14 @@ import { createStationHomeBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   StationHomeArchiveError,
-  type StationHomeBackupManifest } from '../station-home-archive.js';
-import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
+  type StationHomeBackupManifest,
+} from '../station-home-archive.js';
 import { acquireStationHomeRuntimeLease } from '../station-home-lifecycle.js';
 import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '../station-home-schema.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 
 const roots: string[] = [];
 

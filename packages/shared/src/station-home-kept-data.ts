@@ -23,6 +23,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
 } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -107,16 +108,42 @@ export function newKeptHomeDataRecord(
   };
 }
 
-/** Null when there is none. A record that cannot be read throws. */
+/** Null when there is none, `damaged` when nobody can say what it said. */
 export function readKeptHomeDataRecord(
   keptDir: string,
-): KeptHomeDataRecord | null {
+): KeptHomeDataRecord | 'damaged' | null {
   const path = join(keptDir, RECORD_FILE);
   if (!existsSync(path)) return null;
-  const record = parseRecord(readFileSync(path, 'utf8'));
-  // Without it nothing says whether the home is whole, so nothing may act.
-  if (!record)
-    throw new Error(`${path} is not a kept-data record this Station can read`);
+  try {
+    return parseRecord(readFileSync(path, 'utf8')) ?? 'damaged';
+  } catch {
+    return 'damaged';
+  }
+}
+
+/**
+ * Sets a damaged record aside and starts another. Whether a restore had
+ * stopped partway is lost, so the home counts as used since: nothing
+ * automatic acts on it, and what a person chooses moves nothing back.
+ */
+export function replaceDamagedRecord(
+  keptDir: string,
+  fingerprint: string,
+  earlierDataFrom: string,
+): KeptHomeDataRecord {
+  const names = readdirSync(keptDir);
+  let n = 1;
+  while (names.includes(`record.damaged-${n}.json`)) n += 1;
+  renameSync(
+    join(keptDir, RECORD_FILE),
+    join(keptDir, `record.damaged-${n}.json`),
+  );
+  const record: KeptHomeDataRecord = {
+    ...newKeptHomeDataRecord(fingerprint, earlierDataFrom),
+    newerData: true,
+    replaced: names.filter((name) => /^replaced-\d+$/.test(name)).at(-1) ?? '',
+  };
+  writeKeptHomeDataRecord(keptDir, record);
   return record;
 }
 
@@ -199,7 +226,7 @@ export interface KeptHomeData {
   path: string;
   bytes: number;
   copies: KeptHomeDataCopy[];
-  /** A stopped restore needs them, or nothing says that it does not. */
+  /** A stopped restore needs them. */
   inUse: boolean;
 }
 
@@ -220,16 +247,12 @@ function measure(path: string): { bytes: number; changed: number } {
 function keptData(root: string, id: string): KeptHomeData | null {
   const path = join(root, id);
   if (!lstatSync(path).isDirectory()) return null;
-  const names = readdirSync(path).filter((name) => name !== RECORD_FILE);
+  // Not the record, a damaged one, or what a power cut left of writing one.
+  const names = readdirSync(path).filter((name) => !name.startsWith('record.'));
   if (names.length === 0) return null;
-  let record: KeptHomeDataRecord | null = null;
-  let inUse = false;
-  try {
-    record = readKeptHomeDataRecord(path);
-    inUse = record?.phase === 'moving' || record?.phase === 'copying';
-  } catch {
-    inUse = true;
-  }
+  const found = readKeptHomeDataRecord(path);
+  const record = found === 'damaged' ? null : found;
+  const inUse = record?.phase === 'moving' || record?.phase === 'copying';
   const copies = names.sort().map((name): KeptHomeDataCopy => {
     const { bytes, changed } = measure(join(path, name));
     const made = name === KEPT_EARLIER_COPY ? record?.earlierDataFrom : '';

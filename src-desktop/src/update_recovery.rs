@@ -19,9 +19,9 @@ use tauri_plugin_dialog::{
 pub(crate) const UNSETTLED: &str =
     "An update did not finish, and the earlier data was not put back.";
 pub(crate) const SETTLE_OPERATION: &str = "settleUpdate";
-/// The launcher's own limit for copying a home (`homeSnapshotTimeoutMs`), and
-/// time to stop and start its service.
-pub(crate) const SETTLE_TIMEOUT: Duration = Duration::from_secs(45 * 60);
+/// Without a sign of progress, as in the launcher (`homeSnapshotTimeoutMs`),
+/// and more than stopping and starting its service takes.
+pub(crate) const SETTLE_QUIET_LIMIT: Duration = Duration::from_secs(30 * 60);
 
 const RESTORE_EARLIER: &str = "Restore earlier data…";
 const USE_CURRENT: &str = "Use current data…";

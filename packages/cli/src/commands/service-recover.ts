@@ -162,7 +162,7 @@ export async function runServiceRecover(
   const problem = choices.problems[use];
   if (problem)
     throw new Error(
-      `Nothing was changed: ${describeUpdateChoiceProblem(problem)}`,
+      `Nothing was changed: ${describeUpdateChoiceProblem(problem, choices.missingBytes[use])}`,
     );
   // Through the service manager: a launcher that is only killed is started
   // again, and an installed one restores on every start.

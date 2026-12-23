@@ -33,6 +33,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  statSync,
   symlinkSync,
   unlinkSync,
   writeFileSync,
@@ -52,6 +53,7 @@ import {
   assertWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from '../windows-path-trust.js';
+import { windowsSystemUtilityPath } from '../windows-system-utility.mjs';
 import {
   activeVersionDir,
   assertSafeRemoveTarget,
@@ -458,53 +460,104 @@ function serviceUnitState(
  */
 function readLauncherState(
   paths: Paths,
-): 'absent' | 'settled' | 'updating' | 'unsettled' {
+): 'absent' | 'settled' | 'updating' | 'unsettled' | 'nothing-to-restore' {
   const { state: file, runtime } = serviceUpdatePaths(paths.installRoot);
   if (!existsSync(file)) return 'absent';
-  const read = (path: string): unknown => {
-    try {
-      return JSON.parse(readFileSync(path, 'utf8'));
-    } catch {
-      return undefined;
-    }
-  };
-  const state = read(file);
-  if (!isObjectRecord(state))
-    // Unreadable: with an earlier copy there, a person can still settle it.
-    return hasUpdateBackup(runtime)
-      ? 'unsettled'
-      : fail(
-          `the Station service launcher state is unreadable: ${file}; nothing was changed`,
-        );
-  const status = isObjectRecord(state.update) ? state.update.status : undefined;
-  if (status === 'needs-operator') return 'unsettled';
-  if (status !== 'pending') return 'settled';
-  const holder = read(join(runtime, 'service-state.lock'));
-  return isObjectRecord(holder) && processIsThere(holder.pid)
-    ? 'updating'
-    : 'unsettled';
+  const state = readJsonOrUndefined(file);
+  const update = isObjectRecord(state) ? state.update : undefined;
+  const backups = updateBackupNames(runtime);
+  if (
+    isObjectRecord(update) &&
+    typeof update.id === 'string' &&
+    typeof update.status === 'string'
+  ) {
+    if (update.status !== 'pending' && update.status !== 'needs-operator')
+      return 'settled';
+    if (update.status === 'pending' && launcherIsRunning(runtime))
+      return 'updating';
+    return backups.includes(update.id) ? 'unsettled' : 'nothing-to-restore';
+  }
+  if (
+    isObjectRecord(state) &&
+    state.update === undefined &&
+    'protocol' in state
+  )
+    return 'settled';
+  // Unreadable: with an earlier copy there, a person can still settle it.
+  return backups.length > 0
+    ? 'unsettled'
+    : fail(
+        `the Station service launcher state is unreadable: ${file}; nothing was changed`,
+      );
 }
 
-/** As `updateBackups` in station-home-update-hold.ts, which this small
- * program embedded in install.ps1 does not carry. */
-function hasUpdateBackup(runtime: string): boolean {
+function readJsonOrUndefined(path: string): unknown {
   try {
-    return readdirSync(join(runtime, 'update-backups')).some((name) =>
-      /^[0-9a-f-]{36}$/.test(name),
-    );
+    return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-function processIsThere(pid: unknown): boolean {
+/** As `updateBackups` in station-home-update-hold.ts, whose rule this is;
+ * the small program embedded in install.ps1 does not carry that module. */
+function updateBackupNames(runtime: string): string[] {
+  try {
+    return readdirSync(join(runtime, 'update-backups')).filter((name) =>
+      /^[0-9a-f-]{36}$/.test(name),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Whether the process the launcher's lock names is still that launcher. After
+ * a restart of the computer its id can belong to anything, and waiting for
+ * that to finish would never end.
+ */
+function launcherIsRunning(runtime: string): boolean {
+  const lock = join(runtime, 'service-state.lock');
+  const holder = readJsonOrUndefined(lock);
+  const pid = isObjectRecord(holder) ? holder.pid : undefined;
   if (typeof pid !== 'number' || !Number.isInteger(pid) || pid < 1)
     return false;
   try {
     process.kill(pid, 0);
-    return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
+    if ((error as NodeJS.ErrnoException).code !== 'EPERM') return false;
+  }
+  const startedAt = processStartedAt(pid);
+  // A launcher takes the lock after it started; a minute for clock changes.
+  return startedAt === null || startedAt <= statSync(lock).mtimeMs + 60_000;
+}
+
+/** Null when it cannot be told. */
+function processStartedAt(pid: number): number | null {
+  const [program, args] =
+    process.platform === 'win32'
+      ? [
+          windowsSystemUtilityPath('powershell'),
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `(Get-Process -Id ${pid}).StartTime.ToUniversalTime().ToString('o')`,
+          ],
+        ]
+      : ['/bin/ps', ['-o', 'lstart=', '-p', String(pid)]];
+  try {
+    const started = Date.parse(
+      spawnSync(program, args, {
+        encoding: 'utf8',
+        env: { ...process.env, LC_ALL: 'C' },
+        timeout: 30_000,
+        windowsHide: true,
+      }).stdout.trim(),
+    );
+    return Number.isNaN(started) ? null : started;
+  } catch {
+    return null;
   }
 }
 
@@ -823,6 +876,10 @@ export async function installArchive(context: Context): Promise<number> {
   if (launcherState === 'updating')
     fail(
       `the Station service in ${paths.installRoot} is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed`,
+    );
+  if (launcherState === 'nothing-to-restore')
+    fail(
+      `the last update of the Station service in ${paths.installRoot} did not finish, and left no earlier data to put back. Start the service once so that it can finish: "${paths.launcher}" service start --base="${paths.stationHome}" ; then run this installer again. Nothing was changed`,
     );
   if (launcherState === 'unsettled')
     return refuseUnsettledUpdate(context, request, paths);

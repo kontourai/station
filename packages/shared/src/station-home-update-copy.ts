@@ -8,6 +8,15 @@ import type {
   StationHomeUpdateChoices,
 } from './station-home-update-settle.js';
 
+/** Rounded up: freeing what it says has to be enough. */
+export function describeBytesToFree(bytes: number): string {
+  let step = 1;
+  while (bytes / step >= 1000) step *= 1000;
+  return describeBytes(
+    step === 1 ? bytes : Math.ceil((bytes / step) * 10) * (step / 10),
+  );
+}
+
 export function describeBytes(bytes: number): string {
   const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
   let value = bytes;
@@ -33,8 +42,11 @@ export function describeMoment(
 
 export function describeUpdateChoiceProblem(
   problem: StationHomeUpdateChoiceProblem,
+  missingBytes = 0,
 ): string {
   switch (problem) {
+    case 'no-room':
+      return `the disk with your Station data is too full. Free at least ${describeBytesToFree(missingBytes)}, then try again`;
     case 'earlier-unreadable':
       return 'the earlier copy cannot be read';
     case 'current-too-new':
@@ -58,11 +70,14 @@ export function describeStationHomeUpdateChoices({
   earlier,
   current,
   problems,
+  missingBytes,
 }: StationHomeUpdateChoices): StationHomeUpdateChoiceText {
   const target = hold.targetVersion ? ` to Station ${hold.targetVersion}` : '';
   const problem = (choice: StationHomeUpdateChoice) => {
     const found = problems[choice];
-    return found ? describeUpdateChoiceProblem(found) : null;
+    return found
+      ? describeUpdateChoiceProblem(found, missingBytes[choice])
+      : null;
   };
   const { files, bytes } = current.missing;
   // The dates are what a person chooses by, so they may not read the same.
@@ -89,6 +104,9 @@ export function describeStationHomeUpdateChoices({
             ? [
                 `Some data from before the update is missing: ${files} ${files === 1 ? 'file' : 'files'}, ${describeBytes(bytes)}.`,
               ]
+            : []),
+          ...(current.partlyKeptAside
+            ? ['Some of your data is only in the folder with the kept copies.']
             : []),
           'The earlier copy is kept.',
         ],

@@ -1,0 +1,158 @@
+{
+  "$comment": "Whether a home is held for an unfinished update, for a service of this home. Read by station-home-update-hold.test.ts and by src-desktop/src/unsettled_update.rs, so the two checks cannot drift apart. `state` is runtime/service-state.json as text, or null when there is none.",
+  "cases": [
+    {
+      "name": "a running update",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"pending\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "pending"
+    },
+    {
+      "name": "a launcher that gave up",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "needs-operator"
+    },
+    {
+      "name": "a committed update whose backup is not swept yet",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"committed\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": null
+    },
+    {
+      "name": "a rolled-back update whose backup is not swept yet",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"rolled-back\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": null
+    },
+    {
+      "name": "a failed update whose backup is not swept yet",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"failed\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": null
+    },
+    {
+      "name": "a status this version does not know",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"later\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": null
+    },
+    {
+      "name": "no earlier copy",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [],
+      "held": null
+    },
+    {
+      "name": "only the copy of another update",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": ["7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+      "held": null
+    },
+    {
+      "name": "a record without an update",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\"}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": null
+    },
+    {
+      "name": "a record without an update, and no earlier copy",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\"}",
+      "backups": [],
+      "held": null
+    },
+    {
+      "name": "no record",
+      "state": null,
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "no record, and no earlier copy",
+      "state": null,
+      "backups": [],
+      "held": null
+    },
+    {
+      "name": "a record cut short",
+      "state": "{\"protocol\":1,\"acti",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "a record cut short, and no earlier copy",
+      "state": "{\"protocol\":1,\"acti",
+      "backups": [],
+      "held": null
+    },
+    {
+      "name": "an empty record",
+      "state": "",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "a record that is not an object",
+      "state": "[]",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "a record that is null",
+      "state": "null",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "an object that is not a launcher record",
+      "state": "{}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "an update that is null",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": null}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "an update without an id",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"status\": \"needs-operator\"}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "an update without a status",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\"}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "an update whose id is not text",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": 7, \"status\": \"pending\"}}",
+      "backups": ["0f8fad5b-d9cb-469f-a165-70867728950e"],
+      "held": "unreadable"
+    },
+    {
+      "name": "a half-written copy",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [".0f8fad5b-d9cb-469f-a165-70867728950e.1.x.tmp"],
+      "held": null
+    },
+    {
+      "name": "a folder that is not an update id",
+      "state": "x",
+      "backups": ["0F8FAD5B-D9CB-469F-A165-70867728950E"],
+      "held": null
+    },
+    {
+      "name": "two copies, the update names one",
+      "state": "{\"protocol\": 1, \"activeVersion\": \"1.0.0\", \"update\": {\"id\": \"0f8fad5b-d9cb-469f-a165-70867728950e\", \"status\": \"needs-operator\", \"fromVersion\": \"1.0.0\", \"targetVersion\": \"1.1.0\", \"attempts\": 1}}",
+      "backups": [
+        "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "0f8fad5b-d9cb-469f-a165-70867728950e"
+      ],
+      "held": "needs-operator"
+    }
+  ]
+}

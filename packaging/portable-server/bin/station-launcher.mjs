@@ -59,6 +59,10 @@ const SERVICE_STATE_LOCK = 'service-state.lock';
 const VERSION_SENTINEL = '.station-install-complete';
 /** `service update-home reserve` when something else has the home. */
 const HOME_IN_USE_EXIT_CODE = 75;
+/** `station-home-progress.ts`: a version's sign that a home copy goes on. */
+const HOME_PROGRESS_LINE = 'station-home-progress';
+/** Runs this file as the process that waits for a version's command. */
+const WAIT_FOR_COMMAND = '--wait-for-command';
 
 /**
  * Production timings. `service run` gives its detached server and UI 60 s to
@@ -74,6 +78,7 @@ export const DEFAULT_TIMINGS = Object.freeze({
   ownStopTimeoutMs: 60_000,
   handoffAckMs: 15_000,
   preparedTimeoutMs: 240_000,
+  /** Without progress, not in all (`waitForCommand`). */
   homeSnapshotTimeoutMs: 30 * 60_000,
   // Self-supervision (see selfSupervised): the first relaunch waits what
   // systemd's RestartSec=5 does, each further one twice as long up to a
@@ -992,13 +997,25 @@ class Launcher {
 
   runVersionCommand(version, args) {
     const paths = versionPaths(this.installRoot, version);
-    const result = spawnSync(paths.node, [paths.entry, ...args], {
-      cwd: paths.dir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      encoding: 'utf8',
-      timeout: this.timings.homeSnapshotTimeoutMs,
-      windowsHide: true,
-    });
+    // Synchronous on purpose: nothing else, a stop included, may come between
+    // the steps of an update. So another process watches for progress.
+    const result = spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.url),
+        WAIT_FOR_COMMAND,
+        String(this.timings.homeSnapshotTimeoutMs),
+        paths.node,
+        paths.entry,
+        ...args,
+      ],
+      {
+        cwd: paths.dir,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        windowsHide: true,
+      },
+    );
     if (result.status !== 0) {
       const detail = (
         result.stderr ||
@@ -1621,6 +1638,60 @@ async function superviseRuns(installRoot, childArgs) {
   }
 }
 
+/**
+ * Runs a command and ends it only when it says nothing for `quietMs`: a home
+ * can be of any size, so its backup or restore has no total limit. A version
+ * from before progress was reported says nothing, and so gets `quietMs` in
+ * all, as it always did. Passes on what the command says, without the
+ * progress, and its exit code.
+ */
+function waitForCommand([quietMs, program, ...args]) {
+  return new Promise((resolve) => {
+    const child = spawn(program, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+    let timer;
+    let pending = '';
+    let quiet = false;
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        quiet = true;
+        child.kill('SIGKILL');
+      }, Number(quietMs));
+    };
+    wait();
+    child.stdout.on('data', (chunk) => {
+      wait();
+      process.stdout.write(chunk);
+    });
+    child.stderr.setEncoding('utf8');
+    child.stderr.on('data', (chunk) => {
+      wait();
+      const lines = (pending + chunk).split('\n');
+      pending = lines.pop();
+      for (const line of lines)
+        if (line !== HOME_PROGRESS_LINE) process.stderr.write(`${line}\n`);
+    });
+    const finish = (code, problem) => {
+      clearTimeout(timer);
+      if (pending) process.stderr.write(`${pending}\n`);
+      if (problem) process.stderr.write(`${problem}\n`);
+      // Not process.exit, which would drop what is still being written.
+      process.exitCode = code;
+      resolve(code);
+    };
+    child.once('error', (error) => finish(1, String(error)));
+    child.once('close', (code) =>
+      finish(
+        code ?? 1,
+        quiet ? `stopped after ${Number(quietMs)} ms without progress` : '',
+      ),
+    );
+  });
+}
+
 async function main(argv = process.argv.slice(2)) {
   const launcherPath = fileURLToPath(import.meta.url);
   const installRoot = dirname(dirname(launcherPath));
@@ -1650,7 +1721,9 @@ function isEntryPoint() {
   }
 }
 
-if (isEntryPoint()) {
+if (isEntryPoint() && process.argv[2] === WAIT_FOR_COMMAND) {
+  await waitForCommand(process.argv.slice(3));
+} else if (isEntryPoint()) {
   main().then(
     (code) => process.exit(code ?? 0),
     (error) => {
