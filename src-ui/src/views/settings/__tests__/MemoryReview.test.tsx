@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { Profiler } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { toastStore } from '../../../contexts/ToastContext';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { MemoryReview } from '../MemoryReview';
 
@@ -22,6 +23,20 @@ const state = vi.hoisted(() => ({
   apiBase: 'https://station-0.example.test',
   hosts: 0,
 }));
+const show = vi.spyOn(toastStore, 'show');
+/** The card a decision is about is gone, so its result is a toast. */
+const toasted = (message: string | RegExp) =>
+  waitFor(() =>
+    expect(show).toHaveBeenCalledWith(
+      typeof message === 'string' ? message : expect.stringMatching(message),
+      undefined,
+      4000,
+      undefined,
+      undefined,
+      expect.any(String),
+    ),
+  );
+
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useFeaturePreviewsQuery: () => ({
@@ -41,6 +56,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 
 const clients: QueryClient[] = [];
 beforeEach(() => {
+  show.mockClear();
   state.enabled = true;
   state.authorityKey = 'owner';
   state.hosts += 1;
@@ -211,9 +227,7 @@ test('shows the conflict with both pieces of evidence and records a decision wit
     expect(calls.some((call) => call.url.endsWith('/open'))).toBe(true),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Use new' }));
-  expect(
-    await screen.findByText(/Saved as a note\. Decide this directly/),
-  ).toBeTruthy();
+  await toasted(/^Saved as a note\. Decide this directly/);
   expect(document.activeElement?.getAttribute('aria-label')).toBe(
     'Review memory',
   );
@@ -256,7 +270,7 @@ test('retrying Remember after a lost reply reuses the key until the choice chang
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
   }
   fireEvent.click(screen.getByRole('button', { name: 'Don’t save' }));
-  await screen.findByText('Saved.');
+  await toasted('Saved.');
   const writes = calls.filter(({ url }) => url.endsWith('/decision'));
   expect(writes).toHaveLength(3);
   expect(writes[0]?.body).toEqual({
@@ -349,7 +363,7 @@ test('a correction is sent as the value the person typed, from the overflow menu
     target: { value: 'MariaDB' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Save correction' }));
-  expect(await screen.findByText('Saved.')).toBeTruthy();
+  await toasted('Saved.');
   const writes = calls.filter((call) => call.url.endsWith('/decision'));
   expect(writes[0]?.body?.correctedValue).toBe('SQLite');
   expect(writes[1]?.body?.requestKey).not.toBe(writes[0]?.body?.requestKey);
@@ -468,7 +482,7 @@ test('a repeated routine requires review and a fresh owner read before exporting
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(click).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('This routine has changed.')).toBeTruthy();
+    await toasted('This routine has changed.');
     expect(screen.queryByRole('button', { name: 'Draft skill' })).toBeNull();
     expect(calls.filter((call) => call.url.endsWith('/queue'))).toHaveLength(3);
     expect(calls.every((call) => call.method === 'GET')).toBe(true);
@@ -604,7 +618,7 @@ test('correcting a search result binds it to the current claim and a change of o
   expect((editor as HTMLTextAreaElement).value).toBe('Postgres');
   fireEvent.change(editor, { target: { value: 'MariaDB' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send for review' }));
-  await screen.findByText('Ready for review.');
+  await toasted('Ready for review.');
   expect(calls.find((call) => call.url.endsWith('/proposals'))?.body).toEqual({
     requestKey: expect.any(String),
     draft: { replaces: 'old', value: 'MariaDB' },

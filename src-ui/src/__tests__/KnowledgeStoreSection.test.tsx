@@ -375,7 +375,9 @@ describe('KnowledgeStoreSection', () => {
     render(<KnowledgeStoreSection />);
 
     expect(screen.getByText('Personal knowledge is off')).toBeTruthy();
-    expect(screen.getByText(/^Optional\./)).toBeTruthy();
+    expect(
+      screen.getByText('Notes your agents can look up in any Project.'),
+    ).toBeTruthy();
     expect(
       screen.getByText(/Nothing is added until you choose it/),
     ).toBeTruthy();

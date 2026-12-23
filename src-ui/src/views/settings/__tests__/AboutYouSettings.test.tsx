@@ -77,10 +77,12 @@ describe('Settings › About you', () => {
     mount();
     await ready();
     fireEvent.click(radio('Researcher'));
+    // The preview is what Station holds, so it waits for the save.
+    expect(screen.queryByTestId('about-you-preview')).toBeNull();
+    expect(await screen.findByText('Saved')).toBeTruthy();
     expect(screen.getByTestId('about-you-preview').textContent).toBe(
       buildUserProfileContextBlock({ role: 'researcher' }),
     );
-    expect(await screen.findByText('Saved')).toBeTruthy();
     expect(await S.persisted()).toEqual({ role: 'researcher' });
 
     fireEvent.click(radio('I build them'));

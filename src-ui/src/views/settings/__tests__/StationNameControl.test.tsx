@@ -20,7 +20,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateConfigMutation: () => state.update,
 }));
 
-import { describeStationFailure } from '../../../utils/stationFailure';
 import { StationNameControl } from '../StationNameControl';
 
 function renderControl(onDone?: () => void) {

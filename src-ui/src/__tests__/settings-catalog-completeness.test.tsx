@@ -942,6 +942,13 @@ const saveRetry = () =>
     { name: 'Save' },
   );
 
+/** Rows keep an empty status region ready, so the page has several. */
+const statusText = () =>
+  screen
+    .getAllByRole('status')
+    .map((region) => region.textContent)
+    .join(' ');
+
 describe('settings catalog completeness', () => {
   beforeEach(() => {
     storagePreviewEnabled = false;
@@ -3140,7 +3147,7 @@ describe('settings catalog completeness', () => {
       await renderSettings();
       const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
       fireEvent.change(filter, { target: { value: title } });
-      expect(screen.getByRole('status').textContent).toContain(reason);
+      expect(statusText()).toContain(reason);
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       expect(document.activeElement).toBe(filter);
       expect(
@@ -3221,9 +3228,7 @@ describe('settings catalog completeness', () => {
       screen.getByRole('searchbox', { name: 'Filter settings' }),
       { target: { value: 'nothing-matches-this-setting' } },
     );
-    expect(screen.getByRole('status').textContent).toContain(
-      'No settings match',
-    );
+    expect(statusText()).toContain('No settings match');
     const picker = screen.getByRole('combobox', {
       name: 'Settings section',
     }) as HTMLSelectElement;

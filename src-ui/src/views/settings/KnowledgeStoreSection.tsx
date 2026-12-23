@@ -233,7 +233,9 @@ function PersonalFolders({
     );
   if (capabilities.isPending)
     return <SkeletonBlock count={1} label="Checking folder access" />;
-  if (!canConnect && !folders.length) return null;
+  // An open form stays while the permission is checked again, also for the
+  // first folder.
+  if (!canConnect && !folders.length && !(checking && open)) return null;
   return (
     <div className="content-stack">
       <PageRow
