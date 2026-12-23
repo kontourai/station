@@ -293,18 +293,20 @@ test('creating a library moves focus from the withdrawn button to its confirmati
     defaultOptions: { queries: { retry: false } },
   });
   clients.push(client);
-  render(
+  const page = () => (
     <QueryClientProvider client={client}>
       <ProjectKnowledgeSources
         slug="acme"
         projectId="project-acme"
         authority={authority}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(page());
   const create = await screen.findByRole('button', { name: 'Create library' });
   create.focus();
-  // A double press still creates one library.
+  // On a settled page a double press still creates one library.
+  view.rerender(page());
   fireEvent.click(create);
   fireEvent.click(create);
   const notice = await screen.findByText('Created Notes.');

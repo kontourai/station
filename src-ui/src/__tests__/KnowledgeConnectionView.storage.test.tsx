@@ -41,6 +41,8 @@ let writes: Array<{
 /** Set to hold the connections read that follows a save. */
 let holdReads: Array<() => void> | undefined;
 let client: QueryClient;
+/** An update from above. After it, a press that sets nothing new draws nothing. */
+let settlePage: () => void;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -98,11 +100,13 @@ beforeEach(async () => {
   client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  render(
+  const page = () => (
     <QueryClientProvider client={client}>
       <KnowledgeConnectionView />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(page());
+  settlePage = () => view.rerender(page());
   fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
   await screen.findByLabelText('Data directory');
 });
@@ -242,6 +246,7 @@ test.each([
       await screen.findByRole('alert');
     }
     const before = writes.length;
+    settlePage();
 
     // A second press and an edit land before the page shows that a save started.
     press('Save');
