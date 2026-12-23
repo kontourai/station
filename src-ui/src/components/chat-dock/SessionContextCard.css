@@ -408,6 +408,9 @@
   > [data-chat-details-section]
 ) {
   gap: 0;
+  /* The inspector's card fills its panel; its rows stay packed at the top
+     instead of stretching to share the extra height. */
+  align-content: start;
 }
 
 .chat-inspector__details.session-context-card:has(> [data-chat-details-section])
@@ -415,6 +418,11 @@
   + section {
   border-block-start: 0;
   padding-block-start: 0;
+}
+
+.chat-inspector__details.session-context-card:has(> [data-chat-details-section])
+  > section {
+  gap: 0;
 }
 
 /* Customize closes the scroll, set apart from Work. */
