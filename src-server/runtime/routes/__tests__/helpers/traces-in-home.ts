@@ -14,10 +14,20 @@ import { DatabaseSync } from 'node:sqlite';
  * Every place under `home` that still holds one of `words`: a file by its
  * path, a database table as `file#table`, and `file#freed` when only the
  * bytes a deleted row left behind hold it.
+ *
+ * A search table (FTS5) keeps its words in a hidden table of its own, without
+ * the letters a word shares with the one before it, and keeps them after the
+ * row is deleted. So databases are also searched for each word without its
+ * first letters: choose words that begin like no other.
  */
 export function tracesInHome(home: string, words: readonly string[]): string[] {
   const found = new Set<string>();
   const holds = (bytes: Buffer) => words.some((word) => bytes.includes(word));
+  const stored = words.flatMap((word) =>
+    word.length > 8 ? [word, word.slice(3)] : [word],
+  );
+  const databaseHolds = (bytes: Buffer) =>
+    stored.some((word) => bytes.includes(word));
   const scratch = mkdtempSync(join(tmpdir(), 'traces-in-home-'));
   try {
     for (const entry of readdirSync(home, {
@@ -56,8 +66,10 @@ export function tracesInHome(home: string, words: readonly string[]): string[] {
             rows.some((row) =>
               Object.values(row).some(
                 (value) =>
-                  (typeof value === 'string' && holds(Buffer.from(value))) ||
-                  (value instanceof Uint8Array && holds(Buffer.from(value))),
+                  (typeof value === 'string' &&
+                    databaseHolds(Buffer.from(value))) ||
+                  (value instanceof Uint8Array &&
+                    databaseHolds(Buffer.from(value))),
               ),
             )
           ) {
@@ -68,7 +80,7 @@ export function tracesInHome(home: string, words: readonly string[]): string[] {
       } finally {
         db.close();
       }
-      if (!inRows && (holds(bytes) || (log && holds(log))))
+      if (!inRows && (databaseHolds(bytes) || (log && databaseHolds(log))))
         found.add(`${place}#freed`);
     }
   } finally {

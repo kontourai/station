@@ -223,7 +223,7 @@ const KNOWN_LEFTOVERS = [
 
 test('after Delete nothing else in the home still knows the Project', async () => {
   const f = await projectAuthorityFixture();
-  const word = 'zimtlaterne';
+  const word = 'qxzimtlaterne';
   const { id } = f.project;
   const slug = f.project.slug;
   const route = `/api/projects/${slug}`;
