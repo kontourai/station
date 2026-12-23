@@ -125,6 +125,8 @@ and Escape dismisses it from the draft. A keyboard-focused trigger opens the
 modal surface with its usual focus management.
 
 A surface that owns focus on close can set `restoreFocusOnClose={false}`.
+A caller can also turn it off while the dialog is open, which leaves focus where
+it is: New Project does this when Create succeeds, so the new page takes focus.
 Open chat uses this to return focus to its opener on dismissal and move focus
 to the selected chat's composer when it becomes ready.
 
