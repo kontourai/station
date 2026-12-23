@@ -1310,6 +1310,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // context and generation CLIs, for a release-candidate producer set.
   // Single-shot spawns under owned temp dirs, no wall-clock assertion.
   'scripts/__tests__/release-candidate-staging.test.ts',
+  // Generates throwaway updater keys and signs small archives through the pinned
+  // Tauri CLI as real children. Single-shot spawns, no wall-clock assertion.
+  'scripts/__tests__/sign-desktop-updates.test.ts',
   // Release lifecycle commands own bounded CLI/Git children and private fixture receipts.
   'scripts/__tests__/release-promotion.test.ts',
   'scripts/__tests__/promote-store-release.test.ts',
