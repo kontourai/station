@@ -60,7 +60,8 @@ function currentLook(
 }
 
 const ANNOUNCER = 'data-action-announcer';
-const BUSY = ', busy';
+/** Long enough to be spoken, short enough not to be found later. */
+const ENDED_MESSAGE_MS = 5_000;
 
 /**
  * The hidden live region that speaks for the control. It sits in the control's
@@ -80,13 +81,6 @@ function announcer(control: HTMLElement): HTMLElement {
   return region;
 }
 
-/** Drops ended messages, so nobody finds one later while reading the page. */
-function readyAnnouncer(control: HTMLElement) {
-  announcer(control);
-  for (const region of control.ownerDocument.querySelectorAll(`[${ANNOUNCER}]`))
-    if (!region.textContent?.endsWith(BUSY)) region.textContent = '';
-}
-
 /**
  * Tells the person who pressed a control that it is busy, then how it ended.
  * A control nobody pressed stays quiet.
@@ -104,9 +98,16 @@ function usePressAnnouncements(
     const last = press.current;
     if (!last || last.busy === pending) return;
     last.busy = pending;
-    last.region.textContent =
-      last.name + (pending ? BUSY : `, ${outcome ?? 'no longer busy'}`);
-    if (!pending) press.current = null;
+    if (pending) {
+      last.region.textContent = `${last.name}, busy`;
+      return;
+    }
+    const ended = `${last.name}, ${outcome ?? 'no longer busy'}`;
+    last.region.textContent = ended;
+    press.current = null;
+    setTimeout(() => {
+      if (last.region.textContent === ended) last.region.textContent = '';
+    }, ENDED_MESSAGE_MS);
   }, [pending, outcome]);
   // A control that goes away while busy takes its message with it.
   useEffect(
@@ -115,14 +116,32 @@ function usePressAnnouncements(
     },
     [],
   );
-  return (control: HTMLElement) => {
-    // Named now: the label may change once the action is pending.
-    const name =
-      control.getAttribute('aria-label') ?? control.textContent?.trim();
-    press.current = name
-      ? { region: announcer(control), name, busy: false }
-      : null;
+  return {
+    pressed(control: HTMLElement) {
+      // Named now: the label may change once the action is pending.
+      const name =
+        control.getAttribute('aria-label') ?? control.textContent?.trim();
+      press.current = name
+        ? { region: announcer(control), name, busy: false }
+        : null;
+    },
+    /** A press that started nothing is not the cause of later work. */
+    left() {
+      if (!press.current?.busy) press.current = null;
+    },
   };
+}
+
+/**
+ * One key press is one activation. A control that keeps its focus while busy
+ * would otherwise be pressed again, by the same held key, the moment it ends.
+ */
+function useHeldKey(unavailable: boolean) {
+  const key = useRef<'up' | 'down' | 'spent'>('up');
+  useEffect(() => {
+    if (unavailable && key.current === 'down') key.current = 'spent';
+  }, [unavailable]);
+  return key;
 }
 
 export const ActionControl = forwardRef<HTMLButtonElement, ActionControlProps>(
@@ -140,6 +159,8 @@ export const ActionControl = forwardRef<HTMLButtonElement, ActionControlProps>(
       children,
       onFocus,
       onBlur,
+      onKeyDown,
+      onKeyUp,
       onClick,
       ...props
     }: ActionControlProps,
@@ -151,7 +172,8 @@ export const ActionControl = forwardRef<HTMLButtonElement, ActionControlProps>(
     const [hasFocus, setHasFocus] = useState(false);
     const unavailable = Boolean(disabled) || pending;
     const held = unavailable && hasFocus;
-    const recordPress = usePressAnnouncements(pending, outcome);
+    const announce = usePressAnnouncements(pending, outcome);
+    const key = useHeldKey(unavailable);
 
     const look = currentLook(variant, tone);
     const classes = [
@@ -181,22 +203,37 @@ export const ActionControl = forwardRef<HTMLButtonElement, ActionControlProps>(
         aria-busy={props['aria-busy'] ?? (pending || undefined)}
         onFocus={(event) => {
           setHasFocus(true);
-          readyAnnouncer(event.currentTarget);
+          announcer(event.currentTarget);
           onFocus?.(event);
         }}
         onBlur={(event) => {
           // Switching windows also blurs, but leaves this the active element.
           const root = event.currentTarget.getRootNode() as Document;
-          if (root.activeElement !== event.currentTarget) setHasFocus(false);
+          if (root.activeElement !== event.currentTarget) {
+            setHasFocus(false);
+            announce.left();
+          }
+          key.current = 'up';
           onBlur?.(event);
         }}
+        onKeyDown={(event) => {
+          if (!event.repeat) key.current = unavailable ? 'spent' : 'down';
+          onKeyDown?.(event);
+        }}
+        onKeyUp={(event) => {
+          // Space presses on release.
+          if (event.key === ' ' && key.current === 'spent')
+            event.preventDefault();
+          key.current = 'up';
+          onKeyUp?.(event);
+        }}
         onClick={(event) => {
-          if (held) {
+          if (held || key.current === 'spent') {
             event.preventDefault();
             event.stopPropagation();
             return;
           }
-          recordPress(event.currentTarget);
+          announce.pressed(event.currentTarget);
           onClick?.(event);
         }}
       >

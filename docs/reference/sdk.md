@@ -4851,7 +4851,8 @@ the kit tokens alone
 It owns disabled/busy rendering. A browser takes keyboard focus off a disabled
 button, so a control that becomes unavailable while a person is on it stays
 focused with `aria-disabled` and refuses every press. Once they leave, it is
-disabled natively, and it never takes focus back. After a press, `pending` tells
+disabled natively, and it never takes focus back. A key held through the wait
+does not press it again. After a press, `pending` tells
 a screen reader "Save, busy" and then "Save, no longer busy". Set the optional
 `outcome` to `done` or `failed` in the update that clears `pending` to say how it
 ended instead

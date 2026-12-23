@@ -566,7 +566,7 @@
   font-size: var(--st-meta);
 }
 
-.toast-card__action:disabled {
+.toast-card__action:is(:disabled, .is-unavailable) {
   cursor: wait;
   opacity: 0.7;
 }

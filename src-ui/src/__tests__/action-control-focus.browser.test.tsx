@@ -1,5 +1,7 @@
+import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
+import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // jsdom keeps focus on a button that becomes disabled. Browsers drop it, so the
@@ -7,16 +9,18 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 const fixture = `
   import {useState} from 'react';
   import {createRoot} from 'react-dom/client';
+  import {flushSync} from 'react-dom';
   import {Button} from './src-ui/src/components/Button';
   import './packages/sdk/src/components/ActionControl.css';
   window.calls = {press: 0, row: 0, submit: 0};
-  function Case({title, busyProps, after = {}, children = 'Save', onClick}) {
+  function Case({title, busyProps, idle = {}, after = idle, children = 'Save'}) {
     const [busy, setBusy] = useState(false);
     const [done, setDone] = useState(false);
     window.finish = () => { setBusy(false); setDone(true); };
+    window.begin = () => setBusy(true);
     return <section aria-label={title} onClick={() => { window.calls.row += 1; }}>
       <button type="button">Before</button>
-      <Button {...(busy ? busyProps : done ? after : {})}
+      <Button {...(busy ? busyProps : done ? after : idle)}
         onClick={() => { window.calls.press += 1; setBusy(true); }}>
         {busy && busyProps.label ? busyProps.label : children}
       </Button>
@@ -39,15 +43,17 @@ const fixture = `
     failed: <Case title="failed" busyProps={{pending: true}} after={{outcome: 'failed'}} />,
     worked: <Case title="worked" busyProps={{pending: true}} after={{outcome: 'done'}} />,
     dialog: <div role="dialog" aria-modal="true" aria-label="Rename"><Case title="dialog" busyProps={{pending: true}} /></div>,
+    primary: <Case title="primary" busyProps={{variant: 'primary', pending: true}} idle={{variant: 'primary'}} />,
     form: <Form />,
   };
   const root = createRoot(document.getElementById('root'));
-  window.show = (name) => { window.calls = {press: 0, row: 0, submit: 0}; root.render(<div key={name + Math.random()}>{cases[name]}</div>); };
+  window.show = (name) => { window.calls = {press: 0, row: 0, submit: 0}; flushSync(() => root.render(<div key={name + Math.random()}>{cases[name]}</div>)); };
 `;
 
 type Fixture = Window & {
   show(name: string): void;
   finish(): void;
+  begin(): void;
   calls: { press: number; row: number; submit: number };
 };
 let opened: Awaited<ReturnType<typeof scrollBrowserFixture>>;
@@ -59,8 +65,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await opened?.browser.close();
 });
-beforeEach(() => {
+beforeEach(async () => {
   opened.errors.length = 0;
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-action-announcer]'))
+      el.remove();
+  });
 });
 
 const action = () => page.locator('[data-slot="button"]');
@@ -202,8 +212,55 @@ test('a message does not outlive the action it was about', async () => {
   await page.keyboard.press('Enter');
   await finish();
   await expect.poll(announced).toEqual(['Save, done']);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Shift+Tab');
-  expect(await focused()).toBe('the action');
+  // Long enough to be spoken, then gone, wherever the person went.
+  await expect.poll(announced, { timeout: 8_000 }).toEqual([]);
+}, 20_000);
+
+test('work a person did not start is not announced', async () => {
+  const begin = () =>
+    page.evaluate(() => (window as unknown as Fixture).begin());
+  await show('pending');
+  await begin();
+  await finish();
+  expect(await focused()).not.toBe('the action');
   expect(await announced()).toEqual([]);
+});
+
+test.each(['Enter', 'Space'])(
+  'one %s press is one activation, however long it is held',
+  async (key) => {
+    await show('pending');
+    await action().focus();
+    expect(await focused()).toBe('the action');
+    await page.keyboard.down(key);
+    // Enter presses on the way down, Space on the way up.
+    if (key === 'Space') await page.keyboard.up(key);
+    expect((await calls()).press).toBe(1);
+
+    // Held or pressed while busy, and released only after it ends.
+    await page.keyboard.down(key);
+    await finish();
+    await focused();
+    await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    expect((await calls()).press).toBe(1);
+
+    await page.keyboard.press(key);
+    expect((await calls()).press).toBe(2);
+  },
+);
+
+test('a busy primary action keeps its fill under the pointer', async () => {
+  await page.addStyleTag({
+    content: resolveCssImports(resolve('src-ui/src/index.css')),
+  });
+  await show('primary');
+  const fill = () =>
+    action().evaluate((el) => getComputedStyle(el).backgroundColor);
+  await page.mouse.move(0, 0);
+  const rest = await fill();
+  await action().click();
+  expect(await action().getAttribute('aria-disabled')).toBe('true');
+  await focused();
+  await expect.poll(fill).toBe(rest);
 });
