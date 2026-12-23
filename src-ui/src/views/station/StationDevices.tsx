@@ -23,6 +23,7 @@ import {
 } from '@kontourai/station-contracts/station-groups';
 import {
   StationHttpError,
+  useAttentionQuery,
   useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
@@ -628,6 +629,11 @@ export function StationDevices() {
   );
 }
 
+/** A first answer still on its way. A failed or paused read holds nothing. */
+function arriving(read: { isLoading: boolean; failureCount: number }) {
+  return read.isLoading && read.failureCount === 0;
+}
+
 function DeviceInventory({
   scope,
 }: {
@@ -654,6 +660,10 @@ function DeviceInventory({
   const cards = isMobile || narrow;
   const { query, devices } = useDevicesWithAccess(scope);
   const people = useStationPeopleQuery();
+  // Requests sit above the devices and people add a line to each. Wait for
+  // both, so neither moves a device's buttons as someone reaches for them.
+  const attention = useAttentionQuery(scope.apiBase);
+  const loading = query.isPending || arriving(attention) || arriving(people);
   const admin = useDeviceAdmin(scope);
   const stationName = useThisStationName() ?? 'This Station';
   const thisDeviceId = useThisDeviceId();
@@ -800,8 +810,7 @@ function DeviceInventory({
     });
 
   let body: React.ReactNode;
-  if (query.isPending)
-    body = <SkeletonList count={3} label="Loading devices" />;
+  if (loading) body = <SkeletonList count={3} label="Loading devices" />;
   else if (
     query.error instanceof StationHttpError &&
     query.error.status === 403
@@ -920,11 +929,8 @@ function DeviceInventory({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
-      {!managedRemoteClientsLimit && devices && !query.isError ? (
-        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
-      ) : null}
       {body}
-      {!query.isError && devices && devices.length > 0 ? (
+      {!loading && !query.isError && devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
           If prompted, confirm the access change with your passkey.
         </p>
@@ -932,6 +938,10 @@ function DeviceInventory({
       <AllowedAddresses stationName={stationName} admin={admin} />
       {nearbyDiscoveryOffered ? (
         <NearbyDiscovery stationName={stationName} />
+      ) : null}
+      {/* Loads late, so it stays last: nothing below it can move. */}
+      {!managedRemoteClientsLimit && devices && !query.isError ? (
+        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
       ) : null}
       <ConfirmModal
         isOpen={confirmRemove !== null}

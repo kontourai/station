@@ -271,6 +271,8 @@ export interface ConversationMessage {
      * chat's Continue keys its send on it.
      */
     interruptedTurnBoundaryId?: string;
+    /** Station lost the accepted turn’s outcome. This is not a retry grant. */
+    turnObservationLost?: true;
     /** Durable source event for an authored user row, never an optimistic id. */
     sourceEventId?: string;
     /** The model Station requested — NOT a runtime-confirmed observation. See `reportedModel`. */
@@ -396,4 +398,60 @@ export function isStationRestartContinuationTurn(turn: {
     turn.clientOrigin?.actor.kind === 'internal' &&
     turnInterruptedContinueBoundaryId(turn.clientTurnId) !== undefined
   );
+}
+
+/**
+ * The part a streamed delta belongs to when another item's text or reasoning
+ * was written in between: engines such as OpenCode stream several assistant
+ * messages at once (one message's reply text beside the next step's
+ * reasoning), so a delta then names an item that is not the tail.
+ *
+ * Returns the index of the earlier `type` part whose id is `itemId`, only when
+ * the run of text/reasoning parts after it was written by OTHER items (an
+ * absent id, or the same id on the other type, proves nothing about
+ * concurrency and keeps the delta in reading order). A tool or any other part
+ * ends the search, so an item resumed across a tool call stays after it.
+ * Returns -1 when the delta should follow the normal tail rule.
+ */
+export function findInterleavedItemPart<P extends { type: string }>(
+  parts: readonly P[],
+  type: 'text' | 'reasoning',
+  itemId: string | undefined,
+  itemIdOf: (part: P) => string | undefined,
+): number {
+  if (!itemId) return -1;
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index]!;
+    if (part.type !== 'text' && part.type !== 'reasoning') return -1;
+    const id = itemIdOf(part);
+    if (id === undefined) return -1;
+    if (id === itemId) return part.type === type ? index : -1;
+  }
+  return -1;
+}
+
+/**
+ * The `file` parts for the images a `tool.completed` carries. `url` is set
+ * only for a legacy/inline read; a normal read has the `blobRef` alone, which
+ * the client resolves through the authenticated attachment route.
+ */
+export function toolResultFileParts(ev: {
+  eventId: string;
+  toolCallId: string;
+  attachments?: readonly {
+    name: string;
+    mimeType: string;
+    dataUrl?: string;
+    blobRef?: string;
+  }[];
+}): MessagePart[] {
+  return (ev.attachments ?? []).map((attachment) => ({
+    type: 'file',
+    url: attachment.dataUrl,
+    blobRef: attachment.blobRef,
+    mediaType: attachment.mimeType,
+    name: attachment.name,
+    toolCallId: ev.toolCallId,
+    sourceEventId: ev.eventId,
+  }));
 }

@@ -221,7 +221,7 @@ export function readDocumentationImpact({
     : [];
   return readImpactFromLedgers(root, changedPaths, [
     ...historical,
-    readReviewState(root).ledger,
+    readReviewState(root, { history: false, includeNotes: false }).ledger,
   ]);
 }
 

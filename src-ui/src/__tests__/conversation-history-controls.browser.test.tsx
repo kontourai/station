@@ -106,6 +106,7 @@ for (const width of [320, 390, 1024, 1440]) {
                             : `Newest conversation ${index}`,
                           agentSlug: 'station',
                           mutable: false,
+                          canRename: true,
                           messageCount: 2,
                           createdAt: '2026-11-01T12:00:00Z',
                           updatedAt: older
@@ -140,7 +141,7 @@ for (const width of [320, 390, 1024, 1440]) {
               .getByRole('button', { name: 'Load more', exact: true })
               .click();
             await expectBrowser(page.getByRole('alert')).toHaveText(
-              'Could not load older messages. Try again.',
+              "Couldn't load older conversations. Try again.",
               { timeout: 15_000 },
             );
           }
@@ -241,6 +242,19 @@ for (const width of [320, 390, 1024, 1440]) {
               page.getByRole('button', { name: 'Retry', exact: true }),
             ).toBeVisible({ timeout: 15_000 });
           else {
+            // The row's buttons have their own room, never its text's.
+            const overlap = await page.evaluate(() =>
+              [...document.querySelectorAll('.session-item')].some((row) => {
+                const text = row
+                  .querySelector('.session-item__content')!
+                  .getBoundingClientRect();
+                const buttons = row
+                  .querySelector('.session-item__actions')!
+                  .getBoundingClientRect();
+                return buttons.width === 0 || text.right > buttons.left + 0.5;
+              }),
+            );
+            expect(overlap).toBe(false);
             const older = page
               .locator('.session-item__title-row')
               .filter({ hasText: 'Older conversation' });
@@ -248,10 +262,10 @@ for (const width of [320, 390, 1024, 1440]) {
             await older.scrollIntoViewIfNeeded();
             await expectBrowser(older).toBeVisible();
             await page
-              .getByText('No more messages', { exact: true })
+              .getByText('No more conversations', { exact: true })
               .scrollIntoViewIfNeeded();
             await expectBrowser(
-              page.getByText('No more messages', { exact: true }),
+              page.getByText('No more conversations', { exact: true }),
             ).toBeVisible();
             expect(olderReads).toBeGreaterThanOrEqual(2);
             expect(successfulOlderReads).toBe(1);

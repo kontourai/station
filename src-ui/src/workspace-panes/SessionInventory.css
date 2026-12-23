@@ -27,17 +27,11 @@
   color: var(--text-primary);
 }
 
-.session-inventory__header-copy,
 .session-inventory__overview-copy > p:last-child,
 .session-inventory__detail-header p,
 .session-inventory__relation {
   margin: 0;
   color: var(--text-secondary);
-}
-
-.session-inventory__header-copy {
-  margin-block-start: 0.35rem;
-  max-inline-size: 54rem;
 }
 
 .session-inventory__eyebrow {
@@ -181,13 +175,6 @@
   color: var(--text-tertiary);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
-}
-
-.session-inventory__scope-summary {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--st-body);
 }
 
 .session-inventory__navigation {

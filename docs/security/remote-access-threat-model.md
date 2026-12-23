@@ -2217,7 +2217,9 @@ The choice starts on when the owner approves a new connection with the box
 ticked, and off for every other connection. Only the owner in person can set
 it, at the host or on one of their own devices. `access:approve` and
 `access:devices` alone cannot, and an agent request is refused. A missing or
-unreadable store shares nothing. The [sending
+unreadable store shares no load. The choice does not cover the stable facts on
+`GET /api/system/machine`: a grant with `orchestration:read` can read the
+platform, architecture, total memory and CPU count. The [sending
 relay](../../src-server/services/peers/peer-machine-load-service.ts) presents
 its credential only after the saved address identifies itself as the same
 Station. It accepts no caller address, refuses redirects and bounds the

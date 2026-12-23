@@ -465,6 +465,9 @@ test.describe('Automation save recovery', () => {
 });
 
 test.describe('Schedule Page', () => {
+  // The rows name a time zone only when it is not the viewer's.
+  test.use({ timezoneId: 'America/Denver' });
+
   test('the full-height phone form keeps actions pinned and weekday and preset targets at least 44px tall', async ({
     page,
   }) => {

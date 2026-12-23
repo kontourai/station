@@ -6182,6 +6182,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // How this machine is coping, for a connected Station. The read tier
     // admits it; the owner's own choice for that connection decides.
     { method: 'GET', path: '/api/system/machine-load' },
+    // Stable OS, architecture, total memory and CPU count of this Station's
+    // own computer: less than the resource-posture read above reports.
+    { method: 'GET', path: '/api/system/machine' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },

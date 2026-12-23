@@ -113,10 +113,14 @@ A paired computer shows its load only when its owner shares it. Task
 permissions alone do not. When you approve a Station that asks to send work,
 **Share machine load** starts ticked. It lets that Station see your CPU,
 memory and disk space. Untick it to keep them private. Connections you
-approved earlier share nothing until you turn on **Share machine load** under
+approved earlier share no load until you turn on **Share machine load** under
 **Devices with access**. You can turn it off there at any time. Load is read
 only while Fleet is on screen. A computer you reach only through an SSH
 tunnel shows no load.
+
+This choice covers live readings only. A connected Station that can read
+your chats can always see fixed details that help choose where work can run:
+the operating system, processor type, total memory and number of processors.
 
 **Fleet** opens with the graph visible. Use **Graph** to hide or show it.
 Lines from **This device** show how you open each Station. A solid

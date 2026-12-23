@@ -181,6 +181,7 @@ Use this route for weak-test cleanup, fixture repairs, and performance work. The
 | Restored conversation fixtures | `tests/helpers/runtime-conversation-fixture.ts` | An explicit backend `/open` result and canonical conversation event window, independently of client storage seeds. The caller declares continuation authority. |
 | Unknown API reads | `tests/helpers/fixture-audit.ts`, `station-shell-fixtures.ts` | Explicit method/response shapes; omitted requests fail the audited test instead of returning false empty inventories. |
 | User interaction policy | `npm run test:fixtures:check` | Detects known source patterns that bypass Playwright actionability. The `test:fixtures:guard` command runs this check plus its known-bad, fixture, recovery, and profile-schema tests inside `verification:policy:gate` and therefore `ci:fast`. |
+| Repo guardrail proof | `npm run proof:repo-guardrails` | Checks that guarded files still hold the shapes their rules look for. It runs on every pull request inside `verification:policy:gate`, because editing a guarded file can break the proof without touching its script. |
 | Test temp directories | `src-server/__test-utils__/temp-dirs.ts`, `npm run test-temp-dir:ratchet` | `trackTempDirs()` removes each directory in an after-hook, so a failing test does not leak it into the shared temp dir. The ratchet holds raw `mkdtemp` calls per test file at its baseline inside `verification:policy:gate`; lower a row with `--update` after migrating a file. |
 | Critical assertion strength | `npm run test:mutation:smoke` | Baseline green, known injected defect caught by the named assertion, source restored, restored green. |
 | Journey diagnosis | `npm run test:journeys:profile -- --samples=3` | Raw browser CPU/heap profiles, React commit counts, DOM mutations, storage calls, long tasks, and timings on registered user-journey phases. No uncalibrated latency threshold. |
@@ -508,7 +509,7 @@ owns its metrics, budgets, baseline recording and gaps.
 
 The runner requires a clean linked worktree, takes an exclusive lock, owns the test process tree, and retains baseline/injected/restored logs and recovery bytes under `.kontourai/test-mutations/`. An import error, missing test, wrong root, timeout, truncated output, or unrelated failure is not catch evidence. Restoration only replaces the exact injected bytes; intervening edits are preserved. After an abnormal interruption, inspect the record and run `npm run test:mutation:smoke -- --recover=<path/to/recovery.json>` on the same revision. Recovery refuses a live owner and verifies original bytes against git. Run the case again after recovery.
 
-The mutation suite is deliberately focused and opt-in. Its runner safety and policy catch tests run in ordinary focused verification; the application mutations themselves are not injected during general CI or while another process owns the worktree.
+The mutation suite is deliberately focused and opt-in. Its runner safety and policy catch tests run in ordinary focused verification; the application mutations themselves are not injected during general CI or while another process owns the worktree. Those catch tests also apply every registered edit in memory and check that its named test still exists, so a case that no longer matches the source fails on the change that moved it. That does not show the assertion still catches the defect: after repairing a case, run it.
 
 ## Actions workflow inventory
 
@@ -3753,7 +3754,9 @@ even when the invoking shell configured endpoints, does not seed an
 established-user profile, and pins its resource observation healthy so
 unrelated host load cannot replace the intended product journey with an honest
 deferral. Resource-posture fault tests separately own degraded and critical
-admission proof. Use these scripts for verification claims instead of ad hoc
+admission proof. The first-run, Starter clean-install and screenshot suites also
+ignore coding engines installed on the host, so a fresh Station looks the same
+on every machine. Use these scripts for verification claims instead of ad hoc
 default-port runs.
 For focused verification, pass one or more exact `--spec=tests/...spec.ts`
 arguments and an optional `--grep=pattern` after `--`. The runner rejects specs

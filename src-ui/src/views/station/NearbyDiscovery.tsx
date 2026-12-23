@@ -48,7 +48,9 @@ export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const status: LanDiscoveryStatus | undefined = query.data?.lanDiscoveryStatus;
   const enabled = query.data?.lanDiscoveryEnabled === true;
   // #4517: the managed policy may lock this setting.
-  const provenance = useConfigProvenanceQuery().data;
+  const provenance = useConfigProvenanceQuery(undefined, {
+    refetchOnMount: true,
+  }).data;
   const managed = provenance?.lanDiscoveryEnabled;
   const listener: LanListenerStatus | undefined = query.data?.lanListenerStatus;
   const offersListener =

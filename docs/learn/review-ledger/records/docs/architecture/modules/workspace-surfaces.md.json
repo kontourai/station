@@ -96,7 +96,17 @@
 
     "src-ui/src/lib/component-motion.ts",
 
-    "src-server/services/computer/computer-access-service.ts"
+    "src-server/services/computer/computer-access-service.ts",
+
+    "src-ui/src/views/TaskWorkspaceView.tsx",
+
+    "src-ui/src/views/task-workspace/TaskRelationships.tsx",
+
+    "src-ui/src/views/task-workspace/useRetainedRelationship.ts",
+
+    "src-ui/src/views/task-workspace/TaskRelationships.test.tsx",
+
+    "src-ui/src/__tests__/TaskWorkspaceView.test.tsx"
   ],
 
   "checks": []

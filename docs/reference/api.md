@@ -1993,7 +1993,16 @@ primary Session, dispatched independent Task-room requests, and explicit
 work-chat links. Each association is rechecked against the current Task and
 Project incarnation and the caller's Conversation read authority before
 delivery. It grants no access and does not modify the Task's lead assignment.
-Older servers may omit the field.
+The list includes `hasDispatchedRoomRequest: true` only when the caller can
+read a confirmed independent Agent request's Conversation. A linked chat or
+an unconfirmed request alone leaves the field absent. It gives no indication
+that a turn is running. Older servers may omit both fields.
+
+For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
+can include the same flag on `task`. The graph omits the Conversation ID
+list and uses `private, no-store`. If the progress lookup fails, the caller
+can still read the graph without the flag. A changed principal or replaced
+Task during the lookup returns `404`.
 
 ### Lessons from a done Task
 
@@ -4637,9 +4646,24 @@ Child steering and separately paged instructions are described in the [Session A
 
 `PATCH /agents/:slug/conversations/:conversationId` accepts the supported
 conversation update, such as `{title: "New title"}`, and returns
-`{success: true, data: updated}`. This is the file-memory update path.
-Orchestration-owned titles return 409 here; hosted requests and missing records
-are refused. Use the orchestration operation for its owned history.
+`{success: true, data: updated}`. Hosted requests and missing records are
+refused.
+
+For a chat an engine runs, only the title can change (anything else is `409`).
+Station keeps the name a person gives beside the automatic title, in its own
+store; the engine's record is not touched. The name is one line of 1 to 80
+characters without control or text-reordering characters, or a `400`. It shows
+wherever the chat's title does, over a prompt, a generated title and a
+delegation title, and stays through later turns, a continuation and a switch of
+engine. An empty title clears it: the answer carries the automatic title again.
+
+Conversation lists (`GET /api/conversations`, `GET /agents/:slug/conversations`)
+and the Session read model answer `canRename` for each chat by this route's own
+rule, and `titleSource: 'user'` for a name a person gave. `canRename` is false
+for a read-only outside chat, a chat a paired Station runs, a chat the caller
+cannot command and a device without the operate scope; those requests get `403`.
+A Station that omits it cannot rename the chat. It is separate from `mutable`,
+which also covers deletion.
 
 ### Delete Conversation
 
@@ -9125,6 +9149,15 @@ its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
 
+`GET /api/system/machine` (read tier) returns `{ success, data }` with the
+stable facts of the answering computer: `platform` and `arch` (Node's
+`process.platform` and `process.arch`), `totalMemoryBytes` and
+`logicalCpuCount`. An unknown fact is omitted. It reports no load, host name,
+address or path, and the public handshake does not carry these facts. A Station
+reads it from each paired Station that granted `orchestration:read` and shows
+the answer as `machine` on `GET /api/environments/peers`. Older hosts answer
+404, which reads as unknown.
+
 With **Station Fleet** enabled, the personal Station operator can also receive
 `data.resources.storage` with `totalBytes` and `availableBytes` on the volume
 containing the Station home. Available space excludes blocks reserved from the
@@ -9140,7 +9173,7 @@ for the Station owner. A resource that could not be read is absent. Hosted
 deployments and older hosts omit `load`. Nothing uses these readings to
 decide where work runs.
 
-A connected Station cannot read this route. It reads
+A connected Station cannot read `GET /api/system/resource-posture`. It reads
 `GET /api/system/machine-load`, which returns the same `load` object with all
 three resources while the owner shares it with that connection. Otherwise the
 answer is 403 `machine_load_not_shared`. The public handshake advertises
@@ -11339,7 +11372,7 @@ When an owner approves an incoming delegation,
 `POST /api/pairing/requests/:requestId/confirm` accepts
 `shareMachineLoad: true` beside `matchNumber`. Send it only for a request that
 carries `offersLoadSharing`. Older Stations refuse the field. Without it the
-connection shares nothing.
+connection shares no load.
 
 ## Linked conversation history
 

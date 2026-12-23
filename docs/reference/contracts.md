@@ -1176,6 +1176,12 @@ The field describes only the current turn and clears on a matching terminal
 or a new turn. The historical event remains. `RunStatus` includes the
 nonterminal `outcome_unknown` for this case. No retry is implied.
 
+For a blocked Session with this receipt, `sessionAttentionDisposition`
+returns `awaiting` via `blocked` even when the engine connection has closed.
+The Session needs inspection whether or not the caller can answer. The
+receipt grants no permission to respond or resend. Ordinary closed Sessions
+still outrank stale review flags.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -2258,9 +2264,10 @@ On a serve session:
 - **Mid-turn steering** (#1952). `steerTurn` sends `turn/steer` with the
   running turn as `expectedTurnId` and publishes a steer `turn.started`. Muse's
   `commandRejected` reads as no active turn. The matrix declares native
-  steering, so the composer's Send mode defaults to Steer. A session on the
-  exec fallback answers `canSteerTurn` false, so its Session summary reports
-  `steerPlacement` `none` (the composer defaults to Queue), and orchestration
+  steering. The composer starts in Queue unless the person selects Steer for
+  this Session or saves it as their default. A session on the exec fallback
+  answers `canSteerTurn` false, so its Session summary reports
+  `steerPlacement` `none` (the composer uses Queue), and orchestration
   refuses its steer as `unsupported-engine` before the adapter is called. A
   steer Muse accepts after it already ended the turn, or whose reply does not
   name the steered turn, publishes no steer `turn.started` and is
@@ -2629,6 +2636,15 @@ carries no tracker read authority.
 and a monotonic `relationshipRevision`; children are found by reverse lookup.
 These relationships do not roll up status or start execution.
 
+`TaskWorkChatPresentation.hasDispatchedRoomRequest` is an optional,
+reader-specific fact on the Task list. For an `in_progress` Task without a
+lead Session, `TaskGraph.task` can also carry this flag. Conversation IDs
+stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to show
+**In progress** with **Open Task**. The board groups the Task by stored
+status. The request alone leaves activity idle and does not put the Task
+in **Needs you**. An unanswered Task question still takes precedence.
+A linked chat alone leaves the **Not started** activity fallback.
+
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read
 that only a Task's chat can answer. It grants nothing; the server decides
@@ -2724,8 +2740,17 @@ module's `automationRunPromptName` reads Station's Automation run preamble
 title derived from such a prompt, on the server or the client, is that name,
 and the client reads a legacy chat's stored preamble title the same way. See the
 [helper](../../packages/contracts/src/conversation-title.ts). A runtime
-`ConversationListItem` now carries `titleSource` (`prompt`, `provider` or
-`generated`); rows recorded before #4266 carry none.
+`ConversationListItem` now carries `titleSource` (`prompt`, `provider`,
+`generated`, or `user` for a name a person gave); rows recorded before #4266
+carry none. `OrchestrationSessionSummary.titleSource` is `user` when its
+`displayTitle` is such a name, and absent otherwise.
+
+`canRename` on both says whether the caller can rename that chat, by the rule
+[the rename route](api.md#update-conversation) applies. It is separate from
+`mutable`, which also covers deletion. An older Station omits it: do not offer
+Rename then. After a rename the
+server sends `orchestration:session-projection-updated`, so clients read their
+Session list again.
 
 A runtime `ConversationListItem` that an Automation's dedicated target runs in
 carries `automation: { name, label }`: the job's slug and display name. A
@@ -2946,6 +2971,10 @@ it cannot read. `PeerMachineLoad` is the sending Station's answer about a
 paired one: `shared`, `not-shared`, `unsupported` or `unavailable`. Judge
 freshness by when you received a reading, because `sampledAt` is the other
 machine's clock.
+
+`StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
+answer: platform, architecture, total memory and logical CPU count. Read another
+host's answer through `parseStationMachineFacts`, which keeps only known values.
 
 `WorkloadBudgetStatus` (also `system-status`) is the `GET /api/system/workload`
 read: enforcement state and reason, host memory, effective limits, each memory

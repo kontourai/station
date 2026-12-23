@@ -1,5 +1,6 @@
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
 import { createPortal } from 'react-dom';
+import { Button } from '../../components/Button';
 import { FolderBrowserModal } from '../../components/modals/FolderBrowserModal';
 import { PluginProposalSummary } from '../../components/plugins/PluginProposalSummary';
 import {
@@ -236,13 +237,9 @@ export function PluginModalStack({
             >
               Cancel
             </button>
-            <button
-              type="button"
-              className="plugins__install-btn"
-              onClick={onConfirmUpdate}
-            >
+            <Button variant="primary" onClick={onConfirmUpdate}>
               Update
-            </button>
+            </Button>
           </ResponsiveSurfaceActions>
         </ResponsiveDialogSurface>
       )}

@@ -625,3 +625,75 @@ export interface StorageReport {
   stores: StorageReportStore[];
   largestSessions: { sessionId: string; estimatedBytes: number }[] | null;
 }
+
+/** `process.platform` values a Station reports; any other is not repeated. */
+export const STATION_MACHINE_PLATFORMS = [
+  'aix',
+  'android',
+  'darwin',
+  'freebsd',
+  'linux',
+  'openbsd',
+  'sunos',
+  'win32',
+] as const;
+
+/** `process.arch` values a Station reports; any other is not repeated. */
+export const STATION_MACHINE_ARCHITECTURES = [
+  'arm',
+  'arm64',
+  'ia32',
+  'loong64',
+  'mips',
+  'mipsel',
+  'ppc64',
+  'riscv64',
+  's390x',
+  'x64',
+] as const;
+
+/**
+ * Stable facts about the computer a Station runs on
+ * (`GET /api/system/machine`), so work can be sent to a machine that can do
+ * it. An absent field is unknown. It never carries load: host CPU load must
+ * not influence product behavior (#930).
+ */
+export interface StationMachineFacts {
+  platform?: (typeof STATION_MACHINE_PLATFORMS)[number];
+  arch?: (typeof STATION_MACHINE_ARCHITECTURES)[number];
+  totalMemoryBytes?: number;
+  logicalCpuCount?: number;
+}
+
+/**
+ * The facts in an untrusted answer that hold a known value. Anything else is
+ * dropped, so another host's free text is never repeated. `undefined` when no
+ * fact is known.
+ */
+export function parseStationMachineFacts(
+  value: unknown,
+): StationMachineFacts | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const record = value as Record<string, unknown>;
+  const platform = STATION_MACHINE_PLATFORMS.find(
+    (known) => known === record.platform,
+  );
+  const arch = STATION_MACHINE_ARCHITECTURES.find(
+    (known) => known === record.arch,
+  );
+  const count = (candidate: unknown): number | undefined =>
+    typeof candidate === 'number' &&
+    Number.isSafeInteger(candidate) &&
+    candidate > 0
+      ? candidate
+      : undefined;
+  const totalMemoryBytes = count(record.totalMemoryBytes);
+  const logicalCpuCount = count(record.logicalCpuCount);
+  const facts: StationMachineFacts = {
+    ...(platform ? { platform } : {}),
+    ...(arch ? { arch } : {}),
+    ...(totalMemoryBytes ? { totalMemoryBytes } : {}),
+    ...(logicalCpuCount ? { logicalCpuCount } : {}),
+  };
+  return Object.keys(facts).length > 0 ? facts : undefined;
+}
