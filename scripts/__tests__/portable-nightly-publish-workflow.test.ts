@@ -778,6 +778,7 @@ describe('Nightly caller', () => {
         GITHUB_REPOSITORY: 'kontourai/station',
         GITHUB_RUN_ID: '51314744319',
       },
+      windowsHide: true,
       timeout: 30_000,
     });
     expect(result.status, result.stderr).toBe(status);
