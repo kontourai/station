@@ -17,6 +17,49 @@ function Settings() {
 createRoot(document.getElementById('root')).render(<Settings />);
 `;
 
+test('blocked push shows one recovery step until site permission changes', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture,
+    [],
+    {},
+    async (page) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'serviceWorker', { value: {} });
+        Object.defineProperty(window, 'PushManager', { value: class {} });
+        const notification = {
+          permission: 'default',
+          requestPermission: async () => {
+            notification.permission = 'denied';
+            return notification.permission;
+          },
+        };
+        Object.defineProperty(window, 'Notification', { value: notification });
+      });
+    },
+  );
+  try {
+    const enable = page.getByRole('button', {
+      name: 'Enable push notifications',
+    });
+    await enable.press('Enter');
+    const status = page.getByRole('status');
+    await status.waitFor({ timeout: 5000 });
+    expect(await status.textContent()).toContain('browser’s site settings');
+    expect(await page.getByRole('button').count()).toBe(0);
+    expect(await page.locator('.settings__notif-error').count()).toBe(0);
+    await page.evaluate(() => {
+      Object.defineProperty(Notification, 'permission', { value: 'default' });
+      window.dispatchEvent(new Event('focus'));
+    });
+    await enable.waitFor({ timeout: 5000 });
+    expect(await enable.isEnabled()).toBe(true);
+    expect(await status.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Web Push Settings distinguishes authentication, access and unsupported responses', async () => {
   let status = 401;
   const { browser, page, errors } = await scrollBrowserFixture(

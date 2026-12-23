@@ -26,6 +26,7 @@ export function useStartDictation(
     error: stt.errorMessage,
     onStart: () => stt.startListening(),
     onStop: () => stt.stopListening(),
+    onCancel: () => stt.cancelListening(),
   };
 }
 

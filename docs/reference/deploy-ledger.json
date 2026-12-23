@@ -1,5 +1,57 @@
 [
   {
+    "timestampUtc": "2026-12-22T22:39:44Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261222.51186375134",
+    "sha": "af981b9186527945fae1c459e2da42a43ad75bee",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/51186375134",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261222.51186375134 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "ea3adc4675343b33105e024f102ed57bc4127c65",
+      "groups": {
+        "feat": [
+          "[#6819](https://github.com/kontourai/station/pull/6819) feat(tasks): run Open Factory Blueprints with local Agents and enforce Project review"
+        ],
+        "fix": [
+          "[#6813](https://github.com/kontourai/station/pull/6813) fix(ios): raise the keyboard after a native Cite (private WebKit hook)",
+          "[#6925](https://github.com/kontourai/station/pull/6925) fix(deps): resolve the December 22 dependency advisories",
+          "[#6923](https://github.com/kontourai/station/pull/6923) fix(ui): keep an open overflow menu in place when its rows change",
+          "[#6781](https://github.com/kontourai/station/pull/6781) fix: simplify mobile chat and recover provider setup after install",
+          "[#6929](https://github.com/kontourai/station/pull/6929) fix(settings): separate the Permissions cards and correct two stale browser tests",
+          "[#6905](https://github.com/kontourai/station/pull/6905) fix(chat): open changed files beside the chat and return phone Back to it",
+          "[#6894](https://github.com/kontourai/station/pull/6894) fix(review): apply bulk decisions only to the changes you confirmed",
+          "[#6909](https://github.com/kontourai/station/pull/6909) fix(plugins): finish activating a plugin when a setting changes meanwhile",
+          "[#6892](https://github.com/kontourai/station/pull/6892) fix(projects): keep phone settings fields and draft actions clear of each other and the dock",
+          "[#6852](https://github.com/kontourai/station/pull/6852) fix(settings): keep the Computer access switch's state word beside it on phones",
+          "[#6735](https://github.com/kontourai/station/pull/6735) fix(identity): recover from browser revocation and preserve passkey decisions",
+          "[#6765](https://github.com/kontourai/station/pull/6765) fix(ui): keep phone account actions visible and named beside pane titles",
+          "[#6893](https://github.com/kontourai/station/pull/6893) fix(ui): make field hint text readable and drop unused startup styles",
+          "[#6922](https://github.com/kontourai/station/pull/6922) fix(ci): repair the Blacksmith migration and add one switch back to GitHub",
+          "[#6889](https://github.com/kontourai/station/pull/6889) fix(ui): explain how to open File Preview and Basis when a source is needed",
+          "[#6812](https://github.com/kontourai/station/pull/6812) fix(knowledge): show the matching line and enlarge phone file selection"
+        ],
+        "ci": [
+          "[#6927](https://github.com/kontourai/station/pull/6927) ci: stop false merge-queue failures and choose runners with one switch"
+        ],
+        "docs": [],
+        "other": [
+          "[#6920](https://github.com/kontourai/station/pull/6920) chore(deps): renew the node-pty install-script approval",
+          "[#6802](https://github.com/kontourai/station/pull/6802) test(tasks): verify checkout identity and pin the same answer through Chat Workspace",
+          "[#6916](https://github.com/kontourai/station/pull/6916) Migrate workflows to Blacksmith"
+        ]
+      },
+      "note": null,
+      "commitCount": 21
+    }
+  },
+  {
     "timestampUtc": "2026-12-22T17:26:48Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261222.51120196131",

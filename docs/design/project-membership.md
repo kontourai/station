@@ -422,12 +422,13 @@ handlers:
   row by the
   [notification routes](../../src-server/routes/operations/notifications.ts),
   after the row passes their read rule: a member gets the same 403 for
-  actioning or dismissing a live approval (still open, or its state cannot
-  be read). The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
+  answering, dismissing or rescheduling a live approval (still open, or its
+  state cannot be read). Rescheduling a stored notification would postpone
+  delivery for the operator too. The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
   `isLiveApproval` predicate decides this. A member's bulk
   `DELETE /notifications` clears its readable rows and keeps live approvals,
-  because a dismissal declines the approval. Ordinary and settled rows
-  behave as before. The Inbox's revision-bound completion routes accept only
+  because a dismissal declines the approval. A member can still reschedule
+  an ordinary live update. The Inbox's revision-bound completion routes accept only
   eligible updates and never dispatch an approval decision.
   The exact request inspection and local input reply context routes use the
   same member refusal while member turns are unavailable.

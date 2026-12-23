@@ -1,0 +1,7 @@
+{
+  "revision": "1887f6291797d404e8df90ce6b83a7fc795ca716",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed Return to a decision and traced the split Inbox request detail, receipt lookup and shared reply composer. An accepted answer keeps its Open chat path while the matching request remains in the projection. Snooze disappears with the answer controls. The phone layout and browser fixture changes preserve the documented commands and destinations.","inputs":["docs/user/getting-started.md","src-ui/src/pages/NotificationInbox.tsx"]}
+  ]
+}
