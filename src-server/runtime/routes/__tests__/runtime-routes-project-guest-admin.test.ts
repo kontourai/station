@@ -162,13 +162,11 @@ function writeProviderModule(homeDirectory: string): string {
   writeFileSync(
     modulePath,
     `
-import { readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 const revoked = new Set();
 /** Whether this account's sign-in service gives no answer at all just now. */
 function silent(subject) {
-  try {
-    return readFileSync(new URL('./provider-silent', import.meta.url), 'utf8') === subject;
-  } catch { return false; }
+  return existsSync(${JSON.stringify(join(homeDirectory, 'silent-'))} + subject);
 }
 function subjectOf(request) {
   const cookie = request.headers.get('cookie') ?? '';
@@ -1881,7 +1879,10 @@ describe('project guest administration over the production composition', () => {
             kind === '/rooms/live' ? 'event: agents' : 'event: presence',
           ),
         );
-        const flag = join(h.homeDir, 'provider-silent');
+        const flag = join(
+          h.homeDir,
+          `silent-${who === 'member' ? GUEST_SUBJECT : OWNER_SUBJECT}`,
+        );
         return {
           h,
           seen,
@@ -1905,12 +1906,7 @@ describe('project guest administration over the production composition', () => {
           },
           /** The watcher's sign-in service stops, or starts, answering. */
           silence: (on: boolean) =>
-            on
-              ? writeFileSync(
-                  flag,
-                  who === 'member' ? GUEST_SUBJECT : OWNER_SUBJECT,
-                )
-              : rmSync(flag, { force: true }),
+            on ? writeFileSync(flag, '') : rmSync(flag, { force: true }),
         };
       }
       const news = kind === '/rooms/live' ? 'event: append' : '"lastSeq":1';
