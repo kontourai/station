@@ -285,6 +285,13 @@ export function ProvidersPage({
 }) {
   const scope = useHostRequestAuthorityScope();
   const previews = useFeaturePreviewsQuery();
+  const previewOn = (id: string) =>
+    previews.data?.some((p) => p.id === id && p.enabled) === true;
+  // Speech tools belong to Local speech; direct servers to Station Voice.
+  const speechPreviews = {
+    local: previewOn('local-speech'),
+    endpoints: previewOn('station-voice'),
+  };
   const models = useModelConnectionsQuery();
   const engines = useEngineConnectionsQuery();
   const knowledge = useGlobalKnowledgeStatusQuery();
@@ -451,17 +458,12 @@ export function ProvidersPage({
           </PageGroupList>
         )}
       </PageGroup>
-      {previews.data?.some((p) => p.id === 'station-voice' && p.enabled) && (
+      {(speechPreviews.local || speechPreviews.endpoints) && (
         <LazyBoundary
           key={scope?.authorityKey}
           load={loadSpeechServices}
           pending={<Skeleton variant="line" />}
-          componentProps={{
-            scope,
-            local: previews.data.some(
-              (p) => p.id === 'local-speech' && p.enabled,
-            ),
-          }}
+          componentProps={{ scope, ...speechPreviews }}
         />
       )}
       <p className="providers-page__note">
