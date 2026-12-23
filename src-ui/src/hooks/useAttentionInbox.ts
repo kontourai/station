@@ -1,7 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import { useNotificationsQuery, useQueryClient } from '@kontourai/station-sdk';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import {
   clearInboxReceipts,
   emptyReceipts,
@@ -18,6 +18,10 @@ import {
   suppressMirroredNotifications,
 } from '../utils/attention';
 import { sortNotifications } from '../utils/notifications';
+import {
+  getStreamConnectionState,
+  subscribeStreamConnectionState,
+} from './orchestration/streamConnectionState';
 import { useScopedAttention } from './useScopedAttention';
 
 const emptySnapshot = () => emptyReceipts;
@@ -30,6 +34,24 @@ export function useAttentionInbox() {
     { enabled: !!current },
     authority,
   );
+  // General events aren't replayed. If the first read started before the
+  // stream connected, reconcile it once after both settle. Reconnects have
+  // their own invalidation. Never replay a toast or carry a read across Stations.
+  const phase = useSyncExternalStore(
+    subscribeStreamConnectionState,
+    () => current && getStreamConnectionState(current.apiBase).phase,
+  );
+  const earlyRead = useRef<typeof current>(undefined);
+  const { isFetching, isSuccess, refetch } = notificationsQuery;
+  useEffect(() => {
+    if (phase === 'unknown' && isFetching) earlyRead.current = current;
+    if (phase !== 'caught-up' || isFetching || !earlyRead.current) return;
+    const scope = earlyRead.current;
+    earlyRead.current = undefined;
+    if (scope === current && scope.isCurrent() && isSuccess)
+      void refetch({ cancelRefetch: false });
+  }, [current, phase, isFetching, isSuccess, refetch]);
+
   const { attention, query } = useScopedAttention(authority);
   const queryClient = useQueryClient();
   useEffect(() => {

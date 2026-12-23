@@ -1,0 +1,47 @@
+{
+  "revision": "bdab8b754aabae0c4fc9eca065a9f3f16f8f2c20",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Traced Devices through the successful removal response and the current credential guard. The same principal, Device grant and operation checks still admit each action.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The browser access check sits below bootstrap and account preferences. It changes no startup handshake, runtime ownership or readiness rule.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the separate shared answer entry in main. Its branch remains outside the session and authority providers, and no operator view is added to the reader.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked Station details, the reconnect notice and saved Station request action. The recovery shell still owns pairing and shows Review Station after refusal. Transient loss uses the existing indicator and notices.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx","src-ui/src/components/notifications/StationConditions.tsx","src-ui/src/contexts/RecoveryQueryBoundary.tsx","src-ui/src/hooks/useManagedRemoteClientsRefusal.ts","src-ui/src/hooks/useSystemStatus.ts","src-ui/src/__tests__/authorityRecoveryComposition.test.tsx"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Confirmed that ending the local session replaces its cached success while keeping spent launch tokens consumed. A fresh token still uses the same exchange. The historical design already excludes current recovery behavior.","inputs":["docs/design/local-bootstrap-token.md","src-ui/src/lib/local-ui-bootstrap.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the paired browser and account approval flows. Removing a Device closes the affected workspace without changing sign-in, account membership or the request protocol.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced the tray link into Devices. The browser session gate still honors the local management destination first. The menu and native shell entry are unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked PlatformSessionGate and the new workspace check. Native clients skip this browser session gate, and previous native verification evidence remains dated.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked confirmed self-removal, refusal, stale authority and the saved Station request flow. The guide now separates getting a fresh link from requesting access again. This covers direct browser access and makes no native or physical authenticator claim.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/StationDevices.tsx","src-ui/src/views/station/__tests__/StationDevices.test.tsx","src-ui/src/contexts/BrowserSessionContext.ts","src-ui/src/components/LocalUiSessionGate.tsx","src-ui/src/__tests__/LocalUiSessionGate.test.tsx","src-ui/src/lib/local-ui-bootstrap.ts","src-ui/src/main.tsx","tests/connection-lost-access-request.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The recovery view reuses the existing status and Review Station button. The viewport publisher, input sizing and touch rules in the entry point are unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Account preferences still wrap the refusal screen so they release account appearance on a confirmed refusal. Startup appearance and the device palette still use the existing settings store.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"The client stops mounting protected providers after a confirmed refusal. Server admission, API ownership and response handling contracts are unchanged.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The new access branch keeps recovery above protected providers. It reuses the Station condition, details dialog and reconnect action without changing the shared layout and state rules.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked Device removal against account and Task access. The client retires its workspace on loss of the Device session. The server still decides publication, membership and role limits independently.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed API base selection against the new direct browser check. The existing injected address and VITE_API_BASE precedence remain unchanged.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the entry point still installs the same SDK credential resolver and authority providers. Refusal changes which children mount without changing an SDK option, route or response.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/AuthorityQueryContext.tsx","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Verified the browser callback is absent for the native shell and the new screen needs this callback. Native Station selection, connection repair and recovery remain on the existing path.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed OnboardingGate’s automatic status reads against PlatformSessionGate. Native connections have no local browser session callback and retain their native capability and credential path.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Only automatic boot reads for a direct browser requiring a credential are suspended. Verified observations still survive network handoffs. No change to queued writes, offline authority or retry eligibility.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the saved Station and pairing paths against OnboardingGate. Recovery still offers the same request and pairing entry points. Pausing protected status reads does not change discovery or managed access enforcement.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed status and policy refresh changes in OnboardingGate against Home’s usage sharing card. Session loss cannot write a choice, and no disclosure, acknowledgement, preference or delivery rule changed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

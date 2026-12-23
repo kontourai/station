@@ -500,6 +500,8 @@
 
     "src-ui/src/contexts/VoiceProviderContext.tsx",
 
+    "src-ui/src/providers/voice/VoiceRuntime.tsx",
+
     "src-ui/src/contexts/chat-drafts-store.ts",
 
     "src-ui/src/core/PluginRegistry.ts",

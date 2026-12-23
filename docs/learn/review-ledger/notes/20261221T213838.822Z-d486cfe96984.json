@@ -1,0 +1,13 @@
+{
+  "revision": "26a735418d663992e957d306a31b95a9eef38de9",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Traced UsageRollupPanel through the Profile and Monitoring callers and the SDK usage query. Verified coverage and cost disclosures, an empty local window, refused reads with Retry and synthetic receipt paging with retained totals in Chromium. The receipt cursor does not change the aggregate window. No live billing or provider acceptance.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the monitoring reference and the distinction between omitted observations and reported zeroes. The receipt page and coverage labels affect only presentation. Retained scan integrity, export timing and the historical measurement limits remain separate.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the full media manifest. Only the usage panel image changed. The Project and Task walkthrough link and its four cited assets and metadata remain unchanged.","inputs":["docs/guides/starter-work.md","docs/learn/media.json"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the production UI crop from 1f01fbcfbc against UsageRollupPanel and its styles. Both provider and Task tables fit on desktop with estimates off. The fixture retains 0.3700 USD in reported totals, marks coverage incomplete and shows an empty receipt page. Verified contained table scrolling on phone and both themes. Synthetic data only.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx","src-ui/src/components/usage-stats/UsageRollupPanel.css"]}
+  ]
+}

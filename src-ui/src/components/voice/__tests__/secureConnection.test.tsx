@@ -55,6 +55,11 @@ vi.mock('../../../hooks/useFeatureSettings', () => ({
   useFeatureSettings: () => ({ settings: {} }),
 }));
 vi.mock('../../../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => ({
+    activeSTT: state.input,
+    activeTTS: state.output,
+    dictationStatus: 'ready',
+  }),
   useVoiceProviderContext: () => ({
     activeSTT: state.input,
     activeTTS: state.output,
@@ -315,8 +320,17 @@ test('an answer from a different Station offers nothing', async () => {
 test('on a secure page the routes are not asked for', () => {
   insecure(true);
   answer([{ kind: 'tailscale-https', url: HTTPS }]);
-  const dialog = microphone();
-  expect(within(dialog).getByText(NEEDS_HTTPS)).toBeTruthy();
+  // Another service could still work here, so the microphone offers setup.
+  page(
+    <VoiceOrb
+      state="idle"
+      supported={false}
+      onStart={vi.fn()}
+      onStop={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Set up dictation' })).toBeTruthy();
+  expect(within(call()).queryByRole('link', { name: /HTTPS/ })).toBeNull();
   expect(state.fetch).not.toHaveBeenCalled();
 });
 

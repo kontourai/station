@@ -189,7 +189,13 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
             .some((surface) => surface.contains(next)))
       )
         return;
-      askClose('focus');
+      // Focus going nowhere can also be Chromium taking the focused item out of
+      // the open menu. That is not the reader leaving, so look again after it.
+      if (next) askClose('focus');
+      else
+        queueMicrotask(() => {
+          if ((event.target as Node).isConnected) askClose('focus');
+        });
     };
 
     container.addEventListener('focusout', handleFocusOut);
@@ -256,11 +262,13 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     let settled = false;
     const settle = () => {
       settled = true;
-      observer?.disconnect();
     };
     const observer =
       container && typeof MutationObserver !== 'undefined'
         ? new MutationObserver(() => {
+            // The focused item was removed: keep the keyboard in the menu.
+            if (document.activeElement === document.body)
+              container.focus({ preventScroll: true });
             if (settled) return;
             const first =
               container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);

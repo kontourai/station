@@ -40,7 +40,7 @@ export function ToastSettings() {
           and Undo.
         </p>
         <p className="settings__notification-sounds-help">
-          <InlineLink to="/appearance?section=motion">
+          <InlineLink className="tap-target" to="/appearance?section=motion">
             Change motion settings
           </InlineLink>
         </p>

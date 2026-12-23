@@ -1294,7 +1294,11 @@ opens on that entry's first step.
    seconds, it stops waiting; Station keeps checking the engine while
    it runs. Station does not check it at startup after a restart; use its
    **Retry check** (or add it again) if it was not ready by then.
-4. Read the readiness result and its detail. If it says **Slow to answer**,
+4. Read the readiness result. When Claude Code or Codex needs its default
+   account, choose **Sign in** here. Cancel to return to the result without
+   adding the engine again. For a named account, Station opens the engine page.
+   For a proxy or custom environment, choose **Finish setup** to open that page.
+   If the engine is **Slow to answer**,
    wait for the next background check or choose **Retry check**. A failed check
    gives the phase and reason. Use **Retry check** after fixing the cause, or
    **Edit setup** for a custom engine. On a saved engine that

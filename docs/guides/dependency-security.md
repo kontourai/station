@@ -132,6 +132,37 @@ exception or establish an exploitable Station defect.
   verify tray, notification and keyring behavior on Linux. The reviewed
   Windows, macOS, iOS and Android graphs did not select these three crates.
 
+## Sign-in, parser and HTTP updates (2026-12-22)
+
+Eleven alerts opened on 2026-12-22. The workspace now selects Better Auth
+1.7.16, axios 1.21 or later, es-toolkit 1.53.1 or later, domutils 4.1 or later
+and Hono 4.13.26. No exception was added.
+
+| Advisory | Station's use |
+| --- | --- |
+| [Better Auth phone numbers](https://github.com/advisories/GHSA-q747-mqgr-4gh7) | Station does not enable the phone number plugin. |
+| [axios signal cleanup](https://github.com/advisories/GHSA-6746-99mh-37fc) | Arrives through the SAP AI provider and the VoltAgent CLI. It also needs a separate prototype pollution flaw. |
+| [es-toolkit templates](https://github.com/advisories/GHSA-mc5p-3gj7-h877) | Arrives through Mermaid. Station does not call `template`. |
+| [domutils tree searches](https://github.com/advisories/GHSA-42h4-gpjh-8xhf) and three related advisories | Arrives through the HTML parsers in Traverse and Corpus, which read page content. |
+| [Hono on AWS Lambda](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) | Station does not use the Lambda adapters. |
+
+These notes describe imports and configuration, not a reproduced exploit.
+
+A twelfth alert, for [sanitize-html](https://github.com/advisories/GHSA-8g6g-w2rq-xcmc),
+opened later that day. The lockfile now selects 2.18.2. Corpus uses it to clean
+rendered Markdown and does not allow SVG or animation tags, so its settings
+removed the advisory's payload in 2.18.1 as well.
+
+Better Auth 1.7.16 also tightens session revocation, account linking and
+trusted-origin matching. Its [local patch](../../patches/better-auth-1.7.16.patch)
+moved with it and still limits startup discovery to one five-second window.
+
+domutils 3 has no fix. It came only from the htmlparser2 10 that `linkedom`
+declares, so the workspace gives `linkedom` htmlparser2 12 instead. That is
+outside its declared range. The [installed-library test](../../scripts/__tests__/dependency-availability.test.ts)
+covers entities, selectors, script text and nested pages. Remove the override
+when `linkedom` accepts htmlparser2 12.
+
 ## Parser and HTTP stream updates (2026-10)
 
 The workspace selects body-parser 1.20.9 and 2.4.0, undici 6.29.1 and
@@ -147,8 +178,8 @@ refusals, and case-insensitive integrity verification of matching and tampered
 response bytes.
 
 The [HTTP lifecycle controls](../../scripts/__tests__/dependency-http-availability.process.test.ts)
-use disposable children and loopback servers. Both Express dependency lines
-must survive trailing bytes after a compressed frame while preserving another
+use disposable children and loopback servers. Express 5, the only line left
+since #6668 removed the A2A server, must survive trailing bytes after a compressed frame while preserving another
 raw-request consumer. Both undici lines must reject excessive content encodings
 without an orphan-stream crash and enforce EventSource field-count and
 unfinished-line limits after decompression. Each child must exit normally;
@@ -602,7 +633,7 @@ file, then uses the checker read from the exact base commit—not the candidate
 checkout—to bounded-read, strict-parse, and atomically canonicalize it before
 semantic enforcement. Its 30-minute job limit is deliberate headroom over a
 10m55 successful security-extended analysis, not an unbounded retry window. It
-runs on a disposable GitHub-hosted runner and deliberately uses
+runs on a disposable hosted runner and deliberately uses
 `upload: never`: this repository does **not** claim that GitHub ingests or
 displays the result. The analysis runs once per landing, on the merge-group
 candidate; on pull-request events its required context reports skipped while
@@ -646,8 +677,8 @@ repository security-alert state from this workflow.
 ## Hosted dependency review
 
 For pull requests and merge groups, the same base-controlled workflow also calls GitHub's
-`actions/dependency-review-action` directly on a disposable `ubuntu-22.04`
-runner. It has read-only contents permission, checks high and critical
+`actions/dependency-review-action` directly on a disposable hosted
+Linux runner. It has read-only contents permission, checks high and critical
 dependency changes (`fail-on-severity: high`), disables license checks and
 warn-only behavior, and never checks out or executes candidate code. It does
 not use secrets, caches, artifacts, persistent runners, or PR comments.
@@ -966,7 +997,9 @@ first attempt is requested and when a re-run attempt starts (`in_progress`
 with `run_attempt` above 1, because GitHub sends no `requested` event for a
 re-run), and publishes the verdict on completion. A first attempt's
 `in_progress` event is skipped at job level, since `requested` already
-published pending. Metadata request and start events allocate no publisher,
+published pending. A merge group's `requested` event is skipped too: the queue
+already waits for a missing status, and that run would share the lock its
+`Merge-queue regression` job publishes under. Metadata request and start events allocate no publisher,
 while metadata completion can reconcile existing proof. The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a

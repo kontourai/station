@@ -18,12 +18,14 @@ vi.mock('../contexts/NavigationContext', () => ({
 const connected = vi.hoisted(() => ({
   availableSTT: [],
   availableTTS: [],
+  stationName: 'Studio',
   connectSpeech: vi.fn(),
   disconnectSpeech: vi.fn(),
   setSTTProvider: vi.fn(),
   setTTSProvider: vi.fn(),
 }));
 vi.mock('../contexts/VoiceProviderContext', () => ({
+  useVoiceProviderContext: () => connected,
   useOptionalVoiceProviderContext: () => connected,
 }));
 afterEach(() => {
@@ -57,7 +59,7 @@ test('only a deliberate download installs the missing component on the selected 
   const client = new QueryClient();
   const page = (local: boolean) => (
     <QueryClientProvider client={client}>
-      <SpeechServices local={local} scope={scope} />
+      <SpeechServices endpoints={false} local={local} scope={scope} />
     </QueryClientProvider>
   );
   const view = render(page(false));
@@ -66,7 +68,7 @@ test('only a deliberate download installs the missing component on the selected 
   read.mockResolvedValueOnce(tools()).mockResolvedValue(tools(true));
   view.rerender(page(true));
   const button = await screen.findByRole('button', {
-    name: 'Download 1.0 MiB on this Station',
+    name: 'Download 1.0 MiB on Studio',
   });
   expect(screen.getAllByText('Already on host')).toHaveLength(2);
   expect(download).not.toHaveBeenCalled();
@@ -83,7 +85,7 @@ test('a failed status read offers recovery without a speculative download', asyn
   read.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(tools());
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SpeechServices local scope={scope} />
+      <SpeechServices endpoints={false} local scope={scope} />
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
@@ -100,7 +102,7 @@ test('browsing a Speaches catalog neither installs nor connects until each separ
     .mockResolvedValueOnce(new Response())
     .mockResolvedValueOnce(Response.json({ data: [model] }));
   vi.stubGlobal('fetch', server);
-  render(<SpeechServices local={false} scope={scope} />);
+  render(<SpeechServices endpoints local={false} scope={scope} />);
   fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
   expect(server).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Browse downloads' }));

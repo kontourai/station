@@ -3343,14 +3343,18 @@ async function checkMobileMessageActions(
     );
   }
   await page.getByRole('button', { name: 'Close message details' }).click();
+  await expect(
+    header.getByRole('button', { name: 'New chat', exact: true }),
+  ).toBeVisible();
   await header
     .getByRole('button', { name: 'Chat actions', exact: true })
     .click();
-  for (const name of ['New chat', 'Exit full screen']) {
-    await expect(
-      page.getByRole('menuitem', { name, exact: true }),
-    ).toBeVisible();
-  }
+  await expect(
+    page.getByRole('menuitem', { name: 'Exit full screen', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'New chat', exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator('.app-toolbar')).toBeVisible();
   await expect(page.getByTestId('chat-dock-mobile-connection')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close actions menu' }).click();
@@ -3714,6 +3718,22 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
   test.setTimeout(20_000);
   await page.setViewportSize({ width: 320, height: 568 });
   await mockChatShell(page);
+  await page.route('**/api/environments/peers/enrollments', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      status: 404,
+      json: {
+        success: false,
+        error:
+          'Enable Local task connections in Settings → Advanced → Feature previews.',
+        code: 'feature_preview_disabled',
+        previewId: 'owner-task-connections',
+        settingsPath:
+          '/settings?view=feature-previews&highlight=feature-previews',
+      },
+    });
+  });
   // The delegated task must be a real session before `Open task` can reveal
   // it: `SessionsView` only selects a routed session that exists in the
   // read-model. A second session keeps the assertion honest — a detail that
@@ -3870,7 +3890,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
     )
     .toBe('Composer actions');
 
-  await expect(page.getByText('Delegated to Codex')).toBeVisible();
+  await expect(page.getByText('Task started on This Station.')).toBeVisible();
   await page.getByRole('button', { name: 'Open task' }).click();
   const conversation = page.getByRole('region', {
     name: 'Conversation',
@@ -3937,14 +3957,18 @@ test('the 320px header reserves title space and exposes secondary actions in its
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
+  await expect(
+    header.getByRole('button', { name: 'New chat', exact: true }),
+  ).toBeVisible();
   await header
     .getByRole('button', { name: 'Chat actions', exact: true })
     .click();
-  for (const name of ['New chat', 'Exit full screen']) {
-    await expect(
-      page.getByRole('menuitem', { name, exact: true }),
-    ).toBeVisible();
-  }
+  await expect(
+    page.getByRole('menuitem', { name: 'Exit full screen', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'New chat', exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator('.app-toolbar')).toBeVisible();
   await expect(page.getByTestId('chat-dock-mobile-connection')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close actions menu' }).click();
@@ -3958,15 +3982,19 @@ test('the 320px header reserves title space and exposes secondary actions in its
   }
   await expect(dock).toHaveClass(/is-collapsed/);
   await expect(identity).toHaveText(title!);
+  await expect(
+    header.getByRole('button', { name: 'Full screen chat', exact: true }),
+  ).toBeVisible();
+  await expect(
+    header.getByRole('button', { name: 'Chat actions', exact: true }),
+  ).toHaveCount(0);
+  await header.getByRole('button', { name: /^Open chat:/ }).click();
+  await expect(dock).not.toHaveClass(/is-collapsed/);
   await header
     .getByRole('button', { name: 'Chat actions', exact: true })
     .click();
-  await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(page.getByRole('menu', { name: 'Chat actions' })).toBeVisible();
   await page.getByRole('button', { name: 'Close actions menu' }).click();
-  await resize.press('ArrowDown');
-  await expect(dock).toHaveClass(/is-collapsed/);
-  await header.getByRole('button', { name: /^Open chat:/ }).click();
   await expect(
     dock.getByRole('textbox', { name: 'Message', exact: true }),
   ).toBeVisible();
@@ -4062,8 +4090,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
 
   const palette = page.getByRole('dialog', { name: 'Open chat' });
   const sidebarSearch = page.locator('.sidebar').getByRole('button', {
-    name: 'Search chats',
-    exact: true,
+    name: /^Search chats(?:\s|$)/,
   });
   await sidebarSearch.click();
   await expect(
@@ -4296,8 +4323,9 @@ test('the maximized phone dock header clears the status bar once, not twice', as
     page
       .locator('.chat-dock')
       .evaluate((element) => getComputedStyle(element).borderTopWidth);
-  // Premise: the resting sheet draws its accent top edge.
-  expect(await dockBorderTop()).not.toBe('0px');
+  // The grip band separates the resting dock without shifting its header.
+  expect(await dockBorderTop()).toBe('0px');
+  await expect(page.locator('.chat-dock')).not.toHaveCSS('box-shadow', 'none');
 
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page.getByRole('menuitem', { name: /^Full screen/ }).click();
@@ -4319,6 +4347,7 @@ test('the maximized phone dock header clears the status bar once, not twice', as
   // Maximized, nothing is above the sheet for an edge to separate it from:
   // no accent rule under the status bar or under the toolbar's hairline.
   expect(await dockBorderTop()).toBe('0px');
+  await expect(page.locator('.chat-dock')).toHaveCSS('box-shadow', 'none');
   // So the header is the same bar it is when not maximized — no second inset.
   expect(
     geometry.headerHeight,
@@ -4747,12 +4776,13 @@ for (const viewport of [
       .locator('.chat-dock__mobile-header')
       .boundingBox();
     expect(headerBox!.x + headerBox!.width).toBeLessThanOrEqual(viewport.width);
+    await expect(
+      mobileHeader.getByRole('button', { name: 'New chat', exact: true }),
+    ).toBeVisible();
     await moreActions.click();
-    // These actions moved from the tab bar's <details> menu into the one-row
-    // header's overflow sheet, where each is a real menuitem.
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['New chat', 'Chats', 'Chat settings']) {
+    for (const name of ['Chats', 'Chat settings']) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -5988,6 +6018,15 @@ test('keeps primary context controls draggable and navigation actions tap-only (
   }
 });
 
+async function settleModelPicker(picker: Locator) {
+  await expect(picker).toBeVisible();
+  await picker.evaluate(async (dialog) => {
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished),
+    );
+  });
+}
+
 for (const width of [320, 390, 600]) {
   test(`composer control rail contains its controls at ${width}px`, async ({
     page,
@@ -6006,7 +6045,6 @@ for (const width of [320, 390, 600]) {
     await expect(trigger).toBeVisible();
     await trigger.click();
     const picker = modelPicker(page);
-    await expect(picker).toBeVisible();
     const controls = [
       picker.getByRole('navigation', { name: 'Agents' }).getByRole('button', {
         name: 'Claude',
@@ -6015,13 +6053,14 @@ for (const width of [320, 390, 600]) {
       picker.getByRole('button', { name: 'Selected Test Model', exact: true }),
       picker.getByRole('button', { name: /^Approval mode:/ }),
     ];
+    await settleModelPicker(picker);
     const railBox = (await picker.boundingBox())!;
     for (const control of controls) {
       await expect(control).toBeVisible();
       const box = (await control.boundingBox())!;
       const name = String(await control.getAttribute('aria-label'));
-      expect(box.width, name).toBeGreaterThanOrEqual(44);
-      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      expect(box.width, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
       expect(box.x).toBeGreaterThanOrEqual(railBox.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(
         railBox.x + railBox.width + 1,
@@ -7466,6 +7505,7 @@ for (const width of [320, 390, 1280]) {
       await expect(model).toHaveAccessibleDescription(/agent default/i);
       await model.click();
       const picker = modelPicker(page);
+      await settleModelPicker(picker);
       const bounds = (await picker.boundingBox())!;
       const agent = picker.getByRole('button', { name: 'Claude', exact: true });
       const selected = picker.getByRole('button', {
@@ -7475,7 +7515,9 @@ for (const width of [320, 390, 1280]) {
       await expect(selected).toHaveAttribute('aria-current', 'true');
       for (const control of [agent, selected]) {
         const box = (await control.boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(width < 769 ? 44 : 32);
+        expect(box.height).toBeGreaterThanOrEqual(
+          width < 769 ? MIN_TOUCH_TARGET_PX : 32,
+        );
         expect(box.x).toBeGreaterThanOrEqual(bounds.x);
         expect(box.x + box.width).toBeLessThanOrEqual(
           bounds.x + bounds.width + 1,

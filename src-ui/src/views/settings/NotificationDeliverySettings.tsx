@@ -1,8 +1,10 @@
 import { type NotificationUrgency } from '@kontourai/station-contracts/notification';
 import {
   type AgentNotificationLevel,
+  DEFAULT_NOTIFICATION_SURFACE,
   defaultNotificationPreferences,
   type NotificationPreferencesPatch,
+  type NotificationSurfacePreference,
 } from '@kontourai/station-contracts/notification-preferences';
 import {
   useNotificationPreferencesQuery,
@@ -11,9 +13,10 @@ import {
   useUpdateNotificationPreferencesMutation,
 } from '@kontourai/station-sdk';
 import { Input, Select } from '@kontourai/ui/react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ToastSettings } from '../../components/notifications/ToastSettings';
 import {
   ErrorState,
@@ -23,7 +26,12 @@ import {
 } from '../../components/state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeReadFailure,
+  describeStationFailure,
+  describeWriteFailure,
+} from '../../utils/stationFailure';
 import { HiddenWarnings } from './HiddenWarnings';
 
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
@@ -73,6 +81,7 @@ export default function NotificationDeliverySettings() {
 
 function NotificationDeliveryPreferences() {
   const id = useId();
+  const [devicesOpen, setDevicesOpen] = useState(false);
   const preferences = useNotificationPreferencesQuery();
   const update = useUpdateNotificationPreferencesMutation();
   const patch = usePatchNotificationPreferencesMutation();
@@ -92,8 +101,16 @@ function NotificationDeliveryPreferences() {
       'preferences_unreadable';
     return (
       <ErrorState
-        title="Couldn't load the notification delivery settings"
-        description={describeStationFailure(preferences.error).body}
+        title={
+          unreadable && update.error
+            ? "Couldn't reset notification delivery"
+            : "Couldn't load the notification delivery settings"
+        }
+        description={
+          unreadable && update.error
+            ? describeWriteFailure(update.error)
+            : describeReadFailure(preferences.error)
+        }
         action={
           unreadable ? (
             <Button
@@ -121,6 +138,44 @@ function NotificationDeliveryPreferences() {
   const quiet = current.quietHours;
   const activeDevices = (devices.data ?? []).filter(
     (device) => device.revokedAt === null,
+  );
+
+  const failedDevice =
+    devicesOpen &&
+    activeDevices.find(
+      (device) => patch.variables?.perSurface?.[`device:${device.id}`],
+    );
+  const saveFailure = patch.error && (
+    <ErrorState
+      variant="compact"
+      mark="glyph"
+      title={
+        'code' in patch.error && patch.error.code === 'invalid_preferences'
+          ? 'Check the saved settings or update Station.'
+          : describeFailedAction(
+              "Couldn't confirm the change.",
+              describeStationFailure(
+                patch.error,
+                undefined,
+                undefined,
+                undefined,
+                { kind: 'write' },
+              ),
+            )
+      }
+      action={
+        <Button
+          size="sm"
+          pending={preferences.isFetching}
+          onClick={() => {
+            patch.reset();
+            void preferences.refetch();
+          }}
+        >
+          Reload settings
+        </Button>
+      }
+    />
   );
 
   return (
@@ -185,7 +240,7 @@ function NotificationDeliveryPreferences() {
                   onChange={(event) => {
                     const start = event.currentTarget.value;
                     if (start && start !== quiet.end)
-                      save({ quietHours: { ...quiet, start } });
+                      save({ quietHours: { start } });
                   }}
                 />
               </label>
@@ -202,7 +257,7 @@ function NotificationDeliveryPreferences() {
                   onChange={(event) => {
                     const end = event.currentTarget.value;
                     if (end && end !== quiet.start)
-                      save({ quietHours: { ...quiet, end } });
+                      save({ quietHours: { end } });
                   }}
                 />
               </label>
@@ -211,7 +266,7 @@ function NotificationDeliveryPreferences() {
               checked={quiet.allowAttention}
               disabled={disabled}
               onChange={(allowAttention) =>
-                save({ quietHours: { ...quiet, allowAttention } })
+                save({ quietHours: { allowAttention } })
               }
             >
               Let urgent requests through during quiet hours
@@ -219,6 +274,7 @@ function NotificationDeliveryPreferences() {
           </>
         )}
       </div>
+      {!failedDevice && saveFailure}
       {deviceFailure && (
         <ReadFailure
           failure={deviceFailure}
@@ -228,58 +284,61 @@ function NotificationDeliveryPreferences() {
       )}
       {activeDevices.length > 0 && (
         <>
-          <p className="settings__notification-sounds-help">
-            Alerts and lock-screen content by device
-          </p>
-          <div className="settings__notification-sounds-grid">
-            {activeDevices.map((device) => {
-              const surface = `device:${device.id}`;
-              const surfacePrefs = current.perSurface[surface] ?? {
-                minUrgency: 'info' as const,
-                hideContent: false,
-              };
-              const setSurface = (next: typeof surfacePrefs) =>
-                save({ perSurface: { [surface]: next } });
-              return (
-                <div key={device.id} className="settings__notification-field">
-                  <span>{device.name}</span>
-                  <Select
-                    aria-label={`${device.name}: interrupt for`}
-                    value={surfacePrefs.minUrgency}
-                    disabled={disabled}
-                    onChange={(event) =>
-                      setSurface({
-                        ...surfacePrefs,
-                        minUrgency: event.currentTarget
-                          .value as NotificationUrgency,
-                      })
-                    }
-                  >
-                    {URGENCIES.map((urgency) => (
-                      <option key={urgency.value} value={urgency.value}>
-                        {urgency.label}
-                      </option>
-                    ))}
-                  </Select>
-                  <Checkbox
-                    checked={surfacePrefs.hideContent}
-                    disabled={disabled}
-                    onChange={(hideContent) =>
-                      setSurface({ ...surfacePrefs, hideContent })
-                    }
-                  >
-                    Hide content on {device.name}
-                  </Checkbox>
-                </div>
-              );
-            })}
-          </div>
+          <DisclosureToggle
+            className="settings__device-alerts"
+            expanded={devicesOpen}
+            onToggle={() => setDevicesOpen(!devicesOpen)}
+            controls={devicesOpen ? `${id}-devices` : undefined}
+          >
+            Device alerts ({activeDevices.length})
+          </DisclosureToggle>
+          {devicesOpen && (
+            <div
+              id={`${id}-devices`}
+              className="settings__notification-delivery"
+            >
+              {activeDevices.map((device) => {
+                const surface = `device:${device.id}`;
+                const surfacePrefs =
+                  current.perSurface[surface] ?? DEFAULT_NOTIFICATION_SURFACE;
+                const setSurface = (
+                  next: Partial<NotificationSurfacePreference>,
+                ) => save({ perSurface: { [surface]: next } });
+                return (
+                  <div key={device.id} className="settings__notification-field">
+                    <span>{device.name}</span>
+                    <Select
+                      aria-label={`${device.name}: interrupt for`}
+                      value={surfacePrefs.minUrgency}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        setSurface({
+                          minUrgency: event.currentTarget
+                            .value as NotificationUrgency,
+                        })
+                      }
+                    >
+                      {URGENCIES.map((urgency) => (
+                        <option key={urgency.value} value={urgency.value}>
+                          {urgency.label}
+                        </option>
+                      ))}
+                    </Select>
+                    <Checkbox
+                      checked={surfacePrefs.hideContent}
+                      disabled={disabled}
+                      onChange={(hideContent) => setSurface({ hideContent })}
+                    >
+                      Hide content on the lock screen{' '}
+                      <span className="sr-only">for {device.name}</span>
+                    </Checkbox>
+                    {device === failedDevice && saveFailure}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </>
-      )}
-      {(patch.error ?? update.error) && (
-        <div className="settings__notif-error" role="alert">
-          {describeStationFailure(patch.error ?? update.error).body}
-        </div>
       )}
     </fieldset>
   );
