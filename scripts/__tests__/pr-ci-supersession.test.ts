@@ -758,6 +758,26 @@ describe('merged optional-tail retirement through the real GitHub HTTP boundary'
       'terminal cancellation is not yet verified',
     );
   });
+  it.each([
+    ['PR armed', [holder.id]],
+    ['Source verification', []],
+  ])(
+    'with the scans and title jobs skipped, a %s run cancels %j',
+    async (title, cancelled) => {
+      const world = mergedWorld();
+      Object.assign(world.run, { display_title: title });
+      for (const job of world.jobs)
+        if (
+          ['Repository source scans', 'PR title status publisher'].includes(
+            job.name,
+          )
+        )
+          job.conclusion = 'skipped';
+      const result = await exerciseMerged(world);
+      expect(result.code).toBe(0);
+      expect(result.cancelled).toEqual(cancelled);
+    },
+  );
   it('retires a run whose inventory includes the successful actionlint artifact producer (#4748)', async () => {
     const world = mergedWorld();
     const producer = world.jobs.find(

@@ -469,7 +469,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **No empty pane.** An open desktop dock with no chat in its pane shows
   this draft itself, ready to type, instead of an empty "No chat open" card
   (#5592). If it loads while focus is elsewhere, such as in the Inbox search,
-  it leaves focus there. Choosing **New chat** in the Inbox focuses the desktop
+  it leaves focus there. When a link names an automation run, the resting
+  desktop draft and the phone Chats list leave focus free for the run.
+  Typing in the dock while the run loads keeps focus in the dock.
+  Choosing **New chat** in the Inbox focuses the desktop
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds
@@ -551,6 +554,11 @@ recent use orders rows inside their group. Bundled engine and model marks identi
 known brands. Selecting a model closes the picker; runtime changes keep it open.
 Home and New Chat share its menu
 controller; `/model` shares filtering, availability and choice memory with the popup.
+
+Reopening or refreshing a chat keeps the model you chose for it until a confirmed
+model list shows it is gone. While that list is being read, Send waits for it. If
+the read fails, or two connections offer the same model, the choice stays and the
+engine decides when the message is sent.
 
 With **Stage chat Agent changes** enabled, choose an Agent and review what
 will carry over. The composer shows the destination engine and requested model
@@ -1039,6 +1047,8 @@ link to a message in the current chat takes precedence without adding a Back
 step. A link from one transcript to another chat creates a history entry.
 Back restores the originating chat, including its draft and reading position
 when that message is still available. Forward reopens the linked chat.
+A linked message that fits the transcript is centered. A taller one opens at
+its first line.
 Leaving before a message link can resolve keeps the reader's previous place.
 If a pending message arrives while the Inbox covers the reader, **Back to chat**
 reveals that message once the transcript is visible again.
@@ -2043,8 +2053,10 @@ current adapter declaration sent by session snapshots and conversation-open
 responses. A missing declaration is unknown; the client does not infer it from
 provider names. While the Session projection is pending, the mode picker and
 pending list show **Loading steering support…**. Once that read settles without
-a declaration, they disclose that steering is unavailable; neither Send-as-steer
-nor Retry-steering is offered. Follow-up Retry remains available. A durable
+a declaration, they explain that Station could not confirm steering support
+and suggest queuing the message for the next turn. The Queue control keeps
+the missing profile diagnostic in its tooltip. Station offers neither
+Send-as-steer nor Retry-steering. Follow-up Retry remains available. A durable
 steer already queued waits while Session materialization has not registered an
 adapter. A registered adapter without a declaration, or a declared placement of
 `none`, refuses it with `unsupported-engine` before any handoff.

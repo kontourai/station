@@ -106,7 +106,11 @@ export function resolveTerminalJournalOptions(
 export class TerminalJournal {
   private readonly options: TerminalJournalOptions;
   private readonly sanitizer = new TerminalOutputSanitizer();
-  private tail: JournalRecord[] = [];
+  private tail: (JournalRecord | undefined)[] = [];
+  /** Where the kept tail starts, so dropping a record moves nothing. */
+  private tailStart = 0;
+  /** The newest sequence memory-only retention has dropped. */
+  private droppedThrough = 0;
   private tailBytes = 0;
   private tailLines = 0;
   private segments: Segment[] = [];
@@ -288,13 +292,17 @@ export class TerminalJournal {
     if (!Number.isSafeInteger(fromSeq) || fromSeq < 0)
       throw new Error('Invalid terminal journal sequence');
     if (this.failure) throw this.failure;
+    const oldest = this.tail[this.tailStart]?.seq ?? this.nextSeq;
     const firstSeq = this.options.persist
       ? (this.segments[0]?.first ?? this.nextSeq)
-      : (this.tail[0]?.seq ?? this.nextSeq);
+      : oldest;
     const lastSeq = this.nextSeq - 1;
     if (fromSeq > lastSeq)
       throw new Error('Terminal journal sequence is in the future');
-    const reset = fromSeq < firstSeq - 1;
+    // In memory the first record can be a size standing in for dropped output.
+    const reset = this.options.persist
+      ? fromSeq < firstSeq - 1
+      : fromSeq < this.droppedThrough;
     const start = reset ? 0 : fromSeq;
     const records: JournalRecord[] = [];
     let bytes = 0;
@@ -306,11 +314,9 @@ export class TerminalJournal {
       bytes += size;
       return true;
     };
-    if (
-      !this.options.persist ||
-      start >= (this.tail[0]?.seq ?? this.nextSeq) - 1
-    ) {
-      for (const record of this.tail) if (!take(record)) break;
+    if (!this.options.persist || start >= oldest - 1) {
+      for (let index = this.tailStart; index < this.tail.length; index++)
+        if (!take(this.tail[index]!)) break;
     } else {
       outer: for (const segment of this.segments) {
         if (segment.last <= start) continue;
@@ -378,7 +384,6 @@ export class TerminalJournal {
     let records: JournalRecord[] = [];
     let encoded = '';
     let bytes = 0;
-    let memoryBytes = 0;
     let lines = 0;
     const flush = async () => {
       if (!records.length) return;
@@ -397,7 +402,6 @@ export class TerminalJournal {
       records = [];
       encoded = '';
       bytes = 0;
-      memoryBytes = 0;
       lines = 0;
       await this.compact();
     };
@@ -406,7 +410,6 @@ export class TerminalJournal {
       records.push(record);
       encoded += text;
       bytes += Buffer.byteLength(text);
-      memoryBytes += retainedRecordBytes(record);
       lines += lineBreaks(record.data);
       if (record.resize) size = record.resize;
     };
@@ -424,20 +427,6 @@ export class TerminalJournal {
       };
       const length = Buffer.byteLength(`${JSON.stringify(record)}\n`);
       const newlines = lineBreaks(item.data);
-      const exceedsTail = () =>
-        this.tailBytes + memoryBytes + retainedRecordBytes(record) >
-          this.options.tailBytes ||
-        this.tailLines + lines + newlines + (item.data.endsWith('\n') ? 0 : 1) >
-          this.options.tailLines;
-      if (!this.options.persist && size && !item.resize && exceedsTail()) {
-        await flush();
-        // Memory-only retention drops whole replay windows, just as disk
-        // retention drops segments. Restate the grid before the new output.
-        if (exceedsTail()) {
-          push({ seq: this.nextSeq, data: '', resize: size });
-          record = { ...record, seq: this.nextSeq + records.length };
-        }
-      }
       if (
         this.options.persist &&
         (this.sealed ||
@@ -477,15 +466,36 @@ export class TerminalJournal {
       this.tailBytes > this.options.tailBytes ||
       this.tailLines + (this.tail.at(-1)?.data.endsWith('\n') ? 0 : 1) >
         this.options.tailLines
-    ) {
-      const first = this.forgetTailRecord();
-      if (!this.options.persist && first.resize)
-        while (this.tail[0] && !this.tail[0].resize) this.forgetTailRecord();
+    )
+      this.evictTailRecord();
+    // Reclaim dropped slots once they outnumber the kept ones.
+    if (this.tailStart > 1024 && this.tailStart * 2 > this.tail.length) {
+      this.tail = this.tail.slice(this.tailStart);
+      this.tailStart = 0;
     }
   }
 
+  /**
+   * Drops the oldest record. Without disk segments to reread, the size that
+   * output was written for takes the dropped record's place, so what is kept
+   * still replays at its own size (#4625).
+   */
+  private evictTailRecord(): void {
+    const first = this.forgetTailRecord();
+    if (this.options.persist) return;
+    this.droppedThrough = first.seq;
+    const next = this.tail[this.tailStart];
+    if (!first.resize || !next || next.resize) return;
+    const { seq } = this.forgetTailRecord();
+    this.droppedThrough = seq;
+    const size: JournalRecord = { seq, data: '', resize: first.resize };
+    this.tail[--this.tailStart] = size;
+    this.tailBytes += retainedRecordBytes(size);
+  }
+
   private forgetTailRecord(): JournalRecord {
-    const first = this.tail.shift()!;
+    const first = this.tail[this.tailStart]!;
+    this.tail[this.tailStart++] = undefined;
     this.tailBytes -= retainedRecordBytes(first);
     this.tailLines -= lineBreaks(first.data);
     return first;
@@ -507,11 +517,9 @@ export class TerminalJournal {
     const firstSeq = this.segments[0]?.first;
     while (
       firstSeq !== undefined &&
-      this.tail[0] &&
-      this.tail[0].seq < firstSeq
-    ) {
+      (this.tail[this.tailStart]?.seq ?? firstSeq) < firstSeq
+    )
       this.forgetTailRecord();
-    }
   }
 
   private decode(text: string): JournalRecord[] {

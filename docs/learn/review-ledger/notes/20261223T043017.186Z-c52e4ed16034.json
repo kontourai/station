@@ -1,0 +1,9 @@
+{
+  "revision": "de4f0b8ac2a9611d18fbba6ded0f6f108fc4a99c",
+
+  "notes": [
+    {"path":"docs/design/shell-skeletons.md","note":"Checked every citing document. The guide's failed-save description is unchanged and now also holds when the directory is edited while a retry is running.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every citing document. The guide's failed-save description is unchanged and now also holds when the directory is edited while a retry is running.","inputs":["src-ui/src/views/KnowledgeConnectionView.tsx"]}
+  ]
+}

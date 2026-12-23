@@ -244,7 +244,10 @@ owed.
 - `task_thread_list {state?}` to read the bound Task's review threads,
   `task_thread_reply {threadId, deliveryKey, body, evidence?}` to answer a sent thread, and
   `task_thread_resolve {threadId, reason}` to resolve it. Only the Task's lead
-  Session can use these tools. Copy `deliveryKey` from the owner message or list:
+  Session can use these tools, and only when it holds Station Control: the
+  built-in Station Agent does, and so does an ACP connection given
+  `station-control`. Other Agents have none of the three. Their review message
+  asks for an answer in the chat instead, by comment number. Copy `deliveryKey` from the owner message or list:
   a stale delivery cannot claim a newer follow-up. A reply to an automatically
   resolved delivery keeps it resolved. They never change Task status. Commit before
   claiming a commit: Station checks that the exact object exists and has type
@@ -980,6 +983,12 @@ that could adopt it. See the
    (`kind: "peer"`) beside SSH environments; a paired Station whose public
    handshake is not `online`, or whose credential lacks
    `orchestration:operate`, is `ready: false` with an `unavailableReason`.
+   Each Station may carry `machine`: `platform`, `arch`, `totalMemoryBytes` and
+   `logicalCpuCount`, as that computer reported them. A missing fact is unknown.
+   An SSH environment reports the first two, and only while connected. A paired
+   Station's facts are read in the background, so they can first appear on the
+   next listing, and an older one never has them. Browser, simulator and
+   emulator availability and host load are not reported.
    Delegating to a paired Station that a fresh handshake probe finds
    recovering, unreachable, or answering as a different Station fails at once
    with that reason instead of timing out. Inspecting a selected saved SSH
@@ -1016,8 +1025,9 @@ that could adopt it. See the
    ACP token is not proof of who presented it, so their results arrive
    unattributed, exactly like their own `send_to_session` messages. The
    delivered text is marked as a Station-delivered task result, not the
-   person's message. It quotes the child's recorded output, clipped at 8,000
-   characters. Reading a finished child with `get_task` first means the same
+   person's message. It quotes the child's recorded output. Over 8,000
+   characters, the end is kept, where the conclusion is, and a closing notice
+   says what was omitted. Reading a finished child with `get_task` first means the same
    result is not delivered again. For a local child, an `interrupt_task` from
    the delegating conversation that stops a turn, or holds a stop for one being started,
    cancels a result that has not been delivered yet; one that stops nothing,
@@ -1360,7 +1370,11 @@ connection returns no sender record, follow the task on the receiving Station.
 
 New Sessions with Station Control can receive built-in guidance on delegating,
 waiting on Sessions, and using Browser and Device tools. Station composes it
-from the tools offered to that Session. Your explicit instructions take
+from the tools offered to that Session. For delegation it says to split only
+independent work, name the proof each child returns, choose a Station that has
+the OS the work needs, and prefer another model family for a review;
+the last two appear only with the tools that list Stations and ready models.
+Your explicit instructions take
 precedence over Station's guidance. Engine policy, tool access, and approvals
 still apply.
 

@@ -1,0 +1,7 @@
+{
+  "revision": "2e3c53c642fb820169a2d05ac96c12e904587b92",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Delta review for #5780. background-tasks-store.ts now selects a chat's cards by every id that names the chat; the background task and subagent claims here do not describe that selection and stay accurate. No prose change. Other sections were not re-read.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

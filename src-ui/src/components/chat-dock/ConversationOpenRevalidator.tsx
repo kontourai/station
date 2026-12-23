@@ -17,7 +17,10 @@ export interface ConversationOpenRevalidatorProps {
   updateChat: (sessionId: string, patch: Partial<ChatUIState>) => void;
   availableModels?: SelectableModel[];
   modelsLoading?: boolean;
+  /** The list is not confirmed: unknown, never empty. */
   modelsStale?: boolean;
+  /** A read that would confirm it is under way. */
+  modelsChecking?: boolean;
   canModelSelect?: boolean;
   catalogProvider?: string;
   catalogConnectionId?: string;
@@ -55,6 +58,7 @@ export function ConversationOpenRevalidator({
   availableModels,
   modelsLoading,
   modelsStale,
+  modelsChecking,
   canModelSelect,
   catalogProvider,
   catalogConnectionId,
@@ -201,11 +205,15 @@ export function ConversationOpenRevalidator({
       previous,
     );
     // Do not discard a deliberate choice merely because its catalog is still
-    // loading: bind the child now and leave the choice (and the composer)
-    // pending; the catalog's arrival re-runs this without another `/open`.
-    const awaitingCatalog = Boolean(
-      sameChild && previous?.requestedModel && modelsLoading,
-    );
+    // loading or being checked: bind the child now and leave the choice (and
+    // the composer) pending; the catalog's arrival re-runs this without
+    // another `/open`. A list nobody is checking any more (the read failed, or
+    // a cached one was reused) can never settle that wait, so the choice then
+    // stands unconfirmed and the engine has the last word when it is sent.
+    const savedChoice = Boolean(sameChild && previous?.requestedModel);
+    const awaitingCatalog =
+      savedChoice &&
+      Boolean(modelsLoading || (modelsStale && modelsChecking !== false));
     if (awaitingCatalog && held) return;
     const models =
       !modelsStale && canModelSelect
@@ -230,6 +238,12 @@ export function ConversationOpenRevalidator({
               previous.providerId === model.providerId))),
     );
     const selected = matches.length === 1 ? matches[0] : undefined;
+    // Offered by two connections is not unavailable either: which one is
+    // meant is unknown, and the send says so.
+    const unconfirmedChoice =
+      savedChoice &&
+      !awaitingCatalog &&
+      Boolean(modelsStale || matches.length > 1);
     const modelProvider =
       native && selected?.providerId
         ? allowedModelConnections.find(
@@ -241,11 +255,13 @@ export function ConversationOpenRevalidator({
         ? resolution.execution?.agentId
         : undefined;
     const patch = controller.conversationOpenPatch(resolution, previous, {
-      // Unknown, not empty, while the catalog loads: the patch keeps the
-      // saved choice pending rather than reporting it unavailable.
+      // Unknown, not empty, until the catalog is confirmed: the patch keeps
+      // the saved choice rather than reporting it unavailable.
       ...(awaitingCatalog
         ? {}
-        : { validModelIds: selected ? [selected.id] : [] }),
+        : unconfirmedChoice
+          ? { unconfirmed: true }
+          : { validModelIds: selected ? [selected.id] : [] }),
       ...(modelProvider
         ? {
             modelProvider: {
@@ -295,6 +311,7 @@ export function ConversationOpenRevalidator({
     availableModels,
     modelsLoading,
     modelsStale,
+    modelsChecking,
     canModelSelect,
     catalogProvider,
     catalogConnectionId,

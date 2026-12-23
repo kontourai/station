@@ -89,8 +89,11 @@ export function ProjectKnowledgeSources({
   const [legacy, setLegacy] = useState<KnowledgeStoreRoot>();
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  // Set by the press itself, so a second press cannot add another library
+  // before the mutation reports that it is running.
+  const [adding, setAdding] = useState<'new' | 'existing'>();
   const busy =
-    create.isPending ||
+    adding !== undefined ||
     disconnect.isPending ||
     validate.isPending ||
     attach.isPending;
@@ -116,6 +119,7 @@ export function ProjectKnowledgeSources({
     projectRoots.every((root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID);
   const refreshBlocked = busy || roots.isFetching;
   async function createLibrary() {
+    setAdding('new');
     setError(undefined);
     setNotice(undefined);
     try {
@@ -127,9 +131,12 @@ export function ProjectKnowledgeSources({
       setNotice(`Created ${result.displayName}.`);
     } catch {
       setError("Couldn't create the library.");
+    } finally {
+      setAdding(undefined);
     }
   }
   async function connect() {
+    setAdding('existing');
     setError(undefined);
     setNotice(undefined);
     try {
@@ -155,6 +162,8 @@ export function ProjectKnowledgeSources({
           ? 'Check the folder again before sharing.'
           : "Couldn't connect the library.",
       );
+    } finally {
+      setAdding(undefined);
     }
   }
   async function check() {
@@ -268,7 +277,7 @@ export function ProjectKnowledgeSources({
           {canCreate && (
             <div className="project-sources__actions">
               <Button
-                pending={create.isPending && !create.variables?.storeRoot}
+                pending={adding === 'new'}
                 disabled={busy}
                 onClick={() => void createLibrary()}
               >
