@@ -1130,6 +1130,26 @@
   position: relative;
   padding-inline-start: var(--inbox-row-selection-inset);
 }
+/* The box takes room from the title's line, never height from the row: the
+   hold that shows it still has a finger on the list. The hidden copy that
+   sizes the title keeps the width it had without a box, and the title itself
+   fits the lines that gives it (`inboxSelectionStill.ts` counts them). */
+.inbox-row
+  .inbox-row__open:has(> .inbox-row__selection-mark)
+  .inbox-row__title[data-title]::after {
+  margin-inline-end: calc(
+    var(--inbox-row-pad-inline) -
+    var(--inbox-row-selection-inset)
+  );
+}
+.inbox-row
+  .inbox-row__open:has(> .inbox-row__selection-mark)
+  .inbox-row__title[data-title]
+  > .inbox-row__title-text {
+  position: absolute;
+  inset: 0;
+  -webkit-line-clamp: var(--inbox-row-title-lines, 2);
+}
 .inbox-row__selection-mark {
   position: absolute;
   top: var(--k-space-4);
