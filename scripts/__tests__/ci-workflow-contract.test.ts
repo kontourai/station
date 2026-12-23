@@ -2097,7 +2097,7 @@ describe('CI verification workflow contracts', () => {
       (step) => step.run === 'npm run test:e2e:pr-smoke',
     );
     expect(smoke).toBeGreaterThanOrEqual(0);
-    expect(steps[smoke]['timeout-minutes']).toBe(10);
+    expect(steps[smoke]['timeout-minutes']).toBe(12);
     for (const [event, relevant, expected] of [
       ['merge_group', 'false', true],
       ['pull_request_target', undefined, true],

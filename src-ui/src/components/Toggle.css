@@ -173,3 +173,29 @@
     background: GrayText;
   }
 }
+
+button.station-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+  min-block-size: 44px;
+  min-inline-size: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+.station-toggle-row .station-toggle {
+  pointer-events: none;
+}
+button.station-toggle-row:hover {
+  color: var(--st-link);
+}
+
+.station-toggle-row .station-toggle::before {
+  content: none;
+}

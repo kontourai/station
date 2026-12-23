@@ -1,0 +1,82 @@
+.section-layout {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--k-space-2);
+}
+
+.section-layout__row,
+.section-layout__label {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-layout__row > .disclosure-toggle,
+.section-layout__row > .section-layout__label,
+.section-layout__row .station-toggle-row {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.section-layout__row[data-hidden] .section-layout__label,
+.section-layout__row[data-hidden] .section-layout__preview {
+  color: var(--k-text-muted);
+}
+
+.section-layout__row .disclosure-toggle[aria-expanded="true"] {
+  background: transparent;
+  color: var(--st-link);
+}
+.section-layout__row .disclosure-toggle__caret {
+  order: 1;
+  margin-inline-start: auto;
+}
+.section-layout__row .disclosure-toggle__label {
+  white-space: normal;
+}
+
+.section-layout__row :is(.button, .disclosure-toggle) {
+  min-block-size: var(--touch-target-min, var(--st-control-h));
+}
+
+.section-layout__row[data-active] {
+  background: var(--st-hover);
+  border-radius: var(--k-radius-sm);
+}
+
+.section-layout__row[data-drop] {
+  position: relative;
+}
+
+.section-layout__row[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  border-block-start: var(--k-focus-ring-width) solid var(--st-accent);
+  pointer-events: none;
+}
+
+.section-layout__row[data-drop="top"]::after {
+  inset-block-start: 0;
+}
+
+.section-layout__row[data-drop="bottom"]::after {
+  inset-block-end: 0;
+}
+
+.section-layout__row .button:active {
+  cursor: grabbing;
+}
+
+.section-layout__row .button {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  min-inline-size: var(--touch-target-min, var(--st-control-h-sm));
+}
+
+.section-layout__row > .button:first-child {
+  margin-inline-start: calc(-1 * var(--k-space-2));
+}

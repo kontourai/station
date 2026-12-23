@@ -24,10 +24,61 @@
   gap: var(--k-space-4);
 }
 
+.appearance-studio__slider .field__label {
+  font: inherit;
+  text-transform: none;
+  color: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
 .appearance-studio__range {
   width: 100%;
   min-height: 44px;
+  margin: 0;
+  cursor: pointer;
   accent-color: var(--st-accent);
+}
+
+.appearance-studio__track {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.appearance-studio__track::before,
+.appearance-studio__track::after {
+  content: "";
+  display: var(--st-decoration-display, block);
+  position: absolute;
+  block-size: var(--k-space-1);
+  inset-inline-start: 0;
+  inline-size: 100%;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-line-strong);
+  pointer-events: none;
+}
+.appearance-studio__track::after {
+  inline-size: var(--fill);
+  background: var(--st-accent);
+}
+input.appearance-studio__range {
+  appearance: var(--st-drawn-control, none);
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+.appearance-studio__range::-webkit-slider-thumb {
+  appearance: var(--st-drawn-control, none);
+  inline-size: var(--k-space-5);
+  block-size: var(--k-space-5);
+  border-radius: 50%;
+  border: 2px solid var(--k-panel);
+  background: var(--st-accent);
+}
+.appearance-studio__range::-moz-range-thumb {
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+  border: 2px solid var(--k-panel);
+  background: var(--st-accent);
 }
 
 .appearance-studio__card {
@@ -108,11 +159,29 @@
   object-fit: cover;
 }
 
-.appearance-studio__filter {
-  display: flex;
-  align-items: center;
+.appearance-studio__image-choice {
+  display: grid;
   gap: var(--k-space-2);
-  min-height: 44px;
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  --page-row-field-width: 100%;
+}
+.appearance-studio__image-choice .segmented__option {
+  flex-basis: max-content;
+  overflow-wrap: normal;
+}
+.appearance-studio__crop,
+.appearance-studio__anchor {
+  display: block;
+  inline-size: min(100%, 4rem);
+  block-size: 2rem;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background-color: var(--st-sunken);
+}
+.appearance-studio__anchor {
+  inline-size: 2rem;
+  block-size: 1.5rem;
 }
 
 .appearance-studio__thumbnail {
