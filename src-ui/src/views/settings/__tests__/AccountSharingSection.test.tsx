@@ -5,7 +5,11 @@ import {
 } from '@kontourai/station-contracts/deployment-authentication';
 import type { AccountSharingSettingView } from '@kontourai/station-contracts/local-accounts';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -15,6 +19,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { stationMutationDefaults } from '../../../lib/queryDefaults';
 import { AccountSharingSection } from '../AccountSharingSection';
 import { LocalAccountsSection } from '../LocalAccountsSection';
 import { SETTINGS_CATALOG } from '../settings-catalog';
@@ -60,6 +65,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
@@ -67,7 +73,10 @@ afterEach(() => {
 });
 function mount(accounts = false) {
   const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { ...stationMutationDefaults(), retry: false },
+    },
   });
   clients.push(client);
   return render(
@@ -635,6 +644,23 @@ test('an operator refusal after a failed review still replaces the section', asy
   expect(screen.queryByRole('switch')).toBeNull();
 });
 
+test('offers the review while the browser reports no network', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockResolvedValue('denied');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'PUT' ? confirmationReply() : reply(off),
+    ),
+  );
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  onlineManager.setOnline(false);
+  await beginNativeReview();
+  expect(review.show).toHaveBeenCalledOnce();
+});
+
 test('Cancel clears a refused review with its draft', async () => {
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
@@ -949,38 +975,49 @@ test.each(['Retry', 'Review change'])(
   },
 );
 
-test('does not take an outcome another device left meanwhile for this change', async () => {
-  vi.useFakeTimers();
-  review.mode.mockReturnValue('native');
-  review.show.mockResolvedValue('approved');
-  const choice = { enabled: true as const, publicOrigin: OFFERED };
-  // Recorded after this page last read the setting, before this confirmation.
-  const meanwhile: AccountSharingSettingView = {
-    ...off,
-    lastApply: {
-      at: new Date().toISOString(),
-      choice,
-      outcome: 'withdrawn',
-      reason: 'The earlier attempt was withdrawn.',
-    },
-  };
-  let current = off;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init?: RequestInit) => {
-      if (init?.method !== 'PUT') return reply(current);
-      current = meanwhile;
-      return confirmationReply();
-    }),
-  );
-  mount();
-  await beginNativeReview();
-  await act(() => vi.advanceTimersByTimeAsync(4_500));
-  expect(screen.getByText(/Waiting for Station to finish/)).toBeTruthy();
-  current = on;
-  await act(() => vi.advanceTimersByTimeAsync(1_500));
-  expect(screen.getByText('On')).toBeTruthy();
-});
+test.each([
+  ['was read before the review', false],
+  ['could not be read before the review', true],
+])(
+  'does not take an outcome another device left meanwhile for this change: it %s',
+  async (_label, unread) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockResolvedValue('approved');
+    const choice = { enabled: true as const, publicOrigin: OFFERED };
+    let current = off;
+    let readsFail = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          // Recorded after this page last read the setting.
+          current = {
+            ...off,
+            lastApply: {
+              at: new Date().toISOString(),
+              choice,
+              outcome: 'withdrawn',
+              reason: 'The earlier attempt was withdrawn.',
+            },
+          };
+          readsFail = unread;
+          return confirmationReply();
+        }
+        if (readsFail) throw new TypeError('Failed to fetch');
+        return reply(current);
+      }),
+    );
+    mount();
+    await beginNativeReview();
+    readsFail = false;
+    await act(() => vi.advanceTimersByTimeAsync(4_500));
+    expect(screen.getByText(/Waiting for Station to finish/)).toBeTruthy();
+    current = on;
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(screen.getByText('On')).toBeTruthy();
+  },
+);
 
 test('a retry rechecks server state and does not resubmit a change applied after the watch cutoff', async () => {
   vi.useFakeTimers();

@@ -105,7 +105,8 @@ function isCommitting(view?: AccountSharingSettingView) {
  * undefined when this page could not read it.
  */
 function lastOutcomeAt(view?: AccountSharingSettingView) {
-  return view && (view.lastApply?.at ?? null);
+  if (!view || view.storedUnreadable) return undefined;
+  return view.lastApply?.at ?? null;
 }
 
 interface SharingError {
@@ -206,6 +207,9 @@ function SharingControls({
         signal,
       }),
     retry: restarting ? 3 : false,
+    // Station may run on this computer. A read that waited for the browser to
+    // report a network would hold up the review without saying why.
+    networkMode: 'always',
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: true,
@@ -223,8 +227,8 @@ function SharingControls({
         { requestScope: authority },
       );
       if (!result.changed || !('confirmation' in result)) return { result };
-      // Station refuses an approval once its record has changed, so any
-      // outcome it reports after this read belongs to this confirmation.
+      // Station refuses an approval once its record has changed. An outcome it
+      // reports after this read is this confirmation's, or has ended it.
       const { isSuccess, data } = await query.refetch();
       return {
         result,
