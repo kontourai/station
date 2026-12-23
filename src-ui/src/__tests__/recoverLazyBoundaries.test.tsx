@@ -258,14 +258,20 @@ describe('a stylesheet that did not download', () => {
     },
   );
 
-  test('does not hold back a part whose code is already here', async () => {
-    // A part can mount again during an outage, after another lost its styles.
-    failedSheet();
+  test('redraws a part that already loaded while another lost its styles and Station is away', async () => {
     const settings = chunk('settings', () => <p>Settings</p>);
     settings.state.up = true;
+    const first = render(<Failed name="settings" load={settings.load} />);
+    expect(await screen.findByText('Settings')).toBeTruthy();
+    first.unmount();
+
+    // Another part's stylesheet fails, and nothing can be fetched any more.
+    const missing = failedSheet();
     render(<Failed name="settings" load={settings.load} />);
     expect(await screen.findByText('Settings')).toBeTruthy();
-    expect(failedStylesheets.size).toBe(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    // It did not go and ask for the other part's styles first.
+    expect(sheets()[0]).toBe(missing);
   });
 
   test('leaves stylesheets that are not Station code alone', () => {
