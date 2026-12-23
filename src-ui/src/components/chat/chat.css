@@ -188,7 +188,7 @@
 .message.system.ephemeral-message--failure {
   padding-inline-start: calc(var(--k-space-3) + 1lh + var(--k-space-2));
   border-color: var(--st-warning-line);
-  background: color-mix(in srgb, var(--st-warning-ink) 8%, var(--k-panel));
+  background: color-mix(in oklab, var(--k-caution) 14%, var(--k-panel));
 }
 
 .ephemeral-message__icon {
