@@ -33,11 +33,11 @@ import {
   validateE2EManifest,
 } from '../tests/e2e-manifest.mjs';
 import {
-  ACCOUNT_DISABLED_HEADING,
-  ACCOUNT_DISABLED_REASON,
+  accountsAbsent,
   appendStepSummary,
   formatE2EDisabledLine,
   partitionAccountDependentSpecs,
+  REAL_TURNS_NOT_ASKED_REASON,
   renderAccountDisabledMarkdown,
 } from './lib/account-requirement.mjs';
 import { spawnSyncBounded } from './lib/bounded-capture.mjs';
@@ -2530,7 +2530,8 @@ export function sweepInterruptedBuildDirs(
 
 /**
  * Drop specs that declare `requiresAccount` when this host has no account
- * (CI, until #2318) BEFORE any Station boots, and say so where a reader of
+ * (CI, until #2318), or that would send real turns nobody asked for, BEFORE
+ * any Station boots, and say so where a reader of
  * the run will look: the log, a machine line the coverage coordinator folds
  * into its report, and the job's step summary.
  */
@@ -2546,7 +2547,7 @@ export function selectAccountRunnableSpecs(
   );
   if (disabled.length > 0) {
     log(
-      `[e2e] ${suite}: ${disabled.length} spec(s) ${ACCOUNT_DISABLED_HEADING.toLowerCase()} — ${ACCOUNT_DISABLED_REASON}:`,
+      `[e2e] ${suite}: ${disabled.length} spec(s) not run — ${disabled[0].reason}:`,
     );
     for (const entry of disabled) {
       log(`[e2e]   DISABLED ${entry.path} (requires ${entry.requires})`);
@@ -2598,6 +2599,9 @@ async function main() {
   }
   const { runnable: specs } = selectAccountRunnableSpecs(suite, selectedSpecs);
   if (specs.length === 0) {
+    // Off CI this is a person naming the spec: exit 0 would read as a pass.
+    if (!accountsAbsent())
+      throw new Error(`Nothing ran: ${REAL_TURNS_NOT_ASKED_REASON}.`);
     console.log(
       `[e2e] ${suite}: every selected spec requires an account this host does not have; nothing to run.`,
     );

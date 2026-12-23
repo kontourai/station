@@ -1962,7 +1962,10 @@ step summary, the coverage coordinator's summary and the latest-E2E manifest
 (`buckets[].disabled`), and the usability report, where its status is
 `DISABLED`. It is not a pass, and it does not make the job exit non-zero;
 `NOT_VERIFIED` from any other cause still exits 2. Outside CI, declared checks
-run as before. Declare a check only when it cannot run for want of an
+run as before, except an E2E spec whose manifest entry also says
+`sendsRealTurns: true`. It would send messages on whichever account the machine
+is signed in to, so it runs only with `STATION_CI_ACCOUNTS=present`. Named on
+its own without that, the runner exits 1 before it starts a Station. Declare a check only when it cannot run for want of an
 account, not when a tool is merely missing from the runner.
 
 For a local review using the installed Muse CLI and its configured provider,

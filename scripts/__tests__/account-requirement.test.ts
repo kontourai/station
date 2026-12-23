@@ -21,6 +21,7 @@ import {
   accountsAbsent,
   parseE2EDisabledLines,
   partitionAccountDependentSpecs,
+  REAL_TURNS_NOT_ASKED_REASON,
 } from '../lib/account-requirement.mjs';
 import { projectLatestE2EEvidence } from '../lib/e2e-latest-evidence.mjs';
 import { selectAccountRunnableSpecs } from '../run-e2e-suite.mjs';
@@ -121,6 +122,45 @@ describe('E2E declarations', () => {
     const present = partitionAccountDependentSpecs(specs, e2eManifest, PRESENT);
     expect(present.disabled).toEqual([]);
     expect(present.runnable).toEqual(specs);
+  });
+
+  test('a spec that sends real turns waits to be asked, even on a signed-in machine', () => {
+    expect(
+      e2eManifest
+        .filter((entry) => 'sendsRealTurns' in entry)
+        .map((entry) => entry.path),
+    ).toEqual([CLI_TURN]);
+    const specs = [CLI_TURN, MUSE_TURN, LOCAL_MODEL];
+    expect(partitionAccountDependentSpecs(specs, e2eManifest, {})).toEqual({
+      runnable: [MUSE_TURN, LOCAL_MODEL],
+      disabled: [
+        {
+          path: CLI_TURN,
+          requires: 'a signed-in Claude Code or Codex CLI',
+          reason: REAL_TURNS_NOT_ASKED_REASON,
+        },
+      ],
+    });
+    expect(
+      partitionAccountDependentSpecs(specs, e2eManifest, PRESENT).runnable,
+    ).toEqual(specs);
+  });
+
+  test('named on its own without being asked for, it fails before booting', () => {
+    const run = spawnSync(
+      process.execPath,
+      ['scripts/run-e2e-suite.mjs', '--suite=smoke-live', `--spec=${CLI_TURN}`],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: childEnv({}),
+        timeout: 120_000,
+        windowsHide: true,
+      },
+    );
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('STATION_CI_ACCOUNTS=present');
+    expect(run.stdout).not.toContain('started on');
   });
 
   test('an undeclared spec is never disabled, even with accounts absent', () => {
