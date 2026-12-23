@@ -26,6 +26,7 @@ import {
   writeKeptHomeDataRecord,
 } from '../station-home-kept-data.js';
 import { ensureStationHomeSchemaSync } from '../station-home-schema.js';
+import { describeStationHomeUpdateChoices } from '../station-home-update-copy.js';
 import {
   inspectStationHomeUpdateCopies,
   keepCurrentStationHomeData,
@@ -35,6 +36,7 @@ import {
   type StationHomeUpdateRestoreOptions,
   stationHomeStateFingerprint,
 } from '../station-home-update-restore.js';
+import { readStationHomeUpdateChoices } from '../station-home-update-settle.js';
 
 /** The backup on another volume than the home, with `free` bytes there. */
 const otherVolume = vi.hoisted(() => ({ backup: '', free: Infinity }));
@@ -217,6 +219,21 @@ describe('restoring the earlier data', () => {
     // The data and a margin; the earlier copy is only renamed on one disk.
     expect(missingBytes.earlier).toBeGreaterThan(200_000);
     expect(missingBytes.current).toBe(0);
+    const choices = readStationHomeUpdateChoices(
+      {
+        homeDir: home,
+        backupDir,
+        instance: 's',
+        installRoot: '/i',
+        updateId: 'u',
+        state: 'needs-operator',
+      },
+      'this-station',
+    );
+    expect(choices.problems).toEqual({ earlier: 'no-room' });
+    expect(
+      describeStationHomeUpdateChoices(choices).choices.earlier.problem,
+    ).toMatch(/Free at least \d+\.\d MB, then try again$/);
   });
 
   it('can be repeated when what ran it stopped before noting the result', () => {
