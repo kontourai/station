@@ -418,21 +418,28 @@ const SETTLE_AFTER_INPUT_MAX_CHECKS = 60;
  * to show a failed send's card whole from there, the top of that card.
  */
 function latestScrollTop(element: HTMLElement): number {
-  const end = element.scrollHeight - element.clientHeight;
-  const card = [...element.querySelectorAll('.ephemeral-message--failure')].at(
-    -1,
+  const cards = element.querySelectorAll<HTMLElement>(
+    '.ephemeral-message--failure',
   );
-  if (!card || end <= 0) return element.scrollHeight;
-  const top =
-    element.scrollTop +
-    card.getBoundingClientRect().top -
-    element.getBoundingClientRect().top;
-  const rowsAfter = element.scrollHeight - top - card.clientHeight;
+  const card = cards[cards.length - 1];
+  if (!card) return element.scrollHeight;
+  // Layout offsets, so the card's entrance does not count.
+  let top = 0;
+  for (
+    let node: HTMLElement | null = card;
+    node && node !== element;
+    node = node.offsetParent as HTMLElement | null
+  ) {
+    if (!element.contains(node)) return element.scrollHeight;
+    top += node.offsetTop;
+  }
+  const below = element.scrollHeight - top - card.offsetHeight;
   // Something newer follows it: that is the end now.
-  if (rowsAfter > element.clientHeight / 2) return element.scrollHeight;
-  return top - CARD_TOP_GAP_PX < end
-    ? Math.max(0, top - CARD_TOP_GAP_PX)
-    : element.scrollHeight;
+  if (below > element.clientHeight / 2) return element.scrollHeight;
+  return Math.min(
+    element.scrollHeight - element.clientHeight,
+    Math.max(0, top - CARD_TOP_GAP_PX),
+  );
 }
 
 const CARD_TOP_GAP_PX = 8;
@@ -867,7 +874,8 @@ function ChatMessageListComponent({
   }, []);
   const writeProgrammaticScroll = useCallback(
     (el: HTMLDivElement, top: number) => {
-      el.scrollTop = top;
+      // Every way to the end goes through here.
+      el.scrollTop = top === el.scrollHeight ? latestScrollTop(el) : top;
       noteProgrammaticScroll(el);
     },
     [noteProgrammaticScroll],
@@ -1765,7 +1773,7 @@ function ChatMessageListComponent({
       approvalRevealPending.current
     )
       return;
-    writeProgrammaticScroll(el, latestScrollTop(el));
+    writeProgrammaticScroll(el, el.scrollHeight);
     markTranscriptPhase('pin-layout');
     pinFrameRef.current = requestAnimationFrame(() => {
       pinFrameRef.current = undefined;
@@ -1778,7 +1786,7 @@ function ChatMessageListComponent({
         markTranscriptPhase('pin-raf');
         writeProgrammaticScroll(
           messagesContainerRef.current,
-          latestScrollTop(messagesContainerRef.current),
+          messagesContainerRef.current.scrollHeight,
         );
       }
     });

@@ -249,9 +249,21 @@
   margin-top: var(--k-space-3);
 }
 
+/* The line that says what the action does stands beside it, and under it
+   where there is no room. */
+.ephemeral-message__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1) var(--k-space-3);
+  margin-top: var(--k-space-3);
+}
+
+.ephemeral-message .ephemeral-message__actions > .ephemeral-message__action {
+  margin-top: 0;
+}
+
 .ephemeral-message__action-note {
-  display: block;
-  margin-top: var(--k-space-1);
   color: var(--text-muted);
   font-size: var(--k-text-sm);
 }

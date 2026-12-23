@@ -189,7 +189,7 @@ export function EphemeralMessage({
         <ConfirmedAction label={msg.action.label} onConfirm={onAction} />
       ) : null}
       {msg.action && onAction && !msg.action.confirm && (
-        <>
+        <div className="ephemeral-message__actions">
           <Button
             size="sm"
             variant={failure ? 'primary' : undefined}
@@ -209,7 +209,7 @@ export function EphemeralMessage({
               {msg.action.note}
             </small>
           ) : null}
-        </>
+        </div>
       )}
     </div>
   );
