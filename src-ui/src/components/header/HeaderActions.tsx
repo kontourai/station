@@ -46,7 +46,7 @@ import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { Count } from '../Count';
-import { ArrowDownGlyph, BellGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, BellGlyph, CloseGlyph } from '../icons/Glyph';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
@@ -181,6 +181,14 @@ function HeaderLoadFailure({
   return (
     <div ref={panel} tabIndex={-1} className="app-toolbar__load-failure">
       <LazyBoundaryError {...failure} />
+      <button
+        type="button"
+        className="app-toolbar__icon-btn app-toolbar__load-failure-close"
+        aria-label="Close"
+        onClick={onClose}
+      >
+        <CloseGlyph />
+      </button>
     </div>
   );
 }

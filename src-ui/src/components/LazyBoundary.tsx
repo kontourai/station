@@ -70,8 +70,18 @@ export function loadSurface(load: LazyBoundaryLoad): ReturnType<AnyLoad> {
     .then(() => load());
 }
 
+interface FailedImport {
+  load: LazyBoundaryLoad;
+  /** Replaces a lazy component that would replay this rejection. */
+  renew?: () => void;
+}
+
 /** Tells an import that failed from a loaded surface that threw. */
-const importErrors = new WeakSet<object>();
+const importErrors = new WeakMap<object, FailedImport>();
+
+export function failedImport(error: unknown): FailedImport | undefined {
+  return importErrors.get(error as object);
+}
 
 /**
  * React gets the tracing promise, even when a loader reuses its own native
@@ -90,11 +100,32 @@ function traced(load: AnyLoad, onReject?: () => void): AnyLazy {
       },
       (error: unknown) => {
         onReject?.();
-        if (error instanceof Error) importErrors.add(error);
+        if (error instanceof Error) importErrors.set(error, { load });
         throw error;
       },
     ),
   );
+}
+
+/** A module-level lazy component whose failed import can be asked for again. */
+export function renewableLazy(
+  load: AnyLoad,
+  /** The module when it is already here, as a thenable that settles at once. */
+  ready?: () => ReturnType<AnyLoad> | undefined,
+): { current: AnyLazy } {
+  const page = {} as { current: AnyLazy };
+  const renew = () => {
+    page.current = lazy(
+      () =>
+        ready?.() ??
+        loadSurface(load).catch((error: unknown) => {
+          if (error instanceof Error) importErrors.set(error, { load, renew });
+          throw error;
+        }),
+    );
+  };
+  renew();
+  return page;
 }
 
 function createSharedLazy(load: AnyLoad): AnyLazy {

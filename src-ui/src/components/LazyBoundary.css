@@ -43,6 +43,23 @@
   margin: 0;
 }
 
+/* The message has the first line, beside Close; both actions stand under it. */
+.app-toolbar__load-failure > .lazy-boundary__error > span {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: calc(var(--k-space-6) + var(--k-space-3));
+}
+
+.app-toolbar__load-failure-close {
+  position: absolute;
+  top: var(--k-space-3);
+  right: var(--k-space-3);
+  width: 44px;
+  height: 44px;
+}
+
 /* The panel stands over notices, which would cover its Retry. The bar holds it,
    so the bar takes the menu's layer. */
 .app-toolbar:has(.app-toolbar__load-failure) {

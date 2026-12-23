@@ -4,14 +4,29 @@
 
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { onlineManager } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { Component, type ReactNode, useEffect } from 'react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import {
+  Component,
+  type ComponentType,
+  type ReactNode,
+  useEffect,
+} from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { preloadableLazy } from '../app-shell/preloadable-lazy';
 import {
   classifyRouteFailure,
   RouteViewBoundary,
 } from '../app-shell/RouteViewBoundary';
+import { routeLazy } from '../app-shell/route-lazy';
 import { routeTransitionStore } from '../app-shell/route-transition-store';
+import { failedLazyBoundaries } from '../components/LazyBoundary';
+import { recoverLazyBoundaries } from '../components/recoverLazyBoundaries';
 import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
 import { DEGRADED_QUERY_TIMEOUT_MS } from '../hooks/useDegradedQueryState';
 import { OPEN_CONNECTIONS_MODAL_EVENT } from '../lib/connectionModalEvents';
@@ -21,6 +36,8 @@ class ThrowingView extends Component<{ error?: unknown }> {
     throw this.props.error ?? new Error('seeded route failure');
   }
 }
+
+const Home = () => <p>Home</p>;
 
 function SuspendedView(): ReactNode {
   throw new Promise(() => undefined);
@@ -225,7 +242,79 @@ describe('RouteViewBoundary', () => {
       );
     });
 
-    test('a failed chunk download is the only case that offers a reload', () => {
+    describe('a page whose import failed', () => {
+      type Page = { default: () => ReactNode };
+      function outage() {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const state = { up: false };
+        const load = vi.fn(async (): Promise<Page> => {
+          if (!state.up)
+            throw new TypeError(
+              'Failed to fetch dynamically imported module: /assets/x.js',
+            );
+          return { default: () => <p>Settings loaded</p> };
+        });
+        return { state, load, Page: routeLazy(load) };
+      }
+      const outlet = (Page: ComponentType, routeKey = 'settings') => (
+        <RouteViewBoundary routeKey={routeKey}>
+          <Page />
+        </RouteViewBoundary>
+      );
+
+      test('says what is known, asks once, and Retry opens it in place', async () => {
+        const { state, load, Page } = outage();
+        render(outlet(Page));
+        const alert = await screen.findByRole('alert');
+        expect(alert.textContent).toContain("Couldn't load this page.");
+        expect(alert.textContent).toContain('Station may be restarting.');
+        // One request, not one per render while the Station is down.
+        expect(load).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+        await screen.findByRole('alert');
+        state.up = true;
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('Settings loaded')).toBeTruthy();
+      });
+
+      test('opens by itself when the Station returns', async () => {
+        const { state, load, Page } = outage();
+        const view = render(outlet(Page));
+        await screen.findByRole('alert');
+        state.up = true;
+        await act(() => recoverLazyBoundaries());
+        expect(await screen.findByText('Settings loaded')).toBeTruthy();
+        expect(load.mock.calls.length).toBeLessThanOrEqual(3);
+        view.unmount();
+        expect(failedLazyBoundaries.size).toBe(0);
+      });
+
+      test('is asked for again after leaving and coming back', async () => {
+        const { state, Page } = outage();
+        const view = render(outlet(Page));
+        await screen.findByRole('alert');
+        view.rerender(outlet(Home, 'home'));
+        expect(await screen.findByText('Home')).toBeTruthy();
+        expect(failedLazyBoundaries.size).toBe(0);
+        state.up = true;
+        view.rerender(outlet(Page));
+        expect(await screen.findByText('Settings loaded')).toBeTruthy();
+      });
+
+      test('a page warmed ahead of time can also be asked for again', async () => {
+        const { state, load } = outage();
+        const Page = preloadableLazy(load);
+        await Page.preload().catch(() => {});
+        render(outlet(Page));
+        await screen.findByRole('alert');
+        state.up = true;
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(await screen.findByText('Settings loaded')).toBeTruthy();
+      });
+    });
+
+    test('a failed import inside a page offers only a reload', () => {
       vi.spyOn(console, 'error').mockImplementation(() => undefined);
       render(
         <RouteViewBoundary routeKey="activity:all">
@@ -238,7 +327,7 @@ describe('RouteViewBoundary', () => {
       expect(
         screen.getByRole('button', { name: 'Reload Station' }),
       ).toBeTruthy();
-      // A retry here cannot work: React caches the rejected lazy promise.
+      // Not the page's own import, so the boundary cannot ask for it again.
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     });
 

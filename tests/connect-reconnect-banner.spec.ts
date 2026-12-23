@@ -390,6 +390,116 @@ test.describe('compatibility-aware reconnect', () => {
       );
       expect(inboxRequests).toBe(before + 2);
     });
+
+    test('a failed header menu closes without Retry or Reload', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      await installTransport(page, {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      });
+      let requests = 0;
+      await page.route('**/assets/NotificationHistory-*.js', (route) => {
+        requests += 1;
+        return route.abort('failed');
+      });
+      await page.goto('/');
+      const start = page.getByRole('form', { name: 'Start work' });
+      await expect(start).toBeVisible();
+      const inbox = page.getByRole('button', { name: /^Inbox/ });
+      const failure = page.getByRole('alert').filter({
+        hasText: "Couldn't load the inbox.",
+      });
+      const close = page.getByRole('button', { name: 'Close', exact: true });
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const way of ['button', 'Escape', 'outside']) {
+          await inbox.click();
+          await expect(failure).toBeVisible();
+          if (way === 'button') {
+            const boxes = await Promise.all(
+              ['Retry', 'Reload'].map((name) =>
+                failure
+                  .getByRole('button', { name, exact: true })
+                  .boundingBox(),
+              ),
+            );
+            expect(boxes[0]!.y).toBe(boxes[1]!.y);
+            const target = await close.boundingBox();
+            expect(target!.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            expect(target!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            await page.screenshot({
+              path: testInfo.outputPath(`failed-panel-${width}.png`),
+            });
+            await close.click();
+          } else if (way === 'Escape') await page.keyboard.press('Escape');
+          else await start.getByRole('textbox').click();
+          await expect(failure).toHaveCount(0);
+        }
+      }
+      // Closing is not a retry.
+      expect(requests).toBeLessThanOrEqual(2);
+    });
+
+    test('opens a page that could not load once the Station is back', async ({
+      page,
+    }, testInfo) => {
+      await seedConnection(page);
+      const state = {
+        healthy: true,
+        bootId: 'boot-1',
+        inFlight: 0,
+        maxInFlight: 0,
+      };
+      await installTransport(page, state);
+      let missing = true;
+      await page.route('**/assets/DeveloperView-*', (route) =>
+        missing ? route.abort('failed') : route.continue(),
+      );
+      await page.goto('/');
+      await expect(
+        page.getByRole('form', { name: 'Start work' }),
+      ).toBeVisible();
+      await page.evaluate(() => {
+        Object.assign(window, { __sameDocument: true });
+      });
+      const probe = () =>
+        page.evaluate(() => window.dispatchEvent(new Event('online')));
+      state.healthy = false;
+      await probe();
+      await expect(page.getByTestId('app-toolbar-connection')).toHaveAttribute(
+        'aria-label',
+        /Can't connect/,
+      );
+      await page.evaluate(() => {
+        window.history.pushState({}, '', '/developer');
+        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+      });
+      const failure = page.getByRole('alert').filter({
+        hasText: "Couldn't load this page.",
+      });
+      await expect(failure).toContainText('Station may be restarting.');
+      await expect(
+        failure.getByRole('button', { name: 'Reload Station' }),
+      ).toBeVisible();
+      await expect(
+        failure.getByRole('button', { name: 'Retry', exact: true }),
+      ).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('page-failed.png') });
+
+      missing = false;
+      state.healthy = true;
+      await probe();
+      await expect(failure).toHaveCount(0);
+      await expect(
+        page.getByRole('heading', { name: 'Developer', level: 1 }),
+      ).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath('page-back.png') });
+      expect(await page.evaluate(() => '__sameDocument' in window)).toBe(true);
+    });
   });
 
   test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
