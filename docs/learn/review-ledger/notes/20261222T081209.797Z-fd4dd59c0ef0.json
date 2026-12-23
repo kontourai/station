@@ -1,0 +1,7 @@
+{
+  "revision": "2a5b6d36a5c6f4c02d20d7124223f669591ca8bc",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the quiet-tree and attention-inbox paragraphs against ProjectSidebarRow, ProjectSidebarConversations and ProjectConversationList. #6728 removed Task rooms from the sidebar list, so both paragraphs now describe channels only. New channel is offered to the operator and to members whose Project actions include edit, matching the server's create requirement (project-room-routes.test.ts, 'create, rename, topic and archive need edit'). ProjectSidebarConversations.test.tsx covers operator, Contributor, and live downgrade to Viewer and Commenter. Boards, presence and Review placement not re-reviewed.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]}
+  ]
+}

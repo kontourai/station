@@ -361,12 +361,15 @@
   overflow-wrap: anywhere;
 }
 
-.notification-history__row {
-  position: relative;
+.notification-history__row[data-swipe] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  touch-action: pan-y;
 }
 
-.notification-history__row[data-swipe] {
-  touch-action: pan-y;
+/* Both layers size the row, including when a button label wraps. */
+.notification-history__row[data-swipe] > * {
+  grid-area: 1 / 1;
 }
 
 .notification-history__row-content {
@@ -381,13 +384,20 @@
 }
 
 .notification-history__swipe-actions {
-  position: absolute;
-  inset: 0 0 0 auto;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  align-content: center;
+  justify-self: end;
   width: var(--swipe-action-width);
-  align-items: center;
-  justify-content: space-evenly;
+  padding: var(--k-space-1);
+  gap: var(--k-space-1);
   background: var(--k-panel-raised);
+}
+
+.notification-history__swipe-actions > .button.notice-action {
+  height: auto;
+  padding-inline: var(--k-space-1);
+  white-space: normal;
 }
 
 .notification-history__swipe-actions[hidden] {

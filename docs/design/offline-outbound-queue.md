@@ -226,9 +226,11 @@ instead of pausing in memory and firing on a later `online` event; an approval
 or configuration edit is therefore never replayed late. Account preferences,
 which show that they are waiting for the connection, opt into pausing. A browser
 reconnect does not re-read a verified authority observation, so the workspace and
-its mounted views survive a network handoff; a failed observation is re-read on
-reconnect and on the connection health signal's return to connected, which also
-covers a route-only outage that fires no `online` event. The native broker credential owner retains its existing
+its mounted views survive a network handoff. After a transient failure, the
+browser retries on reconnect and when connection health returns to connected.
+That covers a route-only outage that fires no `online` event. A 401 waits for
+credential recovery before the browser can verify authority again.
+The native broker credential owner retains its existing
 non-safe-method guard for the bounded read transport. Successful authenticated
 reads and health probes can still retire stale connection failure evidence.
 Additional queued mutation families must independently add an idempotency key and

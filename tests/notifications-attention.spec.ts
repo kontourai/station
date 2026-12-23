@@ -168,9 +168,18 @@ test.describe('Inbox with persisted Station updates', () => {
       ).toBeVisible();
       await page.goto('/settings?view=notifications');
       await alerts.selectOption('all');
-      await page.getByRole('link', { name: 'Change motion settings' }).click();
+      await page.setViewportSize({ width: 390, height: 844 });
+      const motionLink = page.getByRole('link', {
+        name: 'Change motion settings',
+      });
+      await expect(motionLink).toBeVisible();
+      const target = await motionLink.boundingBox();
+      expect(target?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      await motionLink.press('Enter');
       const motion = page.getByRole('radiogroup', { name: 'Motion' });
       await expect(motion.getByRole('radio', { name: 'System' })).toBeFocused();
+      await page.setViewportSize({ width: 1440, height: 900 });
       const savedMotion = page.waitForResponse(
         (response) =>
           new URL(response.url()).pathname === '/api/me/preferences' &&
@@ -265,14 +274,26 @@ test.describe('Inbox with persisted Station updates', () => {
             theme,
           );
           await expect(needs).toHaveAttribute('aria-selected', 'true');
+          await expect(
+            page.getByRole('heading', { level: 1, name: 'Inbox', exact: true }),
+          ).toBeVisible();
           await expect(row).toBeVisible();
+          if (width === 390) {
+            const tabs = views.getByRole('tab');
+            await expect(tabs).toHaveCount(4);
+            for (const tab of await tabs.all()) {
+              const box = await tab.boundingBox();
+              expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+              expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+            }
+          }
           const filters = page.getByRole('button', {
             name: 'Filters',
             exact: true,
           });
           await filters.click();
           await expect(page.getByLabel('From', { exact: true })).toBeVisible();
-          const search = page.getByPlaceholder('Search notifications…');
+          const search = page.getByPlaceholder('Search the inbox…');
           await search.fill('unmatched');
           await expect(row).toHaveCount(0);
           await expect(search).toBeFocused();
@@ -343,6 +364,51 @@ test.describe('Inbox with persisted Station updates', () => {
     await page.goto('/inbox');
     await expect(attentionRegion(page).getByText(APPROVAL_TITLE)).toBeVisible();
     await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+  });
+
+  test('the Inbox reconciles a stored update delivered before the live stream opens', async ({
+    page,
+    authenticatedRequest,
+  }) => {
+    await seedOneOfEach(authenticatedRequest);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let waiting = false;
+    await page.route('**/api/orchestration/events?*', async (route) => {
+      waiting = true;
+      await gate;
+      await route.continue();
+    });
+    const title = 'Report completed during startup';
+    try {
+      await page.goto('/inbox');
+      await expect(updatesRegion(page).getByText(UPDATE_TITLE)).toBeVisible();
+      await expect.poll(() => waiting).toBe(true);
+      const created = await authenticatedRequest.post(`${API}/notifications`, {
+        data: { category: 'info', title, priority: 'high' },
+      });
+      expect(created.status()).toBe(201);
+      const { id } = (await created.json()).data;
+      await expect
+        .poll(async () => {
+          const read = await authenticatedRequest.get(
+            `${API}/notifications?inbox=1`,
+          );
+          expect(read.ok()).toBe(true);
+          return (await read.json()).data.find(
+            (row: { id: string }) => row.id === id,
+          )?.status;
+        })
+        .toBe('delivered');
+    } finally {
+      release();
+    }
+    await expect(updatesRegion(page).getByText(title)).toBeVisible();
+    await expect(
+      page.getByTestId('toast-card').filter({ hasText: title }),
+    ).toHaveCount(0);
   });
 
   test('Mark all done leaves server-side approval state and the bell count intact', async ({
@@ -615,8 +681,23 @@ for (const [width, theme, escalated] of [
       await expect(
         page.locator('q').filter({ hasText: 'Fake guardian field' }),
       ).toHaveCount(0);
+      // The local receipt hides Allow before the server projects the decision.
+      // Keep the SQLite reader alive until the Inbox has read that result.
+      const refresh = page.waitForResponse(
+        (response) =>
+          backend.effects.length > 0 &&
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname === '/api/attention',
+      );
       await approval.click();
-      await expect.poll(() => backend.effects.length).toBe(1);
+      const result = await refresh;
+      expect(result.ok()).toBe(true);
+      expect((await result.json()).data.items).not.toContainEqual(
+        expect.objectContaining({ kind: 'approval' }),
+      );
+      expect(backend.effects).toEqual([
+        { requestId: 'browser-request', decision: 'accept' },
+      ]);
       await expect(approval).toHaveCount(0);
     } finally {
       await backend.close();
@@ -672,17 +753,24 @@ for (const width of [390, 1440]) {
       const rail = mobile
         ? drawer
         : page.getByRole('navigation', { name: 'Primary navigation' });
-      const project = rail.getByRole('button', { name: /^Approval project/ });
-      const other = rail.getByRole('button', { name: /^Unaffected project/ });
-      await expect(project).toHaveAccessibleName(/Needs you: 1/);
-      await expect(other).not.toHaveAccessibleName(/Needs you/);
+      const project = rail
+        .getByRole('button')
+        .and(rail.getByTitle('Open Approval project'));
+      const other = rail
+        .getByRole('button')
+        .and(rail.getByTitle('Open Unaffected project'));
+      await expect(project).toHaveAccessibleName(
+        'Approval project Needs you: 1',
+      );
+      await expect(other).toHaveAccessibleName('Unaffected project');
       if (mobile)
         await drawer.getByRole('button', { name: 'Close navigation' }).click();
       const allow = await allowAfterReading(attentionRegion(page));
       await allow.click();
       await expect.poll(() => backend.effects.length).toBe(1);
       if (mobile) await toggle.click();
-      await expect(project).not.toHaveAccessibleName(/Needs you/);
+      await expect(project).toHaveAccessibleName('Approval project');
+      await expect(other).toHaveAccessibleName('Unaffected project');
     } finally {
       await backend.close();
       for (const projectSlug of [slug, otherSlug]) {

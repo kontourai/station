@@ -1,0 +1,21 @@
+{
+  "revision": "9b4c332288944f43ccca5e62f82ad43ae9d29d7b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked StartComposer after splitting out the Home microphone. It remains the shared first-message composer. No public API, module destination or Station authority changed.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the lazy microphone from HomeStartComposer through StartComposer to StartDictation. Home retains its draft owner when covered. Starting discards a pending readiness check, and unmount releases an active recording. The dock’s separate Send and start another behavior is unchanged. Verified caller and layout tests.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx","src-ui/src/components/chat-start/StartDictation.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the microphone setup, press cancellation and editable draft wording against the new Home coverage in DictationSetup. The controlled recording appends to the latest typed text and leaving Home releases it without upload. Simulated audio only.","inputs":["docs/guides/local-speech.md","src-ui/src/__tests__/DictationSetup.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked Home, Project and New Chat entry points against the composer and parity tests. Deferring Home dictation until the mic loads does not change the first-send choices or the dock-only Send and start another instructions.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the historical start-composer capture against the lazy dictation change. The existing microphone slot and resting controls remain in the same layout; the change moves hook loading, not the depicted controls. Layout tests passed; this image was not recaptured.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the historical start-composer capture against the lazy dictation change. The existing microphone slot and resting controls remain in the same layout; the change moves hook loading, not the depicted controls. Layout tests passed; this image was not recaptured.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the historical start-composer capture against the lazy dictation change. The existing microphone slot and resting controls remain in the same layout; the change moves hook loading, not the depicted controls. Layout tests passed; this image was not recaptured.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the historical start-composer capture against the lazy dictation change. The existing microphone slot and resting controls remain in the same layout; the change moves hook loading, not the depicted controls. Layout tests passed; this image was not recaptured.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

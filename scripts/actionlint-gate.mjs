@@ -69,6 +69,10 @@ import {
 } from './ci-workflow-governance.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { canonicalValue } from './lib/canonical-json.mjs';
+import {
+  blacksmithPolicyFindings,
+  resolveReviewedRunners,
+} from './lib/ci-runners.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import {
   FAST_CHECKS_PROVISIONAL_STEP,
@@ -3470,7 +3474,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
+      'eba5ccab2a06723680751624c20b36cccd60d3579db3bb07bee6dc05fb9716bc'
       ? []
       : [
           {
@@ -3938,13 +3942,20 @@ function skipsAutomaticPullRequestTarget(condition) {
 /** Exported so a test can run the policy over the REAL workflow corpus through
  * the same loader the gate uses. Synthetic fixtures cannot catch a stale
  * reviewed-SHA constant, because a fixture written against that constant agrees
- * with whatever it currently says. */
-export function readWorkflowDocuments() {
+ * with whatever it currently says.
+ *
+ * By default a reviewed runner switch reads as its GitHub image, which is what
+ * every pin below describes. `asWritten` returns the files unresolved. */
+export function readWorkflowDocuments({ asWritten = false } = {}) {
   return readdirSync(WORKFLOW_DIR)
     .filter((file) => /\.ya?ml$/.test(file))
     .map((file) => ({
       file: `.github/workflows/${file}`,
-      document: load(readFileSync(join(WORKFLOW_DIR, file), 'utf8')),
+      source: readFileSync(join(WORKFLOW_DIR, file), 'utf8'),
+    }))
+    .map(({ file, source }) => ({
+      file,
+      document: load(asWritten ? source : resolveReviewedRunners(source)),
     }));
 }
 
@@ -4037,9 +4048,10 @@ function main() {
 
   let runnerPolicyFindings;
   try {
-    runnerPolicyFindings = persistentRunnerPolicyFindings(
-      readWorkflowDocuments(),
-    );
+    runnerPolicyFindings = [
+      ...blacksmithPolicyFindings(readWorkflowDocuments({ asWritten: true })),
+      ...persistentRunnerPolicyFindings(readWorkflowDocuments()),
+    ];
   } catch (error) {
     console.error(
       `[actionlint] FAILED to parse workflows for persistent-runner policy: ${error?.message ?? error}`,
@@ -4080,7 +4092,9 @@ function main() {
 
   let sources;
   try {
-    sources = legacyActionlintSources(readWorkflowDocuments());
+    sources = legacyActionlintSources(
+      readWorkflowDocuments({ asWritten: true }),
+    );
   } catch (error) {
     console.error(`[actionlint] ${error.message}`);
     return 1;

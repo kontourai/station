@@ -947,23 +947,25 @@ export const DEVICE_SETTINGS_REGISTRY = [
     key: 'sttProvider',
     scope: 'device',
     descriptor: { kind: 'string' },
-    label: 'Speech-to-text provider',
+    label: 'Dictation service',
     help: 'Speech you dictate on this device is transcribed by the service named here.',
-    description: 'Active speech-to-text provider id.',
+    description:
+      'Dictation choice: empty until chosen, `station:off`, a provider id, or `station-local@` and the Station it is bound to.',
     priorStorageKey: 'station-stt-provider',
-    // Confirmed against VoiceProviderContext.tsx: `?? 'webspeech'`.
-    defaultValue: 'webspeech',
+    // Empty, so a choice never made is told apart from choosing the browser,
+    // and no recording goes anywhere before someone picks where (#6831).
+    defaultValue: '',
   }),
   defineDeviceSetting({
     key: 'ttsProvider',
     scope: 'device',
     descriptor: { kind: 'string' },
-    label: 'Text-to-speech provider',
+    label: 'Read aloud service',
     help: 'Replies read aloud on this device are spoken by the service named here.',
-    description: 'Active text-to-speech provider id.',
+    description:
+      'Playback choice: empty until chosen (the browser reads), `station:off`, or a provider id.',
     priorStorageKey: 'station-tts-provider',
-    // Confirmed against VoiceProviderContext.tsx: `?? 'webspeech'`.
-    defaultValue: 'webspeech',
+    defaultValue: '',
   }),
   defineDeviceSetting({
     key: 'chatDockAutoHide',

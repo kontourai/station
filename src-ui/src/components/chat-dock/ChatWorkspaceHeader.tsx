@@ -2,6 +2,7 @@ import type { ConversationOwningAutomation } from '@kontourai/station-contracts/
 import {
   type ReactNode,
   type RefObject,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
@@ -42,6 +43,7 @@ import {
   dockSizeLabel,
 } from './dockChromeActions';
 import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
+import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
@@ -51,6 +53,7 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
+  flowStatus?: ReactNode;
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
@@ -209,6 +212,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
+  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const childTrail = isMobile ? null : trail;
   const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
@@ -307,6 +311,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
     >
+      {isMobile && !compactInboxOpen && hostLeading}
       {inbox && (
         <button
           ref={inbox.trigger}
@@ -356,6 +361,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
+            {!compactInboxOpen && props.flowStatus}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
                 {props.stationName && (
