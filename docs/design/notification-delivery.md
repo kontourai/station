@@ -62,6 +62,9 @@ loads on the first live notice. If the download fails, **Retry** keeps the
 current page and its draft open. It requests a fresh copy of the failed
 Station module, including its styles, and draws notices still waiting in
 memory. **Reload** restarts the entire page. Save any pending edits first.
+When a lost Station connection returns, Station retries a failed download once
+without a press. If the Inbox menu also failed to load, this message moves to its
+own row above the header so both **Retry** buttons stay reachable.
 
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
