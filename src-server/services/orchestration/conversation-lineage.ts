@@ -197,6 +197,14 @@ function reservedTailRefusal(
   return undefined;
 }
 
+/** A reset whose new Session has not started: waiting, or its start failed. */
+const UNSTARTED_BOUNDARY_STATUSES: ReadonlySet<string> = new Set([
+  'reserved',
+  'claimed',
+  'failed',
+  'indeterminate',
+]);
+
 /** The reset a person's "Start again" records, so a repeat finds it. */
 const START_AGAIN_KEY_PREFIX = 'start-again:';
 
@@ -1065,9 +1073,16 @@ export class ConversationLineage {
     const store = this.deps.eventStore;
     const tail = store?.conversationSessions(conversationId).at(-1);
     if (!store || !tail?.predecessorSessionId) return undefined;
+    if (store.conversationHandoffForSession(tail.sessionId)) return undefined;
+    // A reset that carries the chat's history (or a summary of it) reads as
+    // the chat did until it starts, and also when that start failed. Only an
+    // empty one is told apart (`freshContextReservationPredecessor`).
+    const reset = store.conversationContextBoundaryForSuccessor(tail.sessionId);
     if (
-      store.conversationHandoffForSession(tail.sessionId) ||
-      store.conversationContextBoundaryForSuccessor(tail.sessionId)
+      reset &&
+      (reset.policy === 'empty-next-cold-start' ||
+        !UNSTARTED_BOUNDARY_STATUSES.has(reset.status) ||
+        store.readSessionByThread(tail.sessionId))
     )
       return undefined;
     return tail.predecessorSessionId;
@@ -1115,7 +1130,8 @@ export class ConversationLineage {
     const boundary =
       store.conversationContextBoundaryForSuccessor(reservedSessionId);
     if (
-      boundary?.status !== 'reserved' ||
+      !boundary ||
+      !UNSTARTED_BOUNDARY_STATUSES.has(boundary.status) ||
       boundary.policy !== 'empty-next-cold-start' ||
       boundary.conversationId !== conversationId ||
       boundary.successorSessionId !== reservedSessionId ||

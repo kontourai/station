@@ -2688,6 +2688,56 @@ describe('Start again: a chat whose failed engine start may have left something 
     expect(world.prompts().at(-1)).not.toContain('message one');
   });
 
+  const opens = async (world: World) =>
+    expect(
+      await world.service.resolveConversationOpen(
+        CONVERSATION,
+        sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+      ),
+    ).toMatchObject({ conversation: { id: CONVERSATION }, canContinue: true });
+
+  test('the chat still opens while it is blocked, and after a start that failed again', async () => {
+    const world = await blockedChat();
+    await opens(world);
+    world.adapter.announcesRefusedStart = false;
+    world.adapter.failNextStart = settledStartFailure(
+      new Error('The engine is not installed.'),
+    );
+    const refused = await world.send('two', 'message two', {
+      ...on,
+      startAgain: true,
+    });
+    expect(refused.status).not.toBe(200);
+    await opens(world);
+  });
+
+  test.each(['continue-from-history', 'empty-next-cold-start'] as const)(
+    'a chat reset (%s) but not used yet still opens, also once its start failed',
+    async (policy) => {
+      const world = open({ modelPerTurn: false });
+      await works(world, 'one');
+      await world.service.reserveConversationContextBoundary(
+        CONVERSATION,
+        INTERNAL_SESSION_READ_SCOPE,
+        {
+          policy,
+          idempotencyKey: randomUUID(),
+          expectedCurrentSessionId: CONVERSATION,
+          actorId: OWNER,
+        },
+      );
+      await opens(world);
+      world.adapter.announcesRefusedStart = false;
+      world.adapter.failNextStart = settledStartFailure(
+        new Error('The engine is not installed.'),
+      );
+      const refused = await world.send('two', 'message two');
+      expect(refused.status).not.toBe(200);
+      await opens(world);
+      await works(world, 'two');
+    },
+  );
+
   test('two presses at once start one engine and send the message once', async () => {
     const world = await blockedChat();
     const starts = world.adapter.starts.length;
