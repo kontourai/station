@@ -164,8 +164,10 @@ left a request from any of them with no answer.
   go at once when another tab is left after it. Tabs tell each other when they
   are shown, left or closed, over a `BroadcastChannel`.
 - **Returning.** Each stream reconnects at once with its `Last-Event-ID`, and the
-  page reads as catching up until the server says it has caught up. Plugin
-  changes are not replayed, so the tab rereads the plugin list.
+  page reads as catching up until the server says it has caught up. Changes that
+  the server announces once and does not replay (Tasks, Projects, skills,
+  schedules, plugins and the like) are read again, by that tab only
+  ([listener](../../src-ui/src/hooks/useServerEventsListener.ts)).
 - **No tab visible.** One hidden tab keeps its main stream, so notification
   sounds still play. A named Web Lock picks it, and the browser passes the lock
   on when that tab closes or crashes. Web Locks need HTTPS or `localhost`. On
@@ -184,6 +186,8 @@ left a request from any of them with no answer.
   Its viewer lapses from the room within about 45 seconds, unless another tab
   still shows the Task, and joins again when it is shown. The server records a
   lapse in the Task history only after 12 hours, so hiding a tab adds nothing.
+- **Pages are loaded ahead only in a visible tab.** Hidden tabs did this over the
+  same six connections, and kept requests from the tab in use waiting.
 - **Terminals are unaffected.** Browsers count WebSockets apart from the six
   HTTP/1.1 connections.
 - **Why not only a delay.** The first version let every hidden tab keep its
