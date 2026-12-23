@@ -726,7 +726,11 @@ test('the folder\'s "i" stays on the model\'s line at phone widths', async () =>
   expect(helpFixture).not.toContain('workspace={{mode');
   const { browser, page, errors } = await scrollBrowserFixture(helpFixture);
   try {
-    for (const width of [320, 360, 390, 1440]) {
+    // Every width a phone can be: the lone "i" shows only where the Station
+    // and the name share a line and the "i" no longer fits after them.
+    let crowded = 0;
+    const widths = [...Array.from({ length: 51 }, (_, i) => 320 + i * 4), 1440];
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 844 });
       await page.getByRole('button', { name: 'Dictate message' }).waitFor();
       await settled(page);
@@ -751,18 +755,24 @@ test('the folder\'s "i" stays on the model\'s line at phone widths', async () =>
       });
       const at = `${width}px`;
       expect(row.tip, at).not.toBeNull();
-      await page.screenshot({ path: `${OUT}/${width}-folder-help.png` });
+      if (width % 40 === 0)
+        await page.screenshot({ path: `${OUT}/${width}-folder-help.png` });
       if (!row.model) continue; // Wide enough that the bar shows the name.
+      if (
+        row.station &&
+        row.station.top < row.model.bottom &&
+        row.station.bottom > row.model.top
+      )
+        crowded += 1;
       // The "i" shares a line with the name: their boxes overlap vertically.
       expect(row.tip!.top, at).toBeLessThan(row.model.bottom);
       expect(row.tip!.bottom, at).toBeGreaterThan(row.model.top);
       // And it follows the name, not the row's far edge.
       expect(row.tip!.left - row.model.right, at).toBeLessThan(24);
     }
-    // At least one width names the model on the line, or the test proves nothing.
-    await page.setViewportSize({ width: 360, height: 844 });
-    await settled(page);
-    expect(await page.locator('.start-composer__model').count()).toBe(1);
+    // Some widths put the Station and the name on one line with the "i"
+    // after them, or the sweep never reached the case it guards.
+    expect(crowded).toBeGreaterThan(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
