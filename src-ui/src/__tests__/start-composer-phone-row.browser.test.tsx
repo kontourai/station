@@ -50,6 +50,7 @@ const fixture = `
   import {ComposerChoice} from './src-ui/src/components/ComposerChoice';
   import {ArrowDownGlyph, MonitorGlyph} from './src-ui/src/components/icons/Glyph';
   import './src-ui/src/components/chat-start/ChatStart.css';
+  import './src-ui/src/components/editor-controls.css';
   // The app's order: the entry sheets first, component sheets after.
   const entry = document.createElement('style');
   entry.textContent = ${JSON.stringify(css)};

@@ -33,12 +33,12 @@ The Station control owns connection repair and pairing state. **Station details*
 connection control; the Station menu no longer lists it) keeps these facts and
 local-service recovery readable when the Station is offline;
 work-blocking restrictions also appear in the workspace. Routine reconnects use
-the connection indicator. After three failed checks, a toast names the previously
-connected Station and its loss reason, without showing its address. It remains
-until recovery or dismissal. Recovery replaces that notice after any active event
-stream catches up. If health recovers with a terminally closed stream, the loss
-notice clears without claiming event delivery recovered. A paused reconnect
-updates the notice to request attention. Decisions shown in Station details take
+the connection indicator, which says **Can't connect** on every page; no toast
+repeats it. After three failed checks, a toast adds only what the indicator does
+not say: that the Station is busy or limits sign-in checks, or that a paused
+reconnect needs attention. It leaves as soon as the Station answers, and the
+notice that the connection is restored waits for any active event stream to
+catch up. If the stream is terminally closed, no recovery is claimed. Decisions shown in Station details take
 over an existing loss notice and do not also raise a toast. Setup-return guidance is inline on the current page,
 and short action outcomes use toasts. No global banner stack is mounted.
 
