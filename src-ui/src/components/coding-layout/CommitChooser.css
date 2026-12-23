@@ -1,0 +1,94 @@
+/* What a commit will record, above the patch it was read with. */
+.commit-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.commit-chooser__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.commit-chooser__title {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--st-body);
+  font-weight: 600;
+}
+
+/* Tall enough to see a small change whole; a long one scrolls here so the
+   message, the button and the patch stay in reach. */
+.commit-chooser__files {
+  display: flex;
+  flex-direction: column;
+  max-height: min(30vh, 240px);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.commit-chooser__files .cb {
+  display: flex;
+  width: 100%;
+  min-height: 30px;
+}
+
+.commit-chooser__file {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.commit-chooser__change {
+  flex: 0 0 8ch;
+  color: var(--text-secondary);
+}
+
+.commit-chooser__path {
+  overflow: hidden;
+  min-width: 0;
+  direction: rtl;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-chooser__tag {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--text-secondary);
+  font-size: var(--k-text-sm);
+}
+
+.commit-chooser__tag--look {
+  color: var(--warning-text);
+}
+
+.commit-chooser__note {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--k-text-sm);
+}
+
+.commit-chooser__filter {
+  flex: none;
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .commit-chooser__files .cb {
+    min-height: 44px;
+  }
+
+  .commit-chooser__filter {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

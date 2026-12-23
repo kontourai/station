@@ -95,7 +95,9 @@ export const gitCommitSchema = z.object({
   message: z.string().trim().min(1, 'Write a commit message').max(10_000),
   // Both from the `/git/diff` answer the person was looking at: a commit
   // records the files they chose from that list, or nothing.
-  revision: z.string().regex(/^[0-9a-f]{64}$/),
+  revision: z
+    .string({ error: 'Update this app to commit: it did not say which files' })
+    .regex(/^[0-9a-f]{64}$/),
   paths: z
     .array(z.string().min(1).max(4096))
     .min(1, 'Choose at least one file to commit')

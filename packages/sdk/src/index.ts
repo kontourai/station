@@ -653,6 +653,7 @@ export {
   fetchAuthStatus,
   fetchBoardAvailability,
   fetchBranding,
+  fetchCodingChanges,
   fetchCodingDiff,
   fetchCodingFileContent,
   fetchCodingFiles,
@@ -1047,6 +1048,7 @@ export {
   useClearFeedbackAnalysisMutation,
   useClearNotificationActivityMutation,
   useClearNotificationsMutation,
+  useCodingChangesQuery,
   useCodingDiffQuery,
   useCodingFileContentQuery,
   useCodingFilesQuery,
@@ -1453,6 +1455,8 @@ export {
   useUnpinBoardWidget,
 } from './query-domains/board.js';
 export type {
+  CodingChangedFile,
+  CodingChanges,
   CodingFileMentionCandidates,
   CodingLocation,
 } from './query-domains/chatRuntimeCoding.js';

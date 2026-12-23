@@ -163,26 +163,59 @@ export async function fetchCodingFileMentionCandidates(
   };
 }
 
-export async function fetchCodingDiff(
+/** One file a commit would record, compared with the last commit. */
+export interface CodingChangedFile {
+  path: string;
+  change: 'new' | 'changed' | 'deleted';
+  /** Some or all of the change is already in git's staging area. */
+  staged: boolean;
+  /** Why this new file deserves a look before it is committed. */
+  concern?: string;
+}
+
+/**
+ * What a commit would record now: the patch, its files, and the revision
+ * `useGitCommitMutation` sends back so only what was shown is committed.
+ * `revision` is null where there is no repository, and from an older Station,
+ * which cannot commit chosen files.
+ */
+export interface CodingChanges {
+  diff: string;
+  files: CodingChangedFile[];
+  revision: string | null;
+}
+
+export async function fetchCodingChanges(
   location: CodingLocation,
   apiBase?: string,
-): Promise<string> {
+): Promise<CodingChanges> {
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/coding/git/diff?${codingQuery(location)}`,
   );
   const result = (await response.json()) as {
     success: boolean;
-    data?: { diff?: string } | string;
+    data?: Partial<CodingChanges> | string;
     error?: string;
   };
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to load diff'));
   }
   if (typeof result.data === 'string') {
-    return result.data;
+    return { diff: result.data, files: [], revision: null };
   }
-  return result.data?.diff ?? '';
+  return {
+    diff: result.data?.diff ?? '',
+    files: result.data?.files ?? [],
+    revision: result.data?.revision ?? null,
+  };
+}
+
+export async function fetchCodingDiff(
+  location: CodingLocation,
+  apiBase?: string,
+): Promise<string> {
+  return (await fetchCodingChanges(location, apiBase)).diff;
 }
 
 export async function fetchCodingFileContent(
@@ -340,20 +373,46 @@ export function useCodingFileMentionCandidatesQuery(
   );
 }
 
+/** The one read behind both hooks below, so list and patch are one moment. */
+function useCodingChanges<T>(
+  location: CodingLocation | undefined,
+  apiBase: string | undefined,
+  config:
+    | { enabled?: boolean; staleTime?: number; gcTime?: number }
+    | undefined,
+  select: (changes: CodingChanges) => T,
+) {
+  return useApiQueryRefetchingInvalidatedOnMount(
+    codingReadKey('coding-diff', location, apiBase),
+    () => fetchCodingChanges(location!, apiBase),
+    {
+      enabled: isCodingLocation(location) && (config?.enabled ?? true),
+      staleTime: config?.staleTime,
+      gcTime: config?.gcTime,
+      select,
+    },
+  );
+}
+
+const patchOf = (changes: CodingChanges) => changes.diff;
+const everythingOf = (changes: CodingChanges) => changes;
+
+/** The patch of everything a commit would record. */
 export function useCodingDiffQuery(
   location: CodingLocation | undefined,
   apiBase?: string,
   config?: QueryConfig<string>,
 ) {
-  return useApiQueryRefetchingInvalidatedOnMount(
-    codingReadKey('coding-diff', location, apiBase),
-    () => fetchCodingDiff(location!, apiBase),
-    {
-      enabled: isCodingLocation(location) && (config?.enabled ?? true),
-      staleTime: config?.staleTime,
-      gcTime: config?.gcTime,
-    },
-  );
+  return useCodingChanges(location, apiBase, config, patchOf);
+}
+
+/** The files a commit would record, with the revision to commit them by. */
+export function useCodingChangesQuery(
+  location: CodingLocation | undefined,
+  apiBase?: string,
+  config?: QueryConfig<CodingChanges>,
+) {
+  return useCodingChanges(location, apiBase, config, everythingOf);
 }
 
 export function useCodingFileContentQuery(

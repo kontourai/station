@@ -36,7 +36,12 @@ interface ReposResultLike {
   repos: RepoLike[];
 }
 
+const REVISION = 'a'.repeat(64);
+/** What every commit here sends beside its message. */
+const SHOWN = { revision: REVISION, paths: ['src/app.ts'] };
+
 const state = {
+  files: [{ path: 'src/app.ts', change: 'changed', staged: false }],
   commitError: null as Error | null,
   checkoutError: null as Error | null,
   // The path the most recent useGitStatus call was made against — lets tests
@@ -101,6 +106,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
       error: state.checkoutError,
     };
   },
+  useCodingChangesQuery: () => ({
+    data: { diff: '', files: state.files, revision: REVISION },
+    isLoading: false,
+    isError: false,
+  }),
   useGitCommitMutation: (...args: unknown[]) => {
     hookArgs.commit = args;
     return { mutate: commitMutate, isPending: false, error: state.commitError };
@@ -207,7 +217,7 @@ describe('BranchToolbar', () => {
     fireEvent.change(screen.getByLabelText('Commit message'), {
       target: { value: 'Keep my edits' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     expect(resetCheckout).toHaveBeenCalledOnce();
     expect(commitMutate).toHaveBeenCalledOnce();
     expect(checkoutMutate).not.toHaveBeenCalled();
@@ -238,9 +248,9 @@ describe('BranchToolbar', () => {
     render(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     const input = screen.getByLabelText('Commit message');
     fireEvent.change(input, { target: { value: 'wip: changes' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     expect(commitMutate).toHaveBeenCalledWith(
-      { message: 'wip: changes' },
+      { message: 'wip: changes', ...SHOWN },
       expect.anything(),
     );
   });
@@ -255,15 +265,19 @@ describe('BranchToolbar', () => {
     const view = render(
       <BranchToolbar projectSlug="acme" workingDir="/repo" />,
     );
-    const input = screen.getByPlaceholderText('Commit message (1)');
+    const input = screen.getByLabelText('Commit message');
     fireEvent.change(input, { target: { value: 'merge' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
-    state.commitError = new StationHttpError(409, 'diagnostic', {
-      code: 'unresolved-conflicts',
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
+    state.commitError = new StationHttpError(
+      409,
+      'Resolve and stage the conflicting files in Git, then commit again',
+      {
+        code: 'unresolved-conflicts',
+      },
+    );
     view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
     expect(screen.getByRole('alert').textContent).toBe(
-      'Resolve and stage the conflicting files in Git, then commit again.',
+      'Resolve and stage the conflicting files in Git, then commit again',
     );
     expect(screen.getByDisplayValue('merge')).toBe(input);
     expect(commitMutate).toHaveBeenCalledOnce();
@@ -282,7 +296,7 @@ describe('BranchToolbar', () => {
 
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(commitMutate).toHaveBeenCalledWith(
-      { message: 'IME commit message' },
+      { message: 'IME commit message', ...SHOWN },
       expect.anything(),
     );
   });
@@ -293,7 +307,7 @@ describe('BranchToolbar', () => {
     // Happy path: a genuinely resolved, genuinely clean tree has nothing to
     // commit, so the pane shows nothing to commit with — no disabled field,
     // no disabled button. The tri-state fix must not regress this case.
-    expect(screen.queryByRole('button', { name: 'Commit changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Commit 1 file' })).toBeNull();
     expect(screen.queryByLabelText('Commit message')).toBeNull();
     // Push stays: the ahead count is what it carries.
     expect(
@@ -310,7 +324,7 @@ describe('BranchToolbar', () => {
       />,
     );
     expect(screen.queryByLabelText('Commit message')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Commit changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Commit 1 file' })).toBeNull();
     expect(
       screen.getByRole('button', { name: /Current branch: main/ }),
     ).toBeTruthy();
@@ -330,7 +344,7 @@ describe('BranchToolbar', () => {
     const input = screen.getByLabelText('Commit message') as HTMLInputElement;
     input.focus();
     fireEvent.change(input, { target: { value: 'Ship it' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     // The status read comes back clean: the row leaves, focus moves on.
     state.statusByRoot = { '/repo': makeStatus('main', false) };
     view.rerender(<BranchToolbar projectSlug="acme" workingDir="/repo" />);
@@ -366,7 +380,7 @@ describe('BranchToolbar', () => {
     expect(input.placeholder).not.toMatch(/clean/i);
     expect(input.disabled).toBe(false);
     const button = screen.getByRole('button', {
-      name: 'Commit changes',
+      name: 'Commit 1 file',
     }) as HTMLButtonElement;
     // Still gated on having a message to type, not on the unresolved status.
     expect(button.disabled).toBe(true);
@@ -374,7 +388,7 @@ describe('BranchToolbar', () => {
     expect(
       (
         screen.getByRole('button', {
-          name: 'Commit changes',
+          name: 'Commit 1 file',
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);
@@ -393,9 +407,9 @@ describe('BranchToolbar', () => {
     expect(input.placeholder).not.toMatch(/clean/i);
     expect(input.disabled).toBe(false);
     fireEvent.change(input, { target: { value: 'wip: recover' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Commit changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
     expect(commitMutate).toHaveBeenCalledWith(
-      { message: 'wip: recover' },
+      { message: 'wip: recover', ...SHOWN },
       expect.anything(),
     );
   });

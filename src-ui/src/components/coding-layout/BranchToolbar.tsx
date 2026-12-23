@@ -2,7 +2,6 @@ import {
   type DiscoveredRepo,
   useGitBranchesQuery,
   useGitCheckoutMutation,
-  useGitCommitMutation,
   useGitPushMutation,
   useReposQuery,
 } from '@kontourai/station-sdk';
@@ -16,9 +15,7 @@ import {
   useState,
 } from 'react';
 import { useGitStatus } from '../../hooks/useGitStatus';
-import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { Button } from '../Button';
 import {
   ArrowDownGlyph,
   ArrowUpGlyph,
@@ -29,6 +26,7 @@ import {
 import { resolveActiveRepo } from './activeRepo';
 import './BranchToolbar.css';
 import { SkeletonList } from '../state';
+import { CommitChooser } from './CommitChooser';
 
 /**
  * In-app git toolbar for the coding layout. It is multi-repo aware: it discovers
@@ -45,7 +43,7 @@ import { SkeletonList } from '../state';
  * Two quiet rows. The first holds the pane's `leading` control (the Diff
  * pane's view switch), the repo switcher where there is a choice, the branch
  * chip and a Push icon that counts the commits ahead. The second is the
- * commit row — message and one primary Commit — and it is not rendered at all
+ * commit row — the files, a message and one primary Commit — and it is not rendered at all
  * once git has positively said the tree is clean: a pane with nothing to
  * commit shows nothing to commit with.
  */
@@ -108,7 +106,6 @@ export function BranchToolbar({
   const repoLocation = repoRoot ? { projectSlug, workingDir: repoRoot } : null;
   const branchesQuery = useGitBranchesQuery(repoLocation);
   const checkout = useGitCheckoutMutation(repoLocation);
-  const commit = useGitCommitMutation(repoLocation);
   const push = useGitPushMutation(repoLocation);
 
   const gitStatus = status.data?.isRepo ? status.data : null;
@@ -131,7 +128,6 @@ export function BranchToolbar({
   // sends no field) is not, and must not take the action away.
   const noRemote = gitStatus?.remote === 'absent';
 
-  const [message, setMessage] = useState('');
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [newBranchMode, setNewBranchMode] = useState(false);
@@ -295,27 +291,11 @@ export function BranchToolbar({
   // A commit that empties the tree takes the commit row with it; focus goes
   // to the branch chip rather than falling to <body>.
   const focusChipWhenRowLeaves = useRef(false);
-  const onCommit = () => {
-    if (isClean || !message.trim()) return;
-    if (checkout.error) checkout.reset();
-    commit.mutate(
-      { message: message.trim() },
-      {
-        onSuccess: () => {
-          setMessage('');
-          focusChipWhenRowLeaves.current = true;
-        },
-      },
-    );
-  };
 
-  const error =
-    checkout.error || commit.error || push.error || branchesQuery.error;
+  const error = checkout.error || push.error || branchesQuery.error;
 
   function errorMessage(error: Error) {
     if (error instanceof StationHttpError) {
-      if (error.status === 409 && error.code === 'unresolved-conflicts')
-        return 'Resolve and stage the conflicting files in Git, then commit again.';
       if (error === checkout.error && error.status === 400 && !error.code)
         return 'Check the current branch and local changes before switching branches again.';
     }
@@ -325,7 +305,7 @@ export function BranchToolbar({
   // The commit row exists while there may be something to commit. Only a
   // resolved, clean read takes it away; a loading or errored read keeps it,
   // because neither has earned the claim that there is nothing to do.
-  const showCommitRow = showCommit && !isClean;
+  const showCommitRow = showCommit && !isClean && repoLocation !== null;
   useEffect(() => {
     if (showCommitRow || !focusChipWhenRowLeaves.current) return;
     focusChipWhenRowLeaves.current = false;
@@ -662,41 +642,17 @@ export function BranchToolbar({
       </div>
 
       {showCommitRow && (
-        <div className="branch-toolbar__commit">
-          <input
-            type="text"
-            className="branch-toolbar__commit-input"
-            aria-label="Commit message"
-            placeholder={
-              status.isLoading
-                ? 'Checking git status…'
-                : status.isError || !gitStatus
-                  ? 'Git status unavailable'
-                  : `Commit message (${dirtyCount})`
-            }
-            value={message}
-            disabled={commit.isPending || !hasActions}
-            onChange={(e) => setMessage(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
-                e.preventDefault();
-                onCommit();
-              }
-            }}
-          />
-          <Button
-            variant="primary"
-            size="sm"
-            className="branch-toolbar__commit-btn"
-            aria-label="Commit changes"
-            disabled={!message.trim()}
-            pending={commit.isPending}
-            pendingLabel="Committing…"
-            onClick={onCommit}
-          >
-            Commit
-          </Button>
-        </div>
+        <CommitChooser
+          key={repoRoot}
+          location={repoLocation!}
+          disabled={!hasActions}
+          onStart={() => {
+            if (checkout.error) checkout.reset();
+          }}
+          onCommitted={() => {
+            focusChipWhenRowLeaves.current = true;
+          }}
+        />
       )}
 
       {error && (

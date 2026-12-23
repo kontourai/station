@@ -41,6 +41,8 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const ORIGIN = 'https://station.example.test';
+/** The list a commit is made from: its revision and the chosen files. */
+const SHOWN = { revision: 'a'.repeat(64), paths: ['src/app.ts'] };
 const pendingQueryNotifications = new Set<symbol>();
 
 const API_REPO: DiscoveredRepo = {
@@ -486,7 +488,10 @@ describe('git writes', () => {
     );
     let answer: GitCommitResult | undefined;
     await act(async () => {
-      answer = await result.current.mutateAsync({ message: 'change' });
+      answer = await result.current.mutateAsync({
+        message: 'change',
+        ...SHOWN,
+      });
     });
     expect(answer).toEqual(commit);
     expect(urls(fetchMock)).toEqual([`${ORIGIN}/api/coding/git/commit`]);
@@ -494,6 +499,7 @@ describe('git writes', () => {
       projectSlug: 'acme',
       path: API_REPO.root,
       message: 'change',
+      ...SHOWN,
     });
     expectOnlyFolderRefreshed(queryClient);
   });
@@ -526,7 +532,10 @@ describe('git writes', () => {
         wrapper,
       });
       await act(async () => {
-        await commit.result.current.mutateAsync({ message: 'save draft' });
+        await commit.result.current.mutateAsync({
+          message: 'save draft',
+          ...SHOWN,
+        });
       });
       if (pane === 'closed') diff = openDiff();
       await waitFor(() => expect(diff.result.current.data).toBe(''));
@@ -553,7 +562,7 @@ describe('git writes', () => {
         wrapper: wrapperFor(client()),
       },
     );
-    act(() => result.current.mutate({ message: 'change' }));
+    act(() => result.current.mutate({ message: 'change', ...SHOWN }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe(error);
     expect(result.current.error).toBeInstanceOf(StationHttpError);
@@ -640,7 +649,7 @@ describe('git writes', () => {
         result.current.checkout.mutateAsync({ branch: 'main' }),
       ).rejects.toThrow('Choose a Project folder');
       await expect(
-        result.current.commit.mutateAsync({ message: 'x' }),
+        result.current.commit.mutateAsync({ message: 'x', ...SHOWN }),
       ).rejects.toThrow('Choose a Project folder');
       await expect(result.current.push.mutateAsync({})).rejects.toThrow(
         'Choose a Project folder',
@@ -673,7 +682,7 @@ describe('git writes', () => {
       await act(async () => {
         await expect(
           write === 'commit'
-            ? result.current.commit.mutateAsync({ message: 'x' })
+            ? result.current.commit.mutateAsync({ message: 'x', ...SHOWN })
             : result.current.push.mutateAsync({}),
         ).rejects.toThrow(error);
       });

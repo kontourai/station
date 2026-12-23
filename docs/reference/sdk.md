@@ -3486,12 +3486,22 @@ creates the branch from HEAD.
 
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits staged and unstaged changes, including staged
-renames and deletions, and adds non-ignored untracked files. Station skips
-nested repositories.
-If the index has unresolved conflicts, `/api/coding/git/commit` returns
+`mutate({ message, revision, paths })` commits the chosen files as the folder
+holds them: staged or not, new, moved or deleted. Take `revision` and `paths`
+from `useCodingChangesQuery(location)`, whose answer is `{ diff, files,
+revision }` compared with the last commit. Each file has its `path`, `change`
+(`new`, `changed` or `deleted`), whether any of it is `staged`, and a `concern`
+when a new file looks like a secret.
+
+If the folder no longer matches `revision`, nothing is committed and the route
+returns `409 changes-moved`. A file left out keeps its change, and stays staged
+if it was. During a merge, cherry-pick or revert Git records everything or
+nothing, so leaving a file out returns `409 partial-merge`. `409 detached-head`
+and `409 no-author` name what to set up first. Station skips nested
+repositories. If the index has unresolved conflicts, `/api/coding/git/commit` returns
 `409 unresolved-conflicts` before staging anything. Resolve and stage those
-files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
+files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha,
+changedByHook? }`); the second lists files a Git hook changed.
 The server resolves the Project's own folder from `projectSlug`.
 `workingDir` selects a repository inside it.
 
