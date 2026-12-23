@@ -61,11 +61,13 @@ import {
 } from './streamHandlers';
 import { recordEventPosition } from './streamPosition';
 import {
+  endsAnotherTurn,
   handleRuntimeErrorEvent,
   handleRuntimeWarningEvent,
   handleTurnAbortedEvent,
   handleTurnCompletedEvent,
   handleTurnStartedEvent,
+  settleReusedTurnId,
 } from './turnHandlers';
 import type { OrchestrationEvent } from './types';
 import { handleTokenUsageUpdatedEvent } from './usageHandlers';
@@ -271,6 +273,11 @@ function drainUnroutedConversationTurnEnd(
     conversation.conversationId,
   );
   if (!chatKey || isReplayThread(chatKey)) return;
+  // This chat never streamed the child's turns, so the server's record says
+  // which one is open. An earlier turn's late end is no cue for the queue.
+  const openTurnId =
+    chatStore.getSnapshot()[chatKey]?.conversationActivity?.openTurn?.turnId;
+  if (endsAnotherTurn({ openTurnId }, event)) return;
   markUsageLimitStop(chatKey, event, station);
   drainQueuedMessageOnTurnCompleted(
     apiBase,
@@ -295,6 +302,13 @@ function dispatchProjectedOrchestrationEvent(
   }
   const chat = chatStore.getChatForExecutionSession(event.threadId);
   if (!chat) return;
+  if (
+    (event.method === 'turn.completed' ||
+      event.method === 'turn.aborted' ||
+      event.method === 'runtime.error') &&
+    settleReusedTurnId(event, station)
+  )
+    return;
 
   switch (event.method) {
     case 'session.started':
@@ -391,12 +405,16 @@ function dispatchProjectedOrchestrationEvent(
         !isDeferredRetriableTurnError(event) &&
         !isReplayThread(event.threadId)
       ) {
-        markUsageLimitStop(
-          chatStore.getChatKeyForExecutionSession(event.threadId) ??
-            event.threadId,
-          event,
-          station,
-        );
+        // `chat` was read before the handler closed the open turn. An earlier
+        // turn's failure neither holds the queue nor releases it.
+        const closesOpenTurn = !endsAnotherTurn(chat, event);
+        if (closesOpenTurn)
+          markUsageLimitStop(
+            chatStore.getChatKeyForExecutionSession(event.threadId) ??
+              event.threadId,
+            event,
+            station,
+          );
         const terminalTurnId = event.details?.turnId ?? event.turnId;
         if (typeof terminalTurnId === 'string')
           resumePendingSendNowOnTurnTerminal(
@@ -405,14 +423,15 @@ function dispatchProjectedOrchestrationEvent(
             terminalTurnId,
             station,
           );
-        drainQueuedMessageOnTurnCompleted(
-          apiBase,
-          chatStore.getChatKeyForExecutionSession(event.threadId) ??
-            event.threadId,
-          undefined,
-          undefined,
-          station,
-        );
+        if (closesOpenTurn)
+          drainQueuedMessageOnTurnCompleted(
+            apiBase,
+            chatStore.getChatKeyForExecutionSession(event.threadId) ??
+              event.threadId,
+            undefined,
+            undefined,
+            station,
+          );
       }
       return;
     case 'runtime.warning':

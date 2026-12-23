@@ -253,7 +253,7 @@ describe('turn provenance on the live orchestration path (station#1410)', () => 
   });
 
   // D1 — the live mirror of the REST-side identity guard.
-  it('never stamps a late foreign terminal’s envelope onto the open turn', () => {
+  it('never commits or stamps the open turn on a late foreign terminal', () => {
     // Turn 0 completes normally.
     runLiveTurn({ provenance: envelope });
     // Turn 1 starts and streams…
@@ -289,12 +289,14 @@ describe('turn provenance on the live orchestration path (station#1410)', () => 
       foreignEnvelope,
     );
 
-    const committed = committedAssistantMessages();
-    const secondAnswer = committed.find((m) => m.content === 'Second answer.');
-    expect(secondAnswer).toBeDefined();
-    // The foreign turn's envelope must not be attached to this turn's text.
-    expect(secondAnswer?.provenance).toBeUndefined();
-    expect(secondAnswer?.turnId).toBeUndefined();
+    // The foreign terminal commits nothing: the second turn still streams.
+    expect(
+      committedAssistantMessages().map((message) => message.content),
+    ).toEqual(['Here is the answer.']);
+    expect(activeChatsStore.getSnapshot()[THREAD_ID]).toMatchObject({
+      openTurnId: 'turn-live-2',
+      streamingMessage: { content: 'Second answer.' },
+    });
 
     renderCommittedRow();
     // Nothing claims "codex" over text that Claude produced.
