@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript-api';
 
@@ -333,7 +333,80 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
         '#3994: a phone soft keyboard types, deletes and sends a command in a real Coding shell, and a shell shown again after a second shell tab redraws its screen',
     },
   ],
+  // Run in the same lane, on the same server, only when one of `inputs`
+  // changed. A directory ends in `/`; anything else is one file.
+  whenChanged: [
+    {
+      path: 'tests/notifications-inbox.spec.ts',
+      journey:
+        'Inbox and bell: approvals, questions, snooze and updates at 390 and 1440px',
+      inputs: [
+        // This list, so a change to it runs the spec once.
+        'tests/e2e-manifest.mjs',
+        'tests/notifications-inbox.spec.ts',
+        'tests/helpers/developer-previews.ts',
+        'tests/helpers/execution-receipt.ts',
+        'tests/helpers/fixture-audit.ts',
+        'tests/helpers/station-shell-fixtures.ts',
+        'src-ui/src/components/attention/',
+        'src-ui/src/components/notifications/',
+        'src-ui/src/pages/NotificationInbox.css',
+        'src-ui/src/pages/NotificationInbox.tsx',
+        'src-ui/src/pages/NotificationsPage.css',
+        'src-ui/src/pages/NotificationsPage.tsx',
+        'src-ui/src/pages/notificationHistoryFilters.ts',
+        'src-ui/src/pages/notificationRows.ts',
+        // Shared approval and alert parts these surfaces draw.
+        'src-ui/src/components/ActionOverflowMenu.css',
+        'src-ui/src/components/ActionOverflowMenu.tsx',
+        'src-ui/src/components/ActionRow.css',
+        'src-ui/src/components/ActionRow.tsx',
+        'src-ui/src/components/DecisionChoices.css',
+        'src-ui/src/components/DecisionChoices.tsx',
+        'src-ui/src/components/conversation/useApprovalAnswering.ts',
+        'src-ui/src/components/status/approvalReveal.ts',
+        'src-ui/src/contexts/ToastContext.tsx',
+        'src-ui/src/hooks/orchestration/answerRequest.ts',
+        'src-ui/src/hooks/orchestration/approvalHandlers.ts',
+        // The composer inside a question's reply.
+        'src-ui/src/components/chat/ChatInputArea.tsx',
+        'src-ui/src/components/chat/ComposerMessageField.tsx',
+        'src-ui/src/components/chat/chat.css',
+        'src-ui/src/components/control-surfaces.css',
+        'src-ui/src/index.css',
+        // Which answers a request offers.
+        'packages/contracts/src/attention.ts',
+        'packages/contracts/src/input-request.ts',
+        'packages/contracts/src/notification.ts',
+        'packages/sdk/src/client/request-inspection.ts',
+        'packages/sdk/src/query-domains/attention.ts',
+        'packages/sdk/src/query-domains/notifications.ts',
+        'packages/shared/src/input-request.ts',
+      ],
+    },
+  ],
 };
+
+/**
+ * The PR browser smoke for a change: every journey, then those whose inputs
+ * changed. `null` means the change is unknown, which runs them all.
+ *
+ * @param {readonly string[] | null} changedPaths
+ */
+export function getPrSmokeSpecs(changedPaths) {
+  return [
+    ...PR_BROWSER_SMOKE_CONTRACT.journeys,
+    ...PR_BROWSER_SMOKE_CONTRACT.whenChanged.filter(
+      ({ inputs }) =>
+        changedPaths === null ||
+        changedPaths.some((path) =>
+          inputs.some((input) =>
+            input.endsWith('/') ? path.startsWith(input) : path === input,
+          ),
+        ),
+    ),
+  ].map(({ path }) => path);
+}
 
 /**
  * Product E2E shares one isolated Station instance. Specs that only use
@@ -2806,7 +2879,21 @@ export function validateE2EManifest({
     }
   }
 
-  for (const journey of PR_BROWSER_SMOKE_CONTRACT.journeys) {
+  for (const { path, inputs } of PR_BROWSER_SMOKE_CONTRACT.whenChanged) {
+    for (const input of inputs) {
+      // A renamed input would turn the check off without a word.
+      if (!existsSync(join(rootDir, input))) {
+        errors.push(
+          `${path} runs when ${input} changes, which does not exist.`,
+        );
+      }
+    }
+  }
+
+  for (const journey of [
+    ...PR_BROWSER_SMOKE_CONTRACT.journeys,
+    ...PR_BROWSER_SMOKE_CONTRACT.whenChanged,
+  ]) {
     if (!knownFileSet.has(journey.path)) {
       errors.push(
         `${journey.path} is listed in the PR browser-smoke contract but does not exist.`,

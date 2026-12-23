@@ -31,6 +31,13 @@ specs cover these journeys:
 | `chat-inventory-drilldown-mobile` | At 390x844, a real chat started from Home opens the phone dock on its own; the header keeps Chat list (back), Chat actions, New chat and Restore chat size in one row of 44px targets at 320 and 390 pixels; Chat inventory opens from the Chat actions sheet and the chat's authored input is drilled into, read back through the exact input read, and measured for overflow, chip width, and 44px targets; the reader carries one "Chat inventory" title, at 390 and 1440, with its header clear of its content (#4176) |
 | `terminal-mobile-keyboard` | In Pixel 7 emulation, Files → Add a pane → Terminal opens a real shell. It accepts IME text commits and Send and Backspace with no key code, executes the edited command, and redraws when shown again after switching shells. A long touch selects a word and the terminal menu offers Add to chat (#3994). |
 
+`notifications-inbox` runs in the same lane when one of the files it covers
+changes, on pull requests and in the merge queue alike: the Inbox and bell, the
+approval and alert parts they share, the composer inside a reply, and the types
+that say which answers a request offers. The list is `whenChanged` in the
+manifest, which refuses a path that no longer exists. If the lane cannot tell
+what changed, it runs the spec. The `extended` suite always does.
+
 The live-chat send journey tests Station's request and rendering path; the fixture returns
 fixed text and does not run a model or contact a provider. A phone-sized browser
 viewport is not physical-phone evidence.

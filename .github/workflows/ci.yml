@@ -858,6 +858,9 @@ jobs:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
           STATION_REQUIRED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          # Journeys that run only when their own files change, here and in
+          # the merge queue (`whenChanged` in tests/e2e-manifest.mjs).
+          STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         timeout-minutes: 10
         run: npm run test:e2e:pr-smoke
 
