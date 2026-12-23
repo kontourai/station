@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import { environmentId } from '@kontourai/station-contracts/execution-target';
@@ -377,9 +377,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
           await page.emulateMedia({ colorScheme: theme });
           await expect(composer(page)).toBeInViewport();
           const file = `${name}-${width}-${theme}.png`;
-          const path = testInfo.outputPath(file);
-          await page.screenshot({ path, animations: 'disabled' });
-          copyFileSync(path, join(directory, file));
+          const image = await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          writeFileSync(join(directory, file), image);
         }
     }
 
