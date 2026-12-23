@@ -20,11 +20,12 @@ export function CommitResultNotice({
   const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (result.body) return;
-    const timer = setTimeout(() => {
-      // Never from under a pointer or the keyboard's focus.
-      if (!place.current?.matches(':hover, :focus-within')) onClose();
+    const timer = setInterval(() => {
+      // Never from under the keyboard's focus. A pointer does not hold it: it
+      // rests here after every commit, where the button was.
+      if (!place.current?.matches(':focus-within')) onClose();
     }, READ_MS);
-    return () => clearTimeout(timer);
+    return () => clearInterval(timer);
   }, [result, onClose]);
   return (
     <div ref={place} className="commit-result">

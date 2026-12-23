@@ -388,6 +388,12 @@ describe('BranchToolbar', () => {
       fireEvent.change(input, { target: { value: 'Ship it' } });
       fireEvent.click(screen.getByRole('button', { name: 'Commit 1 file' }));
       expect(screen.getByRole('alert')).toBeTruthy();
+      // Not while the keyboard is on its Close button.
+      const close = screen.getByRole('button', { name: 'Close' });
+      close.focus();
+      act(() => void vi.advanceTimersByTime(60_000));
+      expect(screen.getByRole('alert')).toBeTruthy();
+      close.blur();
       act(() => void vi.advanceTimersByTime(60_000));
       expect(screen.queryByRole('alert') !== null).toBe(stays);
       // The next commit starts: the last answer is over.
