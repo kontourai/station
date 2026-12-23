@@ -8,11 +8,11 @@ import {
   codingViewItem,
   codingViewRail,
   openCodingView,
+  seedDeclaredDevStack,
   selectCodingPane,
 } from './helpers/coding-stack';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
-  CODING_LAYOUT,
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
   installMockOrchestrationEventWindow,
@@ -122,23 +122,9 @@ async function seed(page: Page) {
 async function seedFileReview(page: Page) {
   // Built-in Coding links redirect to Chat. A declared Project stack
   // still owns a side panel and the history entry that holds it.
-  await page.route('**/api/projects/dev/layouts/code', (route) => {
-    if (route.request().method() !== 'GET')
-      return rejectUnexpectedFixtureRequest(route);
-    return route.fulfill({
-      json: {
-        success: true,
-        data: {
-          ...CODING_LAYOUT,
-          type: 'file-review',
-          name: 'File review',
-          primary: 'chat',
-          presentation: 'stack',
-          drillIns: [WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID],
-        },
-      },
-    });
-  });
+  await seedDeclaredDevStack(page, [
+    WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+  ]);
   await page.route('**/api/coding/files?**', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
