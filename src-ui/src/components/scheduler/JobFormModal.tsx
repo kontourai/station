@@ -285,8 +285,17 @@ export function JobFormModal({
   } = useAgentCatalogRead();
   const conversationTargets = useScheduledConversationTargetCapability();
   // Only a host that says so runs a turn in a chat; anything else (older,
-  // hosted, or a handshake that has not answered) keeps the file run.
-  const targetsSupported = conversationTargets.data === true;
+  // hosted, or a question that failed) keeps the file run. The question is
+  // asked again every few seconds, and an answer that gets lost arrives as
+  // `null`. So the first settled answer counts for as long as this form is
+  // open: what the person saw is what is stored.
+  const firstAnswerPending =
+    conversationTargets.isLoading && !conversationTargets.errorUpdateCount;
+  const [firstAnswer, setFirstAnswer] = useState<boolean>();
+  if (firstAnswer === undefined && !firstAnswerPending)
+    setFirstAnswer(conversationTargets.data === true);
+  const targetsSupported =
+    firstAnswer ?? (!firstAnswerPending && conversationTargets.data === true);
   const chatConversationId =
     job?.target?.kind === 'conversation'
       ? job.target.conversationId
@@ -303,6 +312,9 @@ export function JobFormModal({
             : undefined),
   );
   const runIn: RunIn = runInChoice ?? (targetsSupported ? 'dedicated' : 'file');
+  // Until then nobody knows which of the two it is, and a quick press must not
+  // store a file.
+  const findingPlace = runInChoice === undefined && firstAnswerPending;
   // A Project run is a Task started on its Agent's own engine.
   const anyEngine = runIn === 'dedicated' || runIn === 'project';
   const projectId = job ? job.projectId : project?.id;
@@ -582,7 +594,11 @@ export function JobFormModal({
   const nameHint = followsInstructions && !nameError;
   const isChat = runIn === 'chat';
   const submitBlocker =
-    create.pending || interactionDisabled || unsettled || checkingSetup
+    create.pending ||
+    interactionDisabled ||
+    unsettled ||
+    checkingSetup ||
+    findingPlace
       ? undefined
       : !isEdit && !form.prompt.trim()
         ? 'Add instructions'
@@ -644,6 +660,7 @@ export function JobFormModal({
               interactionDisabled ||
               unsettled ||
               checkingSetup ||
+              findingPlace ||
               Boolean(submitBlocker)
             }
             aria-describedby={submitBlocker ? SUBMIT_BLOCKER_ID : undefined}
@@ -788,6 +805,8 @@ export function JobFormModal({
             <span className="schedule__readonly-value">
               A new task in {project?.name ?? 'its project'}
             </span>
+          ) : findingPlace ? (
+            <SkeletonList count={1} label="Finding where results can go" />
           ) : runIn === 'file' ? (
             <span className="schedule__readonly-value">An output file</span>
           ) : (
