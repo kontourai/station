@@ -2870,7 +2870,8 @@ div.chat-input
    second line of the draft room before it starts scrolling. */
 .chat-dock__body[data-composer-priority]
   .chat-input[data-phone-compact]
-  .chat-input__textarea-wrapper
+  .chat-input__capsule:has(.composer-attachments)
+  > .chat-input__textarea-wrapper
   > .chat-input__send-failure
   ~ textarea {
   padding-block: var(--k-space-2);
