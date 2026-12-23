@@ -116,9 +116,11 @@ export class ProjectLifecycleService {
   }
 
   /** Ids of Projects whose schedules the scheduler must not claim. */
-  heldProjectIds(): Set<string> {
+  heldProjectIds(
+    projects: readonly ProjectMetadata[] = this.deps.listProjects(),
+  ): Set<string> {
     const ids = new Set<string>();
-    for (const project of this.deps.listProjects())
+    for (const project of projects)
       if (projectLifecycleHoldsWork(project.lifecycle)) ids.add(project.id);
     return ids;
   }
