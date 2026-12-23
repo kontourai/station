@@ -34,9 +34,11 @@ import { routeTransitionStore } from './route-transition-store';
 export type RouteFailureKind = 'chunk' | 'authority' | 'view';
 
 const CHUNK_LOAD_MESSAGE =
-  /dynamically imported module|importing a module script failed|chunkloaderror|failed to fetch dynamically/i;
+  /dynamically imported module|importing a module script failed|chunkloaderror|failed to fetch dynamically|unable to preload css/i;
 
 export function classifyRouteFailure(error: unknown): RouteFailureKind {
+  // The page's own download, code or styles, whatever the browser called it.
+  if (failedImport(error)) return 'chunk';
   // The status is the only fact that separates "you may not see this" from
   // "this broke": a 401/403 does not get better by retrying the same request
   // with the same credential.

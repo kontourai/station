@@ -234,6 +234,11 @@ describe('RouteViewBoundary', () => {
       const chunkError = new Error('boom');
       chunkError.name = 'ChunkLoadError';
       expect(classifyRouteFailure(chunkError)).toBe('chunk');
+      expect(
+        classifyRouteFailure(
+          new Error('Unable to preload CSS for /assets/x.css'),
+        ),
+      ).toBe('chunk');
       expect(classifyRouteFailure(new StationHttpError(401))).toBe('authority');
       expect(classifyRouteFailure(new StationHttpError(403))).toBe('authority');
       expect(classifyRouteFailure(new StationHttpError(500))).toBe('view');
@@ -288,6 +293,17 @@ describe('RouteViewBoundary', () => {
         expect(load.mock.calls.length).toBeLessThanOrEqual(3);
         view.unmount();
         expect(failedLazyBoundaries.size).toBe(0);
+      });
+
+      test('reads any failure of its download as one, by any message', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const Page = routeLazy(async (): Promise<Page> => {
+          throw new Error('stylesheet missing');
+        });
+        render(outlet(Page));
+        expect((await screen.findByRole('alert')).textContent).toContain(
+          "Couldn't load this page.",
+        );
       });
 
       test('is asked for again after leaving and coming back', async () => {
