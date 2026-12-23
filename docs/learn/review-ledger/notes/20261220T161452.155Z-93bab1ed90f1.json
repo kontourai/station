@@ -1,0 +1,7 @@
+{
+  "revision": "eceac196277d93eb17b40b10ec6a3c0df073d3c5",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the done Task Plan, preview and download, file inspection and replay setup against both benchmark panels. The native file input can now shrink with its field. Selection, permissions, preview invalidation, confirmation and execution behavior are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"]}
+  ]
+}

@@ -2,6 +2,7 @@ import {
   markStationHistoryPage,
   pushStationHistoryEntry,
 } from '../contexts/station-history-bridge';
+import { hasChatMessageHash } from '../lib/chat-message-link';
 
 export const DIALOG_HISTORY_KEY = '__stationDialog';
 /** A navigation entry that shares a layer's marker and has its own index. */
@@ -135,6 +136,85 @@ let departedKey: string | undefined;
  * stale value is inert.
  */
 let strandedLayer: { id: string; url: string } | null = null;
+
+/**
+ * Readers a live layer covers: unmounted, but their entries beneath it still
+ * lead back to them. One leaves the set when its reader re-attaches, or for
+ * good through `releaseCoveredReaders`.
+ */
+const coveredReaders = new Set<string>();
+
+/**
+ * The covered reader's chat was closed or replaced, so nothing will re-attach
+ * to its entry: Back passes it like any closed layer's.
+ */
+export function releaseCoveredReaders() {
+  for (const id of coveredReaders) markOrphaned(id);
+  coveredReaders.clear();
+}
+
+/**
+ * Readers whose chat was closed from its own menu: the registration, the
+ * browser's key for its entry (its id where there is no key), and every id the
+ * chat's address may carry.
+ */
+const closedReaders: {
+  token: string;
+  entry: string;
+  chats: readonly string[];
+}[] = [];
+
+/**
+ * Call before closing the chat a reader shows. The reader's entry and the page
+ * entry beneath it still name the chat, and Back to either would open it again.
+ */
+export function closeReaderChat(id: string, chats: readonly string[]) {
+  const reader = entries.find((entry) => entry.id === id);
+  if (!reader) return;
+  closedReaders.push({
+    token: reader.token,
+    entry: reader.entryKey ?? id,
+    chats,
+  });
+  if (closedReaders.length > MAX_ORPHANED_MARKERS) closedReaders.shift();
+}
+
+/**
+ * The store calls this before it reads the entry a traversal landed on: an
+ * entry that leads back to a closed chat loses the chat's address. The page
+ * beneath a reader never shows a chat of its own (an ordinary Back clears it
+ * too); the reader's entry may have moved on to another chat. When that leaves
+ * the page the person is already on (`from`), and there is an entry beneath,
+ * it is passed like any closed layer's instead of costing a press that shows
+ * nothing.
+ */
+export function dropClosedReaderChat(from: string) {
+  const state = plainState(window.history.state);
+  const url = new URL(window.location.href);
+  const chat = url.searchParams.get('chat');
+  const key = currentEntryKey();
+  if (
+    !state ||
+    !chat ||
+    !closedReaders.some(
+      (reader) =>
+        reader.token === state[DIALOG_BENEATH_KEY] ||
+        (reader.entry === (key ?? state[DIALOG_HISTORY_KEY]) &&
+          reader.chats.includes(chat)),
+    )
+  )
+    return;
+  url.searchParams.delete('chat');
+  if (hasChatMessageHash(url.hash)) url.hash = '';
+  const kept = withoutLayerMarker(state);
+  if (url.href === from && (positionOfEntry(key) ?? 0) > 0)
+    kept[DIALOG_CLOSED_KEY] = true;
+  try {
+    window.history.replaceState(kept, '', url.href);
+  } catch {
+    // The entry then opens the chat, as it did before it was closed.
+  }
+}
 
 function markOrphaned(id: string) {
   orphanedMarkers.add(id);
@@ -583,6 +663,7 @@ export function registerDialogHistory(
   } = {},
 ) {
   ensureListener();
+  coveredReaders.delete(id);
   const existing = entries.find((entry) => entry.id === id);
   const entry = existing ?? {
     id,
@@ -600,6 +681,9 @@ export function registerDialogHistory(
 
   if (!existing) {
     entries.push(entry);
+    // Without a browser key, the id now names this registration's entry.
+    for (const reader of closedReaders)
+      if (reader.entry === id) reader.entry = '';
     // A push before the asynchronous cleanup Back lands can be traversed
     // away by that Back. Activate the dialog now and publish only after all
     // cleanup-owned traversals finish, preserving registration order.
@@ -613,11 +697,18 @@ export function registerDialogHistory(
       if (entry.cleanupToken !== cleanupToken) return;
       const index = entries.indexOf(entry);
       if (index < 0) return;
+      // A layer that re-attaches to its own entry (the phone reader) unmounts
+      // when a pane opens over it. It is covered, not closed: Back from that
+      // pane, or the walk past a sheet closing under it, must stop here.
+      const covered =
+        entry.adoptLiveEntry &&
+        entries.slice(index + 1).some((above) => !above.cleanupToken);
       entries.splice(index, 1);
       if (!entry.published) return;
 
       if (markerFromState(window.history.state) !== id) {
-        markOrphaned(id);
+        if (covered) coveredReaders.add(id);
+        else markOrphaned(id);
         return;
       }
 

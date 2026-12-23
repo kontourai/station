@@ -59,7 +59,7 @@ export function useTranscriptTurnViewport({
   landmarks: readonly TranscriptTurnLandmark[];
   rowIndexById: ReadonlyMap<string, number>;
   rowCount: number;
-}): TranscriptTurnViewport {
+}): TranscriptTurnViewport & { onRangeChange: () => void } {
   const [viewport, setViewport] = useState<TranscriptTurnViewport>({
     activeTurn: Math.max(0, landmarks.length - 1),
     activeStartVisible: true,
@@ -146,17 +146,17 @@ export function useTranscriptTurnViewport({
         : { activeTurn, activeStartVisible, latestPromptBelowViewport },
     );
   };
+  const frame = useRef<number | undefined>(undefined);
+  const schedule = useCallback(() => {
+    if (!enabled || frame.current !== undefined) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = undefined;
+      measureRef.current();
+    });
+  }, [enabled]);
   useEffect(() => {
     const element = scrollElement.current;
     if (!enabled || !element) return;
-    let frame: number | undefined;
-    const schedule = () => {
-      if (frame !== undefined) return;
-      frame = requestAnimationFrame(() => {
-        frame = undefined;
-        measureRef.current();
-      });
-    };
     element.addEventListener('scroll', schedule, { passive: true });
     const resize =
       typeof ResizeObserver === 'undefined'
@@ -167,16 +167,17 @@ export function useTranscriptTurnViewport({
     return () => {
       element.removeEventListener('scroll', schedule);
       resize?.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      frame.current = undefined;
     };
-  }, [enabled, scrollElement]);
+  }, [enabled, scrollElement, schedule]);
   // Rows arriving or the rail mounting move the map without any scroll.
   useLayoutEffect(() => {
     void landmarks;
     void rowCount;
     if (enabled) measureRef.current();
   }, [enabled, landmarks, rowCount]);
-  return viewport;
+  return { ...viewport, onRangeChange: schedule };
 }
 
 /** The previous/next turn a step from the reader's position lands on. */

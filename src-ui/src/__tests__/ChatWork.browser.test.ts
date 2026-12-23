@@ -1,26 +1,40 @@
+import { existsSync } from 'node:fs';
 import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { webkit } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { workFixture } from './turn-work-fixture';
 
-test.each([
-  [390, 'dark'],
-  [1440, 'light'],
-  [390, 'light'],
-  [1440, 'dark'],
+test.for([
+  [390, 'dark', 'chromium'],
+  [1440, 'light', 'chromium'],
+  [390, 'light', 'chromium'],
+  [1440, 'dark', 'chromium'],
+  [390, 'dark', 'webkit'],
+  [1440, 'light', 'webkit'],
 ] as const)(
-  'resumes at the new reply and explicitly reviews a renamed file in Work at %i px in %s',
-  async (width, theme) => {
-    const { browser, page, errors } = await workFixture(width, theme);
+  'resumes at the new reply and explicitly reviews a renamed file in Work at %i px in %s (%s)',
+  { timeout: 60_000 },
+  async ([width, theme, engine], context) => {
+    if (engine === 'webkit' && !existsSync(webkit.executablePath())) {
+      context.skip('Playwright WebKit is not installed');
+    }
+    const { browser, page, errors } = await workFixture(width, theme, engine);
     try {
       page.setDefaultTimeout(8000);
-      const panel = page.getByRole('tabpanel', { name: 'Work' });
+      const panel = page.getByRole('region', { name: 'Work' });
       const button = (name: string | RegExp) =>
         panel.getByRole('button', { name });
-      const evidence = process.env.STATION_UI_EVIDENCE_DIR;
+      const evidence =
+        engine === 'chromium' ? process.env.STATION_UI_EVIDENCE_DIR : undefined;
       await page.waitForFunction('!!window.stage');
       await page.evaluate("window.stage('reading',161)");
-      await page.locator('[data-transcript-row="work:message:80-0"]').waitFor();
+      // The same last row is also mounted before the reader records visits.
+      await page
+        .locator(
+          '[data-mode="reading"] [data-transcript-row="work:message:80-0"]',
+        )
+        .waitFor();
       await page.evaluate("window.stage('left',166)");
       await page
         .locator('.chat-message-anchor')
@@ -142,5 +156,4 @@ test.each([
       await browser.close();
     }
   },
-  60000,
 );

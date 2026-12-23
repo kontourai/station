@@ -146,7 +146,7 @@
 
     "src-ui/src/views/account/__tests__/guest-account-authority.test.ts",
 
-    "patches/better-auth-1.7.15.patch",
+    "patches/better-auth-1.7.16.patch",
 
     "src-server/services/identity/__tests__/local-account-oidc.test.ts",
 
@@ -164,7 +164,9 @@
 
     "src-ui/src/views/account/guest-review-link.ts",
 
-    "src-ui/src/views/account/GuestNavigationActions.tsx"
+    "src-ui/src/views/account/GuestNavigationActions.tsx",
+
+    "tests/member-passkeys-live.spec.ts"
   ],
 
   "checks": [

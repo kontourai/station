@@ -157,7 +157,7 @@ through the reviewed base-controlled `pull_request_target` topology, through
 `merge_group`, through `main` pushes, and through `workflow_dispatch`.
 Every pull request and queued merge candidate emits the stable
 `build-ios-verification` check so the main ruleset can require it. A reviewed
-hosted-Linux classifier runs the `macos-26` job before landing only when the
+hosted-Linux classifier runs the macOS 26 job before landing only when the
 pull-request or merge-group diff changes native inputs: `src-desktop/`, Rust
 and Cargo files, dependency manifests, the runtime smoke, the workflow,
 `vite.config.ts` and every executed file named for iOS or the native client,
