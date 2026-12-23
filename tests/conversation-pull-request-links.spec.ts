@@ -647,7 +647,9 @@ for (const [workbench, width, size, glyph] of [
     // the head's 14px type, and its control and glyph size, 44px and 14px on
     // a phone, 28px and 16px on a computer.
     const gitRow = await readHeadRow(page, '.branch-toolbar__row');
-    expect(gitRow.height).toBe(44);
+    // One head row, or on a phone two when the branch moves below the view
+    // switch: each line is the head's 44px.
+    expect(workbench === 'phone' ? [44, 88] : [44]).toContain(gitRow.height);
     const branch = gitRow.controls.find((control) =>
       control.name?.startsWith('Current branch:'),
     );

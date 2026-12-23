@@ -22,11 +22,13 @@
 
 /* Changes | Pull requests: a two-way choice, drawn as one pill with the
    pressed half filled. A choice, not two actions. 28px, the head's control
-   size; each half's hit area is 44px tall. */
+   size; each half's hit area is 44px tall. 8px above and below makes its
+   line of the git row the head's 44px, so those hit areas stay in the row
+   when the branch wraps below it. */
 .coding-diff-pane__switch {
   display: inline-flex;
   flex: none;
-  margin: 0;
+  margin: var(--k-space-2) 0;
   border: 0;
   padding: 2px;
   border-radius: var(--radius-pill);
