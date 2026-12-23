@@ -10,6 +10,7 @@ import {
 } from '../../analytics/usage-aggregator.js';
 import { DEFAULT_OLLAMA_BASE_URL } from '../../constants.js';
 import { managedRegistryLimits } from '../../security/managed-capability-limits.js';
+import { removeDeletedProjectIndexes } from '../../services/knowledge/deleted-project-indexes.js';
 import {
   fileMutationLockOrphanTemporaries,
   startupDefaultSelection,
@@ -279,6 +280,24 @@ export async function sweepRuntimeOrphanedMutationTemporaries(
     logger.info('Swept orphaned mutation lock temporaries', { ...result });
 }
 
+/** Clears what earlier deletions left in the search index. Never fails startup. */
+export async function clearDeletedProjectIndexes(
+  projectHomeDir: string,
+  logger: Pick<RuntimeStartupLogger, 'info' | 'warn'>,
+): Promise<void> {
+  try {
+    const removed = await removeDeletedProjectIndexes(projectHomeDir);
+    if (removed.length > 0)
+      logger.info('Removed the search indexes of deleted Projects', {
+        removed,
+      });
+  } catch (error) {
+    logger.warn('Clearing the search indexes of deleted Projects failed', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
 export async function prepareRuntimeStartup(
   context: RuntimeStartupContext,
 ): Promise<UsageAggregator> {
@@ -317,6 +336,7 @@ export async function prepareRuntimeStartup(
     context.logger,
     context.sweepOrphanedMutationTemporaries,
   );
+  await clearDeletedProjectIndexes(context.projectHomeDir, context.logger);
   await context.repositoryAcquisitions?.reconcileInterrupted();
   await seedRuntimeDefaultProviderConnection(context);
 
