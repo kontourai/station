@@ -264,6 +264,8 @@ describe('e2e manifest', () => {
       // Saves and restores the operator’s Codex approval default on the shared Station.
       'tests/composer-capabilities.spec.ts',
       'tests/pending-message-queue.spec.ts',
+      // Runs a real engine and renames its chats on the instance.
+      'tests/chat-rename-engine.spec.ts',
       'tests/skills-command-surface.spec.ts',
       'tests/mobile-surface-sweep.spec.ts',
       'tests/device-pairing-mobile.spec.ts',

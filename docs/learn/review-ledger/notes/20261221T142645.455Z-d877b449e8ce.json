@@ -1,0 +1,9 @@
+{
+  "revision": "bc460d438798106017bfcde24d4c9551cce8283b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Traced the Home status read, query key and optimistic revocation through the plugins domain and the existing SDK exports. Home can load these operations without the plugin management modules. The grant request, recovery and settings operations still use their original endpoints and cache behavior. The SDK public export check compares the plugins domain with the root. No public name, subpath or type changed. The focused consumer checks covered a failed authority read and revocation before the response.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/query-domains/plugin-mutations.ts","packages/sdk/src/query-domains/plugin-queries.ts","packages/sdk/src/query-domains/plugin-home-role.ts","packages/sdk/src/query-domains/plugins.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The granted Home fallback fixture now supplies the production inventory error message and checks the built-in Home and the reason shown. The earlier mock triggered the crash boundary. Reviewed the desktop plugin delivery and recovery guidance. This test correction leaves protocol admission, credentials and native asset handling unchanged. No native run is claimed.","inputs":["src-ui/src/views/home/__tests__/HomeRolePane.test.tsx"]}
+  ]
+}

@@ -535,6 +535,7 @@ describe('waitOnSession (the wait loop)', () => {
 
 describe('the session reads over HTTP', () => {
   let server: ReturnType<typeof createServer>;
+  let chatTitle = 'Fix the flake';
   let apiBase = '';
   let consoleLog: MockInstance;
   let capabilities: Record<string, boolean>;
@@ -598,7 +599,7 @@ describe('the session reads over HTTP', () => {
             session: {
               sessionId: 's-1',
               conversationId: 'c-1',
-              title: 'Fix the flake',
+              title: chatTitle,
               projectSlug: 'proj',
               engine: 'codex',
               status: 'Done',
@@ -622,7 +623,7 @@ describe('the session reads over HTTP', () => {
             sessions: [
               {
                 sessionId: 's-1',
-                title: 'Fix the flake',
+                title: chatTitle,
                 projectSlug: 'proj',
                 engine: 'codex',
                 status: 'Running',
@@ -662,7 +663,7 @@ describe('the session reads over HTTP', () => {
                 id: 'm-1',
                 kind: 'message',
                 scope: { sessionId: 's-1', projectId: 'p-1' },
-                title: 'Fix the flake',
+                title: chatTitle,
                 snippet: 'the flaky test again',
                 matchedFields: ['snippet'],
                 currentness: {
@@ -699,6 +700,7 @@ describe('the session reads over HTTP', () => {
 
   afterEach(async () => {
     vi.useRealTimers();
+    chatTitle = 'Fix the flake';
     await new Promise<void>((resolve) => server.close(() => resolve()));
     vi.restoreAllMocks();
   });
@@ -1061,6 +1063,23 @@ describe('the session reads over HTTP', () => {
     }
     expect(requests).toEqual([]);
   });
+
+  test.each([
+    ['digest', ['sessions', 'digest', 's-1']],
+    ['activity', ['activity']],
+    ['search', ['sessions', 'search', 'flaky']],
+  ])(
+    '%s prints a chat name without its terminal controls',
+    async (_name, args) => {
+      chatTitle = 'Friday\u001b]0;owned\u0007 \u202enotes\u001b[31m\nnext';
+      await run(args);
+      expect(printed()).toContain('Friday');
+      expect(printed()).toContain('notes');
+      for (const control of ['\u001b', '\u0007', '\u202e'])
+        expect(printed()).not.toContain(control);
+      expect(printed()).not.toContain('\nnext');
+    },
+  );
 
   test('digest --json prints the documented projection only', async () => {
     await run(['sessions', 'digest', 's-1', '--turn-limit=3', '--json']);

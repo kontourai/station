@@ -2526,6 +2526,9 @@ function LiveConversationBody({
                 agentSlug={renderedSession.agentSlug}
                 agentName={renderedSession.agentName}
                 canSend={callerMayContinue}
+                // The recovery notice owns an unverified open; the filler
+                // keeps its space and invites nothing.
+                showInvitation={!unverifiedOpen}
               />
             ))}
         </EmptyTranscriptStatus>

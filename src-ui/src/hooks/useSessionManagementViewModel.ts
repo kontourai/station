@@ -109,12 +109,8 @@ export function useSessionManagementViewModel(
       let agentLabel = resolvedAgent.name;
       let agentContext = '';
 
-      const slug: string = resolvedAgent.slug;
       if (resolvedAgent.engineConnectionType === 'acp') {
         agentType = 'acp';
-        const dash = slug.indexOf('-');
-        agentContext = dash > 0 ? slug.substring(0, dash) : 'acp';
-        agentLabel = dash > 0 ? slug.substring(dash + 1) : resolvedAgent.name;
       } else if (resolvedAgent.plugin) {
         agentType = 'layout';
         agentContext = resolvedAgent.plugin;
