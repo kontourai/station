@@ -549,6 +549,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    'tests/appearing-messages.spec.ts',
     // #5869: retains the held automation chat captures.
     'tests/automation-chat-held-visual.spec.ts',
     'tests/station-connection-chat.spec.ts',
