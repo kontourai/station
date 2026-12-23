@@ -1471,7 +1471,7 @@ describe('Home and the dock start the same way', () => {
       );
       fireEvent.click(
         await within(formOf(root)).findByRole('button', {
-          name: 'Runs on This Station. Choose where this work runs',
+          name: 'Runs on this Station. Choose where this work runs',
         }),
       );
       const menu = await screen.findByRole('dialog', {
@@ -3398,7 +3398,7 @@ describe("the dock's New chat is a draft, not a dialog", () => {
     ).toBeTruthy();
     expect(
       await within(dock).findByRole('button', {
-        name: 'Runs on This Station. Choose where this work runs',
+        name: 'Runs on this Station. Choose where this work runs',
       }),
     ).toBeTruthy();
   });

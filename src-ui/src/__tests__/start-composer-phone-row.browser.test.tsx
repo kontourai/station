@@ -529,7 +529,7 @@ for (const theme of ['dark', 'light'] as const)
           };
         });
         const [station, ...rest] = row.items;
-        const [choice] = rest;
+        const [choice, folder] = rest;
         expect(row.items, at).toHaveLength(3);
         for (const item of rest) expect(item.type, at).toBe(station.type);
         expect(Number.parseFloat(station.type), at).toBeLessThan(16);
@@ -563,10 +563,11 @@ for (const theme of ['dark', 'light'] as const)
             0,
           );
         }
-        // 525px and up fit all three on one line; a phone keeps the two
-        // choices together and gives the folder a line.
+        // 525px and up fit all three on one line; a 390px phone keeps the two
+        // choices together, and 360px gives the Station a line.
         expect(lines.size, at).toBe(width >= 525 ? 1 : 2);
-        expect(choice.middle, at).toBe(station.middle);
+        if (width === 390) expect(choice.middle, at).toBe(station.middle);
+        if (width === 360) expect(choice.middle, at).toBe(folder.middle);
         expect(right(found.folder), at).toBeLessThanOrEqual(
           right(found.location) + 0.5,
         );

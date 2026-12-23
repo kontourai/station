@@ -572,13 +572,6 @@
 .start-menu__list .new-chat-modal__model-trigger {
   max-width: min(40vw, 200px);
 }
-/* When the two chips do not fit, the Agent chip (the longer text) gives up
-   the width: the project chip keeps its whole name up to half the row, so a
-   short name ("No project") is never cut while a long one still is. */
-.start-composer__chip--project {
-  flex-shrink: 0;
-  max-width: 50%;
-}
 /* A draft that came back while the field held other text. */
 .start-composer__held {
   display: flex;
