@@ -1249,6 +1249,22 @@ export async function completeDispatchedTurn(
   },
 ) {
   const metadataExtra = metadata ? { metadata } : {};
+  // Station announces a conversation's new Session, naming the conversation,
+  // before that Session's first turn. Without it the page can follow only once
+  // it has read the receipt, and events sent before then are lost.
+  const conversationId = /^(.+):session:\d+$/.exec(threadId)?.[1];
+  if (conversationId)
+    await emitMockOrchestrationEvent(page, 'orchestration:event', {
+      event: {
+        eventId: nextEmittedEventId(),
+        provider,
+        threadId,
+        sessionId: threadId,
+        createdAt: emittedEventTimestamp(),
+        method: 'session.started',
+      },
+      conversation: { conversationId, currentSessionId: threadId },
+    });
   await emitTurnEvent(page, {
     threadId,
     turnId,

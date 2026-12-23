@@ -335,6 +335,67 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     );
   });
 
+  test('a reply that arrives before the receipt for its message still shows', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = async (...call) => {
+        const response = await original(...call);
+        const { url, method } = new Request(...call);
+        if (method === 'POST' && url.endsWith('/api/orchestration/chat'))
+          await new Promise<void>((resolve) => {
+            (
+              window as Window & { deliverReceipt?: () => void }
+            ).deliverReceipt = resolve;
+          });
+        return response;
+      };
+    });
+    const shell = await seedDailyDriverShell(page, {
+      agents: SHELL_AGENTS,
+      conversations: SHELL_CONVERSATIONS,
+    });
+    await seedDailyDriverChats(page, [
+      {
+        conversationId: SWITCH_CONVERSATION,
+        agentSlug: 'claude',
+        connectionId: 'claude',
+        title: 'Model switch chat',
+        model: MODEL_ALPHA,
+      },
+    ]);
+    await openChat(page, SWITCH_CONVERSATION);
+    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const deliverReceipt = () =>
+      page.evaluate(() =>
+        (window as Window & { deliverReceipt?: () => void }).deliverReceipt?.(),
+      );
+    // The second message starts a new Session, which only its receipt or
+    // Station's own announcement can name.
+    for (const turn of [1, 2]) {
+      await textarea.fill(`Message ${turn}`);
+      await textarea.press('Enter');
+      await expect.poll(() => shell.executionRequests.length).toBe(turn);
+      await completeDispatchedTurn(page, {
+        threadId: shell.sessionIds(SWITCH_CONVERSATION).at(-1)!,
+        turnId: `dd-early-${turn}`,
+        provider: 'claude',
+        userText: `Message ${turn}`,
+        reply: `Reply ${turn}`,
+      });
+      await expect(
+        transcriptLocator(page).getByText(`Reply ${turn}`, { exact: true }),
+      ).toBeVisible({ timeout: 5_000 });
+      await deliverReceipt();
+      await expectSettled(page);
+      await shell.markCurrentSessionTerminal(SWITCH_CONVERSATION);
+    }
+    await expect(
+      transcriptLocator(page).getByText('Reply 2', { exact: true }),
+    ).toHaveCount(1);
+  });
+
   test.describe('the phone bar while its file loads', () => {
     test.use({
       serviceWorkers: 'block',
@@ -443,7 +504,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await expect(bar.locator('.chat-dock__mobile-title-text')).toHaveText(
           'Chats',
         );
-        await expect(page.getByText('Agent handoff chat')).toBeVisible();
+        await expect(
+          page.locator('.chat-dock').getByText('Agent handoff chat'),
+        ).toBeVisible();
       } finally {
         release();
       }
@@ -525,16 +588,8 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         await expect
           .poll(() => shell.executionRequests.length, { timeout: 10_000 })
           .toBe(turn);
-        const threadId = shell.sessionIds(SWITCH_CONVERSATION).at(-1)!;
-        // Each send starts a Session here. Its events reach only a page that
-        // has read the receipt naming it.
-        await expect
-          .poll(() =>
-            page.evaluate(() => sessionStorage.getItem('activeChats') ?? ''),
-          )
-          .toContain(`"currentSessionId":"${threadId}"`);
         await completeDispatchedTurn(page, {
-          threadId,
+          threadId: shell.sessionIds(SWITCH_CONVERSATION).at(-1)!,
           turnId: `dd-answered-${turn}`,
           provider: 'claude',
           userText: text,
