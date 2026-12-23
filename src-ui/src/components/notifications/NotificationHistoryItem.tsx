@@ -126,20 +126,24 @@ export function NotificationHistoryItem({
       {
         onSuccess: () => {
           if (!scheduler || !authority.isCurrent()) return;
-          navigateToAttentionTarget('/automations');
+          navigateToAttentionTarget(automationHref);
           onOpen?.();
         },
       },
     );
   };
+  // Named only for a reader who may open it, with the link to that run.
+  const automation = scheduler && rawLink !== '/automations' ? link : undefined;
+  const automationHref = automation ?? '/automations';
+  const automationLabel = automation ? 'View automation' : 'View automations';
   let next: ReactNode;
   if (scheduler) {
     next =
       notification.status !== 'pending' &&
       notification.status !== 'delivered' ? (
         <UpdateLink
-          href="/automations"
-          label="View automations"
+          href={automationHref}
+          label={automationLabel}
           authority={authority}
           onOpen={onOpen}
         />
@@ -149,7 +153,7 @@ export function NotificationHistoryItem({
           onClick={execute}
           disabled={action.isPending}
         >
-          View automations
+          {automationLabel}
         </NoticeAction>
       );
   } else if (target) {

@@ -1,6 +1,7 @@
 import type { RunSummary } from '@kontourai/station-contracts/runs';
 import {
   AUTOMATION_RUN_POLICY,
+  SCHEDULER_TOOL_NOT_ALLOWED_CODE,
   type SchedulerJob,
   type SchedulerRunOutcome,
 } from '@kontourai/station-contracts/scheduler';
@@ -19,6 +20,8 @@ export interface AutomationRun {
   durationSecs?: number;
   /** The recorded reason, for a run that did not work. */
   reason?: string;
+  /** It stopped at a tool that nobody was there to allow. */
+  toolNotAllowed?: true;
   /** The chat this run's turn is in, when it ran in one. */
   conversationId?: string;
   /** The run, for the output it recorded. */
@@ -119,6 +122,9 @@ export function automationRuns(
           ? { reason: run.failureMessage }
           : {}
         : {}),
+      ...(run.metadata?.failureCode === SCHEDULER_TOOL_NOT_ALLOWED_CODE
+        ? { toolNotAllowed: true as const }
+        : {}),
       ...(runConversationId(run)
         ? { conversationId: runConversationId(run) }
         : {}),
@@ -133,8 +139,11 @@ export function automationRuns(
 export function runsSummary(finished: readonly AutomationRun[]): string {
   if (finished.length === 0) return 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
-  if (finished.length === 1)
+  if (finished.length === 1) {
+    if (finished[0]!.outcome === 'unknown')
+      return "Station doesn't know whether it worked";
     return worked === 1 ? 'It worked' : "It didn't work";
+  }
   return `${worked} of the last ${finished.length} worked`;
 }
 

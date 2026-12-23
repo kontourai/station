@@ -2,7 +2,10 @@ import type {
   RunOutputRef,
   RunSummary,
 } from '@kontourai/station-contracts/runs';
-import type { AddJobOpts } from '@kontourai/station-contracts/scheduler';
+import type {
+  AddJobOpts,
+  UpdateJobOpts,
+} from '@kontourai/station-contracts/scheduler';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
@@ -310,17 +313,24 @@ export function useEditJob() {
       target,
       jobId,
       requestScope,
+      changes,
       ...options
     }: {
+      /** The automation's name. */
       target: string;
       jobId?: string;
       requestScope?: ApiRequestScope;
+      /**
+       * What to change. The place it runs in is a `target` too, so it can only
+       * be changed here, never beside the name.
+       */
+      changes?: UpdateJobOpts;
       [key: string]: unknown;
     }) =>
       updateJob(
         requestScope?.apiBase ?? (await _getApiBase()),
         target,
-        options,
+        { ...options, ...changes },
         requestScope ? { requestScope } : undefined,
         jobId,
       ),

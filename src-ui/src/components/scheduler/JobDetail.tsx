@@ -220,7 +220,7 @@ export function JobDetail({
           {reversedRuns.map((r) => {
             const visual =
               r.metadata?.schedulerState === 'indeterminate'
-                ? ({ tone: 'attention', label: 'Indeterminate' } as const)
+                ? runStatusVisual('outcome_unknown')
                 : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
             return (

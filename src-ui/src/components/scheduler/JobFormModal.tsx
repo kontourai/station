@@ -487,7 +487,8 @@ export function JobFormModal({
       if (!target && !job.monitor && form.agent !== (job.agent || ''))
         opts.agent = form.agent;
       if (JSON.stringify(target ?? null) !== JSON.stringify(targetOf(job)))
-        opts.target = target ?? null;
+        // Beside the name it would be taken for the name.
+        opts.changes = { target: target ?? null };
       if (editIdentity && !editIdentity.scope.isCurrent()) return;
       editJob.mutate(
         {

@@ -1037,6 +1037,54 @@ describe('Notification Routes', () => {
     expect((await list('bravo')).data).toEqual([]);
   });
 
+  test('a failure names its automation only in the Inbox of someone who may open that run', async () => {
+    const bus = new EventBus();
+    await svc.shutdown();
+    svc = new NotificationService(bus, dir, 999_999);
+    const deliveries: unknown[] = [];
+    bus.subscribe((frame) => {
+      if (frame.event === SERVER_EVENTS.NOTIFICATION_DELIVERED)
+        deliveries.push(frame.data);
+    });
+    const link = '/automations?job=opening-hours&run=run-1';
+    await svc.schedule('scheduler', {
+      category: 'job-failure',
+      title: '“Opening hours” failed',
+      body: 'Stopped: it wanted to use “Write” from notes.',
+      actions: [{ id: 'view-scheduler', label: 'View automation' }],
+      metadata: { jobName: 'opening-hours', runId: 'run-1', link },
+    });
+    // Ada owns the automation; Ben may use this Station, but not open it.
+    app = createNotificationRoutes(svc, {
+      automationRunReader: async (c) => (run) =>
+        c.req.header('x-person') === 'ada' &&
+        run.jobName === 'opening-hours' &&
+        run.runId === 'run-1',
+    });
+    const read = async (path: string, person: string) =>
+      (await json(await app.request(path, { headers: { 'x-person': person } })))
+        .data as Notification[];
+    expect(await read('/?inbox=1', 'ada')).toEqual([
+      expect.objectContaining({
+        title: '“Opening hours” failed',
+        body: 'Stopped: it wanted to use “Write” from notes.',
+        metadata: { link },
+        completionRevision: expect.any(Number),
+      }),
+    ]);
+    // Neither what Ben reads nor what is delivered to everybody names it.
+    for (const rows of [
+      await read('/?inbox=1', 'ben'),
+      await read('/', 'ada'),
+      deliveries,
+    ]) {
+      expect(rows).toEqual([
+        expect.objectContaining({ title: 'An automation failed' }),
+      ]);
+      expect(JSON.stringify(rows)).not.toMatch(/opening|notes|run-1/i);
+    }
+  });
+
   test('two runs in one chat, a before-turn refusal, and a fatigue notice stay independently redacted in list and delivery', async () => {
     const bus = new EventBus();
     await svc.shutdown();

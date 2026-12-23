@@ -29,6 +29,9 @@ export function runMoment(time: number): string {
   return runInstant(time, { weekday: true, date: true });
 }
 
+const pausedTitle = (failures: number) =>
+  `Paused itself after ${failures} runs in a row that didn't work`;
+
 /** The notice for a pause Station made, with the one step that fixes it. */
 export function PausedNotice({
   paused,
@@ -57,7 +60,7 @@ export function PausedNotice({
       className="automation-page__callout"
       tone="error"
       ariaLabel="Why it paused"
-      title={`Paused itself after ${paused.failures} runs in a row that didn't work`}
+      title={pausedTitle(paused.failures)}
       action={
         step ? (
           <Button variant="primary" onClick={() => navigate(step.path)}>
@@ -71,6 +74,52 @@ export function PausedNotice({
       }
     >
       {pausedReasonLine(paused)}
+    </PageCallout>
+  );
+}
+
+/**
+ * The newest run stopped at a tool nobody was there to allow: what a person can
+ * do about it now. Takes the place of the pause notice when that is what
+ * paused it.
+ */
+export function ToolNotAllowedNotice({
+  reason,
+  paused,
+  onUseOwnChat,
+  onEdit,
+}: {
+  reason: string;
+  paused: SchedulerJob['pausedItself'];
+  /** Absent on a Station that runs nothing in chats. */
+  onUseOwnChat?: () => void;
+  onEdit?: () => void;
+}) {
+  return (
+    <PageCallout
+      calloutId="automation-tool-not-allowed"
+      className="automation-page__callout"
+      tone="error"
+      ariaLabel="Why it stopped"
+      title={paused ? pausedTitle(paused.failures) : reason}
+      action={
+        <>
+          {onEdit && <Button onClick={onEdit}>Edit</Button>}
+          {onUseOwnChat && (
+            <Button variant="primary" onClick={onUseOwnChat}>
+              Use its own chat
+            </Button>
+          )}
+        </>
+      }
+    >
+      {paused && <p>{reason}</p>}
+      <p>
+        {onUseOwnChat
+          ? 'Let it run in its own chat, where it can ask you, or change what it should do.'
+          : 'Change what it should do, so that it can work without this.'}{' '}
+        You can’t allow this for every run in the app yet.
+      </p>
     </PageCallout>
   );
 }

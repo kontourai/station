@@ -34,10 +34,18 @@ const state = vi.hoisted(() => ({
   accounts: undefined as unknown,
   signIn: undefined as unknown,
   readFailed: false,
+  /** Whether this Station runs automations in chats. */
+  chats: true as boolean | null,
 }));
 const run = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const toggle = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 const remove = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
+const edit = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  reset: vi.fn(),
+  isPending: false,
+  error: null as Error | null,
+}));
 const fetchOutput = vi.hoisted(() => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn(),
@@ -137,6 +145,8 @@ vi.mock('../hooks/useScheduler', () => ({
   useRunJob: () => run,
   useToggleJob: () => toggle,
   useDeleteJob: () => remove,
+  useEditJob: () => edit,
+  useScheduledConversationTargetCapability: () => ({ data: state.chats }),
   useFetchRunOutputRef: () => fetchOutput,
   useRestartJobMonitor: () => ({ mutate: vi.fn(), mutateAsync: vi.fn() }),
   useResolveIndeterminateJobMonitor: () => ({
@@ -217,6 +227,9 @@ beforeEach(() => {
   state.accounts = undefined;
   state.signIn = undefined;
   state.readFailed = false;
+  state.chats = true;
+  edit.error = null;
+  edit.mutate.mockReset();
   startup.active = false;
   startup.listeners.clear();
   state.preview = [
@@ -1395,6 +1408,115 @@ describe('the log and the strip', () => {
     state.fetched = true;
     render(<AutomationPage name="digest" />);
     expect(screen.getByText('Hasn’t run yet')).toBeTruthy();
+  });
+});
+
+describe('when the last run stopped at a tool nobody could allow', () => {
+  const why =
+    'Stopped: it wanted to use “Write” from notes, and nobody was there to allow it.';
+  const refused = (id: string, startedAt: string) =>
+    logRun(
+      id,
+      startedAt,
+      { status: 'failed', failureMessage: why },
+      {
+        failureCode: 'tool_not_allowed',
+        schedulerState: 'failed',
+        runTarget: null,
+      },
+    );
+  beforeEach(() => {
+    state.jobs = [job({ target: undefined })];
+    state.runs = [refused('r1', '2026-11-20T15:00:00.000Z')];
+  });
+  const notice = () => screen.queryByLabelText('Why it stopped');
+
+  test('says so and offers its own chat, which changes only the place', () => {
+    render(<AutomationPage name="digest" />);
+    expect(notice()!.textContent).toContain(why);
+    expect(notice()!.textContent).toContain(
+      'You can’t allow this for every run in the app yet.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Let it run in its own chat?' }),
+    );
+    expect(
+      dialog.getByText(/files it already wrote stay where they are/),
+    ).toBeTruthy();
+    expect(edit.mutate).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Use its own chat' }));
+    expect(edit.mutate).toHaveBeenCalledWith(
+      {
+        target: 'digest',
+        jobId: undefined,
+        changes: { target: { kind: 'dedicated', agent: 'helper' } },
+      },
+      expect.any(Object),
+    );
+    expect(run.mutate).not.toHaveBeenCalled();
+  });
+
+  test('says in the question why Station did not accept it', () => {
+    edit.error = new Error('Only its owner can choose where it runs.');
+    render(<AutomationPage name="digest" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        /Only its owner can choose where it runs\./,
+      ),
+    ).toBeTruthy();
+  });
+
+  test.each([false, null])(
+    'offers no chat where Station runs none, or has not said (%s)',
+    (chats) => {
+      state.chats = chats;
+      render(<AutomationPage name="digest" />);
+      expect(notice()!.textContent).toContain('Change what it should do');
+      expect(
+        screen.queryByRole('button', { name: 'Use its own chat' }),
+      ).toBeNull();
+    },
+  );
+
+  test('is one notice with the pause it led to', () => {
+    state.jobs = [
+      job({
+        target: undefined,
+        enabled: false,
+        pausedItself: {
+          failures: 5,
+          at: '2026-11-20T15:00:00.000Z',
+          reason: why,
+        },
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    expect(notice()!.textContent).toContain('Paused itself after 5 runs');
+    expect(notice()!.textContent).toContain(why);
+    expect(screen.queryByLabelText('Why it paused')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own chat' }));
+    expect(screen.getByText(/stays paused until you resume it/)).toBeTruthy();
+  });
+
+  test.each([
+    [
+      'a later run worked',
+      () => {
+        state.runs.push(logRun('r2', '2026-11-21T09:00:00.000Z'));
+      },
+    ],
+    [
+      'it runs in its own chat now',
+      () => {
+        state.jobs = [job()];
+      },
+    ],
+  ])('is gone once %s', (_what, change) => {
+    change();
+    render(<AutomationPage name="digest" />);
+    expect(notice()).toBeNull();
   });
 });
 

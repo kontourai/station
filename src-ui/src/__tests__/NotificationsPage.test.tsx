@@ -2256,6 +2256,26 @@ test('the explained failure and the redacted scheduler notice offer their own st
   );
 });
 
+test('a failure Station names for this reader opens its own automation', () => {
+  notifications = [
+    stored({
+      source: 'scheduler',
+      category: 'job-failure',
+      status: 'actioned',
+      title: '“Opening hours” failed',
+      body: 'Stopped: it wanted to run a command, and nobody was there to allow it.',
+      actions: [{ id: 'view-scheduler', label: 'View automation' }],
+      metadata: { link: '/automations?job=opening-hours&run=run-1' },
+    }),
+  ];
+  mount();
+  expect(screen.getByText('“Opening hours” failed')).toBeTruthy();
+  expect(screen.getByText(/wanted to run a command/)).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'View automation' }).getAttribute('href'),
+  ).toBe('/automations?job=opening-hours&run=run-1');
+});
+
 test('Mark done includes the earlier failed sessions but leaves another chat alone', async () => {
   attention.items = [
     failed('nightly', {

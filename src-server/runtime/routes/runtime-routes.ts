@@ -17668,6 +17668,26 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       canReadSession: (sessionId, authority) =>
         context.orchestrationService.canUserReadSession(sessionId, authority),
+      automationRunReader: async (c) => {
+        const jobs = (await schedulerService.listJobs()).filter((job) =>
+          agentSchedule.mayReadAutomationJob(c, job),
+        );
+        const mayRead = agentSchedule.scheduleRunReadFilter(c, jobs);
+        const key = (jobName: string | undefined, runId: string) =>
+          JSON.stringify([jobName, runId]);
+        const readable = new Set(
+          (await schedulerService.listRunSummaries())
+            .filter(mayRead)
+            .flatMap((run) => {
+              const id = String(run.metadata?.legacyLogId ?? '');
+              // A pause names the occurrence: the id without its attempt.
+              return [id, id.replace(/-\d+$/, '')].map((name) =>
+                key(run.sourceId, name),
+              );
+            }),
+        );
+        return ({ jobName, runId }) => readable.has(key(jobName, runId));
+      },
       // #2584: agents use `notify_user`, never this caller-chosen source.
       isAgentOriginatedRequest,
       // #3276: a member may not answer a live approval through the inbox.

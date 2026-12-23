@@ -562,17 +562,11 @@ export async function announceSchedulerJobFailure({
  * promise resolves), so awaiting the task is what makes "the bell has this"
  * true.
  *
- * The dedupe tag is per RUN, and that is load-bearing rather than cosmetic.
- * Under the old job-scoped tag, `schedule` resolved successfully WITHOUT
- * writing anything whenever it found a dismissed (or action-leased)
- * notification for that job — so dismissing one failure silently suppressed
- * every later failure of the same job, while each of those later runs was
- * stamped announced. Per-run tags make the only possible dedupe hit a second
- * announcement of the SAME run, where an existing notification — dismissed or
- * not — does mean the user was told about this run. The cost is that a job
- * failing repeatedly now produces one bell entry per failed run instead of
- * one updated entry; `metadata.jobName` still identifies the job for any
- * grouping the bell wants to do.
+ * The dedupe tag is per RUN, and that is load-bearing rather than cosmetic:
+ * `schedule` writes nothing when it finds a dismissed (or action-leased) entry
+ * under a tag, so a tag per automation would let one dismissal silence every
+ * later failure while each was stamped announced. The new entry ends the
+ * automation's earlier ones instead, so one that keeps failing holds one.
  */
 function persistFailureNotification({
   job,
@@ -595,18 +589,23 @@ function persistFailureNotification({
       'scheduler-job-failure',
       async () => {
         try {
-          await notificationService.schedule('scheduler', {
-            category: 'job-failure',
-            title: `Job "${label}" failed`,
-            body: error,
-            priority: 'high',
-            dedupeTag: `scheduler:fail:${job}:${id}`,
-            actions: [{ id: 'view-logs', label: 'View Logs' }],
-            metadata: {
-              jobName: job,
-              link: `/automations?job=${encodeURIComponent(job)}`,
+          await notificationService.schedule(
+            'scheduler',
+            {
+              category: 'job-failure',
+              title: `“${label}” failed`,
+              body: error,
+              priority: 'high',
+              dedupeTag: `scheduler:fail:${job}:${id}`,
+              actions: [{ id: 'view-scheduler', label: 'View automation' }],
+              metadata: {
+                jobName: job,
+                runId: id,
+                link: `/automations?job=${encodeURIComponent(job)}&run=${encodeURIComponent(id)}`,
+              },
             },
-          });
+            { endsEarlierWithSame: 'jobName' },
+          );
         } catch (failure) {
           resolve(false);
           // Rethrown so the service's own async-error observer still sees it.

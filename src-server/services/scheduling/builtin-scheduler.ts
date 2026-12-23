@@ -892,6 +892,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
   private announceOwedNotification(input: {
     id: string;
     jobName: string;
+    /** The occurrence it followed, for a reader who may open its run. */
+    occurrenceId?: string;
     category: 'external-monitor' | 'job-failure';
     title: string;
     body: string;
@@ -914,19 +916,25 @@ export class BuiltinScheduler implements ISchedulerProvider {
         'external-monitor-terminal',
         async () => {
           try {
-            await this.notificationService!.schedule('scheduler', {
-              category: input.category,
-              title: input.title,
-              body: input.body,
-              priority: 'high',
-              // Exactly one owed outcome has exactly one bell identity.
-              dedupeTag: input.dedupeTag,
-              actions: [{ id: 'view-scheduler', label: 'View Automations' }],
-              metadata: {
-                jobName: input.jobName,
-                link: `/automations?job=${encodeURIComponent(input.jobName)}`,
+            await this.notificationService!.schedule(
+              'scheduler',
+              {
+                category: input.category,
+                title: input.title,
+                body: input.body,
+                priority: 'high',
+                // Exactly one owed outcome has exactly one bell identity.
+                dedupeTag: input.dedupeTag,
+                actions: [{ id: 'view-scheduler', label: 'View automation' }],
+                metadata: {
+                  jobName: input.jobName,
+                  ...(input.occurrenceId ? { runId: input.occurrenceId } : {}),
+                  link: `/automations?job=${encodeURIComponent(input.jobName)}`,
+                },
               },
-            });
+              // Pausing itself is the last word on the failures before it.
+              input.occurrenceId ? { endsEarlierWithSame: 'jobName' } : {},
+            );
             resolve(true);
           } catch (error) {
             resolve(false);
@@ -1284,8 +1292,10 @@ export class BuiltinScheduler implements ISchedulerProvider {
       this.announceOwedNotification({
         id: announcement.id,
         jobName: announcement.jobName,
+        // The announcement's id is the job's and that occurrence's.
+        occurrenceId: announcement.id.slice(announcement.jobId.length + 1),
         category: 'job-failure',
-        title: `Automation "${labels.get(announcement.jobName) ?? announcement.jobName}" paused itself`,
+        title: `“${labels.get(announcement.jobName) ?? announcement.jobName}” paused itself`,
         // The count includes runs whose outcome is unknown, so it says what
         // is true of every counted run: none of them worked.
         body: `Its last ${announcement.failures} runs didn't work. Fix it, then resume it.`,

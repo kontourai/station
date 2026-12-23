@@ -4,6 +4,13 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { runInstant } from '../../utils/runTime';
 
+/** What moving a file automation into its own chat changes, and what not. */
+export function ownChatMessage(job: SchedulerJob): string {
+  return `New results come into that chat, and it asks you there before it uses a tool. Its schedule and past runs stay, and the files it already wrote stay where they are. Nothing runs now${
+    job.enabled ? '' : ', and it stays paused until you resume it'
+  }.`;
+}
+
 export function pauseMessage(label: string): string {
   return `Pause future runs of “${label}”? The current run will continue.`;
 }
@@ -150,6 +157,11 @@ export function automationAgentSlug(job: SchedulerJob): string | undefined {
     job.monitor?.agentId ??
     (job.target?.kind === 'dedicated' ? job.target.agent : job.agent)
   );
+}
+
+/** The Agent a file run uses; one saved with none, or before Agents had public names, runs Station's own. */
+export function scheduledAgentSlug(job: SchedulerJob): string {
+  return !job.agent || job.agent === 'default' ? 'station' : job.agent;
 }
 
 /** The destination on the list and on the automation itself. */

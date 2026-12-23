@@ -294,7 +294,7 @@ describe('runs whose outcome is unknown count toward pausing, and are said as su
     });
     await vi.waitFor(() => expect(fatigueBells()).toHaveLength(1));
     expect(fatigueBells()[0]).toMatchObject({
-      title: 'Automation "digest" paused itself',
+      title: '“digest” paused itself',
       body: `Its last ${threshold} runs didn't work. Fix it, then resume it.`,
     });
     expect(fatigueBells()[0].body).not.toMatch(/fail/i);

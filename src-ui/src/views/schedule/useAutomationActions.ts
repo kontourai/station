@@ -5,10 +5,12 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import {
   useDeleteJob,
+  useEditJob,
   useFetchRunOutputRef,
   useToggleJob,
 } from '../../hooks/useScheduler';
 import { errorText } from '../../utils/errorText';
+import { scheduledAgentSlug } from './automationRow';
 import { type AutomationRun, taskIdFromRunOutput } from './automationRuns';
 import { useDeleteAutomation } from './useDeleteAutomation';
 import { useRunNow } from './useRunNow';
@@ -22,9 +24,10 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
   const runNow = useRunNow(job);
   const toggleJob = useToggleJob();
   const deleteJob = useDeleteJob();
+  const editJob = useEditJob();
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{
-    action: 'pause' | 'delete';
+    action: 'pause' | 'delete' | 'own-chat';
     job: SchedulerJob;
   } | null>(null);
   const jobId = job.unattendedPrincipal?.jobId;
@@ -63,6 +66,26 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
         : changeEnabled(!job.enabled),
     togglePending: toggleJob.isPending,
     changeEnabled,
+    confirmOwnChat: action === 'own-chat',
+    openOwnChat: () => {
+      editJob.reset();
+      setConfirmation({ action: 'own-chat', job });
+    },
+    closeOwnChat: dismiss,
+    ownChatPending: editJob.isPending,
+    ownChatError: editJob.error ? errorText(editJob.error) : null,
+    /** Only where its runs land changes; nothing starts through it. */
+    useOwnChat: () =>
+      editJob.mutate(
+        {
+          target: job.name,
+          jobId,
+          changes: {
+            target: { kind: 'dedicated', agent: scheduledAgentSlug(job) },
+          },
+        },
+        { onSuccess: dismiss },
+      ),
     confirmPause: action === 'pause',
     dismissPause: dismiss,
     deleting: action === 'delete',

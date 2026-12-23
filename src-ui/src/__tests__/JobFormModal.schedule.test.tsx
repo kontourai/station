@@ -2118,6 +2118,30 @@ describe('Run in: external engines only where the host runs chat automations', (
     expect(screen.queryByLabelText('Retries')).toBeNull();
   });
 
+  test('another place for a saved automation is sent apart from its name', () => {
+    hostCapability.conversationTarget = true;
+    render(
+      <JobFormModal
+        onClose={vi.fn()}
+        job={{
+          name: 'check',
+          provider: 'built-in',
+          cron: '0 8 * * *',
+          prompt: 'Check',
+          enabled: true,
+          agent: 'claude',
+          target: { kind: 'conversation', conversationId: 'conversation-1' },
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Its own chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(editMutate.mock.calls[0]?.[0]).toMatchObject({
+      target: 'check',
+      changes: { target: { kind: 'dedicated' } },
+    });
+  });
+
   test('opened from a chat, it runs in that chat', () => {
     hostCapability.conversationTarget = true;
     render(

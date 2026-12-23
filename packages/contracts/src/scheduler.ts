@@ -442,6 +442,12 @@ export interface SchedulerJob {
   [key: string]: unknown;
 }
 
+/**
+ * The failure code of a run that stopped at a tool nobody was there to allow.
+ * Its `error` says so in words a person can read.
+ */
+export const SCHEDULER_TOOL_NOT_ALLOWED_CODE = 'tool_not_allowed';
+
 export interface SchedulerLogEntry {
   id: string;
   job: string;
@@ -460,7 +466,9 @@ export interface SchedulerLogEntry {
   manual?: boolean;
   output?: string;
   error?: string;
-  failureCode?: typeof import('./model-provider-ambiguous.js').MODEL_PROVIDER_AMBIGUOUS_CODE;
+  failureCode?:
+    | typeof import('./model-provider-ambiguous.js').MODEL_PROVIDER_AMBIGUOUS_CODE
+    | typeof SCHEDULER_TOOL_NOT_ALLOWED_CODE;
   attempt?: number;
   maxAttempts?: number;
   /** A claimed receipt is visible to RunService before its terminal entry. */

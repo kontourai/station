@@ -11,7 +11,11 @@ import {
 } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
-import { duplicateAutomationPrefill, pauseMessage } from './automationRow';
+import {
+  duplicateAutomationPrefill,
+  ownChatMessage,
+  pauseMessage,
+} from './automationRow';
 import { DeleteAutomationDialog } from './DeleteAutomationDialog';
 import type { useAutomationActions } from './useAutomationActions';
 import type { useRunNow } from './useRunNow';
@@ -173,6 +177,18 @@ export function AutomationDialogs({
             actions.changeEnabled(false);
           }}
           onCancel={actions.dismissPause}
+        />
+      )}
+      {actions.confirmOwnChat && (
+        <ConfirmModal
+          isOpen
+          title="Let it run in its own chat?"
+          message={ownChatMessage(job)}
+          confirmLabel="Use its own chat"
+          pending={actions.ownChatPending}
+          error={actions.ownChatError}
+          onConfirm={actions.useOwnChat}
+          onCancel={actions.closeOwnChat}
         />
       )}
       {actions.deleting && (

@@ -8,10 +8,21 @@ import { jobLabel } from '../../components/scheduler/jobName';
 import { useLinkArrival } from '../../components/scheduler/useDeepLinkRunFocus';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAgents } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
-import { useSchedulerEvents, useSchedulerJobs } from '../../hooks/useScheduler';
+import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
+import {
+  useScheduledConversationTargetCapability,
+  useSchedulerEvents,
+  useSchedulerJobs,
+} from '../../hooks/useScheduler';
 import { AutomationActionBar, AutomationDialogs } from './AutomationActions';
-import { AutomationWhen, PausedNotice, WhoRunsIt } from './AutomationFacts';
+import {
+  AutomationWhen,
+  PausedNotice,
+  ToolNotAllowedNotice,
+  WhoRunsIt,
+} from './AutomationFacts';
 import {
   AutomationRunsSection,
   useAutomationRunRows,
@@ -106,6 +117,13 @@ function AutomationDetail({
   const destinations = useRunDestinations(actions.setNotice);
   const { query, rows } = useAutomationRunRows(job);
 
+  // Only a run whose result goes into a file has nobody to ask.
+  const newest = rows.find((row) => row.outcome !== 'running');
+  const stoppedAtTool =
+    !job.target && !job.projectId && newest?.toolNotAllowed && newest.reason;
+  const chatsRun = useScheduledConversationTargetCapability().data === true;
+  const authority = useHostRequestAuthorityScope();
+
   // Sign-in is read only when it could explain a stop: Station paused the
   // automation, or its agent cannot run.
   const signedOut = useEngineSignedOut(
@@ -162,8 +180,21 @@ function AutomationDetail({
           {actions.notice}
         </PageCallout>
       )}
-      {job.pausedItself && (
-        <PausedNotice paused={job.pausedItself} condition={condition} />
+      {stoppedAtTool ? (
+        <ToolNotAllowedNotice
+          reason={stoppedAtTool}
+          paused={job.pausedItself}
+          onUseOwnChat={chatsRun ? actions.openOwnChat : undefined}
+          onEdit={
+            authority && job.projectHold !== 'unavailable'
+              ? () => schedulerJobDialogStore.open({ authority, job })
+              : undefined
+          }
+        />
+      ) : (
+        job.pausedItself && (
+          <PausedNotice paused={job.pausedItself} condition={condition} />
+        )
       )}
       <div className="automation-page__grid">
         <div className="automation-page__main">
