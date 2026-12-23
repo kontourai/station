@@ -15119,7 +15119,10 @@ export class OrchestrationService {
           // `ProviderFailureCode`, which the start route already forwards;
           // a send that starts the session lazily forwards it the same way.
           error instanceof SessionStartRefusedError ||
-          error instanceof SessionStartHeldError
+          error instanceof SessionStartHeldError ||
+          // A send that starts the engine of a reopened chat: the chat route
+          // tells the person how to go on from it.
+          error instanceof SessionStartIndeterminateError
           ? error.code
           : error instanceof SendTurnRefusedError &&
               'code' in error &&

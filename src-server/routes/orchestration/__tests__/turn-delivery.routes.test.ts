@@ -1534,7 +1534,7 @@ describe('foreground delivery lookup (GET /conversations/:id/turn-deliveries/:ke
     expect(replay.status).toBe(400);
     expect(await replay.json()).toMatchObject({
       error:
-        'Session start admission is unavailable; no provider call was made.',
+        "Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
     });
     expect(first.adapter.turns).toHaveLength(0);
     expect(restarted.adapter.turns).toHaveLength(0);
