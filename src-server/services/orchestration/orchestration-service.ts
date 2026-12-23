@@ -7878,7 +7878,8 @@ export class OrchestrationService {
    * A person's "Start again" on a chat whose engine failed to start and may
    * still be running: its next send starts a new Session from Station's own
    * history. An engine Station can still reach is stopped first. Does nothing
-   * to a chat that is not blocked this way.
+   * to a chat that is not blocked this way, or that Station has no record of:
+   * nothing says whose that is, and it has no history to go on from.
    */
   async startChatAgain(
     conversationId: string,
@@ -7886,6 +7887,7 @@ export class OrchestrationService {
     request: { actorId: string; clientOrigin?: string },
   ): Promise<void> {
     this.initialize();
+    if (!this.conversationLineage.isRecorded(conversationId)) return;
     const held = await this.conversationLineage.heldStartOf(
       conversationId,
       authority,
