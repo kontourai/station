@@ -188,10 +188,7 @@ export function MobileInboxSelection({
       className="mobile-inbox-selection"
       aria-label="Selected conversations"
     >
-      <div
-        className="mobile-inbox-selection__commands"
-        data-with-pin={rowActionsEnabled || undefined}
-      >
+      <div className="mobile-inbox-selection__commands">
         <ActionOverflowMenu
           disabled={pending || !canSnooze}
           label="Snooze selected conversations"
@@ -218,7 +215,7 @@ export function MobileInboxSelection({
             <span>Mark done</span>
           </span>
         </Button>
-        {rowActionsEnabled && (
+        {rowActionsEnabled ? (
           <Button
             variant="ghost"
             className="mobile-inbox-selection__action"
@@ -230,20 +227,21 @@ export function MobileInboxSelection({
               <span>{allPinned ? 'Unpin' : 'Pin'}</span>
             </span>
           </Button>
-        )}
-        {/* One chat's sheet, so it goes when several are selected. */}
-        {entries.length === 1 && (
-          <Button
-            variant="ghost"
-            className="mobile-inbox-selection__action"
-            disabled={pending}
-            onClick={() => details(entries[0].item)}
-          >
-            <span>
-              <InfoGlyph />
-              <span>Details</span>
-            </span>
-          </Button>
+        ) : (
+          // One chat's sheet, so it goes when several are selected.
+          entries.length === 1 && (
+            <Button
+              variant="ghost"
+              className="mobile-inbox-selection__action"
+              disabled={pending}
+              onClick={() => details(entries[0].item)}
+            >
+              <span>
+                <InfoGlyph />
+                <span>Details</span>
+              </span>
+            </Button>
+          )
         )}
       </div>
       <div className="mobile-inbox-selection__meta">
@@ -272,6 +270,16 @@ export function MobileInboxSelection({
               triggerGlyph={<span>Copy ID</span>}
               actions={copyActions}
             />
+          )}
+          {/* Pin has its place in the row above. */}
+          {rowActionsEnabled && entries.length === 1 && (
+            <Button
+              variant="ghost"
+              disabled={pending}
+              onClick={() => details(entries[0].item)}
+            >
+              Details
+            </Button>
           )}
         </div>
       </div>

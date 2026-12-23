@@ -176,12 +176,8 @@
 }
 .mobile-inbox-selection__commands {
   display: grid;
-  /* Fixed, so no action moves under a finger when Details comes or goes. */
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--k-space-1);
-}
-.mobile-inbox-selection__commands[data-with-pin] {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .mobile-inbox-selection__commands .mobile-inbox-selection__action {
   display: grid;

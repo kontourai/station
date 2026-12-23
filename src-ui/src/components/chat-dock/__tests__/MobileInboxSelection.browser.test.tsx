@@ -80,9 +80,11 @@ const chats: HomeWorkItem[] = ['first', 'second'].map((id) => ({
 }));
 
 /** The sheet with the first of two unread chats chosen. */
-function choosing(chatWorkspace: boolean): string {
+function choosing(chatWorkspace: boolean, canPin = false): string {
   localStorage.clear();
   deviceSettingsStore.reloadFromStorage();
+  if (canPin)
+    deviceSettingsStore.merge({ experimentalInboxRowActionsEnabled: true });
   render(
     <QueryClientProvider client={new QueryClient()}>
       <ChatWorkspacePreviewContext.Provider
@@ -195,14 +197,19 @@ describe.skipIf(!available)('choosing chats on a phone', () => {
     },
   );
 
-  test('Details sits with the other actions, and only for one chat', async () => {
-    choosing(false);
-    const actions = () =>
-      screen
-        .getByRole('region', { name: 'Selected conversations' })
-        .querySelector('.mobile-inbox-selection__commands')!;
+  // With Pin on, a fourth action would crowd the row, so Details stays below.
+  test.each([
+    { row: 'with the other actions', canPin: false },
+    { row: 'below them when Pin is on', canPin: true },
+  ])('Details sits $row, and only for one chat', async ({ canPin }) => {
+    choosing(false, canPin);
+    const actions = screen
+      .getByRole('region', { name: 'Selected conversations' })
+      .querySelector('.mobile-inbox-selection__commands')!;
     const details = () => screen.queryByRole('button', { name: 'Details' });
-    expect(actions().contains(details())).toBe(true);
+    expect(details()).toBeTruthy();
+    expect(actions.contains(details())).toBe(!canPin);
+    expect(actions.querySelectorAll('button')).toHaveLength(3);
     fireEvent.click(screen.getByRole('button', { name: /second chat/ }));
     expect(details()).toBeNull();
   });
