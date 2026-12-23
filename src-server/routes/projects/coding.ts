@@ -18,6 +18,10 @@ import {
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
 import {
+  branchesOpenElsewhere,
+  folderName,
+} from '../../services/projects/branches-open-elsewhere.js';
+import {
   type CheckoutRemoteReader,
   readCheckoutRemotes,
 } from '../../services/projects/checkout-remote-reader.js';
@@ -1176,31 +1180,34 @@ export function createCodingRoutes(
       );
       if (location instanceof Response) return location;
       return await gitRead(c, location, [], async (repository) => {
-        const raw = (
-          await execGit(
-            [
-              ...repository.repoArgs,
-              'branch',
-              '-a',
-              '--format=%(refname:short)|%(objectname:short)|%(committerdate:relative)|%(HEAD)',
-            ],
-            {
+        const git = async (args: string[]) =>
+          (
+            await execGit([...repository.repoArgs, ...args], {
               cwd: repository.top,
               encoding: 'utf-8',
               timeout: GIT_READ_TIMEOUT_MS,
-            },
-          )
-        ).stdout;
+            })
+          ).stdout;
+        const [raw, elsewhere] = await Promise.all([
+          git([
+            'branch',
+            '-a',
+            '--format=%(refname:short)|%(objectname:short)|%(committerdate:relative)|%(HEAD)',
+          ]),
+          branchesOpenElsewhere(repository, git),
+        ]);
         return raw
           .split('\n')
           .filter((l) => l.trim())
           .map((line) => {
             const [name, sha, date, head] = line.split('|');
+            const folder = elsewhere.get(name.trim());
             return {
               name: name.trim(),
               sha,
               date,
               current: head?.trim() === '*',
+              ...(folder && { openIn: folderName(folder) }),
             };
           });
       });
@@ -1368,9 +1375,30 @@ export function createCodingRoutes(
           timeout: GIT_CHECKOUT_TIMEOUT_MS,
           env: repository.env,
         };
+        const { repoArgs } = repository;
+        const holder =
+          !create &&
+          (
+            await branchesOpenElsewhere(
+              repository,
+              async (args) =>
+                (
+                  await execGit([...repoArgs, ...args], opts)
+                ).stdout,
+            )
+          ).get(branch);
+        if (holder)
+          return c.json(
+            {
+              success: false,
+              error: `${branch} is already open in another folder: ${folderName(holder)}`,
+              code: 'branch-open-elsewhere',
+            },
+            409,
+          );
         await execGit(
           [
-            ...repository.repoArgs,
+            ...repoArgs,
             ...(create
               ? ['checkout', '-b', branch, 'HEAD', '--']
               : ['checkout', branch, '--']),
