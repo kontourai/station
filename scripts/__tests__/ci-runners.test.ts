@@ -77,7 +77,7 @@ describe('CI runner switch', () => {
       'windows-pr-portable'
     ]['runs-on'];
     expect(expression).toBe(
-      runnerSwitch('windows-latest', { mergeQueueOnly: true }),
+      runnerSwitch('windows-latest', { scope: 'mergeQueue' }),
     );
     for (const [name, runner] of Object.entries(
       REVIEWED_RUNNERS['windows-latest'],
@@ -93,6 +93,22 @@ describe('CI runner switch', () => {
         'windows-latest',
       );
     expect(resolveReviewedRunners(expression)).toBe('windows-latest');
+  });
+
+  it('builds iOS on the provider before landing and on GitHub after it', () => {
+    const expression =
+      writtenJobs('build-ios.yml')['build-ios-verification']['runs-on'];
+    expect(expression).toBe(
+      runnerSwitch('macos-26', { scope: 'beforeLanding' }),
+    );
+    for (const [name, runner] of Object.entries(REVIEWED_RUNNERS['macos-26'])) {
+      for (const event of ['pull_request_target', 'merge_group'])
+        expect(evaluate(expression, name, event)).toBe(runner);
+      expect(evaluate(expression, name, 'push')).toBe('macos-26');
+      expect(evaluate(expression, `${name}-queue`, 'merge_group')).toBe(runner);
+      expect(evaluate(expression, `${name}-queue`, 'push')).toBe('macos-26');
+    }
+    expect(resolveReviewedRunners(expression)).toBe('macos-26');
   });
 
   it('leaves no provider image in the workflows once switched back', () => {

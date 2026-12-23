@@ -37,7 +37,8 @@ export function StationNameControl({
   const config = useConfigQuery();
   const update = useUpdateConfigMutation();
   const queryClient = useQueryClient();
-  const managed = useConfigProvenanceQuery().data?.stationName;
+  const managed = useConfigProvenanceQuery(undefined, { refetchOnMount: true })
+    .data?.stationName;
   const [draft, setDraft] = useState<string>();
   // Opened by Rename: the person starts typing without finding the field.
   useEffect(() => {

@@ -1,0 +1,7 @@
+{
+  "revision": "9c4e5b0d996d1386b79fd6cc525f8773fed4620e",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"The linked guide now says a delegate's recorded output is quoted whole up to 8,000 characters and then keeps its end. This page links it for delegation and does not describe that limit.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md","src-server/providers/adapters/claude-adapter.ts","src-server/providers/adapters/codex-adapter-notifications.ts","src-server/providers/adapters/codex-adapter-types.ts","src-server/providers/adapters/codex-adapter.ts"]}
+  ]
+}

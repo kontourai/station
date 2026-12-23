@@ -1993,7 +1993,16 @@ primary Session, dispatched independent Task-room requests, and explicit
 work-chat links. Each association is rechecked against the current Task and
 Project incarnation and the caller's Conversation read authority before
 delivery. It grants no access and does not modify the Task's lead assignment.
-Older servers may omit the field.
+The list includes `hasDispatchedRoomRequest: true` only when the caller can
+read a confirmed independent Agent request's Conversation. A linked chat or
+an unconfirmed request alone leaves the field absent. It gives no indication
+that a turn is running. Older servers may omit both fields.
+
+For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
+can include the same flag on `task`. The graph omits the Conversation ID
+list and uses `private, no-store`. If the progress lookup fails, the caller
+can still read the graph without the flag. A changed principal or replaced
+Task during the lookup returns `404`.
 
 ### Lessons from a done Task
 
@@ -9154,6 +9163,15 @@ is observed at the request; CPU may come from the shared sampler cache and keeps
 its own sample time/age. Older hosts omit `resources`. A missing CPU probe still
 returns 503; unknown CPU load is never fabricated as zero. These observations
 do not grant execution authority or influence admission.
+
+`GET /api/system/machine` (read tier) returns `{ success, data }` with the
+stable facts of the answering computer: `platform` and `arch` (Node's
+`process.platform` and `process.arch`), `totalMemoryBytes` and
+`logicalCpuCount`. An unknown fact is omitted. It reports no load, host name,
+address or path, and the public handshake does not carry these facts. A Station
+reads it from each paired Station that granted `orchestration:read` and shows
+the answer as `machine` on `GET /api/environments/peers`. Older hosts answer
+404, which reads as unknown.
 
 With **Station Fleet** enabled, the personal Station operator can also receive
 `data.resources.storage` with `totalBytes` and `availableBytes` on the volume

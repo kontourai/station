@@ -591,6 +591,10 @@ export function useConfigQuery(config?: QueryConfig<any>) {
  * The no-argument call is unchanged in every respect a caller can observe:
  * same URL, and `['config', 'provenance', null]` still invalidates under the
  * `['config']` prefix the save path already uses.
+ *
+ * This read is restored after a reload and does not refetch on mount by
+ * default. A page that must show what is stored now passes
+ * `{ refetchOnMount: true }`, which rereads out-of-date data.
  */
 export function useConfigProvenanceQuery(
   slug?: string,

@@ -35,8 +35,9 @@ bulk-delete rationale or baselines. Node namespace-import style is not enabled.
 
 Preview before editing with `npm run veritas:plan -- <paths...>`. This delegates
 to the published `veritas plan` CLI and returns guidance and check selection
-without executing checks. `gate:for` consumes the same native `ChangePlan` for
-Veritas guidance and retains Station's own pre-push and documentation selectors.
+without executing checks. `gate:for` reads the same guidance in process through
+`@kontourai/veritas/engine`, and retains Station's own pre-push and documentation
+selectors.
 
 ## Resource standards migration
 

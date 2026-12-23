@@ -1,0 +1,211 @@
+{
+  "revision": "823e0095fe6ab5b97efd9896cada1f2b8c15cb05",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Corrected how gate:for obtains Veritas guidance: in process through the engine export, no longer the native ChangePlan from the CLI.","inputs":["docs/guides/code-hygiene.md","scripts/gate-for.mjs"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Repointed the argument parser link to cli-runtime-state.ts, where it now lives; its model-option refusal is unchanged.","inputs":["docs/architecture/abstraction-review.md","packages/cli/src/distribution.ts","packages/cli/src/commands/cli-runtime-state.ts"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Corrected which readers load notes: the gate:for impact report reads only the index and records. Compiled checks, catch-up and the learning reader still load every note.","inputs":["docs/guides/documentation-review-ledger.md","scripts/__tests__/documentation-freshness.test.ts","scripts/__tests__/documentation-impact.test.ts","scripts/documentation-impact.mjs","scripts/lib/documentation-freshness.mjs","scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/design/station-instance-reconciler.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only parseAllowedOriginFlag moved to cli-runtime-state.ts and is re-exported; install, manifest, upgrade and status behaviour is unchanged.","inputs":["packages/cli/src/commands/service.ts"]},
+
+    {"path":"README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Commands now load their module when run. A comparison of 76 read-only, help and refused invocations against the previous CLI gave the same output and exit codes.","inputs":["packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"examples/portable-author-kit/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"examples/related-reports/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. The argument parser and resolved-target state moved to cli-runtime-state.ts and are re-exported; request, credential and target behaviour is unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"README.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Only its import path for the shared argument parser changed; command admission by distribution is unchanged.","inputs":["packages/cli/src/distribution.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Searched every citing page for statements about CLI startup, module loading, flag parsing and moved helpers. Only normalizeEnvironmentArgsForParsing moved to cli-runtime-state.ts and is re-exported; pairing, access and proof behaviour is unchanged.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The chat failure record moved to cli-runtime-state.ts and is re-exported; the JSON and failure output described here is unchanged.","inputs":["packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The chat failure record moved to cli-runtime-state.ts and is re-exported; the JSON and failure output described here is unchanged.","inputs":["packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The chat failure record moved to cli-runtime-state.ts and is re-exported; the JSON and failure output described here is unchanged.","inputs":["packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Pairing now loads its modules when a Station is paired, applying the same request timeout and origin first; saved Station commands are unchanged.","inputs":["packages/cli/src/commands/profile-command.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Pairing now loads its modules when a Station is paired, applying the same request timeout and origin first; saved Station commands are unchanged.","inputs":["packages/cli/src/commands/profile-command.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Only the argument parser's import path changed; station open selects, proves and signs in as described.","inputs":["packages/cli/src/commands/local-browser.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only the argument parser's import path changed; station open selects, proves and signs in as described.","inputs":["packages/cli/src/commands/local-browser.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The launcher starts scripts/station-cli.ts with the installed tsx loader directly, falling back to npx, and still puts the project's tools on PATH. It still runs that file through tsx as the pages say.","inputs":["station"]},
+
+    {"path":"examples/related-reports/README.md","note":"The launcher starts scripts/station-cli.ts with the installed tsx loader directly, falling back to npx, and still puts the project's tools on PATH. It still runs that file through tsx as the pages say.","inputs":["station"]},
+
+    {"path":"examples/related-terminal/README.md","note":"The launcher starts scripts/station-cli.ts with the installed tsx loader directly, falling back to npx, and still puts the project's tools on PATH. It still runs that file through tsx as the pages say.","inputs":["station"]},
+
+    {"path":"packages/cli/README.md","note":"The launcher starts scripts/station-cli.ts with the installed tsx loader directly, falling back to npx, and still puts the project's tools on PATH. It still runs that file through tsx as the pages say.","inputs":["station"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Source-only server capabilities are now loaded only for the environment command, their one consumer; the same capabilities are supplied.","inputs":["scripts/station-cli-implementation.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Source-only server capabilities are now loaded only for the environment command, their one consumer; the same capabilities are supplied.","inputs":["scripts/station-cli-implementation.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Source-only server capabilities are now loaded only for the environment command, their one consumer; the same capabilities are supplied.","inputs":["scripts/station-cli-implementation.ts"]},
+
+    {"path":"AGENTS.md","note":"Veritas guidance is read in process instead of by spawning veritas plan. Six rules over 12 paths matched the published command exactly; pre-push and documentation selection is unchanged.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Veritas guidance is read in process instead of by spawning veritas plan. Six rules over 12 paths matched the published command exactly; pre-push and documentation selection is unchanged.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Veritas guidance is read in process instead of by spawning veritas plan. Six rules over 12 paths matched the published command exactly; pre-push and documentation selection is unchanged.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"scripts/README.md","note":"Veritas guidance is read in process instead of by spawning veritas plan. Six rules over 12 paths matched the published command exactly; pre-push and documentation selection is unchanged.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Veritas guidance is read in process instead of by spawning veritas plan. Six rules over 12 paths matched the published command exactly; pre-push and documentation selection is unchanged.","inputs":["scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"The impact report reads only the index and records. Its output matched the previous version on server, UI, mixed and missing paths.","inputs":["scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"The impact report reads only the index and records. Its output matched the previous version on server, UI, mixed and missing paths.","inputs":["scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"The impact report reads only the index and records. Its output matched the previous version on server, UI, mixed and missing paths.","inputs":["scripts/documentation-impact.mjs"]},
+
+    {"path":".veritas/README.md","note":"Sources already covered by note history are checked for presence, type and symlinks without hashing their bytes; pages needing review are decided as before.","inputs":["scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Sources already covered by note history are checked for presence, type and symlinks without hashing their bytes; pages needing review are decided as before.","inputs":["scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Sources already covered by note history are checked for presence, type and symlinks without hashing their bytes; pages needing review are decided as before.","inputs":["scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Sources already covered by note history are checked for presence, type and symlinks without hashing their bytes; pages needing review are decided as before.","inputs":["scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"Sources already covered by note history are checked for presence, type and symlinks without hashing their bytes; pages needing review are decided as before.","inputs":["scripts/lib/documentation-review.mjs"]},
+
+    {"path":"docs/user/whats-new.md","note":"Sources already covered by note history are checked for presence, type and symlinks without hashing their bytes; pages needing review are decided as before.","inputs":["scripts/lib/documentation-review.mjs"]},
+
+    {"path":".veritas/README.md","note":"Archives are compared by Git blob ID and parsed blobs are reused within one run. Output matched the previous version on an identical checkout, and archive, note and symlink tampering is still refused.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Archives are compared by Git blob ID and parsed blobs are reused within one run. Output matched the previous version on an identical checkout, and archive, note and symlink tampering is still refused.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Archives are compared by Git blob ID and parsed blobs are reused within one run. Output matched the previous version on an identical checkout, and archive, note and symlink tampering is still refused.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Archives are compared by Git blob ID and parsed blobs are reused within one run. Output matched the previous version on an identical checkout, and archive, note and symlink tampering is still refused.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Archives are compared by Git blob ID and parsed blobs are reused within one run. Output matched the previous version on an identical checkout, and archive, note and symlink tampering is still refused.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Parsed files may be reused by Git blob ID within one run, and a caller may skip notes. Canonical bytes, name hashes and duplicate storage are still enforced for every note read.","inputs":["scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Parsed files may be reused by Git blob ID within one run, and a caller may skip notes. Canonical bytes, name hashes and duplicate storage are still enforced for every note read.","inputs":["scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Parsed files may be reused by Git blob ID within one run, and a caller may skip notes. Canonical bytes, name hashes and duplicate storage are still enforced for every note read.","inputs":["scripts/lib/review-ledger-store.mjs"]},
+
+    {"path":"AGENTS.md","note":"Waiters cache live tickets and poll less often while many are ahead. Slot count, arrival order, dead-ticket removal, wait bound and messages are as described.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Waiters cache live tickets and poll less often while many are ahead. Slot count, arrival order, dead-ticket removal, wait bound and messages are as described.","inputs":["scripts/lib/typecheck-host-slots.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Files that cannot contain a dialog role, including through an escape, are skipped before parsing; the counted roles are unchanged.","inputs":["scripts/lib/literal-dialog-ratchet.mjs"]},
+
+    {"path":"docs/reference/metrics.md","note":"Added a check that a source is a regular, non-symlink file without reading it; reads are unchanged.","inputs":["scripts/lib/learning-source-reader.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Screen closures are computed once per distinct entry list and skipped for shell-only changes; the reported screens are unchanged.","inputs":["scripts/lib/gallery-screen-coverage.mjs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Files without a portal, Escape or an escape sequence are skipped before parsing. Counts matched on every tracked UI source and planted cases.","inputs":["scripts/anchored-menu-ratchet.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Biome skips the rule groups this ratchet ignores, keeping the configured accessibility rules; measured counts are unchanged.","inputs":["scripts/a11y-ratchet.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"A test was added for the record-only read; the behaviour these pages describe is unchanged.","inputs":["scripts/__tests__/documentation-impact.test.ts"]},
+
+    {"path":"docs/guides/documentation.md","note":"A test was added for the record-only read; the behaviour these pages describe is unchanged.","inputs":["scripts/__tests__/documentation-impact.test.ts"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Tests were added for blob reuse, archive tampering and missing or symlinked sources; the documented rules are unchanged.","inputs":["scripts/__tests__/documentation-freshness.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"A test was added for the skipped rule groups; the documented ratchet is unchanged.","inputs":["scripts/__tests__/a11y-ratchet.test.ts"]}
+  ]
+}

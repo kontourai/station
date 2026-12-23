@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
 import { Button } from '../Button';
-import { InlineLink } from '../InlineLink';
+import { PageRow } from '../PageRow';
 import { PageSection } from '../PageSection';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
@@ -149,9 +149,10 @@ export default function AddViewMenu({
           onCheck={() => void write.check()}
           onRetry={() => void write.retry()}
         />
-        <InlineLink to="/apps/discover?opens=project-view">
-          Find apps with a project view
-        </InlineLink>
+        <PageRow
+          to="/apps/discover?opens=project-view"
+          title="Find apps with a project view"
+        />
       </PageSection>
     </>
   );

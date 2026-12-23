@@ -894,6 +894,54 @@ describe('handleSessionExitedEvent / handleSessionStateChangedEvent — clearing
     ]);
   });
 
+  test('a lost observation retires only its streaming shell and preserves pending grants', () => {
+    const identity = {
+      threadId,
+      provider: 'acp',
+      createdAt: '2026-09-19T01:22:59.000Z',
+      turnId: 't',
+      invocationId: 'i',
+    } as const;
+    handleTurnStartedEvent(
+      { ...identity, eventId: 'start', method: 'turn.started' },
+      activeChatsStore,
+    );
+    activeChatsStore.updateChat(threadId, {
+      isProcessingStep: true,
+      pendingApprovals: ['req'],
+      streamingMessage: { role: 'assistant', content: 'partial answer' },
+    });
+    const receipt = {
+      ...identity,
+      eventId: 'receipt',
+      method: 'session.state-changed',
+      from: 'running',
+      to: 'review_pending',
+      sessionId: threadId,
+      sessionState: 'blocked',
+    } as const;
+    const loss = { boundaryId: 'b', providerTurnId: 't', invocationId: 'i' };
+    handleSessionStateChangedEvent(
+      {
+        ...receipt,
+        turnId: 'old',
+        turnObservationLost: { ...loss, providerTurnId: 'old' },
+      },
+      activeChatsStore,
+    );
+    expect(activeChatsStore.getSnapshot()[threadId]?.openTurnId).toBe('t');
+    handleSessionStateChangedEvent(
+      { ...receipt, turnObservationLost: loss },
+      activeChatsStore,
+    );
+    const chat = activeChatsStore.getSnapshot()[threadId];
+    expect(chat?.openTurnId).toBeUndefined();
+    expect(chat?.streamingMessage).toBeUndefined();
+    expect(chat?.orchestrationTurnOpen).toBe(false);
+    expect(chat?.isProcessingStep).toBe(false);
+    expect(chat?.pendingApprovals).toEqual(['req']);
+  });
+
   test('station#2235: an interrupted-turn banner settles a live shell the recovery abort never reached', () => {
     const at = '2026-09-19T01:22:59.000Z';
     handleTurnStartedEvent(
