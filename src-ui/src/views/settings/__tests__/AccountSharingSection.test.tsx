@@ -661,6 +661,25 @@ test('offers the review while the browser reports no network', async () => {
   expect(review.show).toHaveBeenCalledOnce();
 });
 
+test('a section that could not load offline recovers when the network returns', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      if (!onlineManager.isOnline()) throw new TypeError('Failed to fetch');
+      return reply(off);
+    }),
+  );
+  onlineManager.setOnline(false);
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText('Project sharing unavailable')).toBeTruthy();
+  onlineManager.setOnline(true);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getByRole('switch')).toBeTruthy();
+});
+
 test('Cancel clears a refused review with its draft', async () => {
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
@@ -976,17 +995,18 @@ test.each(['Retry', 'Review change'])(
 );
 
 test.each([
-  ['was read before the review', false],
-  ['could not be read before the review', true],
+  ['was read before the review', 'read'],
+  ['could not be read before the review', 'failed'],
+  ['was unreadable to Station before the review', 'unreadable'],
 ])(
   'does not take an outcome another device left meanwhile for this change: it %s',
-  async (_label, unread) => {
+  async (_label, firstRead) => {
     vi.useFakeTimers();
     review.mode.mockReturnValue('native');
     review.show.mockResolvedValue('approved');
     const choice = { enabled: true as const, publicOrigin: OFFERED };
     let current = off;
-    let readsFail = false;
+    let reviewing = false;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (_url: string, init?: RequestInit) => {
@@ -1001,16 +1021,21 @@ test.each([
               reason: 'The earlier attempt was withdrawn.',
             },
           };
-          readsFail = unread;
+          reviewing = true;
           return confirmationReply();
         }
-        if (readsFail) throw new TypeError('Failed to fetch');
-        return reply(current);
+        if (reviewing && firstRead === 'failed')
+          throw new TypeError('Failed to fetch');
+        return reply(
+          reviewing && firstRead === 'unreadable'
+            ? { ...off, storedUnreadable: true }
+            : current,
+        );
       }),
     );
     mount();
     await beginNativeReview();
-    readsFail = false;
+    reviewing = false;
     await act(() => vi.advanceTimersByTimeAsync(4_500));
     expect(screen.getByText(/Waiting for Station to finish/)).toBeTruthy();
     current = on;

@@ -210,6 +210,8 @@ function SharingControls({
     // Station may run on this computer. A read that waited for the browser to
     // report a network would hold up the review without saying why.
     networkMode: 'always',
+    // That mode turns this off, and a read that failed offline must recover.
+    refetchOnReconnect: true,
     gcTime: 0,
     staleTime: 0,
     refetchOnWindowFocus: true,
