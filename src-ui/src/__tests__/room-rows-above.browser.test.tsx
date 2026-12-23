@@ -160,6 +160,37 @@ test('a row that appears while the phone keyboard is open keeps the message box 
   }
 }, 60_000);
 
+test('a row that appears while an iPhone’s keyboard is open takes only its own height', async () => {
+  const { browser, page, errors } = await openRoomAt(PHONE);
+  try {
+    await field(page).fill('Hello');
+    const closed = await measureRoom(page);
+    await act(page, 'iosKeyboard', 330);
+    await settle(page);
+    expect(await page.evaluate(() => window.innerHeight)).toBe(
+      PHONE.height - 330,
+    );
+    expect(await measureRoom(page), 'keyboard open').toEqual(closed);
+    for (const [name, appear, leave] of ROWS) {
+      await setRows(page, appear);
+      expect(await measureRoom(page), `${name} shown`).toMatchObject({
+        gapBelow: DOCK,
+        pageScrolls: false,
+      });
+      await setRows(page, leave);
+      expect(await measureRoom(page), `${name} gone`).toEqual(closed);
+    }
+    await setRows(page, { station: STATION });
+    await act(page, 'iosKeyboard', 0);
+    await settle(page);
+    expect((await measureRoom(page)).gapBelow, 'keyboard closed').toBe(DOCK);
+    expect(await tapSend(page)).toEqual(SENT);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
 test.each(SIZES)(
   'several rows at once, a longer sentence and a larger text size are each followed ($width px)',
   async (size) => {

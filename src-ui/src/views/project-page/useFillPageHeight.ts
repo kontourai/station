@@ -47,8 +47,11 @@ export function useFillPageHeight(
         getComputedStyle(element.closest('.project-page__layout') ?? element)
           .paddingBottom,
       );
+      // The layout viewport, not `innerHeight`: with the iOS keyboard open
+      // `innerHeight` is only the part above the keyboard, while the page
+      // keeps its full height and is scrolled up behind it.
       const available =
-        window.innerHeight -
+        document.documentElement.clientHeight -
         clearance -
         top -
         (Number.isFinite(below) ? below : 0);

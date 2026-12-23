@@ -6,7 +6,8 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 // A full room on its Project page, inside the shell's real CSS and between the
 // rows that can appear above it and a Chat dock below it. The dock is a fixed
 // box of the published height, painted over the page as the phone's is. The
-// keyboard is emulated as in room-composer-keyboard.
+// keyboard is emulated two ways: `keyboard` covers the page's bottom, as in
+// room-composer-keyboard; `iosKeyboard` is what Safari on an iPhone reports.
 const fixture = `
 import React, {useRef, useState} from 'react';
 import {flushSync} from 'react-dom';
@@ -19,11 +20,17 @@ import {trackProjectBar} from './src-ui/src/views/project-page/trackProjectBar';
 import {useFillPageHeight} from './src-ui/src/views/project-page/useFillPageHeight';
 const target = new EventTarget();
 let keyboard = 0;
+// Safari leaves the layout viewport alone, scrolls the page up by the
+// keyboard's height, and shrinks \`innerHeight\` to what is left above it.
+let iosKeyboard = 0;
+const layoutHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight').get;
+Object.defineProperty(window, 'innerHeight', {configurable: true, get: () => layoutHeight.call(window) - iosKeyboard});
 const viewport = new Proxy(target, {
   get(object, property) {
     if (property === 'height') return window.innerHeight - keyboard;
     if (property === 'width') return window.innerWidth;
-    if (['offsetTop', 'offsetLeft', 'pageTop', 'pageLeft'].includes(property)) return 0;
+    if (['offsetTop', 'pageTop'].includes(property)) return iosKeyboard;
+    if (['offsetLeft', 'pageLeft'].includes(property)) return 0;
     if (property === 'scale') return 1;
     const value = Reflect.get(object, property, object);
     return typeof value === 'function' ? value.bind(object) : value;
@@ -66,6 +73,7 @@ function Page() {
     dock: (height) => root.style.setProperty('--dock-slot-size', height + 'px'),
     text: (scale) => root.style.setProperty('--st-font-scale', String(scale)),
     keyboard: (height) => { keyboard = height; target.dispatchEvent(new Event('resize')); },
+    iosKeyboard: (height) => { iosKeyboard = height; target.dispatchEvent(new Event('resize')); },
   };
   window.taps = {sent, dock: dockTaps};
   return <div style={{height: '100%', display: 'flex', flexDirection: 'column'}}>
@@ -131,6 +139,7 @@ interface RoomControls {
   /** The text-size setting, as a multiplier. */
   text: number;
   keyboard: number;
+  iosKeyboard: number;
 }
 export const act = <Name extends keyof RoomControls>(
   page: Page,
@@ -170,7 +179,7 @@ export const measureRoom = (page: Page) =>
     const box = rect('.project-room');
     return {
       height: box.height,
-      gapBelow: window.innerHeight - box.bottom,
+      gapBelow: document.documentElement.clientHeight - box.bottom,
       pageScrolls: [
         ...document.querySelectorAll('.content-view, .project-page'),
       ].some((element) => element.scrollHeight > element.clientHeight + 1),
