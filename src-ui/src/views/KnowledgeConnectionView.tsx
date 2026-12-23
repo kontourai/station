@@ -112,8 +112,17 @@ export function KnowledgeConnectionView() {
   const [testError, setTestError] = useState<string | null>(null);
   const testIsCurrent = !dirty && testedDataDir === savedDataDir;
 
+  // Set by the press itself. The mutation reports its own state a moment later,
+  // when a second press or an edit could already have arrived.
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<Error | null>(null);
   const saveMutation = useSaveModelConnectionMutation({
+    onError: (error) => {
+      setSaving(false);
+      setSaveError(error);
+    },
     onSuccess: (_saved, { connection }) => {
+      setSaving(false);
       const saved = connection.config.dataDir as string;
       setJustSaved({
         dataDir: saved,
@@ -386,7 +395,7 @@ export function KnowledgeConnectionView() {
                         value={editingDataDir}
                         onChange={(e) => {
                           setDataDir(e.target.value);
-                          if (saveMutation.isError) saveMutation.reset();
+                          setSaveError(null);
                         }}
                       />
                     </div>
@@ -394,6 +403,8 @@ export function KnowledgeConnectionView() {
                       <Button
                         onClick={() => {
                           setTestedDataDir(null);
+                          setSaveError(null);
+                          setSaving(true);
                           saveMutation.mutate({
                             connection: {
                               ...vectorDb,
@@ -405,7 +416,7 @@ export function KnowledgeConnectionView() {
                             isNew: false,
                           });
                         }}
-                        pending={saveMutation.isPending}
+                        pending={saving}
                         disabled={!dirty}
                       >
                         Save
@@ -419,12 +430,12 @@ export function KnowledgeConnectionView() {
                           testMutation.mutate(vectorDb.id);
                         }}
                         pending={testMutation.isPending}
-                        disabled={dirty || saveMutation.isPending}
+                        disabled={dirty || saving}
                       >
                         Test connection
                       </Button>
                       <span role="status">
-                        {dirty && !saveMutation.isPending ? (
+                        {dirty && !saving ? (
                           <span className="knowledge-view__test-result knowledge-status__quiet">
                             Save to test this directory.
                           </span>
@@ -449,12 +460,12 @@ export function KnowledgeConnectionView() {
                         ) : null}
                       </span>
                     </div>
-                    {saveMutation.isError && (
+                    {saveError && (
                       <ErrorState
                         variant="compact"
                         title="Couldn't save the data directory"
                         description={describeWriteFailure(
-                          saveMutation.error,
+                          saveError,
                           'save the data directory',
                         )}
                       />
