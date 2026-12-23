@@ -1406,6 +1406,7 @@ import {
   agentWakeUpConversation,
   composeAgentSchedule,
 } from './agent-schedule-composition.js';
+import { composeAgentStewardship } from './agent-stewardship-composition.js';
 import {
   API_DOCS_LAUNCH_HEADERS,
   renderApiDocsLaunchPage,
@@ -3180,6 +3181,26 @@ export function configureRuntimeRoutes(
   const principalMayInProject = createProjectPrincipalPermission(
     context.projectMembership,
   );
+  // #6397: named Agent maintainers and suspension. Composed before the Agent
+  // routes, which refuse a direct turn on a held Agent.
+  let agentOfferNotifications: NotificationService | undefined;
+  const { service: agentStewardship, routes: agentStewardshipRoutes } =
+    composeAgentStewardship({
+      home: context.configLoader.getProjectHomeDir(),
+      preview: context.featurePreviews.taskCollaboration,
+      membership: context.projectMembership,
+      orchestration: context.orchestrationService,
+      voice: context.voiceService,
+      notifications: () => agentOfferNotifications,
+      describe: async ({ slug, projectId }) => ({
+        agent: (await context.agentService.getAgent(slug)).name,
+        projectSlug:
+          context.projectService
+            .listProjects()
+            .find((project) => project.id === projectId)?.slug ?? '',
+      }),
+      logger: context.logger,
+    });
   // #2377 slices C1 and C2a: the server's records for whatever a
   // station-control call aims at (a steer, an adoption, a dispatch, a
   // follow-up, an answer), read from the same records as the caller's own
@@ -3395,6 +3416,7 @@ export function configureRuntimeRoutes(
       }
     },
     listAgents: () => context.agentService.listAgents(),
+    holdReason: (slug) => agentStewardship.holdReason(slug),
   };
   installAgentAudienceGate(context.app, agentAudience);
   // #2561: every route family below decides a session or conversation read
@@ -5544,8 +5566,10 @@ export function configureRuntimeRoutes(
   // GET only: the route has one leaf, and `use` would register every method
   // with the route-coverage guard.
   context.app.get('/api/attachments/:ref', bindConversationReadAuthority);
-  const toolLibrary = runtimeToolLibraryDependencies(context, (request) =>
-    projectMembershipAuthority(request),
+  const toolLibrary = runtimeToolLibraryDependencies(
+    context,
+    (request) => projectMembershipAuthority(request),
+    agentStewardshipRoutes,
   );
   context.app.route(
     '/agents',
@@ -9491,6 +9515,8 @@ export function configureRuntimeRoutes(
   const scheduledProjectRuns =
     scheduledConversationRuns && context.orchestrationEventStore
       ? composeScheduledProjectRuns({
+          agentService: context.agentService,
+          projectService: context.projectService,
           taskGraphService: context.taskGraphService,
           taskDispatcher: context.taskDispatcher,
           eventStore: context.orchestrationEventStore,
@@ -10717,6 +10743,7 @@ export function configureRuntimeRoutes(
       context.connectionService.listEngineConnectionIdentities(),
     getAgentConfigurationRevision: context.getAgentConfigurationRevision,
     logger: context.logger,
+    holdReason: (slug) => agentStewardship.holdReason(slug),
     // Home's recommendation and the Agents list read this reason.
     resolveAvailability:
       createStationEngineAvailabilityDiagnosisReader(context),
@@ -16925,6 +16952,7 @@ export function configureRuntimeRoutes(
       ),
   });
   roomMentionNotifications = notificationService;
+  agentOfferNotifications = notificationService;
   projectScheduler = schedulerService;
   automationActions = runtimeAutomationActions;
   readAutomationTask = (task) =>

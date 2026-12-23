@@ -34,6 +34,7 @@ export async function failedQueueCheck(env, request = fetch) {
         job.conclusion === 'failure' &&
         [
           'Cold Home first paint',
+          'Repository source scans',
           'diff',
           'fast-checks plan',
           'fast-checks statics',

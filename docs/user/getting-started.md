@@ -146,7 +146,8 @@ without adding a model API key:
    **Cancel clone** stops the clone and cleans up the partial checkout. If setup
    is interrupted, reopen **New project** and choose **Finish setup**. Station
    rechecks the clone before creation and retains its source and exact commit.
-   Then add documents or connected tools in **Files**. See
+   The new Project opens with its message box ready to type in. Add documents
+   or connected tools in **Files**. See
    [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
@@ -1046,7 +1047,7 @@ sections on this device. **Project remote base** shows how many commits the
 checkout is ahead of and behind the repository's locally recorded `origin`
 default branch. The comparison is unavailable when Station cannot resolve that
 branch in the Project repository. **Setup** shows the chat's agent, model and account,
-its folder and tool servers, and links to **Chat and voice settings**. The inspector also
+its folder and tool servers, and links to **Chat settings**. The inspector also
 holds **Files**, **Changes**, **Delegated** and **Terminal**. From an answer
 with a recorded patch, choose **Open turn patch** to review it under Changes.
 
@@ -1848,8 +1849,10 @@ chat header's **⋯** menu. Choose a changed file to open it beside the chat, or
 over the chat on a phone, where **Back** returns to the conversation.
 
 A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
-that chat, or its × to remove it. You can also drag a conversation's row from
-the inbox into the composer. The Chats list covers the 100 most recent chats
+that chat, or its × to remove it. With a mouse, you can also drag a
+conversation's row from the inbox into the composer. By touch, type `@` or
+choose **Mention a file or chat** from the **+** menu instead: holding a row
+selects it or opens its Details. The Chats list covers the 100 most recent chats
 returned for your access. A message can
 contain at most eight conversation references. Station
 sends a link to the selected conversation, plus one line naming its id and

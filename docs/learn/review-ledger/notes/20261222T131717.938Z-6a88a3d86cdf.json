@@ -1,0 +1,39 @@
+{
+  "revision": "9f4e4b5a7fa390ff0583a806b84a4923c233c6ce",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Task header's refused presence message and its own notices moved from the row of controls to a line below it. Joining, retrying and presence rules are unchanged. The new ProjectTaskRoomPresenceNotice stays in workspace-panes beside the presence view. No module owner or boundary changes.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Create in New Project no longer returns focus to the control that opened the form, so the new Project's message box takes it. Cancel still returns it. Sources, manifests, slugs and creation requests are unchanged.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Task header's refused presence message and its own notices moved from the row of controls to a line below it. Joining, retrying and presence rules are unchanged. Opening a Task still joins its presence.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The Task header's refused presence message and its own notices moved from the row of controls to a line below it. Joining, retrying and presence rules are unchanged. No connection, authority or key changes.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Create in New Project no longer returns focus to the control that opened the form, so the new Project's message box takes it. Cancel still returns it. The clone sources, recovery steps and Finish setup text are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Edited the Projects row for the message box focus after Create, now asserted in tests/project-lifecycle.spec.ts. project-forms follows today's folder field and declares the deletion preview and worktrees reads. Long displayed paths are covered by station-path.browser.test.tsx.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-forms.spec.ts","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Edited the restoreFocusOnClose rule. Checked against ResponsiveDialogSurface.tsx, its new unit test and the New Project form. ResponsiveDialogSurface no longer returns focus when a caller turns restoreFocusOnClose off while the dialog is open. A real close behaves as before.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Task header's refused presence message and its own notices moved from the row of controls to a line below it. Joining, retrying and presence rules are unchanged. Create in New Project no longer returns focus to the control that opened the form, so the new Project's message box takes it. Cancel still returns it. The page's description of what New Project offers is unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"ResponsiveDialogSurface no longer returns focus when a caller turns restoreFocusOnClose off while the dialog is open. A real close behaves as before. No token, color or font changes.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Task header's refused presence message and its own notices moved from the row of controls to a line below it. Joining, retrying and presence rules are unchanged. No walkthrough step uses a refused presence.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"ResponsiveDialogSurface no longer returns focus when a caller turns restoreFocusOnClose off while the dialog is open. A real close behaves as before. No backend pattern depends on it.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"ResponsiveDialogSurface no longer returns focus when a caller turns restoreFocusOnClose off while the dialog is open. A real close behaves as before. The styling guidance for this surface is unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Read the lines that cite the collaboration spec. The live refusal case still checks the same message, Retry-free recovery on reopen and one refused announce. Only its lookup changed, because the message is no longer inside the presence region.","inputs":["docs/plans/multiplayer-validation.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Task header's refused presence message and its own notices moved from the row of controls to a line below it. Joining, retrying and presence rules are unchanged. The refusal case in the collaboration spec finds the message by its alert role now. The guest presence and restart checks do not use it.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the repository steps to say the new Project opens ready to type. Checked against useNewProjectModalState.ts and the lifecycle journey. Create in New Project no longer returns focus to the control that opened the form, so the new Project's message box takes it. Cancel still returns it.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"ResponsiveDialogSurface no longer returns focus when a caller turns restoreFocusOnClose off while the dialog is open. A real close behaves as before. The surface still supplies behavior and geometry, and consumers their styles.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Viewed the capture. It shows a joined Task with no message, and that header is unchanged. No recapture needed.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/workspace-panes/ProjectTaskRoomPresence.tsx"]}
+  ]
+}

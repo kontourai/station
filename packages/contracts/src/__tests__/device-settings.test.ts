@@ -330,8 +330,9 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
       mobilePairingEnabled: false,
       notificationSounds: DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
     });
-    expect(byKey.get('sttProvider')).toBe('webspeech');
-    expect(byKey.get('ttsProvider')).toBe('webspeech');
+    // Empty: a choice nobody made is not the browser's speech service.
+    expect(byKey.get('sttProvider')).toBe('');
+    expect(byKey.get('ttsProvider')).toBe('');
     expect(byKey.get('chatDockAutoHide')).toBe(false);
     expect(byKey.get('chatDockHeight')).toBe(320);
     expect(byKey.get('chatDockWidth')).toBe(400);

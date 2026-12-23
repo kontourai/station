@@ -8247,9 +8247,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     /* The sheet stands flush under the toolbar's hairline. Its 44px controls
        sit inside the bar, under the grab band, so they no longer overhang
        the bar's top by the 4px this used to hold off; a gap there showed
-       the page as a sliver between the toolbar and the band. The variable
-       stays for a notice that reserves room above the sheet
-       (OfflineReadingBoundary.css). */
+       the page as a sliver between the toolbar and the band. Notices above
+       the app reserve their room through the variable, below. */
     --chat-dock-toolbar-clearance: 0px;
     top: calc(
       var(--chat-visual-viewport-top) +
@@ -8424,6 +8423,25 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-inline: var(--safe-left, 0px) var(--safe-right, 0px);
   }
 
+  /* Update and offline notices (OfflineReadingBoundary.css) take rows above
+     the app, so the viewport minus the app's height is their room, wrapped or
+     not. Older engines position fixed children from a size container; the
+     bottom edge is the one it shares with the viewport, so the dock hangs
+     from it. */
+  #root:has(.offline-reading-launcher)
+    .app__main:has(> .chat-dock.is-maximized) {
+    container-type: size;
+  }
+
+  #root:has(.offline-reading-launcher) .app__main > .chat-dock {
+    top: auto;
+    bottom: var(--chat-visual-viewport-bottom, 0px);
+  }
+
+  #root:has(.offline-reading-launcher) .app__main > .chat-dock.is-maximized {
+    --chat-dock-toolbar-clearance: calc(100dvh - 100cqh - var(--safe-top));
+  }
+
   /* The shell toolbar, including its safe-area inset, stays above every dock snap. */
   /* Full-screen geometry follows viewport resizes immediately. An explicit
      snap animates its translation in useMobileDockHeaderMotion. */
@@ -8529,18 +8547,50 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     padding-block: 0;
   }
 
+  /* Both Half and Full cover the toolbar and the page behind Chat. Keep
+     notices, including a failed download, just below the visible bar. */
+  :root:has(
+    .app__main .chat-dock--bottom:not(.is-collapsed):not(.is-dragging)
+  ) {
+    --notice-chat-edge: calc(var(--safe-top) + var(--chat-dock-header-height));
+    --notice-chat-position: fixed;
+  }
+
   .app__main .chat-dock--bottom:not(.is-collapsed):not(.is-dragging) {
     top: calc(var(--chat-visual-viewport-top, 0px) + var(--safe-top));
     bottom: auto;
     height: calc(
       var(--chat-visual-viewport-height, 100dvh) -
-      var(--safe-top)
+      var(--safe-top) -
+      var(--chat-dock-toolbar-clearance, 0px)
     ) !important;
     max-height: calc(
       var(--chat-visual-viewport-height, 100dvh) -
-      var(--safe-top)
+      var(--safe-top) -
+      var(--chat-dock-toolbar-clearance, 0px)
     );
     z-index: var(--layer-dock);
+  }
+
+  /* Half and Full both cover the toolbar here and start under the notices. A
+     keyboard takes the notices' room first, so the composer keeps the whole
+     visible height. */
+  #root:has(.offline-reading-launcher)
+    .app__main:has(> .chat-dock--bottom:not(.is-collapsed)) {
+    container-type: size;
+  }
+
+  #root:has(.offline-reading-launcher)
+    .app__main
+    > .chat-dock--bottom:not(.is-collapsed) {
+    --chat-dock-toolbar-clearance: max(
+      0px,
+      calc(
+        var(--chat-visual-viewport-height, 100dvh) -
+        100cqh -
+        var(--safe-top)
+      )
+    );
   }
 
   .app__main .chat-dock--bottom .chat-input {

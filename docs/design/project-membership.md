@@ -332,6 +332,14 @@ Personal OAuth remains owned by the requesting principal and Project. **Give to
 agents** checks current Project authority and tool-source policy. The attachment
 references the installed instance and starts with Ask for that source.
 
+A Project Agent can also have a named
+[maintainer](../guides/agent-configuration.md#name-a-maintainer) (#6397). The
+[stewardship service](../../src-server/services/agents/agent-stewardship-service.ts)
+requires current Project `execute` to hold or accept that role, and the role
+adds no membership action. It can only stop work: a suspension, or a
+maintainer who loses `execute`, refuses the Agent's turns until someone with
+current authority resumes or accepts it. A restored membership does not.
+
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator
 credential. These authoring leaves are separately admitted for account-bound
@@ -414,12 +422,13 @@ handlers:
   row by the
   [notification routes](../../src-server/routes/operations/notifications.ts),
   after the row passes their read rule: a member gets the same 403 for
-  actioning or dismissing a live approval (still open, or its state cannot
-  be read). The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
+  answering, dismissing or rescheduling a live approval (still open, or its
+  state cannot be read). Rescheduling a stored notification would postpone
+  delivery for the operator too. The [approval inbox](../../src-server/services/approvals/approval-inbox.ts)
   `isLiveApproval` predicate decides this. A member's bulk
   `DELETE /notifications` clears its readable rows and keeps live approvals,
-  because a dismissal declines the approval. Ordinary and settled rows
-  behave as before. The Inbox's revision-bound completion routes accept only
+  because a dismissal declines the approval. A member can still reschedule
+  an ordinary live update. The Inbox's revision-bound completion routes accept only
   eligible updates and never dispatch an approval decision.
   The exact request inspection and local input reply context routes use the
   same member refusal while member turns are unavailable.

@@ -1,0 +1,9 @@
+{
+  "revision": "07d6c5ee81da25f8a20ccadcdd436d5002dd72d9",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Edited the hold rule: the drag is refused only where the item has a hold. Checked against useContextMenuGesture.ts and the disabled case in InboxRow.touchHold.test.tsx.","inputs":["docs/guides/responsive-ui.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the mention paragraph after a check on a tablet-sized Android emulator. A finger's drag from the list never lands, on main or here, because Details opens first. Typing @ and the + menu's Mention a file or chat both add a chat by touch, with Chat Workspace on and off.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

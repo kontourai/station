@@ -19,8 +19,8 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 When Station can't load its settings, for example when you open the app
 offline, the settings saved on this device stay usable: Appearance, Chat,
 Keyboard shortcuts and Developer tools keep working. Where a page holds
-settings saved on the Station, it says they couldn't load and offers
-**Retry**.
+settings saved on the Station, it says they couldn't load, says why when the
+Station can't be reached, and offers **Retry**.
 
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
@@ -45,7 +45,7 @@ Use Settings search or the command palette to jump to **Accounts and sign-in**,
 **What usage sharing includes**, **Skill shortcuts**, or **Model picker preferences**.
 The usage disclosure lists what the Station reports for each sharing choice.
 
-Use **Settings → Chat and voice → Show estimated costs** to control estimated amounts
+Use **Settings → Chat → Show estimated costs** to control estimated amounts
 on this device. The **Estimated costs** link under **This device** on the
 Settings overview opens the same switch. Monitoring → Usage, engine account
 activity, Profile insights, and Project Usage share that setting. Estimated
@@ -58,7 +58,7 @@ Inbox with the preview on or off.
 
 Settled replies show the model, cost and duration when the engine supplies them.
 With the Chat workspace preview enabled, choose **Customize** from a reply’s
-**More answer actions** menu or from **Settings → Chat and voice → Reply signature**.
+**More answer actions** menu or from **Settings → Chat → Reply signature**.
 Turn model, cost, duration, tokens and settle time on or off for this device.
 
 **Skill shortcuts** shows the saved bindings for command skills. Open a context
@@ -278,11 +278,20 @@ turn. Replays and read-only records keep their existing controls.
 
 The profile checks which Agents you can see each time you open it. For a
 Project Agent, **Setup help** names active Owners and Admins when you can
-manage Project members. Otherwise it shows the roles to contact. Station has
-no individual maintainer on record. **Requested by** or **Started by** names
+manage Project members. Otherwise it shows the roles to contact. **Maintainer**
+names the person who [accepted the Agent](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#name-a-maintainer),
+or says nobody has yet. **Requested by** or **Started by** names
 the person behind this work when the room supplies a name. For a matched
 Task answer, **View work** opens that run through the chat dock. Availability
-describes setup. It does not tell you whether an Agent is busy or who pays.
+describes setup. The Station operator also sees whether the Agent is working.
+
+| Action | Where | Who sees it |
+| --- | --- | --- |
+| **Message privately** | Any profile, for the Station operator | Only you. Opens an unsent chat |
+| **Invite to this Task** | A Task you can write in | Everyone who can read the Task, once you post |
+| **Assign work** | A Task you can write in | Everyone who can read the Task, once you send the request |
+
+Each one checks the Agent again first. None is offered for a suspended Agent.
 
 In a writable Task conversation, [invite a team](https://github.com/kontourai/station/blob/main/docs/guides/starter-work.md#invite-a-team)
 to propose work to the room. Opening a profile shares nothing. Posting an
@@ -770,8 +779,8 @@ removed, or kept for a stated reason
 | `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
 | `device-lab` | Device lab | Lets Projects reserve disposable devices and use approved provider accounts from the Device pane. | Local devices use disk space and memory. Remote runs can incur charges. Turning it off cancels reservations and keeps cleanup available. |
 | `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
-| `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
-| `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
+| `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and direct speech servers in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
+| `local-speech` | Local speech | Offers this Station under Voice → Dictation: record a message, then transcribe it on this Station. Shows its speech tools and downloads. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
 | `github-task-updates` | GitHub Task updates | In **Task → Details → Written to the issue**, review a comment, link, completed summary or status label change before sending it to the verified GitHub issue. | Off by default on personal Stations. Uses the host’s GitHub CLI account and GitHub API requests. Anyone who can read the issue can see the posted content. Turning this off stops new requests and leaves past updates in place. |
 | `tracker-issues` | Jira and Linear | [Connect a Jira Cloud project or Linear team](getting-started.md#connect-jira-cloud-or-linear), import issues into Project Tasks and review changes on the Task. | Off by default on personal Stations. Starts read-only. Turning it off leaves credentials in the host keyring. Disconnect first to remove them. |
@@ -803,7 +812,7 @@ removed, or kept for a stated reason
 | `conversation-retention` | Conversation database retention | Moves older settled runtime conversations and their event content into a local SQLite archive. | The archive consumes disk space. Compaction briefly increases disk activity and may wait for an idle window. |
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
-| `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms) and post team invitations. | Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
+| `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms), name a maintainer, suspend an Agent and invite a saved team. | Turning it off keeps suspended Agents suspended. You can still resume them in **Project settings → Agents**. Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
 | `owner-task-connections` | Local task connections | Lets the desktop app or a browser opened by the local launcher request a task connection on a personal Station. | Review the destination in a separate window. With **Dynamic HTTPS routes** on, browser review needs a separate [approval origin](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https). The receiver must approve, and only the operator can replace or remove saved connections. |
 | `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** in History or Station, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
 | `station-fleet-dashboard` | Station Fleet | Choose **Manage fleet** from the Station menu or **Runs on**. Under **Add Station**, open another Station on this device or request task access. Choose **Graph** to trace each route. Select a Station to inspect its health, storage and activity where available. In History, choose another saved Station to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
@@ -966,7 +975,7 @@ brings the warnings back. To bring one back sooner, use
 **Settings → Notifications → Hidden warnings → Show again**.
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →
-Feature previews**, then open a Task and choose **Review**, after Conversation.
+Feature previews**, then open a Task and choose the **Review** tab.
 Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
@@ -1087,8 +1096,10 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. The comparison lists each arm's status, time, reported
-cost and tokens, its worktree changes and a link to its chat. Record your own
+engine reported them. **Cost** marks estimates **est.** and follows **Show
+estimated costs**. Token counts show input, output and any total the engine
+supplied. **Not reported** means the engine omitted that value. Each arm also
+shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
 model score. Runs are marked when the Task reopened or its starting commit
 changed since, and a run cut off by a Station restart reads interrupted. Each
@@ -1170,9 +1181,10 @@ with a line pointing to the preview. The preview grants nothing: with it on,
 Station still refuses a program or environment change from a device that cannot
 run commands.
 
-**Continue after restart**: when Station
-restarts while an agent is working, the chat marks the cut-off turn ("Station
-restarted mid-turn" or the restart notice). That marker
+**Continue after restart** applies to turns that were still open when Station
+restarted. If the chat says the response ended early, Station already
+recorded the turn as stopped. Check the work before sending another message.
+When Station recovers an open turn, the restart notice
 offers **Continue** while it is still the chat's latest message, the chat has
 caught up, and no turn is running. Continue sends the agent a fixed note, as your message, asking it to
 first check its working directory (`git status`, `git log`), the Task's pull request and
@@ -1236,15 +1248,18 @@ audit and cleanup remain available. See [setup and recovery](https://github.com/
 
 Turning a preview on affects everyone who uses this Station.
 
-**Settings → Chat and voice → Voice** shows the providers available for this Station and this
-device. If a saved choice disappears after a Station switch or a failed
-capability check, choose another service to resume. Station keeps your selection and does not redirect speech to another provider.
+**Settings → Voice** has three parts. **Dictation** chooses who hears you.
+**Read aloud** chooses who speaks replies. Each has its own **Off**. **Talk**
+says what a voice conversation needs. A saved service that is missing stays
+named as unavailable. Station does not redirect speech to another provider.
 
-For **Local speech**, choose **Station (local)** in **Settings → Chat and voice →
-Speech-to-text** after enabling the preview. Click the composer microphone to
-record and click again to stop; final text appears after transcription. On a phone with **Station Voice** on, the microphone opens a menu first: choose **Dictate**. With the **Station Voice** preview also enabled, the operator can check and
-download missing tools in **Customize → Providers → Speech services**.
-The command `station media-tools download --yes` also works.
+To use **Local speech**, turn on the preview, press the composer microphone and
+choose the named Station in **Set up dictation**. The operator can download
+missing tools there, in **Settings → Voice**, or in **Customize → Providers →
+Speech services**. Press **Record**, then the microphone again to stop. The
+words appear in your draft and are not sent. On a phone with **Station Voice**
+on, the microphone opens a menu first: choose **Dictate**. The command
+`station media-tools download --yes` also works.
 Disabling the preview removes the provider when the UI observes the change and
 cancels pending client dictation. See [local speech](https://github.com/kontourai/station/blob/main/docs/guides/local-speech.md)
 for requirements, limits and error recovery.
@@ -1373,6 +1388,9 @@ sources, rules, open episodes and recent deliveries. Each count is the number
 of rows listed under it. A delivery held by a limit shows `suppressed` with the
 reason. An exhausted episode offers **Retry episode**, which allows exactly one
 more attempt under the rule as it is now.
+
+Each rule names its action, **Start a Task** or **Isolated repair**, beside its
+mode. An `observe` rule only records what matched; it does not run that action.
 
 With **Automation steps** on, expand **Steps** to inspect a rule. For
 [team rules](automations.md#assign-recurring-triage-to-a-team), expand **Team and steps**
@@ -1533,6 +1551,12 @@ server address and install facts for a support request, and **Update
 settings** takes you directly to the app or server update controls in **System**.
 To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
+
+**Station in the desktop app.** The desktop app updates its built-in Station
+with itself, so there is nothing else to run. `station upgrade` updates a
+Station you installed separately with the installer or from source. It never
+updates the app.
+
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.

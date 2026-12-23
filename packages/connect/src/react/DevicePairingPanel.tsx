@@ -1830,8 +1830,7 @@ export function JoinDevicePairingPanel({
           }}
         >
           {insecureContextBlocksCamera && (
-            // Say why scanning is missing; the other device may still suggest
-            // scanning. A missing camera found at capture time stays silent.
+            // A missing camera at capture time has its own status below.
             <p
               style={{
                 margin: 0,

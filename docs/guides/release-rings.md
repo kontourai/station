@@ -365,6 +365,24 @@ base, not evidence of an existing public release.
 ```sh
 git status --short
 reviewed_sha=<exact-reviewed-qualified-main-commit>
+git checkout --detach "$reviewed_sha"
+npm run dependencies:ci
+```
+
+Whoever holds the release handoff then runs both
+[advisory scans](dependency-security.md#before-tagging-a-release) on that commit.
+The tagged workflow repeats them, but a finding after the tag is pushed costs a
+release candidate number and another full qualification.
+
+```sh
+npm run audit:policy
+node scripts/native-advisory-gate.mjs "$PWD" "$reviewed_sha" "$reviewed_sha" "$(mktemp -d)/native-advisory.json"
+```
+
+**Tag only if both commands exit 0.** `FINDINGS` and `NOT_VERIFIED` both mean do
+not tag.
+
+```sh
 git tag -s v0.2.0-rc.1 "$reviewed_sha" -m 'Station v0.2.0-rc.1'
 git push origin v0.2.0-rc.1
 ```

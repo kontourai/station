@@ -51,6 +51,8 @@ const state = vi.hoisted(() => ({
   peerFetch: vi.fn(),
   canReview: false,
   capacity: vi.fn(),
+  offer: vi.fn(),
+  models: vi.fn(),
   posture: vi.fn(),
   status: vi.fn(),
   mobile: vi.fn(),
@@ -178,8 +180,6 @@ vi.mock('@kontourai/station-sdk', async (original) => {
       ]),
     useWorkloadBudgetsQuery: () =>
       result({ enforcement: { platform: 'darwin' } }),
-    useContributedModelManifestQuery: () =>
-      result({ participation: 'disabled' }),
     useSshEnvironmentsQuery: () =>
       result([
         {
@@ -393,6 +393,17 @@ beforeEach(() => {
     return Response.json({ success: true, data: current });
   });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === `${state.scope.apiBase}/api/project-contributions/offer`) {
+      state.offer();
+      return Response.json({ success: true, data: { canManage: true } });
+    }
+    if (url === `${state.scope.apiBase}/api/connections/model-inventory`) {
+      state.models();
+      return Response.json({
+        success: true,
+        data: { participation: 'disabled' },
+      });
+    }
     if (url === `${state.scope.apiBase}/api/project-contributions/capacity`)
       return state.capacity(init);
     if (url === `${state.scope.apiBase}/api/attention`) {
@@ -479,7 +490,48 @@ function savedCapacity() {
   return JSON.parse(writes[0][0].body);
 }
 
+function activateHostDevice() {
+  state.operator = false;
+  state.scopes = [
+    'access:manage',
+    'orchestration:read',
+    'orchestration:operate',
+  ];
+  state.canReview = true;
+}
+
+test('Station and Fleet skip ineligible reads and recover when the credential changes', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station');
+  await screen.findByText('Check connections, task access and activity.');
+  expect(state.offer).not.toHaveBeenCalled();
+  view.go('/station/fleet');
+  const local = await findThisStation();
+  await local.findByRole('button', { name: 'Project preview' });
+  expect(state.capacity).not.toHaveBeenCalled();
+  expect(state.models).not.toHaveBeenCalled();
+  expectHiddenReadings(local, ['Model sharing']);
+
+  activateHostDevice();
+  view.go('/station');
+  await screen.findByText('Attach a project');
+  expect(state.offer).toHaveBeenCalledOnce();
+  view.go('/station/fleet');
+  const host = await findThisStation();
+  await host.findByText('Manage capacity');
+  expect(state.models).not.toHaveBeenCalled();
+  expectHiddenReadings(host, ['Live browser sessions', 'Model sharing']);
+  state.scopes.push('inference:invoke');
+  view.go('/station/fleet');
+  await host.findByText('Off');
+  expect(state.models).toHaveBeenCalledOnce();
+  state.scopes.pop();
+  view.go('/station/fleet');
+  expectHiddenReadings(host, ['Model sharing']);
+});
+
 test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
+  activateHostDevice();
   state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
@@ -498,6 +550,7 @@ test('Fleet displays busy slots and saves a reversible pause with the reviewed r
 });
 
 test('only clearing a capacity limit can remove it, even after an incomplete number', async () => {
+  activateHostDevice();
   state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
@@ -523,6 +576,7 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
 });
 
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
+  activateHostDevice();
   state.enabled = true;
   state.capacity.mockImplementation(async (init: RequestInit) =>
     init.method === 'PUT'
@@ -866,7 +920,7 @@ test('Fleet separates model access from reported activity and drops stale readin
   const fleet = await screen.findByRole('region', { name: 'Execution hosts' });
   const local = within(fleet).getByRole('article', { name: 'Studio Mac' });
   expect(within(local).getByText('This computer')).toBeTruthy();
-  expect(within(local).getByText('Owner')).toBeTruthy();
+  expect(within(local).getByText('Operator token')).toBeTruthy();
   expect(within(local).getByText('macOS')).toBeTruthy();
   expect(
     within(local).getByRole('meter', { name: 'CPU' }).getAttribute('value'),
@@ -889,7 +943,7 @@ test('Fleet separates model access from reported activity and drops stale readin
       })
       .getAttribute('href'),
   ).toBe('/automations');
-  expect(within(local).getByText('Off')).toBeTruthy();
+  expectHiddenReadings(within(local), ['Model sharing']);
   expect(within(local).getByRole('heading', { name: 'Engines' })).toBeTruthy();
   expect(within(local).getByText('Ready')).toBeTruthy();
   fireEvent.click(
@@ -981,6 +1035,14 @@ test('Fleet separates model access from reported activity and drops stale readin
     within(runner).getByRole('button', { name: 'Connection details' }),
   );
   expect(within(runner).getByText(/Connected over SSH/)).toBeTruthy();
+  // Operator bearer and read-only Devices must not display cached owner counts.
+  expectHiddenReadings(within(runner), ['Active sessions']);
+  state.operator = false;
+  state.scopes = ['access:manage', 'orchestration:read'];
+  view.go('/station/fleet');
+  expectHiddenReadings(within(runner), ['Active sessions']);
+  state.scopes.push('orchestration:operate');
+  view.go('/station/fleet');
   expect(
     within(runner).getByRole('link', { name: '2 active sessions. Open Work' }),
   ).toBeTruthy();
@@ -1424,15 +1486,17 @@ test('This Station hides unavailable readings and empty engine sections, keeping
   ).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Refresh mobile devices' }));
   expect(refetch).toHaveBeenCalledOnce();
-  expect(card.getByText('Off')).toBeTruthy();
   expect(card.queryByText('None booted')).toBeNull();
   expect(card.queryByRole('heading', { name: 'Engines' })).toBeNull();
   expect(card.queryAllByText('Not reported')).toHaveLength(0);
+  // An operator sign-in never reads model sharing, so its row is hidden too.
+  expect(state.models).not.toHaveBeenCalled();
   expectHiddenReadings(card, [
     'CPU',
     'Memory',
     'Disk space available',
     'Codex',
+    'Model sharing',
   ]);
 });
 
@@ -1565,6 +1629,7 @@ test.skipIf(!browserAvailable)(
   async () => {
     state.enabled = true;
     state.phone = true;
+    activateHostDevice();
     const view = renderRoute('/station');
     const fleetLink = screen.getByRole('link', {
       name: 'Fleet',
@@ -1576,7 +1641,7 @@ test.skipIf(!browserAvailable)(
     const fleet = await screen.findByRole('region', {
       name: 'Execution hosts',
     });
-    await within(fleet).findByRole('button', { name: 'Project preview' });
+    await within(fleet).findByRole('button', { name: 'Connect for tasks' });
     await within(fleet).findByRole('article', { name: 'Linux Studio' });
     fireEvent.click(
       within(
@@ -1590,9 +1655,12 @@ test.skipIf(!browserAvailable)(
       }),
     );
     const fleetMarkup = fleet.outerHTML;
+    state.operator = true;
     view.go('/station/other-stations');
     await screen.findByText('Linux Studio');
+    await screen.findByRole('button', { name: 'Connect for tasks' });
     const otherMarkup = view.container.innerHTML;
+    view.unmount();
     const css = [
       '../../../index.css',
       '../station.css',

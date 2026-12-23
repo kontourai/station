@@ -170,6 +170,10 @@ and continue the conversation. Read access alone leaves the transcript
 locked. Replies keep the original task result intact. To send a new task
 back, set up and approve a connection in the other direction.
 
+Sign in on the receiving host or use an owner Device to attach a Project
+or manage its incoming Tasks. An operator token alone cannot do either.
+Fleet reports model sharing only to a Device with `inference:invoke`.
+
 On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or
 clear the field for no limit. To pause new work, choose **Pause incoming
@@ -228,17 +232,47 @@ files itself. Opening a remote row shows its history read-only, labeled with
 the computer it lives on, and pages older turns on request. The composer stays
 disabled with the reason: to continue the session, open Station on that
 computer. A host without the `remoteSessionHistory` handshake flag says it
-cannot show remote sessions rather than opening an empty transcript. Only the
-Station's owner, in person, sees remote sessions: the connection's credential
-belongs to the whole Station, so other people's paired devices and agents are
-refused. A hosted Station offers neither the list nor the reader.
+cannot show remote sessions rather than opening an empty transcript.
 
-The current SSH creator calls the server's environment probe and create APIs.
-It saves an SSH host alias, remote project path, and optional remote Station
-port. SSH user, SSH port, and key selection come from the server machine's
-OpenSSH configuration. This works through the server; it is not the retained
-native SSH-launcher API. An ordinary saved Station address is a connection
-profile, not an SSH execution environment or a new grant.
+The connection's credential belongs to the whole Station. To see remote
+sessions, sign in on the host or use one of the
+[owner’s own devices](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)
+with permission to operate Tasks. An operator token alone does not prove
+ownership. Home checks access and shows the next step if the Station
+refuses the read. The chat dock and Fleet skip background session reads
+for operator tokens and devices without that permission. A hosted Station
+offers neither the list nor the reader.
+
+In **Add computer → Run work on another computer over SSH**, enter the host
+and choose **Test connection**. Station uses the server computer's OpenSSH
+configuration for the user, SSH port and key. Editing the host requires a
+fresh test. Enter the remote project folder. Expand **Name and Station port**
+to set a display name or a custom Station port (1–65535). Choose **Save
+computer** after a successful test. The test checks SSH access only.
+Saving a computer grants no Task access.
+
+**Connect** checks the Station and project folder. If the Station requires
+application authentication, use an enrolled Station connection. The SSH
+worker cannot enroll itself.
+
+**Stop** closes this Station's tunnel and keeps the saved computer. It
+leaves the remote Station and running Tasks alone. Starting work on the
+verified computer tries to reconnect automatically. You can also choose
+**Resume**. Both paths check the saved host, Station identity and project
+folder again. If any changed, check the SSH alias and
+folder before retrying. Add a different computer separately. A failed
+[SSH connection](../../src-server/services/ssh/ssh-environment-service.ts)
+doesn't switch the Task to a direct peer connection.
+
+A Task selects a Station by its identity. If several SSH entries lead to
+the same Station, Station cannot tell which folder you intended. Open
+**Computers**, compare the folders and choose **Manage computer → Remove this computer**
+on each extra entry. This leaves the remote files alone. If Station refuses
+removal, the confirmation says so. You can cancel and check your access
+or retry there after a connection failure. The
+[Task launcher](../../src-ui/src/components/chat-dock/DelegationLauncher.tsx)
+checks the saved entry again before sending. If it has disappeared or
+changed, your draft stays open so you can review the destination.
 
 **Save an encrypted broker route** — in a native shell, **Add computer** can
 save a Station address, broker address, and exact Station enrollment. A separate

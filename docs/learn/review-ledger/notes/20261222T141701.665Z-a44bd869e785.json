@@ -1,0 +1,7 @@
+{
+  "revision": "01616910f3cf502690f77da7de79e32d474226e0",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the destination paragraph with UsageSharingChoices.tsx: the additional host is introduced as 'Additional destination: <host>' in Home and Settings, including under Do Not Track, and only the host is shown. Destination style changes affect no documented claim. 103 focused route tests and six scoped Gallery captures passed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageSharingChoices.tsx","src-ui/src/components/UsageTelemetryDisclosure.css","src-ui/src/components/__tests__/TelemetryConsent.routes.test.tsx","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -297,9 +297,11 @@ describe('FlowRunConsole', () => {
 
     // Retired definition and run identifiers remain routing identities only;
     // neither the list nor detail surface may disclose them.
-    expect(
-      screen.getAllByText('Legacy delivery checks').length,
-    ).toBeGreaterThan(0);
+    // Identify each run once per list entry and once in the selected heading.
+    expect(screen.getAllByText('Legacy delivery checks')).toHaveLength(
+      RUNS.length + 1,
+    );
+    expect(screen.getByText('v1')).toBeTruthy();
     expect(screen.queryByText('station-delivery')).toBeNull();
     expect(screen.queryByText('dogfood-005-trust-surfaces')).toBeNull();
     expect(
@@ -401,6 +403,23 @@ describe('FlowRunConsole', () => {
     expect(screen.queryByText('workspace unavailable')).toBeNull();
   });
 
+  test('a denied list refresh withdraws cached run details until access returns', () => {
+    runsState.data = RUNS;
+    consoleState.data = CONSOLE_PROJECTION;
+    const view = render(<FlowRunConsole />);
+    expect(screen.getByText('step: implement')).toBeTruthy();
+    runsState.error = new Error('access denied');
+    consoleQueryArgs.length = 0;
+    view.rerender(<FlowRunConsole />);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(screen.queryByText('step: implement')).toBeNull();
+    expect(screen.queryByText('Legacy delivery checks')).toBeNull();
+    expect(consoleQueryArgs).toEqual([]);
+    runsState.error = null;
+    view.rerender(<FlowRunConsole />);
+    expect(screen.getByText('step: implement')).toBeTruthy();
+  });
+
   test('asks for a project when none is selected', () => {
     selectedProject = null;
     render(<FlowRunConsole />);
@@ -415,24 +434,18 @@ describe('FlowRunConsole', () => {
   // both props explicitly so a gate item's deep link works even when the
   // console is opened outside a project layout tab (no navigation context
   // selection to fall back to).
-  test('preselects the run named by the initialRunId prop instead of the most recent one', () => {
+  test('a second attention link replaces the selected run in the same Project', () => {
     selectedProject = null;
     runsState.data = RUNS;
     consoleState.data = CONSOLE_PROJECTION;
-    render(
-      <FlowRunConsole
-        projectSlug="dev"
-        initialRunId="dogfood-004-survey-workbench-plugin"
-      />,
+    const view = render(
+      <FlowRunConsole projectSlug="dev" initialRunId={RUNS[1].run_id} />,
     );
-
-    expect(
-      consoleQueryArgs.some(
-        ([projectSlug, runId]) =>
-          projectSlug === 'dev' &&
-          runId === 'dogfood-004-survey-workbench-plugin',
-      ),
-    ).toBe(true);
+    expect(consoleQueryArgs.at(-1)).toEqual(['dev', RUNS[1].run_id]);
+    view.rerender(
+      <FlowRunConsole projectSlug="dev" initialRunId={RUNS[0].run_id} />,
+    );
+    expect(consoleQueryArgs.at(-1)).toEqual(['dev', RUNS[0].run_id]);
   });
 
   test('an initialRunId that matches no run falls back to the most recent run', () => {
@@ -509,6 +522,62 @@ describe('FlowRunConsole', () => {
         screen.queryByRole('dialog', { name: 'Keep gate evaluation in Task' }),
       ).toBeNull(),
     );
+  });
+
+  test.each(['project', 'evaluation'])(
+    'a changed %s closes the stale picker even under the same authority',
+    async (change) => {
+      runsState.data = RUNS;
+      consoleState.data = CONSOLE_PROJECTION;
+      taskState.data = [{ id: 'task-a', title: 'Task A', status: 'todo' }];
+      const view = render(<FlowRunConsole />);
+      fireEvent.click(
+        screen.getByRole('button', { name: /Keep gate evaluation/ }),
+      );
+      expect(
+        await screen.findByRole('dialog', {
+          name: 'Keep gate evaluation in Task',
+        }),
+      ).toBeTruthy();
+      if (change === 'project') selectedProject = 'another';
+      else {
+        const gate = CONSOLE_PROJECTION.gates[0];
+        consoleState.data = {
+          ...CONSOLE_PROJECTION,
+          gates: [
+            {
+              ...gate,
+              evaluation_ref: {
+                ...gate.evaluation_ref,
+                evaluationId: '018f4b67-7f1d-4e68-8e10-5eb8a4958c52',
+              },
+            },
+          ],
+        };
+      }
+      view.rerender(<FlowRunConsole />);
+      expect(
+        screen.getByRole('button', { name: /Keep gate evaluation/ }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('dialog')).toBeNull();
+      selectedProject = 'dev';
+      consoleState.data = CONSOLE_PROJECTION;
+      view.rerender(<FlowRunConsole />);
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(attachMutation.mutateAsync).not.toHaveBeenCalled();
+    },
+  );
+
+  test('gate actions stay disabled without a request authority', () => {
+    runsState.data = RUNS;
+    consoleState.data = CONSOLE_PROJECTION;
+    requestScopeState = undefined;
+    render(<FlowRunConsole />);
+    for (const name of [/Keep gate evaluation/, /Inspect evaluation/]) {
+      expect(
+        screen.getByRole('button', { name }).hasAttribute('disabled'),
+      ).toBe(true);
+    }
   });
 
   test('closes a captured Task picker before a replacement authority can use it', async () => {

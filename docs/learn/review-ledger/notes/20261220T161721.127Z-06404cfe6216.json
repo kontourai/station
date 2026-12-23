@@ -1,0 +1,9 @@
+{
+  "revision": "5615359a61f51c0a2f3d3f63f54c3cdca146a2aa",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the successful summary against the stored Task and chat on the isolated Station. Only the wording on a completed run changes to point to the Project sidebar. Failure reporting, the Task memory write, conversation delivery and permissions are unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/services/scheduling/scheduled-project-runs.ts"]},
+
+    {"path":"docs/user/automations.md","note":"On a successful run Open task selected the right Task and Plan showed Task memory revision 1. The Project sidebar reached the exact private conversation. Work chats lists explicit links, and the Task room had no published message. The guide distinguishes these destinations without granting access to the answer.","inputs":["docs/user/automations.md","src-server/services/scheduling/__tests__/project-schedules.test.ts","src-server/services/scheduling/scheduled-project-runs.ts"]}
+  ]
+}

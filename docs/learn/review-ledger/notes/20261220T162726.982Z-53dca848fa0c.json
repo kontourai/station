@@ -1,0 +1,43 @@
+{
+  "revision": "393eaca1d76005840fc31e49539aade1137a3baf",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the owner predicate for attachment and capacity, the model inventory scope and the Computers reconnect path. The guide distinguishes an operator token from an owner sign-in, the SSH access test from worker enrollment, and Stop from removal. No changes to enrollment or authorization.","inputs":["docs/guides/machine-relationships.md","src-ui/src/utils/executionPlacement.ts","src-ui/src/views/connections-hub/AddMachineModal.tsx","src-ui/src/views/connections-hub/computer-rows.ts","src-ui/src/views/station/StationFleet.tsx","src-ui/src/views/station/__tests__/StationFleet.test.tsx","tests/ssh-environments-ui.spec.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Traced Project preparation and the reviewed folder from the active Station name to the offer dialog. The browser fixture now supplies a saved connection context and cached Station name and checks both the host and the path before confirmation. It still checks offer, withdrawal, attachment and an owner refusal with local responses. No real Project folder is offered.","inputs":["src-ui/src/__tests__/project-task-connections.browser.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the shorter multiple-folder notice in Computers, the Start picker and the launcher. It still explains the conflict and points to Computers. Multiple matches still block selection and dispatch.","inputs":["src-ui/src/utils/executionPlacement.ts"]},
+
+    {"path":"docs/design/cloud-move.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the SSH goal in Add computer against the server-managed setup and the separate retained desktop launcher. The description now explains whose agents and folder are used. The entry name, permissions, pairing, Cloud move and Station Control behavior are unchanged.","inputs":["src-ui/src/views/connections-hub/AddMachineModal.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the verified folder and saved Station identity in the Computers row. Stopped and idle verified folders explain automatic reconnect, while an unverified folder needs Connect. A conflicting row takes priority over reconnect guidance.","inputs":["src-ui/src/views/connections-hub/computer-rows.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the local execution host against the capacity owner route and inference scope. Fleet identifies operator tokens without implying ownership and omits unauthorized model and browser readings. Device authority still requires server verification. Graph, peer checks, disk reporting and preview defaults are unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the local execution host against the capacity owner route and inference scope. Fleet identifies operator tokens without implying ownership and omits unauthorized model and browser readings. Device authority still requires server verification. Graph, peer checks, disk reporting and preview defaults are unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed Manage Station from the tray and its Overview actions. Connect a device and Server updates remain available as before. Only the Project attachment owner check is suppressed for a known operator token. Tray destination selection and local host authority are unchanged.","inputs":["src-ui/src/views/station/StationOverview.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the mounted permission transitions against the SDK queries. A known operator token skips three restricted requests. A Device can reach the server owner checks, and model reporting requires inference scope. The Chromium layout fixture uses a Device for capacity controls. This does not establish access on a remote host.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the mounted permission transitions against the SDK queries. A known operator token skips three restricted requests. A Device can reach the server owner checks, and model reporting requires inference scope. The Chromium layout fixture uses a Device for capacity controls. This does not establish access on a remote host.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the phone Stop and Resume exercise with the persisted profile fixture. It checks the reconnect explanation after reload and exactly one call for each action. No real SSH server is involved.","inputs":["tests/ssh-environments-ui.spec.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the lost acknowledgement path against transport recovery and manual resync. After checking the pending message, the test requires one receiver reply, an editable composer, one keyed send and no extra model turn. A restored transcript can arrive before manual repair is offered. The qualification still uses two Stations and a deterministic model.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the lost acknowledgement path against transport recovery and manual resync. After checking the pending message, the test requires one receiver reply, an editable composer, one keyed send and no extra model turn. A restored transcript can arrive before manual repair is offered. The qualification still uses two Stations and a deterministic model.","inputs":["tests/station-connection-chat.spec.ts"]}
+  ]
+}

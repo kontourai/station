@@ -4799,6 +4799,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'POST', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'PUT', path: '/api/tool-library/projects/:slug/agents/:agent' },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/stewardship' },
+    {
+      method: 'POST',
+      path: '/api/tool-library/projects/:slug/agents/:agent/stewardship',
+    },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'POST', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'DELETE', path: '/api/tool-library/projects/:slug/teams/:team' },
     { method: 'GET', path: '/agents' },
     { method: 'POST', path: '/agents' },
     // Find-or-create the ONE Agent definition bound to a locally-detected

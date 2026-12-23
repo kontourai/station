@@ -1469,6 +1469,13 @@ export interface StationCapabilityFlags {
    */
   projectRoomCoordinator?: boolean;
   /**
+   * #6397: named Agent maintainers, suspension and saved teams
+   * (`/api/tool-library/projects/:slug/agents/:agent/stewardship` and
+   * `…/teams`). A host without them answers 404; a client then shows the
+   * maintainer as unknown and keeps a team in the browser tab.
+   */
+  agentStewardship?: boolean;
+  /**
    * Scoped pairing (archive#1098): pairing grants and device sessions carry
    * an OAuth-style scope string, enforced by a single route -> required-scope
    * table (`src-server/security/pairing-route-scopes.ts`).
