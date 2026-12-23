@@ -607,9 +607,8 @@ export function RoomConversation({
         pin();
     };
     // So does a list that gets shorter: a notice above the room, or the phone
-    // keyboard lifting the composer. It waits for a frame without a change:
-    // scrolling the list during the lift makes Chrome on Android more likely to
-    // scroll the page as well, which leaves the composer high above the keyboard.
+    // keyboard lifting the composer. It follows once, when a frame passes
+    // without a change, not on every frame of the lift.
     let height = list.clientHeight;
     let frame = 0;
     const whenStill = () => {

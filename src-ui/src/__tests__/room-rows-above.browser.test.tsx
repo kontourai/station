@@ -123,6 +123,32 @@ test('the phone keyboard opening and closing keeps the newest message in view', 
   }
 });
 
+test('with the phone keyboard open there is no empty page under the room to scroll into', async () => {
+  const { browser, page, errors } = await openRoomAt(PHONE);
+  try {
+    await field(page).focus();
+    const outlet = page.locator('.content-view');
+    const boxBottom = () =>
+      page.evaluate(
+        () =>
+          document.querySelector('.room-composer')!.getBoundingClientRect()
+            .bottom,
+      );
+    await act(page, 'keyboard', 300);
+    await settle(page);
+    const onKeyboard = await boxBottom();
+    // What a browser does to reveal the focused box.
+    await outlet.evaluate((element) => element.scrollBy(0, 400));
+    await settle(page);
+    expect(await outlet.evaluate((element) => element.scrollTop)).toBe(0);
+    expect(await boxBottom()).toBe(onKeyboard);
+    expect(onKeyboard).toBeGreaterThan(PHONE.height - 300 - 16);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 test.each(['keyboard', 'iosKeyboard'] as const)(
   'someone reading older messages is not pulled down when the phone keyboard opens or closes (%s)',
   async (keyboard) => {

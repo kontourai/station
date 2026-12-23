@@ -67,16 +67,26 @@ function Page() {
   const [rows, setRows] = useState({});
   const [sent, setSent] = useState(0);
   const [dockTaps, setDockTaps] = useState(0);
+  const phone = useIsMobile();
   window.room = {
     open: () => flushSync(() => setOpen(true)),
     rows: (next) => flushSync(() => setRows((current) => ({...current, ...next}))),
-    dock: (height) => root.style.setProperty('--dock-slot-size', height + 'px'),
+    dock: (height) => {
+      root.style.setProperty('--dock-slot-size', height + 'px');
+      document.querySelector('[data-dock]').classList.toggle('is-collapsed', height <= 49);
+    },
     text: (scale) => root.style.setProperty('--st-font-scale', String(scale)),
-    keyboard: (height) => { keyboard = height; target.dispatchEvent(new Event('resize')); },
+    keyboard: (height) => {
+      keyboard = height;
+      // As main.tsx publishes it, and as DockShell hides a collapsed dock.
+      root.style.setProperty('--visual-viewport-bottom-inset', height + 'px');
+      document.querySelector('[data-dock]').toggleAttribute('data-keyboard-hidden', height > 0);
+      target.dispatchEvent(new Event('resize'));
+    },
     iosKeyboard: (height) => { iosKeyboard = height; target.dispatchEvent(new Event('resize')); },
   };
   window.taps = {sent, dock: dockTaps};
-  return <div style={{height: '100%', display: 'flex', flexDirection: 'column'}}>
+  return <div className="app__main" style={{height: '100%', display: 'flex', flexDirection: 'column'}}>
     {rows.update && <aside className="offline-reading-launcher" role="status"><button className="button">Reload to update</button></aside>}
     {rows.offline && <aside className="offline-reading-launcher offline-reading-launcher--strip"><span>Offline</span><button className="button">Read saved copies</button></aside>}
     <main className="main-content" style={{flex: '1 1 0', minHeight: 0}}>
@@ -86,7 +96,7 @@ function Page() {
           <div className="project-frame">
             <div className="project-frame__bar" ref={trackProjectBar}>Kites</div>
             <div className="project-frame__body">
-              <div className="project-page project-page--space">
+              <div className={'project-page project-page--space' + (phone ? ' project-page--room-screen' : '')}>
                 <div className="project-page__inner project-page__space">
                   {rows.paused && <div className="project-paused-banner" role="status"><p className="project-paused-banner__text">Paused. Chats here take no messages and schedules wait.</p><button className="button">Resume</button></div>}
                   <section className="project-page__content">{open && <Room onSend={() => setSent((count) => count + 1)} />}</section>
@@ -97,7 +107,7 @@ function Page() {
         </div>
       </div>
     </main>
-    <div data-dock onClick={() => setDockTaps((count) => count + 1)}
+    <div data-dock className="chat-dock is-collapsed" onClick={() => setDockTaps((count) => count + 1)}
       style={{position: 'fixed', insetInline: 0, bottom: 0, height: 'var(--dock-slot-size)', zIndex: 9200, background: '#223'}}>Chats</div>
   </div>;
 }
