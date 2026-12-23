@@ -2936,6 +2936,7 @@ describe('PUT /config/app: fleet-contribution beneficiary guard (station#1398 §
       success: false,
       error:
         'The settings file changed while Station was saving, so this change was not saved. Try again.',
+      code: 'settings_file_changed',
       persisted: false,
     });
   });

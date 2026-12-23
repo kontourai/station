@@ -4832,8 +4832,8 @@ sanitizer and serialized config mutation. The response contains the public
 updated `data`, optional `ignoredKeys`, and an activation receipt when relevant.
 Ordinary success is 200; persisted changes awaiting activation can return 202.
 If the stored file is edited outside Station during the save, the edit is kept
-and the request is refused with 409 and `persisted: false`. Nothing from it was
-saved, so it is safe to send again.
+and the request is refused with 409, `code: "settings_file_changed"` and
+`persisted: false`. Nothing from it was saved, so it is safe to send again.
 A field being present in `AppConfig` does not mean this generic endpoint may
 write it: first-run decisions, the default for new chats and revisioned
 log-level changes have separate routes, and contribution/full-access choices have additional checks. A

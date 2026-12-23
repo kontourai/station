@@ -56,6 +56,18 @@ describe('Station authority failure translation', () => {
       'raw_machine_code',
     );
   });
+  it('says a settings change was not saved when the file was edited meanwhile', () => {
+    // The shape `updateAppConfig` throws for a refused settings save.
+    const refusal = Object.assign(new Error('raw_machine_text'), {
+      code: 'settings_file_changed',
+    });
+    expect(describeStationFailure(refusal)).toMatchObject({
+      title: 'Not saved',
+      body: 'The settings file changed while Station was saving, so this change was not saved. Try again.',
+      delivery: 'refused',
+      recovery: 'retry',
+    });
+  });
   it('says why an engine that was saved did not connect, from the probe reason and never its text', () => {
     const failed = (lastError: Record<string, unknown>) =>
       Object.assign(new Error('raw_machine_code'), {

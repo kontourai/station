@@ -19,6 +19,7 @@ import {
   type FirstRunTransitionRequest,
   firstRunStateForTransition,
   type NewChatDefault,
+  SETTINGS_FILE_CHANGED_CODE,
 } from '@kontourai/station-contracts/config';
 import {
   FLEET_CONTRIBUTION_SCOPE_KEY,
@@ -1805,9 +1806,14 @@ export function createConfigRoutes(
         );
       }
       if (error instanceof AppConfigConflictError) {
-        logRefusal('settings_file_changed');
+        logRefusal(SETTINGS_FILE_CHANGED_CODE);
         return c.json(
-          { success: false, error: error.message, persisted: false },
+          {
+            success: false,
+            error: error.message,
+            code: SETTINGS_FILE_CHANGED_CODE,
+            persisted: false,
+          },
           409,
         );
       }
