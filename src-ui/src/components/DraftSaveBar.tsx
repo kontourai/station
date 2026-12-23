@@ -1,4 +1,5 @@
 import type { WriteState } from '../hooks/useConfirmedWrite';
+import { ActionRow } from './ActionRow';
 import { Button } from './Button';
 import { StatusChip } from './StatusChip';
 import { WriteOutcome } from './WriteOutcome';
@@ -23,7 +24,7 @@ export function DraftSaveBar({
   onRetry?(): void;
   onFix?(): void;
   saveBlockedReason?: string;
-  placement: 'header' | 'sticky';
+  placement: 'header' | 'footer';
 }) {
   if (!dirty && state.kind === 'idle') return null;
   const pending = state.kind === 'saving' || state.kind === 'checking';
@@ -32,20 +33,25 @@ export function DraftSaveBar({
       {dirty && <StatusChip tone="caution">Unsaved changes</StatusChip>}
       <WriteOutcome state={state} onCheck={onCheck} onRetry={onRetry} />
       {dirty && (
-        <>
-          <Button variant="ghost" disabled={pending} onClick={onDiscard}>
-            Discard
-          </Button>
-          <Button
-            variant="primary"
-            disabled={
-              pending || !!saveBlockedReason || state.kind === 'unconfirmed'
-            }
-            onClick={onSave}
-          >
-            Save
-          </Button>
-        </>
+        <ActionRow
+          overflowLabel="More draft actions"
+          secondary={
+            <Button variant="ghost" disabled={pending} onClick={onDiscard}>
+              Discard
+            </Button>
+          }
+          primary={
+            <Button
+              variant="primary"
+              disabled={
+                pending || !!saveBlockedReason || state.kind === 'unconfirmed'
+              }
+              onClick={onSave}
+            >
+              Save
+            </Button>
+          }
+        />
       )}
       {state.kind === 'refused' && (
         <span aria-hidden="true" className="editor-hint">

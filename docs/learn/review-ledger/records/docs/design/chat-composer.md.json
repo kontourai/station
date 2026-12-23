@@ -462,6 +462,8 @@
 
     "tests/schedule-runs.spec.ts",
 
+    "src-ui/src/components/chat-start/StartDictation.tsx",
+
     "src-ui/src/hooks/orchestration/promptSuggestions.ts"
   ],
 

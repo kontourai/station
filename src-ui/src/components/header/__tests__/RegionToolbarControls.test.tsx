@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 
 import { resolve } from 'node:path';
+import { ConnectionStatusDot } from '@kontourai/station-connect';
 import { chromium } from '@playwright/test';
 import {
   act,
@@ -164,6 +165,7 @@ import {
   subscribeCenterChatPageRequests,
 } from '../../../app-shell/chat-placement';
 import { REGION_SURFACE_REGISTRY } from '../../../regions/region-model';
+import { ArrowDownGlyph } from '../../icons/Glyph';
 import { RegionToolbarControls } from '../RegionToolbarControls';
 
 /** The fine pointer's three region toggles (#2143), by region label. */
@@ -1192,11 +1194,12 @@ describe('RegionToolbarControls', () => {
 
   /**
    * #917, measured in real Chromium over the cascade-resolved `index.css` and
-   * `control-surfaces.css` (jsdom does no layout). A phone-width toolbar is over-full: the
-   * lockup, action cluster and region fieldset compete for the same row.
-   * Use the shell's shrinkable lockup and connection chip with a 150px
-   * preferred connection width. The other actions and the fieldset keep
-   * their width, and the connection and toggles must remain hittable.
+   * `control-surfaces.css` (jsdom does no layout). A phone-width toolbar is
+   * over-full: the lockup, Search, action cluster and region fieldset compete
+   * for the same row. The lockup gives way. The Station chip has the parts
+   * `HeaderActions` renders, and the phone styles reduce it to its dot and
+   * chevron. The actions and the fieldset keep their width, so every control
+   * stays on screen and hittable.
    */
   describe.skipIf(!chromiumAvailable)('in a real browser', () => {
     let browser: Awaited<ReturnType<typeof chromium.launch>>;
@@ -1214,6 +1217,21 @@ describe('RegionToolbarControls', () => {
       const { container, unmount } = render(<RegionToolbarControls />);
       const regions = container.innerHTML;
       unmount();
+      const chip = render(
+        <button
+          type="button"
+          className="app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--connected app-toolbar__conn--compact"
+          aria-label="Workshop Station with a long name, Station menu"
+        >
+          <ConnectionStatusDot status="connected" size={7} />
+          <span className="app-toolbar__conn-label">
+            Workshop Station with a long name
+          </span>
+          <ArrowDownGlyph className="choice-caret" />
+        </button>,
+      );
+      const connection = chip.container.innerHTML;
+      chip.unmount();
       const css = `${resolveCssImports(INDEX_CSS_PATH)}\n${resolveCssImports(CONTROL_CSS_PATH)}`;
       assertNoImportsSurvive(css);
 
@@ -1232,10 +1250,9 @@ describe('RegionToolbarControls', () => {
         <span class="app-toolbar__brand" aria-hidden="true">Station on the workshop machine</span>
       </div>
       <div class="app-toolbar__spacer"></div>
+      <button type="button" class="app-toolbar__icon-btn app-toolbar__palette-entry app-toolbar__palette-entry--compact" aria-label="Search or run a command">⌕</button>
       <div class="app-toolbar__actions">
-        <button type="button" class="app-toolbar__icon-btn app-toolbar__conn app-toolbar__conn--compact" style="width:150px" aria-label="Choose Station">
-          <span class="app-toolbar__conn-label">Workshop Station with a long name</span>
-        </button>
+        ${connection}
         <button type="button" class="app-toolbar__icon-btn" aria-label="Notifications">!</button>
         <button type="button" class="app-toolbar__icon-btn" data-testid="last-action" aria-label="More actions">…</button>
       </div>
@@ -1251,7 +1268,9 @@ describe('RegionToolbarControls', () => {
           const first = toggles.at(0)?.getBoundingClientRect();
           const last = toggles.at(-1)?.getBoundingClientRect();
           const actions = [
-            ...document.querySelectorAll('.app-toolbar__actions > button'),
+            ...document.querySelectorAll(
+              '.app-toolbar__palette-entry, .app-toolbar__actions > button',
+            ),
           ];
           const hittable = [...actions, ...toggles].filter((button) => {
             const bounds = button.getBoundingClientRect();
@@ -1262,7 +1281,9 @@ describe('RegionToolbarControls', () => {
             return hit !== null && button.contains(hit);
           });
           return {
-            toggles: toggles.length,
+            toggleWidths: toggles.map(
+              (button) => button.getBoundingClientRect().width,
+            ),
             hittable: hittable.length,
             connectionWidth:
               document
@@ -1278,10 +1299,20 @@ describe('RegionToolbarControls', () => {
           };
         });
         // Bottom and Right: Left has no default toggle while it is unused.
-        expect(measured.toggles).toBe(2);
-        expect(measured.connectionWidth).toBeLessThan(150);
+        expect(measured.toggleWidths).toHaveLength(2);
+        // A fieldset that gives way squeezes its toggles along with it, so
+        // their own width is what shows it.
+        expect(Math.min(...measured.toggleWidths)).toBeGreaterThanOrEqual(44);
         expect(measured.connectionWidth).toBeGreaterThanOrEqual(44);
-        expect(measured.hittable).toBe(5);
+        expect(measured.hittable).toBe(6);
+        expect(
+          measured.lastActionRight,
+          'the last action ends outside the viewport',
+        ).toBeLessThanOrEqual(390);
+        expect(
+          measured.lastToggleRight,
+          'the last region toggle ends outside the viewport',
+        ).toBeLessThanOrEqual(390);
         expect(
           measured.lastToggleRight,
           'the last region toggle overflows its fieldset',

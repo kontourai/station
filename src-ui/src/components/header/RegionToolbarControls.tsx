@@ -26,9 +26,7 @@ import {
  * free — memoizing it is what livelocked React's `lazy` in station#1301.
  */
 const loadRegionChooserPanel = () =>
-  import('../../workspace-panes/RegionChooserPanel').then((module) => ({
-    default: module.RegionChooserPanel,
-  }));
+  import('../../workspace-panes/RegionChooserPanel');
 
 /**
  * `RegisteredSurface.icon` → a glyph from the one factory, so every icon in this

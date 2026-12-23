@@ -1,6 +1,8 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { seedDeveloperPreview } from './helpers/developer-previews';
+import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 // The Flow run console is a builtin layout component
 // ({ kind: 'builtin-component', name: 'flow-run-console' }) — this spec
@@ -183,6 +185,19 @@ const COMPLETED_CONSOLE = {
   },
 };
 
+async function openFlowConsole(page: Page) {
+  const [runs] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/projects/dev/flow/runs',
+    ),
+    page.goto('/projects/dev/layouts/flow-console'),
+  ]);
+  expect(runs.ok()).toBe(true);
+  expect(await runs.json()).toMatchObject({ success: true });
+}
+
 test.describe('Flow run console layout', () => {
   test.beforeEach(async ({ page }) => {
     await seedDeveloperPreview(page, 'experimentalFlowEnabled');
@@ -224,7 +239,7 @@ test.describe('Flow run console layout', () => {
   test('renders all project runs with gate outcomes and open expectations', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
 
     // Run list shows every run with id, definition, status, step, updated.
     const sidebar = page.getByRole('complementary', { name: 'Flow runs' });
@@ -247,10 +262,35 @@ test.describe('Flow run console layout', () => {
     ).toBeVisible();
   });
 
+  test('a refused run detail explains the denial and retries the selected run', async ({
+    page,
+  }) => {
+    let denied = true;
+    await page.route(
+      '**/api/projects/dev/flow/runs/dogfood-005-trust-surfaces/console',
+      (route) =>
+        denied
+          ? route.fulfill({
+              status: 403,
+              json: { success: false, error: 'Access denied' },
+            })
+          : route.fallback(),
+    );
+    await openFlowConsole(page);
+    const refusal = page.getByText('Station refused this device access.');
+    const gate = page.getByRole('region', { name: 'Gate implement-gate' });
+    await expect(refusal).toBeVisible();
+    await expect(gate).toHaveCount(0);
+    denied = false;
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await expect(gate).toBeVisible();
+    await expect(refusal).toHaveCount(0);
+  });
+
   test('selecting a run shows its evidence, verdicts, and report path', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
 
     await page
       .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
@@ -271,11 +311,69 @@ test.describe('Flow run console layout', () => {
     ).toBeVisible();
   });
 
-  test('inspects and keeps an exact Flow receipt without requiring existing Tasks', async ({
+  test('a phone can read the gate and select a report without horizontal scrolling', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openFlowConsole(page);
+    const gate = page.getByRole('region', { name: 'Gate implement-gate' });
+    await expect(gate).toBeVisible();
+    const inspect = gate.getByRole('button', { name: 'Inspect evaluation' });
+    expect((await inspect.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    const detail = page.locator('.flow-run-console__detail');
+    expect(await detail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0,
+    );
+    await page
+      .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
+      .click();
+    const copy = page.getByRole('button', { name: 'Copy report path' });
+    await copy.scrollIntoViewIfNeeded();
+    await expect(copy).toBeInViewport({ ratio: 1 });
+    expect(await detail.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(
+      0,
+    );
+  });
+
+  test.describe('phone Task picker', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('keeps search tappable with an empty Task list and returns to the gate', async ({
+      page,
+    }) => {
+      await page.route('**/api/tasks?projectId=dev', (route) =>
+        route.fulfill({ json: { success: true, data: [] } }),
+      );
+      await openFlowConsole(page);
+      const keep = page.getByRole('button', { name: /Keep gate evaluation/ });
+      await keep.tap();
+      const picker = page.getByRole('dialog', {
+        name: 'Keep gate evaluation in Task',
+      });
+      await expect(
+        picker.getByText('No Tasks in this project yet.'),
+      ).toBeVisible();
+      await expect(
+        picker.getByRole('button', { name: 'Add to Task' }),
+      ).toBeDisabled();
+      const search = picker.getByRole('searchbox', { name: 'Find a Task' });
+      await search.tap();
+      await expect(search).toBeFocused();
+      expect((await search.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await picker.getByRole('button', { name: 'Cancel' }).tap();
+      await expect(keep).toBeFocused();
+    });
+  });
+
+  test('inspects and keeps an exact Flow receipt in the selected Task', async ({
     page,
   }) => {
     let taskReads = 0;
-    let retained: unknown;
+    const retained: unknown[] = [];
     await page.route(
       '**/api/projects/dev/flow/runs/dogfood-005-trust-surfaces/gates/implement-gate/evaluations/018f4b67-7f1d-4e68-8e10-5eb8a4958c51',
       (route) =>
@@ -292,12 +390,12 @@ test.describe('Flow run console layout', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           success: true,
-          data: [{ id: 'task-a', title: 'Task A', status: 'open' }],
+          data: [{ id: 'task-a', title: 'Task A', status: 'todo' }],
         }),
       });
     });
     await page.route('**/api/tasks/task-a/references', async (route) => {
-      retained = route.request().postDataJSON();
+      retained.push(route.request().postDataJSON());
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -305,20 +403,24 @@ test.describe('Flow run console layout', () => {
       });
     });
 
-    const projectTaskList = page.waitForResponse((response) => {
-      const url = new URL(response.url());
+    await openFlowConsole(page);
+    const inspect = page.getByRole('button', { name: 'Inspect evaluation' });
+    // The Project shell can read Tasks before the console mounts.
+    await expect(inspect).toBeVisible();
+    const taskReadsBeforeInspect = taskReads;
+    await inspect.press('Enter');
+    const verdict = page.getByText(/Original verdict: wait/);
+    await expect(verdict).toBeVisible();
+    await expect(inspect).toBeFocused();
+    const ringBottom = await inspect.evaluate((button) => {
+      const style = getComputedStyle(button);
       return (
-        response.request().method() === 'GET' &&
-        url.pathname === '/api/tasks' &&
-        url.searchParams.get('projectId') === 'dev' &&
-        response.ok()
+        button.getBoundingClientRect().bottom +
+        parseFloat(style.outlineWidth) +
+        parseFloat(style.outlineOffset)
       );
     });
-    await page.goto('/projects/dev/layouts/flow-console');
-    await projectTaskList;
-    const taskReadsBeforeInspect = taskReads;
-    await page.getByRole('button', { name: 'Inspect evaluation' }).click();
-    await expect(page.getByText(/Original verdict: wait/)).toBeVisible();
+    expect((await verdict.boundingBox())?.y).toBeGreaterThan(ringBottom);
     expect(taskReads).toBe(taskReadsBeforeInspect);
 
     await page.getByRole('button', { name: /Keep gate evaluation/ }).click();
@@ -331,12 +433,6 @@ test.describe('Flow run console layout', () => {
       page.getByRole('button', { name: /Keep gate evaluation/ }),
     ).toBeFocused();
     expect(taskReads).toBeGreaterThan(taskReadsBeforeInspect);
-    expect(retained).toEqual({
-      kind: 'gate-evaluation',
-      ref: GATE_EVALUATION_REF,
-      sourceSurface: 'flow-console',
-    });
-
     const keep = page.getByRole('button', {
       name: /Keep gate evaluation/,
     });
@@ -359,6 +455,13 @@ test.describe('Flow run console layout', () => {
       page.getByRole('dialog', { name: 'Keep gate evaluation in Task' }),
     ).toHaveCount(0);
     await expect(keep).toBeFocused();
+    expect(retained).toEqual([
+      {
+        kind: 'gate-evaluation',
+        ref: GATE_EVALUATION_REF,
+        sourceSurface: 'flow-console',
+      },
+    ]);
   });
 
   test('shows the empty state for a project without runs', async ({ page }) => {
@@ -370,7 +473,7 @@ test.describe('Flow run console layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
 
     await expect(page.getByText(/No Flow runs yet/)).toBeVisible();
   });

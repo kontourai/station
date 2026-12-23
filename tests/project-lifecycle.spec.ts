@@ -672,6 +672,13 @@ test.describe('Project lifecycle', () => {
     await expect(
       page.getByRole('heading', { name: 'Git Project is ready' }),
     ).toBeVisible();
+    // The next thing to do is write, so the message box is ready to type in.
+    const message = page.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await expect(message).toBeFocused();
+    await page.keyboard.type('Plan the release');
+    await expect(message).toHaveValue('Plan the release');
     await expect(
       page.getByText('Project created', { exact: true }),
     ).toHaveCount(0);

@@ -299,12 +299,11 @@ export function useChatDockViewModel({
    * mobile header's branch, and the Files panel. Those all emit or consume
    * repo-RELATIVE paths that the Workspace File Preview pane resolves against
    * the PROJECT's
-   * `workingDirectory` (the active-work file action routes an exact File
-   * Preview intent through `setLayout(projectSlug, …, { openFilePreviewIntent })`
-   * → `config.workingDirectory`). Repointing them at a session cwd outside
-   * the project would list one repository's changed files while every deep
-   * link opened another's — the same class of lie this change removes,
-   * relocated one surface over. They are already gated on
+   * `workingDirectory` (the active-work file action opens a file from the
+   * directory its list was read in, `useChangedFileOpener`). Repointing them
+   * at a session cwd outside the project would list one repository's changed
+   * files while every deep link opened another's — the same class of lie this
+   * change removes, relocated one surface over. They are already gated on
    * `activeSession?.projectSlug`, so they are coherently the project's git
    * state, and they stay that way.
    */

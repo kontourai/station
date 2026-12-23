@@ -1,0 +1,13 @@
+{
+  "revision": "a2da49942f1cf5f3830c3e0cebdbdb9a2d750679",
+
+  "notes": [
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the launcher exchange and fragment capture. A refusal now carries the HTTP status to Connect for display. No change to minting, spending, cookies or the no-replay rule in the historical design.","inputs":["docs/design/local-bootstrap-token.md","src-ui/src/lib/local-ui-bootstrap.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Followed the tray link through the session gate to the Connect alert. The same fresh-link options remain available. The menu, destination and management command have not changed.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The removal notice still asks the user to reconnect with a new link or code. Connect renders the reason itself, separating a refused launcher link from a temporary sign-in limit. Operator consent and authorization requirements are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/components/LocalUiSessionGate.tsx","src-ui/src/lib/local-ui-bootstrap.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Compared the launcher handoff with the real Connect screen and the 403 and 429 regression cases. The screen now owns the explanation without changing pairing, request confirmation, recovery or package APIs.","inputs":["docs/reference/connect.md","src-ui/src/components/GuidedConnect.tsx"]}
+  ]
+}
