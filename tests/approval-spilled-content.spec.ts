@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { viewedContentPreimage } from '@kontourai/station-contracts/runtime-event-content';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import {
   installMockOrchestrationConversationEventWindow,
@@ -150,15 +151,12 @@ async function routeReadModel(
   );
 }
 
-async function openChat(
-  page: Page,
-  viewport: { width: number; height: number },
-  colorScheme: 'light' | 'dark',
-) {
+async function seedSession(page: Page) {
   await seedActiveChats(page, [
     {
       sessionId: 'session-1',
       conversationId: 'conv-1',
+      projectSlug: 'dev',
       agentSlug: 'dev-agent',
       model: 'claude-sonnet',
       provider: 'claude',
@@ -168,7 +166,40 @@ async function openChat(
     },
   ]);
   await installMockOrchestrationSse(page);
-  await seedOrchestrationRoutes(page);
+  await seedOrchestrationRoutes(page, {
+    executionBySession: {
+      'session-1': {
+        sessionId: 'session-1',
+        agentId: agentId('dev-agent'),
+        provider: 'claude',
+        engineConnectionId: 'claude',
+        model: 'claude-sonnet',
+      },
+    },
+  });
+}
+
+async function expectReachable(button: Locator) {
+  await expect(button).toBeEnabled();
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      button.evaluate((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return element.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+async function openChat(
+  page: Page,
+  viewport: { width: number; height: number },
+  colorScheme: 'light' | 'dark',
+) {
+  await seedSession(page);
   await installMockOrchestrationEventWindow(page, 'claude', {
     'session-1': EVENTS,
   });
@@ -230,7 +261,7 @@ async function openChat(
     });
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/projects/dev/layouts/code?chat=conv-1');
+  await page.goto('/?dock=open&maximize=true&chat=conv-1');
   await openChatRegion(page);
   await waitForMockOrchestrationSse(page);
   await page.evaluate((theme) => {
@@ -241,97 +272,61 @@ async function openChat(
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`a spilled approval offers Allow only after loading it whole at 1440 (${colorScheme})`, async ({
-    page,
-  }, testInfo) => {
-    const { release, posted, contentReads, binding } = await openChat(
+  for (const width of [1440, 390]) {
+    test(`a spilled approval offers Allow only after loading it whole at ${width} (${colorScheme})`, async ({
       page,
-      { width: 1440, height: 900 },
-      colorScheme,
-    );
-    const dock = page.locator('body');
-    await expect(
-      dock.getByText('Allow is offered once the full request has loaded.'),
-    ).toBeVisible();
-    await expect(dock.getByRole('button', { name: 'Allow once' })).toHaveCount(
-      0,
-    );
-    await expect(dock.getByRole('button', { name: 'Deny' })).toBeVisible();
-    expect(contentReads.length).toBeGreaterThan(0);
-    await settled(page);
-    await page.screenshot({
-      path: testInfo.outputPath(
-        `spilled-approval-loading-1440-${colorScheme}.png`,
-      ),
+    }, testInfo) => {
+      const { release, posted, contentReads, binding } = await openChat(
+        page,
+        { width, height: width === 390 ? 844 : 900 },
+        colorScheme,
+      );
+      const approval =
+        width === 390
+          ? page.getByRole('dialog', { name: /Needs approval/ })
+          : page.getByRole('region', { name: 'Chat dock', exact: true });
+      const allow = approval.getByRole('button', { name: 'Allow once' });
+      const deny = approval.getByRole('button', { name: 'Deny', exact: true });
+      await expect(
+        approval.getByText(
+          'Allow is offered once the full request has loaded.',
+        ),
+      ).toBeVisible();
+      await expect(allow).toHaveCount(0);
+      expect(contentReads.length).toBeGreaterThan(0);
+      await settled(page);
+      await expectReachable(deny);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `spilled-approval-loading-${width}-${colorScheme}.png`,
+        ),
+      });
+      release();
+      await expect(
+        approval.getByText('export const value1199 = 1199;'),
+      ).toBeAttached();
+      await settled(page);
+      await expectReachable(deny);
+      await expectReachable(allow);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `spilled-approval-loaded-${width}-${colorScheme}.png`,
+        ),
+      });
+      await allow.click();
+      await expect
+        .poll(() => posted.filter((c) => c.type === 'respondToRequest'))
+        .toMatchObject([
+          {
+            threadId: 'session-1',
+            requestId: 'approval-big',
+            expectedRequestEventId: 'evt-approval-big',
+            decision: 'accept',
+            viewedContentDigest: binding.viewedContentDigest,
+          },
+        ]);
     });
-
-    release();
-    const allow = dock.getByRole('button', { name: 'Allow once' });
-    await expect(allow).toBeVisible();
-    await expect(
-      dock.getByText('export const value1199 = 1199;'),
-    ).toBeAttached();
-    await settled(page);
-    await page.screenshot({
-      path: testInfo.outputPath(
-        `spilled-approval-loaded-1440-${colorScheme}.png`,
-      ),
-    });
-
-    await allow.click();
-    await expect
-      .poll(() => posted.filter((c) => c.type === 'respondToRequest'))
-      .toHaveLength(1);
-    const [answer] = posted.filter((c) => c.type === 'respondToRequest');
-    expect(answer).toMatchObject({
-      requestId: 'approval-big',
-      expectedRequestEventId: 'evt-approval-big',
-      decision: 'accept',
-      viewedContentDigest: binding.viewedContentDigest,
-    });
-  });
-
-  test(`a spilled approval offers Allow only after loading it whole at 390 (${colorScheme})`, async ({
-    page,
-  }, testInfo) => {
-    const { release } = await openChat(
-      page,
-      { width: 390, height: 844 },
-      colorScheme,
-    );
-    const sheet = page.getByRole('dialog', { name: /Needs approval/ });
-    await expect(sheet).toBeVisible();
-    await expect(
-      sheet.getByText('Allow is offered once the full request has loaded.'),
-    ).toBeVisible();
-    await expect(sheet.getByRole('button', { name: 'Allow once' })).toHaveCount(
-      0,
-    );
-    await settled(page);
-    await page.screenshot({
-      path: testInfo.outputPath(
-        `spilled-approval-loading-390-${colorScheme}.png`,
-      ),
-    });
-    release();
-    await expect(
-      sheet.getByRole('button', { name: 'Allow once' }),
-    ).toBeVisible();
-    // However long the loaded request, the decision stays on screen.
-    await expect(
-      sheet.getByText('export const value1199 = 1199;'),
-    ).toBeAttached();
-    await settled(page);
-    await expect(
-      sheet.getByRole('button', { name: 'Allow once' }),
-    ).toBeInViewport();
-    await expect(sheet.getByRole('button', { name: 'Deny' })).toBeInViewport();
-    await page.screenshot({
-      path: testInfo.outputPath(
-        `spilled-approval-loaded-390-${colorScheme}.png`,
-      ),
-    });
-  });
+  }
 }
 
 const PROMPT = Array.from(
@@ -400,20 +395,7 @@ for (const [colorScheme, width, height] of [
   test(`spilled history loads on request at ${width} (${colorScheme})`, async ({
     page,
   }, testInfo) => {
-    await seedActiveChats(page, [
-      {
-        sessionId: 'session-1',
-        conversationId: 'conv-1',
-        agentSlug: 'dev-agent',
-        model: 'claude-sonnet',
-        provider: 'claude',
-        orchestrationSessionStarted: true,
-        ephemeralMessages: [],
-        inputHistory: [],
-      },
-    ]);
-    await installMockOrchestrationSse(page);
-    await seedOrchestrationRoutes(page);
+    await seedSession(page);
     await installMockOrchestrationEventWindow(page, 'claude', {
       'session-1': HISTORY,
     });
@@ -439,7 +421,7 @@ for (const [colorScheme, width, height] of [
       },
     );
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await page.goto('/?dock=open&maximize=true&chat=conv-1');
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
     await page.evaluate((theme) => {

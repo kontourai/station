@@ -35,7 +35,9 @@ const NATIVE_MENU_TARGETS = [
  *   in the native menu, and Station has no replacement for them. A checkbox,
  *   radio, range or button input has none of those, so it is not one.
  * - A press ON the selected text: the user selected it and asked for the menu
- *   that acts on it (Copy, Look Up, Share).
+ *   that acts on it (Copy, Look Up, Share). A menu with no pointer or no
+ *   button (the keyboard's menu key, or Android re-showing its selection
+ *   toolbar after a handle drag) acts on a selection inside its target.
  */
 export function wantsNativeContextMenu(event: {
   shiftKey: boolean;
@@ -52,7 +54,12 @@ export function wantsNativeContextMenu(event: {
   if (!selection || selection.isCollapsed) return false;
   // The keyboard's menu key has no pointer (engines report 0, 0): it acts on
   // the focus, so a selection anywhere in the target is the selection meant.
-  const pointless = event.clientX === 0 && event.clientY === 0;
+  // No button at all (-1) is the platform raising its own selection menu:
+  // Android's WebView sends one when a selection-handle drag ends, at a point
+  // just outside the selected text, and cancelling it hides the toolbar
+  // (Copy, Share, Cite) until the next long-press.
+  const pointless =
+    event.button === -1 || (event.clientX === 0 && event.clientY === 0);
   for (let index = 0; index < selection.rangeCount; index += 1) {
     const range = selection.getRangeAt(index);
     if (pointless) {

@@ -170,6 +170,12 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 
+// The Help menu starts a chat from a prompt, which this file never presses.
+vi.mock('../hooks/useActiveChatSessions', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useActiveChatSessions')>()),
+  useLaunchChat: () => async () => {},
+}));
+
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({
     isDesktop: false,
@@ -231,6 +237,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   useNotificationsQuery: () => ({ data: [], isLoading: false }),
   // The phone overflow's Live work row reads the session inventory.
   useOrchestrationSessionsQuery: () => ({ data: [], isError: false }),
+  // The Help menu picks an Agent for its suggested prompts from this.
+  useEngineConnectionsQuery: () => ({ data: [] }),
 }));
 
 // The sidebar footer's account control names the signed-in user's initials.
@@ -245,6 +253,7 @@ vi.mock('../contexts/AuthContext', () => ({
  * driving them directly is what lets a shape mount exactly one menu open.
  */
 const viewModel = vi.hoisted(() => ({
+  closeHelp: vi.fn(),
   showHelp: false,
   showNotifications: false,
   showOverflow: false,
@@ -253,7 +262,7 @@ const viewModel = vi.hoisted(() => ({
 vi.mock('../components/header/useHeaderViewModel', () => ({
   useHeaderViewModel: () => ({
     breadcrumb: null,
-    closeHelp: () => {},
+    closeHelp: viewModel.closeHelp,
     closeNotifications: () => {},
     closeOverflow: () => {},
     goHome: () => {},
@@ -387,6 +396,8 @@ interface Shape {
   readonly device: 'phone' | 'desktop' | 'tablet';
   /** The backdrop this menu renders, by accessible name. */
   readonly backdropLabel: string;
+  /** A row only the loaded menu has, where another state shares its backdrop. */
+  readonly menuRow?: string;
   /**
    * The control that OPENS this menu, by accessible name, where the chrome has
    * one. `null` where it genuinely does not: `HelpMenu` is opened from a row
@@ -429,6 +440,8 @@ const SHAPES: readonly Shape[] = [
     viewport: PHONE,
     device: 'phone',
     backdropLabel: 'Close help menu',
+    // Its loading and failed states draw the same backdrop.
+    menuRow: 'Report a problem',
     openerLabel: null,
   },
   {
@@ -437,6 +450,8 @@ const SHAPES: readonly Shape[] = [
     viewport: DESKTOP,
     device: 'desktop',
     backdropLabel: 'Close help menu',
+    // Its loading and failed states draw the same backdrop.
+    menuRow: 'Report a problem',
     openerLabel: null,
   },
   {
@@ -719,6 +734,8 @@ async function renderShellMarkup(
         { cause },
       );
     }
+    if (shape.menuRow)
+      await screen.findByRole('button', { name: shape.menuRow });
   }
 
   return document.body.innerHTML;
@@ -859,6 +876,18 @@ describe.skipIf(!chromiumAvailable)(
         await page.close();
       }
     }
+
+    test.each(SHAPES.filter(({ menu }) => menu === 'help'))(
+      'a press on its backdrop closes $name',
+      async (shape) => {
+        await renderShellMarkup(shape, await measureTrigger(shape));
+        viewModel.closeHelp.mockClear();
+        const backdrop = screen.getByLabelText(shape.backdropLabel);
+        fireEvent.pointerDown(backdrop);
+        fireEvent.click(backdrop);
+        expect(viewModel.closeHelp).toHaveBeenCalledOnce();
+      },
+    );
 
     test.each(SHAPES.filter(({ menu }) => menu === 'overflow'))(
       'keeps the header navigation menu above the fixed mobile chrome',

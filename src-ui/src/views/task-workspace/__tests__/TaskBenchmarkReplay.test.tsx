@@ -12,6 +12,7 @@ import type {
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -46,6 +47,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
   authenticatedFetch: fixture.fetch,
 }));
 
+import { setShowEstimatedCosts } from '../../../lib/cost-formatting';
 import { TaskBenchmarkPanel } from '../TaskBenchmarkPanel';
 
 const SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
@@ -428,9 +430,15 @@ describe('TaskBenchmarkReplay (#6583)', () => {
     const run = await screen.findByTestId('task-benchmark-replay-run');
     const row = (label: string) =>
       within(run).getByRole('rowheader', { name: label }).closest('tr')!;
-    expect(within(row('Reported cost')).getByText('$0.42')).toBeTruthy();
-    expect(within(row('Reported cost')).getByText('Not reported')).toBeTruthy();
-    expect(within(row('Tokens in / out')).getByText('1200 / 300')).toBeTruthy();
+    expect(within(row('Cost')).getByText('$0.4200 est.')).toBeTruthy();
+    expect(within(row('Cost')).getByText('Not reported')).toBeTruthy();
+    expect(
+      within(row('Tokens in')).getByText((1200).toLocaleString()),
+    ).toBeTruthy();
+    expect(within(row('Tokens out')).getByText('300')).toBeTruthy();
+    expect(
+      within(run).queryByRole('rowheader', { name: 'Total tokens' }),
+    ).toBeNull();
     expect(
       within(row('Model score')).getAllByText('No grader ran'),
     ).toHaveLength(2);
@@ -442,6 +450,61 @@ describe('TaskBenchmarkReplay (#6583)', () => {
     expect(
       within(run).getByText('Later commits were in Git history'),
     ).toBeTruthy();
+  });
+
+  test('keeps partial counts, measured zero and hidden estimates distinct', async () => {
+    const arms = [
+      { ...RUN.arms[0]!, observed: { costUsd: 0.001, inputTokens: 1234567 } },
+      {
+        ...RUN.arms[1]!,
+        observed: { costUsd: 0, outputTokens: 0, totalTokens: 0 },
+      },
+      {
+        ...RUN.arms[1]!,
+        index: 2,
+        label: 'Total only',
+        observed: { costUsd: 0.00001, totalTokens: 7391 },
+      },
+    ];
+    route({
+      draft: () => ok(DRAFT),
+      runs: () => ok({ runs: [{ ...RUN, arms }] }),
+    });
+    renderPanel();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create benchmark case' }),
+    );
+    const table = await screen.findByRole('table', {
+      name: 'Model comparison',
+    });
+    const values = (name: string) => {
+      const row = within(table).getByRole('rowheader', { name }).closest('tr')!;
+      return within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    };
+    expect(values('Tokens in')).toEqual([
+      (1234567).toLocaleString(),
+      'Not reported',
+      'Not reported',
+    ]);
+    expect(values('Tokens out')).toEqual(['Not reported', '0', 'Not reported']);
+    expect(values('Total tokens')).toEqual([
+      'Not reported',
+      '0',
+      (7391).toLocaleString(),
+    ]);
+    expect(values('Cost')).toEqual(['$0.0010 est.', '$0.0000', '<$0.0001']);
+    try {
+      act(() => setShowEstimatedCosts(false));
+      expect(values('Cost')).toEqual([
+        'Estimate hidden',
+        '$0.0000',
+        '<$0.0001',
+      ]);
+    } finally {
+      act(() => setShowEstimatedCosts(true));
+    }
   });
 
   test('records the operator’s verdict and opens an arm’s chat', async () => {

@@ -725,9 +725,12 @@
   flex-wrap: nowrap;
   overflow-x: auto;
 }
+.task-review[data-mobile] .review-items > * {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
 .task-review[data-mobile] .review-items .review-items__item {
   width: auto;
-  flex: 0 0 auto;
 }
 .task-review[data-mobile] .review-outline {
   display: none;
@@ -855,9 +858,6 @@
   width: 100%;
   max-height: 60vh;
   background: var(--k-bg);
-}
-.task-review[data-mobile] .review-items__screens {
-  flex: 0 0 auto;
 }
 .task-review .review-evidence .review-chip:disabled {
   opacity: 1;

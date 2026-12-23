@@ -139,6 +139,7 @@ describe('FlowGateVerdictCard', () => {
           verdict: 'route-back',
           gateId: 'verify',
           summary: 'Verification gate failed.',
+          missing: ['unit-test-report'],
           nextAction: 'Fix the failing unit tests, then request completion.',
           routeBackTo: 'implement',
           attempt: 2,
@@ -148,6 +149,7 @@ describe('FlowGateVerdictCard', () => {
     );
 
     expect(screen.getByText('Flow gate routed work back')).toBeTruthy();
+    expect(screen.getByText('unit-test-report')).toBeTruthy();
     expect(
       screen.getByText('Fix the failing unit tests, then request completion.'),
     ).toBeTruthy();
@@ -163,6 +165,7 @@ describe('FlowGateVerdictCard', () => {
           runId: 'session-thread-1',
           verdict: 'block',
           summary: 'Attempt budget exhausted.',
+          missing: ['build-report'],
           exceptionRequired: true,
         }}
       />,
@@ -170,6 +173,7 @@ describe('FlowGateVerdictCard', () => {
 
     expect(screen.getByText('Flow gate blocked completion')).toBeTruthy();
     expect(screen.getByText('Attempt budget exhausted.')).toBeTruthy();
+    expect(screen.getByText('build-report')).toBeTruthy();
     expect(
       screen.getByText('A human-accepted exception is required to proceed.'),
     ).toBeTruthy();

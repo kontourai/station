@@ -1768,6 +1768,60 @@ function projectDetailFixture(
     });
 }
 
+/**
+ * `GET /api/projects/:slug/layouts` fixture for a project with no stored
+ * layouts (`layoutCount: 0` above counts stored ones). The route still lists
+ * the built-in Tasks view for it, so an empty list is not one of its answers.
+ */
+function projectLayoutsFixture(
+  project: GalleryProjectFixture,
+): (route: Route) => Promise<void> {
+  const { slug, name, type, icon, description } = BUILTIN_TASKS_LAYOUT;
+  return (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: [
+          {
+            id: `p-${project.slug}:${slug}`,
+            projectSlug: project.slug,
+            slug,
+            name,
+            type,
+            icon,
+            description,
+            origin: 'builtin',
+            presentation: 'tabs',
+          },
+        ],
+      },
+    });
+  };
+}
+
+/**
+ * Home offers "Last project" only once it has resolved the first project from
+ * that project's layouts, so the card proves the workspace loaded: a loading,
+ * failed or empty Home has none. A phone's full-screen dock hides Home but
+ * keeps it mounted, so only a wider screen can show the card.
+ */
+async function expectGalleryHomeResolved(
+  page: Page,
+  project: GalleryProjectFixture,
+): Promise<void> {
+  const lastProject = page
+    .locator('#station-main .home-view__action')
+    .filter({ hasText: 'Last project' })
+    .filter({ hasText: project.name });
+  if ((page.viewportSize()?.width ?? 0) > 600)
+    await expect(lastProject).toBeVisible();
+  else await expect(lastProject).toBeAttached();
+  // Absent from the document, not only covered by a dialog or the dock.
+  await expect(page.getByText("Couldn't load your workspace")).toHaveCount(0);
+}
+
 /** Keep the selected Project fixture available through both captures. */
 function overlayDockProjectMismatchHooks(
   resyncOnly = false,
@@ -2006,7 +2060,7 @@ async function chooseGalleryNewChatProject(
   ).toBeVisible();
 }
 
-/** Keep selected Project list/detail fixtures alive until the capture finishes. */
+/** Keep selected Project list/detail/layouts fixtures alive until the capture finishes. */
 function withGalleryProjectsList(
   projects: GalleryProjectFixture[],
   assertions: (page: Page) => Promise<void>,
@@ -2106,10 +2160,19 @@ function withGalleryProjectsList(
             `**/api/projects/${project.slug}`,
             projectDetailFixture(project),
           ),
+          await withRoute(
+            page,
+            `**/api/projects/${project.slug}/layouts`,
+            projectLayoutsFixture(project),
+          ),
         );
       }
     },
-    afterGoto: assertions,
+    afterGoto: async (page) => {
+      await assertions(page);
+      // After the scene's own steps: this is the state being photographed.
+      if (projects[0]) await expectGalleryHomeResolved(page, projects[0]);
+    },
     cleanup: async () => {
       for (const cleanup of cleanups) await cleanup();
       cleanups = [];

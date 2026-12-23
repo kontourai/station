@@ -98,7 +98,9 @@ export function createUiModuleGraph(rootDir = process.cwd()) {
   const host = ts.createCompilerHost(options);
   const cache = new Map();
 
-  const resolveSpecifier = (spec, containingFile) => {
+  const resolveSpecifier = (specifier, containingFile) => {
+    // Vite's `?inline`, `?raw` and `?url` change how a file loads, not which.
+    const spec = specifier.replace(/\?.*$/, '');
     if (spec.endsWith('.css')) {
       // TypeScript does not resolve stylesheet specifiers; apply the same
       // relative/`paths` rules it would, against the file system.

@@ -764,7 +764,13 @@ function WorkspaceReadinessPane({ instance }: BuiltinWorkspacePaneProps) {
         identity={{ state: 'pane-instance-invalid' }}
       />
     );
-  return <ReadinessInspectorContent projectSlug={identity.project.slug} />;
+  return (
+    <ReadinessInspectorContent
+      key={identity.project.id}
+      projectId={identity.project.id}
+      projectSlug={identity.project.slug}
+    />
+  );
 }
 
 function WorkspaceTrustPane({ instance }: BuiltinWorkspacePaneProps) {

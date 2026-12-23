@@ -24,10 +24,10 @@ name: "PR: Gallery"
 # rule that decides whether its own screens are photographed, and every
 # failure of it answers relevant=true.
 #
-# After composition, use the UI import graph only for fully mapped UI
-# changes. Targeted failures stay red (the base judge requires a full run).
-# Nightly and full-checks capture every screen. A change that maps to no
-# specific screens captures nothing here and is left to Nightly.
+# After composition, the UI import graph maps the changed UI files to their
+# screens. Targeted failures stay red (the base judge requires a full run).
+# Nightly and full-checks capture every screen. Other changed inputs, and a
+# change whose UI files map to no specific screens, are left to Nightly.
 # PRs capture their head MERGED INTO THE CURRENT BASE, not the bare head.
 # #4898's last capture photographed a head that predated #4931's new
 # child-chat screens and assertion, passed, landed, and turned four screens

@@ -462,13 +462,15 @@ syncBuiltinESMExports();
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      expect(
-        await apiJson(page, '/api/feature-previews/task-review', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: true }),
-        }),
-      ).toMatchObject({ success: true });
+      for (const preview of ['task-review', 'walkthroughs']) {
+        expect(
+          await apiJson(page, `/api/feature-previews/${preview}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: true }),
+          }),
+        ).toMatchObject({ success: true });
+      }
       const repo = join(root, 'project');
       await createRepository(repo, 'review-demo');
       commit = (
@@ -595,6 +597,21 @@ syncBuiltinESMExports();
       );
       await expect(card.locator('.review-thread__state')).toHaveText('Open');
       await shots(page, info, 'review');
+      await page.setViewportSize({ width: 390, height: 1000 });
+      const hint = page
+        .getByRole('navigation', { name: 'Review items' })
+        .getByText('Ask the lead agent to record a clip.', { exact: true });
+      await expect(hint).toBeVisible();
+      await hint.evaluate((item) =>
+        item.scrollIntoView({ block: 'nearest', inline: 'center' }),
+      );
+      await expect(hint).toBeInViewport({ ratio: 1 });
+      const lines = await hint.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getClientRects().length;
+      });
+      expect(lines).toBeLessThanOrEqual(2);
     });
 
     test('renders a seeded Task walkthrough in Screens and its player', async ({
@@ -611,13 +628,6 @@ syncBuiltinESMExports();
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      expect(
-        await apiJson(page, '/api/feature-previews/walkthroughs', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled: true }),
-        }),
-      ).toMatchObject({ success: true });
       const current = await apiJson<{
         data: { projectId: string; id: string; createdAt: string };
       }>(page, `/api/tasks/${taskId}`);

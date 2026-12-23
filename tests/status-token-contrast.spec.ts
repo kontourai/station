@@ -776,8 +776,7 @@ interface ConvertedSurface {
    * It must paint a *translucent* fill. Without this a tint-only surface is
    * an inert assertion: its text colour comes from a token the tint work did not
    * touch, so reverting the tint leaves the ratio comfortable and the test
-   * green. Proven by fault injection — `.coding-inspector__cta-action` passed
-   * against the pre-fix build until this was added.
+   * green.
    */
   tinted?: boolean;
 }
@@ -873,19 +872,14 @@ const CONVERTED_SUITES: Array<{
     backdrop: '--bg-secondary',
     surfaces: [
       {
-        // A 12% accent tint, so asserted translucent-but-painted rather than
-        // opaque. Its label is --text-primary, which this issue did not
-        // change, so the tint is the only thing this test can be watching.
-        name: '.coding-inspector__cta-action',
-        chain: ['coding-inspector__cta-action'],
+        name: '.coding-inspector__cta-note',
+        chain: ['coding-inspector__cta-note'],
         recolours: true,
-        tinted: true,
       },
       {
-        name: '.coding-inspector__cta-command',
-        chain: ['coding-inspector__cta-command'],
+        name: '.coding-inspector__cta-link',
+        chain: ['coding-inspector__cta-link'],
         recolours: true,
-        opaque: true,
       },
       {
         name: '.status-pill--active',

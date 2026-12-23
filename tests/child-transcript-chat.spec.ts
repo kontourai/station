@@ -75,7 +75,10 @@ const childEntries: ChildWorkTranscriptEntry[] = [
 const earlier = 'conv-running-earlier';
 async function seed(
   page: import('@playwright/test').Page,
-  { includeTool = false } = {},
+  {
+    includeTool = false,
+    sessionListHeld,
+  }: { includeTool?: boolean; sessionListHeld?: Promise<void> } = {},
 ) {
   await seedOrchestrationRoutes(page);
   await mockShellRecoveryStatus(page);
@@ -171,8 +174,14 @@ async function seed(
     createdAt: '2026-07-19T09:00:00Z',
     updatedAt: '2026-07-19T09:30:00Z',
   };
-  await page.route('**/api/orchestration/sessions/read-model', (route) =>
-    route.fulfill({ json: { success: true, data: [session, earlierSession] } }),
+  await page.route(
+    '**/api/orchestration/sessions/read-model',
+    async (route) => {
+      await sessionListHeld;
+      await route.fulfill({
+        json: { success: true, data: [session, earlierSession] },
+      });
+    },
   );
   await page.route(`**/api/orchestration/sessions/${parent}`, (route) =>
     route.request().method() === 'GET'
@@ -550,14 +559,11 @@ test('tool success has readable contrast in active, parent and child chat cards'
   }
 });
 
-test('a child an earlier session of the working conversation reported opens over the working chat, and back lands on it', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await seed(page);
-  await page.goto(
-    `/?dock=open&chat=${parent}&surface=chat&session=${earlier}&child=child-review&childTitle=Review+files`,
-  );
+const earlierChildUrl = `/?dock=open&chat=${parent}&surface=chat&session=${earlier}&child=child-review&childTitle=Review+files`;
+/** The child is open over the working chat, and its parent crumb returns there. */
+async function expectChildOverWorkingChat(
+  page: import('@playwright/test').Page,
+) {
   const trail = page.getByRole('navigation', { name: 'Chat breadcrumb' });
   await expect(
     page
@@ -570,6 +576,43 @@ test('a child an earlier session of the working conversation reported opens over
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Parent answer with a child review.');
   await expect(page.locator('.imported-conversation-pane')).toHaveCount(0);
+}
+
+test('a child an earlier session of the working conversation reported opens over the working chat, and back lands on it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await seed(page);
+  await page.goto(earlierChildUrl);
+  await expectChildOverWorkingChat(page);
+});
+
+test('an earlier session’s child waits for the session list that places it in the working chat', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  let release!: () => void;
+  const sessionListHeld = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await seed(page, { sessionListHeld });
+  try {
+    await page.goto(earlierChildUrl);
+    // The link was taken in and the working chat is bound, but no list has
+    // said whose session the child's reporter is.
+    await expect(page).not.toHaveURL(/[?&]child=/, { timeout: 15_000 });
+    await expect(page.locator('.chat-dock__active-identity-title')).toHaveText(
+      parentTitle,
+      { timeout: 15_000 },
+    );
+    await expect(
+      page.getByRole('navigation', { name: 'Chat breadcrumb' }),
+    ).toHaveCount(0);
+    await expect(page.locator('.imported-conversation-pane')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expectChildOverWorkingChat(page);
 });
 
 test('legacy Activity session URL reads that exact session in Chat', async ({

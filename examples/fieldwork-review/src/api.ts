@@ -23,9 +23,19 @@ export async function requestJson<T>(
   const response = await fetch(url, init);
   const body = (await response.json()) as T & ApiErrorBody;
   if (!response.ok || body.success === false) {
-    throw new Error(body.error || `Request failed (${response.status})`);
+    throw Object.assign(
+      new Error(body.error || `Request failed (${response.status})`),
+      { refused: response.status < 500 },
+    );
   }
   return body;
+}
+
+/** The server's own reason for a refusal; a fault has none to give. */
+export function refusalText(error: unknown) {
+  return error instanceof Error && 'refused' in error && error.refused
+    ? error.message
+    : null;
 }
 
 export function errorText(error: unknown) {

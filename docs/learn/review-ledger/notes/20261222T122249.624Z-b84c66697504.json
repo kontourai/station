@@ -1,0 +1,33 @@
+{
+  "revision": "39385ab490e2935709530b6d1e35cdf4ed232ff3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The dock now reads a new chat request as one object and decides its first send once. The same prompt, files, selection, sign-in binding and refusal reach the composer and the first send. No claim on this page about dock layout, placement, shortcuts, settings or navigation changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The hook keeps the opening request instead of copying its fields. A plain New chat still restores the text kept for its Project, a request with content still replaces it, and closing clears it. The described New chat and child chat behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The hook keeps the opening request instead of copying its fields. A plain New chat still restores the text kept for its Project, a request with content still replaces it, and closing clears it. The described New chat and child chat behavior is unchanged.","inputs":["src-ui/src/components/chat-dock/useChatDockOverlays.ts"]}
+  ]
+}

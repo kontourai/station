@@ -1,18 +1,21 @@
 import type {
   SessionGoal,
+  SessionGoalCapability,
   SessionGoalCommand,
 } from '@kontourai/station-contracts/session-goal';
 import {
   useSessionGoalMutation,
   useSessionGoalQuery,
 } from '@kontourai/station-sdk/session-goals';
-import { useId, useState } from 'react';
+import { Field, Input } from '@kontourai/ui/react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonBlock } from '../state';
+import './SessionGoalControl.css';
 
 /**
  * The usage line, from only what the implementation reported: an absent
@@ -21,10 +24,10 @@ import { ErrorState, SkeletonBlock } from '../state';
 function goalUsage(goal: SessionGoal): string | undefined {
   const parts = [
     ...(goal.tokensUsed !== undefined
-      ? [`${goal.tokensUsed} tokens used`]
+      ? [`${goal.tokensUsed.toLocaleString()} tokens used`]
       : []),
     ...(goal.tokenBudget !== undefined
-      ? [`${goal.tokenBudget ?? 'No'} token budget`]
+      ? [`${goal.tokenBudget?.toLocaleString() ?? 'No'} token budget`]
       : []),
     ...(goal.timeUsedSeconds !== undefined ? [`${goal.timeUsedSeconds}s`] : []),
   ];
@@ -72,21 +75,48 @@ function GoalSurface({
   const query = useSessionGoalQuery(sessionId, scope);
   const mutation = useSessionGoalMutation(sessionId, scope);
   const [message, setMessage] = useState('');
-  const [editing, setEditing] = useState(false);
+  /**
+   * What the engine accepted when the editor opened. The query withholds its
+   * data during every re-read, and a refused save causes one, so the open
+   * editor reads this instead and keeps the draft and the focus in place.
+   */
+  const [editing, setEditing] = useState<SessionGoalCapability | null>(null);
   const [objective, setObjective] = useState('');
   const [budget, setBudget] = useState('');
   const objectiveId = useId();
   const budgetId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
+  const objectiveRef = useRef<HTMLTextAreaElement>(null);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const closeEditor = () => {
+    returnFocus.current = true;
+    setEditing(null);
+  };
+  useEffect(() => {
+    if (editing) objectiveRef.current?.focus();
+  }, [editing]);
+  useEffect(() => {
+    // After a save the button returns only once the goal has been read again, and is
+    // enabled once the mutation has settled.
+    if (!returnFocus.current || !editRef.current || editRef.current.disabled)
+      return;
+    returnFocus.current = false;
+    // Closing the editor drops focus to the page or the dialog around this.
+    // Anywhere else is where the reader has since gone.
+    if (document.activeElement?.contains(sectionRef.current))
+      editRef.current.focus();
+  });
   const submit = async (command: SessionGoalCommand) => {
     setMessage('');
     try {
       const result = await mutation.mutateAsync(command);
       if (result.state === 'applied') {
-        setEditing(false);
+        closeEditor();
         setMessage('Goal updated.');
       } else if (result.state === 'indeterminate') {
         setMessage(
-          'The outcome is unconfirmed. Refresh and inspect before trying again.',
+          'Couldn’t confirm the change. Check the current goal before trying again.',
         );
       } else
         setMessage(
@@ -96,7 +126,7 @@ function GoalSurface({
         );
     } catch {
       setMessage(
-        'The outcome could not be confirmed. Refresh and inspect before trying again.',
+        'Couldn’t confirm the change. Check the current goal before trying again.',
       );
     }
   };
@@ -116,11 +146,106 @@ function GoalSurface({
     notation: 'compact',
     maximumFractionDigits: 1,
   });
+  const canSet =
+    data?.state === 'available' && data.capability.operations.includes('set');
+  const saveBlocked = mutation.isPending || !canSet;
+  const refresh = {
+    key: 'refresh',
+    label: 'Refresh goal',
+    disabled: query.isFetching || mutation.isPending,
+    onSelect: () => void query.refetch(),
+  };
   return (
-    <section className="chat-settings__section" aria-label="Session goal">
-      <h4>Session goal</h4>
+    <section
+      ref={sectionRef}
+      className="chat-settings__section session-goal content-stack"
+      aria-label="Session goal"
+    >
+      <div className="session-goal__head">
+        <h4>Session goal</h4>
+        {data?.state === 'available' && (
+          <StatusChip>
+            {goal ? goalStatusLabel[goal.status] : 'No goal'}
+          </StatusChip>
+        )}
+      </div>
+      {editing && (
+        <form
+          className="content-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (saveBlocked) return;
+            const tokenBudget = budget.trim() ? Number(budget) : null;
+            if (
+              tokenBudget !== null &&
+              (!Number.isSafeInteger(tokenBudget) || tokenBudget <= 0)
+            ) {
+              setMessage('Enter a positive whole token budget.');
+              return;
+            }
+            void submit({ operation: 'set', objective, tokenBudget });
+          }}
+        >
+          <Field
+            label="Objective"
+            htmlFor={objectiveId}
+            hint="Saves as paused. Station can’t run goals yet."
+          >
+            <textarea
+              ref={objectiveRef}
+              id={objectiveId}
+              className="control control--textarea"
+              rows={3}
+              value={objective}
+              maxLength={editing.maxObjectiveChars}
+              required
+              onChange={(event) => setObjective(event.target.value)}
+            />
+          </Field>
+          {editing.tokenBudget !== 'unsupported' && (
+            <Field label="Token budget (optional)" htmlFor={budgetId}>
+              <Input
+                id={budgetId}
+                type="number"
+                min="1"
+                step="1"
+                value={budget}
+                onChange={(event) => setBudget(event.target.value)}
+              />
+            </Field>
+          )}
+          <ActionRow
+            primaryFirst
+            overflowLabel="More goal actions"
+            primary={
+              // Blocked without `disabled`, which would drop keyboard focus.
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!objective.trim()}
+                aria-disabled={saveBlocked || undefined}
+              >
+                Save paused goal
+              </Button>
+            }
+            secondary={
+              <Button
+                aria-disabled={mutation.isPending || undefined}
+                onClick={() => {
+                  if (mutation.isPending) return;
+                  setMessage('');
+                  closeEditor();
+                }}
+              >
+                Cancel
+              </Button>
+            }
+            overflow={[refresh]}
+          />
+        </form>
+      )}
       {query.isFetching || query.isPending ? (
-        <SkeletonBlock count={1} label="Loading goal" />
+        !editing && <SkeletonBlock count={1} label="Loading goal" />
       ) : query.error ? (
         <ErrorState
           variant="compact"
@@ -133,159 +258,85 @@ function GoalSurface({
         <p>
           The engine session is unavailable. Continue the chat, then refresh.
         </p>
-      ) : data?.state === 'available' ? (
+      ) : goal && !editing ? (
         <>
-          <p>
-            {!inInspector &&
-              (data.capability.implementation === 'engine'
-                ? 'Engine-owned · '
-                : 'Station-owned · ')}
-            <StatusChip>
-              {data.goal
-                ? inInspector
-                  ? goalStatusLabel[data.goal.status]
-                  : data.goal.status
-                : 'No goal'}
-            </StatusChip>
-          </p>
-          {data.goal && (
-            <>
-              <p>{data.goal.objective}</p>
-              {showBudget ? (
-                <div>
-                  <div>
-                    Token budget {tokens.format(tokensUsed)} of{' '}
-                    {tokens.format(tokenBudget)}
-                  </div>
-                  <meter
-                    aria-label="Token budget"
-                    value={tokensUsed}
-                    max={tokenBudget}
-                  />
-                  <div>The engine enforces the budget.</div>
-                </div>
-              ) : (
-                goalUsage(data.goal) && <p>{goalUsage(data.goal)}</p>
-              )}
-            </>
-          )}
-          {!inInspector && data.capability.operations.includes('set') && (
-            <p>
-              Save a paused objective. Automatic goal execution is not available
-              in Station yet.
-            </p>
-          )}
-          {editing ? (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                const tokenBudget = budget.trim() ? Number(budget) : null;
-                if (
-                  tokenBudget !== null &&
-                  (!Number.isSafeInteger(tokenBudget) || tokenBudget <= 0)
-                ) {
-                  setMessage('Enter a positive whole token budget.');
-                  return;
-                }
-                void submit({ operation: 'set', objective, tokenBudget });
-              }}
-            >
-              <label htmlFor={objectiveId}>Objective</label>
-              <textarea
-                id={objectiveId}
-                className="editor-input"
-                value={objective}
-                maxLength={data.capability.maxObjectiveChars}
-                required
-                onChange={(event) => setObjective(event.target.value)}
-              />
-              {data.capability.tokenBudget !== 'unsupported' && (
-                <>
-                  <label htmlFor={budgetId}>Token budget (optional)</label>
-                  <input
-                    id={budgetId}
-                    className="editor-input"
-                    type="number"
-                    min="1"
-                    step="1"
-                    value={budget}
-                    onChange={(event) => setBudget(event.target.value)}
-                  />
-                </>
-              )}
-              <div className="chat-settings__control">
-                <Button
-                  type="submit"
-                  disabled={mutation.isPending || !objective.trim()}
-                >
-                  Save paused goal
-                </Button>
-                <Button
-                  type="button"
-                  disabled={mutation.isPending}
-                  onClick={() => setEditing(false)}
-                >
-                  Cancel
-                </Button>
+          <p className="session-goal__objective">{goal.objective}</p>
+          {showBudget ? (
+            <div>
+              <div>
+                Token budget {tokens.format(tokensUsed)} of{' '}
+                {tokens.format(tokenBudget)}
               </div>
-            </form>
-          ) : null}
+              <meter
+                aria-label="Token budget"
+                value={tokensUsed}
+                max={tokenBudget}
+              />
+              <div>The engine enforces the budget.</div>
+            </div>
+          ) : (
+            goalUsage(goal) && (
+              <p className="session-goal__meta">{goalUsage(goal)}</p>
+            )
+          )}
         </>
       ) : null}
-      <ActionRow
-        overflowLabel="More goal actions"
-        primary={
-          !editing &&
-          data?.state === 'available' &&
-          data.capability.operations.includes('set') && (
-            <Button
-              disabled={mutation.isPending}
-              onClick={() => {
-                setObjective(data.goal?.objective ?? '');
-                setBudget(data.goal?.tokenBudget?.toString() ?? '');
-                setEditing(true);
-              }}
-            >
-              {data.goal ? 'Edit goal' : 'Set goal'}
-            </Button>
-          )
-        }
-        overflow={[
-          {
-            key: 'refresh',
-            label: 'Refresh goal',
-            disabled: query.isFetching || mutation.isPending,
-            onSelect: () => void query.refetch(),
-          },
-          ...(data?.state === 'available' &&
-          data.goal &&
-          data.capability.operations.includes('pause') &&
-          data.goal.status !== 'paused'
-            ? [
-                {
-                  key: 'pause',
-                  label: 'Pause goal',
-                  disabled: mutation.isPending,
-                  onSelect: () => void submit({ operation: 'pause' }),
-                },
-              ]
-            : []),
-          ...(data?.state === 'available' &&
-          data.goal &&
-          data.capability.operations.includes('clear')
-            ? [
-                {
-                  key: 'clear',
-                  label: 'Clear goal',
-                  tone: 'danger' as const,
-                  disabled: mutation.isPending,
-                  onSelect: () => void submit({ operation: 'clear' }),
-                },
-              ]
-            : []),
-        ]}
-      />
       {message && <p role="status">{message}</p>}
+      {editing && message && goal && (
+        <p className="session-goal__objective">
+          Current goal: {goal.objective}
+        </p>
+      )}
+      {!editing && (
+        <ActionRow
+          overflowLabel="More goal actions"
+          primary={
+            canSet && (
+              <Button
+                ref={editRef}
+                disabled={mutation.isPending}
+                onClick={() => {
+                  setObjective(goal?.objective ?? '');
+                  setBudget(goal?.tokenBudget?.toString() ?? '');
+                  setMessage('');
+                  setEditing(data.capability);
+                }}
+              >
+                {goal ? 'Edit goal' : 'Set goal'}
+              </Button>
+            )
+          }
+          overflow={[
+            refresh,
+            ...(data?.state === 'available' &&
+            goal &&
+            data.capability.operations.includes('pause') &&
+            goal.status !== 'paused'
+              ? [
+                  {
+                    key: 'pause',
+                    label: 'Pause goal',
+                    disabled: mutation.isPending,
+                    onSelect: () => void submit({ operation: 'pause' }),
+                  },
+                ]
+              : []),
+            ...(data?.state === 'available' &&
+            goal &&
+            data.capability.operations.includes('clear')
+              ? [
+                  {
+                    key: 'clear',
+                    label: 'Clear goal',
+                    tone: 'danger' as const,
+                    disabled: mutation.isPending,
+                    onSelect: () => void submit({ operation: 'clear' }),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
     </section>
   );
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "2a5b6d36a5c6f4c02d20d7124223f669591ca8bc",
+
+  "notes": [
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Dated workspace-map evidence. The only ProjectSidebarRow change in this delta corrects a comment about which conversations load on demand. No recorded screenshot, measurement or check claim depends on it; no captures were repeated.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]}
+  ]
+}
