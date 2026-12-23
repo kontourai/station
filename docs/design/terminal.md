@@ -447,6 +447,13 @@ Settings › Appearance › Terminal screen reader mode (`terminalScreenReader`)
 off by default and restored by Restore device defaults. Shell-integration
 marks, images and ligatures remain deferred.
 
+The engine keeps scrollback in memory pages and frees a whole page at a time.
+Station sets its limit to 8,000 rows and 64 MiB, so at least 5,000 rows remain
+at any width from 20 columns, as many lines as the journal keeps. Wrapped lines
+count once per row. After 20,000 plain lines an engine holds about 4 MiB at 45
+columns and 14 MiB at 200; dense colour and wide characters roughly double
+that. Each mounted view has its own engine, which ends with the view.
+
 Output reaches the worker under the socket's credit: the SDK store
 acknowledges output only after each view's worker reports it parsed, so a
 flooding program waits for the emulator instead of queueing in front of it.
