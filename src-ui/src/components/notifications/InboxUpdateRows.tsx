@@ -181,14 +181,14 @@ export function InboxUpdateRows({
     const next = action ? (
       <UpdateLink {...action} authority={authority} onOpen={onOpen} />
     ) : undefined;
-    const mark = attentionKindMark(item.kind);
+    const mark = attentionKindMark(item);
     return (
       <NotificationHistoryRow
         key={key}
         items={menuItems}
         onManagementStart={onManagementStart}
         title={item.title}
-        label={attentionKindLabel(item.kind)}
+        label={attentionKindLabel(item)}
         mark={
           item.kind === 'session-failed'
             ? withEngineMark(mark, item.engine)
@@ -304,8 +304,8 @@ function PullRequestFeedbackUpdate({
     <NotificationHistoryRow
       items={items}
       title={item.title}
-      label={attentionKindLabel(item.kind)}
-      mark={attentionKindMark(item.kind)}
+      label={attentionKindLabel(item)}
+      mark={attentionKindMark(item)}
       updatedAt={item.updatedAt}
       onManagementStart={onManagementStart}
       openAction={

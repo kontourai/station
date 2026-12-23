@@ -63,6 +63,8 @@ type Toast = {
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
+  /** Only confirms what the person just did: left out of recent messages. */
+  unlisted?: boolean;
   recallText?: string;
   occurrences?: number;
   pendingAction?: number;
@@ -106,6 +108,8 @@ export type ToastOptions = {
   stationScope?: string;
   dedupeKey?: string;
   undo?: boolean;
+  /** Only confirms what the person just did: left out of recent messages. */
+  unlisted?: boolean;
   message: string;
   tone?: ToastTone;
   duration?: number;
@@ -327,6 +331,7 @@ class ToastStore {
       stationScope: scope,
       dedupeKey: options.dedupeKey,
       undo: options.undo,
+      unlisted: options.unlisted,
       message: stripAnsi(options.message),
       type: options.tone ?? 'info',
       sessionId: options.sessionId,
@@ -403,6 +408,7 @@ class ToastStore {
       actions: toast.actions,
       dedupeKey: toast.dedupeKey,
       undo: toast.undo,
+      unlisted: toast.unlisted,
       sessionId: toast.sessionId,
       detail:
         typeof toast.metadata?.detail === 'string'

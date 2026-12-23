@@ -2397,6 +2397,93 @@ test('pending Updates leaves the readable page and bell requests visible', () =>
   }
 });
 
+test('a failed read over rows already shown is a notice, and moves nothing', () => {
+  attention.items = [approval('one')];
+  noticeError = new TypeError('Failed to fetch');
+  noticesReadable = false;
+  const view = mount();
+  expect(screen.getByText('Build approval one')).toBeTruthy();
+  expect(screen.queryByText("Couldn't load the inbox")).toBeNull();
+  const notice = screen
+    .getByText("Can't reach Station. This list may be out of date.")
+    .closest('.attached-notice');
+  expect(notice?.classList.contains('attached-notice--over')).toBe(true);
+  fireEvent.click(
+    within(notice as HTMLElement).getByRole('button', { name: 'Retry' }),
+  );
+  expect(view.invalidate).toHaveBeenCalled();
+  noticeError = undefined;
+  noticesReadable = true;
+  view.refresh();
+  expect(
+    screen.queryByText("Can't reach Station. This list may be out of date."),
+  ).toBeNull();
+});
+
+test('work a restart cut off is named, and offers Continue and Mark done', async () => {
+  attention.items = [
+    {
+      id: 'needs_input:cut-off',
+      kind: 'needs_input',
+      title: 'Check the contact pages',
+      body: 'This work was cut off before it finished.',
+      createdAt: time,
+      updatedAt: time,
+      openHref: '/?chat=cut-off&dock=open',
+      source: { threadId: 'cut-off' },
+      interrupted: { conversationId: 'cut-off' },
+    },
+    approval('one'),
+  ];
+  mount();
+  const row = screen
+    .getByText('Check the contact pages')
+    .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  expect(within(row).getByText('Interrupted')).toBeTruthy();
+  expect(within(row).queryByText('Needs input')).toBeNull();
+  expect(
+    within(row).queryByText('Open the session to answer this request.'),
+  ).toBeNull();
+  expect(
+    within(row)
+      .getByRole('link', { name: 'Continue in chat' })
+      .getAttribute('href'),
+  ).toBe('/?chat=cut-off&dock=open');
+  fireEvent.click(within(row).getByRole('button', { name: 'More actions' }));
+  expect(
+    await screen.findByRole('menuitem', { name: 'Mark done' }),
+  ).toBeTruthy();
+  // A real request still offers no way out but its answer.
+  const request = screen
+    .getByText('Build approval one')
+    .closest<HTMLElement>('[data-testid="attention-item"]')!;
+  expect(
+    within(request).queryByRole('button', { name: 'More actions' }),
+  ).toBeNull();
+});
+
+test('Mark done by keyboard moves on to the next row, and is not echoed as a message', async () => {
+  notifications = [
+    stored({ id: 'first', title: 'First report' }),
+    stored({ id: 'second', title: 'Second report' }),
+  ];
+  mount();
+  const menus = () => screen.getAllByRole('button', { name: 'More actions' });
+  const [first, second] = menus();
+  first!.focus();
+  fireEvent.click(first!);
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark done' }));
+  await waitFor(() => expect(menus()).toHaveLength(1));
+  await waitFor(() => expect(document.activeElement).toBe(second));
+  await act(async () => {
+    undoLatestAction();
+  });
+  expect(menus()).toHaveLength(2);
+  expect(
+    screen.queryByRole('region', { name: 'Recent app messages' }),
+  ).toBeNull();
+});
+
 test('a failed read keeps the settings action and retries the scoped queries', () => {
   noticeError = new TypeError('Failed to fetch');
   noticesReadable = false;

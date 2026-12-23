@@ -3,8 +3,8 @@ import {
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { Notification } from '@kontourai/station-contracts/notification';
-import type { AttentionItem } from '@kontourai/station-sdk';
 import type { ComponentType } from 'react';
+import type { AttentionKindFacts } from '../../utils/notificationLabels';
 import { BrandIcon, hasBundledEngineMark } from '../icons/BrandIcon';
 import {
   BellGlyph,
@@ -51,8 +51,9 @@ export function withEngineMark(mark: InboxMark, engine?: string): InboxMark {
     : mark;
 }
 
-export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
-  switch (kind) {
+export function attentionKindMark(item: AttentionKindFacts): InboxMark {
+  if (item.interrupted) return { Glyph: WarningGlyph, tone: 'caution' };
+  switch (item.kind) {
     case 'approval':
       return { Glyph: ShieldGlyph, tone: 'caution' };
     case 'device-pairing':

@@ -68,7 +68,7 @@ const emptyLabels: Record<string, string> = {
 function rowIcon(row: NotificationRow) {
   const mark =
     row.kind === 'attention'
-      ? attentionKindMark(row.item.kind)
+      ? attentionKindMark(row.item)
       : row.kind === 'mentions'
         ? { Glyph: MessageGlyph, tone: 'active' as const }
         : notificationMark(row.item);

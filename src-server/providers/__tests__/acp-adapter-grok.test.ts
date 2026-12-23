@@ -855,6 +855,24 @@ describe('a failed prompt names the engine’s own reason', () => {
     ]);
     await session.stop();
   });
+
+  test('`error.data.details`, where the ACP SDK puts a thrown error, is quoted too', async () => {
+    const session = await startGrokSession();
+    await session.adapter.sendTurn({ threadId: session.threadId, input: 'x' });
+    session.proc.rejectPrompt(
+      Object.assign(new Error('Internal error'), {
+        code: -32603,
+        data: { details: 'The account has no credit left.' },
+      }),
+    );
+    await settle();
+    expect(session.of('runtime.error')).toEqual([
+      expect.objectContaining({
+        message: 'Internal error: The account has no credit left.',
+      }),
+    ]);
+    await session.stop();
+  });
 });
 
 /**

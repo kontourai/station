@@ -248,6 +248,8 @@ function localDoneNotice(item: HomeWorkItem, settlementOn: boolean): string {
 export function offerInboxUndo(
   message: string,
   onUndo: () => void,
+  /** A discarded draft is kept under recent messages; a row's Mark done is not. */
+  unlisted = true,
 ): string | null {
   dropInboxUndo();
   dismissToastSequence += 1;
@@ -259,6 +261,7 @@ export function offerInboxUndo(
       tone: 'info',
       duration: 8000,
       undo: true,
+      unlisted,
       actions: [{ label: 'Undo', onClick: onUndo }],
       onDismiss: () => untrackPendingUndo(id),
     });
@@ -297,13 +300,17 @@ export function discardUnsentDraft(sessionId: string) {
   const attachments = chat?.attachments;
   activeChatsStore.clearInput(sessionId);
   chatDraftsStore.clear(sessionId);
-  offerInboxUndo('Draft discarded', () => {
-    chatDraftsStore.set(sessionId, text);
-    for (const quote of quotes) chatDraftsStore.addQuote(sessionId, quote);
-    if (chat && activeChatsStore.getSnapshot()[sessionId])
-      activeChatsStore.updateChat(sessionId, {
-        input: input ?? text,
-        attachments: attachments ?? [],
-      });
-  });
+  offerInboxUndo(
+    'Draft discarded',
+    () => {
+      chatDraftsStore.set(sessionId, text);
+      for (const quote of quotes) chatDraftsStore.addQuote(sessionId, quote);
+      if (chat && activeChatsStore.getSnapshot()[sessionId])
+        activeChatsStore.updateChat(sessionId, {
+          input: input ?? text,
+          attachments: attachments ?? [],
+        });
+    },
+    false,
+  );
 }

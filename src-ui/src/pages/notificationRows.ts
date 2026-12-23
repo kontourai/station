@@ -69,7 +69,7 @@ export function notificationList(
       : undefined;
     const kind =
       row.kind === 'attention'
-        ? attentionKindLabel(row.item.kind)
+        ? attentionKindLabel(row.item)
         : row.kind === 'mentions'
           ? readNotificationEnvelope(row.item)?.readAt
             ? 'Mention'

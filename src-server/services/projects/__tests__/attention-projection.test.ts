@@ -1289,6 +1289,105 @@ describe('AttentionProjectionService', () => {
       expect(item.title).not.toContain(secretKey);
     });
 
+    describe('work that a restart cut off', () => {
+      const cutOffAt = '2026-12-23T12:00:00.000Z';
+      const cutOff = (overrides: Record<string, unknown> = {}) =>
+        baseSession({
+          threadId: 'thread-cut-off',
+          status: 'closed',
+          lifecycleState: 'needs_input',
+          transitionReason: 'runtime_exit',
+          transitionSource: 'system_recovery',
+          lifecycleChangedAt: cutOffAt,
+          updatedAt: cutOffAt,
+          displayTitle: 'Check the contact pages',
+          ...overrides,
+        });
+      const store = () => {
+        const views = new Map<string, string>();
+        return {
+          views,
+          getMany: (_user: string, ids: readonly string[]) =>
+            new Map(
+              ids.flatMap((id) => {
+                const version = views.get(id);
+                return version ? [[id, version] as const] : [];
+              }),
+            ),
+          acknowledge: (input: { conversationId: string; updatedAt: string }) =>
+            void views.set(input.conversationId, input.updatedAt),
+        };
+      };
+
+      test('is listed by name as interrupted, though the connection is closed', async () => {
+        const { items, needsYouCount } = await makeService({
+          sessions: [cutOff()],
+        }).list();
+        expect(needsYouCount).toBe(1);
+        expect(items[0]).toEqual(
+          expect.objectContaining({
+            kind: 'needs_input',
+            title: 'Check the contact pages',
+            body: 'This work was cut off before it finished.',
+            interrupted: { conversationId: 'thread-cut-off' },
+          }),
+        );
+      });
+
+      test('says a waiting approval ended, without repeating what it asked for', async () => {
+        const { items } = await makeService({
+          sessions: [cutOff()],
+          sessionEvents: {
+            'thread-cut-off': [
+              requestOpened({ title: 'npm run publish-site' }),
+              requestResolved({
+                status: 'expired',
+                createdAt: cutOffAt,
+                response: { reason: 'turn-interrupted' },
+              }),
+            ],
+          },
+        }).list();
+        expect(items[0]?.body).toBe(
+          'This work was cut off while it waited for your approval. That request has ended. Continue the chat to be asked again.',
+        );
+        expect(JSON.stringify(items[0])).not.toContain('publish-site');
+        expect(items[0]).not.toHaveProperty('requestReference');
+      });
+
+      test('leaves once the person opens the chat after it was cut off, not before', async () => {
+        const acknowledgementStore = store();
+        const service = makeService({
+          sessions: [cutOff({ conversationId: 'chat-1' })],
+          acknowledgementStore,
+        });
+        acknowledgementStore.views.set('chat-1', '2026-12-23T11:59:59.000Z');
+        expect((await service.list()).needsYouCount).toBe(1);
+        acknowledgementStore.views.set('chat-1', cutOffAt);
+        expect((await service.list()).needsYouCount).toBe(0);
+      });
+
+      test('Mark done records the same view the open chat does', async () => {
+        const acknowledgementStore = store();
+        const service = makeService({
+          sessions: [cutOff({ conversationId: 'chat-1' })],
+          acknowledgementStore,
+        });
+        expect(await service.acknowledge('needs_input:thread-cut-off')).toBe(
+          true,
+        );
+        expect(acknowledgementStore.views.get('chat-1')).toBe(cutOffAt);
+        expect((await service.list()).needsYouCount).toBe(0);
+      });
+
+      test('is not listed once a newer session carries the chat on', async () => {
+        const { items } = await makeService({
+          sessions: [cutOff({ currentSessionId: 'thread-next' })],
+        }).list();
+        expect(items).toEqual([]);
+      });
+    });
+
     test('the no-open-request fallback yields an honest minimal needs_input item (no implied detail)', async () => {
       const projection = makeService({
         sessions: [

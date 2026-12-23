@@ -9806,7 +9806,8 @@ describe('AcpAdapter provider-plan quota projection (#2265)', () => {
       kind: 'unavailable',
       failurePhase: 'failed',
       retryable: true,
-      message: expect.stringContaining('provider outcome is unknown'),
+      message:
+        "The engine stopped before it finished, and Station can't tell what it completed. Check its work, then continue.",
     });
     expect(errorEvent).not.toMatchObject({
       code: 'provider-plan-quota-exhausted',

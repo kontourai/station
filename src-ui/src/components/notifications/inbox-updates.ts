@@ -102,6 +102,7 @@ export function useInboxUpdateCompletion(inbox: AttentionInboxController) {
       message: bulk
         ? `${n} update${n === 1 ? '' : 's'} marked done`
         : 'Marked done',
+      unlisted: true,
       restoredMessage: bulk ? 'Updates reopened' : 'Reopened',
       failureMessage: bulk
         ? "Couldn't mark all updates done."
