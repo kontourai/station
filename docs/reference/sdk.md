@@ -2814,6 +2814,14 @@ shape and rules). An error answer rejects rather than resolving as no branding.
 
 Fetches app configuration.
 
+### `useConfigProvenanceQuery(slug?, config?)`
+
+Reads where each setting's value comes from, such as a stored file, the default
+or a managed policy. Pass a Project slug to include that Project's overrides.
+Station restores the last answer after a reload and does not reread it on mount.
+Pass `{ refetchOnMount: true }` where the page must show a setting stored
+elsewhere, as Settings does.
+
 ### `useNewChatDefaultCapability()` and `useRecordNewChatDefaultMutation()`
 
 `useNewChatDefaultCapability()` reads whether the host advertises
