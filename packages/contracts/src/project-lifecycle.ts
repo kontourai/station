@@ -143,3 +143,92 @@ export interface ProjectDeletionPreview {
     readonly knowledgeLibraries?: readonly string[] | null;
   };
 }
+
+/** One line of the question before Delete. */
+export interface ProjectDeletionLine {
+  /** Absent for what is not counted; `null` when the count could not be read. */
+  readonly count?: ProjectDeletionCount;
+  readonly label: string;
+  readonly note?: string;
+}
+
+/**
+ * What a person decides by, in the app and on the command line: what is gone
+ * for good, what stays, and what stops working. Only what there is, the most
+ * precious first. A count that could not be read is still listed.
+ */
+export interface ProjectDeletionFacts {
+  readonly gone: readonly ProjectDeletionLine[];
+  readonly stays: readonly ProjectDeletionLine[];
+  readonly stops: readonly ProjectDeletionLine[];
+}
+
+export function describeProjectDeletion(
+  preview: ProjectDeletionPreview,
+): ProjectDeletionFacts {
+  const { removes, stops, keeps } = preview;
+  const line = (
+    count: ProjectDeletionCount | undefined,
+    one: string,
+    many = `${one}s`,
+    note?: string,
+  ): ProjectDeletionLine[] =>
+    count === undefined || count === 0
+      ? []
+      : [{ count, label: count === 1 ? one : many, ...(note && { note }) }];
+  const libraries = keeps.knowledgeLibraries;
+  return {
+    gone: [
+      ...line(removes.knowledgeDocuments, 'knowledge document'),
+      ...line(removes.memoryNotes, 'memory note'),
+      ...line(removes.recordings, 'recording'),
+      ...line(removes.libraryFiles, 'Library file'),
+      ...line(
+        removes.knowledgeLibraries,
+        'knowledge library',
+        'knowledge libraries',
+      ),
+      ...line(removes.skills, 'Project skill'),
+      ...line(removes.appData, 'app’s data', 'apps’ data'),
+      ...line(removes.schedules, 'schedule'),
+      ...line(removes.layouts, 'saved view'),
+      ...line(removes.otherFiles, 'other file'),
+      { label: 'Project settings' },
+    ],
+    stays: [
+      ...line(keeps.tasks, 'Task', 'Tasks', 'Find them with Search'),
+      ...line(keeps.sessions, 'chat'),
+      ...line(keeps.agents, 'agent'),
+      ...(libraries === null
+        ? [{ count: null, label: 'knowledge libraries' }]
+        : (libraries ?? []).map((name) => ({
+            label: `Library “${name}”`,
+            note: 'Disconnect it under Customize > Knowledge',
+          }))),
+      { label: 'Checkout, branches and pull requests' },
+    ],
+    stops: [
+      ...line(stops.runningSessions, 'running chat'),
+      ...line(
+        keeps.channelMessages,
+        'channel message',
+        'channel messages',
+        'Stored, but nobody can open them',
+      ),
+      ...line(
+        keeps.automations,
+        'automation',
+        'automations',
+        'Can’t start work here',
+      ),
+    ],
+  };
+}
+
+/** Whether Delete takes more with it than the Project's own settings. */
+export function projectDeletionHasContent({
+  gone,
+  stops,
+}: ProjectDeletionFacts): boolean {
+  return gone.length > 1 || stops.length > 0;
+}

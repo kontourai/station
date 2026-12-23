@@ -85,3 +85,21 @@
 .knowledge-status__leftover:empty {
   display: contents;
 }
+
+.knowledge-status__folder {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.knowledge-status__folder summary {
+  padding-block: var(--k-space-1);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .knowledge-status__folder summary {
+    min-height: 44px;
+    align-content: center;
+  }
+}

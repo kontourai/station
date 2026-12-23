@@ -68,13 +68,14 @@ test('offers Disconnect only for a library whose Project is gone', async () => {
   expect(
     screen.getAllByRole('button').map((b) => b.getAttribute('aria-label')),
   ).toEqual(['Disconnect Pier library']);
+  // The long address is there for whoever asks for it.
+  const folder = screen.getByText('/station/knowledge/Pier library');
+  expect(folder.closest('details')).toHaveProperty('open', false);
   fireEvent.click(
     screen.getByRole('button', { name: 'Disconnect Pier library' }),
   );
   const dialog = await screen.findByRole('dialog');
-  expect(dialog.textContent).toContain(
-    'Its files stay in /station/knowledge/Pier library.',
-  );
+  expect(dialog.textContent).toContain('Its files stay where they are.');
   expect(mocks.disconnect).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

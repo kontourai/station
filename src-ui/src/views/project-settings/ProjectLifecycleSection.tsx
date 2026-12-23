@@ -15,8 +15,6 @@ import {
 } from './ProjectDeleteConfirm';
 import './ProjectLifecycleSection.css';
 
-export { deletionPreviewLines } from './ProjectDeleteConfirm';
-
 function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }

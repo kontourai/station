@@ -196,7 +196,7 @@ test('the phone returns from Delete to this Project’s actions on Cancel and Es
     action.focus();
     fireEvent.click(action);
     const dialog = await screen.findByRole('alertdialog', {
-      name: 'Delete Project',
+      name: 'Delete “Docs Site”?',
     });
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     await within(dialog).findByText(/2 Tasks/);
@@ -237,25 +237,38 @@ test('Delete… shows Removes and Keeps before confirming', async () => {
   fireEvent.contextMenu(screen.getByRole('button', { name: 'Docs Site' }));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete…' }));
   const dialog = await screen.findByRole('alertdialog', {
-    name: 'Delete Project',
+    name: 'Delete “Docs Site”?',
   });
   const confirmation = within(dialog);
   // Nobody has to ask again: Station does.
   await confirmation.findByText(/couldn’t count what this removes/);
   expect(confirmation.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(
-    await confirmation.findByText('Removes', undefined, { timeout: 5000 }),
+    await confirmation.findByRole(
+      'region',
+      { name: 'Gone for good' },
+      { timeout: 5000 },
+    ),
   ).toBeTruthy();
-  expect(confirmation.getByText('Stops')).toBeTruthy();
-  expect(confirmation.getByText('Keeps')).toBeTruthy();
-  expect(
-    confirmation.getByText(/3 knowledge documents, 2 saved views/),
-  ).toBeTruthy();
-  expect(confirmation.getByText(/4 Tasks, 5 chats/)).toBeTruthy();
+  const lines = (name: string) =>
+    within(confirmation.getByRole('region', { name }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent?.trim());
+  expect(lines('Gone for good')).toEqual([
+    '3 knowledge documents',
+    '1 schedule',
+    '2 saved views',
+    'Project settings',
+  ]);
+  expect(lines('Stops')).toEqual(['1 running chat']);
+  expect(lines('Stays').slice(0, 2)).toEqual([
+    '4 TasksFind them with Search',
+    '5 chats',
+  ]);
   expect(request).toHaveBeenCalledTimes(2);
   fireEvent.click(confirmation.getByRole('button', { name: 'Cancel' }));
   expect(
-    screen.queryByRole('alertdialog', { name: 'Delete Project' }),
+    screen.queryByRole('alertdialog', { name: 'Delete “Docs Site”?' }),
   ).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
 });

@@ -47,6 +47,8 @@ export interface ConfirmModalProps {
    * a phone (`Dialog`), so this is for a caller's own overlay styling.
    */
   overlayClassName?: string;
+  /** Wider than usual, for details that stand side by side. */
+  size?: 'sm' | 'lg';
 }
 
 /**
@@ -86,6 +88,7 @@ export function ConfirmModal({
   error = null,
   requester,
   overlayClassName,
+  size = 'sm',
   returnFocusTarget,
 }: ConfirmModalProps) {
   const messageId = useId();
@@ -143,7 +146,7 @@ export function ConfirmModal({
         closeLabel={`Close ${title}`}
         onClose={onCancel}
         role={role}
-        size="sm"
+        size={size}
         overlayClassName={overlayClassName}
         panelClassName={`station-dialog--${variant}`}
         initialFocusRef={cancelRef}

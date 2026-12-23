@@ -67,11 +67,9 @@ vi.mock('@kontourai/station-sdk', () => {
   };
 });
 
-const {
-  ProjectLifecycleSection,
-  deletionPreviewLines,
-  lifecycleResultSummary,
-} = await import('../ProjectLifecycleSection');
+const { ProjectLifecycleSection, lifecycleResultSummary } = await import(
+  '../ProjectLifecycleSection'
+);
 
 describe('ProjectLifecycleSection', () => {
   it('pauses and says how many running chats it stopped', async () => {
@@ -160,15 +158,21 @@ describe('ProjectLifecycleSection', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     const dialog = await screen.findByRole('alertdialog');
-    expect(dialog.textContent).toContain(
-      'Project settings, 1 knowledge document, 2 saved views, 3 schedules',
+    const lines = [...dialog.querySelectorAll('li')].map((item) =>
+      item.textContent?.trim(),
     );
-    expect(dialog.textContent).toContain('4 running chats');
-    expect(dialog.textContent).toContain(
-      '7 Tasks, 12 chats, the repository checkout, pushed branches and pull requests',
-    );
+    expect(lines).toEqual([
+      '1 knowledge document',
+      '3 schedules',
+      '2 saved views',
+      'Project settings',
+      '7 TasksFind them with Search',
+      '12 chats',
+      'Checkout, branches and pull requests',
+      '4 running chats',
+    ]);
     // A second, deliberate step before anything can go.
-    const confirm = screen.getByRole('button', { name: 'Delete' });
+    const confirm = screen.getByRole('button', { name: 'Delete Project' });
     expect(confirm).toHaveProperty('disabled', true);
     fireEvent.click(confirm);
     expect(mocks.remove).not.toHaveBeenCalled();
@@ -181,7 +185,7 @@ describe('ProjectLifecycleSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete…' }));
     expect(accept()).toHaveProperty('checked', false);
     fireEvent.click(accept());
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Project' }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalled());
     expect(mocks.remove).toHaveBeenCalledWith('atlas');
   });
@@ -205,42 +209,6 @@ describe('copy helpers', () => {
     keeps: { tasks: 0, sessions: 0 },
   };
 
-  it('names what there is, and says so when a count could not be read', () => {
-    const lines = deletionPreviewLines({
-      removes: {
-        ...empty.removes,
-        knowledgeDocuments: 10,
-        memoryNotes: 1,
-        recordings: 2,
-        skills: null,
-        libraryFiles: null,
-        otherFiles: 1,
-      },
-      stops: { runningSessions: 0 },
-      keeps: {
-        tasks: 0,
-        sessions: null,
-        channelMessages: 12,
-        automations: 1,
-        knowledgeLibraries: ['Pier library'],
-      },
-    });
-    expect(lines.removes).toEqual([
-      'Project settings',
-      '10 knowledge documents',
-      '1 memory note',
-      '2 recordings',
-      '1 other file',
-    ]);
-    expect(lines.removesUnknown).toEqual(['Library files', 'Project skills']);
-    expect(lines.keepsUnknown).toEqual(['chats']);
-    expect(lines.notes).toEqual([
-      '12 channel messages stay stored, but can’t be opened without the Project.',
-      '1 automation can’t start work here any more.',
-      'Your library “Pier library” stays and can be disconnected under Customize > Knowledge.',
-    ]);
-  });
-
   it('asks for the second step only when more than settings goes', async () => {
     const ask = async () => {
       const view = render(
@@ -256,7 +224,9 @@ describe('copy helpers', () => {
       const state = {
         tick: screen.queryByRole('checkbox') !== null,
         ready: !(
-          screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement
+          screen.getByRole('button', {
+            name: 'Delete Project',
+          }) as HTMLButtonElement
         ).disabled,
         text: screen.getByRole('alertdialog').textContent,
       };
@@ -272,7 +242,7 @@ describe('copy helpers', () => {
     const unknown = await ask();
     expect(unknown).toMatchObject({ tick: true, ready: false });
     expect(unknown.text).toContain(
-      'Knowledge documents. Station couldn’t count these.',
+      'Knowledge documentsStation couldn’t count these yet',
     );
     expect(unknown.text).not.toContain('0 knowledge');
     mocks.previewError = new Error('Unavailable');
@@ -281,15 +251,5 @@ describe('copy helpers', () => {
     mocks.previewError = null;
     mocks.preview = undefined;
     expect(await ask()).toMatchObject({ tick: false, ready: false });
-  });
-
-  it('leaves out Stops when nothing is running', () => {
-    expect(
-      deletionPreviewLines({
-        removes: { layouts: 1, knowledgeDocuments: 0, schedules: 0 },
-        stops: { runningSessions: 0 },
-        keeps: { tasks: 1, sessions: 1 },
-      }).stops,
-    ).toEqual([]);
   });
 });

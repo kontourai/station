@@ -69,7 +69,7 @@ export function LeftoverLibraries({
                 key={root.id}
                 icon={<FolderGlyph />}
                 title={root.displayName}
-                description={`Its files stay in ${root.storeRoot}`}
+                description="Its Project was deleted. The files are still here."
                 control={
                   <Button
                     aria-label={`Disconnect ${root.displayName}`}
@@ -81,7 +81,12 @@ export function LeftoverLibraries({
                     Disconnect
                   </Button>
                 }
-              />
+              >
+                <details className="knowledge-status__folder">
+                  <summary>Show folder</summary>
+                  <bdi dir="ltr">{root.storeRoot}</bdi>
+                </details>
+              </PageRow>
             ))}
           </PageGroupList>
         </PageGroup>
@@ -90,7 +95,7 @@ export function LeftoverLibraries({
         isOpen={Boolean(selected)}
         title="Disconnect this library?"
         overlayClassName="responsive-sheet"
-        message={`Station stops using ${selected?.displayName ?? 'this library'}. Its files stay in ${selected?.storeRoot ?? 'their folder'}.`}
+        message={`Station stops using “${selected?.displayName ?? 'this library'}”. Its files stay where they are.`}
         confirmLabel="Disconnect"
         pending={disconnect.isPending}
         error={
