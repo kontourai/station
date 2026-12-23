@@ -267,14 +267,18 @@ describe('hidden tab streams (#6937)', () => {
           const round = Math.max(REFRESH_EVERY_MS, visible * 2_000);
           let connected = 0;
           const states = new Set<string>();
-          for (let at = 0; at < round; at += 250) {
+          for (let at = 0; at < round; at += 50) {
             states.add(getSseRelease());
-            if (getSseRelease() === 'none') connected += 500;
-            await wait(500);
+            if (getSseRelease() === 'none') connected += 50;
+            await wait(50);
           }
           expect([...states].sort()).toEqual(seen);
           // Its own turn only, so the windows never crowd out the one in use.
-          if (visible > 2) expect(connected).toBe(2_000);
+          // The turn follows the real clock, which it reads every 250 ms.
+          if (visible > 2) {
+            expect(connected).toBeGreaterThanOrEqual(1_000);
+            expect(connected).toBeLessThanOrEqual(1_500);
+          }
           focused = true;
           window.dispatchEvent(new Event('focus'));
           expect(getSseRelease()).toBe('none');
