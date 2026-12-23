@@ -17,8 +17,3 @@
 .task-room-brief-heading > .task-plan-notice {
   top: 100%;
 }
-@media (prefers-reduced-motion: reduce) {
-  .task-plan-notice {
-    animation: none;
-  }
-}
