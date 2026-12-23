@@ -712,9 +712,9 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    # The declared bounds sum to 53 minutes: actionlint install (5), a
+    # The declared bounds sum to 55 minutes: actionlint install (5), a
     # bounded 20-minute Chromium installation, the fifteen-minute raw
-    # ci:fast budget (#2577, statics only here since #2709), the 10-minute
+    # ci:fast budget (#2577, statics only here since #2709), the 12-minute
     # browser smoke, and ~3 minutes for unbounded setup/post steps (~2
     # observed). Fifty-five minutes is a job-level containment fence for those
     # declared stages, not a broader raw-test budget or completion claim;
@@ -866,7 +866,10 @@ jobs:
           # Journeys that run only when their own files change, here and in
           # the merge queue (`whenChanged` in tests/e2e-manifest.mjs).
           STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        timeout-minutes: 10
+        # On GitHub's runners the step took 256 to 339 seconds in nine runs on
+        # 2026-12-22 and 23. The Inbox journeys add about 2 to 2.5 minutes when
+        # their files change: about 8 minutes at the slowest.
+        timeout-minutes: 12
         run: npm run test:e2e:pr-smoke
 
       - name: Upload bounded fast-feedback diagnostics

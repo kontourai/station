@@ -274,7 +274,7 @@ export const E2E_BUCKETS = [
 ];
 
 export const PR_BROWSER_SMOKE_CONTRACT = {
-  budgetMinutes: 10,
+  budgetMinutes: 12,
   workers: 1,
   retries: 0,
   isolation: 'temp-home-and-dynamic-loopback-ports',
@@ -736,7 +736,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "station#4537 item 2: the pr-smoke merge gate's own real send, inside its 10-minute/1-worker/0-retry budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
+      "station#4537 item 2: the pr-smoke merge gate's own real send, inside its 12-minute/1-worker/0-retry budget — a lean, single-test journey that seeds a real model connection and agent, dispatches one turn through POST /api/orchestration/chat into a real local model server, and observes the reply render, without touching orchestration-chat-flow.spec.ts / cross-runtime-chat-switching.spec.ts's existing mocked SSE-render-state coverage. Listed in PR_BROWSER_SMOKE_CONTRACT.journeys — the audit's rule is that unlisted coverage reproduces the original finding.",
     exceptions: [],
   },
   {

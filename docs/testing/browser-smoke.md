@@ -65,7 +65,8 @@ own assertions before treating the lane as general browser-health coverage.
 health policy for every admitted journey, including expected connection refusals.
 
 The runner uses one worker and zero Playwright retries. The
-[required CI step](../../.github/workflows/ci.yml) has a ten-minute timeout;
+[required CI step](../../.github/workflows/ci.yml) has a twelve-minute timeout:
+with the Inbox spec it takes about 8 minutes on GitHub's slowest recent runs;
 the local command does not impose that aggregate deadline. Test-specific
 timeouts and bounded retries through product controls still apply. A failure
 blocks the lane; rerunning until green is not the flake policy. CI attempts to
