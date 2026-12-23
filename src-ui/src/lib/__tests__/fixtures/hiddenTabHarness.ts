@@ -7,17 +7,21 @@
  * the policy out, which is how Station behaved before.
  */
 import { fetchSSE } from '@kontourai/station-sdk';
+import { getSseRelease } from '@kontourai/station-sdk/client';
 import { installHiddenTabStreamRelease } from '../../hiddenTabStreams';
 
 declare global {
   interface Window {
     received: string[];
     send(path: string): Promise<number>;
+    /** Whether this tab's streams may run now. */
+    connected(): boolean;
   }
 }
 
 const query = new URLSearchParams(location.search);
 window.received = [];
+window.connected = () => getSseRelease() !== 'all';
 window.send = async (path) =>
   (await fetch(path, { method: 'POST', body: '{}' })).status;
 

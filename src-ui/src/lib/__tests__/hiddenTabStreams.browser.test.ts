@@ -272,6 +272,44 @@ describe.skipIf(!CHROMIUM)('hidden tabs over HTTP/1.1 (#6937)', () => {
     40_000,
   );
 
+  test('200 fast swaps in random order never leave a third tab connected', async () => {
+    const tabs = await openTabs(4);
+    let inUse = 3;
+    let seed = 7;
+    const random = (below: number) => {
+      seed = (seed * 48_271) % 2_147_483_647;
+      return seed % below;
+    };
+    const wrong: string[] = [];
+    for (let swap = 1; swap <= 200; swap += 1) {
+      const next = (inUse + 1 + random(3)) % 4;
+      const hide = () => setHidden(tabs[inUse]!, true);
+      const show = () => setHidden(tabs[next]!, false);
+      const order = random(3);
+      if (order === 0) await Promise.all([hide(), show()]);
+      else if (order === 1) await Promise.all([show(), hide()]);
+      else {
+        await hide();
+        await show();
+      }
+      inUse = next;
+      // The tab in use and the one just left. Twice, so it has settled.
+      let connected: boolean[] = [];
+      let settled = 0;
+      const until = Date.now() + 1_500;
+      while (settled < 2 && Date.now() < until) {
+        connected = await Promise.all(
+          tabs.map((tab) => tab.evaluate(() => window.connected())),
+        );
+        const right =
+          connected[inUse] === true && connected.filter(Boolean).length === 2;
+        settled = right ? settled + 1 : 0;
+      }
+      if (settled < 2) wrong.push(`${swap}: ${connected.join(' ')}`);
+    }
+    expect(wrong).toEqual([]);
+  }, 150_000);
+
   test('two windows of Task tabs both stay usable', async () => {
     const windows: Page[][] = [[], []];
     for (let at = 0; at < 6; at += 1) {
