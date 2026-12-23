@@ -17,6 +17,7 @@ import {
   INTERNAL_SESSION_READ_SCOPE,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import { MODEL_NOT_ADVERTISED_CODE } from '@kontourai/station-contracts/provider';
 import { Hono } from 'hono';
 import { afterEach, expect, vi } from 'vitest';
 import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
@@ -26,6 +27,7 @@ import {
   type ProviderSendTurnInput,
   type ProviderSessionStartInput,
   ProviderTurnInProgressError,
+  SessionStartRefusedError,
 } from '../../../../providers/adapter-shape.js';
 import type { IProviderAdapterRegistry } from '../../../../providers/provider-interfaces.js';
 import { AsyncEventQueue } from '../../../../providers/sessions/async-event-queue.js';
@@ -106,8 +108,50 @@ class ScriptedAdapter implements ProviderAdapterShape {
     | Readonly<{ threadId: string; turnId: string; invocationId?: string }>
     | undefined;
 
+  /** Refuse to start on this model, as an engine whose list lacks it does. */
+  refusedModel?: string;
+
   async startSession(input: ProviderSessionStartInput) {
     this.starts.push(input);
+    if (input.modelId !== undefined && input.modelId === this.refusedModel) {
+      // As the ACP adapter does: the Session was announced before the engine
+      // answered, so a refusal says why and ends it.
+      const refused = new SessionStartRefusedError(
+        `The engine does not offer '${input.modelId}'.`,
+        MODEL_NOT_ADVERTISED_CODE,
+      );
+      const event = {
+        provider: this.provider,
+        threadId: input.threadId,
+        createdAt: new Date().toISOString(),
+      };
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:session.started`,
+        method: 'session.started',
+        sessionId: input.threadId,
+        metadata: input.metadata,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:refused`,
+        method: 'runtime.error',
+        kind: refused.kind,
+        retryable: refused.retryable,
+        failurePhase: 'refused',
+        severity: 'error',
+        code: refused.code,
+        message: refused.message,
+      } as CanonicalRuntimeEvent);
+      this.events.push({
+        ...event,
+        eventId: `${input.threadId}:exited`,
+        method: 'session.exited',
+        sessionId: input.threadId,
+        reason: 'start-refused',
+      } as CanonicalRuntimeEvent);
+      throw refused;
+    }
     const preparation = this.prepareNextSession;
     this.prepareNextSession = undefined;
     if (preparation) await preparation;
@@ -258,11 +302,16 @@ function currentBinding(
 ): ExecutionSessionBinding | null {
   const current = store.conversationSessions(conversationId).at(-1);
   if (!current) return null;
-  const metadata = store
+  const events = store
     .listEvents(current.sessionId)
     .map((item) => item.payload)
-    .reverse()
-    .find((event) => event.method === 'session.configured')?.metadata;
+    .reverse();
+  // A Session its engine refused was announced and never configured; its
+  // start still names the binding, as production's read has it.
+  const metadata = (
+    events.find((event) => event.method === 'session.configured') ??
+    events.find((event) => event.method === 'session.started')
+  )?.metadata;
   if (!metadata || typeof metadata.environmentId !== 'string') return null;
   return {
     environmentId: metadata.environmentId,
@@ -307,6 +356,10 @@ export function createInboxHarness() {
       memoryContinuation?: 'manual' | 'automatic';
       /** A sender's placement policy, as production chains them. */
       placementRefusal?: ThreadInboxDeliveryPorts['placementRefusal'];
+      /** Requests carry the operator's credential, as a person's do. */
+      signedIn?: true;
+      /** What the engine's list says about a model. */
+      modelOffered?: ThreadInboxDeliveryPorts['modelOffered'];
     } = {},
   ) {
     const root = options.root ?? tempDir('station-inbox-');
@@ -478,7 +531,11 @@ export function createInboxHarness() {
             },
           },
         );
-        if (started.status !== 'accepted') throw new Error(started.message);
+        if (started.status !== 'accepted')
+          throw Object.assign(
+            new Error(started.message),
+            'code' in started && started.code ? { code: started.code } : {},
+          );
         await eventually(() => {
           expect(
             currentBinding(store, String(input.metadata?.conversationId)),
@@ -571,7 +628,11 @@ export function createInboxHarness() {
           try {
             const handle = await executeForegroundMessage(
               {
-                target: { environment: { kind: 'current' }, agent: AGENT },
+                target: {
+                  environment: { kind: 'current' },
+                  agent: AGENT,
+                  ...(payload.model ? { model: payload.model } : {}),
+                },
                 message: payload.message,
                 ...(attachments ? { attachments } : {}),
                 conversationId,
@@ -617,6 +678,9 @@ export function createInboxHarness() {
         ...(options.placementRefusal
           ? { placementRefusal: options.placementRefusal }
           : {}),
+        ...(options.modelOffered
+          ? { modelOffered: options.modelOffered }
+          : {}),
         retryDelaysMs: [20, 50, 100],
         ...(options.placementDeadlineMs
           ? { placementDeadlineMs: options.placementDeadlineMs }
@@ -658,7 +722,7 @@ export function createInboxHarness() {
     /** Set to make the recorder refuse with this code, as a continuation can. */
     const continueRefusal: { code?: string } = {};
     const app = new Hono();
-    if (options.turnPatchComments) {
+    if (options.turnPatchComments || options.signedIn) {
       app.use('*', async (c, next) => {
         setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
           kind: 'credential',

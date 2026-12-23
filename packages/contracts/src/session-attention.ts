@@ -155,6 +155,7 @@ export type SessionStateLabel =
  * | `status: 'closed'`, `running` | Running | **Completed** (archive#1296) |
  * | `needs_input`, `answerable: false` | Waiting on you | **Unanswerable** (archive#1783) |
  * | `queued`/`running`, `hasActiveTurn: false`, `draft: true` | Queued/Running | **Draft** (#2310) |
+ * | `heldQueue`, no turn running | any but Failed | **Needs attention** |
  * | live owned children or pending cleanup, including a closed parent | own turn ended | **Running** aggregate; custody words remain distinct |
  *
  * `answerability` is consulted only inside the awaiting arm (a detached
@@ -172,6 +173,15 @@ export function orchestrationLifecycleLabel(
   const currentChildWork =
     session.conversationActivity?.currentThreadId === session.threadId &&
     session.conversationActivity.runningChildWork !== undefined;
+  // Nothing in a held queue goes until a person answers. A turn still running
+  // says so first; the queue would wait for it anyway.
+  if (
+    session.heldQueue &&
+    !session.hasActiveTurn &&
+    disposition.state !== 'failed' &&
+    session.answerability.answerable
+  )
+    return 'Needs attention';
   const owned = session.ownedWork;
   if (
     owned &&

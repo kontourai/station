@@ -604,6 +604,13 @@ const MAY_STILL_SEND: ReadonlySet<InboxEntryRecord['state']> = new Set([
   'unconfirmed',
 ]);
 
+/** The model the queue's first entry is held on. */
+function heldModelOf(head: InboxEntryRecord | undefined): string | undefined {
+  return head?.state === 'queued'
+    ? decodePayload(head.payload)?.heldModel
+    : undefined;
+}
+
 /** Positions (1 = next) of the follow-ups still waiting, by key. */
 function waitingPositions(
   entries: readonly InboxEntryRecord[],
@@ -1002,6 +1009,27 @@ export function createSqliteThreadInboxStore(
     },
     listOpen(): readonly InboxEntryRecord[] {
       return run({ type: 'inbox.listOpen' }).entries;
+    },
+    /** Conversations whose first waiting message is held, with its model. */
+    heldModels(): ReadonlyMap<string, string> {
+      const held = new Map<string, string>();
+      const seen = new Set<string>();
+      for (const entry of run({ type: 'inbox.listOpen' }).entries) {
+        if (seen.has(entry.inboxId) || reservedInbox(entry.inboxId)) continue;
+        seen.add(entry.inboxId);
+        const model = heldModelOf(
+          inboxHead(run({ type: 'inbox.list', inboxId: entry.inboxId }).entries),
+        );
+        if (model) held.set(entry.inboxId, model);
+      }
+      return held;
+    },
+    /** The model one conversation's queue is held on, if it is. */
+    heldModel(conversationId: string): string | undefined {
+      if (reservedInbox(conversationId)) return undefined;
+      return heldModelOf(
+        inboxHead(run({ type: 'inbox.list', inboxId: conversationId }).entries),
+      );
     },
     /** Forget a deleted conversation's entries, inside the caller's transaction. */
     forget(conversationId: string): void {
@@ -2662,8 +2690,7 @@ export class ThreadInboxDelivery {
       }
       attemptedKeys.add(head.key);
       // Held for its sender to pick a model; the messages behind it wait too.
-      if (head.state === 'queued' && decodePayload(head.payload)?.heldModel)
-        return;
+      if (heldModelOf(head)) return;
       const current = this.ports.currentSessionId(conversationId);
       if (head.kind === 'steer') {
         if (head.state === 'placing' && head.placement?.startsWith('{')) {

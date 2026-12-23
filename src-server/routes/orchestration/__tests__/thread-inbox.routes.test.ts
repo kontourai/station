@@ -7,7 +7,10 @@ import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
 } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { turnInterruptedContinueClientTurnId } from '@kontourai/station-shared/conversation-message';
 import { TURN_INTERRUPTED_CONTINUE_PROMPT } from '@kontourai/station-shared/runtime-event-projection';
 import { describe, expect, test, vi } from 'vitest';
@@ -1375,6 +1378,185 @@ describe('POST /chat whenBusy queue (#3568)', () => {
     // Sent once: a later send of the same key returns the same turn.
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(world.prompts()).toEqual(['read the file', 'then summarize']);
+  });
+
+  test('a queued message whose model is gone waits for a pick, marks its chat, and is sent once', async () => {
+    let offered = true;
+    const world = station({
+      signedIn: true,
+      modelOffered: async (_conversationId, model) =>
+        model === 'opus' ? offered : true,
+    });
+    await world.busy();
+    const target = (model: string) => ({
+      target: {
+        environment: { kind: 'current' },
+        agent: AGENT,
+        model: { override: model },
+      },
+      whenBusy: 'queue',
+    });
+    for (const [key, text, model] of [
+      ['gone', 'then summarize', 'opus'],
+      ['behind', 'then translate', 'sonnet'],
+    ] as const) {
+      const queued = await world.send(key, text, target(model));
+      expect(queued.status, await queued.clone().text()).toBe(202);
+    }
+    const inbox = world.store.threadInboxStore();
+    await eventually(() =>
+      expect(inbox.read(CONVERSATION, 'gone')?.payload).toContain(
+        'offeredModel',
+      ),
+    );
+    offered = false;
+    world.adapter.holdTurns = false;
+    world.adapter.complete();
+    const entries = async () =>
+      (
+        (await (await world.listInbox()).json()) as {
+          data: { entries: ConversationInboxEntry[] };
+        }
+      ).data.entries;
+    await eventually(async () =>
+      expect(await entries()).toMatchObject([
+        { clientTurnId: 'gone', state: 'queued', heldModel: 'opus' },
+        { clientTurnId: 'behind', state: 'queued', model: 'sonnet' },
+      ]),
+    );
+    const listed = async () =>
+      (
+        await world.service.listSessionReadModel(INTERNAL_SESSION_READ_SCOPE, {
+          purpose: 'inventory',
+        })
+      ).find(
+        (session) =>
+          session.threadId ===
+          world.service.currentConversationSessionId(CONVERSATION),
+      );
+    expect(await listed()).toMatchObject({ heldQueue: { model: 'opus' } });
+    expect(world.prompts()).toEqual(['read the file']);
+
+    const pick = () =>
+      world.app.request(
+        `/api/orchestration/conversations/${CONVERSATION}/inbox`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            kind: 'choose-model',
+            key: 'gone',
+            held: 'opus',
+            model: 'haiku',
+          }),
+        },
+      );
+    expect(
+      (await Promise.all([pick(), pick()])).map(({ status }) => status).sort(),
+    ).toEqual([200, 409]);
+    await eventually(() =>
+      expect(world.prompts()).toEqual([
+        'read the file',
+        'then summarize',
+        'then translate',
+      ]),
+    );
+    expect(
+      world.adapter.turns.map(({ clientTurnId, modelId }) => [
+        clientTurnId,
+        modelId,
+      ]),
+    ).toEqual([
+      [expect.any(String), undefined],
+      ['gone', 'haiku'],
+      ['behind', 'sonnet'],
+    ]);
+    expect(await listed()).not.toHaveProperty('heldQueue');
+  });
+
+  test('a message its engine refused to start is held too, and its pick sends that same message once', async () => {
+    let offered = true;
+    const world = station({
+      signedIn: true,
+      // Another model needs a new Session, as on an ACP engine.
+      modelPerTurn: false,
+      modelOffered: async (_conversationId, model) =>
+        model === 'opus' ? offered : true,
+    });
+    await world.busy();
+    const queued = await world.send('gone', 'then summarize', {
+      target: {
+        environment: { kind: 'current' },
+        agent: AGENT,
+        model: { override: 'opus' },
+      },
+      whenBusy: 'queue',
+    });
+    expect(queued.status, await queued.clone().text()).toBe(202);
+    const inbox = world.store.threadInboxStore();
+    await eventually(() =>
+      expect(inbox.read(CONVERSATION, 'gone')?.payload).toContain(
+        'offeredModel',
+      ),
+    );
+    // The list still named it when Station looked; the engine then says no.
+    world.adapter.refusedModel = 'opus';
+    const start = world.adapter.startSession.bind(world.adapter);
+    world.adapter.startSession = (input) => {
+      offered = false;
+      return start(input);
+    };
+    world.adapter.holdTurns = false;
+    world.adapter.complete();
+    await eventually(() =>
+      expect(inbox.heldModel(CONVERSATION)).toBe('opus'),
+    );
+    // The refused Session's end reaches the store just after the refusal.
+    const refusedSession = world.adapter.starts.at(-1)!.threadId;
+    await eventually(() =>
+      expect(world.store.readSessionByThread(refusedSession)?.status).toBe(
+        'closed',
+      ),
+    );
+    expect(world.prompts()).toEqual(['read the file']);
+    expect(
+      world.inbox.chooseQueuedModel(
+        { conversationId: CONVERSATION, key: 'gone', held: 'opus', model: 'haiku' },
+        OWNER,
+      ),
+    ).toBe(true);
+    // It starts a new Session, which carries what the refused one could not.
+    await eventually(() => expect(world.prompts()).toHaveLength(2));
+    expect(world.prompts()[1]).toContain('User: read the file');
+    expect(world.prompts()[1]).toMatch(/then summarize$/);
+    await eventually(() =>
+      expect(inbox.read(CONVERSATION, 'gone')?.state).toBe('placed'),
+    );
+    expect(world.adapter.turns.at(-1)?.clientTurnId).toBe('gone');
+  });
+
+  test('a chat whose engine refused a model takes the next send on another one', async () => {
+    const world = station({ signedIn: true, modelPerTurn: false });
+    expect((await world.send('opening', 'read the file')).status).toBe(200);
+    const on = (model: string) => ({
+      target: {
+        environment: { kind: 'current' },
+        agent: AGENT,
+        model: { override: model },
+      },
+    });
+    world.adapter.refusedModel = 'opus';
+    const refused = await world.send('refused', 'summarize', on('opus'));
+    expect(refused.status).not.toBe(200);
+    const refusedSession = world.adapter.starts.at(-1)!.threadId;
+    await eventually(() =>
+      expect(world.store.readSessionByThread(refusedSession)?.status).toBe(
+        'closed',
+      ),
+    );
+    const next = await world.send('next', 'summarize', on('haiku'));
+    expect(next.status, await next.clone().text()).toBe(200);
+    expect(world.prompts().at(-1)).toContain('User: read the file');
   });
 
   test('a send without whenBusy is not held, whatever the conversation is doing', async () => {

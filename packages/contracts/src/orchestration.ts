@@ -1584,6 +1584,12 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   conversationActivity?: ConversationTurnActivity;
   /** Durable current execution child for this row's conversation, when read. */
   currentSessionId?: string;
+  /**
+   * The conversation's queued messages wait for a person to pick a model: the
+   * engine no longer offers `model`. Only on the conversation's current
+   * Session. Absent on older hosts.
+   */
+  heldQueue?: { model: string };
   /** Authoritative unresolved request ids when this summary carries a reader. */
   openRequestIds?: string[];
   /** Current requests that suspend progress; absent on older hosts. */
