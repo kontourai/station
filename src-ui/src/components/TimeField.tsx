@@ -108,11 +108,6 @@ export function TimeField({
       event.preventDefault();
       if (draft !== undefined && (!typed || refusal)) return;
       commit(typed);
-    } else if (event.key === 'Escape' && open) {
-      // Only the list closes, not the dialog the field is in.
-      event.preventDefault();
-      event.stopPropagation();
-      close();
     }
   }
 

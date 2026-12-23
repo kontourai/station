@@ -35,8 +35,8 @@ export default function FileComparison({
   return (
     <div className="diff-panel file-comparison">
       <p className="diff-stat">
-        <span className="diff-stat__additions">+{added}</span>
-        <span className="diff-stat__deletions">−{removed}</span>
+        <span className="diff-stat__additions">+{added}</span>{' '}
+        <span className="diff-stat__deletions">−{removed}</span>{' '}
         {added + removed === 1 ? 'line' : 'lines'}
       </p>
       <FileDiff

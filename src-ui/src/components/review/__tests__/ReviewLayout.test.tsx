@@ -54,6 +54,16 @@ vi.mock('../../../contexts/ToastContext', () => ({
   useToast: () => ({ showToast }),
 }));
 
+// The marked lines are drawn in a real browser: file-comparison.browser.test.
+vi.mock('../../coding-layout/FileComparison', () => ({
+  default: ({ before, after }: { before: string; after: string }) => (
+    <>
+      <pre>{before}</pre>
+      <pre>{after}</pre>
+    </>
+  ),
+}));
+
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useHostRequestAuthorityScope: () => ({
@@ -298,7 +308,9 @@ function makeReceipt(
 }
 
 describe('the review layout kind', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // A dialog the last test left open takes its history step back after it.
+    await new Promise((settled) => setTimeout(settled, 20));
     window.history.replaceState({}, '', '/projects/project-a/layouts/review');
     approve.mockReset();
     reject.mockReset();
@@ -395,7 +407,7 @@ describe('the review layout kind', () => {
   });
 
   /** The before/after snapshots, and the two single-change decision controls. */
-  test('opens a ?change= deep link on its snapshots and decides it', () => {
+  test('opens a ?change= deep link on its snapshots and decides it', async () => {
     window.history.replaceState(
       {},
       '',
@@ -405,7 +417,7 @@ describe('the review layout kind', () => {
     renderLayout();
 
     const detail = screen.getByTestId('review-queue-detail');
-    expect(within(detail).getByText('const value = 1;')).toBeTruthy();
+    expect(await within(detail).findByText('const value = 1;')).toBeTruthy();
     expect(within(detail).getByText('const value = 2;')).toBeTruthy();
 
     // Custom CSS is held off while this decision is on screen.

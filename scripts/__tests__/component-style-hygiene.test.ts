@@ -38,7 +38,7 @@ describe('component and style policy', () => {
     const file = 'src-ui/src/views/Checkbox.tsx';
     const findings = inspectComponentStyle(
       file,
-      `<>${field}<input type={many ? 'checkBox' : 'text'} /><input type="date" /><Checkbox /><Toggle /></>`,
+      `<>${field}<input type={many ? 'checkBox' : 'text'} /><input type="radio" /><Checkbox /><Toggle /></>`,
     );
     expect(findings).toEqual([
       { kind: 'raw-checkbox', key: 'input' },
