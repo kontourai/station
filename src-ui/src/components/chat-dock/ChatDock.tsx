@@ -225,6 +225,7 @@ import {
 import {
   isRemoteInventoryUnavailable,
   optionalRemoteInventoryRefetch,
+  remoteInventoryBlocked,
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
 import { motionTokenMs, prefersReducedMotion } from '../../lib/reduced-motion';
@@ -1093,12 +1094,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const durableTasks = useTasksQuery();
   // Tasks are held back until their wording has loaded (#5057).
   const durableTaskStatus = useHomeTaskStatus(durableTasks.data);
-  const remoteInboxSessions = useRemoteSessionsQuery(
-    stationViewReadQueryOptions,
-  );
-  const remoteInboxUnavailable = isRemoteInventoryUnavailable(
-    remoteInboxSessions.error,
-  );
+  const remoteBlocked = remoteInventoryBlocked(authorityObservation);
+  const remoteInboxSessions = useRemoteSessionsQuery({
+    ...stationViewReadQueryOptions,
+    enabled: !remoteBlocked,
+  });
+  const remoteInboxUnavailable =
+    remoteBlocked || isRemoteInventoryUnavailable(remoteInboxSessions.error);
   const inboxItems = useInboxWorkItems(
     agents,
     orchestrationSessions,

@@ -54,6 +54,7 @@ import { createReadMarkerRoutes } from '../../routes/read-markers/read-marker-ro
 import { createConfigRoutes } from '../../routes/system/config.js';
 import { createDiagnosticsRoutes } from '../../routes/system/diagnostics.js';
 import { createSystemStatusRoutes } from '../../routes/system/system-status-routes.js';
+import { createToolLibraryRoutes } from '../../routes/tool-library.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../runtime/bootstrap/hosted-tenant-mode.js';
 import { composeProjectLibraryRoutes } from '../../runtime/routes/runtime-project-library.js';
 import { composePullRequestFeedbackRuntime } from '../../runtime/routes/runtime-pull-request-feedback.js';
@@ -62,6 +63,7 @@ import {
   resolveRuntimeWebPushEnabled,
 } from '../../runtime/routes/runtime-route-support.js';
 import { configureRuntimePublicRoutes } from '../../runtime/routes/runtime-routes.js';
+import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import { ownedLayoutStore } from '../../services/layouts/personal-layout-service.js';
 import {
@@ -749,6 +751,39 @@ const CONSUMED_FLAGS: Record<
     } finally {
       runtime.close();
     }
+  },
+  // #6397: GET /projects/:slug/stewardship and /teams answer wherever the
+  // tool library is mounted; the caller's Project access decides the rest.
+  agentStewardship: async () => {
+    const store = new AgentStewardshipStore(makeTempDir('stewardship-flag-'));
+    const routes = createToolLibraryRoutes({
+      actor: async () => ({
+        access: {
+          principalId: 'operator',
+          name: 'Operator',
+          station: { name: 'Station', operator: true, canInstallTools: true },
+          projects: [],
+        },
+        project: { id: 'project-id', slug: 'project', name: 'Project' },
+        canManageAgents: true,
+        canManagePolicy: true,
+      }),
+      listAgents: async () => [],
+      stewardship: {
+        store,
+        service: {} as never,
+        enabled: () => true,
+        mayMaintain: () => true,
+        admits: () => true,
+        candidates: () => [],
+      },
+    } as never);
+    const answers = await Promise.all(
+      ['stewardship', 'teams'].map((leaf) =>
+        routes.request(`/projects/project/${leaf}`),
+      ),
+    );
+    return answers.every((response) => response.status === 200);
   },
   // GET /:slug/rooms/live streams the room; typing and members answer too.
   projectRoomLive: async () => {
@@ -1736,6 +1771,7 @@ describe('consumed capability flags match what their routes serve', () => {
     projectRoomMessageActions: { personal: true, hosted: true },
     projectRoomLive: { personal: true, hosted: true },
     projectRoomCoordinator: { personal: true, hosted: false },
+    agentStewardship: { personal: true, hosted: true },
     cliSessionGroups: { personal: true, hosted: false },
     readMarkers: { personal: true, hosted: true },
     usageConnectionFilters: { personal: true, hosted: true },

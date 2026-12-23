@@ -309,18 +309,87 @@ describe('ComputersSection', () => {
     ).toBeNull();
   });
 
-  test('an SSH computer states the server phase, its host and folder, and offers one action', () => {
+  test('an SSH computer states the server phase, its host and folder, and offers one action', async () => {
     sshState.data = [sshView()];
     render(<ComputersSection />);
     expect(screen.getByText('Media Server')).toBeTruthy();
     expect(screen.getByText('SSH')).toBeTruthy();
     expect(screen.getByText('media-server · /home/dev/project')).toBeTruthy();
     expect(screen.getByText('Not connected')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    expect(screen.queryByText(/reconnects automatically/)).toBeNull();
+    const action = screen.getByRole('button', { name: 'Connect' });
+    fireEvent.click(action);
+    expect(action).toHaveProperty('disabled', true);
+    await waitFor(() => expect(action).toHaveProperty('disabled', false));
     expect(mocks.connect).toHaveBeenCalledWith('ssh-env-1');
   });
 
-  test('a connected SSH computer offers Stop and says what it unlocks', () => {
+  test('finishing a second computer does not unlock a pending connection', async () => {
+    sshState.data = [
+      sshView(),
+      sshView({ id: 'ssh-env-2', name: 'Build box', hostAlias: 'build-box' }),
+    ];
+    let finish!: () => void;
+    mocks.connect.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<ComputersSection />);
+    const [first, second] = screen.getAllByRole('button', { name: 'Connect' });
+    fireEvent.click(first!);
+    fireEvent.click(second!);
+    await waitFor(() => expect(second).toHaveProperty('disabled', false));
+    expect(first).toHaveProperty('disabled', true);
+    fireEvent.click(first!);
+    expect(mocks.connect.mock.calls).toEqual([['ssh-env-1'], ['ssh-env-2']]);
+    await act(async () => finish());
+    expect(first).toHaveProperty('disabled', false);
+  });
+
+  test('only retrying the failed computer clears its connection error', async () => {
+    sshState.data = [
+      sshView(),
+      sshView({ id: 'ssh-env-2', name: 'Build box', hostAlias: 'build-box' }),
+    ];
+    mocks.connect.mockRejectedValueOnce(new Error('Failed to fetch'));
+    render(<ComputersSection />);
+    const [first, second] = screen.getAllByRole('button', { name: 'Connect' });
+    fireEvent.click(first!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Could not reach Station');
+    expect(alert.closest('.connections-computers__row')).toBe(
+      first!.closest('.connections-computers__row'),
+    );
+    fireEvent.click(second!);
+    await waitFor(() => expect(second).toHaveProperty('disabled', false));
+    expect(screen.getByRole('alert')).toBe(alert);
+    fireEvent.click(first!);
+    await waitFor(() => expect(first).toHaveProperty('disabled', false));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mocks.connect.mock.calls).toEqual([
+      ['ssh-env-1'],
+      ['ssh-env-2'],
+      ['ssh-env-1'],
+    ]);
+  });
+
+  test('a verified folder still explains automatic reconnect after restart', () => {
+    sshState.data = [
+      sshView({
+        environmentId: 'station-1',
+        verifiedProjectPath: '/home/dev/project',
+      }),
+    ];
+    render(<ComputersSection />);
+    expect(screen.getByText('Not connected')).toBeTruthy();
+    expect(
+      screen.getByText(/Starting a Task here reconnects automatically/),
+    ).toBeTruthy();
+    expect(mocks.connect).not.toHaveBeenCalled();
+  });
+
+  test('a connected SSH computer offers Stop and says what it unlocks', async () => {
     sshState.data = [
       sshView(
         { lastConnectedAt: '2026-01-01T00:05:00.000Z' },
@@ -341,7 +410,10 @@ describe('ComputersSection', () => {
         'This Station can run delegated tasks here — work runs on Media Server, with its own agents and workspace.',
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    const action = screen.getByRole('button', { name: 'Stop' });
+    fireEvent.click(action);
+    expect(action).toHaveProperty('disabled', true);
+    await waitFor(() => expect(action).toHaveProperty('disabled', false));
     expect(mocks.disconnect).toHaveBeenCalledWith('ssh-env-1');
   });
 
@@ -369,11 +441,32 @@ describe('ComputersSection', () => {
   test('an SSH computer can be removed — a creator without a remover is a dead end', async () => {
     sshState.data = [sshView()];
     render(<ComputersSection />);
+    fireEvent.click(screen.getByText('Manage computer'));
     fireEvent.click(
       screen.getByRole('button', { name: 'Remove this computer' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('ssh-env-1'));
+  });
+
+  test('a failed removal stays in the confirmation and can be retried there', async () => {
+    sshState.data = [sshView()];
+    mocks.remove.mockRejectedValueOnce(new Error('Failed to fetch'));
+    render(<ComputersSection />);
+    fireEvent.click(screen.getByText('Manage computer'));
+    const open = screen.getByRole('button', { name: 'Remove this computer' });
+    fireEvent.click(open);
+    const dialog = within(screen.getByRole('alertdialog'));
+    const confirm = dialog.getByRole('button', { name: 'Remove' });
+    fireEvent.click(confirm);
+    expect((await dialog.findByRole('alert')).textContent).toContain(
+      'Could not reach Station',
+    );
+    expect(mocks.remove).toHaveBeenCalledTimes(1);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(mocks.remove.mock.calls).toEqual([['ssh-env-1'], ['ssh-env-1']]);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('does not expose this Station loopback SSH tunnel as a mobile endpoint', () => {
@@ -407,6 +500,31 @@ describe('ComputersSection', () => {
     render(<ComputersSection />);
     const rows = document.querySelectorAll('.connections-computers__row');
     expect(rows).toHaveLength(1);
+  });
+
+  test('conflicting SSH folders remain individually removable even with a paired route', async () => {
+    const environmentId = 'environment-box-b';
+    connectionsState.data = [makeConnection({ environmentId })];
+    sshState.data = [
+      sshView({ environmentId, remoteProjectPath: '/srv/keep' }),
+      sshView({ environmentId, id: 'extra', remoteProjectPath: '/srv/extra' }),
+    ];
+    render(<ComputersSection />);
+    expect(screen.getByText(/srv\/keep/)).toBeTruthy();
+    const row = screen
+      .getByText(/srv\/extra/)
+      .closest('.connections-computers__row')!;
+    expect(row.textContent).toContain('Multiple SSH');
+    expect(row.textContent).not.toContain('Ready');
+    fireEvent.click(within(row as HTMLElement).getByText('Manage computer'));
+    fireEvent.click(
+      within(row as HTMLElement).getByRole('button', {
+        name: 'Remove this computer',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('extra'));
+    expect(mocks.remove).toHaveBeenCalledOnce();
   });
 
   test('a manual Station entry states its kind and can be removed', () => {

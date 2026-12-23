@@ -32,6 +32,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'projectViewPreferences',
   'projectRoomLive',
   'projectRoomCoordinator',
+  'agentStewardship',
   'cliSessionGroups',
   'projectRoomMessageActions',
   'readMarkers',

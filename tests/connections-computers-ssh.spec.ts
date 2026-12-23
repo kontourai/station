@@ -1,54 +1,10 @@
-import { expect, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
-
-/**
- * Coverage for the Computers section's "Add a computer" -> SSH branch (D7,
- * audit CI-R1/CI-R14/CI-R19): `src-ui/src/views/connections-hub/AddMachineModal.tsx`
- * (the goal chooser) and `SshComputerCreatorDialog.tsx` (the SSH creator).
- *
- * The load-bearing claims under test:
- *  - the chooser offers all three goals (control / station / delegate);
- *  - the SSH creator's "Save computer" stays disabled until a real probe
- *    (`POST /api/environments/ssh/probe`) reports `reachable: true`, and both
- *    the server's `summary` and `action` render together in a `role="alert"`
- *    on a failing probe;
- *  - the pre-test disclosure copy is present before any probe has run;
- *  - a successful probe both enables Save and, after saving, the new
- *    computer appears in the Computers list.
- *
- * Every route is intercepted with `page.route` (house style from
- * `tests/ssh-environments-ui.spec.ts`), so this spec never depends on live
- * backend or SSH state.
- */
-
-function json(body: unknown, status = 200) {
-  return {
-    status,
-    contentType: 'application/json',
-    body: JSON.stringify(body),
-  };
-}
-
-interface SshEnvironmentProfile {
-  schemaVersion: 1;
-  id: string;
-  name: string;
-  hostAlias: string;
-  remoteProjectPath: string;
-  remotePort: number;
-  environmentId: string | null;
-  hostIdentity: string | null;
-  verifiedProjectPath: string | null;
-  workerProtocolVersion: number | null;
-  createdAt: string;
-  updatedAt: string;
-  lastConnectedAt: string | null;
-}
-
-interface SshEnvironment {
-  profile: SshEnvironmentProfile;
-  state: { phase: string } & Record<string, unknown>;
-}
+import type {
+  CreateSshEnvironmentInput,
+  SshEnvironmentView,
+  SshReachabilityEvidence,
+} from '@kontourai/station-sdk';
+import { expect, type Page } from '@playwright/test';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 
 const PROBE_FAILURE = {
   evidenceVersion: 1,
@@ -59,174 +15,70 @@ const PROBE_FAILURE = {
   summary: 'Station could not reach box-b: connection refused on port 22.',
   action:
     'Confirm box-b is powered on and reachable on your network, then try again.',
-};
+} satisfies SshReachabilityEvidence;
 
 const PROBE_SUCCESS = {
   evidenceVersion: 1,
-  level: 'discovered',
+  level: 'smoke-passed',
   freshness: 'fresh',
   observedAt: '2026-08-20T00:00:05.000Z',
   reachable: true,
   summary:
-    'Station reached box-b over SSH and verified the remote project folder.',
+    'Signed in to casey@box-b.tailnet on port 22 and ran a command there.',
   resolved: {
     hostname: 'box-b.tailnet',
     user: 'casey',
     port: 22,
     identityAgent: 'default',
   },
-};
+} satisfies SshReachabilityEvidence;
 
+// Use the signed-in Station shell. Keep each browser's SSH inventory private.
 async function seedRoutes(page: Page) {
-  const state: { environments: SshEnvironment[]; probeCalls: number } = {
-    environments: [],
-    probeCalls: 0,
-  };
-
-  await page.route('**/api/**', async (route) => {
+  const environments: SshEnvironmentView[] = [];
+  let probes = 0;
+  await page.route(/\/api\/environments\/ssh(?:[/?]|$)/, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    const method = request.method();
-
-    if (path === '/api/auth/status') {
-      await route.fulfill(json({ authenticated: true, user: null }));
-      return;
+    const respond = (data: unknown, status = 200) =>
+      route.fulfill({ status, json: { success: true, data } });
+    if (request.method() === 'GET') {
+      if (path === '/api/environments/ssh') return respond(environments);
+      if (path === '/api/environments/ssh/hosts')
+        return respond({ hosts: [], unavailableAliases: [] });
+      if (path === '/api/environments/ssh/sessions')
+        return respond({
+          environments: [],
+          unavailable: [],
+          authenticationRequired: [],
+        });
     }
-    if (path === '/api/branding') {
-      await route.fulfill(json({ success: true, data: {} }));
-      return;
-    }
-    if (path === '/config/app') {
-      await route.fulfill(
-        json({
-          success: true,
-          data: { defaultModel: '', region: 'us-east-1' },
-        }),
-      );
-      return;
-    }
-    if (path === '/api/projects') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/agents') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/models') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/connections') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/connections/models') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/connections/agents') {
-      await route.fulfill(json({ success: true, data: [] }));
-      return;
-    }
-    if (path === '/api/knowledge/status') {
-      await route.fulfill(
-        json({
-          success: true,
-          data: {
-            vectorDb: null,
-            embedding: null,
-            stats: { totalDocuments: 0, totalChunks: 0, projectCount: 0 },
-          },
-        }),
-      );
-      return;
-    }
-    if (path === '/api/system/identity') {
-      await route.fulfill(
-        json({
-          environmentId: 'e2e-computers-ssh',
-          instanceId: 'e2e-computers-ssh-instance',
-          bootId: 'e2e-computers-ssh-boot',
-          sha: '3333333333333333333333333333333333333333',
-        }),
-      );
-      return;
-    }
-    if (path === '/api/system/status') {
-      await route.fulfill(
-        json({
-          ready: true,
-          acp: { connected: false, connections: [] },
-          clis: {},
-          prerequisites: [],
-          providers: {
-            configuredChatReady: true,
-            configured: [],
-            detected: { ollama: false, bedrock: false },
-          },
-          capabilities: { chat: { ready: true, source: null } },
-        }),
-      );
-      return;
-    }
-    if (path === '/api/system/capabilities') {
-      await route.fulfill(
-        json({
-          runtime: 'voltagent',
-          voice: { stt: [], tts: [] },
-          context: { providers: [] },
-          scheduler: true,
-        }),
-      );
-      return;
-    }
-    if (path === '/api/environments/ssh/hosts') {
-      await route.fulfill(
-        json({
-          success: true,
-          data: {
-            hosts: [
-              {
-                alias: 'box-b',
-                hostname: 'box-b.tailnet',
-                user: 'casey',
-                port: 22,
-                identityAgent: 'default',
-                proxyJump: null,
-                strictHostKeyChecking: 'ask',
-              },
-            ],
-            unavailableAliases: [],
-          },
-        }),
-      );
-      return;
-    }
-    if (path === '/api/environments/ssh/probe' && method === 'POST') {
-      state.probeCalls += 1;
-      const evidence = state.probeCalls === 1 ? PROBE_FAILURE : PROBE_SUCCESS;
-      await route.fulfill(json({ success: true, data: evidence }));
-      return;
-    }
-    if (path === '/api/environments/ssh' || path === '/api/environments/ssh/') {
-      if (method === 'POST') {
-        const body = request.postDataJSON() as {
-          name?: string;
-          hostAlias: string;
-          remoteProjectPath: string;
-          remotePort?: number;
-        };
-        const created: SshEnvironment = {
+    if (request.method() === 'POST') {
+      if (path === '/api/environments/ssh/probe') {
+        expect(request.postDataJSON()).toEqual({ hostAlias: 'box-b' });
+        return respond(++probes === 1 ? PROBE_FAILURE : PROBE_SUCCESS);
+      }
+      if (path === '/api/environments/ssh') {
+        const body: CreateSshEnvironmentInput = request.postDataJSON();
+        expect(body).toEqual({
+          hostAlias: 'box-b',
+          remoteProjectPath: '~',
+          remotePort: 45001,
+        });
+        expect(probes).toBe(2);
+        expect(environments).toHaveLength(0);
+        const created: SshEnvironmentView = {
           profile: {
             schemaVersion: 1,
             id: 'ssh-box-b',
-            name: body.name ?? body.hostAlias,
+            name: body.hostAlias,
             hostAlias: body.hostAlias,
             remoteProjectPath: body.remoteProjectPath,
             remotePort: body.remotePort ?? 3141,
+            launchMode: 'attach',
             environmentId: null,
             hostIdentity: null,
+            remoteHome: null,
             verifiedProjectPath: null,
             workerProtocolVersion: null,
             createdAt: '2026-08-20T00:00:10.000Z',
@@ -235,23 +87,11 @@ async function seedRoutes(page: Page) {
           },
           state: { phase: 'idle' },
         };
-        state.environments = [created];
-        await route.fulfill(json({ success: true, data: created }, 201));
-        return;
+        environments.push(created);
+        return respond(created, 201);
       }
-      await route.fulfill(json({ success: true, data: state.environments }));
-      return;
     }
-
-    await route.fulfill(json({ success: true, data: [] }));
-  });
-  await mockShellRecoveryStatus(page);
-
-  await page.route('**/integrations**', async (route) => {
-    await route.fulfill(json({ success: true, data: [] }));
-  });
-  await page.route('**/acp/**', async (route) => {
-    await route.fulfill(json({ success: true, data: [] }));
+    return rejectUnexpectedFixtureRequest(route);
   });
 }
 
@@ -260,7 +100,7 @@ test.describe('Add a computer — SSH branch', () => {
     await seedRoutes(page);
   });
 
-  test('the chooser offers all three goals; the SSH creator gates Save on a real probe and reflects the new computer', async ({
+  test('the chooser offers all three goals and saves once after a successful retry', async ({
     page,
   }) => {
     await page.goto('/connections/computers');
@@ -288,7 +128,7 @@ test.describe('Add a computer — SSH branch', () => {
     await delegateOption.click();
 
     const dialog = page.getByRole('dialog', {
-      name: 'Run work on another computer over SSH',
+      name: 'Add SSH computer',
     });
     await expect(dialog).toBeVisible();
 
@@ -298,9 +138,7 @@ test.describe('Add a computer — SSH branch', () => {
     // Before any probe: Save is disabled and the dialog says why.
     await expect(saveButton).toBeDisabled();
     await expect(
-      dialog.getByText(
-        'Test the connection before saving — Station only saves a computer it has reached.',
-      ),
+      dialog.getByText('Test the connection before saving.'),
     ).toBeVisible();
 
     await dialog.getByPlaceholder('box-b, or 192.168.1.20').fill('box-b');
@@ -313,8 +151,6 @@ test.describe('Add a computer — SSH branch', () => {
     await expect(failureAlert).toContainText(PROBE_FAILURE.action);
     await expect(saveButton).toBeDisabled();
 
-    // A second probe that actually reaches the host enables Save — proving
-    // the gate tracks a real observation, not a permanently-disabled button.
     await testButton.click();
     const successStatus = dialog
       .getByRole('status')
@@ -322,6 +158,28 @@ test.describe('Add a computer — SSH branch', () => {
     await expect(successStatus).toContainText(PROBE_SUCCESS.summary);
     await expect(saveButton).toBeEnabled();
 
+    const options = dialog.getByRole('button', {
+      name: 'Name and Station port',
+    });
+    await expect(options).toHaveAttribute('aria-expanded', 'false');
+    await options.click();
+    const port = dialog.getByLabel(/Station port on that computer/);
+    await port.fill('-1234');
+    await expect(port).toHaveValue('-1234');
+    await expect(port).toHaveAccessibleDescription(
+      'Enter a port from 1 to 65535 or leave it blank.',
+    );
+    await expect(saveButton).toBeDisabled();
+    await options.click();
+    await expect(port).toBeHidden();
+    await expect(
+      dialog.getByText('Enter a port from 1 to 65535 or leave it blank.'),
+    ).toBeVisible();
+    await expect(saveButton).toBeDisabled();
+    await options.click();
+    await expect(port).toHaveValue('-1234');
+    await port.fill('45001');
+    await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await expect(dialog).toBeHidden();
 
@@ -330,6 +188,11 @@ test.describe('Add a computer — SSH branch', () => {
       .filter({ hasText: 'box-b' });
     await expect(row).toBeVisible();
     await expect(row).toContainText('Not connected');
+    await page.reload();
+    await expect(row).toHaveCount(1);
+    await expect(
+      row.getByRole('button', { name: 'Connect', exact: true }),
+    ).toBeEnabled();
   });
 });
 
@@ -344,7 +207,7 @@ test.describe('Add a computer — SSH branch at 390x844', () => {
     await seedRoutes(page);
   });
 
-  test('the SSH creator dialog stays within the viewport and still gates Save on a real probe', async ({
+  test('the SSH creator fits on a phone and keeps Save disabled after a failed probe', async ({
     page,
   }) => {
     await page.goto('/connections/computers');
@@ -355,7 +218,7 @@ test.describe('Add a computer — SSH branch at 390x844', () => {
       .click();
 
     const dialog = page.getByRole('dialog', {
-      name: 'Run work on another computer over SSH',
+      name: 'Add SSH computer',
     });
     await expect(dialog).toBeVisible();
     const saveButton = dialog.getByRole('button', { name: 'Save computer' });
@@ -373,5 +236,22 @@ test.describe('Add a computer — SSH branch at 390x844', () => {
       () => document.documentElement.scrollWidth <= window.innerWidth,
     );
     expect(noHorizontalScroll).toBe(true);
+
+    // At this width the footer wraps and the port field needs to scroll.
+    await page.setViewportSize({ width: 360, height: 800 });
+    const options = dialog.getByRole('button', {
+      name: 'Name and Station port',
+    });
+    await options.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByPlaceholder('Build box')).toBeFocused();
+    await page.keyboard.press('Tab');
+    const port = dialog.getByLabel(/Station port on that computer/);
+    await expect(port).toBeFocused();
+    await page.keyboard.type('-2');
+    await expect(port).toBeInViewport({ ratio: 0.99 });
+    await expect(
+      dialog.getByText('Enter a port from 1 to 65535 or leave it blank.'),
+    ).toBeInViewport({ ratio: 0.99 });
   });
 });

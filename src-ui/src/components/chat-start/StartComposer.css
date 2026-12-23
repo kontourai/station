@@ -83,6 +83,18 @@
 .start-composer__location > .start-composer__model {
   flex: 0 1 auto;
 }
+/* The name and the folder's "i" after it take a line together, so the "i"
+   never stands on one alone; the name ends in an ellipsis before the pair
+   outgrows a line. */
+.start-composer__location > .start-composer__model-help {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+.start-composer__model-help > .start-composer__model {
+  padding-inline: calc(var(--k-space-2) + var(--k-border-thin));
+}
 /* The workspace choice is the picker's words and caret under a select that
    fills it. The select is the control (its name, its keys, a phone's own
    list) and keeps the phone field size, so focusing it does not zoom the

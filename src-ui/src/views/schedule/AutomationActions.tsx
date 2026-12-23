@@ -11,7 +11,7 @@ import {
 } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
-import { duplicateAutomationPrefill } from './automationRow';
+import { duplicateAutomationPrefill, pauseMessage } from './automationRow';
 import { DeleteAutomationDialog } from './DeleteAutomationDialog';
 import type { useAutomationActions } from './useAutomationActions';
 import type { useRunNow } from './useRunNow';
@@ -42,7 +42,7 @@ export function AutomationActionBar({
   const runNow = (
     <Button
       size="sm"
-      disabled={running || actions.runPending}
+      disabled={!!job.projectHold || running || actions.runPending}
       aria-busy={actions.runPending || undefined}
       onClick={actions.runNow.start}
     >
@@ -50,7 +50,14 @@ export function AutomationActionBar({
     </Button>
   );
   const toggle = (
-    <Button size="sm" disabled={actions.togglePending} onClick={actions.toggle}>
+    <Button
+      size="sm"
+      disabled={
+        actions.togglePending ||
+        (!job.enabled && job.projectHold === 'unavailable')
+      }
+      onClick={actions.toggle}
+    >
       {job.enabled ? 'Pause' : 'Resume'}
     </Button>
   );
@@ -70,7 +77,7 @@ export function AutomationActionBar({
             key: 'edit',
             label: 'Edit',
             haspopup: 'dialog' as const,
-            disabled: !authority,
+            disabled: !authority || job.projectHold === 'unavailable',
             onSelect: () => {
               if (authority) schedulerJobDialogStore.open({ authority, job });
             },
@@ -158,7 +165,7 @@ export function AutomationDialogs({
         <ConfirmModal
           isOpen
           title="Pause automation"
-          message={`Pausing '${label}' stops the run in progress.`}
+          message={pauseMessage(label)}
           variant="warning"
           confirmLabel="Pause"
           onConfirm={() => {

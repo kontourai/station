@@ -1376,7 +1376,10 @@ test.describe('compatibility-aware reconnect', () => {
                 }),
               ).toHaveAttribute('aria-pressed', 'true');
               await setup
-                .getByRole('button', { name: 'Done', exact: true })
+                .getByRole('button', {
+                  name: 'Close Station setup',
+                  exact: true,
+                })
                 .tap();
               await expect(setup).toBeHidden();
               await page.evaluate(() =>
@@ -1390,7 +1393,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               const ssh = page.getByRole('dialog', {
-                name: 'Run work on another computer over SSH',
+                name: 'Add SSH computer',
               });
               await expect(
                 ssh.getByRole('button', { name: 'Save computer' }),
@@ -2006,13 +2009,16 @@ test.describe('compatibility-aware reconnect', () => {
               })
               .tap();
             const ssh = page.getByRole('dialog', {
-              name: 'Run work on another computer over SSH',
+              name: 'Add SSH computer',
             });
             const save = ssh.getByRole('button', { name: 'Save computer' });
             await expect(save).toBeDisabled();
             await ssh
               .getByPlaceholder('box-b, or 192.168.1.20')
               .fill(hostAlias);
+            await ssh
+              .getByRole('button', { name: 'Name and Station port' })
+              .tap();
             await ssh.getByPlaceholder('Build box').fill(name);
             await ssh
               .getByRole('button', { name: 'Test connection', exact: true })
@@ -2040,6 +2046,7 @@ test.describe('compatibility-aware reconnect', () => {
             await expect(
               row.getByRole('button', { name: 'Resume', exact: true }),
             ).toBeVisible();
+            await row.getByText('Manage computer', { exact: true }).tap();
             await row
               .getByRole('button', { name: 'Remove this computer' })
               .tap();

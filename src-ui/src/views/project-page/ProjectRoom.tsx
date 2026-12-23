@@ -104,6 +104,7 @@ import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageA
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import { messageProjectAgent } from '../../lib/messageProjectAgent';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import {
   RoomCoordinatorBar,
@@ -1695,6 +1696,13 @@ function ProjectRoomSession({
             scope={requestScope}
             projectSlug={slug}
             agentId={request.agentId}
+            onMessage={() =>
+              void messageProjectAgent(
+                slug,
+                request.agentId,
+                () => !roomStopped.current,
+              )
+            }
             requestedBy={
               memberNames.get(request.actor.id) ?? request.actor.displayName
             }
