@@ -75,6 +75,7 @@ export class TaskReviewLeadReader {
     const record = this.ports.callerRecord(sessionId);
     // The default set never includes the review tools.
     if (!session || !record || record.stationDefaultSet) return false;
+    const boundCatalog = holdsBoundCatalog(session.resumeCursor);
     let assurance: StationControlPolicyCaller['assurance'] | undefined;
     if (session.provider === 'station-agent') {
       // Station's own engine loads these tools itself, for the Station Agent.
@@ -85,10 +86,7 @@ export class TaskReviewLeadReader {
     } else {
       if (!this.deliveredServers(sessionId).includes('station-control'))
         return false;
-      assurance = stationControlAssuranceFor(
-        session.provider,
-        holdsBoundCatalog(session.resumeCursor),
-      );
+      assurance = stationControlAssuranceFor(session.provider, boundCatalog);
     }
     return (
       assurance !== undefined &&
