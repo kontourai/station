@@ -677,7 +677,7 @@ async function mintEnvironmentPairingOffer(
           // serves only this Station and Funnel is off; anything else is an
           // address the operator has to allow.
           throw new Error(
-            `Station does not accept ${origin} as its own address. Add ${origin} under Station › Devices with access › Allowed addresses, then rerun the offer. Station accepts a Tailscale Serve address on its own only when it serves nothing but this Station and Funnel is off.`,
+            `Station does not accept ${origin} as its own address. Add ${origin} under Station › Your devices › Allowed addresses, then rerun the offer. Station accepts a Tailscale Serve address on its own only when it serves nothing but this Station and Funnel is off.`,
           );
         }
         throw error;
@@ -945,6 +945,7 @@ interface PairingRequestView {
   // that `access list` prints.
   offerId?: string;
   deviceName: string;
+  kind?: 'device' | 'delegation';
   /** What the device asked for (or its offer carried), when readable. */
   scope?: string;
   source: 'same-origin' | 'pairing-code' | 'tailnet';
@@ -1563,7 +1564,7 @@ export async function pairSavedStation(
       `Asked ${origin} for access as ${JSON.stringify(terminalSafeText(access.deviceName ?? deviceName))}.`,
       `Your number: ${formatMatchNumber(matchNumber).visual}`,
       `${pairingApprovalCopy.numberNote} On that Station, open the Inbox or`,
-      'Station › Devices with access, or run there:',
+      'Station › Your devices, or run there:',
       // On loopback the command names this Station, so a host with another
       // saved default cannot answer instead; off loopback the port is unknown.
       `  ${knownOperatorCli(access.operatorCli) ?? 'station'} environment access approve ${requestId}${selector ? ` ${selector}` : ''}`,
@@ -2520,6 +2521,7 @@ async function runLocalAccessCommand(
   const unchosen =
     action === 'approve' && selected.scope && !bindAccount
       ? unchosenApprovalScope({
+          kind: selected.kind,
           scope: selected.scope,
           source: selected.source,
         })
@@ -2530,6 +2532,10 @@ async function runLocalAccessCommand(
       : unchosen === selected.scope
         ? undefined
         : unchosen;
+  if (keptScope === '')
+    throw new Error(
+      `${accessRequestLabel(selected)} asks only for elevated access. Name what it may have: --scope=<${(selected.scope ?? '').split(' ').join(',')}>. Nothing was changed.`,
+    );
   const leftOut =
     parsed.flags.scope === undefined && keptScope !== undefined
       ? deviceRequestedExtraScopes(selected.scope ?? '')

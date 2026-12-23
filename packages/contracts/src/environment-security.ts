@@ -685,8 +685,9 @@ export function deviceRequestedExtraScopes(scope: string): PairingScope[] {
  * What approving a request grants when the approver chose nothing: what it asks
  * for without the elevated extras, which stay off until somebody ticks them.
  * An operator who put one in a pairing code already did, so a coded request
- * keeps its scope, and a delegation is always granted as asked. It decides
- * only the grant, never who may approve the request.
+ * keeps its scope, and a delegation is always granted as asked. Empty when only
+ * extras were asked for: then an approval has to name what it grants. It
+ * decides only the grant, never who may approve the request.
  */
 export function unchosenApprovalScope(request: {
   kind?: 'device' | 'delegation';
@@ -695,11 +696,10 @@ export function unchosenApprovalScope(request: {
 }): string {
   if (request.kind === 'delegation' || request.source === 'pairing-code')
     return request.scope;
+  const tokens = parsePairingScope(request.scope);
+  if (!tokens) return request.scope;
   const extras: readonly PairingScope[] = DEVICE_REQUESTABLE_EXTRA_SCOPES;
-  const kept = (parsePairingScope(request.scope) ?? []).filter(
-    (token) => !extras.includes(token),
-  );
-  return kept.length > 0 ? kept.join(' ') : request.scope;
+  return tokens.filter((token) => !extras.includes(token)).join(' ');
 }
 
 /**
@@ -1176,6 +1176,12 @@ export interface PairedDevice {
    * Optional because an older Station does not send it: read it as `false`.
    */
   viewerCanRename?: boolean;
+  /**
+   * Whether this device may add and remove devices now (owner-device
+   * standing). A fact to say, never an authorization. Optional because an
+   * older Station does not send it: then nothing is claimed.
+   */
+  ownerStanding?: boolean;
   /** Incoming delegation grants only. Listing hint, never authorization to revoke. */
   viewerCanRevoke?: boolean;
   /**

@@ -600,7 +600,7 @@ export class DevicePairingError extends Error {
     super(
       code === 'identity_credential_quota_reached' ||
         code === 'unattributed_credential_quota_reached'
-        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Devices with access, then try again.'
+        ? 'This Station has already granted as many devices as it allows. Remove one under Station › Your devices, then try again.'
         : code,
     );
     this.name = 'DevicePairingError';
@@ -1902,6 +1902,8 @@ export class DevicePairingService {
         scope: offer.scope,
         source: offer.request.source,
       });
+    // Only elevated permissions were asked for and none was chosen.
+    if (!finalScope) throw new DevicePairingError('invalid_request');
     if (
       offer.accountBrowserReadOnly &&
       (offer.scope !== PAIRING_SCOPE_ORCHESTRATION_READ ||
@@ -4041,6 +4043,14 @@ export class DevicePairingService {
     const match = this.#findActiveCredential(this.#registry, candidate);
     if (!match || match.alias) return false;
     return this.#storedDeviceHasOwnerStanding(match.device);
+  }
+
+  /**
+   * Whether this Station gives the owner's own devices that standing at all,
+   * so whoever adds one can be told before approving. It authorizes nothing.
+   */
+  get ownerDeviceStanding(): boolean {
+    return this.#ownerDeviceStanding;
   }
 
   /** {@link credentialHasOwnerStanding}, by device id, for background work. */

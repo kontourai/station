@@ -601,6 +601,12 @@ describe('what a device may ask for at pairing', () => {
     },
   );
 
+  test('a request for nothing but elevated extras grants nothing until one is chosen', () => {
+    expect(
+      unchosenApprovalScope({ scope: 'coding:exec approval:full-access' }),
+    ).toBe('');
+  });
+
   test('a delegation is granted as asked when nothing is chosen', () => {
     const scope = 'orchestration:read orchestration:operate';
     expect(unchosenApprovalScope({ kind: 'delegation', scope })).toBe(scope);
