@@ -76,9 +76,7 @@ async function render(
           onClose={() => setOpen(false)}
           workspace={{projectName: 'station', directory: '/Users/dev/src/station'}}
           gitStatus={{isRepo: true, branch: 'feat/chat-station-tools', changes: [], staged: 0, unstaged: 0, untracked: 0, ahead: 0, behind: 0, lastCommit: null}}
-          status={{text: 'Idle', tone: 'neutral'}}
           backgroundTasksRunning={0}
-          pendingMessages={0}
           conversationId={null}
           stationTools={{key: ${JSON.stringify(JSON.stringify({ fact: FACTS[state], engine: 'Kiro', agent: 'kiro' }))}, onOpen() { window.__openedAgent = true; }}}
         />}

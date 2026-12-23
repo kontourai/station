@@ -349,9 +349,7 @@ function Panel({
       ahead: 0,
       behind: 0,
     },
-    status: null,
     backgroundTasksRunning: 0,
-    pendingMessages: 0,
     conversationId,
     details: {
       redesigned: true,

@@ -188,7 +188,6 @@ import {
 import { useChatDockKeyboardShortcuts } from '../../hooks/useChatDockKeyboardShortcuts';
 import { useChatDockState } from '../../hooks/useChatDockState';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { useConversationInboxSnapshot } from '../../hooks/useConversationInboxSnapshot';
 import { useDerivedSessions } from '../../hooks/useDerivedSessions';
 import {
   type DockShellChrome,
@@ -280,7 +279,6 @@ import type {
   MessageResendRequest,
 } from '../chat/fork-turn-source';
 import { MarkdownLinkContext } from '../chat/MarkdownLinkContext';
-import { pendingMessageCount } from '../chat/pendingMessages';
 import { ShareIntakeController } from '../chat/ShareIntakeController';
 import { requestProjectShell } from '../coding-layout/terminalShellRequest';
 import type { ConversationTranscriptSnapshot } from '../conversation/ConversationBody';
@@ -4984,25 +4982,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     activeTaskItem?.orchestrationThreadId ??
     activeSession?.currentSessionId ??
     activeSession?.conversationId;
-  // The pending list's own count (every row it lists), from the same facts:
-  // this window's follow-ups, its outbox and what Station holds.
-  const sessionContextHeld = useConversationInboxSnapshot(
-    activeSession && !activeSession.replay
-      ? (activeSession.conversationId ?? '')
-      : '',
-    activeSession && !chatBelongsToStation(activeSession)
-      ? (conversationConnection ?? null)
-      : undefined,
-  );
-  const sessionContextPendingMessages = activeSession
-    ? pendingMessageCount({
-        localIds: activeSession.queuedMessages.map(
-          (_, index) => activeSession.queuedMessageMetadata?.[index]?.id,
-        ),
-        held: sessionContextHeld,
-        outboxCount: activeSession.outboundQueuedTurns?.length ?? 0,
-      })
-    : 0;
   const sessionContextLayoutSlug =
     !scopedProjectSlug && sessionContextProjectSlug
       ? (sessionCodingLayout?.slug ?? null)
@@ -5062,11 +5041,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onOpenChanges: projectSlug
         ? () => actions().setActiveWorkPanel('files')
         : undefined,
-      status: sessionContextStatus,
       backgroundTasksRunning: backgroundTasksRunningCount,
       backgroundTasksLimited,
       onOpenBackgroundTasks: () => actions().showBackgroundTasks(),
-      pendingMessages: sessionContextPendingMessages,
       conversationId: sessionContextConversationId,
       chatAgent: activeChatAgent
         ? {
@@ -5106,10 +5083,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     sessionCwdManaged,
     sessionContextLayoutSlug,
     gitStatus,
-    sessionContextStatus,
     backgroundTasksRunningCount,
     backgroundTasksLimited,
-    sessionContextPendingMessages,
     sessionContextConversationId,
     activeChatAgent,
     activeExecutionAgent,
@@ -5789,10 +5764,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const detailsModel = activeSession
     ? {
         // One Details for everyone (owner, 2026-12-22): the short-opening
-        // scroll with or without Chat workspace. Only the copy actions'
-        // home depends on the preview: its menus carry them.
+        // scroll with or without Chat workspace. The copy actions are the
+        // chat menu's in both (owner, 2026-12-23).
         redesigned: true,
-        copyInMenu: chatWorkspace,
         // The Chat inventory line opens Work, offered once this chat's
         // inventory host has registered: never a line that opens nothing.
         onOpenWork: sessionInventoryControls

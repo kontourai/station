@@ -83,9 +83,7 @@ export function ChildChatDetails({
           returnFocusTarget={trigger}
           workspace={null}
           gitStatus={undefined}
-          status={null}
           backgroundTasksRunning={0}
-          pendingMessages={0}
           conversationId={null}
           details={{
             canMutate: false,

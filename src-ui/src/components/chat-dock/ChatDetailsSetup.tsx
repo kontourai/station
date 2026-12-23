@@ -4,7 +4,6 @@ import { reconnectOrchestrationEngineMcpServer } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useToast } from '../../contexts/ToastContext';
-import { useCopyToClipboardToast } from '../../hooks/useCopyToClipboardToast';
 import type { ChatSession } from '../../types';
 import { settingsPageForSection } from '../../views/settings/settings-pages';
 import { Button } from '../Button';
@@ -15,7 +14,6 @@ import {
 } from '../conversation-stats/EngineMcpStatusPanel';
 import { useSharedChatUsage } from '../conversation-stats/sharedChatUsage';
 import { InlineLink } from '../InlineLink';
-import { CopyGlyph } from '../icons/Glyph';
 import { PageRow } from '../PageRow';
 import { MANAGED_WORKSPACE_LABEL } from './SessionContextCard';
 
@@ -91,9 +89,6 @@ export function ChatDetailsSetup({
   onSettingsNavigate?: () => void;
 }) {
   const caption = useId();
-  // A copy reports through the app's toast, like the chat's other copy
-  // actions: nothing appears between the rows.
-  const copy = useCopyToClipboardToast(true);
   const page = settingsPageForSection('chat');
   const modelHint = showNewSession
     ? 'Applies from your next message, in a new session.'
@@ -164,15 +159,8 @@ export function ChatDetailsSetup({
           ]
             .filter(Boolean)
             .join(' · ')}
-          control={
-            <Button
-              variant="ghost"
-              aria-label="Copy folder path"
-              onClick={() => void copy(workingDir)}
-            >
-              <CopyGlyph />
-            </Button>
-          }
+          // Copy folder path is the chat menu's, for everyone (owner,
+          // 2026-12-23): Details names the folder, the menu copies it.
         >
           {/* Where the chat runs, as main's Workspace row said it: a folder
               Station made is named, its hashed path kept as the tooltip;

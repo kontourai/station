@@ -61,10 +61,8 @@ async function popoverFixture(
           workspace={{projectName: 'station', directory: '/Users/dev/src/station', action: {label: 'Open in Coding', onSelect() {}}}}
           gitStatus={{isRepo: true, branch: 'fix/session-surfaces', changes: ['a.ts', 'b.ts', 'c.ts'], staged: 0, unstaged: 3, untracked: 0, ahead: 2, behind: 0, lastCommit: null}}
           onOpenChanges={() => {}}
-          status={{text: 'Working · 2m', tone: 'active'}}
           backgroundTasksRunning={2}
           onOpenBackgroundTasks={() => {}}
-          pendingMessages={1}
           conversationId="fixture-chat"
           worktreeFacts={worktreeFacts}
           inventory={{onOpen() {}}}

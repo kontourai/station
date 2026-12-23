@@ -151,9 +151,7 @@ function AnswerDetails() {
       anchorRef={{ current: null }}
       workspace={null}
       gitStatus={undefined}
-      status={null}
       backgroundTasksRunning={0}
-      pendingMessages={0}
       conversationId={null}
       onClose={() => setOpen(false)}
       details={{

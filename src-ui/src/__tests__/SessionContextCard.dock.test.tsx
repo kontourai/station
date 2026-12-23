@@ -744,7 +744,7 @@ describe('Details opens from the dock', () => {
     },
   );
 
-  test('the card counts what the pending list lists: this window’s follow-ups, its outbox and what Station holds', async () => {
+  test('pending messages are the message box’s to count, so Details leaves them out', async () => {
     fixture.authority = AUTHORITY;
     fixture.session = {
       ...SESSION,
@@ -790,13 +790,15 @@ describe('Details opens from the dock', () => {
     );
     await renderDetailsDock(client);
     await waitFor(() => expect(card()).not.toBeNull());
-    // 1 local + 2 Station-held + 1 outbox: the list's "4 pending", on the
-    // Background tasks line beside the two running tasks.
+    // 1 local + 2 Station-held + 1 outbox: the message box's "4 pending"
+    // (QueuedMessages' own tests count it). Details no longer repeats it
+    // (owner, 2026-12-23): the Background tasks line names only the tasks.
     expect(
       await within(card()!).findByRole('button', {
-        name: 'Background tasks — 2 running · 4 pending',
+        name: 'Background tasks — 2 running',
       }),
     ).toBeTruthy();
+    expect(card()!.textContent).not.toMatch(/pending/);
   });
 
   test('the folded chip carries the same ladder word', async () => {
@@ -807,20 +809,32 @@ describe('Details opens from the dock', () => {
     expect(chip()!.textContent).toBe('Needs you');
   });
 
-  // The pair keeps the empty case honest: the same summary that names the
-  // state from an inbox row names none without one.
+  // The chat's state is the list's and the message box's (owner,
+  // 2026-12-23): Details says when the chat started, never its state, with
+  // or without an inbox row.
   test.each([
     ['an inbox row', true],
     ['no inbox row yet', false],
-  ])('with %s, the sheet names the chat’s state: %s', async (_label, row) => {
-    if (!row) fixture.inbox = [];
+  ])(
+    'with %s, Details leaves the chat’s state to the list',
+    async (_label, row) => {
+      if (!row) fixture.inbox = [];
+      await renderDetailsDock();
+      await waitFor(() => expect(card()).not.toBeNull());
+      // The top block has loaded: its folder line is there.
+      await waitFor(() =>
+        expect(card()!.textContent).toContain('Demo project'),
+      );
+      expect(card()!.textContent).not.toContain('Working');
+    },
+  );
+
+  test('with nothing running, Details draws no Background tasks line', async () => {
+    fixture.backgroundRunning = 0;
     await renderDetailsDock();
-    await waitFor(() => expect(card()).not.toBeNull());
-    const summary = document.querySelector(
-      '[role=dialog] .session-context-card__summary',
-    );
-    expect(summary).not.toBeNull();
-    expect(summary!.textContent?.includes('Working')).toBe(row);
+    await waitFor(() => expect(card()!.textContent).toContain('Demo project'));
+    expect(card()!.textContent).not.toContain('Background tasks');
+    expect(card()!.textContent).not.toContain('None running');
   });
 
   // Main's Branch row opened the changed files; in Details the branch is a

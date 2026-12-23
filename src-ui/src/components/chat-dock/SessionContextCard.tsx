@@ -23,7 +23,6 @@ import {
   formatDateTime,
   relativeTimeAgoFromIso,
 } from '../../utils/relativeTime';
-import type { WorkStatusTone } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { SessionGoalControl } from '../chat/SessionGoalControl';
 import { DisclosureToggle } from '../DisclosureToggle';
@@ -37,7 +36,6 @@ import {
   PlayGlyph,
 } from '../icons/Glyph';
 import { useConversationPullRequestLinks } from '../pull-requests/useConversationPullRequestLinks';
-import { StatusChip } from '../StatusChip';
 import { Empty } from '../state';
 import type { ChatDetailsIntent } from './chatDetailsIntent';
 import { SessionScheduledSection } from './SessionScheduledSection';
@@ -47,9 +45,9 @@ import './SessionContextCard.css';
 /**
  * What the session context card shows. Every field is something the dock
  * already computes for its own chrome — the project and directory the
- * header's badge names, the git status behind its branch badge, the inbox
- * row's status line, the Background tasks count, the composer's pending
- * queue — and every action opens a surface that already exists. The card adds
+ * header's badge names, the git status behind its branch badge and the
+ * Background tasks count — and every action opens a surface that already
+ * exists. The card adds
  * no read of its own except the pull request links, which share the one
  * cache entry Chat details and the Coding pull requests panel read, the
  * Scheduled section, which shares the chat's agent-schedule entry, and the
@@ -71,13 +69,9 @@ export interface SessionContextCardProps {
   gitStatus: GitStatusResult | null | undefined;
   /** The Active work Changed files panel; absent without a project. */
   onOpenChanges?: () => void;
-  /** The inbox row's status line for this chat (the ladder), or none yet. */
-  status: { text: string; tone: WorkStatusTone } | null;
   backgroundTasksRunning: number;
   backgroundTasksLimited?: boolean;
   onOpenBackgroundTasks?: () => void;
-  /** The composer queue's own count ("N pending messages"). */
-  pendingMessages: number;
   conversationId: string | null;
   chatAgent?: { name: string; engine?: string };
   worktreeFacts?: SessionWorktreeSettlementRead;
@@ -128,7 +122,6 @@ export interface SessionContextCardProps {
     /** A folded section's main figure, so nobody opens it to learn if it matters. */
     summaries?: Partial<Record<'setup' | 'usage' | 'work', ReactNode>>;
     /** Whether the chat's menus carry the copy actions (Chat workspace). */
-    copyInMenu?: boolean;
     /** Chat inventory's row opens Work, where the inventory lives. */
     onOpenWork?: () => void;
     /** Details' show, hide and reorder control, after its last section. */
@@ -488,11 +481,9 @@ export function SessionContextRows({
   workspace,
   gitStatus,
   onOpenChanges,
-  status,
   backgroundTasksRunning,
   backgroundTasksLimited,
   onOpenBackgroundTasks,
-  pendingMessages,
   conversationId,
   chatAgent,
   worktreeFacts,
@@ -611,10 +602,11 @@ export function SessionContextRows({
             {gitStatus.branch}
           </span>
           <span className="session-context-card__secondary">
+            {/* Said only when there is something to say (owner,
+                2026-12-23): a clean tree adds no words. */}
             {!details?.redesigned &&
-              (changed === 0
-                ? 'Working tree is clean'
-                : `${changed} changed file${changed === 1 ? '' : 's'}`)}
+              changed > 0 &&
+              `${changed} changed file${changed === 1 ? '' : 's'}`}
             {gitStatus.ahead > 0 ? ` · ${gitStatus.ahead} ahead` : ''}
             {gitStatus.behind > 0 ? ` · ${gitStatus.behind} behind` : ''}
           </span>
@@ -689,37 +681,18 @@ export function SessionContextRows({
           </button>
         </li>
       )}
-      {(
-        details
-          ? backgroundTasksRunning > 0 || pendingMessages > 0
-          : status || onOpenBackgroundTasks
-      ) ? (
+      {/* Only while something runs, so it always opens something; the
+          chat's state and pending messages are the list's and the message
+          box's (owner, 2026-12-23). */}
+      {backgroundTasksRunning > 0 ? (
         <Row
           label="Activity"
           onSelect={run(onOpenBackgroundTasks)}
           actionHint="Open background tasks"
         >
-          {status && !details ? (
-            <span
-              className="session-context-card__status"
-              data-tone={status.tone}
-            >
-              {status.text}
-            </span>
-          ) : null}
-          {(!details || backgroundTasksRunning > 0) && (
-            <span className="session-context-card__secondary">
-              {backgroundTasksRunning > 0
-                ? `Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`
-                : 'No background tasks running'}
-            </span>
-          )}
-          {pendingMessages > 0 ? (
-            <span className="session-context-card__secondary">
-              {pendingMessages} pending message
-              {pendingMessages === 1 ? '' : 's'}
-            </span>
-          ) : null}
+          <span className="session-context-card__secondary">
+            {`Background tasks — ${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`}
+          </span>
         </Row>
       ) : null}
       {details?.runningWork && <li>{details.runningWork}</li>}
@@ -749,7 +722,7 @@ export function SessionContextRows({
   );
   const copyFooter = (
     <>
-      {!details?.copyInMenu && copyActions?.length ? (
+      {copyActions?.length ? (
         <div className="session-context-card__footer">
           {copyActions?.map((action) => (
             <button
@@ -785,44 +758,34 @@ export function SessionContextRows({
 
   return (
     <>
-      <div className="session-context-card__summary">
-        {status && (
-          <StatusChip workStatus={status.text}>{status.text}</StatusChip>
-        )}
-        {relativeStart && (
-          <>
-            {status && <span aria-hidden="true">·</span>}
-            <span>
-              Started{' '}
-              <time dateTime={startedAt} title={formatDateTime(startedAt)}>
-                {relativeStart}
-              </time>
-            </span>
-          </>
-        )}
-      </div>
+      {/* The chat's state is the list's and the message box's to show
+          (owner, 2026-12-23); Details says only when it started. */}
+      {relativeStart && (
+        <div className="session-context-card__summary">
+          <span>
+            Started{' '}
+            <time dateTime={startedAt} title={formatDateTime(startedAt)}>
+              {relativeStart}
+            </time>
+          </span>
+        </div>
+      )}
       {details.now}
       {details.redesigned && (
         // What main's card listed first stays one look away, one line
         // each: background tasks, where the chat came from and its
         // inventory. A row that opens something carries a chevron.
         <div className="session-context-card__lines">
-          <DetailsLine
-            icon={<PlayGlyph />}
-            label="Background tasks"
-            value={
-              backgroundTasksRunning > 0
-                ? `${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}${pendingMessages > 0 ? ` · ${pendingMessages} pending` : ''}`
-                : pendingMessages > 0
-                  ? `${pendingMessages} pending message${pendingMessages === 1 ? '' : 's'}`
-                  : 'None running'
-            }
-            onSelect={
-              backgroundTasksRunning > 0
-                ? run(onOpenBackgroundTasks)
-                : undefined
-            }
-          />
+          {/* Only when something runs, so it always opens something; the
+              pending messages are the message box's (owner, 2026-12-23). */}
+          {backgroundTasksRunning > 0 && (
+            <DetailsLine
+              icon={<PlayGlyph />}
+              label="Background tasks"
+              value={`${backgroundTasksRunning} running${backgroundTasksLimited ? ' shown' : ''}`}
+              onSelect={run(onOpenBackgroundTasks)}
+            />
+          )}
           {origin ? (
             <DetailsLine icon={<InboxGlyph />} label="From" value={origin} />
           ) : null}
@@ -896,9 +859,8 @@ export function SessionContextRows({
         {workFooter}
       </DetailsSection>
       {details.customize}
-      {/* Reachable without unfolding Work; with Chat workspace the chat's
-          menus carry them instead. */}
-      {copyFooter}
+      {/* Copy chat ID and Copy folder path are the chat menu's, for
+          everyone (owner, 2026-12-23): Details carries no copy footer. */}
     </>
   );
 }
