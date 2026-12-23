@@ -518,9 +518,11 @@ const ACP_FAILURE_DETAIL_MAX_CHARS = 1000;
 
 /**
  * A failed ACP request's text, with the engine's own detail when it put one
- * in the JSON-RPC error's `data.message`. Grok answers a failed prompt
- * `-32603 Internal error` and says why only there (`data.message` "API
- * error (status 400 Bad Request): ..."). The detail is one line, redacted and bounded.
+ * in the JSON-RPC error's `data`. Grok answers a failed prompt
+ * `-32603 Internal error` and says why only in `data.message` ("API
+ * error (status 400 Bad Request): ..."). An engine built on the ACP SDK
+ * answers the same with a thrown error's text in `data.details`. The detail
+ * is one line, redacted and bounded.
  */
 function acpFailureMessage(error: unknown): string {
   const base = errorMessage(error);
@@ -528,10 +530,11 @@ function acpFailureMessage(error: unknown): string {
     error !== null && typeof error === 'object'
       ? (error as { data?: unknown }).data
       : undefined;
-  const raw =
+  const { message, details } =
     data !== null && typeof data === 'object'
-      ? (data as { message?: unknown }).message
-      : undefined;
+      ? (data as { message?: unknown; details?: unknown })
+      : {};
+  const raw = typeof message === 'string' ? message : details;
   if (typeof raw !== 'string') return base;
   const detail = redactSecrets(raw.replace(/\s+/g, ' ').trim());
   if (!detail || base.includes(detail)) return base;
