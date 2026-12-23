@@ -206,7 +206,7 @@ type RevisionPublicationRead =
   | { readonly kind: 'missing' | 'unavailable' };
 
 interface ProjectTaskRoomWorkingStateTestOptions {
-  /** Test-only worker source for terminal/timeout ownership proofs. */
+  /** Test-only worker source for failure and recovery proofs. */
   workerSourceUrl?: URL;
   /** Test-only bound; production uses the room worker response budget. */
   responseTimeoutMs?: number;
@@ -216,9 +216,18 @@ interface ProjectTaskRoomWorkingStateTestOptions {
   maxWorkingSnapshotBytes?: number;
   /** Test-only idle span before the worker is retired; production uses a minute. */
   idleRetireMs?: number;
+  /** Test-only pause between tries while the worker keeps failing. */
+  retryPauseMs?: number;
 }
 
 const WORKER_RESPONSE_TIMEOUT_MS = 5_000;
+/**
+ * A worker that has not answered yet is still starting, which on a busy
+ * computer takes far longer than an answer does.
+ */
+const WORKER_START_BUDGETS = 3;
+/** After a second failure in a row, how long to wait before the next try. */
+const WORKER_RETRY_PAUSE_MS = 5_000;
 /**
  * The worker is a whole V8 isolate (about 18 MB on macOS) and an idle Station
  * has no room open, so it starts on the first request and is retired once it
@@ -255,13 +264,19 @@ export function createProjectTaskRoomWorkingState(
   )
     throw new Error('room working-state snapshot limit is malformed');
   const idleRetireMs = options.idleRetireMs ?? WORKER_IDLE_RETIRE_MS;
+  const retryPauseMs = options.retryPauseMs ?? WORKER_RETRY_PAUSE_MS;
   let worker: Worker | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   /** Retired workers still terminating; close() waits for them. */
   const retiring = new Set<Promise<unknown>>();
   let closed = false;
-  let terminal = false;
-  let terminalReason: UnavailableReason = 'closed';
+  /** Whether the current worker has answered, so its start is over. */
+  let answered = false;
+  /** Failures since the last answer, with the latest reason and the next try. */
+  let failures = 0;
+  let failureReason: UnavailableReason = 'worker-error';
+  let retryAt = 0;
+  let rewatchTimer: ReturnType<typeof setTimeout> | undefined;
   let closeSettlement: Promise<void> | undefined;
   let sequence = 0;
   const pending = new Map<
@@ -271,33 +286,85 @@ export function createProjectTaskRoomWorkingState(
       operation: string;
       timer: ReturnType<typeof setTimeout>;
       beforeCommit?: () => Promise<boolean>;
+      /** The worker it was sent to, once one could take it. */
+      target?: Worker;
     }
   >();
   const watchers = new Set<() => void>();
-  const fail = (reason: UnavailableReason) => {
-    if (!terminal) terminalReason = reason;
-    terminal = true;
+  /**
+   * The last worker while it ends. No other starts before it has: it may still
+   * be inside a commit, and only its end settles whether that commit landed.
+   */
+  let ending: Promise<unknown> | undefined;
+  const afterEnding = (next: () => void) => {
+    if (ending) void ending.then(() => afterEnding(next));
+    else next();
+  };
+  /** Detached first, so its exit is a retirement rather than a failure. */
+  const detach = () => {
+    const owned = worker;
+    worker = undefined;
+    if (!owned) return;
+    answered = false;
+    const termination: Promise<unknown> = owned
+      .terminate()
+      .catch(() => undefined)
+      .then(() => {
+        if (ending === termination) ending = undefined;
+        retiring.delete(termination);
+      });
+    ending = termination;
+    retiring.add(termination);
+  };
+  const notifyWatchers = () => {
+    for (const watcher of watchers) {
+      try {
+        watcher();
+      } catch {}
+    }
+  };
+  const settlePending = (reason: UnavailableReason) => {
     for (const entry of pending.values()) {
       clearTimeout(entry.timer);
-      reportUnavailable(entry.operation, terminalReason);
+      reportUnavailable(entry.operation, reason);
       entry.resolve({ kind: 'unavailable' });
     }
     pending.clear();
   };
+  /**
+   * What was in flight is unavailable; sending it again reads its receipt from
+   * SQLite, so nothing is written twice. The next request starts a fresh
+   * worker, so one slow or broken answer never leaves every Task's brief
+   * unavailable until a restart.
+   */
+  const fail = (reason: UnavailableReason) => {
+    failures += 1;
+    failureReason = reason;
+    retryAt = failures > 1 ? Date.now() + retryPauseMs : 0;
+    detach();
+    settlePending(reason);
+    if (closed || !watchers.size) return;
+    // Watchers ask for nothing themselves, so they need the worker back.
+    clearTimeout(rewatchTimer);
+    rewatchTimer = setTimeout(
+      () =>
+        afterEnding(() => {
+          if (closed || !watchers.size) return;
+          acquire();
+          notifyWatchers();
+        }),
+      retryPauseMs,
+    );
+    rewatchTimer.unref?.();
+  };
   const retireIfIdle = () => {
     clearTimeout(idleTimer);
     idleTimer = undefined;
-    if (!worker || closed || terminal || pending.size || watchers.size) return;
+    if (!worker || closed || pending.size || watchers.size) return;
     // acquire() and close() clear this timer, so it fires only while idle.
     idleTimer = setTimeout(() => {
       idleTimer = undefined;
-      const idle = worker;
-      if (!idle) return;
-      // Detached first, so its exit is a retirement rather than a failure.
-      worker = undefined;
-      const termination = idle.terminate().catch(() => undefined);
-      retiring.add(termination);
-      void termination.then(() => retiring.delete(termination));
+      detach();
     }, idleRetireMs);
     idleTimer.unref?.();
   };
@@ -327,22 +394,19 @@ export function createProjectTaskRoomWorkingState(
     started.on('exit', () => {
       if (current()) fail('worker-exit');
     });
+    if (watchers.size) started.postMessage({ value: { type: 'watch' } });
     return started;
   };
   const onMessage = (from: Worker, value: any) => {
     if (value?.type === 'changed') {
-      for (const watcher of watchers) {
-        try {
-          watcher();
-        } catch {}
-      }
+      notifyWatchers();
       return;
     }
     if (value?.type === 'before-commit' && Number.isSafeInteger(value.id)) {
       const entry = pending.get(value.id);
       void Promise.resolve(entry?.beforeCommit?.() ?? true)
         .then((allowed) => {
-          if (!closed && !terminal)
+          if (worker === from)
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
@@ -350,7 +414,7 @@ export function createProjectTaskRoomWorkingState(
             });
         })
         .catch(() => {
-          if (!closed && !terminal)
+          if (worker === from)
             from.postMessage({
               type: 'before-commit-result',
               id: value.id,
@@ -361,6 +425,8 @@ export function createProjectTaskRoomWorkingState(
     }
     if (!value || !Number.isSafeInteger(value.id))
       return fail('malformed-response');
+    answered = true;
+    failures = 0;
     const entry = pending.get(value.id);
     if (entry) {
       pending.delete(value.id);
@@ -376,30 +442,38 @@ export function createProjectTaskRoomWorkingState(
     beforeCommit?: () => Promise<boolean>,
   ): Promise<T> =>
     new Promise((resolve) => {
-      if (closed || terminal) {
-        reportUnavailable(value.type, closed ? 'closed' : terminalReason);
+      if (closed || (!worker && Date.now() < retryAt)) {
+        reportUnavailable(value.type, closed ? 'closed' : failureReason);
         return resolve({ kind: 'unavailable' } as T);
       }
       const id = ++sequence;
-      let target: Worker;
-      try {
-        target = acquire();
-      } catch {
-        fail('worker-error');
-        reportUnavailable(value.type, 'worker-error');
-        resolve({ kind: 'unavailable' } as T);
-        return;
-      }
-      const timer = setTimeout(() => {
-        fail('response-deadline');
-        void target.terminate().catch(() => {});
-      }, responseTimeoutMs);
+      const timer = setTimeout(
+        () => {
+          const entry = pending.get(id);
+          if (!entry) return;
+          if (entry.target) return fail('response-deadline');
+          // The last worker is still ending, so nothing was sent.
+          pending.delete(id);
+          reportUnavailable(value.type, 'response-deadline');
+          resolve({ kind: 'unavailable' } as T);
+        },
+        answered ? responseTimeoutMs : responseTimeoutMs * WORKER_START_BUDGETS,
+      );
       pending.set(id, { resolve, timer, beforeCommit, operation: value.type });
-      try {
-        target.postMessage({ id, value });
-      } catch {
-        fail('post-message-failed');
-      }
+      afterEnding(() => {
+        const entry = pending.get(id);
+        if (!entry) return;
+        try {
+          entry.target = acquire();
+        } catch {
+          return fail('worker-error');
+        }
+        try {
+          entry.target.postMessage({ id, value });
+        } catch {
+          fail('post-message-failed');
+        }
+      });
     });
   return Object.freeze({
     readRevisionOrdinals: (
@@ -539,8 +613,14 @@ export function createProjectTaskRoomWorkingState(
       try {
         listener();
       } catch {}
-      if (watchers.size === 1 && !closed && !terminal)
-        acquire().postMessage({ value: { type: 'watch' } });
+      if (watchers.size === 1 && !closed) {
+        // A worker started here is told to watch as it starts.
+        if (worker) worker.postMessage({ value: { type: 'watch' } });
+        else
+          afterEnding(() => {
+            if (!closed && watchers.size) acquire();
+          });
+      }
       return () => {
         watchers.delete(listener);
         if (!watchers.size && !closed && worker) {
@@ -552,14 +632,11 @@ export function createProjectTaskRoomWorkingState(
     close: async () => {
       if (closeSettlement) return closeSettlement;
       closed = true;
-      fail('closed');
       clearTimeout(idleTimer);
-      const owned = worker;
-      worker = undefined;
-      closeSettlement = Promise.all([
-        owned?.terminate().catch(() => undefined),
-        ...retiring,
-      ]).then(() => undefined);
+      clearTimeout(rewatchTimer);
+      detach();
+      settlePending('closed');
+      closeSettlement = Promise.all(retiring).then(() => undefined);
       return closeSettlement;
     },
   });

@@ -37,6 +37,7 @@ import {
 } from '../performance/interactive-workspace-performance-hooks';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { projectTaskRoomEditorPaneId } from './ProjectTaskRoomPresence';
+import { TaskPlanNotice } from './TaskPlanNotice';
 import type { WorkspacePaneHostRuntime } from './workspacePaneHostRuntime';
 
 import './TaskRoomComposer.css';
@@ -784,6 +785,24 @@ export function TaskRoomEditorPane({
             {editing ? 'View brief' : 'Edit brief'}
           </Button>
         )}
+        {(document.isError || document.data?.kind === 'unavailable') && (
+          <TaskPlanNotice
+            title="Couldn't load the latest brief"
+            attempt={document.errorUpdateCount}
+            action={
+              // While editing, Reload brief below does this.
+              editing ? undefined : (
+                <Button
+                  size="sm"
+                  disabled={document.isFetching}
+                  onClick={() => void document.refetch()}
+                >
+                  Retry
+                </Button>
+              )
+            }
+          />
+        )}
       </div>
       {startInPreview && editing && writable && (
         <p className="task-room-hint">Changes save automatically.</p>
@@ -800,9 +819,6 @@ export function TaskRoomEditorPane({
           {rejection}
         </p>
       ) : null}
-      {document.isError ? (
-        <p role="alert">Couldn't load the latest brief</p>
-      ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">
           {text ? (
@@ -812,7 +828,7 @@ export function TaskRoomEditorPane({
             >
               {text}
             </BriefMarkdown>
-          ) : (
+          ) : !documentLoaded || !documentAuthorityCurrent ? null : (
             <p>
               Add a goal and a Done when checklist to give this Task direction.
             </p>
