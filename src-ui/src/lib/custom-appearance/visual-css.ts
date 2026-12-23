@@ -16,7 +16,9 @@ const SCENE_CHROME_PANEL = 72;
  * scene is drawn taller, so a page's rows scroll over its subject. At this
  * share a row's title, meta line and time keep their contrast over every
  * part of every scene, in both themes (the same test measures it). The veil
- * is the rest, so a fainter scene gets a lighter one.
+ * is the rest, so a fainter scene gets a lighter one. A wide window's content
+ * column stands on the page colour itself: its faintest lines (a chart's
+ * axis, an info mark) only keep 4.5:1 there, and the scene shows beside it.
  */
 const SCENE_PAGE_PICTURE = 0.2;
 
@@ -155,13 +157,13 @@ export function customAppearanceVisualCss(
       0,
       Math.round((1 - SCENE_PAGE_PICTURE / landscape) * 100),
     );
-    // Only a phone turns the share into a veil (`--station-page-veil`, with
-    // the phone's other tokens in index.css); a wide window's is clear.
+    // A phone turns the share into its veil (`--station-page-veil`, with the
+    // phone's other tokens in index.css); a wide window's is whole.
     kept.push(
       `:root { --station-page-veil-share: ${veil}%; }`,
       ':where(.main-content :is(.route-transition > *, .page-frame)) {',
       'background-image: linear-gradient(to bottom, color-mix(in srgb,',
-      'var(--k-bg) var(--station-page-veil, 0%), transparent)',
+      'var(--k-bg) var(--station-page-veil, 100%), transparent)',
       'calc(100% - var(--k-space-6)), transparent); }',
     );
   }
