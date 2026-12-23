@@ -945,7 +945,7 @@ export function createSystemUpdateRoutes(
       const status = await desktopBundleUpdateStatus(provenance);
       return c.json({
         ...status,
-        keptHomeData: await keptHomeDataSummary(resolveHomeDir()),
+        keptHomeData: await keptHomeDataSummary(c.req.raw, resolveHomeDir()),
         serverIdentity,
         provenanceIssue,
       });
@@ -968,7 +968,7 @@ export function createSystemUpdateRoutes(
       }
       return c.json({
         ...status,
-        keptHomeData: await keptHomeDataSummary(resolveHomeDir()),
+        keptHomeData: await keptHomeDataSummary(c.req.raw, resolveHomeDir()),
         serverIdentity,
         provenanceIssue,
       });

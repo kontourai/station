@@ -6,6 +6,7 @@
 import { lstat, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keptHomeDataRoot } from '@kontourai/station-shared/station-home-kept-data';
+import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 
 export interface KeptHomeDataSummary {
   path: string;
@@ -33,9 +34,12 @@ async function measure(path: string): Promise<number> {
 /** A copy never changes, so each is measured once. */
 const measured = new Map<string, number>();
 
+/** For the owner only: it names a folder on their computer. */
 export async function keptHomeDataSummary(
+  request: Request,
   homeDir: string,
 ): Promise<KeptHomeDataSummary | undefined> {
+  if (!isOperatorInPersonNotAgent(request)) return undefined;
   const root = keptHomeDataRoot(homeDir);
   let bytes = 0;
   for (const id of await names(root))
