@@ -555,7 +555,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ]);
     await openChat(page, SWITCH_CONVERSATION);
     const said = page.getByText(
-      'Opus 4.1 is no longer offered. 3 messages are waiting, and new ones will too.',
+      'Opus 4.1 is no longer offered. 3 messages are waiting. New ones will wait too.',
     );
     await expect(said).toBeVisible({ timeout: 15_000 });
     const picker = page.getByLabel('Model to use instead');

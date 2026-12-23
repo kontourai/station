@@ -44,8 +44,8 @@ export function HeldModelNotice({
     <div className="queued-messages__hold queued-messages__hold--model">
       <p className="queued-messages__failure-text" role="status">
         {`${modelIdentityLabel(entry.heldModel)} is no longer offered. ${
-          waiting > 1 ? `${waiting} messages are` : 'A message is'
-        } waiting, and new ones will too.`}
+          waiting === 1 ? '1 message is' : `${waiting} messages are`
+        } waiting. New ones will wait too.`}
       </p>
       {answer && model && (
         <div className="queued-messages__hold-answer">
@@ -71,7 +71,7 @@ export function HeldModelNotice({
             disabled={busy}
             onClick={() => answer(model, waiting > 1)}
           >
-            {waiting > 1 ? `Use for all ${waiting}` : 'Use and send'}
+            {waiting > 1 ? `Use for all ${waiting}` : 'Use for this message'}
           </Button>
           {waiting > 1 && (
             <Button

@@ -70,7 +70,7 @@ describe('a queue held on a model that is gone', () => {
     ]);
     expect(
       screen.getByText(
-        'Opus 4.1 is no longer offered. 3 messages are waiting, and new ones will too.',
+        'Opus 4.1 is no longer offered. 3 messages are waiting. New ones will wait too.',
       ),
     ).toBeTruthy();
     const picker = screen.getByLabelText('Model to use instead');
@@ -110,7 +110,15 @@ describe('a queue held on a model that is gone', () => {
 
   test('one message alone is sent by its pick', () => {
     const choose = show([entry('a', { ...gone, position: 1 })]);
-    fireEvent.click(screen.getByRole('button', { name: 'Use and send' }));
+    expect(
+      screen.getByText(
+        'Opus 4.1 is no longer offered. 1 message is waiting. New ones will wait too.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Only the first' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use for this message' }),
+    );
     expect(choose).toHaveBeenCalledExactlyOnceWith(
       { key: 'a', held: 'claude-opus-4-1' },
       'sonnet',
