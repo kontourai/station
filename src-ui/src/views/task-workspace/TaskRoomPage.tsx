@@ -46,6 +46,7 @@ import { useChatStreamStatus } from '../../hooks/orchestration/useChatStreamStat
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { useProjectTaskRoomContext } from '../../workspace-panes/ProjectTaskRoomContext';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
 import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
@@ -59,8 +60,12 @@ import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
-/** Lies at the end of its row, so showing it moves nothing. */
-function TaskStreamStatus() {
+/**
+ * Lies at the end of its row, so showing it moves nothing. The presence notice
+ * hangs over the same place and has a next step, so it goes first.
+ */
+function TaskStreamStatus({ taskId }: { taskId: string }) {
+  const presenceError = useProjectTaskRoomContext(taskId)?.presenceError;
   const scope = useHostRequestAuthorityScope();
   const status = useChatStreamStatus(scope?.apiBase ?? '');
   return (
@@ -68,7 +73,7 @@ function TaskStreamStatus() {
       place="over"
       className="task-room-stream-notice"
       notice={
-        status && status.kind !== 'restored'
+        status && status.kind !== 'restored' && !presenceError
           ? { tone: 'info', text: status.label }
           : null
       }
@@ -281,7 +286,7 @@ export function TaskRoomHeader({
             facts={derivation.evidence.pullRequests}
             onOpen={(fact) => openPr(fact, fact.url)}
           />
-          <TaskStreamStatus />
+          <TaskStreamStatus taskId={task.id} />
         </div>
       )}
     </>

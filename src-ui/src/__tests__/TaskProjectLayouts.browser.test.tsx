@@ -428,19 +428,27 @@ test('a refused presence sits below the Task controls without moving them', asyn
       const box = (await behind.boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
-      if (process.env.TASK_NOTICE_SHOTS) {
-        await page.evaluate(
-          'window.refused = true; dispatchEvent(new Event("presence"))',
-        );
-        await alert.waitFor();
-        await captureSettledScreenshot(
-          page,
-          `${process.env.TASK_NOTICE_SHOTS}/${width}.png`,
-        );
-        await page.evaluate(
-          'window.refused = false; dispatchEvent(new Event("presence"))',
-        );
-      }
+      // One line high at the end of its row, however many lines the row has.
+      expect(box.height, `${width}px: one line`).toBeLessThan(40);
+      expect(box.y).toBeGreaterThanOrEqual(belowBefore!.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        belowBefore!.y + belowBefore!.height,
+      );
+      const shots = process.env.TASK_NOTICE_SHOTS;
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-behind.png`);
+      // Both at once: the one with a next step, and nothing over its button.
+      await page.evaluate(
+        'window.refused = true; dispatchEvent(new Event("presence"))',
+      );
+      await alert.waitFor();
+      expect(await behind.count()).toBe(0);
+      if (shots)
+        await captureSettledScreenshot(page, `${shots}/${width}-presence.png`);
+      await page.evaluate(
+        'window.refused = false; dispatchEvent(new Event("presence"))',
+      );
+      await behind.waitFor();
       await page.evaluate("window.stream('', 'caught-up')");
       await behind.waitFor({ state: 'detached', timeout: 15_000 });
     }

@@ -2160,9 +2160,7 @@
 
 .task-room-attention > .task-room-stream-notice {
   --attached-notice-line: 0px;
-  display: grid;
-  align-items: center;
-  inset-block: 0;
+  inset-block: auto var(--k-space-2);
   inset-inline: auto var(--k-space-3);
 }
 
