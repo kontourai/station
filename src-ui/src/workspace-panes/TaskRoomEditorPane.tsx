@@ -19,7 +19,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { AttachedNotice } from '../components/AttachedNotice';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
 import { SkeletonBlock } from '../components/state';
@@ -38,6 +37,7 @@ import {
 } from '../performance/interactive-workspace-performance-hooks';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
 import { projectTaskRoomEditorPaneId } from './ProjectTaskRoomPresence';
+import { TaskPlanNotice } from './TaskPlanNotice';
 import type { WorkspacePaneHostRuntime } from './workspacePaneHostRuntime';
 
 import './TaskRoomComposer.css';
@@ -786,7 +786,7 @@ export function TaskRoomEditorPane({
           </Button>
         )}
         {(document.isError || document.data?.kind === 'unavailable') && (
-          <AttachedNotice
+          <TaskPlanNotice
             title="Couldn't load the latest brief"
             attempt={document.errorUpdateCount}
             action={

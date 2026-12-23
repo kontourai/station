@@ -30,7 +30,6 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
-import { AttachedNotice } from '../../components/AttachedNotice';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
@@ -48,6 +47,7 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
 import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
+import { TaskPlanNotice } from '../../workspace-panes/TaskPlanNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
 import { TaskAgentLine } from '../project-page/TaskAgentLine';
@@ -638,7 +638,7 @@ export function TaskRoomRail({
       }
     >
       {unread ? (
-        <AttachedNotice
+        <TaskPlanNotice
           title={checklistNotice || "Couldn't load the plan."}
           attempt={document.errorUpdateCount}
           action={
@@ -652,7 +652,7 @@ export function TaskRoomRail({
           }
         />
       ) : checklistNotice ? (
-        <AttachedNotice
+        <TaskPlanNotice
           title={checklistNotice}
           action={
             <Button
@@ -667,7 +667,7 @@ export function TaskRoomRail({
           }
         />
       ) : unsavedPlanChat ? (
-        <AttachedNotice
+        <TaskPlanNotice
           title="The plan wasn't saved. Create it again from the chat."
           action={
             <Button
