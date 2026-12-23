@@ -947,10 +947,17 @@ export function useChatInput({
         throw error;
       }
       if (taken) {
-        // Refused before it left: the box has it back (a later refusal gives it
-        // back itself). Otherwise the chat, its queue or the outbox shows it,
-        // and only later typing is a draft.
-        if (sent === false && !left) giveBack();
+        // It is somewhere else once it left (a refusal after that gives it back
+        // itself) or waits in the chat's queue or the outbox. Anything else,
+        // a send that ended without an answer included, was not sent.
+        const after = chatNow();
+        const elsewhere =
+          left ||
+          sent === true ||
+          (sent !== false &&
+            (after?.status === 'queued' ||
+              after?.queuedMessages?.includes(text.trim())));
+        if (!elsewhere) giveBack();
         else if (taken.isHeld()) handOffDraft();
         taken.answered();
         const result = typeof sent === 'boolean' ? sent : undefined;

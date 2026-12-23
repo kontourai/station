@@ -98,6 +98,11 @@ export function takeText(sessionId: string, text: string): TakenText {
   };
 }
 
-/** `input` without `line` at its start: what was typed after a command. */
-export const withoutSentLine = (input: string, line: string) =>
-  input.startsWith(line) ? input.slice(line.length) : input;
+/**
+ * `input` without `line` at its start: what was typed after it. A command
+ * picked while half typed ("/he" for "/help") leaves nothing.
+ */
+export function withoutSentLine(input: string, line: string): string {
+  if (line.startsWith(input)) return '';
+  return input.startsWith(line) ? input.slice(line.length) : input;
+}
