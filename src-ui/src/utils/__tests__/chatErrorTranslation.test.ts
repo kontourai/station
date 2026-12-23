@@ -66,14 +66,14 @@ describe('translateChatError', () => {
         }),
       ).toEqual({
         title: 'Harbor couldn’t start',
-        body: 'It said: cannot read its settings file. Station couldn’t confirm that Harbor stopped. Your message wasn’t sent.',
+        body: 'It said: cannot read its settings file. Part of it may still be running. Your message wasn’t sent.',
         retryable: false,
       });
       expect(
         translateChatError({ code: 'session_start_held', message: HELD }),
       ).toMatchObject({
         title: 'The agent couldn’t start',
-        body: 'Station couldn’t confirm that the agent stopped. Your message wasn’t sent.',
+        body: 'Part of it may still be running. Your message wasn’t sent.',
       });
     });
 

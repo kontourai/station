@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { WarningGlyph } from '../icons/Glyph';
 
 /**
  * Scroll to bottom shows once more of the transcript than this lies below
@@ -273,9 +274,7 @@ export function ScrollToBottomButton({
     };
   }, [shown, present]);
   if (!present) return null;
-  const label = notice
-    ? 'Scroll to bottom: a message wasn’t sent'
-    : 'Scroll to bottom';
+  const label = notice ? 'Not sent. Scroll to the message' : 'Scroll to bottom';
   const button = (
     <button
       ref={buttonRef}
@@ -296,6 +295,12 @@ export function ScrollToBottomButton({
       title={label}
       aria-label={label}
     >
+      {notice ? (
+        <>
+          <WarningGlyph />
+          <span>Not sent</span>
+        </>
+      ) : null}
       <svg
         aria-hidden="true"
         width="16"

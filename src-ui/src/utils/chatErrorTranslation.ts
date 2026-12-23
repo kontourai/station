@@ -442,7 +442,6 @@ export function translateChatError(
   // again, which the card's own action does.
   const held = code === SESSION_START_HELD_CODE;
   if (held || code === PROVIDER_SESSION_START_FAILED_CODE) {
-    const agent = input.agentName ?? 'the agent';
     const cause = startFailureCause(
       text
         .replace(SESSION_START_HELD_SUFFIX, '')
@@ -454,7 +453,7 @@ export function translateChatError(
         signIn?.title ?? `${input.agentName ?? 'The agent'} couldn’t start`,
       body: [
         signIn?.body ?? cause,
-        ...(held ? [`Station couldn’t confirm that ${agent} stopped.`] : []),
+        ...(held ? ['Part of it may still be running.'] : []),
         ...(held || !cause ? ['Your message wasn’t sent.'] : []),
       ]
         .filter(Boolean)
