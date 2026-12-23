@@ -276,6 +276,25 @@ describe('CommitChooser', () => {
     expect(box(/\.env/).checked).toBe(false);
   });
 
+  test('the list a commit recorded cannot be pressed again while the new one is read', () => {
+    const { again } = show();
+    write('x');
+    fireEvent.click(commitButton());
+    const { onSuccess } = mocks.mutate.mock.calls[0]![1] as {
+      onSuccess: (result: { sha: string }) => void;
+    };
+    mocks.changes = { ...mocks.changes, isFetching: true };
+    act(() => onSuccess({ sha: 'd' }));
+    expect(commitButton().disabled).toBe(true);
+    mocks.changes = {
+      ...mocks.changes,
+      isFetching: false,
+      data: { diff: '', files: FILES.slice(3), revision: 'c'.repeat(64) },
+    };
+    again();
+    expect(commitButton().disabled).toBe(false);
+  });
+
   test('success is a toast that names what a hook changed, and an old Station says it cannot', () => {
     const { props, unmount } = show();
     write('x');

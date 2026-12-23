@@ -91,7 +91,11 @@ export function CommitChooser({
   };
   const allShownChosen = shown.length > 0 && shown.every(isChosen);
 
-  const locked = disabled || commit.isPending;
+  /** The list a commit just recorded, until the next read replaces it. */
+  const [recorded, setRecorded] = useState<string | null>(null);
+  const settling =
+    recorded !== null && recorded === revision && changes.isFetching;
+  const locked = disabled || commit.isPending || settling;
   const messageRef = useRef<HTMLInputElement>(null);
   /** What the last press still needed; a refusal comes from the commit itself. */
   const [asked, setAsked] = useState<'files' | 'message' | null>(null);
@@ -215,6 +219,7 @@ export function CommitChooser({
               ? `Committed ${files(chosen.length)}. A Git hook also changed ${changedByHook.length === 1 ? changedByHook[0] : files(changedByHook.length)}.`
               : `Committed ${files(chosen.length)}.`,
           );
+          setRecorded(revision);
           setMessage('');
           setChoices({});
           setFilter('');
