@@ -24,7 +24,7 @@ describe('EventStore.readTurnFilesChanged', () => {
 
   function append(turnId: string, fields: Record<string, unknown>) {
     sequence += 1;
-    store.append({
+    store.appendEvent({
       eventId: `event-${sequence}`,
       provider: 'claude',
       threadId: 'thread-1',
