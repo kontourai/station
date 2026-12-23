@@ -1816,6 +1816,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675: runs the Windows identity probe (System32 PowerShell) against a
   // real child node.exe; it runs only on win32, in the Windows PR job.
   'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
+  // The same, for Station's permission program under foreign module paths.
   'packages/shared/src/__tests__/windows-powershell-modules.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-worker-probe.test.ts',
   // Timing-sensitive responsive-UI suites: no child_process import, kept out

@@ -20,7 +20,7 @@ import {
 import { windowsPowerShellProgram } from '../windows-system-utility.mjs';
 
 const directories: string[] = [];
-function temporary() {
+function temporary(): string {
   const directory = mkdtempSync(join(tmpdir(), 'station-ps-modules-'));
   directories.push(directory);
   return directory;
@@ -40,14 +40,22 @@ describe('programs for Windows PowerShell', () => {
     expect(decoded('Get-Date')).toBe(`${prefix}Get-Date`);
   });
 
-  it('leave the installer without an inherited module path in any case', () => {
-    expect(
-      installerInheritedEnv({
-        PSModulePath: 'a',
-        psmodulepath: 'b',
-        PATH: 'c',
-      }),
-    ).toEqual({ PATH: 'c' });
+  it('give the installer that folder on Windows, whatever case it inherited', () => {
+    const env = {
+      SystemRoot: 'C:\\Windows',
+      PSModulePath: 'a',
+      psmodulepath: 'b',
+      PATH: 'c',
+    };
+    expect(installerInheritedEnv(env, 'win32')).toEqual({
+      SystemRoot: 'C:\\Windows',
+      PATH: 'c',
+      PSModulePath: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\Modules',
+    });
+    expect(installerInheritedEnv(env, 'linux')).toEqual({
+      SystemRoot: 'C:\\Windows',
+      PATH: 'c',
+    });
   });
 });
 
@@ -59,7 +67,7 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
     'Microsoft.PowerShell.Management': "'Join-Path', 'Test-Path', 'Get-Item'",
   };
   /** Modules that claim those commands and fail to load. */
-  function brokenModules() {
+  function brokenModules(): string {
     const root = temporary();
     for (const [name, exported] of Object.entries(commands)) {
       mkdirSync(join(root, name));
@@ -70,7 +78,7 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
     }
     return root;
   }
-  const powershell7 = () => {
+  const powershell7 = (): string => {
     const root = process.env.ProgramW6432 ?? process.env.ProgramFiles!;
     return [
       join(root, 'PowerShell', 'Modules'),
@@ -92,12 +100,25 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
       env: { ...env, PSModulePath: modulePath },
     });
   }
+  /** For a failure's message: what the shell saw, and why the module failed. */
+  const explain = (modulePath: string) =>
+    run(
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-EncodedCommand',
+        encodePowerShellCommand(
+          '$PSVersionTable.PSVersion.ToString(); $PSHOME; $env:PSModulePath; try { Import-Module Microsoft.PowerShell.Security -ErrorAction Stop; (Get-Module Microsoft.PowerShell.Security).Path } catch { $_.Exception.ToString() }',
+        ),
+      ],
+      modulePath,
+    ).stdout;
   const trustRunner = (modulePath: string) => (_: string, args: string[]) =>
     run(args, modulePath);
   const reads =
     "$ErrorActionPreference = 'Stop'; (Get-Acl $PSHOME).GetType().Name";
 
-  it.each([
+  const paths: [name: string, make: () => string, breaksOthers: boolean][] = [
     ['as PowerShell 7 leaves it', powershell7, true],
     ['holding broken modules', brokenModules, true],
     [
@@ -105,7 +126,8 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
       () => 'Z:\\station-no-such-modules',
       false,
     ],
-  ] as const)(
+  ];
+  it.each(paths)(
     'protects a folder with a module path %s, and refuses a real failure',
     (_, make, breaksOthers) => {
       const modulePath = make();
@@ -127,7 +149,7 @@ describe.runIf(process.platform === 'win32')('on Windows', () => {
           modulePath,
         );
       const read = encoded(reads);
-      expect(read.status, read.stderr).toBe(0);
+      expect(read.status, `${read.stderr}\n${explain(modulePath)}`).toBe(0);
       expect(read.stdout.trim()).toBe('DirectorySecurity');
 
       const runner = trustRunner(modulePath);
