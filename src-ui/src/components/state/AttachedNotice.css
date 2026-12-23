@@ -87,6 +87,8 @@
 .attached-notice__text:empty {
   padding: 0;
 }
+/* With a second sentence below it, the first is the headline. */
+.attached-notice__title,
 .attached-notice__attempts {
   font-weight: var(--st-w-strong);
 }
