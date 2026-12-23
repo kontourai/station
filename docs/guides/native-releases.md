@@ -953,10 +953,27 @@ Until both are recorded, a tagged desktop build stops.
   lockfile pins. It also
   [refuses to run](../../scripts/check-signing-environment.mjs) unless its
   environment requires a reviewer and admits only `v*` tags. It signs whatever
-  the build jobs produced, so review the candidate before approving it.
+  the build jobs produced, so [check the candidate](#before-you-approve-update-signing)
+  before approving it.
 - **Publication** compares the release's `station-updater-public-key.txt` with
   the reviewed Stable key and refuses any other. A candidate built before Stable
   had its own key therefore cannot be published or promoted.
+
+#### Before you approve update signing
+
+Approving lets every Stable app accept these builds. Check:
+
+1. **You expected it.** The run is `Release: Stage`, for a tag you or your
+   release handoff created, and the tag points at the reviewed commit:
+   `git fetch --tags && git rev-parse 'vX.Y.Z-rc.N^{commit}'`.
+2. **The builds are this run's own.** The macOS, Windows and Linux desktop jobs
+   passed in the same run. Find out why before approving if any was rerun.
+3. **Nothing surprising changed in how it is built or signed.** Compare with the
+   last candidate you approved:
+   `git diff <last tag> <this tag> -- .github/workflows scripts ops config/desktop-updater-keys.json pnpm-lock.yaml src-desktop/Cargo.lock`.
+4. **Any doubt means reject.** No desktop update is signed and no release draft
+   is assembled. Phone builds from the same run may already be on the stores'
+   test tracks.
 
 Changing a key that shipped apps already trust needs an update signed with the
 old key first. Editing the file alone would strand those apps.
