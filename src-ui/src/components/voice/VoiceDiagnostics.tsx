@@ -14,7 +14,8 @@ import {
 } from '../../providers/voice/voicePlayback';
 import { Button } from '../Button';
 import { PageRow } from '../PageRow';
-import { type AttachedNoticeMessage, SkeletonBlock } from '../state';
+import { SkeletonBlock } from '../state';
+import type { AttachedNoticeMessage } from '../state/AttachedNotice';
 import { CallActivity, CallMeter } from './CallActivity';
 import {
   MICROPHONE_TEST_MS,

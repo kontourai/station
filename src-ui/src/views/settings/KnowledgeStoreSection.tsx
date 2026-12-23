@@ -24,13 +24,11 @@ import { MarkdownFolderRow } from '../../components/MarkdownFolderRow';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
-  Empty,
-  ErrorState,
-  SkeletonBlock,
-} from '../../components/state';
+} from '../../components/state/AttachedNotice';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { userFacingErrorMessage } from '../../utils/errorText';

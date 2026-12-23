@@ -10,11 +10,11 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ManagedApprovalCeilingNote } from '../../components/managed/ManagedApprovalCeilingNote';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { ErrorState } from '../../components/state';
 import {
   AttachedNotice,
   type AttachedNoticeMessage,
-  ErrorState,
-} from '../../components/state';
+} from '../../components/state/AttachedNotice';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';

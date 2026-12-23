@@ -7,7 +7,7 @@ import { Field, Input } from '@kontourai/ui/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
-import { AttachedNotice } from '../../components/state';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import {
   describeFailedAction,
   describeStationFailure,

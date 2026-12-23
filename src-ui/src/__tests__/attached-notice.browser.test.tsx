@@ -9,7 +9,8 @@ const LONG =
 const fixture = `
   import {useState} from 'react';
   import {createRoot} from 'react-dom/client';
-  import {AttachedNotice, ErrorState} from './src-ui/src/components/state';
+  import {ErrorState} from './src-ui/src/components/state';
+  import {AttachedNotice} from './src-ui/src/components/state/AttachedNotice';
   function Page() {
     const [tries, setTries] = useState(0);
     const [text, setText] = useState("Can't connect. Your message is kept.");
