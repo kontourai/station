@@ -1,0 +1,238 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from 'vitest';
+import {
+  act,
+  DOCK,
+  measureRoom,
+  openRoomAt,
+  PHONE,
+  type RoomRows,
+  SIZES,
+  settle,
+} from './room-page-fixture';
+
+// Rows appear above an open room: the web offline and update rows over the
+// app, a Station notice over the route, a held Project's banner on its page.
+// The room gives up exactly their height, so its message box stays whole above
+// the dock, and takes it back when they leave.
+
+const STATION = 'This device needs approval before it can use this Station.';
+const ROWS: [string, RoomRows, RoomRows][] = [
+  ['Offline', { offline: true }, { offline: false }],
+  ['Reload to update', { update: true }, { update: false }],
+  ['Review Station', { station: STATION }, { station: '' }],
+  ['paused Project', { paused: true }, { paused: false }],
+];
+const cases = SIZES.flatMap((size) =>
+  [
+    { dock: 'closed', height: DOCK },
+    { dock: 'half open', height: 380 },
+    { dock: 'full', height: size.height - 52 },
+  ].map((dock) => ({ size, width: size.width, ...dock })),
+);
+
+const field = (page: Page) => page.getByRole('textbox', { name: 'Message' });
+const setRows = async (page: Page, rows: RoomRows) => {
+  await act(page, 'rows', rows);
+  await settle(page);
+};
+const taps = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { taps: { sent: number; dock: number } }).taps,
+  );
+
+/** Tap the exact middle of Send, wherever it is, as a finger would. */
+async function tapSend(page: Page) {
+  const box = (await page
+    .getByRole('button', { name: 'Send', exact: true })
+    .boundingBox())!;
+  const before = await taps(page);
+  const middle = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  if ((await page.evaluate(() => window.innerWidth)) === PHONE.width)
+    await page.touchscreen.tap(...middle);
+  else await page.mouse.click(...middle);
+  await settle(page);
+  const after = await taps(page);
+  return { sent: after.sent - before.sent, dock: after.dock - before.dock };
+}
+const SENT = { sent: 1, dock: 0 };
+
+test.each(cases)(
+  'each row that appears and leaves keeps the message box whole ($width px, dock $dock)',
+  async ({ size, dock, height }) => {
+    const { browser, page, errors } = await openRoomAt(size);
+    try {
+      await field(page).fill('Hello');
+      const before = await measureRoom(page);
+      expect(before).toMatchObject({ gapBelow: DOCK, barEdgeOff: 0 });
+      for (const [name, appear, leave] of ROWS) {
+        await act(page, 'dock', height);
+        await settle(page);
+        // Opening the dock leaves the page behind it as it was.
+        expect(await measureRoom(page), `dock ${dock}`).toEqual(before);
+        await setRows(page, appear);
+        const shown = await measureRoom(page);
+        expect(shown, `${name} shown`).toMatchObject({
+          gapBelow: DOCK,
+          pageScrolls: false,
+          barEdgeOff: 0,
+        });
+        expect(shown.height, `${name} takes room`).toBeLessThan(before.height);
+        await act(page, 'dock', DOCK);
+        await settle(page);
+        expect(await measureRoom(page), `${name}, dock closed`).toEqual(shown);
+        expect(await tapSend(page), `Send under ${name}`).toEqual(SENT);
+        await act(page, 'dock', height);
+        await setRows(page, leave);
+        await act(page, 'dock', DOCK);
+        await settle(page);
+        expect(await measureRoom(page), `${name} gone`).toEqual(before);
+      }
+      expect(await tapSend(page)).toEqual(SENT);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
+
+test('a row that appears while the phone keyboard is open keeps the message box on the keyboard', async () => {
+  const { browser, page, errors } = await openRoomAt(PHONE);
+  try {
+    await field(page).fill('Hello');
+    const closed = await measureRoom(page);
+    await act(page, 'keyboard', 300);
+    await settle(page);
+    const boxBottom = () =>
+      page.evaluate(
+        () =>
+          document.querySelector('.room-composer')!.getBoundingClientRect()
+            .bottom,
+      );
+    const onKeyboard = await boxBottom();
+    expect(onKeyboard).toBeLessThanOrEqual(PHONE.height - 300);
+    for (const [name, appear, leave] of ROWS) {
+      await setRows(page, appear);
+      expect(await boxBottom(), `${name} shown`).toBe(onKeyboard);
+      await setRows(page, leave);
+      expect(await boxBottom(), `${name} gone`).toBe(onKeyboard);
+    }
+    await setRows(page, { station: STATION });
+    await act(page, 'keyboard', 0);
+    await settle(page);
+    expect(await measureRoom(page), 'keyboard closed').toMatchObject({
+      gapBelow: DOCK,
+      pageScrolls: false,
+    });
+    expect(await tapSend(page)).toEqual(SENT);
+    await setRows(page, { station: '' });
+    expect(await measureRoom(page)).toEqual(closed);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test.each(SIZES)(
+  'several rows at once, a longer sentence and a larger text size are each followed ($width px)',
+  async (size) => {
+    const { browser, page, errors } = await openRoomAt(size);
+    try {
+      await field(page).fill('Hello');
+      const before = await measureRoom(page);
+      let last = before.height;
+      const expectWhole = async (step: string, smaller: boolean) => {
+        const now = await measureRoom(page);
+        expect(now, step).toMatchObject({
+          gapBelow: DOCK,
+          pageScrolls: false,
+          barEdgeOff: 0,
+        });
+        if (smaller) expect(now.height, step).toBeLessThan(last);
+        last = now.height;
+      };
+      await setRows(page, { offline: true, update: true, station: STATION });
+      await expectWhole('three rows', true);
+      await setRows(page, { station: `${STATION} `.repeat(8).trim() });
+      await expectWhole('a longer sentence', true);
+      await act(page, 'text', 1.5);
+      await settle(page);
+      await expectWhole('larger text', true);
+      expect(await tapSend(page)).toEqual(SENT);
+      await act(page, 'text', 1);
+      await setRows(page, { offline: false, update: false, station: '' });
+      expect(await measureRoom(page)).toEqual(before);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
+
+test.each(SIZES)(
+  'rows leave typed text, the cursor and the reader’s place alone ($width px)',
+  async (size) => {
+    const { browser, page, errors } = await openRoomAt(size);
+    try {
+      await field(page).fill('Half a thought');
+      await field(page).evaluate((element) =>
+        (element as HTMLTextAreaElement).setSelectionRange(2, 6),
+      );
+      const typed = () =>
+        page.evaluate(() => {
+          const active = document.activeElement as HTMLTextAreaElement;
+          return [active.value, active.selectionStart, active.selectionEnd];
+        });
+      const list = () =>
+        page.locator('.room-conversation__scroller').evaluate((element) => {
+          const top = element.getBoundingClientRect().top;
+          const first = [
+            ...element.querySelectorAll<HTMLElement>('[data-chat-message-key]'),
+          ].find((row) => row.getBoundingClientRect().bottom > top + 1)!;
+          return {
+            first: first.dataset.chatMessageKey,
+            offset: Math.round(first.getBoundingClientRect().top - top),
+            fromEnd: Math.round(
+              element.scrollHeight - element.scrollTop - element.clientHeight,
+            ),
+          };
+        });
+      const everyRow = async (check: (step: string) => Promise<void>) => {
+        for (const [name, appear, leave] of ROWS) {
+          await setRows(page, appear);
+          await check(`${name} shown`);
+          await setRows(page, leave);
+          await check(`${name} gone`);
+        }
+      };
+
+      // At the newest message, the list stays at the newest message.
+      expect((await list()).fromEnd).toBeLessThanOrEqual(1);
+      await everyRow(async (step) => {
+        expect(await typed(), step).toEqual(['Half a thought', 2, 6]);
+        expect((await list()).fromEnd, step).toBeLessThanOrEqual(1);
+      });
+
+      // Reading older messages, the same message stays first in view.
+      await page.locator('.room-conversation__scroller').hover();
+      await page.mouse.wheel(0, -700);
+      await settle(page);
+      const reading = await list();
+      expect(reading.fromEnd).toBeGreaterThan(300);
+      await everyRow(async (step) => {
+        const now = await list();
+        expect([now.first, now.offset], step).toEqual([
+          reading.first,
+          reading.offset,
+        ]);
+        expect(await typed(), step).toEqual(['Half a thought', 2, 6]);
+      });
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  60_000,
+);
