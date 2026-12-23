@@ -80,6 +80,38 @@
   }
 }
 
+/* With a mouse the name has the whole row and fades out under the button, as
+   a Project's does (`ProjectSidebar.css`). */
+@media (min-width: 769px) and (not (pointer: coarse)) {
+  .sidebar__board-row-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sidebar__board-row-main > * {
+    grid-row: 1;
+  }
+
+  .sidebar__board-row-main > .sidebar__project-btn {
+    grid-column: 1 / -1;
+  }
+
+  .sidebar__board-row-main > .sidebar__board-menu-trigger {
+    grid-column: 2;
+  }
+
+  .sidebar__board-row-main:is(:hover, :focus-within):has(
+      .sidebar__board-menu-trigger
+    )
+    .sidebar__project-name {
+    mask-image: linear-gradient(
+      to left,
+      transparent var(--k-space-5),
+      #000 calc(var(--k-space-5) + var(--k-space-4))
+    );
+  }
+}
+
 .sidebar__board-menu-trigger:hover,
 .sidebar__board-menu-trigger:focus-visible {
   background: var(--bg-hover);
