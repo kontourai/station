@@ -20,6 +20,7 @@ import {
   type ReposResult,
   StationHttpError,
   setClientCredentialResolver,
+  useCodingChangesQuery,
   useCodingDiffQuery,
   useCodingFileContentQuery,
   useCodingFilesQuery,
@@ -694,4 +695,33 @@ describe('git writes', () => {
       ).toBe(false);
     },
   );
+});
+
+test('files stay available to commit when their patch cannot be drawn, and the patch is an error, not empty', async () => {
+  const files = [{ path: 'big.sql', change: 'changed', staged: true }];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      json(400, {
+        success: false,
+        error: 'Worktree diff unavailable: the patch exceeds 4 MiB',
+        code: 'patch-unavailable',
+        files,
+        revision: 'e'.repeat(64),
+      }),
+    ),
+  );
+  const location = { projectSlug: 'acme', workingDir: API_REPO.root };
+  const { result } = renderHook(
+    () => ({
+      list: useCodingChangesQuery(location, ORIGIN),
+      patch: useCodingDiffQuery(location, ORIGIN),
+    }),
+    { wrapper: wrapperFor(client()) },
+  );
+  await waitFor(() => expect(result.current.list.data?.files).toEqual(files));
+  expect(result.current.list.data?.revision).toBe('e'.repeat(64));
+  expect(result.current.patch.isError).toBe(true);
+  expect(result.current.patch.data).toBeUndefined();
+  expect(fetch).toHaveBeenCalledOnce();
 });

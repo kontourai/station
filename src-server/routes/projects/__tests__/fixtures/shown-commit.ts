@@ -12,13 +12,14 @@ export async function withShownFiles(
   for (const key of ['projectSlug', 'path'])
     if (typeof body[key] === 'string') query.set(key, body[key]);
   const response = await request(`/git/diff?${query}`);
-  const { data } = (await response.json()) as {
-    data?: { files?: Array<{ path: string }>; revision?: string | null };
-  };
-  const paths = data?.files?.map(({ path }) => path) ?? [];
+  type Shown = { files?: Array<{ path: string }>; revision?: string | null };
+  const answer = (await response.json()) as Shown & { data?: Shown };
+  // A patch that cannot be drawn still answers with the files.
+  const shown = answer.data ?? answer;
+  const paths = shown.files?.map(({ path }) => path) ?? [];
   return {
     ...body,
-    revision: data?.revision ?? '0'.repeat(64),
+    revision: shown.revision ?? '0'.repeat(64),
     paths: paths.length > 0 ? paths : ['unread.txt'],
   };
 }

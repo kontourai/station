@@ -1008,7 +1008,12 @@ describe('coding git reads: repositories that are the Project’s own', () => {
       isRepo: false,
     });
     expect((await read('log', project)).json.data).toEqual([]);
-    expect((await read('diff', project)).json.data).toEqual({ diff: '' });
+    expect((await read('diff', project)).json.data).toEqual({
+      diff: '',
+      files: [],
+      nested: [],
+      revision: null,
+    });
     expect((await read('branches', project)).json.data).toEqual([]);
 
     await expectReads(alpha, {

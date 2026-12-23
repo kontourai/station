@@ -1134,6 +1134,7 @@ export function createCodingRoutes(
   });
 
   app.get('/git/diff', async (c) => {
+    let shown: Awaited<ReturnType<typeof readCommitFiles>> | undefined;
     try {
       const location = await readLocation(
         c,
@@ -1146,12 +1147,12 @@ export function createCodingRoutes(
       return await gitRead(
         c,
         location,
-        { diff: '', files: [], revision: null },
+        { diff: '', files: [], nested: [], revision: null },
         async (repository) => {
           // What Commit takes back. Read before the patch: if the folder
           // changes in between, the revision is the older one, and a commit
           // from this answer is refused rather than recording the unseen.
-          const shown = await readCommitFiles(
+          shown = await readCommitFiles(
             repository.top,
             async (args) =>
               (
@@ -1167,7 +1168,20 @@ export function createCodingRoutes(
         },
       );
     } catch (e: unknown) {
-      return gitFailure(c, e);
+      const failure = gitFailure(c, e);
+      // A patch Station cannot draw does not hide which files changed: they
+      // can still be chosen and committed.
+      return shown && failure.status === 400
+        ? c.json(
+            {
+              success: false,
+              error: errorMessage(e),
+              code: 'patch-unavailable',
+              ...shown,
+            },
+            400,
+          )
+        : failure;
     }
   });
 

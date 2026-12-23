@@ -136,6 +136,9 @@ describe('bounded worktree additions', () => {
       expect(response.status).toBe(400);
       expect(body.success).toBe(false);
       expect(body.error).toContain('Worktree diff unavailable:');
+      // The files are still named, so they can be chosen and committed.
+      expect(body).toMatchObject({ code: 'patch-unavailable' });
+      expect((body as { files?: unknown[] }).files?.length).toBeGreaterThan(0);
       expect(body.data).toBeUndefined();
       expect(f.state()).toEqual(before);
     },

@@ -125,6 +125,12 @@ interface ChangedPath {
 export async function readWorkspaceChangedPaths(
   runGit: (args: string[]) => Promise<string>,
 ): Promise<ChangedPath[]> {
+  return (await readChangedPaths(runGit)).changes;
+}
+
+async function readChangedPaths(
+  runGit: (args: string[]) => Promise<string>,
+): Promise<{ changes: ChangedPath[]; nested: string[] }> {
   const output = await runGit([
     'status',
     '--porcelain=v1',
@@ -145,9 +151,12 @@ export async function readWorkspaceChangedPaths(
   // nested repository. `git add` would record that repository's HEAD commit
   // as a submodule entry, and a nested `.git` file can name any repository
   // on this computer, so its commit id would be published. Never added.
-  return changes.filter(
-    (change) => change.path !== '' && !change.path.endsWith('/'),
-  );
+  return {
+    changes: changes.filter(({ path }) => path !== '' && !path.endsWith('/')),
+    nested: changes
+      .filter(({ path }) => path.endsWith('/'))
+      .map(({ path }) => path.slice(0, -1)),
+  };
 }
 
 /** One file a commit would record, as the person choosing sees it. */
@@ -168,8 +177,8 @@ export interface CommitFile {
 export async function readCommitFiles(
   root: string,
   runGit: (args: string[]) => Promise<string>,
-): Promise<{ files: CommitFile[]; revision: string }> {
-  const changes = await readWorkspaceChangedPaths(runGit);
+): Promise<{ files: CommitFile[]; nested: string[]; revision: string }> {
+  const { changes, nested } = await readChangedPaths(runGit);
   const files = new Map<string, CommitFile>();
   const digest = createHash('sha256');
   digest.update(
@@ -205,6 +214,8 @@ export async function readCommitFiles(
   }
   return {
     files: [...files.values()].sort((a, b) => (a.path < b.path ? -1 : 1)),
+    // Repositories of their own inside this one; never part of the commit.
+    nested,
     revision: digest.digest('hex'),
   };
 }

@@ -55,6 +55,7 @@ export function CommitChooser({
   const headingId = useId();
 
   const all = changes.data?.files ?? [];
+  const nested = changes.data?.nested ?? [];
   const revision = changes.data?.revision ?? null;
   const isChosen = (file: CodingChangedFile) =>
     choices[file.path] ?? !file.concern;
@@ -161,6 +162,11 @@ export function CommitChooser({
             </li>
           ))}
         </ul>
+      )}
+      {nested.length > 0 && (
+        <p className="commit-chooser__note">
+          {`Not included: ${nested.join(', ')}, ${nested.length === 1 ? 'a repository of its own' : 'repositories of their own'}.`}
+        </p>
       )}
       {needle && shown.length === 0 && (
         <p className="commit-chooser__note">No file matches this filter.</p>

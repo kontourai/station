@@ -154,6 +154,26 @@ describe('CommitChooser', () => {
     expect(box(/late\.ts/).checked).toBe(true);
   });
 
+  test('names a nested repository it leaves out, and still commits when the patch cannot be drawn', () => {
+    const { again } = show();
+    mocks.changes = {
+      ...mocks.changes,
+      data: {
+        diff: '',
+        patchError: 'Worktree diff unavailable: too large',
+        files: FILES,
+        nested: ['vendor/map'],
+        revision: REVISION,
+      },
+    };
+    again();
+    expect(
+      screen.getByText('Not included: vendor/map, a repository of its own.'),
+    ).toBeTruthy();
+    write('x');
+    expect(commitButton().disabled).toBe(false);
+  });
+
   test('says when a hook changed files, and when the Station cannot commit chosen files', () => {
     mocks.commit = {
       data: { sha: 'd', changedByHook: ['src/api/bookings.ts'] },

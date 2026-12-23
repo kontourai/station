@@ -182,7 +182,11 @@ export interface CodingChangedFile {
 export interface CodingChanges {
   diff: string;
   files: CodingChangedFile[];
+  /** Repositories of their own inside this one, which a commit leaves out. */
+  nested?: string[];
   revision: string | null;
+  /** Why there is no patch, when the files are known but it cannot be drawn. */
+  patchError?: string;
 }
 
 export async function fetchCodingChanges(
@@ -197,7 +201,17 @@ export async function fetchCodingChanges(
     success: boolean;
     data?: Partial<CodingChanges> | string;
     error?: string;
-  };
+    code?: string;
+  } & Partial<Pick<CodingChanges, 'files' | 'nested' | 'revision'>>;
+  if (!result.success && result.code === 'patch-unavailable') {
+    return {
+      diff: '',
+      files: result.files ?? [],
+      nested: result.nested ?? [],
+      revision: result.revision ?? null,
+      patchError: apiErrorMessage(result, 'Failed to load diff'),
+    };
+  }
   if (!result.success) {
     throw new Error(apiErrorMessage(result, 'Failed to load diff'));
   }
@@ -207,15 +221,22 @@ export async function fetchCodingChanges(
   return {
     diff: result.data?.diff ?? '',
     files: result.data?.files ?? [],
+    nested: result.data?.nested ?? [],
     revision: result.data?.revision ?? null,
   };
+}
+
+/** The patch, or the reason there is none: never an empty patch for both. */
+function patchOf(changes: CodingChanges): string {
+  if (changes.patchError !== undefined) throw new Error(changes.patchError);
+  return changes.diff;
 }
 
 export async function fetchCodingDiff(
   location: CodingLocation,
   apiBase?: string,
 ): Promise<string> {
-  return (await fetchCodingChanges(location, apiBase)).diff;
+  return patchOf(await fetchCodingChanges(location, apiBase));
 }
 
 export async function fetchCodingFileContent(
@@ -394,7 +415,6 @@ function useCodingChanges<T>(
   );
 }
 
-const patchOf = (changes: CodingChanges) => changes.diff;
 const everythingOf = (changes: CodingChanges) => changes;
 
 /** The patch of everything a commit would record. */
