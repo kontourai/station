@@ -376,6 +376,14 @@ resolves in this order — first match wins:
 | 6 | Active local Station | owner-safe local service record |
 | 7 | Loopback default target | the selected channel's runtime-resolver server port (or `STATION_PORT`) |
 
+`--home`, `--base` and `--instance` belong to the commands that run a Station,
+such as `start`, `stop`, `open` and `service`. A command that talks to a
+Station refuses them and names the options above, so it never asks another
+Station than the one you meant. The commands that work on a Station's files
+(`export`, `config --offline`, `doctor`, `environment show`, `environment
+credential` and `environment reset`) refuse them too: set
+`STATION_HOME=<directory>` for those.
+
 Saved Stations live in the versioned, secret-free
 `~/.station/config/profiles.json` store shared with native Desktop. The file
 name is a persisted internal detail, not the user-facing noun.

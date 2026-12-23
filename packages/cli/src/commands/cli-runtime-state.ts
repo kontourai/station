@@ -55,6 +55,32 @@ export function parseCoreArgs(args: string[]): ParsedCoreArgs {
   return { flags, positionals, repeatedFlags };
 }
 
+/**
+ * `--home`, `--base` and `--instance` pick a Station for the commands that run
+ * one (`start`, `stop`, `open`, `service`). A command that does not read them
+ * must say so: ignoring them would act on another Station than the one meant.
+ */
+export function refuseRuntimeSelectors(
+  flags: ParsedCoreArgs['flags'],
+  advice: string,
+): void {
+  const given = ['home', 'base', 'instance'].filter(
+    (name) => flags[name] !== undefined,
+  );
+  if (given.length === 0) return;
+  throw new Error(
+    `This command doesn't take ${given.map((name) => `--${name}`).join(' or ')}. ${advice}`,
+  );
+}
+
+/** For a command that asks a Station. */
+export const STATION_TARGET_ADVICE =
+  'To choose the Station it talks to, use --station=<name> or --api-base=http://127.0.0.1:<port>.';
+
+/** For a command that reads or writes this computer's files directly. */
+export const LOCAL_FILES_HOME_ADVICE =
+  'It works on the files of one Station home. To choose another, set STATION_HOME=<directory> for this command.';
+
 /** Where a resolved API base came from — used for legible errors and tests. */
 export type ApiBaseSource =
   | 'api-base-flag'
