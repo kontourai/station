@@ -11,6 +11,7 @@
 | [SessionMessageDelivery](#sessionmessagedelivery) | Put one message into another Session once: start a turn, steer the running one, or answer busy. | `packages/monument/src/session-message-delivery.ts` |
 | [SessionDigest](#sessiondigest) | Account for a Session's turns from recorded events alone, in pages that never exceed a byte cap. | `src-server/services/orchestration/session-digest.ts` |
 | [MilestoneFeed](#milestonefeed) | Answer, at once from the durable event record, which of the Station's operator's own chats ended a turn or need a person, for that one reader. | `src-server/services/orchestration/milestone-feed.ts` |
+| [TaskLeadBinding](#taskleadbinding) | Bind a chat a person already started to the Task it will lead, between two turns. | `src-server/services/orchestration/task-lead-binding.ts` |
 | [ConversationSessionLineage](#conversationsessionlineage) | Establish and inspect durable conversation-to-execution-session lineage. | `src-server/services/orchestration/conversation-session-lineage.ts` |
 | [SessionCommandModule](#sessioncommandmodule) | Execute the closed session-command vocabulary and return an outcome with explicit receipt certainty. | `src-server/services/orchestration/session-command-module.ts` |
 | [SessionLifecycleModule](#sessionlifecyclemodule) | Mutate one session lifecycle without racing provider turn startup. | `src-server/services/orchestration/session-lifecycle-module.ts` |
@@ -978,6 +979,33 @@ other-owner targets, and the
 pin expiry, renewal, release, the bound and the Task scope. See
 [agent configuration](../../guides/self-configuring-agent.md#work-claims) for the
 tool-level behavior.
+
+## TaskLeadBinding
+
+A Task's own start binds its Session to the Task before the engine runs. This
+owner writes the same room execution binding for a chat a person already
+started, so the chat can lead the Task.
+
+**Interface.** `OrchestrationService.bindConversationAsTaskLead` answers
+`bound` with the Session, `waiting`, or `refused` with a reason. The Task store
+records which chat will lead and passes those records in through
+`bindTaskLeadWishes`; `settled` reports the outcome back and can be called again
+after a crash.
+
+**Invariants.** The binding is permanent, so a chat leads one Task at most, and
+every check is repeated under the chat's lifecycle lock just before the write.
+Nothing starts, stops or interrupts an engine. A running reply is waited for:
+the record is tried again when the reply ends, before the chat's next turn, and
+after a restart once interrupted turns are settled. What cannot end by itself
+is refused: a failed start that may have left an engine running, a turn whose
+outcome is unknown, or a next Session that never started. A subagent's, an
+automation's or a side chat cannot lead, and Hosted has no such binding. A
+failed attempt never fails the chat's turn.
+
+**Evidence.** The [module](../../../src-server/services/orchestration/task-lead-binding.ts)
+has [unit and store tests](../../../src-server/services/orchestration/__tests__/task-lead-binding.test.ts)
+and [service tests](../../../src-server/services/orchestration/__tests__/task-lead-wish.service.test.ts)
+for a chat at rest, a running reply, the next message and a restart.
 
 ## ConversationSessionLineage
 
