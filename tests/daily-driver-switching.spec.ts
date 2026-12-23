@@ -463,7 +463,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       );
       await openChat(page, SWITCH_CONVERSATION);
       const gone = page.getByText(
-        'Opus 4.1 is no longer offered. Your next message uses Sonnet 5.6.',
+        'Opus 4.1 is no longer offered. Using Sonnet 5.6.',
       );
       await expect(gone).toBeVisible({ timeout: 15_000 });
       await picture(page, testInfo, 'gone');

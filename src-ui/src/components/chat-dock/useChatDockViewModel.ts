@@ -25,6 +25,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useModelImageSupport } from '../../contexts/ModelCapabilitiesContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { useGitStatus } from '../../hooks/useGitStatus';
+import { useReadRecently } from '../../hooks/useReadRecently';
 import type { ChatSession } from '../../types';
 import { chatExecutionBinding } from '../../utils/engine';
 import {
@@ -332,6 +333,7 @@ export function useChatDockViewModel({
   const sessionLayouts = remote ? [] : projectLayouts;
   const {
     data: modelPickerCatalog,
+    dataUpdatedAt,
     isFetchedAfterMount,
     error,
     isLoading: stationModelsLoading,
@@ -340,7 +342,9 @@ export function useChatDockViewModel({
     enabled: readsOwnStation,
     readTarget: connection,
   });
-  const modelCatalogLiveConfirmed = isFetchedAfterMount && !error;
+  const readRecently = useReadRecently();
+  const modelCatalogLiveConfirmed =
+    !error && (isFetchedAfterMount || readRecently(dataUpdatedAt));
   const agentConnections =
     modelPickerCatalog?.agentConnections ?? EMPTY_CONNECTIONS;
   const modelConnectionsData = modelPickerCatalog?.modelConnections;

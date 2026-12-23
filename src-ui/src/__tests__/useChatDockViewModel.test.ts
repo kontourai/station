@@ -23,6 +23,7 @@ const queryState = vi.hoisted(() => ({
     | undefined,
   gitStatusArgs: [] as (string | null | undefined)[],
   modelCatalogFetchedAfterMount: false,
+  modelCatalogUpdatedAt: 0,
   modelCatalogError: undefined as Error | undefined,
   modelCatalogLoading: false,
   modelImageSupport: 'unknown' as 'yes' | 'no' | 'unknown',
@@ -63,6 +64,7 @@ vi.mock('@kontourai/station-sdk', () => ({
       modelConnections: queryState.modelConnections,
     },
     isFetchedAfterMount: queryState.modelCatalogFetchedAfterMount,
+    dataUpdatedAt: queryState.modelCatalogUpdatedAt,
     error: queryState.modelCatalogError,
     isLoading: queryState.modelCatalogLoading,
   }),
@@ -365,6 +367,16 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
     rerender({ activeSessionId: 's1', availableModels, agents, sessions });
     expect(result.current.modelsStale).toBe(false);
     queryState.modelCatalogFetchedAfterMount = false;
+  });
+
+  // Another part of the page often reads the list first.
+  test('confirms a list read just before the dock looked, not an old one', () => {
+    queryState.modelCatalogFetchedAfterMount = false;
+    queryState.modelCatalogUpdatedAt = Date.now() - 5_000;
+    expect(renderVM('s1').result.current.modelsStale).toBe(false);
+    queryState.modelCatalogUpdatedAt = Date.now() - 10 * 60_000;
+    expect(renderVM('s1').result.current.modelsStale).toBe(true);
+    queryState.modelCatalogUpdatedAt = 0;
   });
 
   test.each([

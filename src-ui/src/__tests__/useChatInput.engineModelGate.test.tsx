@@ -229,7 +229,7 @@ describe('useChatInput engine capability model gate', () => {
         runtimeConnection: opencodeConnection,
       });
       expect(result.current.modelNotice).toBe(
-        'Opus 5 is no longer offered. Your next message uses Sonnet 5.6.',
+        'Opus 5 is no longer offered. Using Sonnet 5.6.',
       );
       act(() => result.current.handleModelSelect(bigPickle));
       rerender();

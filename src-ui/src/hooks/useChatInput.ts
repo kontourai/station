@@ -442,7 +442,7 @@ export function useChatInput({
   const chosenModel = activeChatState?.requestedModel;
   const modelNotice =
     chosenModel == null && activeChatState?.droppedModel
-      ? `${modelIdentityLabel(activeChatState.droppedModel)} is no longer offered. Your next message uses ${
+      ? `${modelIdentityLabel(activeChatState.droppedModel)} is no longer offered. Using ${
           currentModel ? modelIdentityLabel(currentModel) : 'the default model'
         }.`
       : modelsUnchecked &&
