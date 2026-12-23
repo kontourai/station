@@ -354,14 +354,18 @@ test.describe('compatibility-aware reconnect', () => {
       // One part can load again and the other still cannot: it is asked for
       // once, and keeps its message and Retry.
       const before = inboxRequests;
+      await page.setViewportSize({ width: 390, height: 844 });
       await setStation(true);
       await expect(noticesFailure).toHaveCount(0);
+      // The notice that says so stands where the failed panel does.
+      await expect(page.getByText('Server connection restored.')).toBeVisible();
+      await retry(inboxFailure).click({ trial: true, timeout: 1_000 });
       await expect.poll(() => inboxRequests).toBe(before + 1);
       await expect(inboxFailure).toBeVisible();
-      await retry(inboxFailure).click({ trial: true });
       await page.screenshot({
         path: testInfo.outputPath('inbox-failed-twice.png'),
       });
+      await page.setViewportSize({ width: 1440, height: 900 });
 
       // Typing elsewhere puts the failed panel away. The next reconnect loads
       // it again without a press, and without opening it over the text.

@@ -43,7 +43,12 @@
   margin: 0;
 }
 
-/* On a phone the bar is already sticky, which positions the panel too. */
+/* The panel stands over notices, which would cover its Retry. The bar holds it,
+   so the bar takes the menu's layer; on a phone it is already positioned. */
+.app-toolbar:has(.app-toolbar__load-failure) {
+  z-index: var(--layer-toolbar-menu);
+}
+
 @media (min-width: 769px) {
   .app-toolbar:has(.app-toolbar__load-failure) {
     position: relative;
