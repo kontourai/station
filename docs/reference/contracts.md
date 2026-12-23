@@ -1176,6 +1176,12 @@ The field describes only the current turn and clears on a matching terminal
 or a new turn. The historical event remains. `RunStatus` includes the
 nonterminal `outcome_unknown` for this case. No retry is implied.
 
+For a blocked Session with this receipt, `sessionAttentionDisposition`
+returns `awaiting` via `blocked` even when the engine connection has closed.
+The Session needs inspection whether or not the caller can answer. The
+receipt grants no permission to respond or resend. Ordinary closed Sessions
+still outrank stale review flags.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.
@@ -2258,9 +2264,10 @@ On a serve session:
 - **Mid-turn steering** (#1952). `steerTurn` sends `turn/steer` with the
   running turn as `expectedTurnId` and publishes a steer `turn.started`. Muse's
   `commandRejected` reads as no active turn. The matrix declares native
-  steering, so the composer's Send mode defaults to Steer. A session on the
-  exec fallback answers `canSteerTurn` false, so its Session summary reports
-  `steerPlacement` `none` (the composer defaults to Queue), and orchestration
+  steering. The composer starts in Queue unless the person selects Steer for
+  this Session or saves it as their default. A session on the exec fallback
+  answers `canSteerTurn` false, so its Session summary reports
+  `steerPlacement` `none` (the composer uses Queue), and orchestration
   refuses its steer as `unsupported-engine` before the adapter is called. A
   steer Muse accepts after it already ended the turn, or whose reply does not
   name the steered turn, publishes no steer `turn.started` and is

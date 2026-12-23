@@ -644,7 +644,7 @@ describe('ChatDockBody offline settling (station#2605)', () => {
         expect.objectContaining({
           canSteer: false,
           steeringUnavailableReason:
-            'Steering unavailable: the host did not report a durability profile.',
+            'Station couldn’t confirm steering support. Queue your message for the next turn.',
         }),
       ),
     );
@@ -653,6 +653,8 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       expect.objectContaining({
         busyFollowUp: 'queue',
         busySteeringUnavailableReason:
+          'Station couldn’t confirm steering support. Queue your message for the next turn.',
+        busySteeringDiagnostic:
           'Steering unavailable: the host did not report a durability profile.',
       }),
     );
@@ -673,8 +675,14 @@ describe('ChatDockBody offline settling (station#2605)', () => {
       );
       await waitFor(() =>
         expect(queuedMessagesProps).toHaveBeenLastCalledWith(
-          expect.objectContaining({ canSteer: false }),
+          expect.objectContaining({
+            canSteer: false,
+            steeringUnavailableReason: undefined,
+          }),
         ),
+      );
+      expect(composerProps).toHaveBeenLastCalledWith(
+        expect.objectContaining({ busySteeringDiagnostic: undefined }),
       );
     }
   });

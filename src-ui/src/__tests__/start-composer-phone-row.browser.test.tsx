@@ -152,13 +152,34 @@ const SHOWS: Record<
   },
 };
 
-const settled = (page: import('@playwright/test').Page) =>
-  page.evaluate(
+/**
+ * The line under the box names the model once React has rendered what the
+ * control's size observer reported, which can take more than two frames. A case
+ * that expects the line there, or gone, waits for that; its own assertions report a
+ * line that never gets there.
+ */
+const settled = async (
+  page: import('@playwright/test').Page,
+  named?: boolean,
+) => {
+  await page.evaluate(
     () =>
       new Promise((done) =>
         requestAnimationFrame(() => requestAnimationFrame(done)),
       ),
   );
+  if (named === undefined) return;
+  await page
+    .waitForFunction(
+      (expected) =>
+        [...document.querySelector('.start-composer__location')!.children].some(
+          (item) => item.textContent?.startsWith('Uses '),
+        ) === expected,
+      named,
+      { timeout: 5_000 },
+    )
+    .catch(() => undefined);
+};
 
 const readBar = (page: import('@playwright/test').Page) =>
   page.evaluate(() => {
@@ -270,7 +291,7 @@ for (const theme of ['dark', 'light'] as const)
       await page.getByRole('button', { name: 'Dictate message' }).waitFor();
       const show = async (
         name: keyof typeof NAMES,
-        width: number,
+        width: (typeof WIDTHS)[number],
         marked = false,
       ) => {
         await page.setViewportSize({ width, height: 844 });
@@ -282,7 +303,10 @@ for (const theme of ['dark', 'light'] as const)
           { model: NAMES[name].label, marked },
         );
         // The location line follows the control's label a frame later.
-        await settled(page);
+        await settled(
+          page,
+          marked ? undefined : SHOWS[name][width] !== 'whole',
+        );
         return readBar(page);
       };
       for (const name of Object.keys(NAMES) as Array<keyof typeof NAMES>)
@@ -466,7 +490,7 @@ for (const theme of ['dark', 'light'] as const)
         await page.setViewportSize({ width, height: 844 });
         await page.getByRole('button', { name: 'Dictate message' }).waitFor();
         // The location line follows the control's label a frame later.
-        await settled(page);
+        await settled(page, width === 360);
         const found = {
           field: await box('.start-composer__box'),
           actions: await box('.start-composer__actions'),
