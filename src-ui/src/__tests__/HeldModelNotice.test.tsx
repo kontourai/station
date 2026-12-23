@@ -70,12 +70,14 @@ describe('a queue held on a model that is gone', () => {
     ]);
     expect(
       screen.getByText(
-        'Opus 4.1 is no longer offered, so 3 messages are waiting.',
+        'Opus 4.1 is no longer offered. 3 messages are waiting, and new ones will too.',
       ),
     ).toBeTruthy();
     const picker = screen.getByLabelText('Model to use instead');
     expect(
-      [...picker.querySelectorAll('option')].map((option) => option.textContent),
+      [...picker.querySelectorAll('option')].map(
+        (option) => option.textContent,
+      ),
     ).toEqual(['Sonnet 5.6', 'Haiku 5.5']);
     fireEvent.change(picker, { target: { value: 'haiku' } });
     fireEvent.click(screen.getByRole('button', { name: 'Use for all 3' }));

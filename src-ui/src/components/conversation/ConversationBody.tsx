@@ -3634,7 +3634,8 @@ function LiveConversationBody({
               (settled
                 ? SETTLED_COMPOSER_NOTICE
                 : activeOrchestrationSession?.heldQueue
-                  ? 'New messages wait until you choose a model.'
+                  ? // The queue asks its own question here.
+                    undefined
                   : chatInput.modelNotice)
             }
             stagedAgentNotice={

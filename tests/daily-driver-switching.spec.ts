@@ -547,12 +547,9 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ]);
     await openChat(page, SWITCH_CONVERSATION);
     const said = page.getByText(
-      'Opus 4.1 is no longer offered, so 3 messages are waiting.',
+      'Opus 4.1 is no longer offered. 3 messages are waiting, and new ones will too.',
     );
     await expect(said).toBeVisible({ timeout: 15_000 });
-    await expect(
-      page.getByText('New messages wait until you choose a model.'),
-    ).toBeVisible();
     const picker = page.getByLabel('Model to use instead');
     const directory = process.env.STATION_UI_EVIDENCE_DIR;
     if (directory) mkdirSync(directory, { recursive: true });

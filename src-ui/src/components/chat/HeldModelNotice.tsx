@@ -38,13 +38,14 @@ export function HeldModelNotice({
   const model = offered.some(({ id }) => id === picked)
     ? picked
     : offered[0]?.id;
-  const answer = entry.ownedByCaller && onChoose && model ? onChoose : undefined;
+  const answer =
+    entry.ownedByCaller && onChoose && model ? onChoose : undefined;
   return (
     <div className="queued-messages__hold queued-messages__hold--model">
       <p className="queued-messages__failure-text" role="status">
-        {`${modelIdentityLabel(entry.heldModel)} is no longer offered, so ${
-          waiting > 1 ? `${waiting} messages are` : 'this message is'
-        } waiting.`}
+        {`${modelIdentityLabel(entry.heldModel)} is no longer offered. ${
+          waiting > 1 ? `${waiting} messages are` : 'A message is'
+        } waiting, and new ones will too.`}
       </p>
       {answer && model && (
         <div className="queued-messages__hold-answer">

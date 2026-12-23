@@ -1064,6 +1064,38 @@ export function QueuedMessages({
         )
       : null;
   const listedCount = Math.max(0, pendingCount - steerUpdates.length);
+  // The question sits by the message box: the list itself may be folded.
+  const heldModelNotice = heldOnModel && (
+    <HeldModelNotice
+      key={heldOnModel.clientTurnId}
+      entry={heldOnModel}
+      waiting={
+        heldOnModel.ownedByCaller
+          ? heldEntries.filter(
+              (entry) =>
+                entry.kind === 'follow-up' &&
+                entry.state === 'queued' &&
+                entry.ownedByCaller,
+            ).length
+          : queuedFollowUps.length
+      }
+      models={held?.models ?? []}
+      busy={held?.updating || held?.removing}
+      onChoose={
+        held?.onChooseModel && heldOnModel.clientTurnId
+          ? (model, all) =>
+              held.onChooseModel?.(
+                {
+                  key: heldOnModel.clientTurnId as string,
+                  held: heldOnModel.heldModel,
+                },
+                model,
+                all,
+              )
+          : undefined
+      }
+    />
+  );
   const panel = (
     <section
       className="queued-messages queued-messages--pending"
@@ -1120,8 +1152,8 @@ export function QueuedMessages({
             ? heldOnModel
               ? ''
               : notSent
-              ? 'A pending message was not sent'
-              : 'A pending message needs review'
+                ? 'A pending message was not sent'
+                : 'A pending message needs review'
             : ''
         }
       />
@@ -1139,37 +1171,7 @@ export function QueuedMessages({
           </button>
         </div>
       )}
-      {heldOnModel && (
-        <HeldModelNotice
-          key={heldOnModel.clientTurnId}
-          entry={heldOnModel}
-          waiting={
-            heldOnModel.ownedByCaller
-              ? heldEntries.filter(
-                  (entry) =>
-                    entry.kind === 'follow-up' &&
-                    entry.state === 'queued' &&
-                    entry.ownedByCaller,
-                ).length
-              : queuedFollowUps.length
-          }
-          models={held?.models ?? []}
-          busy={held?.updating || held?.removing}
-          onChoose={
-            held?.onChooseModel && heldOnModel.clientTurnId
-              ? (model, all) =>
-                  held.onChooseModel?.(
-                    {
-                      key: heldOnModel.clientTurnId as string,
-                      held: heldOnModel.heldModel,
-                    },
-                    model,
-                    all,
-                  )
-              : undefined
-          }
-        />
-      )}
+      {!composerEdit?.target && heldModelNotice}
       {heldByUsageLimit && (
         <div className="queued-messages__hold" role="status">
           <span className="queued-messages__failure-text">
@@ -1254,6 +1256,9 @@ export function QueuedMessages({
     return (
       <>
         {composerEditControls}
+        {heldModelNotice &&
+          composerEdit?.target &&
+          createPortal(heldModelNotice, composerEdit.target)}
         {steerBubbles.length > 0 &&
           pendingSteerTarget &&
           createPortal(
