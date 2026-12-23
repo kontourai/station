@@ -46,6 +46,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitForNextFileTime } from '../../__test-utils__/file-clock.js';
 
 /**
  * A watcher that arms and then delivers exactly what the test tells it to.
@@ -125,20 +126,6 @@ function startLoader(): {
   return { revisions, events, watcher };
 }
 
-/**
- * File times advance with the kernel's clock tick, up to 10ms apart. On a fast
- * machine the next write can land in the same tick, and then an equal-size
- * rewrite leaves the same signature. Wait until a new write gets a new time.
- */
-function waitForNextFileTime(): void {
-  const { ctimeNs } = statSync(appPath, { bigint: true });
-  const probe = join(tempDir, 'clock-probe');
-  do {
-    rmSync(probe, { force: true });
-    writeFileSync(probe, '');
-  } while (statSync(probe, { bigint: true }).ctimeNs <= ctimeNs);
-}
-
 const ready = (watcher: ScriptedWatcher): Promise<void> =>
   new Promise((resolve) => watcher.once('ready', () => resolve()));
 
@@ -171,7 +158,7 @@ describe('app config launchability', () => {
       appStats.count = 0;
       await vi.advanceTimersByTimeAsync(4_999);
       expect(appStats.count).toBe(0);
-      waitForNextFileTime();
+      waitForNextFileTime(appPath, join(tempDir, 'clock-probe'));
       const before = statSync(appPath, { bigint: true });
       if (kind === 'rewrite') {
         writeFileSync(appPath, '{"defaultModel":"after!"}');
@@ -229,7 +216,7 @@ describe('app config launchability', () => {
     const { revisions, events, watcher } = startLoader();
     await ready(watcher);
 
-    waitForNextFileTime();
+    waitForNextFileTime(appPath, join(tempDir, 'clock-probe'));
     writeFileSync(appPath, '{"defaultModel":"model-b"}', 'utf8');
 
     await vi.waitFor(() => expect(revisions).toEqual([1]), {
