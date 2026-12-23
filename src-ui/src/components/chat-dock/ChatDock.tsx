@@ -360,6 +360,7 @@ import {
   focusRoutableChatSession,
   shouldClearProjectChatScope,
 } from './projectChatRequest';
+import type { StationToolsInput } from './SessionContextCard';
 import { SessionContextChip } from './SessionContextChip';
 import {
   SESSION_CONTEXT_CARD_WIDTH,
@@ -4963,6 +4964,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     collapseDockForNavigation,
     showSurface,
     showToast,
+    navigate,
   };
   const sessionContextActionsRef = useRef(sessionContextActions);
   sessionContextActionsRef.current = sessionContextActions;
@@ -5006,6 +5008,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionOriginLabel = activeOrchestrationSession?.inputOrigin
     ? delegatedTaskLabel(activeOrchestrationSession.inputOrigin)
     : undefined;
+  // #6067: the chat's Station tools, only while their preview is on. Keyed
+  // by value, so the memoised card is not rebuilt on every session read.
+  const sessionStationToolsKey =
+    previewFlags.has('station-default-tools') &&
+    activeOrchestrationSession?.stationTools
+      ? JSON.stringify({
+          fact: activeOrchestrationSession.stationTools,
+          engine:
+            activeExecutionAgent?.engineDisplayName ??
+            chatEngineConnection?.name,
+          provider: activeOrchestrationSession.provider,
+          agent: hostConversation ? activeSession?.agentSlug : undefined,
+        } satisfies StationToolsInput)
+      : undefined;
   const sessionContextCardProps = useMemo(() => {
     if (!sessionContextAvailable) return null;
     const actions = () => sessionContextActionsRef.current;
@@ -5077,9 +5093,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
       origin: sessionOriginLabel,
       copyActions,
+      stationTools: sessionStationToolsKey
+        ? {
+            key: sessionStationToolsKey,
+            onOpen: (path: string) => {
+              actions().collapseDockForNavigation();
+              actions().navigate(path);
+            },
+          }
+        : undefined,
       onPresentChange: setSessionContextCardPresent,
     };
   }, [
+    sessionStationToolsKey,
     sessionOriginLabel,
     copyActions,
     sessionContextAvailable,

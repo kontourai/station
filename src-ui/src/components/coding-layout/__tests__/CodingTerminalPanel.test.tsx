@@ -127,7 +127,7 @@ test('in a host’s head with no terminal yet, the strip offers no "+": the empt
       </PaneHeadSlotsContext.Provider>,
     );
     expect(within(leading).queryByTitle('New terminal')).toBeNull();
-    expect(screen.getByRole('button', { name: '+ New Terminal' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New terminal' })).toBeTruthy();
   } finally {
     leading.remove();
   }

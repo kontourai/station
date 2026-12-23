@@ -67,9 +67,10 @@ const authority = {
 const stagedImport = { name: 'Import 1 document' };
 
 async function prepareImport() {
-  fireEvent.change(screen.getByLabelText('Destination store'), {
-    target: { value: root.id },
-  });
+  fireEvent.click(screen.getByLabelText('Destination store'));
+  fireEvent.click(
+    screen.getByRole('menuitemradio', { name: root.displayName }),
+  );
   const text = 'Unsubmitted confidential document';
   const file = new File([text], 'draft.md', { type: 'text/markdown' });
   Object.defineProperty(file, 'arrayBuffer', {
@@ -153,10 +154,9 @@ test('a failed source refetch with retained query data preserves the preview and
         false,
       ),
     );
-    expect(screen.getByLabelText('Destination store')).toHaveProperty(
-      'value',
-      root.id,
-    );
+    expect(
+      screen.getByLabelText('Destination store').getAttribute('aria-label'),
+    ).toBe(`Destination store, ${root.displayName}`);
     fireEvent.click(screen.getByRole('button', stagedImport));
     await waitFor(() => expect(state.upload).toHaveBeenCalledTimes(1));
     expect(state.upload.mock.calls[0][0]).toMatchObject({
@@ -223,10 +223,9 @@ test.each([
     />,
   );
   await screen.findByLabelText('Destination store');
-  expect(screen.getByLabelText('Destination store')).toHaveProperty(
-    'value',
-    '',
-  );
+  expect(
+    screen.getByLabelText('Destination store').getAttribute('aria-label'),
+  ).toBe('Destination store, Choose a Project store');
   expect(screen.queryByText(text)).toBeNull();
 });
 

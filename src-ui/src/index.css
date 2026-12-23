@@ -5537,7 +5537,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
       input[type="time"],
       select:not([multiple]),
       textarea:not([readonly])
-    ) {
+    ),
+  :root
+    button.choice-trigger--field
+    > :is(.choice-menu__value, .agent-picker__trigger-name) {
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
@@ -5653,7 +5656,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      (`ActionOverflowMenu`): the kit's large text, for a finger and a glance.
      Hints, reasons and group names keep their own smaller roles. */
   .composer-popover-panel .composer-actions-menu__item,
-  .composer-popover-panel .action-overflow__sheet-rows .menu-row {
+  .composer-popover-panel .action-overflow__sheet-rows .menu-row,
+  .coding-workbench__tool-list .menu-row {
     font-size: var(--k-text-lg);
   }
 
@@ -6749,6 +6753,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
         calc(100% - var(--app-toolbar-total-height, 0px) - min(35%, 160px))
       )
     );
+  }
+
+  /* The same floor, for the notices above the dock (ChatDockHeader.css). */
+  :root {
+    --dock-page-floor: min(35dvh, 160px);
   }
 
   .app__main:has(> [data-region="left"].is-collapsed) {
@@ -8490,8 +8499,12 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     box-shadow: var(--st-elev-sheet);
   }
 
-  /* Full screen has no page above it to stand over. */
-  .app__main > .chat-dock--bottom.is-maximized:not(.is-dragging) {
+  /* Full screen has no page above it to stand over. A collapsed bar is not a
+     sheet over the page either: the page's rows scroll up to its edge, and a
+     shadow cast up there darkened the text under it below 4.5:1 in the light
+     theme. The band marks the edge on its own. */
+  .app__main
+    > .chat-dock--bottom:is(.is-maximized, .is-collapsed):not(.is-dragging) {
     box-shadow: none;
   }
 

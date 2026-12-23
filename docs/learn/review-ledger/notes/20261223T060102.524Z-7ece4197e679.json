@@ -1,0 +1,7 @@
+{
+  "revision": "fbf3e90019677d6d69c21cc7d387d0d5ce2e7aad",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Updated the Diff pane paragraph: outside the workbench the PR bars draw 44px icon boxes side by side (#6904), a wrapped git row is 44px per line, and the PR list and review read in one centred 60rem column with a 16px text gutter and the bar at the head's 8px.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

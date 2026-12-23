@@ -1,0 +1,7 @@
+{
+  "revision": "7c8b468404da971aac795bac173e1a8bfab22c1f",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Re-read the opening rule after shortening it: outcomes, hierarchy, icons and charts first, then a full-screen review against a polished sibling. It matches the visual review steps in docs/guides/testing.md. The file is 6,139 bytes after merging main, under the 6,144 limit.","inputs":["AGENTS.md"]}
+  ]
+}
