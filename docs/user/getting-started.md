@@ -2090,7 +2090,8 @@ The Task opens on **Overview**, where you can read its goal, checklist and
 Activity. Choose **Chat** to open the Task room. Press Enter to send, or
 Shift+Enter for a new line. On a phone, Return adds a line and the round send
 button sends.
-An unsent draft is kept for each room and thread in this tab. Messages from one
+An unsent draft is kept for each room and thread in this tab. Losing the
+connection does not clear it. Messages from one
 person within a few minutes share one name and avatar, a divider marks each day,
 and agents have square avatars where people have round ones. New messages
 follow the newest message while you are at the bottom; if you scroll up, the

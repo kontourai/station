@@ -2343,7 +2343,12 @@ channel, and that admission is checked again before every frame about it.
 Losing access to one channel ends only its subscription with `revoked`; a
 channel the caller cannot read, or that does not exist, answers `unavailable`
 (the same frame for both); losing the Project refuses the whole request (403)
-or ends the stream. Frames are named by kind and carry `key`, the channel id:
+or ends the stream. When a check gets no answer, because storage or the
+sign-in service is unavailable, the stream sends nothing and asks again for up
+to 10 seconds. It then carries on, or closes without `revoked`, and a client
+reconnects; a new request answers 503 while the outage lasts. The per-room
+`/events` stream does the same. Frames are named by kind and carry `key`, the
+channel id:
 
 - `subscribed { roomId, lastSeq, activity }`: the room's checkpoint at
   subscription. Clients reconcile with history once on every (re)connection.

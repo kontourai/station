@@ -1156,7 +1156,10 @@ true, because an older host answers 404.
 On a host with the `projectRoomLive` flag (#4798), every room hook of a
 Project on one Station and authority shares one live connection
 (`GET /api/projects/:slug/rooms/live`), reopened once when the set of rooms
-changes. Instead of re-reading history on each change, `useProjectRoom` merges
+changes. A dropped connection keeps the room and its content, and reconnects.
+A refused one (401/403) makes each room read itself again: a room that is
+refused too stops, and one that can still be read tries the connection once
+more. Instead of re-reading history on each change, `useProjectRoom` merges
 an `append` into the newest window and an `update` into every window or kept
 row that holds the message, each merge taking the next `readSeq`. A message
 past the next sequence is first backfilled from history (`after` the last
