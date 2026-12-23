@@ -829,15 +829,6 @@
   overflow-x: auto;
 }
 
-/* A finger swipes the row; a scrollbar under the chips is only a grey bar
-   across the composer (Android draws one). The cut chip at the edge shows
-   there is more. A mouse keeps its scrollbar. */
-@media (pointer: coarse) {
-  .composer-mentions {
-    scrollbar-width: none;
-  }
-}
-
 .chat-input .composer-mentions__chip {
   display: inline-flex;
   align-items: center;
@@ -1040,6 +1031,13 @@
    The class is DOUBLED so this beats index.css's single-class base rule on
    specificity rather than on which sheet the bundler emitted last. */
 @media (max-width: 768px), (pointer: coarse) {
+  /* A finger swipes the chip row; a scrollbar under the chips is only a grey
+     bar across the composer (Android draws one). The cut chip at the edge
+     shows there is more. A wide window with a mouse keeps its scrollbar. */
+  .composer-mentions {
+    scrollbar-width: none;
+  }
+
   /* Mobile Safari zooms the whole page when an editable control below 16px
      receives focus. Keep browser/user pinch zoom enabled and prevent only
      that focus-triggered jump. Attribute/not selectors intentionally outrank
