@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-23T11:27:07Z | nightly-npm | 0.13.0-nightly.20261223.51314744319 | `15ca3a6` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51314744319) |
 | 2026-12-23T03:17:51Z | nightly-npm | 0.13.0-nightly.20261223.51232767726 | `699b1fe` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51232767726) |
 | 2026-12-22T22:39:44Z | nightly-npm | 0.13.0-nightly.20261222.51186375134 | `af981b9` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51186375134) |
 | 2026-12-22T17:26:48Z | nightly-npm | 0.13.0-nightly.20261222.51120196131 | `ea3adc4` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/51120196131) |
@@ -703,6 +704,78 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-23T11:27:07Z · nightly-npm · 0.13.0-nightly.20261223.51314744319
+
+- Ship SHA: `15ca3a60a32c806a68e344b76b618eb19878e12b`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261223.51314744319 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `699b1fe` ([full sha](https://github.com/kontourai/station/commit/699b1fe6db6ec7305596cf92f749cafdba32c9a5)):
+
+**Features**
+
+- [#6944](https://github.com/kontourai/station/pull/6944) feat(voice): test the microphone apart from transcription
+- [#6940](https://github.com/kontourai/station/pull/6940) feat(chat): let a person rename a chat an engine runs
+- [#6885](https://github.com/kontourai/station/pull/6885) feat(agents): name maintainers, suspend Agents and save Project teams
+
+**Fixes**
+
+- [#6753](https://github.com/kontourai/station/pull/6753) fix(agents): preserve configuration and recover first chat after provider setup
+- [#6972](https://github.com/kontourai/station/pull/6972) fix(deps): update Hono to 4.13.28
+- [#6965](https://github.com/kontourai/station/pull/6965) fix(runtime): start Station while an engine or model server is silent
+- [#6964](https://github.com/kontourai/station/pull/6964) fix(tasks): say when a Task's lead answers in Chat instead of in the comment
+- [#6967](https://github.com/kontourai/station/pull/6967) fix(chat): keep the saved model while its list is unconfirmed
+- [#6957](https://github.com/kontourai/station/pull/6957) fix(terminal): keep the newest output when saved history is off
+- [#6966](https://github.com/kontourai/station/pull/6966) fix(hooks): let a push keep its place in the heavy-check queue
+- [#6960](https://github.com/kontourai/station/pull/6960) fix(memory): send each stored step of a turn to the model once
+- [#6963](https://github.com/kontourai/station/pull/6963) fix(knowledge): keep Save unavailable while a save runs and report every failure
+- [#6962](https://github.com/kontourai/station/pull/6962) fix(room): fill the page when a room opens during the route slide
+- [#6755](https://github.com/kontourai/station/pull/6755) fix(chat): keep the dock from stealing focus from linked automation runs
+- [#6779](https://github.com/kontourai/station/pull/6779) fix(chat): keep phone sheet labels clear and explain when to queue
+- [#6758](https://github.com/kontourai/station/pull/6758) fix(chat): keep unknown turn outcomes visible across restart
+- [#6900](https://github.com/kontourai/station/pull/6900) fix(settings): reread stored settings after a reload and align Project views
+- [#6844](https://github.com/kontourai/station/pull/6844) fix(tasks): keep subtask drafts and retries across Task views
+- [#6752](https://github.com/kontourai/station/pull/6752) fix(tasks): keep confirmed room progress consistent on Home, Project Tasks and the Task header
+- [#6744](https://github.com/kontourai/station/pull/6744) fix(plugins): protect plugin and Skill changes and clarify tool server review
+- [#6896](https://github.com/kontourai/station/pull/6896) fix(monitoring): keep desktop search prompt and integration badges readable
+- [#6907](https://github.com/kontourai/station/pull/6907) fix(chat): stop inviting messages to unchecked chats and tidy the Project picker
+- [#6914](https://github.com/kontourai/station/pull/6914) fix(projects): show each usage price and withhold figures after a failed read
+- [#6952](https://github.com/kontourai/station/pull/6952) fix(chat): fold the dock again when Escape closes a New chat that opened it
+- [#6948](https://github.com/kontourai/station/pull/6948) fix(ui): keep device controls still while loading and stop Review denying a saved capture
+- [#6890](https://github.com/kontourai/station/pull/6890) fix(shell): keep update and offline notices clear of controls and docks
+- [#6804](https://github.com/kontourai/station/pull/6804) fix(chat): explain an unfinished response after a stream ends early
+- [#6746](https://github.com/kontourai/station/pull/6746) fix(connections): preserve SSH destinations and keep saved Station actions reachable
+- [#6904](https://github.com/kontourai/station/pull/6904) fix(coding): recover refused reviews and make Files and Task history dependable
+- [#6911](https://github.com/kontourai/station/pull/6911) fix(telemetry): name usage destinations without claiming data is shared
+- [#6946](https://github.com/kontourai/station/pull/6946) fix(desktop): say what is wrong with the Station on this computer
+- [#6949](https://github.com/kontourai/station/pull/6949) fix(test): declare the local Open Factory engine start and update a browser stub
+- [#6898](https://github.com/kontourai/station/pull/6898) fix(knowledge): give library recovery one owner and keep index storage results accurate
+- [#6945](https://github.com/kontourai/station/pull/6945) fix(android): follow the theme with the status bar, ease Home's stale strip, keep the folder "i" beside the model, hide the chip scrollbar
+- [#6754](https://github.com/kontourai/station/pull/6754) fix(automations): keep actions and run links on the right job and show Project holds
+- [#6910](https://github.com/kontourai/station/pull/6910) fix(projects): focus the new Project's message box and keep Task header controls in place
+
+**CI / workflow**
+
+- [#6969](https://github.com/kontourai/station/pull/6969) ci: split the process-heavy full run into five groups
+- [#6954](https://github.com/kontourai/station/pull/6954) ci: require source scans in the merge queue, free PRs from shared slots and fix checks that fail on fast runners
+- [#6935](https://github.com/kontourai/station/pull/6935) ci(security): add one-time sealed recovery of release signing keys
+- [#6897](https://github.com/kontourai/station/pull/6897) ci(security): record a security decision before Nightly publication
+- [#6942](https://github.com/kontourai/station/pull/6942) ci(gallery): capture the UI part of mixed pull requests
+
+**Docs**
+
+- [#6953](https://github.com/kontourai/station/pull/6953) docs(decisions): make Nightly a channel of the one Station app
+
+**Other**
+
+- [#6912](https://github.com/kontourai/station/pull/6912) perf: cut long-session usage, streaming and check costs, and show a chat's own delegates
+- [#6959](https://github.com/kontourai/station/pull/6959) test: repair suites that fail on fast runners and keep the full run on GitHub
+- [#6943](https://github.com/kontourai/station/pull/6943) test: keep mutation cases current and run the guardrail proof on every pull request
+- [#6903](https://github.com/kontourai/station/pull/6903) test(ui): update workspace journeys to the current interface
 
 ## 2026-12-23T03:17:51Z · nightly-npm · 0.13.0-nightly.20261223.51232767726
 

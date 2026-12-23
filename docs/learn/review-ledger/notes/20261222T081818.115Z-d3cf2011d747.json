@@ -1,0 +1,11 @@
+{
+  "revision": "19c50e6b3fa3608329aaa5080e098590cb16fa19",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read the picker, new-chat default and session binding passages that rest on useNewChatSelectionModel. Only the comment on the shared list refresh changed, to name the schedule and Agent page as callers. Selection, default and model behavior are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the first-chat, New chat return and background refresh passages. The Agent page now re-reads a list that Station marks as refreshing, as New chat already did. No described step, choice or saved value changes.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/useNewChatSelectionModel.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Added the refreshing-list journey to the Agents row and checked the row against the desktop and phone cases. The keyboard refusal claim still holds. While providers load, focus goes to the message instead of the disabled Refresh button.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-new-model-turn.spec.ts"]}
+  ]
+}

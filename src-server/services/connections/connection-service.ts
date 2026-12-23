@@ -227,6 +227,8 @@ const MODEL_INVENTORY_MAX_CONNECTIONS = 64;
 const MODEL_INVENTORY_DISCOVERY_CONCURRENCY = 4;
 const MODEL_INVENTORY_DIAGNOSTIC_ID = 'station:model-inventory';
 
+class ObsoleteModelInventoryError extends Error {}
+
 export class ModelSelectionRequiredError extends Error {
   readonly modelOptions: ModelOption[];
 
@@ -1544,7 +1546,9 @@ export class ConnectionService {
       );
       throwIfAborted(options.signal);
       if (epoch !== this.modelInventoryEpoch) {
-        throw new Error('Model inventory generation is obsolete.');
+        throw new ObsoleteModelInventoryError(
+          'Model inventory generation is obsolete.',
+        );
       }
       // RT-06 review H2: this listing's own catalogue fetch IS a check —
       // a real model-catalog request made with this exact configuration,
@@ -2538,13 +2542,50 @@ export class ConnectionService {
 
     await this.invalidateQuotaSnapshot(connection.id);
 
-    const saved = await this.getConnection(connection.id);
+    const saved =
+      connection.kind === 'model'
+        ? await this.reloadSavedProvider(connection.id)
+        : await this.getConnection(connection.id);
     if (!saved) {
       throw new Error(
         `Failed to reload connection '${connection.id}' after save.`,
       );
     }
     return saved;
+  }
+
+  private async reloadSavedProvider(
+    id: string,
+  ): Promise<ConnectionConfig | null> {
+    // A change to an unrelated engine default invalidates discovery too.
+    // Recheck only the saved row, once, without repeating the write or
+    // starting engines. Never acknowledge a replacement as our own save.
+    const read = () =>
+      this.providerService
+        .listProviderConnections()
+        .find((row) => row.id === id);
+    const stored = read();
+    if (!stored || this.disposed) return null;
+    const fingerprint = valueFingerprint(stored);
+    const unchanged = () => {
+      const current = read();
+      return (
+        !this.disposed && current && valueFingerprint(current) === fingerprint
+      );
+    };
+    const inspect = async () => {
+      const { sources } = await this.discoverModelConnections({
+        connections: [stored],
+      });
+      return unchanged() ? (sources[0]?.connection ?? null) : null;
+    };
+    try {
+      return await inspect();
+    } catch (error) {
+      if (!(error instanceof ObsoleteModelInventoryError) || !unchanged())
+        throw error;
+      return inspect();
+    }
   }
 
   private async prepareModelConnectionForSave(

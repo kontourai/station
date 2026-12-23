@@ -14,6 +14,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import {
   deriveConnectionHealth,
@@ -100,13 +101,25 @@ export function ProxyEngineRows({
   /** The last ask for this provider did not give an answer. */
   couldNotAsk?: boolean;
 }) {
-  const save = useSaveAgentConnectionMutation();
-  const [refusal, setRefusal] = useState<{ engine: string; words: string }>();
-  const [confirming, setConfirming] = useState<{
-    engine: AgentConnectionView;
+  const requestScope = useHostRequestAuthorityScope();
+  const save = useSaveAgentConnectionMutation({ requestScope });
+  const owner = JSON.stringify([
+    requestScope?.apiBase,
+    requestScope?.authorityKey,
+    provider.id,
+  ]);
+  const [refusal, setRefusal] = useState<{
+    owner: string;
+    engine: string;
+    words: string;
+  }>();
+  const [pending, setConfirming] = useState<{
+    owner: string;
+    id: string;
     type: ProxyEngine;
     name: string;
   } | null>(null);
+  const confirming = pending?.owner === owner ? pending : null;
   const stored = formats ?? formatsOf(provider);
   const checkedAt = provider.readinessEvidence?.check?.formatsCheckedAt;
   const failing =
@@ -115,9 +128,19 @@ export function ProxyEngineRows({
 
   function route() {
     if (!confirming) return;
-    const { engine, type, name } = confirming;
+    const { id, type, name } = confirming;
     setConfirming(null);
     setRefusal(undefined);
+    if (!requestScope?.isCurrent()) return;
+    const engine = engines.find(
+      (entry) => entry.id === id && entry.type === type,
+    );
+    if (
+      !engine ||
+      proxyRouteFor(provider, type, name, { failing }, stored).state !==
+        'usable'
+    )
+      return;
     save.mutate(
       {
         connection: {
@@ -127,13 +150,16 @@ export function ProxyEngineRows({
         isNew: false,
       },
       {
-        onError: (error) =>
+        onError: (error) => {
+          if (!requestScope.isCurrent()) return;
           setRefusal({
+            owner,
             engine: engine.id,
             words:
               proxyFormatRefusalWords(error, type, name) ??
               describeStationFailure(error).body,
-          }),
+          });
+        },
       },
     );
   }
@@ -155,7 +181,7 @@ export function ProxyEngineRows({
           engine?.enabled === true &&
           engine.config.proxyConnectionId === provider.id;
         const refused =
-          refusal && engine && refusal.engine === engine.id
+          refusal?.owner === owner && engine && refusal.engine === engine.id
             ? refusal.words
             : undefined;
         return (
@@ -185,7 +211,10 @@ export function ProxyEngineRows({
                     save.isPending &&
                     save.variables?.connection.id === engine.id
                   }
-                  onClick={() => setConfirming({ engine, type, name })}
+                  disabled={!requestScope}
+                  onClick={() =>
+                    setConfirming({ owner, id: engine.id, type, name })
+                  }
                 >
                   {`Route ${name} here`}
                 </Button>

@@ -1,0 +1,7 @@
+{
+  "revision": "1a1e53983cef8468c07e556608eb63cfb461ce36",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Compared the observation-path and failed-observation findings with the combined monitoring guide after merging #6805 and #6848. The guide's usage, receipt and operator breakdown edits keep missing measurements as a dash or Not reported, keep measured zeros visible and separate reported cost from estimates, which agrees with the finding that unmeasured values are omitted. They do not touch the instrumentation, span or provider registration findings. Source and prose inspection only; no exporter or live billing check.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]}
+  ]
+}

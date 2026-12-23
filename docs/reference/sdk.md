@@ -253,7 +253,9 @@ session. A view refits whenever its box changes (a window resize, a pane
 splitter, moving between dock regions, a phone keyboard or rotation, a
 devicePixelRatio change): the grid and renderer follow at once, and the
 latest size reaches the session at most every 100 ms. The scrollbar sits in
-the inset, so scrollback appearing never takes columns from the grid. Handing
+the inset, so scrollback appearing never takes columns from the grid. The view
+scrolls back at least 5,000 rows. A long line that wraps uses one row for each
+screen line it fills. Handing
 a mounted view a different session object (including a fresh attachment of the
 same terminal) first resets its emulator to a fresh terminal,
 because the new attachment replays its terminal from the oldest retained
@@ -2685,6 +2687,46 @@ The Agent catalog and `useModelPickerCatalogQuery` revalidate invalidated data
 when mounted, including persisted picker data restored before an engine's
 availability changes. Untouched cached data retains the cache-first mount policy;
 callers can override `refetchOnMount` or disable the query.
+
+### Agent editor writes
+
+Pass the host’s `requestScope` in the options for
+`useCreateAgentDetailedMutation`, `useDeleteAgentMutation`,
+`useMaterializeEngineAgentMutation`, `useConnectAndMaterializeEngineMutation`,
+the ACP create, install, update, check, reconnect and delete mutations, and
+`useSaveAgentConnectionMutation`, `useDeleteAgentConnectionMutation`,
+`useTestAgentConnectionMutation` and `useSmokeAgentConnectionMutation`.
+`useUpdateAgentMutation` takes
+`requestScope` in the mutation input. For imperative calls, pass it as the
+second argument to `createAgentDetailed`, `deleteAgent` or
+`connectAndMaterializeACPRegistryEngine`, or in the options
+for `materializeEngineAgent`. Pass the scope last to `createACPConnection`,
+`checkACPConnection`, `reconnectACPConnection` and `deleteACPConnection`.
+For `updateACPConnection` and `installACPConnectionRegistryEntry` it is the
+third argument. Preserve the confirmed command as the install’s second
+argument when installing a public listing.
+
+Read the built-in Agent’s engine with the same `readTarget` on
+`useConfigQuery` and `useEngineConnectionsQuery` to keep the selection
+and available engines together. For a direct save, pass `requestScope` to
+`useUpdateConfigMutation` in the hook options or as the second argument
+to `updateAppConfig`. The Settings picker stages the choice until Save.
+
+For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
+separate the policy and profile list by Station and account. Pass the same
+`requestScope` to the profile, enrollment, import, application and automatic
+policy mutation hooks. Confirm before applying a profile. The verification
+turn may be billed. Read the active account again after success.
+`useAppHomeProfileQuery`, `useEnrolmentQuery` and `useCredentialUsageQuery`
+accept the same `readTarget`. `useImportAppHomeSnapshotMutation` and
+`useClearAppHomeProfileMutation` accept `requestScope`, so an import or
+clear cannot run under an account that signed in after it was requested.
+
+A queued write with a scope rejects with `StationRequestAuthorityError` if
+the Station or account changes before dispatch. Omitting the scope retains
+the SDK’s default connection behavior. If a write was already sent when
+access changed, read the original Station’s catalog before retrying. A
+rejected response cannot undo a write the server already accepted.
 
 ### `useAgentToolsQuery(agentSlug: string | undefined, config?)`
 
@@ -6499,6 +6541,10 @@ the `HostResourceSnapshot` contract from
 keep omitted memory/process values unknown. CPU and resource sample timestamps
 are independent. `useResourcePostureForApiBaseQuery` accepts `requestScope`
 in its options to isolate readings by authority on the same Station.
+`usePeerMachineLoadQuery(apiBase, peer, config)` reads a paired Station's
+`MachineLoad` through the open Station. It refreshes every 15 seconds while
+mounted and visible, and once a minute while the peer shares nothing. A 404
+reads as `unsupported`.
 The Fleet preview shows drive space only when the host includes `storage`
 for that caller. A missing reading conveys no capacity or placement decision.
 

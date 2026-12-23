@@ -1,0 +1,7 @@
+{
+  "revision": "1d8df75bb6013d2994a5337ebd3530a8886ccf08",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Selection box edge colour and row inset only. No transition, animation or arrival rule that the motion page describes changed.","inputs":["src-ui/src/components/inbox-row/InboxRow.css"]}
+  ]
+}

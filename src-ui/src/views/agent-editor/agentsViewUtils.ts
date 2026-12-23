@@ -418,9 +418,7 @@ function buildExecutionPayload(form: AgentFormData, creating = false) {
         }),
     runtimeOptions,
     modelOptions,
-    // archive#3530: nothing in this editor sets this, but this object is an
-    // explicit whitelist — omitting it DELETES a pinned account on any
-    // unrelated save.
+    // Execution is replaced as a unit. Preserve the pin across unrelated edits.
     credentialProfileRef: form.execution.credentialProfileRef || undefined,
     // #2436: whitelisted like the pin above, or an unrelated save deletes it.
     approvalMode: form.execution.approvalMode || undefined,
@@ -456,7 +454,7 @@ export function agentSaveErrorMessage(error: unknown): string {
 
 export function buildAgentPayload(
   form: AgentFormData,
-  options: { isCreating?: boolean; previousMaxSteps?: string } = {},
+  options: { isCreating?: boolean } = {},
 ) {
   return {
     slug: agentId(form.slug),
@@ -466,11 +464,7 @@ export function buildAgentPayload(
     model: form.modelId || undefined,
     region: form.region || undefined,
     guardrails: form.guardrails || undefined,
-    maxSteps: form.maxSteps
-      ? Number(form.maxSteps)
-      : options.previousMaxSteps
-        ? null
-        : undefined,
+    maxSteps: form.maxSteps ? Number(form.maxSteps) : undefined,
     // Send `tools` when ANY of its fields carries state. Gating on
     // mcpServers alone silently discarded available/autoApprove/aliases for
     // an agent with no MCP servers — a save the editor reported as success
@@ -501,8 +495,14 @@ export function buildAgentUpdatePayload(
   saved: AgentFormData,
 ) {
   const previous = buildAgentPayload(saved);
-  const next = buildAgentPayload(form, { previousMaxSteps: saved.maxSteps });
+  const next = buildAgentPayload(form);
   const { slug: _slug, ...fields } = next;
+  const clears: Record<string, unknown> = {
+    skills: [],
+    tools: {},
+    guardrails: null,
+    maxSteps: null,
+  };
   const patch = Object.fromEntries(
     Object.entries(fields)
       .filter(
@@ -512,14 +512,11 @@ export function buildAgentUpdatePayload(
       )
       .map(([key, value]) => [
         key,
-        value ??
-          (key === 'skills'
-            ? []
-            : key === 'tools'
-              ? {}
-              : value === null
-                ? null
-                : ''),
+        value !== undefined
+          ? value
+          : Object.hasOwn(clears, key)
+            ? clears[key]
+            : '',
       ]),
   );
   if (
@@ -575,30 +572,9 @@ function isModelConnectionRunnable(
 }
 
 /**
- * Which model connection a Station-engine agent will actually run on — or why
- * it cannot run — from the LIVE connection list.
- *
- * archive#3743/archive#3740: the Create gate used to test a connection id captured
- * into form state when "Run it on Station" was pressed. Pressed before the
- * connections query resolved, that captured the empty string and nothing ever
- * backfilled it, so the §3.3 picker listed a connection as Ready while Create
- * stayed disabled with nothing on screen saying why — a state-dependent
- * disagreement between two answers to one question. The picker also OFFERS
- * "Use the app default", which the gate read as "no engine", so even with warm
- * data the two disagreed by construction.
- *
- * WHICH connection is bound is not decided here at all: that is
- * `classifyManagedModelBinding`, the rule the runtime itself imports. The
- * first fix re-expressed that rule locally and the copy drifted immediately —
- * it chose "the sole READY candidate" where the runtime counts every ENABLED
- * one and calls two of them ambiguous, so one ready connection beside one
- * enabled-but-degraded connection made Create pressable for an agent the
- * runtime would refuse to run.
- *
- * What is decided here is the SECOND question, and only about the connection
- * the shared rule named: can it run right now? That is this surface's to ask —
- * the gate exists so pressing Create is never how someone learns the engine
- * cannot answer — and it is applied AFTER the binding, never folded into it.
+ * Use the runtime binding rule before checking readiness (archive#3743,
+ * archive#3740). Two enabled providers are ambiguous without a default,
+ * even when only one of them is ready.
  */
 type StationModelBinding =
   | { kind: 'resolved'; connection: ConnectionConfig; explicit: boolean }
@@ -665,15 +641,8 @@ export function resolveStationModelBinding(input: {
 }
 
 /**
- * DESIGN.md §4: may Create be pressed?
- *
- * "The engine choice is made AND that engine is Ready." Both halves read the
- * SERVER's answer: a Station-engine agent needs a selectable managed runtime
- * connection (its `status`), a CLI agent needs the connection it named to be
- * selectable. Neither is a client guess, and neither is a post-submit
- * validation message — the repair for an unready engine is shown inline
- * beside it, so pressing Create can never be the way a person discovers the
- * engine cannot run.
+ * Before creating an Agent, require a runnable provider for Station or a
+ * selectable connection for the chosen external engine.
  */
 export function createEngineIsReady(input: {
   engineKind: 'model' | 'cli';
