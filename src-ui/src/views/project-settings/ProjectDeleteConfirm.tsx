@@ -98,12 +98,14 @@ export function ProjectDeleteConfirm({
   slug,
   name,
   open,
+  returnFocusTarget,
   onClose,
   onDeleted,
 }: {
   slug: string;
   name: string;
   open: boolean;
+  returnFocusTarget?: HTMLElement;
   onClose: () => void;
   onDeleted: () => void;
 }) {
@@ -123,6 +125,7 @@ export function ProjectDeleteConfirm({
   return (
     <ConfirmModal
       isOpen={open}
+      returnFocusTarget={returnFocusTarget}
       title="Delete Project"
       overlayClassName="responsive-sheet"
       message={`Delete "${name}"? This cannot be undone.`}

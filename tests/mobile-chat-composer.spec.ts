@@ -3343,14 +3343,18 @@ async function checkMobileMessageActions(
     );
   }
   await page.getByRole('button', { name: 'Close message details' }).click();
+  await expect(
+    header.getByRole('button', { name: 'New chat', exact: true }),
+  ).toBeVisible();
   await header
     .getByRole('button', { name: 'Chat actions', exact: true })
     .click();
-  for (const name of ['New chat', 'Exit full screen']) {
-    await expect(
-      page.getByRole('menuitem', { name, exact: true }),
-    ).toBeVisible();
-  }
+  await expect(
+    page.getByRole('menuitem', { name: 'Exit full screen', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'New chat', exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator('.app-toolbar')).toBeVisible();
   await expect(page.getByTestId('chat-dock-mobile-connection')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close actions menu' }).click();
@@ -3714,6 +3718,22 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
   test.setTimeout(20_000);
   await page.setViewportSize({ width: 320, height: 568 });
   await mockChatShell(page);
+  await page.route('**/api/environments/peers/enrollments', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      status: 404,
+      json: {
+        success: false,
+        error:
+          'Enable Local task connections in Settings → Advanced → Feature previews.',
+        code: 'feature_preview_disabled',
+        previewId: 'owner-task-connections',
+        settingsPath:
+          '/settings?view=feature-previews&highlight=feature-previews',
+      },
+    });
+  });
   // The delegated task must be a real session before `Open task` can reveal
   // it: `SessionsView` only selects a routed session that exists in the
   // read-model. A second session keeps the assertion honest — a detail that
@@ -3870,7 +3890,7 @@ test('keeps delegation actions reachable above the mobile keyboard', async ({
     )
     .toBe('Composer actions');
 
-  await expect(page.getByText('Delegated to Codex')).toBeVisible();
+  await expect(page.getByText('Task started on This Station.')).toBeVisible();
   await page.getByRole('button', { name: 'Open task' }).click();
   const conversation = page.getByRole('region', {
     name: 'Conversation',
@@ -3937,14 +3957,18 @@ test('the 320px header reserves title space and exposes secondary actions in its
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(320);
   }
+  await expect(
+    header.getByRole('button', { name: 'New chat', exact: true }),
+  ).toBeVisible();
   await header
     .getByRole('button', { name: 'Chat actions', exact: true })
     .click();
-  for (const name of ['New chat', 'Exit full screen']) {
-    await expect(
-      page.getByRole('menuitem', { name, exact: true }),
-    ).toBeVisible();
-  }
+  await expect(
+    page.getByRole('menuitem', { name: 'Exit full screen', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('menuitem', { name: 'New chat', exact: true }),
+  ).toHaveCount(0);
   await expect(page.locator('.app-toolbar')).toBeVisible();
   await expect(page.getByTestId('chat-dock-mobile-connection')).toHaveCount(0);
   await page.getByRole('button', { name: 'Close actions menu' }).click();
@@ -3958,15 +3982,19 @@ test('the 320px header reserves title space and exposes secondary actions in its
   }
   await expect(dock).toHaveClass(/is-collapsed/);
   await expect(identity).toHaveText(title!);
+  await expect(
+    header.getByRole('button', { name: 'Full screen chat', exact: true }),
+  ).toBeVisible();
+  await expect(
+    header.getByRole('button', { name: 'Chat actions', exact: true }),
+  ).toHaveCount(0);
+  await header.getByRole('button', { name: /^Open chat:/ }).click();
+  await expect(dock).not.toHaveClass(/is-collapsed/);
   await header
     .getByRole('button', { name: 'Chat actions', exact: true })
     .click();
-  await expect(dock).not.toHaveClass(/is-collapsed/);
   await expect(page.getByRole('menu', { name: 'Chat actions' })).toBeVisible();
   await page.getByRole('button', { name: 'Close actions menu' }).click();
-  await resize.press('ArrowDown');
-  await expect(dock).toHaveClass(/is-collapsed/);
-  await header.getByRole('button', { name: /^Open chat:/ }).click();
   await expect(
     dock.getByRole('textbox', { name: 'Message', exact: true }),
   ).toBeVisible();
@@ -4062,8 +4090,7 @@ test('Chat workspace opens the collapsed desktop dock and exposes Chats, Details
 
   const palette = page.getByRole('dialog', { name: 'Open chat' });
   const sidebarSearch = page.locator('.sidebar').getByRole('button', {
-    name: 'Search chats',
-    exact: true,
+    name: /^Search chats(?:\s|$)/,
   });
   await sidebarSearch.click();
   await expect(
@@ -4296,8 +4323,9 @@ test('the maximized phone dock header clears the status bar once, not twice', as
     page
       .locator('.chat-dock')
       .evaluate((element) => getComputedStyle(element).borderTopWidth);
-  // Premise: the resting sheet draws its accent top edge.
-  expect(await dockBorderTop()).not.toBe('0px');
+  // The grip band separates the resting dock without shifting its header.
+  expect(await dockBorderTop()).toBe('0px');
+  await expect(page.locator('.chat-dock')).not.toHaveCSS('box-shadow', 'none');
 
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
   await page.getByRole('menuitem', { name: /^Full screen/ }).click();
@@ -4319,6 +4347,7 @@ test('the maximized phone dock header clears the status bar once, not twice', as
   // Maximized, nothing is above the sheet for an edge to separate it from:
   // no accent rule under the status bar or under the toolbar's hairline.
   expect(await dockBorderTop()).toBe('0px');
+  await expect(page.locator('.chat-dock')).toHaveCSS('box-shadow', 'none');
   // So the header is the same bar it is when not maximized — no second inset.
   expect(
     geometry.headerHeight,
@@ -4747,12 +4776,13 @@ for (const viewport of [
       .locator('.chat-dock__mobile-header')
       .boundingBox();
     expect(headerBox!.x + headerBox!.width).toBeLessThanOrEqual(viewport.width);
+    await expect(
+      mobileHeader.getByRole('button', { name: 'New chat', exact: true }),
+    ).toBeVisible();
     await moreActions.click();
-    // These actions moved from the tab bar's <details> menu into the one-row
-    // header's overflow sheet, where each is a real menuitem.
     const mobileActions = page.getByRole('menu', { name: 'Chat actions' });
     await expect(mobileActions).toBeVisible();
-    for (const name of ['New chat', 'Chats', 'Chat settings']) {
+    for (const name of ['Chats', 'Chat settings']) {
       await expect(mobileActions.getByRole('menuitem', { name })).toBeVisible();
     }
     const mobileActionsBox = await mobileActions.boundingBox();
@@ -5988,6 +6018,15 @@ test('keeps primary context controls draggable and navigation actions tap-only (
   }
 });
 
+async function settleModelPicker(picker: Locator) {
+  await expect(picker).toBeVisible();
+  await picker.evaluate(async (dialog) => {
+    await Promise.allSettled(
+      dialog.getAnimations().map((animation) => animation.finished),
+    );
+  });
+}
+
 for (const width of [320, 390, 600]) {
   test(`composer control rail contains its controls at ${width}px`, async ({
     page,
@@ -6006,7 +6045,6 @@ for (const width of [320, 390, 600]) {
     await expect(trigger).toBeVisible();
     await trigger.click();
     const picker = modelPicker(page);
-    await expect(picker).toBeVisible();
     const controls = [
       picker.getByRole('navigation', { name: 'Agents' }).getByRole('button', {
         name: 'Claude',
@@ -6015,13 +6053,14 @@ for (const width of [320, 390, 600]) {
       picker.getByRole('button', { name: 'Selected Test Model', exact: true }),
       picker.getByRole('button', { name: /^Approval mode:/ }),
     ];
+    await settleModelPicker(picker);
     const railBox = (await picker.boundingBox())!;
     for (const control of controls) {
       await expect(control).toBeVisible();
       const box = (await control.boundingBox())!;
       const name = String(await control.getAttribute('aria-label'));
-      expect(box.width, name).toBeGreaterThanOrEqual(44);
-      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      expect(box.width, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
       expect(box.x).toBeGreaterThanOrEqual(railBox.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(
         railBox.x + railBox.width + 1,
@@ -7189,6 +7228,228 @@ test('profiles switching between authoritative conversations', async ({
   );
 });
 
+for (const savedFirst of [true, false]) {
+  test(`two open tabs keep the saved prompt and the other chat's draft after reload (saved first: ${savedFirst})`, async ({
+    page,
+  }) => {
+    const other = await page.context().newPage();
+    const sends: string[] = [];
+    try {
+      for (const tab of [page, other]) {
+        await tab.setViewportSize({ width: 1440, height: 844 });
+        await mockChatShell(tab);
+        await tab.route('**/api/orchestration/chat{,/background}', (route) => {
+          sends.push(route.request().method());
+          return rejectUnexpectedFixtureRequest(route);
+        });
+      }
+      const first = await openComposer(page, false, 'station');
+      const second = await openComposer(other, false, 'claude');
+      const stored = (tab: Page, agent: string) =>
+        tab.evaluate((id) => {
+          const drafts = JSON.parse(
+            localStorage.getItem('station:chat-drafts:v1') ?? '{}',
+          );
+          return drafts.sessions?.[id]?.text;
+        }, `${agent}:1760000000000`);
+      // Finish the first tab's automatic write before testing either order.
+      await first.fill('Review the design');
+      await expect
+        .poll(() => stored(page, 'station'))
+        .toBe('Review the design');
+      const trigger = page.getByRole('button', { name: 'Drafts', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
+      const saved = dialog.getByRole('button', { name: /Project prompt/ });
+      const image = page.getByRole('button', { name: 'Preview diagram.png' });
+      const save = async () => {
+        await page.locator('#chat-dock .attachment-input').setInputFiles({
+          name: 'diagram.png',
+          mimeType: 'image/png',
+          buffer: PNG.sync.write(new PNG({ width: 2, height: 2 })),
+        });
+        await expect(image).toBeVisible();
+        await trigger.click();
+        await dialog
+          .getByRole('textbox', { name: /Draft name/ })
+          .fill('Project prompt');
+        await dialog
+          .getByRole('button', { name: 'Save current prompt' })
+          .click();
+        await expect(saved).toHaveCount(1);
+        await dialog
+          .getByRole('button', { name: 'Close saved drafts' })
+          .click();
+      };
+      if (savedFirst) await save();
+      await second.fill('Explain the chart');
+      await expect
+        .poll(() => stored(other, 'claude'))
+        .toBe('Explain the chart');
+      if (!savedFirst) {
+        const otherTrigger = other.getByRole('button', {
+          name: 'Drafts',
+          exact: true,
+        });
+        const otherDialog = other.getByRole('dialog', { name: 'Saved drafts' });
+        const close = otherDialog.getByRole('button', {
+          name: 'Close saved drafts',
+        });
+        await otherTrigger.press('Enter');
+        await expect(
+          otherDialog.getByText('Save prompts for later'),
+        ).toBeVisible();
+        await close.click();
+        await save();
+        await otherTrigger.press('Enter');
+        await expect(otherDialog).toBeVisible();
+        await expect
+          .soft(otherDialog.getByRole('button', { name: /Project prompt/ }))
+          .toBeVisible();
+        await other.keyboard.press('Escape');
+        await expect(otherDialog).toBeHidden();
+        await expect(second).toHaveValue('Explain the chart');
+      }
+      await page.getByRole('button', { name: 'Remove diagram.png' }).click();
+      await expect(image).toHaveCount(0);
+
+      // openComposer seeds an empty active chat on each reload. Neither tab
+      // can recover from its old textarea or sessionStorage.
+      await Promise.all([page.reload(), other.reload()]);
+      await expect(second).toBeEditable();
+      await expect.soft(second).toHaveValue('Explain the chart');
+      expect.soft(await stored(other, 'claude')).toBe('Explain the chart');
+      await expect(first).toBeEditable();
+      expect.soft(await stored(page, 'station')).toBe('Review the design');
+      await expect(image).toHaveCount(0);
+      await first.fill('Replace this message');
+      await trigger.click();
+      await expect(saved).toHaveCount(1);
+      await saved.click();
+      await expect(first).toHaveValue('Review the design');
+      await expect(image).toBeVisible();
+      // Both tabs loaded the second draft. A newer write to the first chat
+      // must not restore the second chat's explicitly discarded message.
+      await second.fill('');
+      await expect.poll(() => stored(other, 'claude')).toBeUndefined();
+      await first.fill('New work after clearing the other chat');
+      await expect
+        .poll(() => stored(page, 'station'))
+        .toBe('New work after clearing the other chat');
+      await other.reload();
+      await expect(second).toBeEditable();
+      await expect(second).toHaveValue('');
+      expect(await stored(other, 'claude')).toBeUndefined();
+      expect(sends).toEqual([]);
+    } finally {
+      await other.close();
+    }
+  });
+}
+
+for (const width of [390, 1440]) {
+  test.describe(`Saved drafts at ${width}px`, () => {
+    const phone = width === 390;
+    test.use({ viewport: { width, height: 844 }, hasTouch: phone });
+
+    test('retry a refused image save and restore one complete prompt after reload', async ({
+      page,
+    }, testInfo) => {
+      await mockChatShell(page);
+      const sends: string[] = [];
+      await page.route('**/api/orchestration/chat{,/background}', (route) => {
+        sends.push(route.request().method());
+        return rejectUnexpectedFixtureRequest(route);
+      });
+      const textarea = await openComposer(page, false, 'station');
+      const openDrafts = async () => {
+        if (phone) {
+          await page
+            .getByRole('button', { name: 'Composer actions', exact: true })
+            .tap();
+          await page
+            .getByRole('menuitem', { name: 'Saved drafts', exact: true })
+            .tap();
+        } else {
+          await page
+            .getByRole('button', { name: 'Drafts', exact: true })
+            .press('Enter');
+        }
+      };
+      await textarea.fill('Explain the diagram');
+      await page.locator('#chat-dock .attachment-input').setInputFiles({
+        name: 'diagram.png',
+        mimeType: 'image/png',
+        buffer: PNG.sync.write(new PNG({ width: 2, height: 2 })),
+      });
+      const image = page.getByRole('button', { name: 'Preview diagram.png' });
+      await expect(image).toBeVisible();
+      await openDrafts();
+      const dialog = page.getByRole('dialog', { name: 'Saved drafts' });
+      const name = dialog.getByRole('textbox', { name: /Draft name/ });
+      const save = dialog.getByRole('button', { name: 'Save current prompt' });
+      const saved = dialog.getByRole('button', { name: /Design review/ });
+      await name.fill('Design review');
+      // Refuse only the first write containing the image. A text-only
+      // partial write would appear to succeed and leave a duplicate on retry.
+      await page.evaluate(() => {
+        const write = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (
+            key === 'station:chat-drafts:v1' &&
+            value.includes('diagram.png')
+          ) {
+            Storage.prototype.setItem = write;
+            throw new DOMException('Storage full', 'QuotaExceededError');
+          }
+          write.call(this, key, value);
+        };
+      });
+      const submit = () => (phone ? save.tap() : save.press('Enter'));
+      await submit();
+      const status = dialog.getByRole('status').filter({ hasText: /Draft/ });
+      await expect(status).toBeVisible();
+      const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+      if (directory) {
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme });
+          await expect(page.locator('html')).toHaveAttribute(
+            'data-theme',
+            colorScheme,
+          );
+          const file = `draft-save-${width}-${colorScheme}.png`;
+          await page.screenshot({
+            path: testInfo.outputPath(file),
+            animations: 'disabled',
+          });
+          await copyFile(testInfo.outputPath(file), join(directory, file));
+        }
+      }
+      await expect(status).toContainText('Draft not saved');
+      await expect(saved).toHaveCount(0);
+      await expect(name).toHaveValue('Design review');
+      await expect(save).toBeEnabled();
+      await expect(textarea).toHaveValue('Explain the diagram');
+      await submit();
+      await expect(status).toContainText('Draft saved');
+      await expect(saved).toHaveCount(1);
+      await dialog.getByRole('button', { name: 'Close saved drafts' }).click();
+      await expect(image).toBeVisible();
+      await page.getByRole('button', { name: 'Remove diagram.png' }).click();
+      await textarea.fill('Another message');
+      await page.reload();
+      await expect(textarea).toBeEditable();
+      await expect(image).toHaveCount(0);
+      await textarea.fill('Replace this text');
+      await openDrafts();
+      await expect(saved).toHaveCount(1);
+      await saved.click();
+      await expect(textarea).toHaveValue('Explain the diagram');
+      await expect(image).toBeVisible();
+      expect(sends).toEqual([]);
+    });
+  });
+}
+
 for (const width of [320, 390, 1280]) {
   for (const theme of ['dark', 'light']) {
     test(`value-only composer selectors at ${width}px in ${theme}`, async ({
@@ -7244,6 +7505,7 @@ for (const width of [320, 390, 1280]) {
       await expect(model).toHaveAccessibleDescription(/agent default/i);
       await model.click();
       const picker = modelPicker(page);
+      await settleModelPicker(picker);
       const bounds = (await picker.boundingBox())!;
       const agent = picker.getByRole('button', { name: 'Claude', exact: true });
       const selected = picker.getByRole('button', {
@@ -7253,7 +7515,9 @@ for (const width of [320, 390, 1280]) {
       await expect(selected).toHaveAttribute('aria-current', 'true');
       for (const control of [agent, selected]) {
         const box = (await control.boundingBox())!;
-        expect(box.height).toBeGreaterThanOrEqual(width < 769 ? 44 : 32);
+        expect(box.height).toBeGreaterThanOrEqual(
+          width < 769 ? MIN_TOUCH_TARGET_PX : 32,
+        );
         expect(box.x).toBeGreaterThanOrEqual(bounds.x);
         expect(box.x + box.width).toBeLessThanOrEqual(
           bounds.x + bounds.width + 1,

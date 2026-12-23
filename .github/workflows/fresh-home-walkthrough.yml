@@ -41,10 +41,10 @@ jobs:
     # which is a pull_request; the explicit exclusion keeps the persistent
     # runner policy's contract readable and future-proof.
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
 
@@ -97,10 +97,10 @@ jobs:
     # Same trigger contract as the walkthrough job: schedule and
     # workflow_dispatch only, never pull requests.
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
 
@@ -159,10 +159,10 @@ jobs:
     #
     # Geometry tests require the same Chromium prerequisite as the browser journeys.
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
         with:
           persist-credentials: false
 
@@ -187,7 +187,7 @@ jobs:
     name: Unified usability feedback
     needs: [walkthrough, core-loop-journeys, src-ui-sweep]
     if: always() && github.event_name != 'pull_request'
-    runs-on: ubuntu-22.04
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     timeout-minutes: 45
     permissions:
       contents: read

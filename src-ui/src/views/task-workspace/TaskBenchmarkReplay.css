@@ -16,6 +16,7 @@
 }
 
 .task-benchmark__run {
+  container-type: inline-size;
   display: grid;
   gap: var(--k-space-2);
   margin: 0;
@@ -30,14 +31,32 @@
 }
 
 .task-benchmark__table-scroll {
+  --measure-width: min(8rem, 38cqi);
+  --model-width: min(13rem, 100cqi - var(--measure-width));
+  font-size: var(--k-text-sm);
   overflow-x: auto;
+  scroll-padding-inline-start: var(--measure-width);
+  scroll-snap-type: inline proximity;
   min-width: 0;
 }
 
 .task-benchmark__table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: var(--k-text-sm);
+  table-layout: fixed;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-benchmark__table th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  width: var(--measure-width);
+  background: var(--k-panel);
+}
+
+.task-benchmark__table thead th:not(:first-child) {
+  scroll-snap-align: start;
 }
 
 .task-benchmark__table th,
@@ -52,7 +71,6 @@
 .task-benchmark__table tbody th {
   color: var(--k-text-muted);
   font-weight: inherit;
-  white-space: nowrap;
 }
 
 .task-benchmark__prompt {

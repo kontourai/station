@@ -4,6 +4,76 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-22
 
+Nightly npm package `0.13.0-nightly.20261222.51186375134`
+
+[`af981b9`](https://github.com/kontourai/station/commit/af981b9186527945fae1c459e2da42a43ad75bee)
+
+### Features
+
+- [#6819](https://github.com/kontourai/station/pull/6819) feat(tasks): run Open Factory Blueprints with local Agents and enforce Project review
+
+### Fixes
+
+- [#6813](https://github.com/kontourai/station/pull/6813) fix(ios): raise the keyboard after a native Cite (private WebKit hook)
+- [#6925](https://github.com/kontourai/station/pull/6925) fix(deps): resolve the December 22 dependency advisories
+- [#6923](https://github.com/kontourai/station/pull/6923) fix(ui): keep an open overflow menu in place when its rows change
+- [#6781](https://github.com/kontourai/station/pull/6781) fix: simplify mobile chat and recover provider setup after install
+- [#6929](https://github.com/kontourai/station/pull/6929) fix(settings): separate the Permissions cards and correct two stale browser tests
+- [#6905](https://github.com/kontourai/station/pull/6905) fix(chat): open changed files beside the chat and return phone Back to it
+- [#6894](https://github.com/kontourai/station/pull/6894) fix(review): apply bulk decisions only to the changes you confirmed
+- [#6909](https://github.com/kontourai/station/pull/6909) fix(plugins): finish activating a plugin when a setting changes meanwhile
+- [#6892](https://github.com/kontourai/station/pull/6892) fix(projects): keep phone settings fields and draft actions clear of each other and the dock
+- [#6852](https://github.com/kontourai/station/pull/6852) fix(settings): keep the Computer access switch's state word beside it on phones
+- [#6735](https://github.com/kontourai/station/pull/6735) fix(identity): recover from browser revocation and preserve passkey decisions
+- [#6765](https://github.com/kontourai/station/pull/6765) fix(ui): keep phone account actions visible and named beside pane titles
+- [#6893](https://github.com/kontourai/station/pull/6893) fix(ui): make field hint text readable and drop unused startup styles
+- [#6922](https://github.com/kontourai/station/pull/6922) fix(ci): repair the Blacksmith migration and add one switch back to GitHub
+- [#6889](https://github.com/kontourai/station/pull/6889) fix(ui): explain how to open File Preview and Basis when a source is needed
+- [#6812](https://github.com/kontourai/station/pull/6812) fix(knowledge): show the matching line and enlarge phone file selection
+
+## 2026-12-22
+
+Nightly npm package `0.13.0-nightly.20261222.51120196131`
+
+[`ea3adc4`](https://github.com/kontourai/station/commit/ea3adc4675343b33105e024f102ed57bc4127c65)
+
+### Features
+
+- [#6816](https://github.com/kontourai/station/pull/6816) feat(chat): offer an editable follow-up or one-tap send across engines
+- [#6823](https://github.com/kontourai/station/pull/6823) feat(chat): keep live reasoning and tool rows steady while a turn streams
+- [#6845](https://github.com/kontourai/station/pull/6845) feat(previews): cap offered Feature Previews at 15, one in one out until then
+
+### Fixes
+
+- [#6884](https://github.com/kontourai/station/pull/6884) fix(notifications): preserve lock-screen privacy when changing alerts
+- [#6792](https://github.com/kontourai/station/pull/6792) fix(projects): keep phone Task controls readable and restore focus after Delete
+- [#6887](https://github.com/kontourai/station/pull/6887) fix(approvals): wrap long titles and size the identity disclosure
+- [#6886](https://github.com/kontourai/station/pull/6886) fix(knowledge): simplify source details and keep import recovery instructions visible
+- [#6784](https://github.com/kontourai/station/pull/6784) fix(chat): stop logging cancelled conversation reads as server failures
+- [#6809](https://github.com/kontourai/station/pull/6809) fix(tasks): show current run availability and keep worktree branches readable
+- [#6853](https://github.com/kontourai/station/pull/6853) fix(ui): show reported costs and distinguish missing usage in Chat inventory
+- [#6881](https://github.com/kontourai/station/pull/6881) fix(usage): keep totals on empty receipt pages and clarify missing coverage
+- [#6793](https://github.com/kontourai/station/pull/6793) fix(settings): validate delegation grants and explain Autopilot limits
+- [#6740](https://github.com/kontourai/station/pull/6740) fix(sharing): preserve guest replies, recover room presence and clarify revocation
+- [#6827](https://github.com/kontourai/station/pull/6827) fix(fleet): make connections actionable and allow authorized replies to delegated tasks
+- [#6850](https://github.com/kontourai/station/pull/6850) fix(deps): use patched parse5 8.1.1 for Bearing
+- [#6817](https://github.com/kontourai/station/pull/6817) fix(chat): preserve saved prompts through storage failures and tab changes
+- [#6794](https://github.com/kontourai/station/pull/6794) fix(orchestration): preserve queue keys and distinguish disconnects and busy restores
+- [#6843](https://github.com/kontourai/station/pull/6843) fix(ci): allow a bounded cold Windows guard compile during setup
+- [#6776](https://github.com/kontourai/station/pull/6776) fix(voice): make Manage speech services easier to tap
+- [#6848](https://github.com/kontourai/station/pull/6848) fix(chat): make Usage readable and preserve small reported costs
+- [#6805](https://github.com/kontourai/station/pull/6805) fix(chat): keep search and scope readable in narrow Chats columns
+- [#6764](https://github.com/kontourai/station/pull/6764) fix(projects): finish deletion when Library cleanup fails
+- [#6761](https://github.com/kontourai/station/pull/6761) fix(chat): save the last edit before switching conversations
+- [#6815](https://github.com/kontourai/station/pull/6815) fix(projects): recover missing Task checkouts safely on Windows
+- [#6810](https://github.com/kontourai/station/pull/6810) fix(chat): keep Cite after an iOS handle drag, keep the toolbar up with the keyboard, and keep table cells apart
+- [#6745](https://github.com/kontourai/station/pull/6745) fix(ui): preserve Project pane selection and Work Board edits across workspace changes
+- [#6751](https://github.com/kontourai/station/pull/6751) fix(coding): protect unresolved merges and keep checkout review accurate
+- [#6766](https://github.com/kontourai/station/pull/6766) fix(runtime): publish the matching durable cancellation after Stop closes the relay
+- [#6783](https://github.com/kontourai/station/pull/6783) fix(chat): restore access to running tasks and Station Agent cache details
+
+## 2026-12-22
+
 Nightly desktop `0.2.0-nightly.20261222` · Nightly for Android `0.2.0-nightly.20261222`
 
 [`eec52f1`](https://github.com/kontourai/station/commit/eec52f174ce7e2ef6e4eadf3b3b6acec9e6407c0)
@@ -102,50 +172,3 @@ Nightly desktop `0.2.0-nightly.20261220.1` · Nightly for Android `0.2.0-nightly
 - [#6700](https://github.com/kontourai/station/pull/6700) fix(chat): polish the phone chat and composers, and add Station tools for chats behind a preview
 - [#6738](https://github.com/kontourai/station/pull/6738) fix(chat): keep continuation drafts on the current Station and recover a failed open
 - [#6739](https://github.com/kontourai/station/pull/6739) fix(orchestration): distinguish unanswerable requests from approval waits
-
-## 2026-12-20
-
-Nightly desktop `0.2.0-nightly.20261220` · Nightly for Android `0.2.0-nightly.20261220` · Nightly npm package `0.13.0-nightly.20261220.50594559530`
-
-[`cf0b8c9`](https://github.com/kontourai/station/commit/cf0b8c9d486f25c093492042757cf830505411ea)
-
-### Features
-
-- [#6719](https://github.com/kontourai/station/pull/6719) feat(fleet): show where delegated tasks run in Inbox, Chat and Usage
-- [#6711](https://github.com/kontourai/station/pull/6711) feat(cli): reach a pinned local Station only over its pinned listener, and mint station open links there
-- [#6706](https://github.com/kontourai/station/pull/6706) feat(chat): word tool calls the same on every engine and headline reasoning
-- [#6139](https://github.com/kontourai/station/pull/6139) feat(ui): first-release project navigation, row menu, phone pane chooser and Overview (Phase 3 part 2)
-- [#6717](https://github.com/kontourai/station/pull/6717) feat(chat): cite chat text into replies, with chips, comments and native phone menus
-- [#6714](https://github.com/kontourai/station/pull/6714) feat(fleet): show Station health and make task setup easy to find
-- [#6698](https://github.com/kontourai/station/pull/6698) feat(desktop): terminals, voice and uploads over the pinned local listener
-
-### Fixes
-
-- [#6732](https://github.com/kontourai/station/pull/6732) fix(ui): steady the rebuilt Project Overview and desktop chat on reopen, and reuse event-store statements
-- [#6737](https://github.com/kontourai/station/pull/6737) fix(orchestration): recheck queued restart continuations before sending
-- [#6720](https://github.com/kontourai/station/pull/6720) fix(chat): make read-only tasks recognizable before opening them
-- [#6731](https://github.com/kontourai/station/pull/6731) fix(chat): cite visual replies, localize the Cite label, lead Android's selection menu
-- [#6723](https://github.com/kontourai/station/pull/6723) fix(ui): keep the room toolbar inside phone width with a 44px More actions target
-- [#6710](https://github.com/kontourai/station/pull/6710) fix(approvals): restore session grants and tidy every approval surface
-- [#6722](https://github.com/kontourai/station/pull/6722) fix(previews): stop four previews' admitted work after switch-off and record thirteen reviews
-- [#6718](https://github.com/kontourai/station/pull/6718) fix(chat): keep a reopened phone chat still, and repair four failing or flaky tests
-- [#6716](https://github.com/kontourai/station/pull/6716) fix(delegation): show paired tasks their sender can read
-- [#6713](https://github.com/kontourai/station/pull/6713) fix(ui): give every keyframe one owner and drop dead motion CSS
-
-## 2026-12-19
-
-Nightly desktop `0.2.0-nightly.20261219.1` · Nightly for Android `0.2.0-nightly.20261219.1` · Nightly npm package `0.13.0-nightly.20261219.50526017127`
-
-[`2be655a`](https://github.com/kontourai/station/commit/2be655a8d10562069a4e1ba4d06ae8e83110c523)
-
-### Features
-
-- [#6696](https://github.com/kontourai/station/pull/6696) feat(chat): mention chats with @ and retire the Reference chat row
-- [#6131](https://github.com/kontourai/station/pull/6131) feat(ui): first-release new projects, Task search, Inbox and bell, plain refusals (Phase 3/4 part 1)
-
-### Fixes
-
-- [#6708](https://github.com/kontourai/station/pull/6708) fix(ui): let the Working orbit move in rows, chips and cards
-- [#6703](https://github.com/kontourai/station/pull/6703) fix(chat): stop an Escape the composer consumed from reaching outer handlers (#6692)
-- [#6702](https://github.com/kontourai/station/pull/6702) fix(settings): hide Log requests in chat on hosted Stations
-- [#6699](https://github.com/kontourai/station/pull/6699) fix(ci): give fast-checks plans dense in process-heavy files more shards (#6693)

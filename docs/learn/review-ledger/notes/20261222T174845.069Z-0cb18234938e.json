@@ -1,0 +1,11 @@
+{
+  "revision": "4671523b46c9cc9a27d2296610e165b828fc48d8",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the lifecycle validation, prebuild and hook statements against the node-pty renewal. Only the review and expiry dates changed; the version, integrity, hooks, decision, artifacts and reason are the same.","inputs":["docs/design/pnpm-workspace-installation.md","config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared the published node-pty 1.2.0-beta.18 tarball digest and install scripts with the approved entry and the installed copy, and queried npm and GitHub for advisories: none. The page's advisory policy and release gates are unaffected by the two date edits.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml",".github/workflows/dependency-advisory.yml",".github/workflows/main-health.yml",".github/workflows/release-advisory.yml",".github/workflows/security-analysis.yml",".github/workflows/source-verification-policy.yml","config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"packaging/node-pty-prebuilds/README.md","note":"Checked the prebuild admission and Linux source-build statements. The allowlist still approves the source-built Linux addon and the same platform artifacts; only the review and expiry dates changed.","inputs":["packaging/node-pty-prebuilds/README.md",".github/workflows/node-pty-prebuilds.yml","config/dependency-lifecycle-allowlist.json"]}
+  ]
+}

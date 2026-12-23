@@ -373,8 +373,21 @@ export function useSubmitProjectTaskRoomBatchMutation(taskId: string) {
 }
 export function useCommandProjectTaskRoomLiveMutation(taskId: string) {
   return useMutation({
-    mutationFn: async (command: ProjectTaskRoomLiveCommand) =>
-      commandProjectTaskRoomLive(await _getApiBase(), taskId, command),
+    mutationFn: async ({
+      requestScope,
+      ...command
+    }: ProjectTaskRoomLiveCommand & {
+      requestScope?: TaskRoomWorkRequestScope;
+    }) => {
+      if (requestScope && !requestScope.isCurrent())
+        throw new ProjectTaskRoomProtocolError('Task room connection changed.');
+      return commandProjectTaskRoomLive(
+        requestScope?.apiBase ?? (await _getApiBase()),
+        taskId,
+        command,
+        { requestScope },
+      );
+    },
   });
 }
 

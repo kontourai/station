@@ -11,7 +11,8 @@
   justify-content: space-between;
 }
 
-.computer-access__toggle > span,
+/* Only the copy beside the switch stacks; Toggle owns its own field. */
+.computer-access__copy,
 .computer-access__summary {
   display: grid;
   gap: var(--k-space-1);
