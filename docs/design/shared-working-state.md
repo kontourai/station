@@ -206,7 +206,8 @@ worker that has yet to answer gets three times the usual five seconds, because
 starting is the slow part on a busy computer. After a second failure in a row,
 requests are refused for five seconds before the next start. While someone has a
 Task open, the worker is started again for them. The page reads a brief that
-could not be read again every ten seconds, and offers **Retry**.
+could not be read again every ten seconds, keeps showing the last one it read,
+and offers **Retry** in a notice on the panel.
 
 A Task made from a chat proposal can exist before its brief is saved, because
 the two are stored separately. While that brief is empty and Station has no

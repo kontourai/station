@@ -21,6 +21,9 @@
 .task-proposal h4 {
   font-size: var(--k-text-md);
 }
+.task-proposal__foot {
+  position: relative;
+}
 .task-proposal__eyebrow,
 .task-proposal__note {
   color: var(--k-text-muted);

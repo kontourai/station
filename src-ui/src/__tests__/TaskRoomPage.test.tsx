@@ -497,7 +497,9 @@ test.each([
   (_, read) => {
     mocks.briefError = read;
     mount(<TaskRoomRail task={task} onBrief={() => {}} />);
-    expect(screen.getByText("Couldn't load the plan")).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't load the plan.",
+    );
     expect(screen.queryByText(/^Add /)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.rereadBrief).toHaveBeenCalledOnce();
@@ -526,7 +528,9 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   const { unmount } = mount(
     <TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />,
   );
-  expect(screen.getByText("The plan wasn't saved")).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain(
+    "The plan wasn't saved.",
+  );
   expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith('chat-1');
@@ -535,6 +539,28 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   // Saved after all, and only the confirmation was lost.
   mocks.brief = '# Goal\nSaved.';
   mount(<TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />);
-  expect(screen.queryByText("The plan wasn't saved")).toBeNull();
+  expect(screen.queryByRole('alert')).toBeNull();
   open.mockRestore();
+});
+
+test('a plan already on screen stays there while a later read fails', () => {
+  const client = new QueryClient();
+  const page = () => (
+    <QueryClientProvider client={client}>
+      <PageFrame
+        spec={{ title: 'Task', body: 'fill', flush: true }}
+        routeIdentity="task:task-1"
+      >
+        <TaskRoomRail task={task} onBrief={() => {}} />
+      </PageFrame>
+    </QueryClientProvider>
+  );
+  const { rerender } = render(page());
+  mocks.briefError = { isError: true };
+  rerender(page());
+  const box = screen.getByRole('checkbox', { name: 'Answers return here' });
+  expect((box as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByRole('alert').textContent).toContain(
+    "Couldn't load the plan.",
+  );
 });

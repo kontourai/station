@@ -19,9 +19,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AttachedNotice } from '../components/AttachedNotice';
 import { Button } from '../components/Button';
 import { LazyMarkdown } from '../components/chat/LazyMarkdown';
-import { ErrorState, SkeletonBlock } from '../components/state';
+import { SkeletonBlock } from '../components/state';
 import { navigationStore } from '../contexts/navigation-store';
 import { UnsavedGuardOwnerContext } from '../contexts/UnsavedGuardOwnerContext';
 import {
@@ -784,6 +785,24 @@ export function TaskRoomEditorPane({
             {editing ? 'View brief' : 'Edit brief'}
           </Button>
         )}
+        {(document.isError || document.data?.kind === 'unavailable') && (
+          <AttachedNotice
+            title="Couldn't load the latest brief"
+            attempt={document.errorUpdateCount}
+            action={
+              // While editing, Reload brief below does this.
+              editing ? undefined : (
+                <Button
+                  size="sm"
+                  disabled={document.isFetching}
+                  onClick={() => void document.refetch()}
+                >
+                  Retry
+                </Button>
+              )
+            }
+          />
+        )}
       </div>
       {startInPreview && editing && writable && (
         <p className="task-room-hint">Changes save automatically.</p>
@@ -799,24 +818,6 @@ export function TaskRoomEditorPane({
         <p className="task-room-inline-status" role="alert">
           {rejection}
         </p>
-      ) : null}
-      {document.isError || document.data?.kind === 'unavailable' ? (
-        <ErrorState
-          variant="compact"
-          title="Couldn't load the latest brief"
-          action={
-            // While editing, Reload brief below does this.
-            editing ? undefined : (
-              <Button
-                size="sm"
-                disabled={document.isFetching}
-                onClick={() => void document.refetch()}
-              >
-                Retry
-              </Button>
-            )
-          }
-        />
       ) : null}
       {!editing && (
         <div className="task-room-brief-rendered">

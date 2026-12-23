@@ -16,6 +16,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { AttachedNotice } from '../AttachedNotice';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
@@ -153,7 +154,7 @@ export function TaskProposalCard({
             ? // The server's own words carry its capacity figure (#4007);
               // retrying cannot help, so no retry is promised.
               error.message
-            : 'Task creation or brief saving did not finish. Your proposal is kept. Retry Create Task to finish saving; an existing Task will be reused.',
+            : "The Task wasn't finished. Press Create Task again; nothing is made twice.",
       );
     }
   }
@@ -225,11 +226,19 @@ export function TaskProposalCard({
           </select>
         </label>
       )}
-      <p className="task-proposal__note">
-        Your chat stays as it is. Creating keeps this brief and links the
-        conversation.
-      </p>
-      {failure && <p role="alert">{failure}</p>}
+      <div className="task-proposal__foot">
+        <p className="task-proposal__note">
+          Your chat stays as it is. Creating keeps this brief and links the
+          conversation.
+        </p>
+        {failure && (
+          <AttachedNotice
+            place="over"
+            title={failure}
+            attempt={create.submittedAt}
+          />
+        )}
+      </div>
       <Button
         variant="primary"
         disabled={(!selectedProject || needsSource) && !taskId}

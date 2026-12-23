@@ -30,6 +30,7 @@ import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
+import { AttachedNotice } from '../../components/AttachedNotice';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
@@ -37,12 +38,7 @@ import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import {
-  Empty,
-  ErrorState,
-  SkeletonBlock,
-  SkeletonList,
-} from '../../components/state';
+import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -546,11 +542,22 @@ export function TaskRoomRail({
     current?.kind === 'snapshot' || current?.kind === 'delta'
       ? current
       : undefined;
-  const source = planDocument?.text || task.description || '';
+  // The last plan read stays in view while a later read fails.
+  const lastPlan = useRef<{ taskId: string; text: string }>(undefined);
+  if (planDocument)
+    lastPlan.current = { taskId: task.id, text: planDocument.text };
+  const shownPlan =
+    planDocument?.text ??
+    (lastPlan.current?.taskId === task.id ? lastPlan.current.text : undefined);
+  const source = shownPlan || task.description || '';
   const unsavedPlanChat = planDocument?.text === '' ? planChatId : undefined;
   // Refused, or answered as unavailable: either way nobody read the plan.
   const unread =
     document.isError || (current !== undefined && planDocument === undefined);
+  // Read again: the checklist on screen now says what was saved.
+  useEffect(() => {
+    if (!unread) setChecklistNotice('');
+  }, [unread]);
   const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
   const { goal, checklist, doneSection, lines, newline, section } =
     taskPlan(source);
@@ -573,7 +580,7 @@ export function TaskRoomRail({
       if (!scope.isCurrent()) return;
       if (planned.kind === 'unchanged') return;
       if (planned.kind !== 'planned') {
-        setChecklistNotice('Station refused the checklist edit.');
+        setChecklistNotice("That change wasn't accepted.");
         return;
       }
       const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
@@ -588,7 +595,7 @@ export function TaskRoomRail({
         fresh.revision !== planDocument.revision
       ) {
         setChecklistNotice(
-          'The plan changed. Check the latest checklist and try again.',
+          'The plan changed meanwhile. Check it and try again.',
         );
         return;
       }
@@ -599,11 +606,9 @@ export function TaskRoomRail({
       });
       if (!scope.isCurrent()) return;
       if (result.kind !== 'committed' && result.kind !== 'duplicate')
-        setChecklistNotice('Station could not save the checklist.');
+        setChecklistNotice("That change wasn't saved.");
     } catch {
-      setChecklistNotice(
-        "Couldn't confirm the checklist edit. Check the plan before trying again.",
-      );
+      setChecklistNotice("Couldn't confirm that change. Check the plan first.");
     } finally {
       try {
         if (scope.isCurrent())
@@ -614,7 +619,7 @@ export function TaskRoomRail({
           );
       } catch {
         setChecklistNotice(
-          "Couldn't refresh the checklist. Open the plan to check it.",
+          "Couldn't confirm that change. Check the plan first.",
         );
       } finally {
         setEditingChecklist(false);
@@ -632,6 +637,51 @@ export function TaskRoomRail({
         </Button>
       }
     >
+      {unread ? (
+        <AttachedNotice
+          title={checklistNotice || "Couldn't load the plan."}
+          attempt={document.errorUpdateCount}
+          action={
+            <Button
+              size="sm"
+              disabled={document.isFetching}
+              onClick={() => void document.refetch()}
+            >
+              Retry
+            </Button>
+          }
+        />
+      ) : checklistNotice ? (
+        <AttachedNotice
+          title={checklistNotice}
+          action={
+            <Button
+              size="sm"
+              onClick={() => {
+                setChecklistNotice('');
+                onBrief();
+              }}
+            >
+              Open plan
+            </Button>
+          }
+        />
+      ) : unsavedPlanChat ? (
+        <AttachedNotice
+          title="The plan wasn't saved. Create it again from the chat."
+          action={
+            <Button
+              size="sm"
+              onClick={async () => {
+                if (!(await openChatsStore.openConversation(unsavedPlanChat)))
+                  setChecklistNotice("Couldn't open the chat. Try again.");
+              }}
+            >
+              Open chat
+            </Button>
+          }
+        />
+      ) : null}
       <section>
         {goal ? (
           <div className="task-room-goal">
@@ -643,13 +693,12 @@ export function TaskRoomRail({
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
-        ) : unread ? null : (
+        ) : shownPlan === undefined ? null : (
           <p>Add the goal to the plan.</p>
         )}
       </section>
       <section data-phone={phone || undefined}>
         <h3>Done when</h3>
-        {checklistNotice && <p role="status">{checklistNotice}</p>}
         {checklist.length ? (
           <ul className="task-room-checklist">
             {checklist.map((item) => (
@@ -679,39 +728,7 @@ export function TaskRoomRail({
           >
             {doneSection.lines.join('\n')}
           </PlanMarkdown>
-        ) : unsavedPlanChat ? (
-          <ErrorState
-            variant="compact"
-            title="The plan wasn't saved"
-            description="Create it again from the chat."
-            action={
-              <Button
-                size="sm"
-                onClick={async () => {
-                  setChecklistNotice('');
-                  if (!(await openChatsStore.openConversation(unsavedPlanChat)))
-                    setChecklistNotice("Couldn't open the chat. Try again.");
-                }}
-              >
-                Open chat
-              </Button>
-            }
-          />
-        ) : unread ? (
-          <ErrorState
-            variant="compact"
-            title="Couldn't load the plan"
-            action={
-              <Button
-                size="sm"
-                disabled={document.isFetching}
-                onClick={() => void document.refetch()}
-              >
-                Retry
-              </Button>
-            }
-          />
-        ) : (
+        ) : shownPlan === undefined || unsavedPlanChat ? null : (
           <p>Add a checklist in the plan.</p>
         )}
       </section>
