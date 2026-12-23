@@ -573,9 +573,19 @@ export class SessionEventReads {
     )
       return true;
     const handoff = store.conversationHandoffForSession(successorSessionId);
-    // A plain continuation reserves its child with no marker of either kind
-    // (`readCurrentConversationSession`). It stays one until its start works.
-    if (!boundary && !handoff) return true;
+    // A plain continuation reserves its child with no marker of either kind,
+    // so a missing marker alone proves nothing. The child must also never have
+    // recorded a start or a turn: one that did has an owner and events of its
+    // own, which its predecessor's authorization does not cover.
+    if (!boundary && !handoff)
+      return (
+        store.listEventPayloads(
+          successorSessionId,
+          ['session.started', 'session.configured', 'turn.started'],
+          false,
+          true,
+        ).length === 0
+      );
     return Boolean(
       handoff &&
         handoff.conversationId === conversationId &&
