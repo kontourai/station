@@ -20,11 +20,15 @@ import { trackMcpAppDisplayModeDecision } from './mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from './PluginWorkspacePaneSDKBoundary';
 import { relatedPaneCaller } from './relatedPanesHost';
 import { useResolvedWorkspacePaneCatalog } from './resolvedWorkspacePaneCatalog';
+import { TurnOnLayout } from './TurnOnLayout';
 import { WorkspacePaneAvailabilityList } from './WorkspacePaneAvailabilityList';
 import { WorkspacePaneCatalogRefreshNotice } from './WorkspacePaneCatalogRefreshNotice';
 import { WorkspacePaneFrame } from './WorkspacePaneFrame';
 import { WorkspacePaneStandardDataView } from './WorkspacePaneStandardDataView';
-import type { WorkspacePaneAvailabilityCatalogEntry } from './workspacePaneAvailabilityPresentation';
+import {
+  presentWorkspacePaneCatalogEntry,
+  type WorkspacePaneAvailabilityCatalogEntry,
+} from './workspacePaneAvailabilityPresentation';
 import {
   WORKSPACE_PANE_ACTION_ELSEWHERE,
   WORKSPACE_PANE_AVAILABILITY_CHECKING,
@@ -142,19 +146,13 @@ export function WorkspacePaneRouteView({
       void catalog.refetch();
       return WORKSPACE_PANE_AVAILABILITY_CHECKING;
     }
-    if (action.code === 'enable-distribution') {
-      navigate('/registry/layouts');
-      return 'Opening Browse layouts to review distribution.';
-    }
     return WORKSPACE_PANE_ACTION_ELSEWHERE;
   };
 
   const canExecuteAction = (
     _entry: WorkspacePaneAvailabilityCatalogEntry,
     action: WorkspacePaneAvailabilityAction,
-  ) =>
-    action.code === 'retry-availability-check' ||
-    action.code === 'enable-distribution';
+  ) => action.code === 'retry-availability-check';
 
   if (catalog.isLoading && !entry) {
     return <SkeletonList count={1} label="Loading workspace pane" />;
@@ -539,6 +537,29 @@ export function WorkspacePaneRouteView({
       />,
     );
   }
+
+  const presentation = presentWorkspacePaneCatalogEntry(entry);
+  if (presentation.turnedOff)
+    return (
+      <section
+        className="project-page"
+        data-workspace-pane-route=""
+        aria-labelledby="workspace-pane-route-title"
+      >
+        <div className="project-page__inner">
+          {refreshNotice}
+          <div className="content-stack">
+            <h2 id="workspace-pane-route-title">
+              {entry.descriptor.name} is turned off
+            </h2>
+            <p>{presentation.reasonLabel}</p>
+            {presentation.turnedOff.layout && (
+              <TurnOnLayout layout={presentation.turnedOff.layout} />
+            )}
+          </div>
+        </div>
+      </section>
+    );
 
   return (
     <section

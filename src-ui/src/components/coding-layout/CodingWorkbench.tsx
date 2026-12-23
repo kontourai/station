@@ -420,7 +420,11 @@ export function CodingWorkbench({
       return;
     }
     const measure = () => {
-      const top = root.getBoundingClientRect().top;
+      // From the document's own top: with the keyboard open iOS counts
+      // `offsetTop` from there, and client positions from the visible area.
+      const top =
+        root.getBoundingClientRect().top -
+        document.documentElement.getBoundingClientRect().top;
       const available = Math.max(
         0,
         visualViewport.offsetTop + visualViewport.height - top,

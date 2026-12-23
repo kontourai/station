@@ -21,6 +21,8 @@ export type SelectableModel = Pick<
     expectedDefinitionFingerprint?: string;
     available?: boolean;
     unavailableReason?: string;
+    /** Added by Station for the chat's last model; the list does not name it. */
+    unlisted?: true;
     description?: string;
     supportsVision?: boolean;
     toolSurface?: string[] | null;
@@ -354,6 +356,19 @@ export function requestedEffortLabel(
   )
     return undefined;
   return effortLabel(requested);
+}
+
+/**
+ * Saved options under the names every engine reads. Older chats kept the
+ * effort as `reasoningEffort`, which only some engines still accept.
+ */
+export function currentOptionNames(
+  saved: Record<string, unknown>,
+): Record<string, unknown> {
+  const { reasoningEffort, ...rest } = saved;
+  return typeof reasoningEffort === 'string' && rest.effort === undefined
+    ? { ...rest, effort: reasoningEffort }
+    : rest;
 }
 
 /**

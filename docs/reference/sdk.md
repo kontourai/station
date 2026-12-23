@@ -7551,8 +7551,9 @@ After a child changes, the composer refreshes this execution identity and drops
 predecessor model controls and local approval state. Draft text remains; queued
 messages require review. A same-child unsent model choice waits for the
 model list being read, and a confirmed list that lacks the model drops it. When
-that read fails, or the list cannot say which connection is meant, the choice is
-kept unconfirmed and the engine decides at Send. If an older server
+that read fails, the engine gave only part of its list, or the list cannot say
+which connection is meant, the choice is kept unconfirmed and the engine decides
+at Send. If an older server
 cannot establish a changed child's execution binding, the transcript remains
 available while sending stays unavailable. Open-chat labels prefer the exact
 current Session's reported/retained model rather than a persisted predecessor.

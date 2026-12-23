@@ -429,8 +429,10 @@ workflow is still active. GitHub has cancelled macOS jobs it could not place
 on busy weekdays. A failed or cancelled build blocks native cohort
 publication. The npm Nightly CLI can still publish after source admission and
 its security decision.
-Portable publication requires source admission and the native staging plan's
-reservation outputs. Recover a runner cancellation as a staging failure.
+Portable publication requires source admission and the version the native
+staging plan reserved, read from that run's plan artifact. It does not wait on
+a successful macOS or iOS build, so the server still publishes when GitHub had
+no Mac. Recover a runner cancellation of a native build as a staging failure.
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the

@@ -1,0 +1,73 @@
+{
+  "revision": "be0e78f39d919b68857abcba2c6a66ce890bc94f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the owners of the changed files at be0e78f39d. Change markers, the open revalidator, the composer hook and the Claude event mapper keep their places; two small helpers joined utils and hooks.","inputs":["docs/architecture/module-map.md","src-server/providers/adapters/claude-adapter-events.ts","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/orchestration/turnHandlers.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"At be0e78f39d the Claude event mapper ignores the model label on Claude's own error text. Compared with this page's claims about approvals, policy delivery and engine behaviour; none of them concern the reported model.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"At be0e78f39d the Claude event mapper ignores the model label on Claude's own error text. Compared with this page's claims about approvals, policy delivery and engine behaviour; none of them concern the reported model.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about rendered blocks in the message list; none change.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the paragraph on keeping a chosen model against the open revalidator, the composer notice and the partial-list rule at be0e78f39d. It now covers part-only lists and both lines above the draft. Other cited composer claims are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/useChatInput.engineModelGate.test.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts","src-ui/src/components/chat-dock/useChatDockViewModel.ts","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/utils/modelCapabilities.ts","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/first-release-chat.md","note":"Added the rule for an answer from another model than the one asked for and checked it against the marker derivation and its tests at be0e78f39d: once where it starts, silent without a report or a readable name.","inputs":["docs/design/first-release-chat.md"]},
+
+    {"path":"docs/design/first-release.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about the first release chat plan; none change.","inputs":["docs/design/first-release.md","docs/design/first-release-chat.md"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"At be0e78f39d the Claude event mapper ignores the model label on Claude's own error text. Compared with this page's claims about approvals, policy delivery and engine behaviour; none of them concern the reported model.","inputs":["docs/design/harness-conduit-alignment.md","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about pane ownership; none change.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about dock placement and transcript anchors; none change.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The chat state gained one saved field at be0e78f39d, the model a list no longer offers. Replay chats are never saved and do not open through the revalidator, so this page's claims stand.","inputs":["docs/design/session-tape-replay.md","src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about shell ownership of the conversation body; none change.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about dock ownership in the shell plan; none change.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about connection authority; the notice reads the chat's own state and adds no host authority; none change.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about troubleshooting a failed turn; none change.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about sending browser context through the composer; none change.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about dock shortcuts; none change.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about plugin callers of the dock; none change.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about narrow layouts; the lines fit one row at 390px; none change.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about sending camera or screen frames; none change.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useChatInput.ts","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about the marker slice; none change.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-chat.md"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the reported model rule at be0e78f39d. Claude's own error text no longer counts as a reported model, which agrees with the page: a missing reported model is unverified. Skill mapping is unchanged.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"At be0e78f39d the chat state gained one saved field, the dropped model, and the dock passes list state onward. The page's requested, applied and reported model facts are server fields and are unchanged.","inputs":["docs/reference/api.md","src-ui/src/contexts/active-chats-state.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about settings the dock reads; none change.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Corrected the unsent model choice paragraph for a list the engine gave only in part, checked against the revalidator at be0e78f39d. The model name helper is shell code, so no SDK export changed.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat-dock/ConversationOpenRevalidator.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"At be0e78f39d the Claude adapter ignores its own synthetic error text when it records the model that answered. The session fields this page describes keep their shape and meaning.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about skill drafts in the composer; none change.","inputs":["docs/reference/skill-experiences.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The switching spec gained three journeys at be0e78f39d. All 11 passed in 2.2 minutes on Linux, inside the page's 15 minute bound; the scenario observations it writes are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","tests/daily-driver-switching.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about chats, Agents and Tasks; none change.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ConversationOpenRevalidator.tsx","src-ui/src/components/chat-dock/conversationOpenController.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added what a chat says when its model is gone, unchecked or not the one that answered, and compared it with the browser pictures taken for be0e78f39d. Starting, Fork and Switch agent steps are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about HTML replies; none change.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about boards beside the dock; none change.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"At be0e78f39d the change adds model notices to the composer slot, one transcript marker and the state behind them. Compared this page's cited claims about chat display settings; none change.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The conversation body passes one more notice into the existing composer slot at be0e78f39d. Surface owners, transports and rules in this page are unchanged.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
