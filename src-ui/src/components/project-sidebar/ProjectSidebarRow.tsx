@@ -284,7 +284,15 @@ export function ProjectSidebarRow({
       }`}
       ref={reorder?.registerRow}
     >
-      <div className="sidebar__project-row-main">
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the row's `⋯` is the keyboard's way to the same menu. */}
+      <div
+        className="sidebar__project-row-main"
+        // The rest of the row (its chevron) for a mouse; a hold stays the name's.
+        onContextMenu={(event) => {
+          const { pointerType } = event.nativeEvent as PointerEvent;
+          if (pointerType !== 'touch') gesture.onContextMenu(event);
+        }}
+      >
         <button
           type="button"
           className={btnClass}

@@ -3,6 +3,7 @@ import { _setApiBase } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
+  createEvent,
   fireEvent,
   render,
   screen,
@@ -96,6 +97,19 @@ function mount(member = false) {
     </QueryClientProvider>,
   );
 }
+
+test('the chevron answers a right-click too, but not a finger’s hold', async () => {
+  mount();
+  const chevron = screen.getByRole('button', {
+    name: /Docs Site (views|contents)$/,
+  });
+  const hold = createEvent.contextMenu(chevron);
+  Object.defineProperty(hold, 'pointerType', { value: 'touch' });
+  fireEvent(chevron, hold);
+  expect(hold.defaultPrevented).toBe(false);
+  expect(fireEvent.contextMenu(chevron)).toBe(false);
+  expect(await screen.findByRole('menu')).toBeTruthy();
+});
 
 test('right-click opens the operator actions in order and Move down calls the shared reorder', async () => {
   mount();
