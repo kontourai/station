@@ -25,7 +25,8 @@
   color: var(--text-secondary);
   white-space: nowrap;
 }
-/* Folders give way first; the file name stays whole. */
+/* Folders give way first; the file name stays whole. It must not shrink at
+   all: losing part of a pixel already turns its end into an ellipsis. */
 .workspace-file-preview__crumbs-lead {
   flex: 0 100 auto;
   min-width: 0;
@@ -37,8 +38,8 @@
   opacity: 0.5;
 }
 .workspace-file-preview__crumb-file {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 600;

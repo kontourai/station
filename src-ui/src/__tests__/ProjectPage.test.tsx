@@ -13,8 +13,12 @@ import type {
   ProjectConfig,
 } from '@kontourai/station-contracts/project';
 import {
+  createWorkspaceCodingDiffPaneInstance,
   createWorkspaceCodingFileBrowserPaneInstance,
+  createWorkspaceCodingTerminalPaneInstance,
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
   WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
 } from '@kontourai/station-contracts/workspace-coding-panels';
 import {
   WORKSPACE_DEVICE_PANE_DESCRIPTOR,
@@ -682,7 +686,8 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(sdkMocks.refetch).toHaveBeenCalledTimes(1);
   });
 
-  test('Files has Folder and repositories, Library and Knowledge and opens the chat workspace Files pane', async () => {
+  test('Files has Folder and repositories, Library and Knowledge and opens Files beside the page', async () => {
+    seedAvailableFiles();
     await renderProjectPage(true, 'files');
     expect(
       screen.getByRole('heading', { name: 'Folder and repositories' }),
@@ -696,10 +701,13 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add a folder' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
-    expect(navigationMocks.navigate).toHaveBeenCalledWith('/chats', {
-      project: 'demo',
-      inspector: 'files',
-    });
+    expect(navigationMocks.openSurfaceInRegion).toHaveBeenCalledWith(
+      'coding:file-browser',
+      undefined,
+    );
+    expect(screen.queryByRole('dialog', { name: 'Add a pane' })).toBeNull();
+    // It used to leave for a page only the Chat workspace preview has.
+    expect(navigationMocks.navigate).not.toHaveBeenCalled();
   });
 
   test('a folder upload explains skipped files and stops at the Library cap', async () => {
@@ -862,7 +870,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     return availableFor(descriptor.id);
   }
 
-  async function filesPicker(projectId = projectFixture.id) {
+  function seedAvailableFiles(projectId = projectFixture.id) {
     const catalog = seedFilesPane(projectId);
     sdkMocks.paneAvailability = [
       {
@@ -873,10 +881,47 @@ describe('ProjectPage (#762 query-failure regression)', () => {
         },
       },
     ];
+  }
+
+  async function filesPicker(projectId = projectFixture.id) {
+    seedAvailableFiles(projectId);
     await renderProjectPage(true, 'files');
     fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
     return screen.getByRole('button', { name: 'Files Add' });
   }
+
+  test.each([
+    [
+      'Changes',
+      'coding:diff',
+      WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+      createWorkspaceCodingDiffPaneInstance,
+    ],
+    [
+      'Terminal',
+      'coding:terminal',
+      WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+      createWorkspaceCodingTerminalPaneInstance,
+    ],
+  ])(
+    '%s opens beside a Project that has no Coding layout',
+    async (name, surface, descriptor, create) => {
+      const instance = create(projectFixture.id);
+      if (!instance) throw new Error(`Expected a ${name} occurrence`);
+      sdkMocks.panes = [descriptor];
+      sdkMocks.paneInstances = [instance];
+      sdkMocks.paneAvailability = [availableFor(descriptor.id)];
+      await renderProjectPage(true, 'files');
+      fireEvent.click(screen.getByRole('button', { name: 'Add a pane' }));
+      fireEvent.click(screen.getByRole('button', { name: `${name} Add` }));
+      expect(navigationMocks.openSurfaceInRegion).toHaveBeenCalledWith(
+        surface,
+        undefined,
+      );
+      expect(screen.queryByRole('dialog', { name: 'Add a pane' })).toBeNull();
+      expect(navigationMocks.navigate).not.toHaveBeenCalled();
+    },
+  );
 
   test('Files without a layout reports a refused region and closes only after a successful retry', async () => {
     navigationMocks.openSurfaceInRegion.mockReturnValueOnce({
@@ -970,7 +1015,7 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(navigationMocks.openSurfaceInRegion).not.toHaveBeenCalled();
   });
 
-  test('a missing Coding layout keeps other layout panes in the picker', async () => {
+  test('a pane that only a Coding layout can hold stays in the picker without one', async () => {
     const pane = codingPaneAdaptation('Terminal', 'coding');
     sdkMocks.panes = [pane.descriptor];
     sdkMocks.paneAvailability = [availableFor(pane.descriptor.id)];

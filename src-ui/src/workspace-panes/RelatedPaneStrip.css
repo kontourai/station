@@ -44,6 +44,11 @@
   white-space: nowrap;
 }
 
+.related-pane-strip > .button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .related-pane-strip__state {
   margin-left: auto;
   font-style: italic;

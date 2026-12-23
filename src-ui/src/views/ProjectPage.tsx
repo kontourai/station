@@ -31,6 +31,7 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
+import { regionSurfaceOfDescriptor } from '../regions/region-surface-panes';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
@@ -223,17 +224,16 @@ function ProjectOperatorPage({
       navigate(directRoute);
       return;
     }
-    // Only the built-in Files pane can also browse this Project directly.
+    // Files, Changes and Terminal also open beside this page without a layout.
     // Keep layout-bound URLs strict and never create or reveal a layout here.
-    if (
-      entry.descriptor.id !== WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID
-    ) {
+    const { id, name } = entry.descriptor;
+    if (!regionSurfaceOfDescriptor(id)) {
       setPaneNotice('This pane needs an existing Coding layout.');
       return;
     }
     if (!project.workingDirectory?.trim()) {
       setPaneNotice(
-        'Choose a folder in Project settings, then try Files again.',
+        `Choose a folder in Project settings, then try ${name} again.`,
       );
       return;
     }
@@ -247,7 +247,7 @@ function ProjectOperatorPage({
       instance.boundContext.layoutId ||
       instance.descriptorId !== entry.descriptor.id
     ) {
-      setPaneNotice('Reopen this Project and try Files again.');
+      setPaneNotice(`Reopen this Project and try ${name} again.`);
       return;
     }
     const outcome = openInRegion(regionModel, instance);
@@ -256,6 +256,17 @@ function ProjectOperatorPage({
       return;
     }
     closePicker();
+  }
+
+  function browseFiles() {
+    const files = paneCatalog.entries.find(
+      (entry) =>
+        entry.descriptor.id ===
+        WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+    );
+    // The picker is where a refusal, or a catalog still loading, is explained.
+    setShowAddPane(true);
+    if (files) openPane(files);
   }
 
   function canExecutePaneAction(
@@ -362,12 +373,7 @@ function ProjectOperatorPage({
                       </Button>
                       <Button
                         disabled={!project.workingDirectory}
-                        onClick={() =>
-                          navigate('/chats', {
-                            project: slug,
-                            inspector: 'files',
-                          })
-                        }
+                        onClick={browseFiles}
                       >
                         Browse files
                       </Button>

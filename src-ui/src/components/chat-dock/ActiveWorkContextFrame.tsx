@@ -45,8 +45,17 @@ interface ChangedFileEntry {
  * subset that cannot contain quoting, rename delimiters, traversal, or control
  * characters. Ambiguous paths stay visible with navigation disabled.
  */
+/** Git's two status letters in one word; the index and folder can differ. */
+function changedFileStatus(code: string): string {
+  if (/U|AA|DD/.test(code)) return 'Conflict';
+  if (code.includes('D')) return 'Deleted';
+  if (/[?A]/.test(code)) return 'New';
+  if (/[RC]/.test(code)) return 'Moved';
+  return 'Changed';
+}
+
 function changedFileEntry(change: string): ChangedFileEntry {
-  const status = change.slice(0, 2).trim() || 'M';
+  const status = changedFileStatus(change.slice(0, 2));
   const displayPath = (change.length > 3 ? change.slice(3) : change).trim();
   const pathSegments = displayPath.split('/');
   const isTrusted =

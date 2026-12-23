@@ -1221,11 +1221,13 @@ export function FilePreviewPane({
     query.data?.status === 'ready' &&
     ['source', 'text', 'markdown'].includes(query.data.renderKind);
   // The Changes toggle's pip needs the answer before the view is opened; the
-  // Changes view reads the same cached query.
+  // Changes view reads the same cached query. A file that is gone may have
+  // been deleted since the last commit, which still has what it held.
+  const missing = query.data?.status === 'missing';
   const changesQuery = useProjectWorkspaceFileChangesQuery(
     projectSlug,
     { path: state.path, ...(state.thread ? { thread: state.thread } : {}) },
-    { enabled: textual, staleTime: 15_000 },
+    { enabled: textual || missing, staleTime: 15_000 },
   );
   const changedLines =
     changesQuery.data?.state === 'changed'
@@ -1561,6 +1563,17 @@ export function FilePreviewPane({
               Retry preview
             </button>
           </div>
+        ) : missing && changesQuery.data?.state === 'changed' ? (
+          <PaneHeadSlotsContext.Provider value={null}>
+            <p role="status">
+              This file was deleted. The last commit still has what it held:
+            </p>
+            <FilePreviewChanges
+              projectSlug={projectSlug}
+              path={state.path}
+              thread={state.thread}
+            />
+          </PaneHeadSlotsContext.Provider>
         ) : query.data && view === 'changes' ? (
           <PaneHeadSlotsContext.Provider value={null}>
             <FilePreviewChanges

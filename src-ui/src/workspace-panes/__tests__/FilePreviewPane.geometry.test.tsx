@@ -76,6 +76,7 @@ vi.mock('../resolvedWorkspacePaneCatalog', () => ({
 }));
 
 import { FilePreviewPane } from '../FilePreviewPane';
+import { InertRenderedMarkdown } from '../InertRenderedMarkdown';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../../');
 const css = [
@@ -84,13 +85,14 @@ const css = [
   '../../components/ActionOverflowMenu.css',
   '../../components/Segmented.css',
   '../FilePreviewPane.css',
+  '../../components/TaskMarkdown.css',
 ]
   .map((path) => resolveCssImports(resolve(import.meta.dirname, path)))
   .join('\n');
 assertNoImportsSurvive(css);
 
 /** The pane on a textual file, as the host renders it. */
-function paneMarkup(): string {
+function paneMarkup(path = 'src/example.ts'): string {
   const { container, unmount } = render(
     <FilePreviewPane
       projectSlug="demo"
@@ -98,7 +100,7 @@ function paneMarkup(): string {
       state={{
         version: '1.0',
         projectSlug: 'demo',
-        path: 'src/example.ts',
+        path,
         wrap: true,
       }}
     />,
@@ -278,6 +280,65 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
         expect(
           Math.min(...fragments.map(({ left }) => left)),
         ).toBeGreaterThanOrEqual(gutterEnd);
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('folders give way before the file name, and only a name longer than the bar is cut', async () => {
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        const cut = async (path: string, width: number) => {
+          await page.setContent(
+            `<style>${css}</style><div style="width:${width}px">${paneMarkup(path)}</div>`,
+          );
+          return page
+            .locator('.workspace-file-preview__crumb-file')
+            .evaluate((name) => {
+              const text = document.createRange();
+              text.selectNodeContents(name);
+              return (
+                text.getBoundingClientRect().width -
+                name.getBoundingClientRect().width
+              );
+            });
+        };
+        // Part of a pixel is enough to end the name in an ellipsis.
+        for (let width = 330; width <= 520; width += 10)
+          expect(
+            await cut('src/api/bookings.test.ts', width),
+            `${width}px`,
+          ).toBeLessThan(0.02);
+        expect(
+          await cut(`src/${'a-long-name-'.repeat(8)}.ts`, 390),
+        ).toBeGreaterThan(1);
+      } finally {
+        await context.close();
+      }
+    });
+
+    test('rendered Markdown keeps its bullets, indent and paragraph spacing', async () => {
+      const { container, unmount } = render(
+        <InertRenderedMarkdown content={'# Title\n\nFirst.\n\n- one\n- two'} />,
+      );
+      const markup = container.innerHTML;
+      unmount();
+      const context = await browser.newContext();
+      try {
+        const page = await context.newPage();
+        await page.setContent(`<style>${css}</style>${markup}`);
+        const list = await page.locator('ul').evaluate((node) => {
+          const style = getComputedStyle(node);
+          return {
+            bullets: style.listStyleType,
+            indent: Number.parseFloat(style.paddingInlineStart),
+            gap: Number.parseFloat(style.marginBlockStart),
+          };
+        });
+        expect(list.bullets).toBe('disc');
+        expect(list.indent).toBeGreaterThan(8);
+        expect(list.gap).toBeGreaterThan(0);
       } finally {
         await context.close();
       }

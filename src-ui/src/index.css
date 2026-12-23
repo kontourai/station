@@ -2599,7 +2599,7 @@ button:hover:where(:not(:disabled)) {
 
 .active-work-frame__file {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-columns: 8ch minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   width: 100%;
