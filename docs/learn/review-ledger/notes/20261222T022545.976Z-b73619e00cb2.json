@@ -1,0 +1,13 @@
+{
+  "revision": "9a8b606f7c1dfde7cc5de21c8e7d7a02b4426325",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"#6397. One row was added for the Agent profile actions, with its browser evidence. The pages describe the inventory and its rules, which did not change.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"#6397. One row was added for the Agent profile actions, with its browser evidence. The pages describe the inventory and its rules, which did not change.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6397. One row was added for the Agent profile actions, with its browser evidence. The pages describe the inventory and its rules, which did not change.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"#6397. One row was added for the Agent profile actions, with its browser evidence. The pages describe the inventory and its rules, which did not change.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

@@ -8275,6 +8275,22 @@ export class OrchestrationService {
     return summary.delegation?.projectSlug ?? summary.projectSlug;
   }
 
+  /**
+   * #6397: the Agent a session represents and, for an execution override, the
+   * Agent it runs as. Read from the latest recorded start, so an engine
+   * switch keeps the same Agent.
+   */
+  sessionAgentIds(threadId: string): string[] {
+    const metadata = this.readLatestSessionStartMetadata(threadId);
+    return [
+      ...new Set(
+        [metadata?.agentSlug, metadata?.executionAgentId].filter(
+          (id): id is string => typeof id === 'string' && id.length > 0,
+        ),
+      ),
+    ];
+  }
+
   // Event paging & stream replay forwarders (epic archive#4024, archive#4155):
   // bodies live in SessionEventReads (session-event-reads.ts). Flat
   // same-named forwarders keep the test Proxy's authority injection (T3)
