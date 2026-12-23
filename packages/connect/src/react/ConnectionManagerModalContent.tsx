@@ -117,6 +117,7 @@ export function ConnectionManagerModalContent({
   originIsStation = true,
   hasLocalStation = true,
   hostAppName,
+  reachabilitySetup,
   pairingClientChannel,
   allowManualCredentials = true,
   authenticatedRequest,
@@ -1128,6 +1129,7 @@ export function ConnectionManagerModalContent({
       {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
           focusRequestId={focusRequestId}
+          reachabilitySetup={reachabilitySetup}
           initialClientChannel={pairingClientChannel}
           apiBase={activeConnection?.url ?? window.location.origin}
           publicEndpoint={activeConnection?.url ?? window.location.origin}

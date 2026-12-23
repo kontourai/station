@@ -47,17 +47,20 @@ function station(
     body: { status: 'removed' },
   },
 ) {
+  /** What the Station reports as its own routes; none, unless a test adds one. */
+  const routes: { kind: string; url: string }[] = [];
   const created: { endpoint: string; approval: unknown }[] = [];
   let answer: Partial<StationReachability> | 404 | 503 = diagnosis;
   let looks = 0;
   const posted: string[] = [];
   const removed: unknown[] = [];
-  let published: string[] = [];
+  let published: string[] =
+    typeof diagnosis === 'object' ? [...(diagnosis.published ?? [])] : [];
   const request = vi.fn(
     async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       if (url.pathname === '/api/system/routes')
-        return json({ environmentId: 'env-1', routes: [] });
+        return json({ environmentId: 'env-1', routes });
       if (url.pathname === '/api/pairing/requests')
         return json({ requests: [] });
       if (url.pathname === '/api/pairing/devices') return json({ devices: [] });
@@ -121,6 +124,7 @@ function station(
   );
   return {
     request,
+    routes,
     created,
     posted,
     removed,
@@ -132,7 +136,7 @@ function station(
   };
 }
 
-function renderPanel(request: typeof fetch) {
+function renderPanel(request: typeof fetch, reachabilitySetup?: boolean) {
   render(
     <HostDevicePairingPanel
       apiBase="http://127.0.0.1:3481"
@@ -140,6 +144,7 @@ function renderPanel(request: typeof fetch) {
       getCredential={() => 'device'}
       request={request}
       onCancel={vi.fn()}
+      reachabilitySetup={reachabilitySetup}
     />,
   );
 }
@@ -380,6 +385,45 @@ describe('Add your phone: no reachable address (#6048)', () => {
     renderPanel(station({ code: 'not-published' }).request);
     await screen.findByRole('button', { name: 'Set it up' });
     expect(screen.queryByText(/Nearby Stations/)).toBeNull();
+  });
+
+  test('without the setup steps, the address form stands there and nothing keeps asking', async () => {
+    vi.useFakeTimers();
+    try {
+      const rig = station({ code: 'not-published' });
+      renderPanel(rig.request, false);
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(screen.getByLabelText('Pairing endpoint')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Set it up' })).toBeNull();
+      const before = rig.looks();
+      await act(async () => vi.advanceTimersByTimeAsync(12_000));
+      expect(rig.looks()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('Stop sharing stays within reach without the setup steps, also while the code uses another address', async () => {
+    const shared = `https://${HOST}:8444`;
+    const rig = station({ published: [shared] });
+    rig.routes.push({
+      kind: 'tailscale-https',
+      url: 'https://own.example.net',
+    });
+    renderPanel(rig.request, false);
+    await screen.findByTestId('pairing-qr');
+    fireEvent.click(screen.getByText('More options'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Stop sharing on my tailnet' }),
+    );
+    await waitFor(() => expect(rig.removed).toEqual([{ origin: shared }]));
+    // The code on another address is untouched.
+    expect(screen.getByTestId('pairing-qr')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Stop sharing on my tailnet' }),
+      ).toBeNull(),
+    );
   });
 
   test('Use another address says what that takes without Tailscale', async () => {

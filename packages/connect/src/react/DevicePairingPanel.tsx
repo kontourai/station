@@ -2166,6 +2166,7 @@ export function HostDevicePairingPanel({
   onCancel,
   initialClientChannel = 'stable',
   onReconnect,
+  reachabilitySetup = true,
   focusRequestId,
 }: {
   /**
@@ -2173,6 +2174,12 @@ export function HostDevicePairingPanel({
    * opens straight to a code on the best route this Station reports.
    */
   focusRequestId?: string;
+  /**
+   * Whether to walk somebody through making this Station reachable. Off, the
+   * address field stands there instead. Stop sharing never depends on it: what
+   * is shared can always be undone here.
+   */
+  reachabilitySetup?: boolean;
   apiBase: string;
   publicEndpoint: string;
   getCredential: () => string | undefined;
@@ -3179,6 +3186,7 @@ export function HostDevicePairingPanel({
   const { reachability, reload: reloadReachability } = useStationReachability(
     authenticatedFetch,
     !focusRequestId,
+    reachabilitySetup,
   );
   const [publishing, setPublishing] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
@@ -3271,10 +3279,16 @@ export function HostDevicePairingPanel({
 
   // The access choice and address field: the whole form outside the quick
   // flow, and "Use another address" under a reachability diagnosis.
+  // Whatever address this code uses: what is shared can be undone here.
+  const sharedAddress = reachability?.canPublish
+    ? (reachability.published.find((origin) => origin === offer?.endpoint) ??
+      reachability.published[0])
+    : undefined;
   const showsSetupSteps =
     noHttpsRoute &&
     reachability !== null &&
-    (reachability.code !== 'reachable' || stranded !== null);
+    (stranded !== null ||
+      (reachabilitySetup && reachability.code !== 'reachable'));
   // The best address is taken by itself; another one is a choice for the few
   // who need it, so it waits in More options once there is a code.
   const routeChoice = routes !== null && routes.length > 1 && (
@@ -4233,19 +4247,21 @@ export function HostDevicePairingPanel({
                     fieldLabel="Browser pairing link to copy"
                   />
                 )}
-                {reachability?.canPublish &&
-                  reachability.published.includes(offer.endpoint) && (
-                    <div className="pairing-quick__actions">
-                      <button
-                        type="button"
-                        className="pairing-link-btn"
-                        disabled={publishing}
-                        onClick={() => void unpublishTailnet(offer.endpoint)}
-                      >
-                        Stop sharing on my tailnet
-                      </button>
-                    </div>
-                  )}
+                {sharedAddress && (
+                  <div className="pairing-quick__actions">
+                    <button
+                      type="button"
+                      className="pairing-link-btn"
+                      disabled={publishing}
+                      onClick={() => void unpublishTailnet(sharedAddress)}
+                    >
+                      Stop sharing on my tailnet
+                    </button>
+                    {sharedAddress !== offer.endpoint && (
+                      <code>{sharedAddress}</code>
+                    )}
+                  </div>
+                )}
                 <div className="pairing-quick__actions">
                   <button
                     type="button"

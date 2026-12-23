@@ -48,7 +48,12 @@ const REACHABILITY_WATCH_MS = 4_000;
 const TAILSCALE_DOWNLOAD_URL = 'https://tailscale.com/download';
 const TAILSCALE_DNS_SETTINGS_URL = 'https://login.tailscale.com/admin/dns';
 
-export function useStationReachability(fetcher: Fetcher, enabled: boolean) {
+export function useStationReachability(
+  fetcher: Fetcher,
+  enabled: boolean,
+  /** Look again while a step is missing: only where the steps are shown. */
+  watch = true,
+) {
   const [reachability, setReachability] = useState<StationReachability | null>(
     null,
   );
@@ -73,7 +78,10 @@ export function useStationReachability(fetcher: Fetcher, enabled: boolean) {
   // While a step is missing the person is doing it somewhere else, so this
   // looks again by itself: every few seconds, and at once when they come back.
   const waiting =
-    enabled && reachability !== null && reachability.code !== 'reachable';
+    enabled &&
+    watch &&
+    reachability !== null &&
+    reachability.code !== 'reachable';
   useEffect(() => {
     if (enabled) void reload();
   }, [enabled, reload]);
