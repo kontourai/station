@@ -1538,6 +1538,12 @@ server address and install facts for a support request, and **Update
 settings** takes you directly to the app or server update controls in **System**.
 To find them yourself, go to **Settings → Advanced → System**.
 The circle around the sidebar update icon fills as a download progresses.
+
+**Station in the desktop app.** The desktop app updates its built-in Station
+with itself, so there is nothing else to run. `station upgrade` updates a
+Station you installed separately with the installer or from source. It never
+updates the app.
+
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.

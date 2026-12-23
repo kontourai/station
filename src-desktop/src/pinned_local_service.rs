@@ -85,6 +85,55 @@ impl NotOffered {
     }
 }
 
+fn live_services(entries: &[RegistryInstanceEntry]) -> Vec<&RegistryInstanceEntry> {
+    entries
+        .iter()
+        .filter(|entry| {
+            entry.instance_type == "service" && entry.pid.is_some() && entry.pid_alive == Some(true)
+        })
+        .collect()
+}
+
+/// What a refusal is about, so its message can name it: this computer's own
+/// Station folder, loopback address and service names. Nothing here is a
+/// credential, and nothing is read that the offer did not already read.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RefusalSubject {
+    /// A service command needs this too: with a name alone it looks in the
+    /// command-line tool's own default folder.
+    pub(crate) folder: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) address: Option<String>,
+    /// The services this home's registry names: the running ones, or when
+    /// none runs, the installed ones.
+    pub(crate) services: Vec<String>,
+}
+
+pub(crate) fn refusal_subject(
+    reason: NotOffered,
+    home: &Path,
+    entries: &[RegistryInstanceEntry],
+) -> RefusalSubject {
+    let live = live_services(entries);
+    let named: Vec<&RegistryInstanceEntry> = if live.is_empty() {
+        entries
+            .iter()
+            .filter(|entry| entry.instance_type == "service")
+            .collect()
+    } else {
+        live
+    };
+    RefusalSubject {
+        folder: home.display().to_string(),
+        address: (reason == NotOffered::Host(PinnedHostFailure::IdentityMismatch))
+            .then(|| pinned_host::resolve(home, None).ok())
+            .flatten()
+            .map(|host| format!("127.0.0.1:{}", host.tls_port)),
+        services: named.into_iter().map(|entry| entry.id.clone()).collect(),
+    }
+}
+
 /// The registry half of the offer. `None` means this session has no
 /// registry reader (a managed app with no local host installed); the pinned
 /// handshake is then the only proof, and it is required either way.
@@ -95,13 +144,7 @@ pub(crate) fn assess_registry(
         return Ok(());
     };
     let entries = registry.map_err(|_| NotOffered::RegistryUnavailable)?;
-    let services = entries
-        .iter()
-        .filter(|entry| {
-            entry.instance_type == "service" && entry.pid.is_some() && entry.pid_alive == Some(true)
-        })
-        .collect::<Vec<_>>();
-    match services.as_slice() {
+    match live_services(entries).as_slice() {
         [] => Err(NotOffered::NoService),
         [service] if service.identity_verified == Some(true) => Ok(()),
         [_] => Err(NotOffered::UnverifiedService),
@@ -133,6 +176,9 @@ pub(crate) struct LocalServiceOffer {
     /// The saved Station already connected to it, when `connected`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) profile_name: Option<String>,
+    /// What an `unavailable` reason is about.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) subject: Option<RefusalSubject>,
 }
 
 impl LocalServiceOffer {
@@ -141,6 +187,7 @@ impl LocalServiceOffer {
             state: "unavailable",
             reason: Some(reason.code()),
             profile_name: None,
+            subject: None,
         }
     }
 }
@@ -331,11 +378,13 @@ pub(crate) fn offer_for(
                 state: "connected",
                 reason: None,
                 profile_name: Some(profile.name.clone()),
+                subject: None,
             },
             None => LocalServiceOffer {
                 state: "available",
                 reason: None,
                 profile_name: None,
+                subject: None,
             },
         },
     }
@@ -410,11 +459,21 @@ fn local_home(app: &tauri::AppHandle) -> Result<LocalHome, NotOffered> {
 }
 
 #[cfg(not(mobile))]
-fn assess_local(local: &LocalHome) -> Result<(PinnedHost, String), NotOffered> {
-    let registry = local
+type LocalRegistry = Option<Result<Vec<RegistryInstanceEntry>, RegistryBridgeFailure>>;
+
+#[cfg(not(mobile))]
+fn read_local_registry(local: &LocalHome) -> LocalRegistry {
+    local
         .resource_dir
         .as_ref()
-        .map(|dir| crate::read_registry_bridge(dir, &local.home));
+        .map(|dir| crate::read_registry_bridge(dir, &local.home))
+}
+
+#[cfg(not(mobile))]
+fn assess_local(
+    local: &LocalHome,
+    registry: &LocalRegistry,
+) -> Result<(PinnedHost, String), NotOffered> {
     assess(
         &local.home,
         registry
@@ -430,15 +489,21 @@ fn offer_blocking(app: tauri::AppHandle) -> Result<LocalServiceOffer, NativeComm
         Ok(local) => local,
         Err(reason) => return Ok(LocalServiceOffer::unavailable(reason)),
     };
-    let assessed = assess_local(&local);
+    let registry = read_local_registry(&local);
+    let assessed = assess_local(&local, &registry);
+    let subject = assessed.as_ref().err().map(|reason| {
+        let entries = match &registry {
+            Some(Ok(entries)) => entries.as_slice(),
+            _ => &[],
+        };
+        refusal_subject(*reason, &local.home, entries)
+    });
     let custody = NativeDeviceCustodyOwner::for_app(&app).map_err(NativeCommandError::from)?;
     let store = crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)?;
-    Ok(offer_for(
-        assessed,
-        &store,
-        &local.home,
-        host_binding_reader(&custody),
-    ))
+    Ok(LocalServiceOffer {
+        subject,
+        ..offer_for(assessed, &store, &local.home, host_binding_reader(&custody))
+    })
 }
 
 /// Whether the Station running on this computer can be used, without
@@ -473,7 +538,8 @@ fn connect_blocking(
 ) -> Result<String, NativeCommandError> {
     use tauri::Manager;
     let local = local_home(&app).map_err(command_error)?;
-    let (host, environment_id) = assess_local(&local).map_err(command_error)?;
+    let (host, environment_id) =
+        assess_local(&local, &read_local_registry(&local)).map_err(command_error)?;
     let custody = NativeDeviceCustodyOwner::for_app(&app).map_err(NativeCommandError::from)?;
     let store = crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)?;
     if let Some(profile) = enrolled_profile_for(
@@ -781,6 +847,45 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_names_the_folder_address_and_services_it_is_about() {
+        let home = tempfile::tempdir().unwrap();
+        let named = |id: &str, alive: bool| RegistryInstanceEntry {
+            id: id.into(),
+            ..entry("service", Some(alive), Some(true))
+        };
+        let services = |entries: &[RegistryInstanceEntry]| {
+            refusal_subject(NotOffered::AmbiguousService, home.path(), entries).services
+        };
+        // Running services are the ones in the way; a stopped one is not.
+        assert_eq!(
+            services(&[
+                named("nightly", true),
+                named("old", false),
+                named("work", true),
+                entry("sidecar", Some(true), Some(true)),
+            ]),
+            ["nightly", "work"]
+        );
+        // With none running, the installed one is the one to start.
+        assert_eq!(services(&[named("nightly", false)]), ["nightly"]);
+
+        assert_eq!(
+            refusal_subject(NotOffered::NoService, home.path(), &[]).folder,
+            home.path().display().to_string()
+        );
+        // No address is published in this home, so none is claimed.
+        assert_eq!(
+            refusal_subject(
+                NotOffered::Host(PinnedHostFailure::IdentityMismatch),
+                home.path(),
+                &[]
+            )
+            .address,
+            None
+        );
+    }
+
+    #[test]
     fn a_registry_refusal_never_reaches_the_home() {
         let home = tempfile::tempdir().unwrap();
         let unproven = [entry("service", Some(true), Some(false))];
@@ -902,6 +1007,58 @@ mod tests {
             .agent()
             .run(request)
             .map(|response| response.status().as_u16())
+    }
+
+    /// Another program on the address this Station last used, then the
+    /// restart the message asks for, against a real Station.
+    #[test]
+    fn a_taken_address_is_named_and_a_restart_moves_the_station_off_it() {
+        let home = station_home();
+        let station = Station::start(home.path());
+        let before = pinned_host::resolve(home.path(), None).unwrap().tls_port;
+        station.stop();
+
+        let listener = std::net::TcpListener::bind(("127.0.0.1", before))
+            .expect("the Station released its address");
+        std::thread::spawn(move || {
+            for mut socket in listener.incoming().flatten() {
+                let mut hello = [0u8; 512];
+                let _ = socket.read(&mut hello);
+                let _ = socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}");
+            }
+        });
+
+        let refused = assess(home.path(), None, pinned_host::identify).unwrap_err();
+        assert_eq!(
+            refused,
+            NotOffered::Host(PinnedHostFailure::IdentityMismatch)
+        );
+        assert_eq!(
+            refusal_subject(refused, home.path(), &[]).address,
+            Some(format!("127.0.0.1:{before}"))
+        );
+
+        let station = Station::start(home.path());
+        let (host, _) = assess(home.path(), None, pinned_host::identify)
+            .expect("the restarted Station answers on a free address");
+        assert_ne!(host.tls_port, before);
+        station.stop();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_exposed_station_folder_is_named() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = station_home();
+        Station::start(home.path()).stop();
+        let certificate = pinned_host::identity_certificate_path(home.path());
+        std::fs::set_permissions(&certificate, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let refused = assess(home.path(), None, pinned_host::identify).unwrap_err();
+        assert_eq!(refused, NotOffered::Host(PinnedHostFailure::HomeUnsafe));
+        assert_eq!(
+            refusal_subject(refused, home.path(), &[]).folder,
+            home.path().display().to_string()
+        );
     }
 
     #[test]
