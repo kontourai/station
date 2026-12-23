@@ -1170,24 +1170,20 @@ test.each([
         : { kind: 'existing' };
     };
     discover.mockImplementation(answer);
+    const useRead: (taskId: string) => { isError: boolean } =
+      read === 'document'
+        ? useProjectTaskRoomDocumentQuery
+        : useProjectTaskRoomDiscoveryQuery;
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     try {
-      const rendered = renderHook(
-        () =>
-          read === 'document'
-            ? useProjectTaskRoomDocumentQuery('t')
-            : useProjectTaskRoomDiscoveryQuery('t'),
-        {
-          wrapper: ({ children }: { children: ReactNode }) => (
-            <QueryClientProvider client={client}>
-              {children}
-            </QueryClientProvider>
-          ),
-        },
-      );
+      const rendered = renderHook(() => useRead('t'), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
       if (read === 'document') {
         await waitFor(() => expect(documentRequests).toHaveLength(1));
         documentRequests[0]!.resolve(answer());
