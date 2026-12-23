@@ -3,10 +3,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
-  /* The bar is the first row, full width in the pane head's gutter; what
-     follows reads in a centred column. The root is also the scroll box, so
-     it keeps the pane's width and the column is its children's. */
-  padding: 0 var(--k-space-2) var(--k-space-4);
+  /* One centred 60rem reading column, bar and all; a narrower pane keeps a
+     16px gutter for the text, and the bar reaches 8px further out, to the
+     head's 8px gutter. The root is also the scroll box, so it keeps the
+     pane's width and centres the column with its own padding. */
+  padding: 0 max(var(--k-space-4), calc((100% - 60rem) / 2)) var(--k-space-4);
   min-width: 0;
   min-block-size: 0;
   height: 100%;
@@ -20,14 +21,6 @@
 .pull-request-review > * {
   flex-shrink: 0;
   min-inline-size: 0;
-}
-
-/* Reading length, under the full-width bar. */
-.pull-request-review > :not(.pull-request-review__bar) {
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: 60rem;
-  margin-inline: auto;
 }
 
 .pull-request-review > [role="tabpanel"] {
@@ -275,7 +268,7 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
    icons: Back, the crumb and the icons, nothing wrapping under anything. */
 .pull-request-review__bar {
   border: 0;
-  margin: 0;
+  margin: 0 calc(-1 * var(--k-space-2));
   padding: 0;
   display: flex;
   flex-wrap: nowrap;

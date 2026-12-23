@@ -4,17 +4,10 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  /* The bar is the first row, full width in the pane head's gutter; what
-     follows reads in a centred column. */
-  padding: 0 var(--k-space-2) var(--k-space-4);
-}
-
-/* Reading length, under the full-width bar. */
-.pull-requests-panel > :not(.pull-requests-panel__bar) {
-  box-sizing: border-box;
-  inline-size: 100%;
-  max-inline-size: 60rem;
-  margin-inline: auto;
+  /* One centred 60rem reading column, bar and all; a narrower pane keeps a
+     16px gutter for the text, and the bar reaches 8px further out, to the
+     head's 8px gutter. */
+  padding: 0 max(var(--k-space-4), calc((100% - 60rem) / 2)) var(--k-space-4);
 }
 
 /* The pane head's row (CodingWorkbench.css), where the workbench sizes its
@@ -27,6 +20,13 @@
   gap: var(--k-space-1);
   /* 44px: the choices' and icons' hit areas fit inside the bar. */
   min-height: 44px;
+  margin-inline: calc(-1 * var(--k-space-2));
+}
+
+.pull-requests-panel--preview .pull-requests-panel__bar {
+  /* Search is the bar's full 44px: 8px from the git row above, as at the
+     sides. */
+  padding-block-start: var(--k-space-2);
 }
 
 .pull-requests-panel__bar .icon-button svg {
