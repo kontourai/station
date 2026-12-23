@@ -812,7 +812,13 @@ export function mapStationAgentStreamEvent(options: {
       toolCallId,
       toolName: safeToolName(event),
       ...(purpose ? { purpose } : {}),
-      status: error ? 'error' : 'success',
+      // An MCP answer marked `isError` is a refusal or a failure the engine
+      // handed on, as the Claude and Codex adapters read it. Its text stays.
+      status:
+        error ||
+        (event.output as { isError?: unknown } | null)?.isError === true
+          ? 'error'
+          : 'success',
       ...(error
         ? { error, ...(policyDenied ? { policyDenied: true } : {}) }
         : {
