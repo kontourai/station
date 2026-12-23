@@ -2629,6 +2629,15 @@ carries no tracker read authority.
 and a monotonic `relationshipRevision`; children are found by reverse lookup.
 These relationships do not roll up status or start execution.
 
+`TaskWorkChatPresentation.hasDispatchedRoomRequest` is an optional,
+reader-specific fact on the Task list. For an `in_progress` Task without a
+lead Session, `TaskGraph.task` can also carry this flag. Conversation IDs
+stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to show
+**In progress** with **Open Task**. The board groups the Task by stored
+status. The request alone leaves activity idle and does not put the Task
+in **Needs you**. An unanswered Task question still takes precedence.
+A linked chat alone leaves the **Not started** activity fallback.
+
 `isTaskSessionIdShape` says whether a Session id has the shape of a Task's
 dispatched Session (`task-<taskId>-<n>`). A client uses it to skip a read
 that only a Task's chat can answer. It grants nothing; the server decides

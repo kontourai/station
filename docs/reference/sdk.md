@@ -6074,7 +6074,10 @@ content, while retaining the observed HTTP status (usually 200).
   when the Task has open Task-memory questions (#4003), and optional
   `workChatConversationIds` for authorized Inbox grouping. These canonical
   Conversation IDs are a presentation projection, not a lead assignment or
-  permission grant. Servers predating that projection may omit it.
+  permission grant. A readable, confirmed independent room request adds
+  `hasDispatchedRoomRequest: true`. Use it to distinguish recorded progress
+  from a manual chat link. Only run evidence can establish live activity.
+  Older servers may omit both fields.
   If `openQuestionCountUnavailable` is true, keep the Task visible and
   report incomplete counts. With **Task Inbox actions** on, positive counts
   come with `openAutomationWaitIds`. Show automation questions only for
@@ -6084,6 +6087,11 @@ content, while retaining the observed HTTP status (usually 200).
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
   their fresh authorization read on every mount.
+- `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
+  for an In progress Task without a lead Session. When
+  `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
+  Task's graph alongside the request journal and Task lists. This refreshes
+  the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)
 
