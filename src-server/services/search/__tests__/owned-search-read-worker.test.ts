@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   closeSearchReader,
   createOwnedSearchReadWorker,
@@ -186,12 +187,15 @@ describe('owned search read worker names why a read produced nothing (#2460)', (
 });
 
 describe('closing a reader at shutdown', () => {
+  const makeTempDir = trackTempDirs();
+
   async function readerEndingWith(
     terminate: (worker: Worker) => Promise<number>,
   ) {
-    const directory = mkdtempSync(join(tmpdir(), 'station-reader-closing-'));
-    directories.push(directory);
-    const inputs = join(directory, 'readiness-inputs.json');
+    const inputs = join(
+      makeTempDir('station-reader-closing-'),
+      'readiness-inputs.json',
+    );
     writeFileSync(inputs, JSON.stringify({ mode: 'delayed', readyDelayMs: 0 }));
     const reader = createOwnedSearchReadWorker(
       { kind: 'transcript', path: inputs },
