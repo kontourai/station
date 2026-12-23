@@ -450,7 +450,8 @@ export function translateChatError(
     const signIn = cause ? engineAuthTranslation(cause) : undefined;
     return {
       title:
-        signIn?.title ?? `${input.agentName ?? 'The agent'} couldn’t start`,
+        signIn?.title ??
+        `${input.agentName?.trim() || 'The agent'} couldn’t start`,
       body: [
         signIn?.body ?? cause,
         ...(held ? ['Part of it may still be running.'] : []),

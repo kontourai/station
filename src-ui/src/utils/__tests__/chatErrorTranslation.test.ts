@@ -70,7 +70,12 @@ describe('translateChatError', () => {
         retryable: false,
       });
       expect(
-        translateChatError({ code: 'session_start_held', message: HELD }),
+        // A chat restored after a reload has a blank name.
+        translateChatError({
+          code: 'session_start_held',
+          message: HELD,
+          agentName: '',
+        }),
       ).toMatchObject({
         title: 'The agent couldn’t start',
         body: 'Part of it may still be running. Your message wasn’t sent.',

@@ -2305,7 +2305,20 @@ export function useSendMessage(
                 ...translateChatError({
                   code: err.code,
                   message: err.message,
-                  agentName: latestState?.agentName,
+                  // Blank in a chat rebuilt from its unsent messages.
+                  agentName:
+                    latestState?.agentName ||
+                    queryClient
+                      .getQueryData<ObservedAgentCatalog>(
+                        connection
+                          ? [
+                              'agents',
+                              apiBase,
+                              connection.requestScope.authorityKey,
+                            ]
+                          : ['agents'],
+                      )
+                      ?.agents?.find((agent) => agent.slug === agentSlug)?.name,
                 }),
               }
             : describeStationFailure(err, connection, resolvedTurnId));

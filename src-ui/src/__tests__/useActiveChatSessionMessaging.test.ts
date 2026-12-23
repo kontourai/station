@@ -2674,6 +2674,9 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
         "Kiro is not installed. Station couldn't confirm that this chat's agent stopped after it failed to start. Your message wasn't sent.",
         'session_start_held',
       );
+    // Rebuilt from its unsent messages after a reload, a chat has no name yet.
+    activeChatsStore.updateChat(sessionId, { agentName: '' });
+    cachedAgentCatalog = { agents: [{ slug: 'codex', name: 'Build helper' }] };
     sendExecutionMessageMock.mockRejectedValueOnce(held());
     const { result } = renderHook(() => useSendMessage('http://api.test'));
     await act(async () => {
@@ -2682,6 +2685,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
 
     const blocked = activeChatsStore.getSnapshot()[sessionId];
     const notice = blocked?.ephemeralMessages?.at(-1);
+    expect(notice?.content).toContain('**Build helper couldn’t start**');
     expect(notice?.content).toContain('Kiro is not installed.');
     expect(notice?.content).toContain('Your message wasn’t sent.');
     expect(notice?.content).toContain('It’s still in the box below.');
@@ -3331,9 +3335,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(notice?.content).toMatch(
         /Your earlier message may still be running|Another start is still in progress|The previous agent is still stopping/,
       );
-      expect(notice?.content).toContain(
-        'It’s still in the box below.',
-      );
+      expect(notice?.content).toContain('It’s still in the box below.');
       expect(notice?.action).toBeUndefined();
     },
   );
