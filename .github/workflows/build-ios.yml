@@ -177,7 +177,7 @@ jobs:
     concurrency:
       group: ${{ github.event_name == 'push' && 'build-ios-main-post-merge' || format('build-ios-verification-{0}', github.run_id) }}
       cancel-in-progress: false
-    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-26' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-26' || 'macos-26' }}
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-macos-26' || (vars.STATION_CI_RUNNERS == 'blacksmith' && github.event_name != 'push' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-6vcpu-macos-26' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

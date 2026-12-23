@@ -141,7 +141,7 @@ function useSTTFor(
   return {
     supported: available && !busy && Boolean(activeSTT?.isSupported),
     unsupportedReason: !available
-      ? 'End the active call before dictating.'
+      ? 'Finish the active call or microphone test before dictating.'
       : busy
         ? 'Finish the current dictation first.'
         : activeSTT

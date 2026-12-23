@@ -143,6 +143,24 @@ closing the owning composer also discards pending dictation. The server preview 
 A toggle made in another client is observed on the existing query’s next
 refresh; the route still rechecks persisted preview state on every request.
 
+## Test the microphone and transcription
+
+**Settings → Voice → Dictation** has two tests. Run the first when nothing is
+recognized: it says whether sound reaches the microphone at all.
+
+- **Test microphone** records up to 10 seconds, shows the input level and
+  offers playback. The clip stays in this page's memory until you test again
+  or leave. No speech service hears it and nothing is uploaded.
+- **Test transcription** says who receives the sample, then records up to 15
+  seconds and shows the recognized words exactly as returned. They are not
+  added to a chat or sent. A new recording is always made: the microphone
+  test's clip is never reused.
+
+Neither starts on its own. Hiding the page, leaving it, or changing the
+service or Station ends a test and discards what it recorded. A test cannot
+run during a call, a dictation or the other test. Without audio analysis the
+microphone test offers playback but no level.
+
 ## Talk in an existing chat
 
 Enable **Station Voice** under **Settings → Advanced → Feature previews**.
@@ -330,7 +348,10 @@ FIFO/overflow/deadline behavior and two-import publication through the real clas
 `DictationSetup.test.tsx` drives both composers from first press to an
 editable draft, including consent, a Station switch, Off, a 403, a press that
 outlives its chat and a Station that is not verified. It uses a
-fake microphone and responses, not real speech. Provider tests exercise the real provider and authenticated SDK upload with fake
+fake microphone and responses, not real speech. `VoiceDiagnostics.test.tsx`
+checks what each test sends, its limits and what ends it. The browser journey
+in `tests/voice-providers.spec.ts` feeds a generated tone to the browser's own
+recorder and analyser; neither uses a physical microphone. Provider tests exercise the real provider and authenticated SDK upload with fake
 fetch responses matching the route, plus live app registration and removal.
 Route tests own operator admission and binary upload bounds. See the adjacent
 `__tests__` directories. Run with `npm run test:focused -- <file...>`.
