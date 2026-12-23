@@ -130,7 +130,7 @@ The authorities are [CI](../../.github/workflows/ci.yml),
 compatibility. `PR: CI` owns it and shares the affected-test plan rather than
 installing and computing it again in another workflow. It checks the
 candidate diff and validates the exact same-run affected-test plan, requiring
-all bounded `fast-checks` evidence. Unknown/global paths and broad consumer
+the repository source scans and all bounded `fast-checks` evidence. Unknown/global paths and broad consumer
 coverage remain explicitly deferred to main/release full qualification
 ([merge integration](testing.md#merge-integration-required)). A passing queue
 check is not a full source-qualification receipt. Security, Windows portable
@@ -371,7 +371,9 @@ each on top of the one ahead of it, with up to three entries per merge batch.
 One merge-group build peaked at seven concurrent jobs when measured on
 2026-11-13. Measured across all workflows from 06:46Z to 17:30Z on 2026-11-14,
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
-inside the twelve-runner reserve; the reserve stays a planning bound. PR source
+inside the twelve-runner reserve; the reserve stays a planning bound. Each build
+has since gained the source scans, one job of about six minutes, so two builds
+can reach thirteen; that has not been measured. PR source
 computation is bounded separately at nine slots for ordinary PRs (five shard,
 three statics and one for the release-bot PR; see [testing](testing.md)). Every
 leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
@@ -402,7 +404,8 @@ These groups do not reserve slots across other repositories.
 The bounds above were sized for GitHub's shared pool of twenty runners and have
 not been remeasured with a
 [paid provider](private-runner-partition.md#choosing-who-runs-ci), which sets no
-job limit. They apply to every job that runs on GitHub.
+job limit. They apply to every job that runs on GitHub. The PR slots apply only
+while PR checks run there.
 
 The current operating choice is the existing Free shared pool. Coordinate
 repository budgets before increasing concurrency: Station, Flow Agents and

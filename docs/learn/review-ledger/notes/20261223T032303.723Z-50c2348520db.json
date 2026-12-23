@@ -1,0 +1,23 @@
+{
+  "revision": "2b71275c984c5c0fa7608c4825b081ee2cd22b86",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. Checked it against scripts/screenshot-diff.mjs.","inputs":["docs/guides/testing.md","scripts/__tests__/screenshot-diff.test.ts","scripts/screenshot-diff.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Scoped review, not a full reread. The testing guide's Gallery selection passage gained one sentence: a PR comparison passes and names the screens when none of them has a reference picture, and an empty baseline still fails. This page makes no claim about that comparison.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}
