@@ -1097,6 +1097,10 @@ folder of any Project whose folder no longer exists, and logs the names. It
 keeps an index it can't be sure about. It never touches a library, a repository
 or an index folder outside the Station home.
 
+Some places keep traces of a deleted Project. Station's log files contain its
+name until they are removed by age. Backups and exports made earlier still hold
+everything. Alerts already sent to a phone can't be called back.
+
 ### Import documents from your computer
 
 In **Files → Knowledge libraries → Import documents**, choose a registered default-format
