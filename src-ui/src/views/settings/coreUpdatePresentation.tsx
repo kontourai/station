@@ -366,10 +366,6 @@ function serviceUpdateReason(reason: string): string {
       return 'the new version reported readiness for a different update';
     case 'rollback-interrupted':
       return 'an interrupted rollback was completed';
-    case 'earlier-data-chosen':
-      return 'the data from before the update was chosen';
-    case 'current-data-chosen':
-      return 'the current data was kept';
     default:
       return reason;
   }
@@ -479,8 +475,7 @@ export function serviceUpdateProgressLine(
     case 'needs-operator':
       return {
         tone: 'error',
-        // Never a restart: that can put the earlier data back over later work.
-        text: `The update to ${progress.targetVersion} didn’t finish, and the earlier data wasn’t put back. Station stays closed so nothing gets overwritten. Don’t restart it. ${progress.canRecover ? 'On the computer running Station, run “station service recover” (“station-nightly” for Nightly) to choose which data to use.' : 'On the computer running Station, run the current installer. It doesn’t switch versions, and it shows how to choose which data to use.'}`,
+        text: `The update to ${progress.targetVersion} didn’t finish (${serviceUpdateReason(progress.reason)}), and your earlier data wasn’t put back. Don’t restart Station: that can overwrite data. On its computer, open the full Station app or run the current installer to choose which data to use.`,
       };
     case 'up-to-date':
       return {

@@ -8,28 +8,51 @@ import {
   realpathSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   truncateSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
-import {
-  createStationHomeUpdateBackup,
-  keepCurrentStationHomeData,
-  keepRestoredStationHomeBackup,
-  restoreStationHomeUpdateBackup,
-  type StationHomeUpdateRestoreOptions,
-  stationHomeStateFingerprint,
-} from '../station-home-archive.js';
+import { createStationHomeUpdateBackup } from '../station-home-archive.js';
 import {
   keptHomeDataDirectory,
+  listKeptHomeData,
   readKeptHomeDataRecord,
+  removeKeptHomeData,
   StationHomeNewerDataError,
   writeKeptHomeDataRecord,
 } from '../station-home-kept-data.js';
 import { ensureStationHomeSchemaSync } from '../station-home-schema.js';
+import {
+  inspectStationHomeUpdateCopies,
+  keepCurrentStationHomeData,
+  keepEarlierStationHomeData,
+  keepRestoredBackup,
+  restoreStationHomeUpdateBackup,
+  type StationHomeUpdateRestoreOptions,
+  stationHomeStateFingerprint,
+} from '../station-home-update-restore.js';
+
+/** The backup on another volume than the home, with `free` bytes there. */
+const otherVolume = vi.hoisted(() => ({ backup: '', free: Infinity }));
+vi.mock('node:fs', async (original) => {
+  const fs = await original<typeof import('node:fs')>();
+  return {
+    ...fs,
+    renameSync: (from: string, to: string) => {
+      if (from === otherVolume.backup)
+        throw Object.assign(new Error('EXDEV'), { code: 'EXDEV' });
+      fs.renameSync(from, to);
+    },
+    statfsSync: (path: string) =>
+      otherVolume.free === Infinity
+        ? fs.statfsSync(path)
+        : { bavail: otherVolume.free, bsize: 1 },
+  };
+});
 
 const makeTempDir = trackTempDirs();
 let home = '';
@@ -49,6 +72,8 @@ const fails = () => {
 
 /** A home from before an update, then changed by the trial that failed. */
 beforeEach(() => {
+  otherVolume.backup = '';
+  otherVolume.free = Infinity;
   const root = realpathSync(makeTempDir('station-kept-data-'));
   home = join(root, 'instances', 'stable');
   backupDir = join(root, 'backups', '0f8fad5b-d9cb-469f-a165-70867728950e');
@@ -64,6 +89,10 @@ beforeEach(() => {
   write(join(home, 'trial-only.json'), '"trial"');
   rmSync(join(home, 'zz-store.bin'));
 });
+
+const asUser = it.skipIf(
+  process.platform === 'win32' || process.getuid?.() === 0,
+);
 
 describe('restoring the earlier data', () => {
   it('moves what the home held aside instead of deleting it', () => {
@@ -92,20 +121,30 @@ describe('restoring the earlier data', () => {
     expect(read('projects', 'mine', 'project.json')).toBe('"mine"');
   });
 
-  it('accepts the copy an attempt kept before its caller could note it', () => {
-    restore();
-    // Across volumes the original stays after it was copied.
-    cpSync(backupDir, join(keptDir, 'earlier'), { recursive: true });
-    const earlier = keepRestoredStationHomeBackup(home, backupDir);
-    expect(earlier).toBe(join(keptDir, 'earlier'));
-    // The same for a person who then keeps the current data.
-    expect(keepCurrentStationHomeData({ homeDir: home, backupDir })).toBe(
-      earlier,
-    );
-    writeFileSync(join(earlier, 'station-home-backup.json'), '{}');
-    expect(() => keepRestoredStationHomeBackup(home, backupDir)).toThrow(
-      'already holds a different copy',
-    );
+  it('keeps work from before the first attempt, and only a person deletes it', () => {
+    // Nothing had been tried yet, so nothing tells this work from the trial's.
+    write(join(home, 'projects', 'mine', 'project.json'), '"my afternoon"');
+    const { replacedDir } = restore();
+    keepRestoredBackup(home, backupDir);
+    expect(
+      readFileSync(join(replacedDir, 'projects/mine/project.json'), 'utf8'),
+    ).toBe('"my afternoon"');
+    const [kept] = listKeptHomeData(home);
+    expect(kept?.copies.map(({ name }) => name)).toEqual([
+      'earlier',
+      'replaced-1',
+    ]);
+    if (kept) removeKeptHomeData(kept);
+    expect(listKeptHomeData(home)).toEqual([]);
+  });
+
+  it('keeps the copies with their home when another one takes its path', () => {
+    keepCurrentStationHomeData({ homeDir: home, backupDir });
+    renameSync(home, `${home}-moved`);
+    ensureStationHomeSchemaSync(home);
+    expect(listKeptHomeData(home)).toEqual([]);
+    const [kept] = listKeptHomeData(`${home}-moved`);
+    expect(kept?.copies.map(({ name }) => name)).toEqual(['earlier']);
   });
 
   it.skipIf(process.platform === 'win32')(
@@ -116,7 +155,7 @@ describe('restoring the earlier data', () => {
       renameSync(backupDir, join(backupDir, '..', 'by-hand'));
       const spelled = join(alias, 'by-hand');
       const { replacedDir } = restore({ backupDir: spelled });
-      const earlier = keepRestoredStationHomeBackup(home, spelled);
+      const earlier = keepEarlierStationHomeData(home, spelled);
       expect(join(earlier, '..')).toBe(join(replacedDir, '..'));
       expect(existsSync(join(earlier, 'home', 'zz-store.bin'))).toBe(true);
     },
@@ -130,6 +169,22 @@ describe('restoring the earlier data', () => {
     restore();
     expect(read('projects', 'before', 'project.json')).toBe('"before"');
   });
+
+  asUser(
+    'needs nothing outside the home, which may be a volume of its own',
+    () => {
+      const parent = join(home, '..');
+      chmodSync(parent, 0o500);
+      try {
+        restore();
+        keepRestoredBackup(home, backupDir);
+      } finally {
+        chmodSync(parent, 0o700);
+      }
+      expect(read('projects', 'before', 'project.json')).toBe('"before"');
+      expect(readdirSync(keptDir)).toContain('earlier');
+    },
+  );
 
   it.skipIf(process.platform === 'win32')(
     'loses nothing when moving the data aside fails partway',
@@ -164,14 +219,11 @@ describe('a home used since its update failed', () => {
   });
 
   it('is never replaced automatically, then or later', () => {
-    const before = stationHomeStateFingerprint(home);
     expect(() => restore()).toThrow(StationHomeNewerDataError);
     // Undoing the change does not make it safe again.
     rmSync(join(home, 'projects', 'mine'), { recursive: true });
     expect(() => restore()).toThrow(StationHomeNewerDataError);
-    write(join(home, 'projects', 'mine', 'project.json'), '"my afternoon"');
     expect(existsSync(backupDir)).toBe(true);
-    expect(before).not.toBe('');
   });
 
   it('is replaced when a person chooses to, and their work is kept', () => {
@@ -180,7 +232,6 @@ describe('a home used since its update failed', () => {
     expect(
       readFileSync(join(replacedDir, 'projects/mine/project.json'), 'utf8'),
     ).toBe('"my afternoon"');
-    expect(readKeptHomeDataRecord(keptDir)?.keepUntilRemoved).toBe(true);
   });
 });
 
@@ -239,11 +290,133 @@ describe('a restore that stopped partway', () => {
     expect(stationHomeStateFingerprint(home)).toBe(trial);
   });
 
+  it('never puts moved data back over what the home has since', () => {
+    interruptWhileCopying();
+    const record = readKeptHomeDataRecord(keptDir);
+    if (!record) throw new Error('no record');
+    // It stopped while moving: this had been moved out, and is there again.
+    writeKeptHomeDataRecord(keptDir, { ...record, phase: 'moving' });
+    write(join(home, 'trial-only.json'), '"mine"');
+    expect(() => restore()).toThrow(StationHomeNewerDataError);
+    expect(read('trial-only.json')).toBe('"mine"');
+    expect(
+      readFileSync(join(keptDir, 'replaced-1', 'trial-only.json'), 'utf8'),
+    ).toBe('"trial"');
+  });
+
+  asUser('may be interrupted again while it is undone', () => {
+    const trial = interruptWhileCopying();
+    // The copies are gone and part of the data is back when this one stops.
+    const stuck = join(keptDir, 'replaced-1', 'browser');
+    chmodSync(stuck, 0o500);
+    try {
+      expect(() => restore()).toThrow();
+    } finally {
+      chmodSync(stuck, 0o700);
+    }
+    expect(readKeptHomeDataRecord(keptDir)?.phase).toBe('moving');
+    keepCurrentStationHomeData({ homeDir: home, backupDir });
+    expect(stationHomeStateFingerprint(home)).toBe(trial);
+  });
+
+  it('still offers the current data, which undoing it brings back', () => {
+    interruptWhileCopying();
+    const { homeSchemaVersion } = inspectStationHomeUpdateCopies(
+      home,
+      backupDir,
+    ).current;
+    rmSync(join(home, '.station-home-schema.json'));
+    const { current } = inspectStationHomeUpdateCopies(home, backupDir);
+    expect(homeSchemaVersion).not.toBeNull();
+    expect(current.homeSchemaVersion).toBe(homeSchemaVersion);
+    keepCurrentStationHomeData({ homeDir: home, backupDir });
+    expect(read('trial-only.json')).toBe('"trial"');
+  });
+
   it('acts on nothing when its record cannot be read', () => {
     interruptWhileCopying();
     writeFileSync(join(keptDir, 'record.json'), '{"phase":');
     const before = stationHomeStateFingerprint(home);
     expect(() => restore({ chosenByPerson: true })).toThrow();
     expect(stationHomeStateFingerprint(home)).toBe(before);
+  });
+});
+
+describe('the earlier copy', () => {
+  const earlier = () => join(keptDir, 'earlier');
+  const stored = () => readFileSync(join(earlier(), 'home', 'zz-store.bin'));
+
+  it('is only believed kept when every byte of it is there', () => {
+    // Across volumes the original stays after it was copied, so an attempt
+    // whose note was lost finds both.
+    cpSync(backupDir, earlier(), { recursive: true });
+    expect(keepEarlierStationHomeData(home, backupDir)).toBe(earlier());
+    expect(existsSync(backupDir)).toBe(true);
+    // The same size and the same list, and still not the data.
+    writeFileSync(join(earlier(), 'home', 'zz-store.bin'), 'x'.repeat(200_000));
+    keepEarlierStationHomeData(home, backupDir);
+    expect(stored().equals(Buffer.alloc(200_000, 'z'))).toBe(true);
+    expect(readdirSync(keptDir).sort()).toEqual(['damaged-1', 'earlier']);
+  });
+
+  it('is copied whole from another volume', () => {
+    otherVolume.backup = backupDir;
+    keepCurrentStationHomeData({ homeDir: home, backupDir });
+    expect(stored()).toHaveLength(200_000);
+    expect(existsSync(backupDir)).toBe(true);
+    expect(readdirSync(keptDir).sort()).toEqual(['earlier', 'record.json']);
+  });
+
+  it('leaves no partial copy behind when it does not fit', () => {
+    otherVolume.backup = backupDir;
+    otherVolume.free = 1_000;
+    expect(() => keepEarlierStationHomeData(home, backupDir)).toThrow(
+      'not enough free space for a copy of the earlier data',
+    );
+    expect(readdirSync(keptDir)).toEqual([]);
+    expect(existsSync(backupDir)).toBe(true);
+  });
+
+  asUser('leaves no partial copy behind when it cannot be read', () => {
+    otherVolume.backup = backupDir;
+    const file = join(backupDir, 'home', 'zz-store.bin');
+    chmodSync(file, 0o000);
+    try {
+      expect(() => keepEarlierStationHomeData(home, backupDir)).toThrow();
+    } finally {
+      chmodSync(file, 0o600);
+    }
+    expect(readdirSync(keptDir)).toEqual([]);
+  });
+
+  it('does not fail a finished restore when a second copy does not fit', () => {
+    restore();
+    otherVolume.backup = backupDir;
+    otherVolume.free = 1_000;
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    keepRestoredBackup(home, backupDir);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+    expect(existsSync(backupDir)).toBe(true);
+  });
+});
+
+describe('deleting kept copies', () => {
+  it('refuses while a stopped restore needs them', () => {
+    restore();
+    const record = readKeptHomeDataRecord(keptDir);
+    if (!record) throw new Error('no record');
+    writeKeptHomeDataRecord(keptDir, { ...record, phase: 'copying' });
+    const [kept] = listKeptHomeData(home);
+    expect(kept?.inUse).toBe(true);
+    if (kept) expect(() => removeKeptHomeData(kept)).toThrow('is needed');
+    expect(existsSync(join(keptDir, 'replaced-1'))).toBe(true);
+  });
+
+  it.skipIf(process.platform === 'win32')('is only for their owner', () => {
+    restore();
+    const mode = (path: string) => statSync(path).mode & 0o777;
+    expect(mode(keptDir)).toBe(0o700);
+    expect(mode(join(keptDir, 'replaced-1'))).toBe(0o700);
   });
 });

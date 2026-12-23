@@ -22,10 +22,7 @@ import {
 import type { ServiceLifecycleArgs } from './service.js';
 import { SERVICE_SHUTDOWN_DEADLINE_MS } from './service-command.js';
 import {
-  LAUNCHER_REFRESH_AFTER_MS,
   processServiceLauncherLink,
-  readServiceLauncherContext,
-  refreshServiceLauncher,
   type ServiceLauncherLink,
 } from './service-launcher-link.js';
 import {
@@ -825,21 +822,6 @@ export async function superviseService(
   if (shuttingDown) return;
   // A trial reports prepared only once, with its identity proven.
   launcherLink?.onReady();
-  const launcherContext = readServiceLauncherContext();
-  if (launcherContext) {
-    const refresh = setTimeout(() => {
-      if (shuttingDown) return;
-      try {
-        if (refreshServiceLauncher(launcherContext))
-          console.log(
-            'Updated the service launcher; it is used from the next start.',
-          );
-      } catch (error) {
-        console.error('Could not update the service launcher:', error);
-      }
-    }, LAUNCHER_REFRESH_AFTER_MS);
-    refresh.unref();
-  }
 
   await check().catch(async (error) => {
     console.error('Station supervisor failed:', error);

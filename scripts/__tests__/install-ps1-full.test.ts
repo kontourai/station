@@ -952,6 +952,41 @@ describe('install.ps1 installer core: a launcher service in the update path (#26
     },
   );
 
+  it('leaves an update alone that a launcher is still finishing', () => {
+    const f = serviceInstalled();
+    const runtime = join(f.installRoot, 'runtime');
+    writeFileSync(
+      join(runtime, 'service-state.json'),
+      JSON.stringify({ protocol: 1, update: { status: 'pending' } }),
+    );
+    writeFileSync(
+      join(runtime, 'service-state.lock'),
+      JSON.stringify({ pid: process.pid }),
+    );
+    const result = install(f, buildWindowsArchive(f.dir, '0.7.0-nightly.13'), {
+      STATION_TEST_SERVICE_UNIT: unit(true),
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('is still finishing its last update');
+    expect(versionDirs(f)).toEqual(['0.7.0-nightly.12']);
+  });
+
+  it('offers a damaged update record for settling only when an earlier copy is there', () => {
+    const f = serviceInstalled();
+    const runtime = join(f.installRoot, 'runtime');
+    writeFileSync(join(runtime, 'service-state.json'), '{"protocol":1,"act');
+    const next = buildWindowsArchive(f.dir, '0.7.0-nightly.13');
+    const run = () =>
+      install(f, next, { STATION_TEST_SERVICE_UNIT: unit(true) }).stderr;
+    expect(run()).toContain('launcher state is unreadable');
+    mkdirSync(
+      join(runtime, 'update-backups', '7c9e6679-7425-40de-944b-e07fc1f90ae7'),
+      { recursive: true },
+    );
+    expect(run()).toContain('service recover --base=');
+    expect(currentVersion(f)).toBe('0.7.0-nightly.12');
+  });
+
   it('migrates a pre-W3 service in the order the refusal names: uninstall, install with no start, then the new version installs the service', () => {
     const f = serviceInstalled();
     const manifest = join(f.home, 'service', 'svc.json');
@@ -1042,6 +1077,24 @@ describe('install.ps1 installer core: uninstall (#2675 W2)', () => {
       expect(existsSync(f.home)).toBe(false);
     },
   );
+
+  it('keeps the copies of a failed update unless they are named', () => {
+    const f = installed();
+    const kept = join(f.home, 'service', 'kept-data', 'id', 'earlier');
+    mkdirSync(kept, { recursive: true });
+    const refused = core(f, {}, ['uninstall', '-PurgeData']);
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain('add -IncludeKeptData');
+    expect(existsSync(kept)).toBe(true);
+    expect(existsSync(join(f.installRoot, 'current'))).toBe(true);
+    const removed = core(f, {}, [
+      'uninstall',
+      '-PurgeData',
+      '-IncludeKeptData',
+    ]);
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(existsSync(f.home)).toBe(false);
+  });
 
   it('refuses a launcher it does not own, and removes nothing', () => {
     const f = installed();

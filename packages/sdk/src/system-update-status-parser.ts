@@ -410,7 +410,6 @@ export function parseServiceUpdateProgress(
         reason,
         restoreAttempts: value.restoreAttempts as number,
         finishedAt,
-        ...(value.canRecover === true ? { canRecover: true as const } : {}),
       };
     }
     case 'up-to-date': {

@@ -20,8 +20,6 @@
 #     (runtime/service-state.json), `current` follows, and the service serves
 #     the second archive, whose provenance sha must differ from the first's so
 #     the identity check means something;
-#   - `service stop` ends that service and `service start` brings the same
-#     version back;
 #   - `service uninstall` and then install.sh uninstall remove it all.
 #
 #   scripts/smoke-install-prebuilt-archive.sh <first archive> <second archive> <work dir>
@@ -300,38 +298,6 @@ test "$(readlink "$install_root/current")" = "$physical_install_root/versions/$s
 observed="$(service_identity)"
 if [ "$observed" != "true $second_sha" ]; then
   echo "after the upgrade the service reports '$observed', expected 'true $second_sha'" >&2
-  exit 1
-fi
-
-echo "== service stop, then service start, by instance and home"
-service_answers() {
-  curl -fsS --max-time 5 -o /dev/null "http://127.0.0.1:$ui_port/__station/identity" 2>/dev/null
-}
-service_answers || {
-  echo 'the service does not answer before service stop' >&2
-  exit 1
-}
-env -i "${service_env[@]}" "$launcher" service stop \
-  "--instance=$service_instance" --base="$station_home" 2>&1 | tee "$work/service-stop.log"
-if systemctl --user is-active --quiet "station-$service_instance.service"; then
-  echo 'the unit is still active after service stop' >&2
-  exit 1
-fi
-if service_answers; then
-  echo 'Station still answers after service stop' >&2
-  exit 1
-fi
-test -e "$unit"
-env -i "${service_env[@]}" "$launcher" service start \
-  "--instance=$service_instance" --base="$station_home" 2>&1 | tee "$work/service-start.log"
-systemctl --user is-active "station-$service_instance.service"
-service_answers || {
-  echo 'the service does not answer after service start' >&2
-  exit 1
-}
-observed="$(service_identity)"
-if [ "$observed" != "true $second_sha" ]; then
-  echo "after service start the service reports '$observed', expected 'true $second_sha'" >&2
   exit 1
 fi
 

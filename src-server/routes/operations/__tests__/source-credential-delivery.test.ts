@@ -6,12 +6,10 @@ import {
   sessionReadAuthorityFromRequest,
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
-import {
-  createStationHomeBackup,
+import { createStationHomeBackup,
   createStationHomeUpdateBackup,
-  restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
-} from '@kontourai/station-shared/station-home-archive';
+  restoreStationHomeBackup } from '@kontourai/station-shared/station-home-archive';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';

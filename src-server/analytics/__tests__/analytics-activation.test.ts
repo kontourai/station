@@ -6,14 +6,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import {
-  createStationHomeBackup,
+import { createStationHomeBackup,
   createStationHomeUpdateBackup,
   readStationHomeRecovery,
   restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
-  STATION_HOME_RECOVERY_RECORD,
-} from '@kontourai/station-shared/station-home-archive';
+  STATION_HOME_RECOVERY_RECORD } from '@kontourai/station-shared/station-home-archive';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -173,9 +171,11 @@ test('in-place update rollback advances activation on every replay and does not 
   const first = readStationHomeRecovery(h.home);
   if (first.kind !== 'recovered') throw new Error('missing rollback record');
   expect(first.recovery.recoveryId).not.toBe(h.before.recoveryId);
+  // The home was opened since, so only a person can ask for it again.
   restoreStationHomeUpdateBackup({
     homeDir: h.home,
     backupDir: h.backup.backupDir,
+    chosenByPerson: true,
   });
   const second = readStationHomeRecovery(h.home);
   if (second.kind !== 'recovered') throw new Error('missing replay record');

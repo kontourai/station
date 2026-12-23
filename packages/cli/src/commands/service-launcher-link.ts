@@ -8,7 +8,6 @@ import {
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from 'node:fs';
 import { basename, delimiter, dirname, join } from 'node:path';
 import {
@@ -735,51 +734,10 @@ function placeFrozenFile(
   source: string,
   target: string,
   mode: number,
-): boolean {
+): void {
   const bytes = fs.readFileSync(source);
-  if (fs.existsSync(target) && fs.readFileSync(target).equals(bytes))
-    return false;
+  if (fs.existsSync(target) && fs.readFileSync(target).equals(bytes)) return;
   const temp = `${target}.${process.pid}.tmp`;
   fs.writeFileSync(temp, bytes, { mode });
   fs.renameSync(temp, target);
-  return true;
-}
-
-/** The run the launcher itself counts as a good one (`relaunchResetMs`). */
-export const LAUNCHER_REFRESH_AFTER_MS = 10 * 60_000;
-
-/**
- * Gives an existing install the launcher of the version it updated to. An
- * update never replaces the launcher, so a fix to it would otherwise reach
- * only services installed again. Called once this version has run well.
- *
- * Only after an update TO this version committed: never from a trial, and
- * never from an older version the service went back to, which would put an
- * older launcher back. A rename replaces the file, so the launcher that is
- * running is not disturbed and the next start uses the new one. Both speak
- * the one protocol this link was admitted under.
- */
-export function refreshServiceLauncher(
-  context: ServiceLauncherContext,
-): boolean {
-  const fs = { existsSync, readFileSync, renameSync, writeFileSync };
-  const { state } = serviceUpdatePaths(context.installRoot);
-  const record = JSON.parse(String(fs.readFileSync(state, 'utf8')));
-  if (
-    record?.protocol !== context.protocol ||
-    record.activeVersion !== context.version ||
-    record.update?.status !== 'committed' ||
-    record.update.targetVersion !== context.version
-  )
-    return false;
-  const source = join(
-    context.installRoot,
-    'versions',
-    context.version,
-    'bin',
-    'station-launcher.mjs',
-  );
-  const target = join(context.installRoot, 'runtime', 'station-launcher.mjs');
-  if (!fs.existsSync(source) || !fs.existsSync(target)) return false;
-  return placeFrozenFile(fs, source, target, 0o644);
 }

@@ -6,6 +6,7 @@
  */
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -16,7 +17,6 @@ import {
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
-  describeKeptHomeData,
   readServiceRecovery,
   runServiceRecover,
 } from '../../packages/cli/src/commands/service-recover.js';
@@ -30,7 +30,6 @@ import { writeServiceUpdateRequest } from '../../packages/shared/src/service-lau
 import {
   keptHomeDataRoot,
   listKeptHomeData,
-  pruneSettledKeptHomeData,
   removeKeptHomeData,
   writeKeptHomeDataRecord,
 } from '../../packages/shared/src/station-home-kept-data.js';
@@ -153,11 +152,10 @@ describe('settling a failed update', () => {
       reason: 'earlier-data-chosen',
     });
     expect(existsSync(join(keptCopy, 'config', 'mine.json'))).toBe(true);
-    // Once Station has run well the second copy of what is in the home goes;
-    // what the person's choice replaced stays until they remove it.
-    await pruneSettledKeptHomeData(install.home);
+    // Station never deletes either copy itself.
     const [kept] = listKeptHomeData(install.home);
     expect(readdirSync(kept?.path ?? '').sort()).toEqual([
+      'earlier',
       'record.json',
       'replaced-1',
     ]);
@@ -178,12 +176,7 @@ describe('settling a failed update', () => {
     expect(readStationHomeUpdateHold(install.home)).toBeNull();
     const [kept] = listKeptHomeData(install.home);
     expect(kept?.bytes).toBeGreaterThan(0);
-    // The only other copy, until a Station has run well on this one.
-    expect(() => removeKeptHomeData(install.home, kept?.id ?? '')).toThrow(
-      'has to run for 10 minutes',
-    );
-    await pruneSettledKeptHomeData(install.home);
-    removeKeptHomeData(install.home, kept?.id ?? '');
+    if (kept) removeKeptHomeData(kept);
     expect(listKeptHomeData(install.home)).toEqual([]);
   });
 
@@ -209,9 +202,15 @@ describe('settling a failed update', () => {
     expect(existsSync(mine(install))).toBe(true);
   });
 
-  it('settles a damaged record without losing it', async () => {
-    const { install, launcher } = await gaveUp();
+  it('settles a damaged record without losing it, or any backup', async () => {
+    const { install, launcher, hold: named } = await gaveUp();
     await stop(launcher);
+    // A second backup: the record cannot say which one the update made.
+    cpSync(
+      named.backupDir,
+      join(named.backupDir, '..', '7c9e6679-7425-40de-944b-e07fc1f90ae7'),
+      { recursive: true },
+    );
     writeFileSync(
       join(install.installRoot, 'runtime', 'service-state.json'),
       '{"protocol":1,"activeVer',
@@ -220,11 +219,13 @@ describe('settling a failed update', () => {
     expect(hold?.state).toBe('unreadable');
     if (!hold) return;
     settleStationHomeUpdate(hold, 'current');
-    const [kept] = listKeptHomeData(install.home);
-    expect(readdirSync(kept?.path ?? '')).toContain(
-      'service-state.damaged.json',
-    );
+    const kept = listKeptHomeData(install.home);
+    const names = kept.map(({ copies }) => copies.map(({ name }) => name));
+    expect(names).toHaveLength(2);
+    expect(names).toContainEqual(['earlier']);
+    expect(names).toContainEqual(['earlier', 'service-state.damaged.json']);
     await serviceRunsAgain(install);
+    expect(listKeptHomeData(install.home)).toHaveLength(2);
   });
 
   it('offers only what can work', async () => {
@@ -324,15 +325,12 @@ describe('a launcher that starts again while its update is unfinished', () => {
       30_000,
       next.output,
     );
-    // Nothing is deleted until a Station has run well on the result.
     const [kept] = listKeptHomeData(install.home);
     expect(readdirSync(kept?.path ?? '').sort()).toEqual([
       'earlier',
       'record.json',
       'replaced-1',
     ]);
-    await pruneSettledKeptHomeData(install.home);
-    expect(listKeptHomeData(install.home)).toEqual([]);
   });
 });
 
@@ -375,28 +373,44 @@ describe('station service recover', () => {
       replaced: 'replaced-1',
       earlierDataFrom: '',
       startedAt: '2026-12-01T00:00:00.000Z',
-      provenAt: '2026-12-01T00:10:00.000Z',
     });
     mkdirSync(join(older, 'replaced-1'));
-    const status = () =>
-      describeKeptHomeData(readServiceRecovery(install.home).kept).join('\n');
+    writeFileSync(join(older, 'replaced-1', 'old.json'), '"old"');
+    const status = () => readServiceRecovery(install.home).kept.join('\n');
+    const removeOlder = ['--remove-kept=7c9e6679-7425-40de-944b-e07fc1f90ae7'];
     expect(status()).toContain('may be your only good copy');
     expect(status()).not.toContain('--remove-kept');
     await expect(
       runServiceRecover(
-        ['--remove-kept=7c9e6679-7425-40de-944b-e07fc1f90ae7'],
+        [...removeOlder, '--confirm'],
         install.home,
         dependencies,
       ),
-    ).rejects.toThrow('first choose which data Station uses');
+    ).rejects.toThrow('First choose which data Station uses');
     expect(existsSync(older)).toBe(true);
 
     await runServiceRecover(['--use=current'], install.home, dependencies);
     expect(process.exitCode).toBe(0);
     expect(calls).toEqual([`stop ${INSTANCE}`, `start ${INSTANCE}`]);
     expect(readStationHomeUpdateHold(install.home)).toBeNull();
-    // Settled: the older, proven copy may go; the new one may not yet.
+    expect(status().match(/--remove-kept=/g)).toHaveLength(2);
+
+    // It first shows what would go and what stays, and deletes on --confirm.
+    lines.length = 0;
+    await runServiceRecover(removeOlder, install.home, dependencies);
+    expect(process.exitCode).toBe(1);
+    expect(lines.join('\n')).toMatch(
+      /cannot be undone:\n- the data the restore replaced, from .+ \(5 bytes\)\nStation keeps using its current data, last changed .+ \(.+\)\./,
+    );
+    expect(existsSync(older)).toBe(true);
+    process.exitCode = undefined;
+    await runServiceRecover(
+      [...removeOlder, '--confirm'],
+      install.home,
+      dependencies,
+    );
+    expect(process.exitCode).toBeUndefined();
+    expect(existsSync(older)).toBe(false);
     expect(status().match(/--remove-kept=/g)).toHaveLength(1);
-    expect(status()).toContain('has to run for 10 minutes');
   });
 });

@@ -53,7 +53,10 @@ export interface StationHomeUpdateHold {
   /** Absent when the launcher's record cannot be read. */
   fromVersion?: string;
   targetVersion?: string;
-  /** `unreadable`: a backup is there, but not a record that explains it. */
+  /**
+   * `unreadable`: a backup is there, but not a record that explains it. The
+   * launcher would sweep every other one, so a choice keeps them all.
+   */
   state: 'pending' | 'needs-operator' | 'unreadable';
 }
 
@@ -121,7 +124,7 @@ function isDirectory(path: string): boolean {
 }
 
 /** Completed backups; a staging copy's name (`.<id>.…tmp`) is not one. */
-function updateBackups(installRoot: string): string[] {
+export function updateBackups(installRoot: string): string[] {
   const root = join(serviceUpdatePaths(installRoot).runtime, 'update-backups');
   try {
     return readdirSync(root)
@@ -195,30 +198,43 @@ export function readStationHomeUpdateHold(
 }
 
 export interface LauncherAncestryDependencies {
+  /** This process holds a live channel to the process supervisor. */
+  supervised?: boolean;
   env?: NodeJS.ProcessEnv;
   parentPid?: number;
   parentOf?: (pid: number) => number | null;
   birthOf?: (pid: number) => string | null | undefined;
 }
 
+/** By path where there is one: a service may run with a bare PATH. */
+function systemProgram(path: string, name: string): string {
+  return existsSync(path) ? path : name;
+}
+
 function parentOfProcess(pid: number): number | null {
-  const probe =
+  const [program, args] =
     process.platform === 'win32'
-      ? spawnSync(
-          'powershell.exe',
+      ? [
+          systemProgram(
+            join(
+              process.env.SystemRoot ?? 'C:\\Windows',
+              'System32/WindowsPowerShell/v1.0/powershell.exe',
+            ),
+            'powershell.exe',
+          ),
           [
             '-NoProfile',
             '-NonInteractive',
             '-Command',
             `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").ParentProcessId`,
           ],
-          { encoding: 'utf8', timeout: 10_000, windowsHide: true },
-        )
-      : spawnSync('ps', ['-o', 'ppid=', '-p', String(pid)], {
-          encoding: 'utf8',
-          timeout: 5_000,
-          windowsHide: true,
-        });
+        ]
+      : [systemProgram('/bin/ps', 'ps'), ['-o', 'ppid=', '-p', String(pid)]];
+  const probe = spawnSync(program, args, {
+    encoding: 'utf8',
+    timeout: 10_000,
+    windowsHide: true,
+  });
   const parent = Number(probe.stdout?.trim());
   return probe.status === 0 && Number.isInteger(parent) && parent > 0
     ? parent
@@ -229,9 +245,11 @@ function parentOfProcess(pid: number): number | null {
  * Whether this process is the server the held update's own launcher is
  * trialling. The environment alone cannot say so: any process a Station
  * starts can inherit or set a variable. The operating system's parent links
- * can: the launcher that holds the install's lock started `service run`, and
- * `service run` started this process. A server started from a shell the
- * trialled Station opened has that shell and the Station between them.
+ * can: the launcher that holds the install's lock started `service run`,
+ * which started this process, or, in a shipped archive, started the process
+ * supervisor that forked it. That one extra level counts only for a process
+ * with a live channel to that supervisor. A server started from a shell the
+ * trialled Station opened has no such channel, and more levels in between.
  */
 export function startedByHoldingLauncher(
   hold: StationHomeUpdateHold,
@@ -247,17 +265,15 @@ export function startedByHoldingLauncher(
   const lock = readJson(
     join(serviceUpdatePaths(hold.installRoot).runtime, 'service-state.lock'),
   );
-  if (
-    !isObjectRecord(lock) ||
-    !Number.isInteger(lock.pid) ||
-    typeof lock.birth !== 'string'
-  )
-    return false;
-  const supervisor = dependencies.parentPid ?? process.ppid;
-  const launcher = (dependencies.parentOf ?? parentOfProcess)(supervisor);
-  if (launcher !== lock.pid) return false;
+  if (!isObjectRecord(lock) || typeof lock.pid !== 'number') return false;
+  const parentOf = dependencies.parentOf ?? parentOfProcess;
+  const parent = dependencies.parentPid ?? process.ppid;
+  let ancestor = parentOf(parent);
+  if (ancestor !== lock.pid && ancestor !== null && dependencies.supervised)
+    ancestor = parentOf(ancestor);
+  if (ancestor !== lock.pid) return false;
   const birthOf = dependencies.birthOf ?? lookupProcessBirthFingerprint;
-  return birthOf(launcher as number) === lock.birth;
+  return birthOf(lock.pid) === lock.birth;
 }
 
 export class StationHomeUpdateUnfinishedError extends Error {
@@ -301,7 +317,10 @@ export function stationHomeUpdateRecoverCommand(
     ),
   );
   const base = pasteable(hold.homeDir);
-  return program && base ? `${program} service recover --base=${base}` : null;
+  if (!program || !base) return null;
+  // PowerShell takes a quoted path for text unless it is called.
+  const call = program.startsWith('"') ? '& ' : '';
+  return `${call}${program} service recover --base=${base}`;
 }
 
 /** What to do, for a person who may have no command that can do it yet. */
@@ -310,7 +329,7 @@ export function describeStationHomeUpdateRecovery(
 ): string {
   const command = stationHomeUpdateRecoverCommand(hold);
   return command
-    ? `To choose which data to use, run: ${command}`
+    ? `To choose which data to use, run${process.platform === 'win32' ? ' in PowerShell' : ''}: ${command}`
     : 'To choose which data to use, open the Station desktop app, or run the current Station installer: it switches nothing and prints the command to use';
 }
 

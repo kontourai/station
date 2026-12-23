@@ -12,6 +12,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  constants,
   copyFileSync,
   existsSync,
   linkSync,
@@ -34,22 +35,21 @@ import {
   SERVICE_LAUNCHER_PROTOCOL,
   serviceUpdatePaths,
 } from './service-launcher-protocol.js';
-import {
-  inspectStationHomeUpdateCopies,
-  keepCurrentStationHomeData,
-  keepRestoredStationHomeBackup,
-  restoreStationHomeUpdateBackup,
-  type StationHomeUpdateCopies,
-} from './station-home-archive.js';
 import { keptHomeDataDirectory } from './station-home-kept-data.js';
-import {
-  readStationHomeSchemaVersion,
-  STATION_HOME_SCHEMA_VERSION,
-} from './station-home-schema.js';
+import { STATION_HOME_SCHEMA_VERSION } from './station-home-schema.js';
 import {
   readStationHomeUpdateHold,
   type StationHomeUpdateHold,
+  updateBackups,
 } from './station-home-update-hold.js';
+import {
+  inspectStationHomeUpdateCopies,
+  keepCurrentStationHomeData,
+  keepEarlierStationHomeData,
+  keepRestoredBackup,
+  restoreStationHomeUpdateBackup,
+  type StationHomeUpdateCopies,
+} from './station-home-update-restore.js';
 
 export type StationHomeUpdateChoice = 'earlier' | 'current';
 
@@ -87,12 +87,11 @@ export function readStationHomeUpdateChoices(
     openedBy === 'service' && copies.earlier
       ? Math.min(copies.earlier.homeSchemaVersion, STATION_HOME_SCHEMA_VERSION)
       : STATION_HOME_SCHEMA_VERSION;
-  try {
-    if (readStationHomeSchemaVersion(hold.homeDir) > readable)
-      problems.current = 'current-too-new';
-  } catch {
-    problems.current = 'current-incomplete';
-  }
+  // As the home will be once a stopped restore is undone, which choosing it
+  // does first.
+  const format = copies.current.homeSchemaVersion;
+  if (format === null) problems.current = 'current-incomplete';
+  else if (format > readable) problems.current = 'current-too-new';
   return {
     ...copies,
     hold,
@@ -162,6 +161,19 @@ export function updateLauncherIsRunning(installRoot: string): boolean {
 }
 
 /**
+ * Publishes `source` as `target`, which must not exist (EEXIST). A volume
+ * without hard links gets an exclusive create, as in the launcher.
+ */
+function createExclusively(source: string, target: string): void {
+  try {
+    linkSync(source, target);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw error;
+    copyFileSync(source, target, constants.COPYFILE_EXCL);
+  }
+}
+
+/**
  * The launcher's own lock (`acquireStateLock` in station-launcher.mjs), in its
  * format, so launchers already installed respect it.
  */
@@ -183,7 +195,7 @@ function acquireLauncherLock(installRoot: string): () => void {
   try {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       try {
-        linkSync(staged, lock);
+        createExclusively(staged, lock);
         return () => {
           try {
             if (JSON.parse(readFileSync(lock, 'utf8')).token === token)
@@ -203,7 +215,7 @@ function acquireLauncherLock(installRoot: string): () => void {
         renameSync(lock, aside);
         if (readFileSync(aside, 'utf8') !== judged) {
           try {
-            linkSync(aside, lock);
+            createExclusively(aside, lock);
           } catch (error) {
             if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
           }
@@ -292,8 +304,13 @@ export function settleStationHomeUpdate(
         backupDir: hold.backupDir,
         chosenByPerson: true,
       }).replacedDir;
-      keepRestoredStationHomeBackup(hold.homeDir, hold.backupDir);
+      keepRestoredBackup(hold.homeDir, hold.backupDir);
     } else keptCopy = keepCurrentStationHomeData(hold);
+    // The launcher sweeps every backup its record does not name.
+    if (hold.state === 'unreadable')
+      for (const other of updateBackups(hold.installRoot))
+        if (other !== hold.backupDir)
+          keepEarlierStationHomeData(hold.homeDir, other);
     closeLauncherRecord(
       hold,
       choice,

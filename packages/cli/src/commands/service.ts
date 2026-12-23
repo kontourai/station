@@ -19,8 +19,11 @@ import {
   spawnedStationRoot,
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
-import type { KeptHomeData } from '@kontourai/station-shared/station-home-kept-data';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import {
+  describeStationHomeUpdateRecovery,
+  readStationHomeUpdateHold,
+} from '@kontourai/station-shared/station-home-update-hold';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -64,11 +67,7 @@ import {
   inspectServicePathDrift,
   type ServicePathDrift,
 } from './service-path.js';
-import {
-  describeKeptHomeData,
-  readServiceRecovery,
-  runServiceRecover,
-} from './service-recover.js';
+import { readServiceRecovery, runServiceRecover } from './service-recover.js';
 import {
   readInstalledServiceRun,
   resolveInstalledServiceRemedy,
@@ -1159,7 +1158,7 @@ function renderStatus(
   json: boolean,
   update: ServiceUpdateProgress | null = null,
   staleManifest: StaleServiceManifest | null = null,
-  recovery: { advice: string | null; kept: KeptHomeData[] } = {
+  recovery: { advice: string | null; kept: string[] } = {
     advice: null,
     kept: [],
   },
@@ -1254,7 +1253,7 @@ function renderStatus(
     if (first !== undefined) console.log(`update         ${first}`);
     for (const line of rest) console.log(`               ${line}`);
   }
-  const [kept, ...keptRest] = describeKeptHomeData(recovery.kept);
+  const [kept, ...keptRest] = recovery.kept;
   if (kept !== undefined) console.log(`kept data      ${kept}`);
   for (const line of keptRest) console.log(`               ${line}`);
   // Scheduling and PATH drift share one remedy; print it once, under the
@@ -2033,6 +2032,12 @@ export async function runServiceCommand(
   }
 
   if (action === 'uninstall') {
+    // Its manifest is what says that this home is waiting for a decision.
+    const unsettled = readStationHomeUpdateHold(lifecycle.baseDir);
+    if (unsettled)
+      throw new Error(
+        `Refusing to uninstall Station user service ${instanceId}: its last update didn't finish, and removing the service would let Station open data that may be incomplete. ${describeStationHomeUpdateRecovery(unsettled)}. Then uninstall it.`,
+      );
     const target = existing ?? registration;
     // A unit with no manifest in this home is still an installed service.
     const unitWasPresent = fs.existsSync(target.unitPath);

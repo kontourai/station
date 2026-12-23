@@ -18,18 +18,16 @@ import {
   recordCorruptionObserved,
   SQLITE_CORRUPTION_MARKER_FILE,
 } from '../sqlite-corruption-marker.js';
-import {
-  createStationHomeBackup,
+import { createStationHomeBackup,
   createStationHomeUpdateBackup,
   readStationHomeBackupManifest,
   readStationHomeRecovery,
   restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   StationHomeArchiveError,
-  type StationHomeBackupManifest,
-} from '../station-home-archive.js';
+  type StationHomeBackupManifest } from '../station-home-archive.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 import { acquireStationHomeRuntimeLease } from '../station-home-lifecycle.js';
 import {
   ensureStationHomeSchemaSync,

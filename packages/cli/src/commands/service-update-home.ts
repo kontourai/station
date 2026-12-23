@@ -1,9 +1,9 @@
 import { isAbsolute } from 'node:path';
+import { createStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-archive';
 import {
-  createStationHomeUpdateBackup,
-  keepRestoredStationHomeBackup,
+  keepRestoredBackup,
   restoreStationHomeUpdateBackup,
-} from '@kontourai/station-shared/station-home-archive';
+} from '@kontourai/station-shared/station-home-update-restore';
 import { reserveHomeForLauncher } from './service-liveness.js';
 
 /**
@@ -79,7 +79,7 @@ function runUpdateHome(args: string[], homeDir: string): void {
     return;
   }
   const { manifest } = restoreStationHomeUpdateBackup({ homeDir, backupDir });
-  keepRestoredStationHomeBackup(homeDir, backupDir);
+  keepRestoredBackup(homeDir, backupDir);
   process.stdout.write(
     `${JSON.stringify({ ok: true, verb, files: manifest.files.length })}\n`,
   );

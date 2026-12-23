@@ -59,49 +59,23 @@ describe('the running-Station offer adapter', () => {
     {
       reason: 'identity-mismatch',
       subject: { folder, address: '127.0.0.1:52811', services: ['nightly'] },
-      says: `Another program is using 127.0.0.1:52811. To get a free one, run “station service stop --instance=nightly --base=${folder}”, then “station service start --instance=nightly --base=${folder}”. This stops anything running on that Station.`,
+      says: `Another program is using 127.0.0.1:52811. To get a free one, run “station service stop --instance=nightly --base=${folder}”, then “station service start --instance=nightly --base=${folder}”. This stops anything running on that Station. If its last update failed, open the full Station app instead and choose which data to use.`,
     },
     {
       reason: 'no-service',
       subject: { folder: 'C:\\Users\\Ada L\\.station', services: ['nightly'] },
-      says: 'The Station on this computer stopped. Run “station service start --instance=nightly --base="C:\\Users\\Ada L\\.station"” in a terminal, then try again.',
+      says: 'The Station on this computer stopped. Run “station service start --instance=nightly --base="C:\\Users\\Ada L\\.station"” in a terminal, then try again. If its last update failed, open the full Station app instead and choose which data to use.',
     },
     {
       reason: 'no-service',
       subject: { folder: '/srv/a;b&c', services: ['work'] },
-      says: 'The Station on this computer stopped. Run “station service start --instance=work --base="/srv/a;b&c"” in a terminal, then try again.',
+      says: 'The Station on this computer stopped. Run “station service start --instance=work --base="/srv/a;b&c"” in a terminal, then try again. If its last update failed, open the full Station app instead and choose which data to use.',
     },
     {
       // Neither a name nor a folder a shell would act on reaches a command.
       reason: 'unverified-service',
       subject: { folder: '/tmp/$(touch x)', services: ['x; rm -rf ~'] },
-      says: 'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”. This stops anything running on that Station.',
-    },
-    {
-      reason: 'update-running',
-      subject: { folder, services: ['nightly'] },
-      says: 'The Station on this computer is updating. Wait for it to finish, then try again.',
-    },
-    {
-      reason: 'update-unfinished',
-      subject: { folder, services: ['nightly'], settle: 'reopen' },
-      says: 'An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. Quit Station and open it again to choose which data to use.',
-    },
-    {
-      reason: 'update-unfinished',
-      subject: {
-        folder,
-        services: ['nightly'],
-        settle: 'command',
-        program: '/Users/ada/Station Files/current/bin/station',
-      },
-      says: `An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. To choose which data to use, run “"/Users/ada/Station Files/current/bin/station" service recover --base=${folder}”.`,
-    },
-    {
-      // The installed Station is too old for the command, or nobody can tell.
-      reason: 'update-unfinished',
-      subject: { folder, services: ['nightly'], settle: 'something-new' },
-      says: 'An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. Run the current Station installer. It doesn’t switch versions, and it shows how to choose which data to use.',
+      says: 'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”. This stops anything running on that Station. If its last update failed, open the full Station app instead and choose which data to use.',
     },
     {
       // An older shell names nothing.
@@ -150,7 +124,7 @@ describe('the running-Station offer adapter', () => {
     // The shell no longer sees the same problem, so nothing is named.
     vi.mocked(invokeTauri).mockResolvedValueOnce({ state: 'available' });
     await expect(connectLocalService()).rejects.toBe(
-      'Another program is using this Station’s address. To get a free one, run “station service stop”, then “station service start”. This stops anything running on that Station.',
+      'Another program is using this Station’s address. To get a free one, run “station service stop”, then “station service start”. This stops anything running on that Station. If its last update failed, open the full Station app instead and choose which data to use.',
     );
     // An unknown or uncoded refusal never echoes native text.
     vi.mocked(invokeTauri).mockRejectedValueOnce({

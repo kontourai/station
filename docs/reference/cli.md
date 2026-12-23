@@ -357,7 +357,9 @@ The installer does not create a launchd or systemd service. Service lifecycle
 is an independent, explicit Station command surface. Recursive removal is
 fail-closed: the program root must carry the installer's ownership marker, the
 program and data roots cannot overlap, and `--purge-data` refuses to delete a
-pre-existing data directory the installer did not create and mark.
+pre-existing data directory the installer did not create and mark. It also
+refuses while the home has [copies kept after a failed
+update](#settle-a-failed-update), unless you add `--include-kept-data`.
 
 `station link` symlinks `station` into `~/.local/bin` (see [`link`](#link)). The launcher resolves that symlink to the real script location before locating the repo, so `station <command>` works from any directory once it's on `PATH` — it isn't limited to `./station` from the repo root.
 
@@ -3197,15 +3199,11 @@ the backup, starts no Station, and logs why. See
 to retry: a launcher installed by an earlier release then puts the backup back
 over whatever is in the home, including work done since.
 
-A restore never deletes the data it replaces. It moves that data beside the
-home, to `.<home name>.kept-data/<update id>/`, before it copies the backup in,
-and moves it back if the copy fails. It refuses, and changes nothing, when the
-backup would not fit or when the home was used after the update failed. The
-backup is kept there too. Once a Station has run for 10 minutes on the restored
-home, Station removes both copies. It never removes on its own the data a
-person chose to replace, or data from a home that was used in between. Until a
-choice was made and Station has run for those 10 minutes on it, `--remove-kept`
-refuses too: a kept copy may be the only good one.
+A restore never deletes the data it replaces. It moves that data to
+`<home>/service/kept-data/<update id>/` before it copies the backup in, and
+moves it back if the copy fails. It refuses, and changes nothing, when the
+backup would not fit or when the home was used after the first restore failed.
+The backup is kept there too, and Station deletes neither copy itself.
 
 On Windows the launcher supervises itself, because Task Scheduler does
 neither of the things the other two managers do for it: it does not run a task
@@ -3242,10 +3240,8 @@ unpacks the new version, switches nothing, and prints that version's own
 it. Run this installer again afterwards.
 
 The launcher file is copied at `station service install`, and an update runs
-under the launcher that is there. A version that an update moved to replaces it
-with its own launcher after running for 10 minutes; the next service start uses
-it. So the first update to a release with a launcher fix still runs under the
-old launcher, and a rollback of that update uses the old version's restore.
+under the launcher and restore that were installed before it. So the first
+update to a release with a fix to either still runs without that fix.
 
 #### Settle a failed update
 
@@ -3260,7 +3256,8 @@ and the desktop app asks instead of starting. Both offer the same two choices:
 ```bash
 station service recover --base="<home>"                  # show both copies; changes nothing
 station service recover --base="<home>" --use=earlier    # or --use=current
-station service recover --base="<home>" --remove-kept=<id>
+station service recover --base="<home>" --remove-kept=<id>            # show what that deletes
+station service recover --base="<home>" --remove-kept=<id> --confirm  # delete it
 ```
 
 Without `--use` it prints each copy's date and size, names data that is known
@@ -3274,6 +3271,21 @@ and starts the service again. While the update is still running it only says so.
 An unreadable launcher record holds the home only while a backup is still
 there. The same two choices settle it, and the damaged record is kept beside
 the data.
+
+Station never deletes a kept copy itself. Copies are in
+`<home>/service/kept-data/<update id>/`, readable only by your account:
+`earlier` is the data from before the update, `replaced-<n>` what a restore
+replaced and `damaged-<n>` a copy that failed its check. `service status` lists
+them with their place and size. They move with the home, but
+`station home backup` does not include them. Deleting one shows its date and
+size beside those of the data Station uses now, needs `--confirm`, and is
+refused while a choice is open. `clean` deletes them with the home, and
+`uninstall --purge-data` refuses while there are any unless you add
+`--include-kept-data` (`-IncludeKeptData` on Windows).
+
+Until a choice is made, `service uninstall`, `clean` and `home reset` refuse.
+The installer switches nothing: it unpacks the new version beside the old one
+and prints the command to run.
 
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.
@@ -3361,8 +3373,9 @@ A server the launcher runs uses these requests itself:
 
   A launcher refusal releases the pause. If the launcher never answers,
   Station keeps new work paused. Check `station service status` and the
-  service logs on the host. After correcting the problem, stop and start
-  the same service with `station service stop` and `station service start`.
+  service logs on the host. If status says the last update didn't finish,
+  don't restart: [settle it](#settle-a-failed-update) first. Otherwise, after
+  correcting the problem, stop and start the same service with `station service stop` and `station service start`.
   Use the same `--base` and `--instance` for all three commands. Check
   status again before retrying the update. Leave the runtime files in place.
 

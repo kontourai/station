@@ -112,12 +112,17 @@ import {
   type StationHomeBackupResult,
   type StationHomeRestoreResult,
 } from '@kontourai/station-shared/station-home-archive';
+import { listKeptHomeData } from '@kontourai/station-shared/station-home-kept-data';
 import { acquireStationHomeMaintenanceLease } from '@kontourai/station-shared/station-home-lifecycle';
 import { inspectStationHomeRecovery } from '@kontourai/station-shared/station-home-recovery-preflight';
 import {
   ensureStationHomeSchemaSync,
   stationHomeSchemaNeedsReset,
 } from '@kontourai/station-shared/station-home-schema';
+import {
+  describeStationHomeUpdateRecovery,
+  readStationHomeUpdateHold,
+} from '@kontourai/station-shared/station-home-update-hold';
 import {
   UI_IMMUTABLE_ASSET_PATTERN,
   uiDocumentContentSecurityPolicy,
@@ -6354,7 +6359,10 @@ export async function clean(
     console.log(`\n⚠️  This will delete ${projectHome} which includes:`);
     console.log('   - All installed plugins');
     console.log('   - Conversation history');
-    console.log('   - Tool configurations\n');
+    console.log('   - Tool configurations');
+    if (listKeptHomeData(projectHome).length > 0)
+      console.log('   - The copies of your data kept after a failed update');
+    console.log('');
 
     const confirmed = await promptYN('Continue?');
     console.log('');
@@ -6368,6 +6376,7 @@ export async function clean(
   const maintenance = acquireStationHomeMaintenanceLease(projectHome);
   try {
     assertStationHomeInactive(projectHome, 'clean');
+    assertUpdateSettledBefore(projectHome, 'clean');
     rmSync(projectHome, { recursive: true, force: true });
     removeOwnedBuildOutputs(resolveBuildPaths(instanceId));
   } finally {
@@ -6412,6 +6421,7 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
     if (!existsSync(projectHome)) {
       return { archived: false, projectHome };
     }
+    assertUpdateSettledBefore(projectHome, 'reset');
 
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     let archivePath = `${projectHome}.pre-schema-reset.${stamp}`;
@@ -6423,6 +6433,21 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
   } finally {
     maintenance.release();
   }
+}
+
+/**
+ * The service's launcher would put the earlier data into whatever is at this
+ * path next, so an unfinished update is settled before the home goes.
+ */
+function assertUpdateSettledBefore(
+  projectHome: string,
+  operation: 'clean' | 'reset',
+): void {
+  const hold = readStationHomeUpdateHold(projectHome);
+  if (hold)
+    throw new Error(
+      `Cannot ${operation} Station home '${projectHome}': its last update didn't finish, and your earlier data wasn't put back. ${describeStationHomeUpdateRecovery(hold)}. Nothing was changed.`,
+    );
 }
 
 function assertStationHomeInactive(

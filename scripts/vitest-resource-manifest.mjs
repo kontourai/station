@@ -1198,6 +1198,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.
   'scripts/__tests__/service-launcher.test.ts',
+  // Runs the real process supervisor and server on throwaway homes, ephemeral
+  // ports, to prove which process may open a home whose update is trialled.
+  'scripts/__tests__/service-update-admission.test.ts',
   // Settles a failed update against the real launcher, as service-launcher.test.
   'scripts/__tests__/service-update-recovery.test.ts',
   // #2675 D: installs two fixture archives with the real install.sh and runs

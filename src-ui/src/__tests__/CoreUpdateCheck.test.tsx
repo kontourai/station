@@ -1412,38 +1412,30 @@ describe('a prebuilt release archive (#2675 D3)', () => {
     expect(again.disabled).toBe(false);
   });
 
-  test.each([
-    [true, 'run “station service recover”'],
-    [undefined, 'run the current installer'],
-  ] as const)(
-    'an unfinished update (can recover: %s) says how to settle it, never to restart, and offers no apply',
-    (canRecover, route) => {
-      renderWith(
-        archiveService({
-          serviceUpdate: {
-            state: 'needs-operator',
-            requestId: REQUEST_ID,
-            fromVersion: '0.8.0-preview.1',
-            targetVersion: '0.8.0-preview.2',
-            reason: 'prepared-timeout',
-            restoreAttempts: 3,
-            finishedAt: '2026-09-27T12:00:00.000Z',
-            ...(canRecover ? { canRecover } : {}),
-          },
-        }),
-      );
-      const line = screen.getByText(/earlier data wasn’t put back/);
-      expect(line.className).toContain('settings__update-msg--error');
-      expect(line.textContent).toContain('Don’t restart it');
-      expect(line.textContent).toContain(route);
-      expect(line.textContent).not.toMatch(/service (stop|start)/);
-      expect(line.textContent).not.toContain('attempts');
-      expect(screen.queryByText(/cannot be read/)).toBeNull();
-      expect(
-        screen.queryByRole('button', { name: /^Update server$/ }),
-      ).toBeNull();
-    },
-  );
+  test('an update that could not be rolled back says how to choose the data, never to restart, and offers no apply', () => {
+    renderWith(
+      archiveService({
+        serviceUpdate: {
+          state: 'needs-operator',
+          requestId: REQUEST_ID,
+          fromVersion: '0.8.0-preview.1',
+          targetVersion: '0.8.0-preview.2',
+          reason: 'prepared-timeout',
+          restoreAttempts: 3,
+          finishedAt: '2026-09-27T12:00:00.000Z',
+        },
+      }),
+    );
+    const line = screen.getByText(/didn’t finish/);
+    expect(line.className).toContain('settings__update-msg--error');
+    expect(line.textContent).toContain('Don’t restart Station');
+    expect(line.textContent).toContain('choose which data to use');
+    expect(line.textContent).not.toContain('service start');
+    expect(screen.queryByText(/cannot be read/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Update server$/ }),
+    ).toBeNull();
+  });
 
   test('following an update expires on a timer whatever the last state, and says where to look', () => {
     vi.useFakeTimers({ now: new Date('2026-09-27T12:00:00.000Z') });

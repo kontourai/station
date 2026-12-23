@@ -6,10 +6,6 @@ interface RefusalSubject {
   folder?: string;
   address?: string;
   services: string[];
-  /** How an unfinished update can be settled on this computer. */
-  settle?: 'reopen' | 'command' | 'installer';
-  /** The installed Station's own command, for `settle: 'command'`. */
-  program?: string;
 }
 
 /**
@@ -27,20 +23,13 @@ export type LocalServiceOffer =
 
 function parseSubject(value: unknown): RefusalSubject | undefined {
   if (!value || typeof value !== 'object') return undefined;
-  const { folder, address, services, settle, program } = value as Record<
-    string,
-    unknown
-  >;
+  const { folder, address, services } = value as Record<string, unknown>;
   return {
     ...(typeof folder === 'string' ? { folder } : {}),
     ...(typeof address === 'string' ? { address } : {}),
     services: Array.isArray(services)
       ? services.filter((name) => typeof name === 'string')
       : [],
-    ...(settle === 'reopen' || settle === 'command' || settle === 'installer'
-      ? { settle }
-      : {}),
-    ...(typeof program === 'string' ? { program } : {}),
   };
 }
 
@@ -77,20 +66,17 @@ export async function readLocalServiceOffer(): Promise<LocalServiceOffer | null>
 // which the `station` CLI manages.
 const OPEN_PREVIEW =
   'Run “station open”, then turn on Private connection for the Station app in Feature previews.';
-/** One pasteable word, or nothing when no shell can be trusted with it. */
-function shellWord(path: string): string | undefined {
-  if (/^[\w./:@+-]+$/.test(path)) return path;
-  // Double quotes hold in every shell Station supports, except around these.
-  return /["`$!%\r\n]|\\$/.test(path) ? undefined : `"${path}"`;
-}
 /**
  * The flags that make a service command reach the Station a refusal is about.
  * With a name alone the command looks in its own default folder, so the
  * folder goes along. Only text that is safe to paste into a shell is printed.
  */
 function serviceFlags(name: string | undefined, folder?: string): string {
-  const word = folder && shellWord(folder);
-  const base = word ? ` --base=${word}` : '';
+  let base = '';
+  if (folder && /^[\w./:@+-]+$/.test(folder)) base = ` --base=${folder}`;
+  // Double quotes hold in every shell Station supports, except around these.
+  else if (folder && !/["`$!%\r\n]|\\$/.test(folder))
+    base = ` --base="${folder}"`;
   return name && (name === '<name>' || /^[\w.-]+$/.test(name))
     ? ` --instance=${name}${base}`
     : base;
@@ -103,31 +89,20 @@ function serviceCommand(
   const name = services.length === 1 ? services[0] : undefined;
   return `“station service ${action}${serviceFlags(name, folder)}”`;
 }
-/** Never a restart: that can put the earlier data back over later work. */
-function settleUpdate({ settle, folder, program }: RefusalSubject): string {
-  if (settle === 'reopen')
-    return 'Quit Station and open it again to choose which data to use.';
-  const command = settle === 'command' && program && shellWord(program);
-  const base = serviceFlags(undefined, folder);
-  return command && base
-    ? `To choose which data to use, run “${command} service recover${base}”.`
-    : 'Run the current Station installer. It doesn’t switch versions, and it shows how to choose which data to use.';
-}
 const STOPS_WORK = 'This stops anything running on that Station.';
+// A service that starts again after a failed update can put older data back.
+const FAILED_UPDATE =
+  'If its last update failed, open the full Station app instead and choose which data to use.';
 const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
   {
     'no-service': (subject) =>
-      `The Station on this computer stopped. Run ${serviceCommand('start', subject)} in a terminal, then try again.`,
+      `The Station on this computer stopped. Run ${serviceCommand('start', subject)} in a terminal, then try again. ${FAILED_UPDATE}`,
     'ambiguous-service': ({ services, folder }) =>
       `More than one Station is using the same folder${services.length > 1 ? `: ${services.join(', ')}` : ''}. Check “station service status${serviceFlags('<name>', folder)}” before stopping one. ${STOPS_WORK}`,
     'unverified-service': (subject) =>
-      `Station couldn’t confirm the Station on this computer. Run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
+      `Station couldn’t confirm the Station on this computer. Run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK} ${FAILED_UPDATE}`,
     'registry-unavailable':
       'Station couldn’t read which Stations are running on this computer. Wait for any that are starting, then try again.',
-    'update-running':
-      'The Station on this computer is updating. Wait for it to finish, then try again.',
-    'update-unfinished': (subject) =>
-      `An update to the Station on this computer didn’t finish, and its data hasn’t been restored. Don’t restart it. ${settleUpdate(subject)}`,
     'host-too-old':
       'The Station on this computer is too old for this. Run “station upgrade” in a terminal, then try again.',
     'home-unsafe': ({ folder }) =>
@@ -136,7 +111,7 @@ const REFUSALS: Record<string, string | ((subject: RefusalSubject) => string)> =
       'The Station on this computer has a new identity. Remove its saved entry in your Stations, then connect again.',
     // On its next start a Station takes a free address if its last is in use.
     'identity-mismatch': (subject) =>
-      `Another program is using ${subject.address ?? 'this Station’s address'}. To get a free one, run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK}`,
+      `Another program is using ${subject.address ?? 'this Station’s address'}. To get a free one, run ${serviceCommand('stop', subject)}, then ${serviceCommand('start', subject)}. ${STOPS_WORK} ${FAILED_UPDATE}`,
     unreachable: `The Station on this computer isn’t accepting the app yet. ${OPEN_PREVIEW}`,
     'preview-disabled': `The Station on this computer has app connections off. ${OPEN_PREVIEW}`,
     'enrollment-expired': 'Connecting took too long. Try again.',

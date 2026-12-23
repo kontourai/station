@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import * as nodeFs from 'node:fs';
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   statSync,
@@ -24,6 +25,7 @@ import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.j
 import type { CollectedInstanceStatus } from '../commands/lifecycle.js';
 import type { ServiceFs } from '../commands/service.js';
 import { plutilJson } from './helpers/launchd-plist-fixture.js';
+import { leaveUpdateUnfinished } from './helpers/unfinished-update.js';
 
 const makeTempDir = trackTempDirs();
 /**
@@ -3156,6 +3158,35 @@ describe('station service dispatch', () => {
       healthy: false,
       installed: true,
     });
+  });
+
+  test('refuses to uninstall while its last update is unfinished', async () => {
+    const { runServiceCommand } = await import('../commands/service.js');
+    const baseDir = makeTempDir('station-service-test-');
+    const registration = {
+      darwin: launchdRegistration,
+      win32: windowsRegistration,
+    }[process.platform as string];
+    const backup = leaveUpdateUnfinished(
+      baseDir,
+      makeTempDir('station-service-install-'),
+      (registration ?? systemdRegistration)('service-test'),
+    );
+    await expect(
+      runServiceCommand(['uninstall'], lifecycle(baseDir), {
+        platform: process.platform,
+      }),
+    ).rejects.toThrow('Refusing to uninstall Station user service');
+    expect(existsSync(join(baseDir, 'service', 'service-test.json'))).toBe(
+      true,
+    );
+    expect(existsSync(backup)).toBe(true);
+    for (const uninstall of [
+      uninstallLaunchd,
+      uninstallSystemd,
+      uninstallWindowsService,
+    ])
+      expect(uninstall).not.toHaveBeenCalled();
   });
 
   test('uninstall converges when no manifest exists', async () => {

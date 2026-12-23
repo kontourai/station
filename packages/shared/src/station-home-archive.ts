@@ -4,7 +4,6 @@ import {
   closeSync,
   constants,
   copyFileSync,
-  cpSync,
   existsSync,
   fstatSync,
   lstatSync,
@@ -19,7 +18,6 @@ import {
   rmSync,
   statfsSync,
   statSync,
-  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import {
@@ -34,15 +32,6 @@ import { fsyncDirectorySync, fsyncFileSync } from './fs-windows-compat.js';
 import { isObjectRecord } from './object-record.js';
 import { SQLITE_CORRUPTION_MARKER_FILE } from './sqlite-corruption-marker.js';
 import { openAndCheckSqliteIntegrity } from './sqlite-store-integrity.js';
-import {
-  KEPT_EARLIER_COPY,
-  type KeptHomeDataRecord,
-  keptHomeDataDirectory,
-  nextReplacedDirectory,
-  readKeptHomeDataRecord,
-  StationHomeNewerDataError,
-  writeKeptHomeDataRecord,
-} from './station-home-kept-data.js';
 import {
   acquireStationHomeMaintenanceLease,
   type StationHomeLifecycleHooks,
@@ -242,8 +231,6 @@ export const DEFAULT_STATION_HOME_UPDATE_BACKUP_MAX_BYTES =
 const MAX_UPDATE_BACKUP_MANIFEST_BYTES = 256 * 1024 * 1024;
 /** Free space an update backup leaves beyond its own bytes. */
 const UPDATE_BACKUP_FREE_SPACE_MARGIN_BYTES = 256 * 1024 * 1024;
-/** Smaller than a backup's: refusing a restore leaves someone without Station. */
-const RESTORE_FREE_SPACE_MARGIN_BYTES = 16 * 1024 * 1024;
 const MAX_SYMLINK_TARGET_LENGTH = 4096;
 
 // The top-level entries a backup leaves out are the store registry's `live`
@@ -1453,24 +1440,6 @@ export function createStationHomeUpdateBackup(
   };
 }
 
-export interface StationHomeUpdateRestoreOptions
-  extends Pick<
-    StationHomeRestoreOptions,
-    'maxFiles' | 'maxBytes' | 'maxFileBytes' | 'lifecycleHooks'
-  > {
-  homeDir: string;
-  backupDir: string;
-  /**
-   * A person chose the earlier data, knowing the home may have changed since.
-   * An automatic restore stops instead (`StationHomeNewerDataError`).
-   */
-  chosenByPerson?: boolean;
-  /** Private fault seam: runs after the state entries are moved aside. */
-  afterRemove?: () => void;
-  /** Private fault seam: the free-space probe. */
-  statfs?: (directory: string) => { bavail: number; bsize: number };
-}
-
 /** Whether an update leaves this home path to its owner (live or external). */
 function outsideUpdate(
   segments: readonly string[],
@@ -1479,362 +1448,6 @@ function outsideUpdate(
   return (
     isTransient(segments) || isExternalStationHomePath(segments, isDirectory)
   );
-}
-
-/**
- * Calls `visit` for each whole `state` entry of a home, the unit a restore
- * replaces: the recovery fence and `live` roots are left alone, and a real
- * directory that holds an `external` path is descended into instead (so
- * `browser/` gives up its Station files but keeps `browser/profiles`).
- */
-function visitUpdateState(
-  directory: string,
-  visit: (path: string, segments: string[]) => void,
-  parentSegments: string[] = [],
-): void {
-  for (const name of readdirSync(directory).sort()) {
-    const segments = [...parentSegments, name];
-    if (
-      parentSegments.length === 0 &&
-      (isLiveStationHomeRoot(name) || name === STATION_HOME_RECOVERY_RECORD)
-    )
-      continue;
-    const path = join(directory, name);
-    const stats = lstatSync(path);
-    if (isExternalStationHomePath(segments, stats.isDirectory())) continue;
-    if (
-      containsExternalStationHomePath(segments) &&
-      stats.isDirectory() &&
-      !stats.isSymbolicLink()
-    ) {
-      visitUpdateState(path, visit, segments);
-      continue;
-    }
-    visit(path, segments);
-  }
-}
-
-/**
- * Moves every `state` entry of the home into `destination`, by rename: it
- * needs no free space and never leaves half a file. rename never follows a
- * link, so a link moves as the link it is.
- */
-function moveUpdateStateAside(homeDir: string, destination: string): void {
-  mkdirSync(destination, { recursive: true, mode: 0o700 });
-  visitUpdateState(homeDir, (path, segments) => {
-    const target = join(destination, ...segments);
-    mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-    renameSync(path, target);
-  });
-  fsyncDirectorySync(destination);
-  fsyncDirectorySync(homeDir);
-}
-
-/**
- * Undoes a restore that stopped partway, so the home is what it was before.
- * While it was moving, nothing had been copied: what was moved goes back
- * beside what never was. While it was copying, the home held only copies,
- * which can go, unless someone has used the half-restored home since: then
- * that is theirs, and stays. Returns the record as it now stands.
- */
-function undoInterruptedRestore(
-  homeDir: string,
-  keptDir: string,
-  contentRoot: string,
-  manifest: StationHomeBackupManifest,
-): KeptHomeDataRecord | null {
-  const record = readKeptHomeDataRecord(keptDir);
-  if (record?.phase !== 'moving' && record?.phase !== 'copying') return record;
-  const moved = join(keptDir, record.replaced);
-  let newerData = record.newerData;
-  if (record.phase === 'moving') {
-    if (existsSync(moved)) moveUpdateStateBack(moved, homeDir);
-  } else if (holdsOnlyRestoredFiles(homeDir, contentRoot, manifest)) {
-    removeUpdateState(homeDir);
-    moveUpdateStateBack(moved, homeDir);
-  } else newerData = true;
-  const undone: KeptHomeDataRecord = {
-    ...record,
-    phase: 'attempted',
-    newerData,
-  };
-  writeKeptHomeDataRecord(keptDir, undone);
-  return undone;
-}
-
-/** What a person needs to know to choose between two copies of a home. */
-export interface StationHomeUpdateCopies {
-  /** Null when the earlier copy cannot be read. */
-  earlier: { from: string; homeSchemaVersion: number; bytes: number } | null;
-  current: {
-    /** The newest change to the home's own state; null for an empty one. */
-    changedAt: string | null;
-    bytes: number;
-    /** Files of the earlier copy the home no longer has, or has cut short. */
-    missing: { files: number; bytes: number };
-  };
-}
-
-/** Reads sizes and dates only, so it is quick and changes nothing. */
-export function inspectStationHomeUpdateCopies(
-  homeDir: string,
-  backupDir: string,
-): StationHomeUpdateCopies {
-  let manifest: StationHomeBackupManifest | null = null;
-  try {
-    manifest = strictManifest(
-      JSON.parse(
-        readFileSync(join(backupDir, STATION_HOME_BACKUP_MANIFEST), 'utf8'),
-      ),
-      canonicalLimits({}, 'update'),
-      'update',
-    );
-  } catch {
-    // Reported as an earlier copy that cannot be used.
-  }
-  let bytes = 0;
-  let changed = 0;
-  const add = (path: string): void => {
-    const stats = lstatSync(path);
-    if (stats.isDirectory() && !stats.isSymbolicLink()) {
-      for (const name of readdirSync(path)) add(join(path, name));
-      return;
-    }
-    bytes += stats.size;
-    changed = Math.max(changed, stats.mtimeMs);
-  };
-  visitUpdateState(homeDir, add);
-  const missing = { files: 0, bytes: 0 };
-  for (const file of manifest?.files ?? []) {
-    if (outsideUpdate(file.path) || recoveryPath(file.path)) continue;
-    const path = pathFor(homeDir, file.path);
-    if (existsSync(path)) {
-      const size = lstatSync(path).size;
-      // Shorter AND the start of the earlier bytes: a copy that was cut off.
-      if (
-        size >= file.size ||
-        !isStartOf(path, size, pathFor(join(backupDir, 'home'), file.path))
-      )
-        continue;
-    }
-    missing.files += 1;
-    missing.bytes += file.size;
-  }
-  return {
-    earlier: manifest && {
-      from: manifest.createdAt,
-      homeSchemaVersion: manifest.homeSchemaVersion,
-      bytes: manifest.totalBytes,
-    },
-    current: {
-      changedAt: changed === 0 ? null : new Date(changed).toISOString(),
-      bytes,
-      missing,
-    },
-  };
-}
-
-/**
- * Keeps the home as it is and the earlier copy beside it, out of reach of the
- * launcher that would put it back. Returns where the earlier copy now is.
- */
-export function keepCurrentStationHomeData(options: {
-  homeDir: string;
-  backupDir: string;
-  lifecycleHooks?: StationHomeLifecycleHooks;
-}): string {
-  const homeDir = canonicalStationHome(options.homeDir);
-  const backupDir = realpathSync(resolve(options.backupDir));
-  assertExternalPath(homeDir, backupDir);
-  const { release } = acquireStationHomeMaintenanceLease(
-    homeDir,
-    options.lifecycleHooks,
-  );
-  try {
-    const keptDir = keptHomeDataDirectory(homeDir, backupDir);
-    let record = readKeptHomeDataRecord(keptDir);
-    if (record?.phase === 'moving' || record?.phase === 'copying')
-      // "The current data" is all of it, not the half a restore left behind.
-      record = undoInterruptedRestore(
-        homeDir,
-        keptDir,
-        join(backupDir, 'home'),
-        validateBackupDirectory(
-          backupDir,
-          canonicalLimits({}, 'update'),
-          'update',
-        ),
-      );
-    writeKeptHomeDataRecord(keptDir, {
-      schemaVersion: 'station.kept-home-data/v1',
-      phase: 'attempted',
-      fingerprint: '',
-      replaced: '',
-      earlierDataFrom: '',
-      startedAt: new Date().toISOString(),
-      ...record,
-      newerData: true,
-      keepUntilRemoved: true,
-    });
-    return keepEarlierCopy(keptDir, backupDir);
-  } finally {
-    release();
-  }
-}
-
-/**
- * Moves the backup of a finished restore beside what that restore set aside.
- * The launcher deletes its own copy as soon as the restore returns, before
- * anything has started on the result; until something has, this is the way
- * back.
- */
-export function keepRestoredStationHomeBackup(
-  homeDir: string,
-  backupDir: string,
-): string {
-  // Resolved exactly as the restore resolved it: the kept directory of a
-  // backup not named by an update id comes from its path.
-  const backup = realpathSync(resolve(backupDir));
-  return keepEarlierCopy(
-    keptHomeDataDirectory(canonicalStationHome(homeDir), backup),
-    backup,
-  );
-}
-
-/** Renames the backup into the kept data, or copies it across volumes. */
-function keepEarlierCopy(keptDir: string, backupDir: string): string {
-  const earlier = join(keptDir, KEPT_EARLIER_COPY);
-  if (existsSync(earlier)) {
-    // Kept before, by an attempt that stopped before its caller noted it (the
-    // copy across volumes leaves the original). It was whole when it got this
-    // name; anything but the same backup is not ours to replace.
-    const list = (directory: string) =>
-      readFileSync(join(directory, STATION_HOME_BACKUP_MANIFEST));
-    if (!list(earlier).equals(list(backupDir)))
-      fail(`${earlier} already holds a different copy; nothing was replaced`);
-    return earlier;
-  }
-  try {
-    renameSync(backupDir, earlier);
-  } catch (error) {
-    if (!(error instanceof Error && 'code' in error && error.code === 'EXDEV'))
-      throw error;
-    // The launcher's folder is on another volume. The original stays until
-    // the copy is whole; the launcher sweeps it once the update is settled.
-    const partial = `${earlier}.${randomUUID()}.tmp`;
-    cpSync(backupDir, partial, { recursive: true, verbatimSymlinks: true });
-    validateBackupDirectory(partial, canonicalLimits({}, 'update'), 'update');
-    renameSync(partial, earlier);
-  }
-  fsyncDirectorySync(keptDir);
-  return earlier;
-}
-
-/** Only ever for what a restore copied in itself. */
-function removeUpdateState(homeDir: string): void {
-  visitUpdateState(homeDir, (path) =>
-    rmSync(path, { recursive: true, force: true }),
-  );
-}
-
-/** The inverse. A directory both sides hold is one that was descended into. */
-function moveUpdateStateBack(source: string, homeDir: string): void {
-  for (const name of readdirSync(source)) {
-    const from = join(source, name);
-    const to = join(homeDir, name);
-    if (existsSync(to) && lstatSync(from).isDirectory()) {
-      moveUpdateStateBack(from, to);
-      continue;
-    }
-    renameSync(from, to);
-  }
-  fsyncDirectorySync(homeDir);
-}
-
-/**
- * What the home's `state` holds, by path, size and modification time. Cheap
- * enough to take before every restore, and a Station that ran on the home
- * always changes it. Renaming an entry aside and back does not.
- */
-export function stationHomeStateFingerprint(homeDir: string): string {
-  const hash = createHash('sha256');
-  const add = (path: string, segments: string[]): void => {
-    const stats = lstatSync(path);
-    if (stats.isDirectory() && !stats.isSymbolicLink()) {
-      hash.update(`${JSON.stringify(segments)}\n`);
-      for (const name of readdirSync(path).sort())
-        add(join(path, name), [...segments, name]);
-      return;
-    }
-    hash.update(`${JSON.stringify([segments, stats.size, stats.mtimeMs])}\n`);
-  };
-  visitUpdateState(homeDir, add);
-  return hash.digest('hex');
-}
-
-/**
- * Whether everything in the home's `state` is what an interrupted restore of
- * `manifest` would have copied by then: only its paths, and each file its
- * exact bytes, or the start of them where the copy was cut off.
- */
-function holdsOnlyRestoredFiles(
-  homeDir: string,
-  contentRoot: string,
-  manifest: StationHomeBackupManifest,
-): boolean {
-  const files = new Map(
-    manifest.files.map((file) => [JSON.stringify(file.path), file]),
-  );
-  const links = new Map(
-    (manifest.symlinks ?? []).map((link) => [
-      JSON.stringify(link.path),
-      link.target,
-    ]),
-  );
-  let only = true;
-  const check = (path: string, segments: string[]): void => {
-    if (!only) return;
-    const stats = lstatSync(path);
-    if (stats.isSymbolicLink()) {
-      only = links.get(JSON.stringify(segments)) === readlinkSync(path);
-      return;
-    }
-    if (stats.isDirectory()) {
-      for (const name of readdirSync(path))
-        check(join(path, name), [...segments, name]);
-      return;
-    }
-    const expected = files.get(JSON.stringify(segments));
-    only =
-      expected !== undefined &&
-      (stats.size === expected.size
-        ? hashFile(path) === expected.sha256
-        : stats.size < expected.size &&
-          isStartOf(path, stats.size, pathFor(contentRoot, segments)));
-  };
-  visitUpdateState(homeDir, check);
-  return only;
-}
-
-function isStartOf(path: string, size: number, whole: string): boolean {
-  const left = openSync(path, 'r');
-  const right = openSync(whole, 'r');
-  try {
-    const a = Buffer.alloc(HASH_BUFFER_BYTES);
-    const b = Buffer.alloc(HASH_BUFFER_BYTES);
-    for (let offset = 0; offset < size; ) {
-      const length = Math.min(a.length, size - offset);
-      const read = readSync(left, a, 0, length, offset);
-      if (read === 0 || readSync(right, b, 0, read, offset) !== read)
-        return false;
-      if (!a.subarray(0, read).equals(b.subarray(0, read))) return false;
-      offset += read;
-    }
-    return true;
-  } finally {
-    closeSync(left);
-    closeSync(right);
-  }
 }
 
 function updateRestorePathKey(segments: readonly string[]): string {
@@ -1888,245 +1501,105 @@ function symlinkType(link: StationHomeBackupSymlink) {
   return isAbsolute(link.target) ? ('junction' as const) : ('dir' as const);
 }
 
-/**
- * Puts a home back to an update backup IN PLACE (#2675 slice D). It never
- * deletes what the home holds: every `state` entry is moved aside into the
- * home's kept data (station-home-kept-data.ts), then every file the backup
- * holds is copied back and verified against its hash, and every symbolic link
- * it recorded is created again with its recorded text. If any of that fails,
- * what was moved aside is moved back, so no half-restored home is left for a
- * Station to open. `live` entries (the service
- * manifests, the process registry, logs) and `external` ones (users'
- * repositories, the browser's bytes) are never touched, which is why this is
- * not `restoreStationHomeBackup`: that one swaps the whole home directory for
- * the backup and would drop them.
- *
- * Links are created last, after every file and directory: no copy can ever
- * write through one, whatever its target. Their targets are restored as
- * recorded, not checked for containment: they are the home's own links from
- * before the trial (a plugin draft's `node_modules` links into the version
- * that built it, outside the home, by design), and nothing here follows them.
- *
- * An interrupted rollback can be retried: the kept record says how far it got,
- * and the next run undoes that first. The first attempt also records what the
- * home held, so a later automatic one can tell that someone has used the home
- * since; it then changes nothing. Each attempt deliberately advances recovery
- * activation before replacing state; authority from the snapshot must never
- * become current again. The backup is only read.
- */
-export function restoreStationHomeUpdateBackup(
-  options: StationHomeUpdateRestoreOptions,
-): { manifest: StationHomeBackupManifest; replacedDir: string } {
-  const limits = canonicalLimits(options, 'update');
-  const homeDir = canonicalStationHome(options.homeDir);
-  const backupDir = realpathSync(resolve(options.backupDir));
-  assertExternalPath(homeDir, backupDir);
-  const manifest = validateBackupDirectory(backupDir, limits, 'update');
-  // A backup written under another registry may hold an entry that is live
-  // or external now; those are this home's, so they are left as they are.
-  for (const entry of [...manifest.files, ...(manifest.symlinks ?? [])])
-    assertRecoveryMetadataPath(entry.path);
-  if (manifest.symlinks?.some((link) => recoveryPath(link.path)))
-    fail('backup recovery metadata must be a regular file');
-  const restorable = manifest.files.filter(
-    (file) => !outsideUpdate(file.path) && !recoveryPath(file.path),
-  );
-  const links = (manifest.symlinks ?? []).filter(
-    (link) => !outsideUpdate(link.path),
-  );
-  const directories = manifest.directories?.filter(
-    (path) => !outsideUpdate(path, true),
-  );
-  let release: () => void;
-  try {
-    release = acquireStationHomeMaintenanceLease(
-      homeDir,
-      options.lifecycleHooks,
-    ).release;
-  } catch (error) {
-    fail(
-      'Station home must be inactive before restore; stop every instance and retry',
-      error,
-    );
-  }
-  try {
-    const homeStats = lstatSync(homeDir);
-    if (!homeStats.isDirectory() || homeStats.isSymbolicLink())
-      fail('Station home must be a regular directory');
-    // Resolve and reconcile the whole plan before removing any Station state.
-    const contentRoot = join(backupDir, 'home');
-    const files = restorable.map((file) => ({
-      file,
-      source: pathFor(contentRoot, file.path),
-      target: pathFor(homeDir, file.path),
-    }));
-    const symlinks = links.map((link) => ({
-      link,
-      path: pathFor(homeDir, link.path),
-    }));
-    const directoryPaths = (directories ?? []).map((path) =>
-      pathFor(homeDir, path),
-    );
-    const targets = new Set<string>();
-    const directoryTargets = new Set(
-      (directories ?? []).map(updateRestorePathKey),
-    );
-    const targetAncestors = new Map<string, Set<string>>();
-    for (const entry of [
-      ...restorable,
-      ...links,
-      ...(directories ?? []).map((path) => ({ path })),
-    ]) {
-      targets.add(updateRestorePathKey(entry.path));
-      // Segment slices keep aliases bounded: checkout-1 never owns checkout-10.
-      const ancestorCount = directoryTargets.has(
-        updateRestorePathKey(entry.path),
-      )
-        ? entry.path.length
-        : entry.path.length - 1;
-      for (let length = 1; length <= ancestorCount; length += 1) {
-        const ancestor = entry.path.slice(0, length);
-        const key = updateRestorePathKey(ancestor);
-        const spellings = targetAncestors.get(key) ?? new Set<string>();
-        spellings.add(JSON.stringify(ancestor));
-        targetAncestors.set(key, spellings);
-      }
-    }
-    assertUpdateRestoreTargets(
-      homeDir,
-      targets,
-      targetAncestors,
-      directoryTargets,
-    );
-    const keptDir = keptHomeDataDirectory(homeDir, backupDir);
-    let record = undoInterruptedRestore(
-      homeDir,
-      keptDir,
-      contentRoot,
-      manifest,
-    );
-    const fingerprint = stationHomeStateFingerprint(homeDir);
-    if (
-      record?.phase === 'replaced' &&
-      record.restoredFingerprint === fingerprint
-    )
-      // Done before; only the caller's note of it was lost.
-      return { manifest, replacedDir: join(keptDir, record.replaced) };
-    if (!options.chosenByPerson) {
-      const newerData =
-        record !== null &&
-        (record.newerData || record.fingerprint !== fingerprint);
-      if (record && newerData) {
-        if (!record.newerData)
-          writeKeptHomeDataRecord(keptDir, { ...record, newerData });
-        throw new StationHomeNewerDataError(homeDir, backupDir);
-      }
-    }
-    record ??= {
-      schemaVersion: 'station.kept-home-data/v1',
-      phase: 'attempted',
-      fingerprint,
-      newerData: false,
-      replaced: '',
-      earlierDataFrom: manifest.createdAt,
-      startedAt: new Date().toISOString(),
-    } satisfies KeptHomeDataRecord;
-    writeKeptHomeDataRecord(keptDir, record);
-    // Before anything moves: a restore that cannot finish must not start.
-    assertFreeSpace(
-      homeDir,
-      restorable.map((file) => file.size),
-      options.statfs,
-      'the earlier data beside the current data',
-      RESTORE_FREE_SPACE_MARGIN_BYTES,
-    );
-    record = {
-      ...record,
-      phase: 'moving',
-      replaced: nextReplacedDirectory(keptDir),
-    };
-    writeKeptHomeDataRecord(keptDir, record);
-    const replacedDir = join(keptDir, record.replaced);
-    const recovery = recoveryRecord(manifest);
-    publishRecoveryRecord(homeDir, recovery);
-    try {
-      moveUpdateStateAside(homeDir, replacedDir);
-      record = { ...record, phase: 'copying' };
-      writeKeptHomeDataRecord(keptDir, record);
-      options.afterRemove?.();
-      restoreDirectories(directoryPaths);
-      for (const { file, source, target } of files) {
-        mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-        copyFileSync(source, target, constants.COPYFILE_EXCL);
-        if (process.platform !== 'win32') chmodSync(target, file.mode);
-        syncFile(target);
-      }
-      for (const { link, path } of symlinks) {
-        mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-        symlinkSync(link.target, path, symlinkType(link));
-      }
-      const expectedDirectories = new Set(
-        directories?.map((path) => JSON.stringify(path)),
-      );
-      const restored = collectEntries(homeDir, limits, {
-        kind: 'update',
-        expectedRecoveryRecord: recovery,
-        includeDirectories: directories !== undefined,
-        ...(directories === undefined ? {} : { expectedDirectories }),
-      });
-      // Trial-created ancestors of external work survive with that work.
-      assertDirectories(
-        directories,
-        restored.directories.filter(
-          (path) =>
-            expectedDirectories.has(JSON.stringify(path)) ||
-            !containsExternalStationHomePath(path),
-        ),
-      );
-      const restoredFiles = restored.files.filter(
-        (file) => !recoveryPath(file.path),
-      );
-      if (
-        restoredFiles.length !== restorable.length ||
-        restoredFiles.some((file, index) => {
-          const expected = restorable[index];
-          return (
-            !expected ||
-            JSON.stringify(file.path) !== JSON.stringify(expected.path) ||
-            file.sha256 !== expected.sha256
-          );
-        }) ||
-        JSON.stringify(
-          restored.symlinks.map((link) => [link.path, link.target]),
-        ) !== JSON.stringify(links.map((link) => [link.path, link.target]))
-      )
-        fail('restored home does not match the validated backup');
-      // Only what this restore wrote: never the user's repositories.
-      syncDirectoryTree(homeDir, (segments) => outsideUpdate(segments, true));
-    } catch (error) {
-      // The lease is held, so once everything was moved aside the home's
-      // state is this restore's own copy. Before that it is not: what a
-      // failed move left behind is the person's, and stays.
-      if (record.phase === 'copying') removeUpdateState(homeDir);
-      moveUpdateStateBack(replacedDir, homeDir);
-      writeKeptHomeDataRecord(keptDir, { ...record, phase: 'attempted' });
-      throw error;
-    }
-    writeKeptHomeDataRecord(keptDir, {
-      ...record,
-      phase: 'replaced',
-      restoredFingerprint: stationHomeStateFingerprint(homeDir),
-      keepUntilRemoved: options.chosenByPerson === true,
-    });
-    return { manifest, replacedDir };
-  } catch (error) {
-    if (
-      error instanceof StationHomeArchiveError ||
-      error instanceof StationHomeNewerDataError
-    )
-      throw error;
-    fail('update backup could not be restored', error);
-  } finally {
-    release();
-  }
+/** The paths a restore of an update backup writes, relative to the home. */
+export interface StationHomeRestoreTargets {
+  files: readonly StationHomeBackupFile[];
+  links: readonly StationHomeBackupSymlink[];
+  directories: readonly string[][] | undefined;
 }
+
+/** Resolve and reconcile the whole plan before any Station state moves. */
+function assertRestoreTargets(
+  homeDir: string,
+  { files, links, directories }: StationHomeRestoreTargets,
+): void {
+  const targets = new Set<string>();
+  const directoryTargets = new Set(
+    (directories ?? []).map(updateRestorePathKey),
+  );
+  const targetAncestors = new Map<string, Set<string>>();
+  for (const { path } of [
+    ...files,
+    ...links,
+    ...(directories ?? []).map((directory) => ({ path: directory })),
+  ]) {
+    pathFor(homeDir, path);
+    targets.add(updateRestorePathKey(path));
+    // Segment slices keep aliases bounded: checkout-1 never owns checkout-10.
+    const ancestorCount = directoryTargets.has(updateRestorePathKey(path))
+      ? path.length
+      : path.length - 1;
+    for (let length = 1; length <= ancestorCount; length += 1) {
+      const ancestor = path.slice(0, length);
+      const key = updateRestorePathKey(ancestor);
+      const spellings = targetAncestors.get(key) ?? new Set<string>();
+      spellings.add(JSON.stringify(ancestor));
+      targetAncestors.set(key, spellings);
+    }
+  }
+  assertUpdateRestoreTargets(
+    homeDir,
+    targets,
+    targetAncestors,
+    directoryTargets,
+  );
+}
+
+/** The home's state is the backup, by hash, and it is on disk. */
+function assertRestored(
+  homeDir: string,
+  { files, links, directories }: StationHomeRestoreTargets,
+  recovery: StationHomeRecoveryRecord,
+  limits: ReturnType<typeof canonicalLimits>,
+): void {
+  const expectedDirectories = new Set(
+    directories?.map((path) => JSON.stringify(path)),
+  );
+  const restored = collectEntries(homeDir, limits, {
+    kind: 'update',
+    expectedRecoveryRecord: recovery,
+    includeDirectories: directories !== undefined,
+    ...(directories === undefined ? {} : { expectedDirectories }),
+  });
+  // Trial-created ancestors of external work survive with that work.
+  assertDirectories(
+    directories,
+    restored.directories.filter(
+      (path) =>
+        expectedDirectories.has(JSON.stringify(path)) ||
+        !containsExternalStationHomePath(path),
+    ),
+  );
+  const listed = (entries: readonly StationHomeBackupFile[]) =>
+    JSON.stringify(entries.map(({ path, sha256 }) => [path, sha256]));
+  const linked = (entries: readonly StationHomeBackupSymlink[]) =>
+    JSON.stringify(entries.map(({ path, target }) => [path, target]));
+  if (
+    listed(restored.files.filter((file) => !recoveryPath(file.path))) !==
+      listed(files) ||
+    linked(restored.symlinks) !== linked(links)
+  )
+    fail('restored home does not match the validated backup');
+  // Only what this restore wrote: never the user's repositories.
+  syncDirectoryTree(homeDir, (segments) => outsideUpdate(segments, true));
+}
+
+/** For station-home-update-restore.ts, the other half of an update backup. */
+export const archiveInternals = {
+  assertExternalPath,
+  assertFreeSpace,
+  assertRecoveryMetadataPath,
+  assertRestored,
+  assertRestoreTargets,
+  canonicalLimits,
+  outsideUpdate,
+  pathFor,
+  publishRecoveryRecord,
+  recoveryPath,
+  recoveryRecord,
+  restoreDirectories,
+  strictManifest,
+  symlinkType,
+  syncDirectoryTree,
+  validateBackupDirectory,
+} as const;

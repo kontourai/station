@@ -95,6 +95,7 @@ import {
   reapLongRunningFixtureChild,
   spawnLongRunningFixtureChild,
 } from './helpers/longrunning-fixture-child.js';
+import { leaveUpdateUnfinished } from './helpers/unfinished-update.js';
 import {
   formatTaskSettings,
   schtasksDefaultSettings,
@@ -4811,6 +4812,46 @@ describe('clean', () => {
       expect(existsSync(TEST_ALT_HOME)).toBe(true);
     },
   );
+});
+
+describe('a home whose last update is unfinished', () => {
+  it('is neither cleaned nor reset, since its earlier data would be put into whatever comes next', async () => {
+    ensureDir(TEST_CWD);
+    ensureOwnerControlledStationHome(TEST_ALT_HOME);
+    const backup = leaveUpdateUnfinished(
+      TEST_ALT_HOME,
+      join(TEST_CWD, 'service-install'),
+    );
+    const { lifecycle } = await loadLifecycleModule();
+    await expect(
+      lifecycle.clean({
+        allowDefaultHomeClean: false,
+        force: true,
+        homeSource: '--base',
+        instanceName: 'smoke-a',
+        projectHome: TEST_ALT_HOME,
+        serverPort: 3242,
+        uiPort: 5274,
+      }),
+    ).rejects.toThrow('Cannot clean Station home');
+    expect(() =>
+      lifecycle.homeReset({
+        confirm: true,
+        homeSource: '--base',
+        projectHome: TEST_ALT_HOME,
+      }),
+    ).toThrow('Cannot reset Station home');
+    expect(existsSync(TEST_ALT_HOME)).toBe(true);
+    // Settled, the same reset goes through.
+    rmSync(backup, { recursive: true });
+    expect(
+      lifecycle.homeReset({
+        confirm: true,
+        homeSource: '--base',
+        projectHome: TEST_ALT_HOME,
+      }).archived,
+    ).toBe(true);
+  });
 });
 
 describe('homeReset (station#1913)', () => {

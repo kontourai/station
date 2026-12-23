@@ -12,7 +12,12 @@ const headings = (from: string, changedAt: string) => {
       state: 'needs-operator',
     },
     earlier: { from, homeSchemaVersion: 2, bytes: 1 },
-    current: { changedAt, bytes: 1, missing: { files: 0, bytes: 0 } },
+    current: {
+      changedAt,
+      bytes: 1,
+      homeSchemaVersion: 2,
+      missing: { files: 0, bytes: 0 },
+    },
     problems: {},
     keptDir: '/k',
   });

@@ -839,6 +839,20 @@ function waitForExit(child, timeoutMs) {
   });
 }
 
+/** Pasteable: PowerShell calls a quoted path only after `&`. */
+function recoverCommand(installRoot, home) {
+  const windows = process.platform === 'win32';
+  const word = (value) =>
+    windows ? `"${value}"` : `'${value.replaceAll("'", `'\\''`)}'`;
+  const program = join(
+    installRoot,
+    'current',
+    'bin',
+    windows ? 'station.cmd' : 'station',
+  );
+  return `${windows ? '& ' : ''}${word(program)} service recover --base=${word(home)}`;
+}
+
 class Launcher {
   constructor({ installRoot, childArgs }) {
     this.installRoot = installRoot;
@@ -1507,7 +1521,7 @@ class Launcher {
         `its backup is kept at ${this.backupDir(update)}. Station stays stopped. ` +
         // Not stop and start: that restores without asking, and the home may
         // have been used since. `recover` shows both copies first.
-        `To choose which data to use, run "${join(this.installRoot, 'current', 'bin')}/station service recover" with --base set to ${this.home}`,
+        `To choose which data to use, run: ${recoverCommand(this.installRoot, this.home)}`,
     );
   }
 

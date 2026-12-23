@@ -1229,6 +1229,11 @@ uninstall_station() {
   purge_data=false
   if [ "${1:-}" = "--purge-data" ]; then
     purge_data=true
+    # Copies of the data from before or during an update that failed.
+    kept_data="$station_home/service/kept-data"
+    if [ "${2:-}" != "--include-kept-data" ] && [ -d "$kept_data" ] && [ -n "$(ls -A "$kept_data")" ]; then
+      fail "$kept_data holds copies of your data kept after a failed update, and --purge-data would delete them too. To delete them as well, run: uninstall --purge-data --include-kept-data. Nothing was removed"
+    fi
   elif [ -n "${1:-}" ]; then
     fail "unknown uninstall option: $1"
   fi
@@ -1274,10 +1279,10 @@ case "${1:-install}" in
   install) ;;
   uninstall)
     shift
-    uninstall_station "${1:-}"
+    uninstall_station "${1:-}" "${2:-}"
     exit 0
     ;;
-  *) fail "usage: install.sh [install|uninstall [--purge-data]]" ;;
+  *) fail "usage: install.sh [install|uninstall [--purge-data [--include-kept-data]]]" ;;
 esac
 
 public_manifest_url="${STATION_INSTALL_PUBLIC_MANIFEST_URL:-}"
@@ -2318,14 +2323,25 @@ unsettled_update=false
 if [ "$stage_only" = false ] && [ "$release_kind" = archive ] && [ -f "$launcher_state" ]; then
   node -e '
     const fs = require("node:fs");
-    let state;
-    try { state = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); } catch { process.exit(1); }
-    if (state?.update?.status === "pending") process.exit(2);
-    if (state?.update?.status === "needs-operator") process.exit(3);
+    const path = require("node:path");
+    const runtime = path.dirname(process.argv[1]);
+    const read = (file) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return undefined; } };
+    let backups = [];
+    try { backups = fs.readdirSync(path.join(runtime, "update-backups")).filter((name) => /^[0-9a-f-]{36}$/.test(name)); } catch {}
+    const state = read(process.argv[1]);
+    // Unreadable: with an earlier copy there, a person can still settle it.
+    if (!state || typeof state !== "object") process.exit(backups.length > 0 ? 3 : 1);
+    if (state.update?.status === "needs-operator") process.exit(3);
+    if (state.update?.status === "pending") {
+      const holder = read(path.join(runtime, "service-state.lock"));
+      try { if (Number.isInteger(holder?.pid)) { process.kill(holder.pid, 0); process.exit(2); } } catch (error) { if (error?.code === "EPERM") process.exit(2); }
+      process.exit(3);
+    }
   ' "$launcher_state" || {
     launcher_state_status=$?
     case "$launcher_state_status" in
-      2|3) unsettled_update=true ;;
+      2) fail "the Station service in $install_root is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed" ;;
+      3) unsettled_update=true ;;
       *) fail "the Station service launcher state is unreadable: $launcher_state; nothing was changed" ;;
     esac
   }

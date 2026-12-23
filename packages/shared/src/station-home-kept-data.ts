@@ -4,13 +4,17 @@
  * Putting the earlier data back moves what the home held here instead of
  * deleting it, and using the current data moves the earlier copy here. So
  * whichever a person or the service launcher picks, the other is still there.
+ * Nothing deletes them but a person who asks for it: they exist only after an
+ * update failed, and any of them may turn out to be the one that is needed.
  *
- * It sits BESIDE the home, `.<home name>.kept-data/<update id>/`:
- * - not inside it, where a Station that does not know the name would treat it
- *   as its own state and delete it in a restore;
- * - not in the install root, which an uninstall removes;
- * - on the home's volume, so moving data aside is a rename: it needs no free
- *   space and cannot stop halfway through a file.
+ * They live in `<home>/service/kept-data/<update id>/`:
+ * - `service/` is a `live` root in every version that has the launcher, so no
+ *   update backup copies it and no restore, an older version's included,
+ *   touches it;
+ * - it is on the home's own volume, so moving data aside is a rename: it needs
+ *   no free space and cannot stop halfway through a file;
+ * - it goes where the home goes, so another home that takes this one's path
+ *   can never be mistaken for the one the copies belong to.
  */
 import { createHash } from 'node:crypto';
 import {
@@ -21,35 +25,27 @@ import {
   readFileSync,
   rmSync,
 } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { writeJsonDurably } from './durable-json-file.js';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
 import { isObjectRecord } from './object-record.js';
 
 const RECORD_FILE = 'record.json';
-/** The home from before the update; `replaced-<n>` is what a restore moved. */
-export const KEPT_EARLIER_COPY = 'earlier';
 const UPDATE_ID = /^[0-9a-f-]{36}$/;
-const REPLACED = /^replaced-[1-9][0-9]*$/;
+/** The home from before the update. */
+export const KEPT_EARLIER_COPY = 'earlier';
 
-const PHASES: readonly KeptHomeDataRecord['phase'][] = [
-  'attempted',
-  'moving',
-  'copying',
-  'replaced',
-];
+const PHASES = ['attempted', 'moving', 'copying', 'replaced'] as const;
 
 export interface KeptHomeDataRecord {
   schemaVersion: 'station.kept-home-data/v1';
   /**
    * `attempted`: the home is as it was before the restore that was tried.
-   * `moving`: the home's data is being moved aside, or that stopped partway.
-   *   What is still in the home is as much the person's as what was moved.
-   * `copying`: all of it was moved; the earlier data is being copied in.
-   * `replaced`: the earlier data is back, and `replaced` holds the other.
+   * `moving`: the person's data is partly in the home, partly in `replaced`.
+   * `copying`: all of it is in `replaced`; the earlier data is being copied.
+   * `replaced`: the earlier data is back.
    */
-  phase: 'attempted' | 'moving' | 'copying' | 'replaced';
+  phase: (typeof PHASES)[number];
   /** What the home held at the first attempt. */
   fingerprint: string;
   /** What it held once the earlier data was back; set with `replaced`. */
@@ -61,13 +57,6 @@ export interface KeptHomeDataRecord {
   /** When the earlier copy was made. */
   earlierDataFrom: string;
   startedAt: string;
-  /** Someone chose; only they remove what was kept. */
-  keepUntilRemoved?: boolean;
-  /**
-   * A Station has run well on the home since it was settled. Until then a
-   * kept copy may be the only good one, and nothing may delete it.
-   */
-  provenAt?: string;
 }
 
 /** The home changed since the update failed, so nothing was replaced. */
@@ -86,7 +75,7 @@ export class StationHomeNewerDataError extends Error {
 }
 
 export function keptHomeDataRoot(homeDir: string): string {
-  return join(dirname(homeDir), `.${basename(homeDir)}.kept-data`);
+  return join(homeDir, 'service', 'kept-data');
 }
 
 /** One update's kept data, named by its backup. */
@@ -103,50 +92,75 @@ export function keptHomeDataDirectory(
   );
 }
 
+export function newKeptHomeDataRecord(
+  fingerprint: string,
+  earlierDataFrom: string,
+): KeptHomeDataRecord {
+  return {
+    schemaVersion: 'station.kept-home-data/v1',
+    phase: 'attempted',
+    fingerprint,
+    newerData: false,
+    replaced: '',
+    earlierDataFrom,
+    startedAt: new Date().toISOString(),
+  };
+}
+
 /** Null when there is none. A record that cannot be read throws. */
 export function readKeptHomeDataRecord(
   keptDir: string,
 ): KeptHomeDataRecord | null {
   const path = join(keptDir, RECORD_FILE);
   if (!existsSync(path)) return null;
-  const record = keptHomeDataRecord(JSON.parse(readFileSync(path, 'utf8')));
+  const record = parseRecord(readFileSync(path, 'utf8'));
   // Without it nothing says whether the home is whole, so nothing may act.
   if (!record)
     throw new Error(`${path} is not a kept-data record this Station can read`);
   return record;
 }
 
-function keptHomeDataRecord(value: unknown): KeptHomeDataRecord | null {
+function parseRecord(text: string): KeptHomeDataRecord | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
   if (
     !isObjectRecord(value) ||
     value.schemaVersion !== 'station.kept-home-data/v1' ||
-    typeof value.fingerprint !== 'string' ||
-    typeof value.newerData !== 'boolean' ||
-    typeof value.replaced !== 'string' ||
-    typeof value.earlierDataFrom !== 'string' ||
-    typeof value.startedAt !== 'string'
+    typeof value.newerData !== 'boolean'
   )
     return null;
+  const field = (key: string) =>
+    typeof value[key] === 'string' ? value[key] : null;
   const phase = PHASES.find((known) => known === value.phase);
+  const fingerprint = field('fingerprint');
+  const replaced = field('replaced');
+  const earlierDataFrom = field('earlierDataFrom');
+  const startedAt = field('startedAt');
   if (
     !phase ||
-    (value.replaced !== '' && !REPLACED.test(value.replaced)) ||
-    (phase !== 'attempted' && value.replaced === '')
+    fingerprint === null ||
+    replaced === null ||
+    earlierDataFrom === null ||
+    startedAt === null
   )
     return null;
+  // It is joined to a path, and a stopped restore is undone from it.
+  const name = phase === 'attempted' ? /^(replaced-\d+)?$/ : /^replaced-\d+$/;
+  if (!name.test(replaced)) return null;
+  const restoredFingerprint = field('restoredFingerprint');
   return {
     schemaVersion: value.schemaVersion,
     phase,
-    fingerprint: value.fingerprint,
+    fingerprint,
     newerData: value.newerData,
-    replaced: value.replaced,
-    earlierDataFrom: value.earlierDataFrom,
-    startedAt: value.startedAt,
-    ...(typeof value.restoredFingerprint === 'string'
-      ? { restoredFingerprint: value.restoredFingerprint }
-      : {}),
-    ...(value.keepUntilRemoved === true ? { keepUntilRemoved: true } : {}),
-    ...(typeof value.provenAt === 'string' ? { provenAt: value.provenAt } : {}),
+    replaced,
+    earlierDataFrom,
+    startedAt,
+    ...(restoredFingerprint === null ? {} : { restoredFingerprint }),
   };
 }
 
@@ -159,143 +173,100 @@ export function writeKeptHomeDataRecord(
   fsyncDirectorySync(keptDir);
 }
 
-/** A name no earlier attempt used: what an attempt kept is never reused. */
-export function nextReplacedDirectory(keptDir: string): string {
-  const used = existsSync(keptDir)
-    ? readdirSync(keptDir)
-        .filter((name) => REPLACED.test(name))
-        .map((name) => Number(name.slice('replaced-'.length)))
-    : [];
-  return `replaced-${Math.max(0, ...used) + 1}`;
+/** `<kind>-<n>` that no earlier attempt used: what one kept is never reused. */
+export function nextKeptName(
+  keptDir: string,
+  kind: 'replaced' | 'damaged',
+): string {
+  const names = existsSync(keptDir) ? readdirSync(keptDir) : [];
+  let next = 1;
+  while (names.includes(`${kind}-${next}`)) next += 1;
+  return `${kind}-${next}`;
 }
 
-/** One update's kept copies, for a person to see and remove. */
+// --- for a person ------------------------------------------------------------
+
+/** One kept copy: `earlier`, `replaced-<n>` or `damaged-<n>`. */
+export interface KeptHomeDataCopy {
+  name: string;
+  bytes: number;
+  /** When its data was last changed, or for `earlier` when it was made. */
+  from: string | null;
+}
+
 export interface KeptHomeData {
   id: string;
   path: string;
   bytes: number;
-  /** When the update was settled or first failed; null without a record. */
-  since: string | null;
-  /** Why nothing may delete it yet; null once a person may. */
-  heldBy: 'unfinished-restore' | 'undecided' | 'unproven' | null;
+  copies: KeptHomeDataCopy[];
+  /** A stopped restore needs them, or nothing says that it does not. */
+  inUse: boolean;
 }
 
-function bytesBelow(path: string): number {
+function measure(path: string): { bytes: number; changed: number } {
   const stats = lstatSync(path);
-  if (!stats.isDirectory() || stats.isSymbolicLink()) return stats.size;
-  return readdirSync(path).reduce(
-    (total, name) => total + bytesBelow(join(path, name)),
-    0,
-  );
+  if (!stats.isDirectory() || stats.isSymbolicLink())
+    return { bytes: stats.size, changed: stats.mtimeMs };
+  let bytes = 0;
+  let changed = 0;
+  for (const name of readdirSync(path)) {
+    const below = measure(join(path, name));
+    bytes += below.bytes;
+    changed = Math.max(changed, below.changed);
+  }
+  return { bytes, changed };
 }
 
-function keptDataHeldBy(
-  record: KeptHomeDataRecord | null,
-): KeptHomeData['heldBy'] {
-  if (record?.phase === 'moving' || record?.phase === 'copying')
-    return 'unfinished-restore';
-  // Settled: the earlier data is back, or a person chose the current data.
-  if (record?.phase !== 'replaced' && !record?.keepUntilRemoved)
-    return 'undecided';
-  return record.provenAt === undefined ? 'unproven' : null;
+function keptData(root: string, id: string): KeptHomeData | null {
+  const path = join(root, id);
+  if (!lstatSync(path).isDirectory()) return null;
+  const names = readdirSync(path).filter((name) => name !== RECORD_FILE);
+  if (names.length === 0) return null;
+  let record: KeptHomeDataRecord | null = null;
+  let inUse = false;
+  try {
+    record = readKeptHomeDataRecord(path);
+    inUse = record?.phase === 'moving' || record?.phase === 'copying';
+  } catch {
+    inUse = true;
+  }
+  const copies = names.sort().map((name): KeptHomeDataCopy => {
+    const { bytes, changed } = measure(join(path, name));
+    const made = name === KEPT_EARLIER_COPY ? record?.earlierDataFrom : '';
+    return {
+      name,
+      bytes,
+      from: made || (changed === 0 ? null : new Date(changed).toISOString()),
+    };
+  });
+  return {
+    id,
+    path,
+    bytes: copies.reduce((total, copy) => total + copy.bytes, 0),
+    copies,
+    inUse,
+  };
 }
-
-/** Said after "nothing was removed", and in place of how to remove it. */
-export const KEPT_DATA_HELD_REASONS: Record<
-  NonNullable<KeptHomeData['heldBy']>,
-  string
-> = {
-  'unfinished-restore': 'it is needed to finish a restore',
-  undecided:
-    'it may be your only good copy; first choose which data Station uses',
-  unproven:
-    'it may be your only good copy; Station has to run for 10 minutes on the data you chose first',
-};
 
 export function listKeptHomeData(homeDir: string): KeptHomeData[] {
   const root = keptHomeDataRoot(homeDir);
   if (!existsSync(root)) return [];
   return readdirSync(root)
     .sort()
-    .flatMap((id) => {
-      const path = join(root, id);
-      const copies = lstatSync(path).isDirectory()
-        ? readdirSync(path).filter((name) => name !== RECORD_FILE)
-        : [];
-      if (copies.length === 0) return [];
-      let record: KeptHomeDataRecord | null = null;
-      let heldBy: KeptHomeData['heldBy'];
-      try {
-        record = readKeptHomeDataRecord(path);
-        heldBy = keptDataHeldBy(record);
-      } catch {
-        // Unknown is needed: nothing says what the copy is for.
-        heldBy = 'unfinished-restore';
-      }
-      return [
-        {
-          id,
-          path,
-          bytes: copies.reduce(
-            (total, name) => total + bytesBelow(join(path, name)),
-            0,
-          ),
-          since: record?.startedAt ?? null,
-          heldBy,
-        },
-      ];
-    });
-}
-
-/** Deletes one update's kept copies. Only a person asks for this. */
-export function removeKeptHomeData(homeDir: string, id: string): KeptHomeData {
-  const kept = listKeptHomeData(homeDir).find((entry) => entry.id === id);
-  if (!kept) throw new Error(`no kept data named ${id} beside ${homeDir}`);
-  if (kept.heldBy)
-    throw new Error(
-      `nothing was removed from ${kept.path}: ${KEPT_DATA_HELD_REASONS[kept.heldBy]}`,
-    );
-  rmSync(kept.path, { recursive: true, force: true });
-  return kept;
+    .flatMap((id) => keptData(root, id) ?? []);
 }
 
 /**
- * Called once a Station has run well on a restored home. The earlier copy is
- * then only a second copy of what the home was restored to, so it goes. What
- * the restore set aside goes too when it held nothing but the failed update's
- * own writes: never a copy a person chose to leave, nor one from a home that
- * was used after its update failed.
+ * Deletes one update's kept copies. The caller has shown them to the person
+ * and has made sure that no update of this home is waiting for a decision.
  */
-export async function pruneSettledKeptHomeData(
-  homeDir: string,
-): Promise<string[]> {
-  const root = keptHomeDataRoot(homeDir);
-  if (!existsSync(root)) return [];
-  const removed: string[] = [];
-  for (const id of readdirSync(root)) {
-    const path = join(root, id);
-    let record: KeptHomeDataRecord | null;
-    try {
-      record = readKeptHomeDataRecord(path);
-    } catch {
-      // Nothing says what this copy is for, so it stays.
-      continue;
-    }
-    if (record === null) continue;
-    const held = keptDataHeldBy(record);
-    if (held === 'unfinished-restore' || held === 'undecided') continue;
-    if (held === 'unproven')
-      writeKeptHomeDataRecord(path, {
-        ...record,
-        provenAt: new Date().toISOString(),
-      });
-    if (record.phase !== 'replaced') continue;
-    const onlyFailedUpdate = !record.newerData && !record.keepUntilRemoved;
-    const target = onlyFailedUpdate ? path : join(path, KEPT_EARLIER_COPY);
-    if (!existsSync(target)) continue;
-    // A home can be many gigabytes; the server serves while this runs.
-    await rm(target, { recursive: true, force: true });
-    removed.push(target);
-  }
-  return removed;
+export function removeKeptHomeData(kept: KeptHomeData): void {
+  if (kept.inUse)
+    throw new Error(
+      `nothing was deleted: ${kept.path} is needed to finish a restore`,
+    );
+  // The record goes last, so an interrupted deletion can be repeated.
+  for (const { name } of kept.copies)
+    rmSync(join(kept.path, name), { recursive: true, force: true });
+  rmSync(kept.path, { recursive: true, force: true });
 }

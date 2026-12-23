@@ -8,6 +8,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
@@ -581,6 +582,40 @@ describe('a service updates itself across two real archives (#2675 D)', {
       );
     },
   );
+
+  it('install.sh leaves alone an update that a launcher is still finishing, and offers a damaged record for settling only with an earlier copy', async () => {
+    const { install, launcher, env, manifestPath } =
+      await twoArchiveInstall('prepare');
+    launcher.process.kill('SIGTERM');
+    await launcher.exited;
+    const runtime = join(install.installRoot, 'runtime');
+    const upgrade = () =>
+      spawnSync('sh', [installScript], {
+        encoding: 'utf8',
+        timeout: 120_000,
+        windowsHide: true,
+        env: {
+          ...env,
+          STATION_INSTALL_PUBLIC_MANIFEST_URL: pathToFileURL(manifestPath).href,
+        },
+      }).stderr;
+    const state = join(runtime, 'service-state.json');
+    const lock = join(runtime, 'service-state.lock');
+    writeFileSync(state, '{"protocol":1,"update":{"status":"pending"}}');
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    expect(upgrade()).toContain('is still finishing its last update');
+    rmSync(lock);
+    writeFileSync(state, '{"protocol":1,"act');
+    expect(upgrade()).toContain('launcher state is unreadable');
+    mkdirSync(
+      join(runtime, 'update-backups', '7c9e6679-7425-40de-944b-e07fc1f90ae7'),
+      { recursive: true },
+    );
+    expect(upgrade()).toContain('service recover --base=');
+    expect(realpathSync(join(install.installRoot, 'current'))).toBe(
+      realpathSync(join(install.installRoot, 'versions', '1.0.0')),
+    );
+  });
 
   it('install.sh records the version a stopped launcher service runs under the launcher lock (#2675 D review F9)', async () => {
     const { install, launcher, env, manifestPath } =

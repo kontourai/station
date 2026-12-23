@@ -194,6 +194,23 @@ describe('startedByHoldingLauncher', () => {
     ).not.toThrow();
   });
 
+  it('admits one more level only for a server with a channel to its supervisor', () => {
+    // launcher -> service run -> process supervisor (300) -> this server
+    expect(
+      startedByHoldingLauncher(hold, {
+        ...dependencies(300),
+        supervised: true,
+      }),
+    ).toBe(true);
+    expect(startedByHoldingLauncher(hold, dependencies(300))).toBe(false);
+    expect(
+      startedByHoldingLauncher(hold, {
+        ...dependencies(400),
+        supervised: true,
+      }),
+    ).toBe(false);
+  });
+
   it('refuses a start from a shell the trialled Station opened, even with its environment', () => {
     expect(startedByHoldingLauncher(hold, dependencies(400))).toBe(false);
     expect(startedByHoldingLauncher(hold, dependencies(300))).toBe(false);
@@ -264,6 +281,26 @@ describe('what a refusal says to do', () => {
         `--base=${folder}`,
         '',
       ]);
+    },
+  );
+
+  it.runIf(process.platform === 'win32')(
+    'prints a command PowerShell runs, also from a folder with a space',
+    () => {
+      installRoot = join(root, 'with space');
+      installRecover();
+      writeFileSync(
+        join(installRoot, 'current', 'bin', 'station.cmd'),
+        '@echo %*\r\n',
+      );
+      const command = stationHomeUpdateRecoverCommand(hold('C:\\a b')) ?? '';
+      const printed = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-NonInteractive', '-Command', command],
+        { encoding: 'utf8', windowsHide: true },
+      );
+      expect(printed).toContain('service recover');
+      expect(printed).toContain('--base=C:\\a b');
     },
   );
 

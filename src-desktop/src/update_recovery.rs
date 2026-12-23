@@ -259,7 +259,7 @@ mod tests {
         serde_json::from_value(serde_json::json!({
             "ok": true,
             "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
-            "keptDir": "/home/instances/.stable.kept-data/0f8fad5b",
+            "keptDir": "/home/instances/stable/service/kept-data/0f8fad5b",
             "title": "Your data hasn't been restored",
             "summary": "The update to Station 1.1.0 didn't finish.",
             "choices": {
@@ -313,6 +313,6 @@ mod tests {
         let text = offer(None, None).confirmation(Choice::Current);
         assert!(text.starts_with("Last changed Dec 23\n"));
         assert!(text.contains("Some data is missing."));
-        assert!(text.contains("/home/instances/.stable.kept-data/0f8fad5b"));
+        assert!(text.contains("/home/instances/stable/service/kept-data/0f8fad5b"));
     }
 }

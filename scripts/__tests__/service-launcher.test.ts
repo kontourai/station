@@ -865,12 +865,11 @@ describe('an update keeps moving when its pieces fail (#2675 D review F1, F4-F7)
       reason: 'candidate-exited:3',
       restoreAttempts: 3,
       finishedAt: stuck.finishedAt,
-      canRecover: true,
     });
     // The recovery is logged right after the state is written. It names the
     // home, and never a restart: that restores without asking.
     await waitFor('the recovery instruction', () =>
-      current.output().includes('station service recover'),
+      current.output().includes(' service recover --base='),
     );
     expect(current.output()).toContain(install.home);
     expect(current.output()).not.toMatch(/service (stop|start) /);

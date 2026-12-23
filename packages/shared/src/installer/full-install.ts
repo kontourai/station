@@ -42,6 +42,7 @@ import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { STATION_CHANNEL_PORTS_DATA } from '../channel-ports.generated.js';
 import { renamePathSyncRetrying } from '../fs-windows-compat.js';
+import { isObjectRecord } from '../object-record.js';
 import {
   ServiceUpdateAlreadyRequestedError,
   serviceUpdatePaths,
@@ -455,21 +456,56 @@ function serviceUnitState(
  * never overwritten from here, and never by restarting the service, which
  * puts the earlier data back over whatever is in the home.
  */
-function readLauncherState(paths: Paths): 'absent' | 'settled' | 'unsettled' {
-  const file = join(paths.installRoot, 'runtime', 'service-state.json');
+function readLauncherState(
+  paths: Paths,
+): 'absent' | 'settled' | 'updating' | 'unsettled' {
+  const { state: file, runtime } = serviceUpdatePaths(paths.installRoot);
   if (!existsSync(file)) return 'absent';
-  let state: { update?: { status?: unknown } };
+  const read = (path: string): unknown => {
+    try {
+      return JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      return undefined;
+    }
+  };
+  const state = read(file);
+  if (!isObjectRecord(state))
+    // Unreadable: with an earlier copy there, a person can still settle it.
+    return hasUpdateBackup(runtime)
+      ? 'unsettled'
+      : fail(
+          `the Station service launcher state is unreadable: ${file}; nothing was changed`,
+        );
+  const status = isObjectRecord(state.update) ? state.update.status : undefined;
+  if (status === 'needs-operator') return 'unsettled';
+  if (status !== 'pending') return 'settled';
+  const holder = read(join(runtime, 'service-state.lock'));
+  return isObjectRecord(holder) && processIsThere(holder.pid)
+    ? 'updating'
+    : 'unsettled';
+}
+
+/** As `updateBackups` in station-home-update-hold.ts, which this small
+ * program embedded in install.ps1 does not carry. */
+function hasUpdateBackup(runtime: string): boolean {
   try {
-    state = JSON.parse(readFileSync(file, 'utf8'));
-  } catch {
-    return fail(
-      `the Station service launcher state is unreadable: ${file}; nothing was changed`,
+    return readdirSync(join(runtime, 'update-backups')).some((name) =>
+      /^[0-9a-f-]{36}$/.test(name),
     );
+  } catch {
+    return false;
   }
-  return state?.update?.status === 'pending' ||
-    state?.update?.status === 'needs-operator'
-    ? 'unsettled'
-    : 'settled';
+}
+
+function processIsThere(pid: unknown): boolean {
+  if (typeof pid !== 'number' || !Number.isInteger(pid) || pid < 1)
+    return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }
 
 /**
@@ -784,6 +820,10 @@ export async function installArchive(context: Context): Promise<number> {
       `Station service(s) ${legacy.map((service) => service.id).join(' ')} run this install's version directly, not through the service launcher that updates it, and that version cannot install one. Migrate each in this order: 1) ${paths.launcher} service uninstall --instance=<name>; 2) rerun this installer with STATION_INSTALL_NO_START=1; 3) ${paths.launcher} service install --instance=<name> (now the new version's). Nothing was changed`,
     );
   const launcherState = readLauncherState(paths);
+  if (launcherState === 'updating')
+    fail(
+      `the Station service in ${paths.installRoot} is still finishing its last update; close Station if it is open on this computer, wait, then run this installer again. Nothing was changed`,
+    );
   if (launcherState === 'unsettled')
     return refuseUnsettledUpdate(context, request, paths);
   const active: string[] = [];
@@ -877,7 +917,7 @@ async function refuseUnsettledUpdate(
       ? paths.launcher
       : join(paths.versions, release.payload.version, 'bin', 'station.cmd');
   return fail(
-    `the last update of the Station service in ${paths.installRoot} did not finish. Nothing was switched. Do not restart the service: that can overwrite data. To see which copies of your data there are and choose one, run: "${command}" service recover --base="${paths.stationHome}" ; then run this installer again`,
+    `the last update of the Station service in ${paths.installRoot} did not finish. Nothing was switched. Do not restart the service: that can overwrite data. To see which copies of your data there are and choose one, run in PowerShell: & "${command}" service recover --base="${paths.stationHome}" ; then run this installer again`,
   );
 }
 
@@ -1102,8 +1142,11 @@ export async function uninstallArchive(
   args: string[],
 ): Promise<number> {
   const { env, io } = context;
-  if (args.length > 1) fail(`unexpected argument: ${args[1]}`);
-  const option = args[0];
+  const [option, include, extra] = args;
+  const includeKept =
+    include === '-IncludeKeptData' || include === '--include-kept-data';
+  if (extra !== undefined || (include !== undefined && !includeKept))
+    fail(`unexpected argument: ${extra ?? include}`);
   if (
     option !== undefined &&
     option !== '-PurgeData' &&
@@ -1114,6 +1157,12 @@ export async function uninstallArchive(
   const { requested, ring } = readChannel(env);
   const paths = resolvePaths(env, requested, ring);
   const present = (path: string) => existsSync(path) || isLink(path);
+  // Copies of the data from before or during an update that failed.
+  const kept = join(paths.stationHome, 'service', 'kept-data');
+  if (purge && !includeKept && existsSync(kept) && readdirSync(kept).length > 0)
+    fail(
+      `${kept} holds copies of your data kept after a failed update, and -PurgeData would delete them too. To delete them as well, add -IncludeKeptData. Nothing was removed`,
+    );
   let trustProblem: string | null = null;
 
   if (present(paths.installRoot)) {

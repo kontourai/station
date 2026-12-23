@@ -25,7 +25,6 @@ use crate::{
     CredentialProfile, CredentialProfileStore, NativeCommandError, NativeCredentialReference,
     RegistryBridgeFailure, RegistryInstanceEntry,
 };
-use crate::unsettled_update::unsettled_update;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
@@ -71,11 +70,6 @@ pub(crate) enum NotOffered {
     UnverifiedService,
     /// The registry could not be read.
     RegistryUnavailable,
-    /// Its update has not finished; it may be running right now.
-    UpdateRunning,
-    /// Its update failed and the earlier data was not put back. Starting it
-    /// again can overwrite data, so no other reason's advice may be shown.
-    UpdateUnfinished,
     Host(PinnedHostFailure),
 }
 
@@ -86,8 +80,6 @@ impl NotOffered {
             Self::AmbiguousService => "ambiguous-service",
             Self::UnverifiedService => "unverified-service",
             Self::RegistryUnavailable => "registry-unavailable",
-            Self::UpdateRunning => "update-running",
-            Self::UpdateUnfinished => "update-unfinished",
             Self::Host(failure) => failure.code(),
         }
     }
@@ -116,13 +108,6 @@ pub(crate) struct RefusalSubject {
     /// The services this home's registry names: the running ones, or when
     /// none runs, the installed ones.
     pub(crate) services: Vec<String>,
-    /// How to settle an unfinished update: `reopen` this app, which asks,
-    /// `command` when the installed Station has it, or the `installer`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) settle: Option<&'static str>,
-    /// The program that has the command, when `settle` is `command`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) program: Option<String>,
 }
 
 pub(crate) fn refusal_subject(
@@ -146,42 +131,7 @@ pub(crate) fn refusal_subject(
             .flatten()
             .map(|host| format!("127.0.0.1:{}", host.tls_port)),
         services: named.into_iter().map(|entry| entry.id.clone()).collect(),
-        settle: None,
-        program: None,
     }
-}
-
-/// Replaces any refusal while the home's update is unfinished: the others
-/// name a restart, and a restart puts the earlier data back over the home.
-/// `app_asks` is whether this app offers the choice when it starts.
-pub(crate) fn unsettled_refusal(
-    home: &Path,
-    entries: &[RegistryInstanceEntry],
-    app_asks: bool,
-) -> Option<(NotOffered, RefusalSubject)> {
-    let update = unsettled_update(home)?;
-    let running = update.pending && !live_services(entries).is_empty();
-    Some((
-        if running {
-            NotOffered::UpdateRunning
-        } else {
-            NotOffered::UpdateUnfinished
-        },
-        RefusalSubject {
-            folder: home.display().to_string(),
-            address: None,
-            services: vec![update.instance],
-            settle: (!running).then_some(match (app_asks, &update.recover_program) {
-                (true, _) => "reopen",
-                (false, Some(_)) => "command",
-                (false, None) => "installer",
-            }),
-            program: update
-                .recover_program
-                .filter(|_| !running && !app_asks)
-                .map(|program| program.display().to_string()),
-        },
-    ))
 }
 
 /// The registry half of the offer. `None` means this session has no
@@ -497,20 +447,15 @@ fn local_home(app: &tauri::AppHandle) -> Result<LocalHome, NotOffered> {
         });
     }
     // A managed app with no local host installed has no registry reader.
-    Ok(LocalHome {
-        home: channel_home(app)?,
-        resource_dir: None,
-    })
-}
-
-#[cfg(not(mobile))]
-fn channel_home(app: &tauri::AppHandle) -> Result<PathBuf, NotOffered> {
     let channel =
         crate::admit_native_startup_channel(&app.config().identifier, cfg!(debug_assertions))
             .map_err(|_| NotOffered::NoService)?;
-    Ok(crate::service_state::resolve_station_home_for_channel(
-        channel.map(std::ffi::OsStr::new),
-    ))
+    Ok(LocalHome {
+        home: crate::service_state::resolve_station_home_for_channel(
+            channel.map(std::ffi::OsStr::new),
+        ),
+        resource_dir: None,
+    })
 }
 
 #[cfg(not(mobile))]
@@ -539,46 +484,13 @@ fn assess_local(
 }
 
 #[cfg(not(mobile))]
-fn local_unsettled_refusal(
-    local: &LocalHome,
-    registry: &LocalRegistry,
-) -> Option<(NotOffered, RefusalSubject)> {
-    let entries = match registry {
-        Some(Ok(entries)) => entries.as_slice(),
-        _ => &[],
-    };
-    unsettled_refusal(&local.home, entries, local.resource_dir.is_some())
-}
-
-#[cfg(not(mobile))]
 fn offer_blocking(app: tauri::AppHandle) -> Result<LocalServiceOffer, NativeCommandError> {
     let local = match local_home(&app) {
         Ok(local) => local,
-        Err(reason) => {
-            // An app that only connects elsewhere still must not suggest
-            // starting a service whose update is unfinished.
-            let unsettled = channel_home(&app)
-                .ok()
-                .and_then(|home| unsettled_refusal(&home, &[], false));
-            return Ok(match unsettled {
-                Some((reason, subject)) => LocalServiceOffer {
-                    subject: Some(subject),
-                    ..LocalServiceOffer::unavailable(reason)
-                },
-                None => LocalServiceOffer::unavailable(reason),
-            });
-        }
+        Err(reason) => return Ok(LocalServiceOffer::unavailable(reason)),
     };
     let registry = read_local_registry(&local);
     let assessed = assess_local(&local, &registry);
-    if assessed.is_err() {
-        if let Some((reason, subject)) = local_unsettled_refusal(&local, &registry) {
-            return Ok(LocalServiceOffer {
-                subject: Some(subject),
-                ..LocalServiceOffer::unavailable(reason)
-            });
-        }
-    }
     let subject = assessed.as_ref().err().map(|reason| {
         let entries = match &registry {
             Some(Ok(entries)) => entries.as_slice(),
@@ -626,12 +538,8 @@ fn connect_blocking(
 ) -> Result<String, NativeCommandError> {
     use tauri::Manager;
     let local = local_home(&app).map_err(command_error)?;
-    let registry = read_local_registry(&local);
-    let (host, environment_id) = assess_local(&local, &registry).map_err(|reason| {
-        command_error(
-            local_unsettled_refusal(&local, &registry).map_or(reason, |(unsettled, _)| unsettled),
-        )
-    })?;
+    let (host, environment_id) =
+        assess_local(&local, &read_local_registry(&local)).map_err(command_error)?;
     let custody = NativeDeviceCustodyOwner::for_app(&app).map_err(NativeCommandError::from)?;
     let store = crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)?;
     if let Some(profile) = enrolled_profile_for(
@@ -884,39 +792,6 @@ pub(crate) fn enrollment_device_name(host_name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Every other refusal can name a restart, which puts the earlier data
-    /// back over the home.
-    #[test]
-    fn an_unfinished_update_replaces_the_refusals_that_name_a_restart() {
-        use crate::unsettled_update::tests::{fixture, update};
-        let held = fixture(update("needs-operator"));
-        let live = [entry("service", Some(true), Some(false))];
-        // The launcher that gave up still runs, so the registry names it.
-        for (app_asks, settle) in [(true, "reopen"), (false, "installer")] {
-            let (reason, subject) =
-                unsettled_refusal(&held.home, &live, app_asks).expect("a refusal");
-            assert_eq!(reason.code(), "update-unfinished");
-            assert_eq!(subject.settle, Some(settle));
-            assert_eq!(subject.services, ["stable"]);
-        }
-        std::fs::write(
-            held.install_root.join("current/bin/station-launcher.mjs"),
-            "run station service recover",
-        )
-        .unwrap();
-        let (_, subject) = unsettled_refusal(&held.home, &[], false).expect("a refusal");
-        assert_eq!(subject.settle, Some("command"));
-        assert!(subject.program.is_some());
-
-        let updating = fixture(update("pending"));
-        let (reason, subject) =
-            unsettled_refusal(&updating.home, &live, true).expect("a refusal");
-        assert_eq!((reason.code(), subject.settle), ("update-running", None));
-        let (reason, _) = unsettled_refusal(&updating.home, &[], true).expect("a refusal");
-        assert_eq!(reason.code(), "update-unfinished");
-        assert!(unsettled_refusal(&fixture(update("committed")).home, &live, true).is_none());
-    }
 
     fn entry(
         instance_type: &str,

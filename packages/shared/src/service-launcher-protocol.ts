@@ -560,10 +560,7 @@ export function readServiceUpdateProgress(
           ? Date.parse(progress.stagedAt)
           : -1;
   // An update the operator must recover outranks any later request result.
-  if (launcher?.state === 'needs-operator')
-    return installedVersionCanRecover(installRoot)
-      ? { ...launcher, canRecover: true }
-      : launcher;
+  if (launcher?.state === 'needs-operator') return launcher;
   if (launcher && finished(launcher) >= finished(result)) return launcher;
   return result ?? launcher ?? { state: 'idle' };
 }

@@ -1312,7 +1312,19 @@ describe('one-line Station installer', {
 
     const reinstalled = runInstaller(root, fixture);
     expect(reinstalled.result.status, reinstalled.result.stderr).toBe(0);
-    const purged = runInstaller(root, fixture, ['uninstall', '--purge-data']);
+    // Copies kept after a failed update may be the only good ones.
+    const kept = join(removed.stationHome, 'service', 'kept-data', 'id');
+    mkdirSync(kept, { recursive: true });
+    const refused = runInstaller(root, fixture, ['uninstall', '--purge-data']);
+    expect(refused.result.status).not.toBe(0);
+    expect(refused.result.stderr).toContain('--include-kept-data');
+    expect(existsSync(kept)).toBe(true);
+    expect(existsSync(refused.installRoot)).toBe(true);
+    const purged = runInstaller(root, fixture, [
+      'uninstall',
+      '--purge-data',
+      '--include-kept-data',
+    ]);
     expect(purged.result.status, purged.result.stderr).toBe(0);
     expect(existsSync(purged.stationHome)).toBe(false);
   });
@@ -1329,7 +1341,9 @@ describe('one-line Station installer', {
     // margin is the script's own length after the uninstall case, which is a
     // few KiB over 64 KiB and was swallowed by read-ahead on Linux.
     const script = readFileSync(installScript, 'utf8');
-    expect(script).toContain('uninstall_station "${1:-}"\n    exit 0\n');
+    expect(script).toContain(
+      'uninstall_station "${1:-}" "${2:-}"\n    exit 0\n',
+    );
     const lastLine = script.lastIndexOf('\n', script.length - 2) + 1;
     const padded = join(root, 'install-padded.sh');
     writeFileSync(

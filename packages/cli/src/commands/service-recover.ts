@@ -4,7 +4,6 @@
  * the desktop app offers the same choice in a dialog.
  */
 import {
-  KEPT_DATA_HELD_REASONS,
   type KeptHomeData,
   listKeptHomeData,
   removeKeptHomeData,
@@ -19,6 +18,7 @@ import {
   describeStationHomeUpdateRecovery,
   readStationHomeUpdateHold,
 } from '@kontourai/station-shared/station-home-update-hold';
+import { measureStationHomeState } from '@kontourai/station-shared/station-home-update-restore';
 import {
   readStationHomeUpdateChoices,
   type StationHomeUpdateChoices,
@@ -49,28 +49,74 @@ function printChoices(choices: StationHomeUpdateChoices): void {
   console.log(`The other copy is kept in ${choices.keptDir}`);
 }
 
-/** What is kept beside this home, and how to remove it. */
-export function describeKeptHomeData(kept: readonly KeptHomeData[]): string[] {
+const COPY_NAMES: [RegExp, string][] = [
+  [/^earlier$/, 'the data from before the update'],
+  [/^replaced-/, 'the data the restore replaced'],
+  [/^damaged-/, 'a damaged copy of the data from before the update'],
+  [/^service-state/, "the update's own damaged record"],
+];
+
+function describeCopies({ copies }: KeptHomeData): string[] {
+  return copies.map(({ name, bytes, from }) => {
+    const what =
+      COPY_NAMES.find(([pattern]) => pattern.test(name))?.[1] ?? name;
+    return `${what}, from ${describeMoment(from)} (${describeBytes(bytes)})`;
+  });
+}
+
+/**
+ * What is kept with this home, for `service status`. It is in no home backup,
+ * so its place is always said. How to delete it is said only when nothing is
+ * undecided: until then any copy may turn out to be the good one.
+ */
+export function describeKeptHomeData(
+  kept: readonly KeptHomeData[],
+  undecided: boolean,
+): string[] {
   return kept.flatMap((entry) => [
-    `${describeBytes(entry.bytes)} from ${describeMoment(entry.since)}: ${entry.path}`,
-    entry.heldBy
-      ? `kept for now: ${KEPT_DATA_HELD_REASONS[entry.heldBy]}`
-      : `to delete it, run service recover with the same --base and --remove-kept=${entry.id}`,
+    `${describeBytes(entry.bytes)} in ${entry.path}`,
+    ...describeCopies(entry).map((line) => `- ${line}`),
+    entry.inUse
+      ? 'needed to finish a restore'
+      : undecided
+        ? 'one of these may be your only good copy: choose which data Station uses first'
+        : `to delete it, run service recover with the same --base and --remove-kept=${entry.id}`,
   ]);
 }
 
 /** For `service status`: how to settle the home, and its kept copies. */
 export function readServiceRecovery(homeDir: string): {
   advice: string | null;
-  kept: KeptHomeData[];
+  kept: string[];
 } {
   const hold = readStationHomeUpdateHold(homeDir);
   return {
     advice: hold && describeStationHomeUpdateRecovery(hold),
-    kept: listKeptHomeData(homeDir).map((kept) =>
-      hold && !kept.heldBy ? { ...kept, heldBy: 'undecided' } : kept,
-    ),
+    kept: describeKeptHomeData(listKeptHomeData(homeDir), hold !== null),
   };
+}
+
+/** Shows what would be deleted and what stays, and deletes on `--confirm`. */
+function removeKept(homeDir: string, id: string, confirmed: boolean): void {
+  if (readStationHomeUpdateHold(homeDir))
+    throw new Error(
+      'Nothing was deleted: one of the copies may be your only good one. First choose which data Station uses',
+    );
+  const kept = listKeptHomeData(homeDir).find((entry) => entry.id === id);
+  if (!kept) throw new Error(`Nothing is kept as ${id} in ${homeDir}`);
+  if (confirmed) {
+    removeKeptHomeData(kept);
+    console.log(`✓ Deleted ${describeBytes(kept.bytes)} from ${kept.path}`);
+    return;
+  }
+  const current = measureStationHomeState(homeDir);
+  console.log(`This deletes ${kept.path}, which cannot be undone:`);
+  for (const line of describeCopies(kept)) console.log(`- ${line}`);
+  console.log(
+    `Station keeps using its current data, last changed ${describeMoment(current.changedAt)} (${describeBytes(current.bytes)}).`,
+  );
+  console.log('Nothing was deleted. To delete it, add --confirm');
+  process.exitCode = 1;
 }
 
 function flag(args: string[], name: string): string | undefined {
@@ -86,16 +132,7 @@ export async function runServiceRecover(
 ): Promise<void> {
   const remove = flag(args, 'remove-kept');
   if (remove !== undefined) {
-    // Also for a copy from an earlier update: until this one is settled, any
-    // copy may turn out to be the good one.
-    if (readStationHomeUpdateHold(homeDir))
-      throw new Error(
-        `nothing was removed: ${KEPT_DATA_HELD_REASONS.undecided}`,
-      );
-    const removed = removeKeptHomeData(homeDir, remove);
-    console.log(
-      `✓ Removed ${describeBytes(removed.bytes)} from ${removed.path}`,
-    );
+    removeKept(homeDir, remove, args.includes('--confirm'));
     return;
   }
   const use = flag(args, 'use');
@@ -104,8 +141,7 @@ export async function runServiceRecover(
   const hold = readStationHomeUpdateHold(homeDir);
   if (!hold) {
     console.log(`No update of ${homeDir} is waiting for a decision.`);
-    for (const line of describeKeptHomeData(listKeptHomeData(homeDir)))
-      console.log(line);
+    for (const line of readServiceRecovery(homeDir).kept) console.log(line);
     return;
   }
   if (hold.state === 'pending' && updateLauncherIsRunning(hold.installRoot)) {

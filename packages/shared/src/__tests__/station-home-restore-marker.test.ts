@@ -13,10 +13,8 @@ import {
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
-import {
-  createStationHomeUpdateBackup,
-  restoreStationHomeUpdateBackup,
-} from '../station-home-archive.js';
+import { createStationHomeUpdateBackup } from '../station-home-archive.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 import {
   consumeStationHomeRestoreMarker,
   readStationHomeRestoreMarker,
