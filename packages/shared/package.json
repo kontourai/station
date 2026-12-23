@@ -143,6 +143,7 @@
     "./prebuilt-archive": "./src/prebuilt-archive.ts",
     "./service-launcher-protocol": "./src/service-launcher-protocol.ts",
     "./station-home-restore-marker": "./src/station-home-restore-marker.ts",
+    "./station-home-kept-data": "./src/station-home-kept-data.ts",
     "./station-home-update-hold": "./src/station-home-update-hold.ts",
     "./station-home-update-settle": "./src/station-home-update-settle.ts",
     "./harness-questions": "./src/harness-questions.ts",

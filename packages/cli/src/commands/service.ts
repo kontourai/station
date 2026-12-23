@@ -19,6 +19,7 @@ import {
   spawnedStationRoot,
 } from '@kontourai/station-shared/runtime-path-resolver';
 import { readServiceUpdateProgress } from '@kontourai/station-shared/service-launcher-protocol';
+import type { KeptHomeData } from '@kontourai/station-shared/station-home-kept-data';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
 import {
   CWD,
@@ -63,6 +64,11 @@ import {
   inspectServicePathDrift,
   type ServicePathDrift,
 } from './service-path.js';
+import {
+  describeKeptHomeData,
+  readServiceRecovery,
+  runServiceRecover,
+} from './service-recover.js';
 import {
   readInstalledServiceRun,
   resolveInstalledServiceRemedy,
@@ -927,7 +933,7 @@ function redactRegistryForStatus(
  */
 function describeServiceUpdate(
   progress: ServiceUpdateProgress,
-  instanceId: string,
+  recoverCommand: string | null,
 ): string[] {
   switch (progress.state) {
     case 'idle':
@@ -979,8 +985,9 @@ function describeServiceUpdate(
       ];
     case 'needs-operator':
       return [
-        `NEEDS OPERATOR: the update to ${progress.targetVersion} could not be rolled back; restoring the home failed ${progress.restoreAttempts} times (${progress.reason}). No Station runs; the home's backup is kept.`,
-        `fix the cause in the service log, then retry the restore: station service stop --instance=${instanceId} && station service start --instance=${instanceId}`,
+        `NEEDS A DECISION: the update to ${progress.targetVersion} didn't finish, and the earlier data wasn't put back (${progress.reason}, ${progress.restoreAttempts} attempts). Station stays closed so nothing gets overwritten.`,
+        // Not stop and start: an installed launcher restores on every start.
+        `don't restart the service; choose which data to use with: ${recoverCommand ?? 'station service recover, naming this service and its folder'}`,
       ];
     case 'up-to-date':
       return [`already the newest release (${progress.version})`];
@@ -1152,6 +1159,10 @@ function renderStatus(
   json: boolean,
   update: ServiceUpdateProgress | null = null,
   staleManifest: StaleServiceManifest | null = null,
+  recovery: { command: string | null; kept: KeptHomeData[] } = {
+    command: null,
+    kept: [],
+  },
 ): void {
   const installed = state.installation !== 'absent';
   const schedulingHealthy = isSchedulingPolicyHealthy(scheduling);
@@ -1239,13 +1250,13 @@ function renderStatus(
     console.log(`origins        ${state.allowedOrigins.join(', ')}`);
   }
   if (update !== null) {
-    const [first, ...rest] = describeServiceUpdate(
-      update,
-      state.instance.instanceId,
-    );
+    const [first, ...rest] = describeServiceUpdate(update, recovery.command);
     if (first !== undefined) console.log(`update         ${first}`);
     for (const line of rest) console.log(`               ${line}`);
   }
+  const [kept, ...keptRest] = describeKeptHomeData(recovery.kept);
+  if (kept !== undefined) console.log(`kept data      ${kept}`);
+  for (const line of keptRest) console.log(`               ${line}`);
   // Scheduling and PATH drift share one remedy; print it once, under the
   // first layer that needs it.
   let remedyPrinted = false;
@@ -1510,11 +1521,12 @@ export async function runServiceCommand(
       'stop',
       'uninstall',
       'run',
+      'recover',
       'update-home',
     ].includes(action ?? '')
   ) {
     throw new Error(
-      'Usage: station service <install|start|status|stop|uninstall|run> [flags]',
+      'Usage: station service <install|start|status|stop|uninstall|run|recover> [flags]',
     );
   }
   if (lifecycle.homeSource === '--temp-home') {
@@ -1523,6 +1535,20 @@ export async function runServiceCommand(
   if (action === 'update-home') {
     // The launcher's home snapshot (#2675 D). It touches no service backend.
     runServiceUpdateHome(args.slice(1), lifecycle.baseDir);
+    return;
+  }
+  if (action === 'recover') {
+    const target = (verb: 'start' | 'stop') => async (instance: string) => {
+      await runServiceCommand(
+        [verb],
+        { ...lifecycle, instanceName: instance },
+        dependencies,
+      );
+    };
+    await runServiceRecover(args.slice(1), lifecycle.baseDir, {
+      stopService: target('stop'),
+      startService: target('start'),
+    });
     return;
   }
 
@@ -2149,6 +2175,7 @@ export async function runServiceCommand(
       ? readServiceUpdateProgress(unitManifest.installRoot)
       : null,
     staleManifest,
+    readServiceRecovery(lifecycle.baseDir),
   );
   if (action === 'start' || action === 'stop') {
     if (observed.supervisor.error !== null) {

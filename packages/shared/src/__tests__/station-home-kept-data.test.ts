@@ -79,6 +79,15 @@ describe('restoring the earlier data', () => {
     expect(readKeptHomeDataRecord(keptDir)?.phase).toBe('replaced');
   });
 
+  it('is not repeated, nor mistaken for later work, when only its note was lost', () => {
+    const { replacedDir } = restore();
+    expect(restore().replacedDir).toBe(replacedDir);
+    expect(readdirSync(keptDir).sort()).toEqual(['record.json', 'replaced-1']);
+    write(join(home, 'projects', 'mine', 'project.json'), '"mine"');
+    expect(() => restore()).toThrow(StationHomeNewerDataError);
+    expect(read('projects', 'mine', 'project.json')).toBe('"mine"');
+  });
+
   it('leaves the home exactly as it was when the copy fails', () => {
     const before = stationHomeStateFingerprint(home);
     expect(() => restore({ afterRemove: fails })).toThrow('could not be');

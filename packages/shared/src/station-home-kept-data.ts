@@ -13,7 +13,14 @@
  *   space and cannot stop halfway through a file.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { writeJsonDurably } from './durable-json-file.js';
 import { fsyncDirectorySync } from './fs-windows-compat.js';
@@ -151,4 +158,91 @@ export function nextReplacedDirectory(keptDir: string): string {
         .map((name) => Number(name.slice('replaced-'.length)))
     : [];
   return `replaced-${Math.max(0, ...used) + 1}`;
+}
+
+/** One update's kept copies, for a person to see and remove. */
+export interface KeptHomeData {
+  id: string;
+  path: string;
+  bytes: number;
+  /** When the update was settled or first failed; null without a record. */
+  since: string | null;
+  /** A restore stopped partway: the copy is needed to undo it. */
+  inUse: boolean;
+}
+
+function bytesBelow(path: string): number {
+  const stats = lstatSync(path);
+  if (!stats.isDirectory() || stats.isSymbolicLink()) return stats.size;
+  return readdirSync(path).reduce(
+    (total, name) => total + bytesBelow(join(path, name)),
+    0,
+  );
+}
+
+export function listKeptHomeData(homeDir: string): KeptHomeData[] {
+  const root = keptHomeDataRoot(homeDir);
+  if (!existsSync(root)) return [];
+  return readdirSync(root)
+    .sort()
+    .flatMap((id) => {
+      const path = join(root, id);
+      const copies = lstatSync(path).isDirectory()
+        ? readdirSync(path).filter((name) => name !== RECORD_FILE)
+        : [];
+      if (copies.length === 0) return [];
+      let record: KeptHomeDataRecord | null = null;
+      let inUse = false;
+      try {
+        record = readKeptHomeDataRecord(path);
+        inUse = record?.phase === 'moving' || record?.phase === 'copying';
+      } catch {
+        // Unknown is needed: nothing says what the copy is for.
+        inUse = true;
+      }
+      return [
+        {
+          id,
+          path,
+          bytes: copies.reduce(
+            (total, name) => total + bytesBelow(join(path, name)),
+            0,
+          ),
+          since: record?.startedAt ?? null,
+          inUse,
+        },
+      ];
+    });
+}
+
+/** Deletes one update's kept copies. Only a person asks for this. */
+export function removeKeptHomeData(homeDir: string, id: string): KeptHomeData {
+  const kept = listKeptHomeData(homeDir).find((entry) => entry.id === id);
+  if (!kept) throw new Error(`no kept data named ${id} beside ${homeDir}`);
+  if (kept.inUse)
+    throw new Error(
+      `the kept data ${kept.path} is still needed to finish a restore; nothing was removed`,
+    );
+  rmSync(kept.path, { recursive: true, force: true });
+  return kept;
+}
+
+/**
+ * Removes what an automatic restore set aside, once a Station has run well on
+ * the result. Never a copy a person chose to leave, nor one from a home that
+ * was used after its update failed.
+ */
+export function pruneSettledKeptHomeData(homeDir: string): KeptHomeData[] {
+  return listKeptHomeData(homeDir).filter((kept) => {
+    if (kept.inUse) return false;
+    const record = readKeptHomeDataRecord(kept.path);
+    if (
+      record?.phase !== 'replaced' ||
+      record.newerData ||
+      record.keepUntilRemoved
+    )
+      return false;
+    rmSync(kept.path, { recursive: true, force: true });
+    return true;
+  });
 }
