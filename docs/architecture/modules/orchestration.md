@@ -1069,7 +1069,9 @@ taking any reset or handoff reserved for it along, and the chat then continues
 through the ordinary `continue-from-history` reset: a new Session, never the
 engine's saved conversation. `OrchestrationService.startChatAgain` first stops
 the old engine if its adapter still has it, and drops whatever it reports later.
-An unstarted reset opens as the chat did, also when its start failed.
+An unstarted reset opens as the chat did, also when its start failed. One left
+`indeterminate` takes no send, so it opens only while Start again can move past
+it.
 
 The context-delivery refusals above carry the closed
 `conversation-context-unavailable` code. Deliberate empty context and the

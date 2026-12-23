@@ -1,0 +1,21 @@
+{
+  "revision": "25f9bbd11c4a9990c9300623e3e43e08d06e3fc8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. Added when a reset left indeterminate still opens: only while Start again can move past it.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Re-read what the page says about resets, reserved Sessions and opening a chat. A reset left in an unknown state now opens the chat only while its failed start can be started again; before, it opened and then refused the send. No claim here changes.","inputs":["packages/monument/README.md","src-server/services/orchestration/conversation-lineage.ts"]}
+  ]
+}

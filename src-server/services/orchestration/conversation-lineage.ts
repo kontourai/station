@@ -197,13 +197,24 @@ function reservedTailRefusal(
   return undefined;
 }
 
-/** A reset whose new Session has not started: waiting, or its start failed. */
-const UNSTARTED_BOUNDARY_STATUSES: ReadonlySet<string> = new Set([
-  'reserved',
-  'claimed',
-  'failed',
-  'indeterminate',
-]);
+/**
+ * A reset whose new Session has not started and still can: it waits, or its
+ * start failed. One that ended without Station knowing how takes no send
+ * (`reservedTailRefusal`), so it counts only while its failed start is held:
+ * then the person can start the chat again.
+ */
+function resetCanStillStart(
+  store: EventStore,
+  reset: { readonly status: string; readonly successorSessionId: string },
+): boolean {
+  if (reset.status === 'indeterminate') {
+    const start = store
+      .sessionTurnBoundaryAuthority()
+      .heldSessionStart?.(reset.successorSessionId);
+    return start?.kind === 'available' && start.held;
+  }
+  return ['reserved', 'claimed', 'failed'].includes(reset.status);
+}
 
 /** The reset a person's "Start again" records, so a repeat finds it. */
 const START_AGAIN_KEY_PREFIX = 'start-again:';
@@ -1081,7 +1092,7 @@ export class ConversationLineage {
     if (
       reset &&
       (reset.policy === 'empty-next-cold-start' ||
-        !UNSTARTED_BOUNDARY_STATUSES.has(reset.status) ||
+        !resetCanStillStart(store, reset) ||
         store.readSessionByThread(tail.sessionId))
     )
       return undefined;
@@ -1131,11 +1142,11 @@ export class ConversationLineage {
       store.conversationContextBoundaryForSuccessor(reservedSessionId);
     if (
       !boundary ||
-      !UNSTARTED_BOUNDARY_STATUSES.has(boundary.status) ||
       boundary.policy !== 'empty-next-cold-start' ||
       boundary.conversationId !== conversationId ||
       boundary.successorSessionId !== reservedSessionId ||
-      boundary.predecessorSessionId !== tail.predecessorSessionId
+      boundary.predecessorSessionId !== tail.predecessorSessionId ||
+      !resetCanStillStart(store, boundary)
     )
       return undefined;
     return tail.predecessorSessionId;
