@@ -709,7 +709,10 @@ describe('ConnectionInspector Interface', () => {
       partial: true,
       retry: 'on-next-inspection',
       connections: [
-        expect.objectContaining({ status: 'missing_prerequisites' }),
+        expect.objectContaining({
+          status: 'degraded',
+          prerequisites: [expect.objectContaining({ status: 'error' })],
+        }),
       ],
     });
   });

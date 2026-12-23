@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
 import {
+  parseStationMachineFacts,
+  type StationMachineFacts,
+} from '@kontourai/station-contracts/system-status';
+import {
   sshEnvironmentConnectDuration,
   sshEnvironmentOps,
 } from '../../telemetry/metrics.js';
@@ -88,6 +92,8 @@ export type SshEnvironmentState =
       // or reused a Station this feature owns. Omitted entirely for
       // `attach` profiles (AC4 back-compat).
       serverKind?: 'managed' | 'external';
+      /** The OS and architecture the worker probe reported on this connect. */
+      machine?: StationMachineFacts;
     }
   | { phase: 'error'; reason: ErrorReason; action: string }
   | {
@@ -476,6 +482,10 @@ export class SshEnvironmentService {
         signal,
       );
       signal.throwIfAborted();
+      const machine = parseStationMachineFacts({
+        platform: worker.platform,
+        arch: worker.arch,
+      });
       this.#states.set(profile.id, {
         phase: 'connected',
         localUrl: tunnelState.localUrl,
@@ -484,6 +494,7 @@ export class SshEnvironmentService {
         bootId: worker.bootId,
         connectedAt: new Date(this.#now()).toISOString(),
         ...(serverKind ? { serverKind } : {}),
+        ...(machine ? { machine } : {}),
       });
       this.#record('connect', 'success');
       this.#duration.record(this.#now() - started, {
