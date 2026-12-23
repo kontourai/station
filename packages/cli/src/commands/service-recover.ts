@@ -69,7 +69,7 @@ function describeCopies({ copies }: KeptHomeData): string[] {
  * so its place is always said. How to delete it is said only when nothing is
  * undecided: until then any copy may turn out to be the good one.
  */
-export function describeKeptHomeData(
+function describeKeptHomeData(
   kept: readonly KeptHomeData[],
   undecided: boolean,
 ): string[] {
