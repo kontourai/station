@@ -7,9 +7,9 @@ import type { ChildTranscriptRow } from './transcript-child-work';
  * At most one per turn, and only a state the row model already carries:
  * `failed` is the durable projection's own `runtimeError` part marker on a
  * reply row; `subagent` is a standalone sub-agent row the transcript renders
- * inside the turn. A failure outranks a sub-agent.
+ * inside the turn. A recorded unknown outcome takes precedence over both.
  */
-export type TranscriptTurnMarker = 'failed' | 'subagent';
+export type TranscriptTurnMarker = 'unknown' | 'failed' | 'subagent';
 
 /** One user turn of the live transcript, located in the full row model. */
 export interface TranscriptTurnLandmark {
@@ -76,8 +76,8 @@ export function transcriptTurnLandmarks(
         rowIndex: number;
         prompt: string;
         reply?: string;
-        failed: boolean;
-        subagent: boolean;
+        marker?: TranscriptTurnMarker;
+        sessionId?: string;
       }
     | undefined;
   const close = (endRowIndex: number) => {
@@ -89,11 +89,7 @@ export function transcriptTurnLandmarks(
       endRowIndex,
       prompt: open.prompt,
       ...(open.reply ? { reply: open.reply } : {}),
-      ...(open.failed
-        ? { marker: 'failed' as const }
-        : open.subagent
-          ? { marker: 'subagent' as const }
-          : {}),
+      ...(open.marker ? { marker: open.marker } : {}),
     });
   };
   for (let index = start; index < rows.length; index++) {
@@ -114,17 +110,23 @@ export function transcriptTurnLandmarks(
           stationSentNote(row.message)?.label ??
           compactTurnText(textOf(row.message), PROMPT_EXCERPT) ??
           (row.message.attachments?.length ? 'Attachment' : 'Empty message'),
-        failed: false,
-        subagent: false,
+        sessionId: row.message.sessionId,
       };
       continue;
     }
     if (!open) continue;
     if (row.kind === 'subagent') {
-      open.subagent = true;
+      open.marker ??= 'subagent';
       continue;
     }
-    if (rowFailed(row)) open.failed = true;
+    if (
+      row.kind === 'message:system' &&
+      row.message.turnObservationLost &&
+      row.message.turnId === open.turnId &&
+      (!open.sessionId || open.sessionId === row.message.sessionId)
+    )
+      open.marker = 'unknown';
+    if (rowFailed(row) && open.marker !== 'unknown') open.marker = 'failed';
     if (!open.reply && row.kind === 'message:assistant')
       open.reply = compactTurnText(textOf(row.message), REPLY_EXCERPT);
   }

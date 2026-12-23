@@ -44,5 +44,6 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'sessionPersonReads',
   'taskResume',
   'troubleshootPrepare',
+  'usageConnectionFilters',
   'webPushNotifications',
 ]);

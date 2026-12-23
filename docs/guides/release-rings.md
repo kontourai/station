@@ -356,6 +356,10 @@ until the checks pass.
 
 ## Publish a release candidate
 
+**Never promote `v0.2.0-rc.4` or an earlier candidate to Stable.** Those
+candidates were built before Stable had its own updater key. Cut a new candidate
+instead.
+
 Release actions require an authorized release handoff. Use a clean sibling
 worktree and an exact reviewed main source with successful full qualification.
 Choose an unused base from current repository/provider state; these tags are

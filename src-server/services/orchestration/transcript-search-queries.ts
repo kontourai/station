@@ -82,6 +82,11 @@ export function queryTranscriptMessages(
   const turnAnchor = `(SELECT e.id FROM orchestration_events e
                   WHERE e.thread_id = s.thread_id AND e.turn_id = s.turn_id
                     AND e.method = 'turn.started' LIMIT 1)`;
+  // A name a person gave the conversation outranks its automatic title.
+  const personName = `(SELECT n.name FROM orchestration_conversation_names n
+                  WHERE n.conversation_id = COALESCE(
+                    (SELECT cs.conversation_id FROM orchestration_conversation_sessions cs
+                      WHERE cs.session_id = h.thread_id), h.thread_id))`;
   const overflow = bounded
     ? `(${['s.thread_id', 's.event_id', 's.turn_id', 's.created_at', 'h.agent_slug', 'h.project_slug', 'p.provider', turnAnchor].map((name) => `coalesce(length(CAST(${name} AS BLOB)), 0) > 256`).join(' OR ')} OR length(CAST(s.role AS BLOB)) > 9 OR length(CAST(s.content AS BLOB)) > 131072)`
     : '0';
@@ -93,7 +98,7 @@ export function queryTranscriptMessages(
                 ${column('s.turn_id')} AS turn_id, ${column('s.role', 9)} AS role, ${column('s.content', 131072)} AS content,
                 ${column('s.created_at')} AS created_at, ${column('h.agent_slug')} AS agent_slug,
                 ${column('h.project_slug')} AS project_slug, ${column('p.provider')} AS provider,
-                ${column('h.title', 1024)} AS title,
+                ${column(`COALESCE(${personName}, h.title)`, 1024)} AS title,
                 ${overflow} AS oversized,
                 ${column(turnAnchor)} AS turn_anchor_id
            FROM orchestration_message_search_v3 s

@@ -82,11 +82,7 @@ export const MUTATIONS = [
       {
         path: 'src-server/services/infra/managed-engine-workspace.ts',
         change: (source) =>
-          exactReplace(
-            source,
-            'return realpath(workspace);',
-            'return realpath(home);',
-          ),
+          exactReplace(source, '  return last;\n}', '  return realHome;\n}'),
       },
     ],
   },
@@ -176,7 +172,7 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            'if (this.paused) this.outputIncomplete = true;',
+            '      if (this.paused || this.startupReadPaused) this.outputIncomplete = true;\n',
             '',
           ),
       },
@@ -192,9 +188,13 @@ export const MUTATIONS = [
         path: 'src-server/adapters/node-pty-adapter.ts',
         change: (source) =>
           exactReplace(
-            source,
-            'outputIncomplete: this.outputIncomplete,',
-            'outputIncomplete: false,',
+            exactReplace(
+              source,
+              '            outputIncomplete: this.outputIncomplete,\n          });\n      });',
+              '            outputIncomplete: false,\n          });\n      });',
+            ),
+            '        outputIncomplete: this.outputIncomplete,\n      }),\n    );',
+            '        outputIncomplete: false,\n      }),\n    );',
           ),
       },
     ],
@@ -225,8 +225,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            '          if (event.outputIncomplete) {',
-            '          if (false) {',
+            '      if (event.outputIncomplete) {',
+            '      if (false) {',
           ),
       },
     ],
@@ -335,8 +335,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            '    if (this.appendScheduled) {\n      this.pendingAppends = [];\n      this.appendScheduled = false;\n    }\n    const task = this.queue.then(() => this.readSnapshot(fromSeq));',
-            '    const task = this.queue.then(() => this.readSnapshot(fromSeq));',
+            '    if (this.appendScheduled) {\n      this.pendingAppends = [];\n      this.appendScheduled = false;\n    }\n    const task',
+            '    const task',
           ),
       },
     ],
@@ -865,7 +865,7 @@ export const MUTATIONS = [
       'is visible and hittable while the hover-revealed row is hidden (delayed entry)',
     files: [
       {
-        path: 'src-ui/src/components/chat/chat.css',
+        path: 'src-ui/src/components/control-surfaces.css',
         change: (source) =>
           exactReplace(
             source,
@@ -1056,8 +1056,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            "        if ((state.attempted[publisher] ?? '') >= today) continue;",
-            '',
+            '          state.attempted[publisher] === today ||\n          state.reported[publisher] === snapshot.day\n',
+            '          false\n',
           ),
       },
     ],
@@ -1108,8 +1108,8 @@ export const MUTATIONS = [
           exactReplace(
             exactReplace(
               source,
-              'while (bytes > TELEMETRY_OUTBOX_LIMITS.maxBytes && entries.length)',
-              'while (false && entries.length)',
+              '          bytes > TELEMETRY_OUTBOX_LIMITS.maxBytes &&\n',
+              '          false &&\n',
             ),
             'maxBytes: TELEMETRY_OUTBOX_LIMITS.maxBytes, label:',
             'maxBytes: TELEMETRY_OUTBOX_LIMITS.maxBytes * 2, label:',
@@ -1121,7 +1121,7 @@ export const MUTATIONS = [
     id: 'telemetry-muted-headless-notice',
     test: 'src-server/services/__tests__/telemetry-publishers.test.ts',
     failure:
-      'notice is recorded once per inventory and desktop/web must record the shown revision before Lite',
+      'a headless start prints its sharing notice once even with stdout logs off',
     files: [
       {
         path: 'src-server/utils/logger.ts',
@@ -1144,9 +1144,13 @@ export const MUTATIONS = [
         path: 'src-server/telemetry.ts',
         change: (source) =>
           exactReplace(
-            source,
-            '  assertHostedPersistenceBeforeSchemaSync(homeDir, env);',
-            '',
+            exactReplace(
+              source,
+              '    assertHostedPersistenceBeforeSchemaSync(homeDir, env);\n    saved =',
+              '    saved =',
+            ),
+            '      assertHostedPersistenceBeforeSchemaSync(homeDir, env);\n      ensureStation',
+            '      ensureStation',
           ),
       },
     ],
@@ -1175,8 +1179,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            '  const sdk = (options.createSdk ?? createSdk)(resourceAttributes, endpoint);',
-            '  await identity;\n  const sdk = (options.createSdk ?? createSdk)(resourceAttributes, endpoint);',
+            '  let sdk: TelemetrySdk;\n',
+            '  await identity;\n  let sdk: TelemetrySdk;\n',
           ),
       },
     ],
@@ -1423,8 +1427,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            'length == 3 and all(.value.result == "success")',
-            'length == 3 and all(.value.result == "success" or .value.result == "skipped")',
+            '(.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped")',
+            '.["fast-checks-shard"].result == "skipped"',
           ),
       },
     ],
@@ -1466,17 +1470,14 @@ export const MUTATIONS = [
   },
   {
     id: 'empty-dock-new-chat-action',
-    test: 'src-ui/src/__tests__/ChatDockContentArea.test.tsx',
-    failure: 'starts a chat through the empty dock action',
+    test: 'src-ui/src/__tests__/ChatDockHeaderCollapse.test.tsx',
+    failure:
+      'is the icon-only New chat action, and it opens the start composer',
     files: [
       {
-        path: 'src-ui/src/components/chat-dock/ChatDockContentArea.tsx',
+        path: 'src-ui/src/components/chat-dock/ChatDockHeader.tsx',
         change: (source) =>
-          exactReplace(
-            source,
-            'onClick={() => onNewChat()}',
-            'onClick={() => {}}',
-          ),
+          exactReplace(source, '            chatControls.onNewChat();\n', ''),
       },
     ],
   },
@@ -1527,8 +1528,8 @@ export const MUTATIONS = [
           );
           return exactReplace(
             changed,
-            'return _apiBase;',
-            'return observedBase || _apiBase;',
+            '  }\n  return _apiBase;',
+            '  }\n  return observedBase || _apiBase;',
           );
         },
       },
@@ -1684,13 +1685,12 @@ export const MUTATIONS = [
   // exit 0 until a premise assertion was added.
   //
   // WHAT BEING IN THIS LIST DOES AND DOES NOT MEAN, stated because "registered
-  // in the mutation lane" reads as enforcement and is not. Nothing invokes this
-  // list: `test:mutation:smoke` is referenced by documentation and by hand, and
-  // `scripts/__tests__/test-mutations.test.ts` — the one thing a gate does run —
-  // exercises this driver's own logic and never touches `MUTATIONS`. So an entry
-  // here is a hand-runnable check and an executable record of the exact defect
-  // and the exact assertion that catches it. It is not a guard, and nothing
-  // notices if the property it describes stops holding.
+  // in the mutation lane" reads as enforcement and is not. No gate injects these
+  // defects: `test:mutation:smoke` is run by hand. What a gate does run,
+  // `scripts/__tests__/test-mutations.test.ts`, applies every edit in memory and
+  // checks that the named test still exists. So a moved landmark or a renamed
+  // test fails there, but only a run shows that the assertion still catches the
+  // defect.
   //
   // Which is also why the seven per-read mutations this file's #1642 arrangements
   // were verified against are absent rather than "covered by these two": all nine
@@ -1721,12 +1721,16 @@ export const MUTATIONS = [
   {
     id: 'readiness-lazy-decoy-absent',
     test: 'src-ui/src/__tests__/RouteViewReadiness.adapterScreens.test.tsx',
-    failure: 'the quoted failure text is a VISIBLE failure, not index zero',
+    failure: 'reports the visible named failure beside other and hidden errors',
     files: [
       {
         path: 'src-ui/src/__tests__/RouteViewReadiness.adapterScreens.test.tsx',
         change: (source) =>
-          exactReplace(source, 'decoy + failure,', 'failure,'),
+          exactReplace(
+            source,
+            'inbox + `<section hidden>${hidden}</section>` + actions,',
+            'inbox + actions,',
+          ),
       },
     ],
   },
@@ -1766,15 +1770,15 @@ export const MUTATIONS = [
     id: 'terminal-remote-admission-guard',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
     failure:
-      'production terminal gateway refuses paired remote devices until admission prerequisites exist',
+      'production terminal ticket mint refuses a current member-bound device with terminal scope',
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
         change: (source) =>
           exactReplace(
             source,
-            'isOperatorInPersonNotAgent(request) && isRequestPrincipalCurrent(request);',
-            'isRequestPrincipalCurrent(request);',
+            '        isTerminalOperator(request, identifyDevice) &&\n',
+            '',
           ),
       },
     ],
@@ -1782,7 +1786,7 @@ export const MUTATIONS = [
   {
     id: 'terminal-linux-tty-acceptance',
     test: 'src-server/adapters/__tests__/pty-process-groups.test.ts',
-    failure: 'accepts concrete tty pts/3',
+    failure: 'accepts concrete tty pts/3 and terminates its owned group',
     files: [
       {
         path: 'src-server/adapters/pty-process-groups.ts',
@@ -1798,7 +1802,7 @@ export const MUTATIONS = [
   {
     id: 'terminal-macos-tty-acceptance',
     test: 'src-server/adapters/__tests__/pty-process-groups.test.ts',
-    failure: 'accepts concrete tty ttys003',
+    failure: 'accepts concrete tty ttys003 and terminates its owned group',
     files: [
       {
         path: 'src-server/adapters/pty-process-groups.ts',
@@ -1862,34 +1866,29 @@ export const MUTATIONS = [
   },
   {
     id: 'terminal-peer-pending-cap',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
+    test: 'src-server/services/terminal/__tests__/terminal-tickets.test.ts',
     failure:
-      'pending sockets do not consume authenticated capacity and concurrent auth cannot exceed it',
+      'outstanding tickets are bounded per identity and in total; expiry frees them',
     files: [
       {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
+        path: 'src-server/services/terminal/terminal-tickets.ts',
         change: (source) =>
-          exactReplace(
-            source,
-            '(this.pendingPeers.get(peer) ?? 0) >= 8 ||',
-            'false ||',
-          ),
+          exactReplace(source, 'held >= this.maxPerIdentity || ', ''),
       },
     ],
   },
   {
     id: 'terminal-auth-timeout-close',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
-    failure:
-      'auth timeout terminates a peer that ignores the close handshake promptly',
+    test: 'src-server/services/terminal/__tests__/terminal-gateway-admission.test.ts',
+    failure: 'a refused peer that ignores the close handshake is terminated',
     files: [
       {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
+        path: 'src-server/services/terminal/terminal-channel-connection.ts',
         change: (source) =>
           exactReplace(
             source,
-            'const terminate = setTimeout(() => ws.terminate(), 100);',
-            'const terminate = setTimeout(() => ws.terminate(), 30000);',
+            'setTimeout(() => ws.terminate(), graceMs)',
+            'setTimeout(() => ws.terminate(), 30000)',
           ),
       },
     ],
@@ -1995,15 +1994,15 @@ export const MUTATIONS = [
   {
     id: 'terminal-production-http-auth',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
-    failure: 'production terminal gateway authenticates through HTTP admission',
+    failure: 'production terminal ticket mint refuses account credentials',
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
         change: (source) =>
           exactReplace(
             source,
-            '          const response = await context.app.fetch(request, { incoming });\n          return response.status === 204 && authorizeTerminalRequest(request)\n            ? request\n            : undefined;',
-            '          return request;',
+            '        !authorizeTerminalRequest(request) ||\n',
+            '',
           ),
       },
     ],
@@ -2019,8 +2018,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            "            terminalScopeAllows(\n              context.environmentSecurityService.resolveGrantedScope(\n                principal.credential,\n              ) ?? '',\n              operation,\n            )",
-            '            true',
+            '          terminalScopeAllows(terminalScopeFor(request), operation) &&\n          // An engine',
+            '          // An engine',
           ),
       },
     ],
@@ -2038,52 +2037,40 @@ export const MUTATIONS = [
       },
     ],
   },
+  // `terminal-auth-timeout-throttle` is retired. A single-use ticket is redeemed
+  // before the upgrade, so no unauthenticated socket exists to time out, and no
+  // admission state is keyed by network address. Ticket expiry and the
+  // outstanding-ticket limits below bound the same abuse.
   {
     id: 'terminal-pending-cap',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
+    test: 'src-server/services/terminal/__tests__/terminal-tickets.test.ts',
     failure:
-      'pending authentication has a separate global budget and releases a slot on success',
+      'outstanding tickets are bounded per identity and in total; expiry frees them',
     files: [
       {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
+        path: 'src-server/services/terminal/terminal-tickets.ts',
         change: (source) =>
           exactReplace(
             source,
-            '        this.pendingSockets.size >= 32 ||',
-            '        false ||',
+            ' || this.entries.size >= this.maxOutstanding',
+            '',
           ),
       },
     ],
   },
   {
     id: 'terminal-authenticated-cap',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
+    test: 'src-server/services/terminal/__tests__/terminal-gateway-admission.test.ts',
     failure:
-      'pending sockets do not consume authenticated capacity and concurrent auth cannot exceed it',
+      'shares identity and reserved capacity across listeners and restores heartbeat after teardown and remount',
     files: [
       {
         path: 'src-server/services/terminal/terminal-gateway.ts',
         change: (source) =>
           exactReplace(
             source,
-            '        this.connections.size >= 64 ||',
-            '        this.wss.clients.size >= 64 ||',
-          ),
-      },
-    ],
-  },
-  {
-    id: 'terminal-auth-timeout-throttle',
-    test: 'src-server/services/terminal/__tests__/terminal-gateway.process.test.ts',
-    failure: 'auth timeouts count toward peer failure throttling',
-    files: [
-      {
-        path: 'src-server/services/terminal/terminal-gateway.ts',
-        change: (source) =>
-          exactReplace(
-            source,
-            '    const timeout = setTimeout(() => {\n      this.limiter.recordFailure(peer);',
-            '    const timeout = setTimeout(() => {',
+            '      total < this.limits.connections &&\n',
+            '',
           ),
       },
     ],
@@ -2132,8 +2119,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            "    // Wire headers are outside channel credit. Pause data on socket backlog;\n    // the heartbeat retries the same journal sequence after the socket drains.\n    if (\n      value instanceof Uint8Array &&\n      this.ws.bufferedAmount > 32 * TERMINAL_WINDOW_BYTES\n    )\n      return false;\n    if (this.ws.bufferedAmount > 32 * TERMINAL_WINDOW_BYTES + 256 * 1024) {\n      this.ws.close(4429, 'terminal_output_capacity');\n      return false;\n    }",
-            "    if (this.ws.bufferedAmount > 256 * 1024) {\n      this.ws.close(4429, 'terminal_output_capacity');\n      return false;\n    }",
+            '    if (\n      value instanceof Uint8Array &&\n      this.ws.bufferedAmount > 32 * TERMINAL_WINDOW_BYTES\n    )\n      return false;\n    if (this.ws.bufferedAmount > 32 * TERMINAL_WINDOW_BYTES + 256 * 1024) {',
+            '    if (this.ws.bufferedAmount > 256 * 1024) {',
           ),
       },
     ],
@@ -2159,14 +2146,14 @@ export const MUTATIONS = [
     id: 'terminal-socket-credential-kind',
     test: 'src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts',
     failure:
-      'production terminal socket refuses account credentials before HTTP forwarding',
+      'production terminal ticket mint refuses personal-token credentials',
     files: [
       {
         path: 'src-server/runtime/routes/runtime-routes.ts',
         change: (source) =>
           exactReplace(
             source,
-            '          if (\n            !(await credentialAuthorizedForScope(\n              context.environmentSecurityService,\n              PAIRING_SCOPE_TERMINAL_OPERATE,\n              credential,\n            ))\n          )\n            return undefined;',
+            '        !refusedOnWebSocket(identifyDevice(principal.credential)) &&\n',
             '',
           ),
       },
@@ -2183,8 +2170,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            'await this.makeRoom(1, principal);',
-            'void principal;',
+            '        ...this.storage(),\n      });\n      await this.makeRoom(record, principal);\n      this.records.set(record.terminalId, record);\n      await this.persist();\n      try {',
+            '        ...this.storage(),\n      });\n      this.records.set(record.terminalId, record);\n      await this.persist();\n      try {',
           ),
       },
     ],
@@ -2218,10 +2205,10 @@ export const MUTATIONS = [
           exactReplace(
             exactReplace(
               source,
-              "        if (\n          principal !== undefined &&\n          !(await this.authority.authorize(principal, record, 'operate'))\n        )\n          continue;\n",
+              "          if (\n            principal !== undefined &&\n            !(await this.authority.authorize(principal, record, 'operate'))\n          )\n            continue;\n",
               '',
             ),
-            "      if (principal !== undefined)\n        await this.check(principal, victim, 'operate');\n",
+            "        if (principal !== undefined)\n          await this.check(principal, victim, 'operate');\n",
             '',
           ),
       },
@@ -2237,8 +2224,8 @@ export const MUTATIONS = [
         change: (source) =>
           exactReplace(
             source,
-            'await terminatePtyProcessGroups(this.pid, () => !this.exited);',
-            "this.pty.kill('SIGKILL');",
+            '        await terminatePtyProcessGroups(\n          this.pid,\n          () => !this.exited,\n          this.controllingTty,\n        );',
+            "        this.pty.kill('SIGKILL');",
           ),
       },
     ],

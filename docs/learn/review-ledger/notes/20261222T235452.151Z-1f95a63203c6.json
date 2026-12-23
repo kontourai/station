@@ -1,0 +1,7 @@
+{
+  "revision": "8b934c62df75ff54afa4202e8a986339a88ada14",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"The cited file gained only the microphone and transcription tests inside VoiceFeaturesSection. NotificationsSection, its push switch and delivery settings are unchanged.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/views/settings/VoiceFeaturesSection.tsx"]}
+  ]
+}

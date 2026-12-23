@@ -1,0 +1,7 @@
+{
+  "revision": "62f5fa300b1da476c85cec46a8a18a248381f537",
+
+  "notes": [
+    {"path":"docs/decisions/nightly-is-a-channel.md","note":"Checked the owner quote and approval against the 2026-12-22 messages, and What exists today against channel-ports.json, the packaged upgrade check in lifecycle.ts, the shared TAURI_SIGNING secrets in the Nightly and release workflows, and the version-code rules in native-releases.md. Everything under Target is unshipped policy.","inputs":["docs/decisions/nightly-is-a-channel.md","docs/decisions/rc-promotion-provenance.md"]}
+  ]
+}
