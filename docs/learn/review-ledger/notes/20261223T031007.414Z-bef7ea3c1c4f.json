@@ -1,0 +1,7 @@
+{
+  "revision": "82bdbc5bdb04b4092a9bd3fae78fdfc7c75721f2",
+
+  "notes": [
+    {"path":"README.md","note":"Checked that the README's install and channel statements still match the Nightly and channel port guides, which gained only a pointer to a decision that has not shipped.","inputs":["README.md","docs/guides/nightly.md","docs/guides/release-channel-ports.md"]}
+  ]
+}
