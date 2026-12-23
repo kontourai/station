@@ -12,6 +12,7 @@ import { BUILTIN_ACP_ENGINES } from '../../src-server/providers/llm/builtin-acp-
 import { NATIVE_ENGINE_CANDIDATES } from '../../src-server/runtime/bootstrap/native-engine-adoption.js';
 import {
   assertNoHostEngines,
+  assertNoHostSignIn,
   HOST_ENGINE_PROGRAMS,
   hiddenHostEnginesEnv,
 } from '../lib/e2e-host-engines.mjs';
@@ -46,12 +47,36 @@ describe('a browser suite cannot reach the engines on this computer', () => {
       { PATH: [bin, plain, '/not/there'].join(delimiter) },
       folder(),
     );
-    const [shown, ...rest] = hidden.env.PATH.split(delimiter);
+    const [probe, shown, ...rest] = hidden.env.PATH.split(delimiter);
+    expect(readdirSync(probe)).toEqual([]);
     expect(readdirSync(shown)).toEqual(['node']);
     expect(existsSync(join(shown, 'node'))).toBe(true);
     expect(rest).toEqual([plain, '/not/there']);
     // Without this Station also reads the login shell and the install folders.
     expect(hidden.env.STATION_DISABLE_LOGIN_PATH_RESOLVE).toBe('1');
+  });
+
+  test('no way to a real sign-in is handed on', async () => {
+    const signedIn = {
+      PATH: '',
+      USER: 'someone',
+      LOGNAME: 'someone',
+      ANTHROPIC_API_KEY: 'key',
+      ANTHROPIC_AUTH_TOKEN: 'token',
+      CLAUDE_CODE_OAUTH_TOKEN: 'token',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: '',
+      OPENAI_API_KEY: 'key',
+    };
+    const { env } = hiddenHostEnginesEnv(signedIn, folder());
+    const given: Record<string, string | undefined> = { ...signedIn, ...env };
+    // The Keychain is asked for this name.
+    expect(given.USER).toBe('station-e2e');
+    expect(given.LOGNAME).toBe('station-e2e');
+    expect(
+      Object.keys(signedIn).filter(
+        (name) => /KEY|TOKEN|STORAGE/.test(name) && given[name] !== undefined,
+      ),
+    ).toEqual([]);
   });
 
   test('only the live smoke keeps them', () => {
@@ -97,5 +122,59 @@ describe('a browser suite cannot reach the engines on this computer', () => {
     await expect(
       assertNoHostEngines('http://station', {}, answers(late, late, late)),
     ).rejects.toThrow(/Could not check .*: timed_out\./);
+  });
+
+  const catalog = (auth: string, cli = 'installed') =>
+    answers({
+      success: true,
+      data: ['claude', 'codex'].map((id) => ({
+        id,
+        prerequisites: [
+          { id: `${id}-cli`, status: cli },
+          { id: `${id}-auth`, status: auth },
+        ],
+      })),
+    });
+
+  test('a Station that reaches a real sign-in stops the run, and the stand-ins go again', async () => {
+    const probe = folder();
+    const seen: string[][] = [];
+    const looking = (fetchImpl: ReturnType<typeof catalog>) =>
+      vi.fn((...args: unknown[]) => {
+        seen.push(readdirSync(probe).sort());
+        return fetchImpl(...args);
+      });
+    await expect(
+      assertNoHostSignIn(
+        'http://station',
+        {},
+        probe,
+        looking(catalog('installed')),
+      ),
+    ).rejects.toThrow(/can use a real claude sign-in on this computer/);
+    await expect(
+      assertNoHostSignIn(
+        'http://station',
+        {},
+        probe,
+        looking(catalog('missing')),
+      ),
+    ).resolves.toBeUndefined();
+    expect(seen).toEqual([
+      ['claude', 'codex'],
+      ['claude', 'codex'],
+    ]);
+    expect(readdirSync(probe)).toEqual([]);
+  });
+
+  test('a look that did not see the stand-in proves nothing, so it stops the run', async () => {
+    await expect(
+      assertNoHostSignIn(
+        'http://station',
+        {},
+        folder(),
+        catalog('missing', 'missing'),
+      ),
+    ).rejects.toThrow(/did not see the stand-in/);
   });
 });

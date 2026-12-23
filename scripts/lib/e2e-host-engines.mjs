@@ -5,15 +5,20 @@
  * that presses the wrong button could run a real program on a real account.
  *
  * Suites therefore get a PATH without any engine program, told not to look
- * elsewhere, and are refused if their Station still finds one. `smoke-live` is
- * the one suite that means to use the installed engines.
+ * elsewhere, and none of the ways to a real sign-in: the macOS Keychain (looked
+ * up by user name and config folder) and the sign-in variables. A run is refused
+ * if its Station still finds an engine or a sign-in. `smoke-live` is the one
+ * suite that means to use the installed engines.
  */
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  rmSync,
   symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -44,18 +49,30 @@ export const HOST_ENGINE_PROGRAMS = Object.freeze([
   'auggie',
 ]);
 
+/** Variables that sign an engine in, or point it at another sign-in. */
+const SIGN_IN_VARIABLES = [
+  'ANTHROPIC_API_KEY',
+  'ANTHROPIC_AUTH_TOKEN',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'CLAUDE_SECURESTORAGE_CONFIG_DIR',
+  'OPENAI_API_KEY',
+];
+
 const isEngineProgram = (name) =>
   HOST_ENGINE_PROGRAMS.includes(name.replace(/\.(exe|cmd|bat|ps1)$/i, ''));
 
 /**
  * The environment that hides the host's engines. A PATH folder holding one is
  * replaced by a folder of links to everything else in it, so Node, Git and the
- * rest still run. `remove` is the folder to delete afterwards.
+ * rest still run. `remove` is the folder to delete afterwards, and `probe` an
+ * empty PATH folder for `assertNoHostSignIn`.
  */
 export function hiddenHostEnginesEnv(
   env = process.env,
   root = mkdtempSync(join(tmpdir(), 'station-e2e-path-')),
 ) {
+  const probe = join(root, 'probe');
+  mkdirSync(probe);
   const folders = (env.PATH ?? '').split(delimiter).filter(Boolean);
   const path = folders.map((folder, index) => {
     let names;
@@ -76,10 +93,16 @@ export function hiddenHostEnginesEnv(
   });
   return {
     env: {
-      PATH: path.join(delimiter),
+      PATH: [probe, ...path].join(delimiter),
       STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
+      // The Keychain holds an engine's sign-in under the user's name.
+      USER: 'station-e2e',
+      LOGNAME: 'station-e2e',
+      // `undefined` erases a variable: `spawn` leaves such a key out.
+      ...Object.fromEntries(SIGN_IN_VARIABLES.map((name) => [name, undefined])),
     },
     remove: root,
+    probe,
   };
 }
 
@@ -119,4 +142,50 @@ export async function assertNoHostEngines(
   throw new Error(
     `Could not check that this suite's Station sees no real engine: ${seen}.`,
   );
+}
+
+/** Engines whose sign-in Station reads itself, without running their program. */
+const SIGN_IN_ENGINES = ['claude', 'codex'];
+
+/**
+ * Refuse a run whose Station can reach a real sign-in. Station only looks for
+ * one when the engine's program is there, so a stand-in that does nothing is
+ * shown to it for this one question: a spec that brings its own stub would
+ * otherwise be the first to find out.
+ */
+export async function assertNoHostSignIn(
+  baseUrl,
+  headers,
+  probe,
+  fetchImpl = globalThis.fetch,
+) {
+  const standIns = SIGN_IN_ENGINES.map((name) => join(probe, name));
+  try {
+    for (const standIn of standIns) {
+      writeFileSync(standIn, '#!/bin/sh\nexit 1\n');
+      chmodSync(standIn, 0o755);
+    }
+    const response = await fetchImpl(
+      `${baseUrl}/api/connections/agents/catalog`,
+      {
+        headers,
+      },
+    );
+    const { data } = response.ok ? await response.json() : {};
+    for (const name of SIGN_IN_ENGINES) {
+      const checks = data?.find(({ id }) => id === name)?.prerequisites ?? [];
+      const status = (part) =>
+        checks.find(({ id }) => id === `${name}-${part}`)?.status;
+      if (status('cli') !== 'installed')
+        throw new Error(
+          `Could not check that this suite's Station reaches no real ${name} sign-in: ${response.ok ? 'it did not see the stand-in' : `HTTP ${response.status}`}.`,
+        );
+      if (status('auth') === 'installed')
+        throw new Error(
+          `This suite's Station can use a real ${name} sign-in on this computer, so a test could spend it. Find where Station read it (the Keychain, a config folder or a variable) and hide it in scripts/lib/e2e-host-engines.mjs.`,
+        );
+    }
+  } finally {
+    for (const standIn of standIns) rmSync(standIn, { force: true });
+  }
 }

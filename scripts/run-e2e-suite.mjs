@@ -48,6 +48,7 @@ import {
 } from './lib/bounded-capture.mjs';
 import {
   assertNoHostEngines,
+  assertNoHostSignIn,
   hiddenHostEnginesEnv,
 } from './lib/e2e-host-engines.mjs';
 import { copyBoundedE2EEvidence } from './lib/e2e-latest-evidence.mjs';
@@ -2969,11 +2970,13 @@ async function main() {
       uiPort,
       operatorCredential,
     });
-    if (hiddenEngines)
-      await assertNoHostEngines(
-        `http://localhost:${serverPort}`,
-        e2eOperatorAuthorizationHeaders(operatorCredential),
-      );
+    if (hiddenEngines) {
+      const station = `http://localhost:${serverPort}`;
+      const headers = e2eOperatorAuthorizationHeaders(operatorCredential);
+      // The sign-in first: its stand-ins are gone again when engines are sought.
+      await assertNoHostSignIn(station, headers, hiddenEngines.probe);
+      await assertNoHostEngines(station, headers);
+    }
     // Ordinary suites exercise an established, ready Station. Persist the
     // explicit Station-engine choice in their throwaway home. Playwright also
     // receives an established-user browser profile below because many product

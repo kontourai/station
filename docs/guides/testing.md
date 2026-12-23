@@ -1949,7 +1949,9 @@ UI sweep.
 Except for `smoke-live`, a browser suite never sees the engines installed on
 the computer it runs on. The runner gives its Station and its tests a `PATH`
 without those programs and turns off the lookup in the login shell and the usual
-install folders, and then asks the Station to look: if it still finds one, or
+install folders. It also hides the ways to a real sign-in: the macOS Keychain,
+which is looked up by user name, and variables such as `ANTHROPIC_API_KEY`. Then
+it asks the Station to look: if it still finds an engine or a sign-in, or
 cannot look, the run stops before any test. A spec that needs an engine brings
 its own stub. A new built-in engine's program goes in `HOST_ENGINE_PROGRAMS` in
 `scripts/lib/e2e-host-engines.mjs`; a test fails until it does.
