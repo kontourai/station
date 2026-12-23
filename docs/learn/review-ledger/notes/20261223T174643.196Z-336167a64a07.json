@@ -1,0 +1,13 @@
+{
+  "revision": "e4953720e75ef947fdc6912427b4b8f9e4922d02",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Added the rule for messages that appear after an action or event and replaced the bare alert paragraph in the read example with the published ErrorState. Checked the props against packages/sdk/src/components/ErrorState.tsx.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Added the messages rule to the definition of done and shortened neighbouring lines to stay inside the size limit; no other rule was dropped except the reminder to cut duplicates, which the frontend guide keeps.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Imports the paired AGENTS.md, which gained the messages rule; the import is unchanged.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Cites src-ui/AGENTS.md for ownership of tokens and presentation; that part is unchanged by the new messages rule.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]}
+  ]
+}

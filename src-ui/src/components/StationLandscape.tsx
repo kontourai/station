@@ -27,7 +27,16 @@ export function StationLandscape({
           </linearGradient>
         </defs>
         <rect width="100%" height="100%" fill={`url(#${id}-sky)`} />
-        <g className="station-sky__stars" fill="var(--water)" opacity=".8">
+      </svg>
+      {/* Its own box, so a window's layer can keep it to open sky. */}
+      <svg
+        className="station-sky__stars"
+        width="100%"
+        height="100%"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <g fill="var(--water)" opacity=".8">
           <circle cx="11%" cy="31%" r="1" />
           <circle cx="27%" cy="24%" r=".8" />
           <circle cx="19%" cy="15%" r="1.5" />

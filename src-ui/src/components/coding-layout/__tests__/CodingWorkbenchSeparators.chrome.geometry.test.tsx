@@ -31,6 +31,7 @@ const REPO_ROOT = resolve(HERE, '../../../../../');
 const INDEX_CSS_PATH = resolve(HERE, '../../../index.css');
 const WORKBENCH_CSS_PATH = resolve(HERE, '../CodingWorkbench.css');
 const DIFF_CSS_PATH = resolve(HERE, '../DiffPanel.css');
+const ICON_BUTTON_CSS_PATH = resolve(HERE, '../../IconButton.css');
 const VIEWPORT = { width: 1440, height: 900 };
 
 function separator(orientation: 'vertical' | 'horizontal', label: string) {
@@ -107,8 +108,9 @@ const MARKUP = `<div class="coding-workbench" data-mode="panels" style="height:$
 
 /**
  * The side panel's head with the Diff pane's counts and four tools portalled
- * into its slots, and the head's ⋯ and close: `CodingWorkbench`'s head and
- * `DiffPanel`'s `renderTools('head')` classes and names, as static markup.
+ * into its slots, and the head's ⋯ and close (the shared `IconButton`):
+ * `CodingWorkbench`'s head and `DiffPanel`'s `renderTools('head')` classes
+ * and names, as static markup.
  */
 const DIFF_HEAD_TOOLS = [
   'Collapse all files',
@@ -116,18 +118,20 @@ const DIFF_HEAD_TOOLS = [
   'Split view',
   'Wrap lines',
 ];
-const DIFF_HEAD_MARKUP = `<section class="coding-workbench__page coding-workbench__page--drill-in" data-active="true" aria-label="Diff" style="width:440px">
-  <header class="coding-workbench__panel-head">
+const diffHeadMarkup = (
+  touch: boolean,
+) => `<div class="coding-workbench" data-mode="panels"${touch ? ' data-touch=""' : ''}><section class="coding-workbench__page coding-workbench__page--drill-in" data-active="true" aria-label="Diff" style="width:440px">
+  <header class="coding-workbench__panel-head coding-workbench__head">
     <h2 class="coding-workbench__panel-title">Diff</h2>
     <div class="coding-workbench__head-slot coding-workbench__head-slot--leading"><span class="diff-stat"><span class="diff-stat__files">2 files</span><span class="diff-stat__additions">+2</span><span class="diff-stat__deletions">−1</span></span></div>
     <div class="coding-workbench__head-slot"><div class="diff-panel__tools diff-panel__tools--head">${DIFF_HEAD_TOOLS.map(
       (name, index) =>
         `<button type="button" class="diff-tool" aria-label="${name}" title="${name}"${index > 1 ? ' aria-pressed="false"' : ''}><svg width="16" height="16" aria-hidden="true"></svg></button>`,
     ).join('')}</div></div>
-    <div class="coding-workbench__more"><button type="button" class="coding-workbench__rail-item coding-workbench__more-trigger" aria-label="More actions for Diff" aria-haspopup="menu">⋯</button></div>
-    <button type="button" class="coding-workbench__rail-item coding-workbench__panel-close" aria-label="Close Diff">×</button>
+    <div class="coding-workbench__more"><button type="button" class="icon-button coding-workbench__more-trigger" aria-label="More actions for Diff" aria-haspopup="menu">⋯</button></div>
+    <button type="button" class="button button--ghost icon-button coding-workbench__panel-close" aria-label="Close Diff" title="Close Diff"><svg width="16" height="16" aria-hidden="true"></svg></button>
   </header>
-</section>`;
+</section></div>`;
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 
@@ -218,9 +222,11 @@ describe.skipIf(!chromiumAvailable)(
       }
     });
 
-    test('the Diff tools in the side panel head are 32px on a hovering pointer and 44px boxes of their own on touch, overlapping neither each other nor the close', async () => {
+    test('the Diff tools in the side panel head are the head’s 28px on a hovering pointer and 44px boxes of their own on touch, overlapping neither each other nor the close', async () => {
       const css =
         resolveCssImports(INDEX_CSS_PATH) +
+        '\n' +
+        readFileSync(ICON_BUTTON_CSS_PATH, 'utf8') +
         '\n' +
         readFileSync(WORKBENCH_CSS_PATH, 'utf8') +
         '\n' +
@@ -244,7 +250,7 @@ describe.skipIf(!chromiumAvailable)(
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>${css} html,body{height:100%;margin:0}</style>
   </head>
-  <body>${DIFF_HEAD_MARKUP}</body>
+  <body>${diffHeadMarkup(context === touchContext)}</body>
 </html>`);
         return page;
       };
@@ -318,7 +324,7 @@ describe.skipIf(!chromiumAvailable)(
         const fine = await measure(fineContext);
         expect(fine.hoverNone).toBe(false);
         for (const tool of fine.tools)
-          expect([tool.w, tool.h]).toEqual([32, 32]);
+          expect([tool.w, tool.h]).toEqual([28, 28]);
         assertApart(fine);
 
         const touch = await measure(touchContext);

@@ -405,11 +405,18 @@ fieldset.schedule-mode-editor__presets {
   text-align: left;
 }
 
-.agent-picker__trigger-name {
-  flex: 1;
+/* One line: what it runs on gives way before the name does. */
+.agent-picker__trigger-name,
+.agent-picker__trigger-model {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .agent-picker__trigger-model {
+  flex: 0 100 auto;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
 }
@@ -419,6 +426,13 @@ fieldset.schedule-mode-editor__presets {
    stacking context and could never lift the panel above its dialog. */
 .agent-picker__dropdown {
   --composer-popover-width: 440px;
+  display: flex;
+  flex-direction: column;
+}
+/* The list scrolls by itself, so the filter stays above it. */
+.agent-picker__options {
+  min-height: 0;
+  overflow-y: auto;
 }
 /* The trigger, the list and a click outside already say where this is and
    how to leave on desktop; the phone sheet keeps its title and close. */

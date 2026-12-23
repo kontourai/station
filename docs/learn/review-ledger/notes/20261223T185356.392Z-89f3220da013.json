@@ -1,0 +1,7 @@
+{
+  "revision": "c6bb0a43f74aa55ce7da70ab2a65dbc98cccb645",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"The plan and the room are read again every ten seconds while Station answers 503 or unavailable, for the error the room client really throws. Agent requests and their calls are unchanged.","inputs":["packages/sdk/src/query-domains/projectTaskRooms.ts"]}
+  ]
+}

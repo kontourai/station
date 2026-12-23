@@ -1,0 +1,33 @@
+{
+  "revision": "e155296f1c49fe6efd2577353c3f2be0ec846335",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Correction to the note of 2026-12-23T17:51Z: that change was taken out again before review. The proposal card is as it was on main, including its words after a failed Create Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Correction to the note of 2026-12-23T17:51Z: that change was taken out again before review. The proposal card is as it was on main, including its words after a failed Create Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Correction to the note of 2026-12-23T17:51Z: that change was taken out again before review. The proposal card is as it was on main, including its words after a failed Create Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Correction to the note of 2026-12-23T17:51Z: that change was taken out again before review. The proposal card is as it was on main, including its words after a failed Create Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Correction to the note of 2026-12-23T17:51Z: that change was taken out again before review. The proposal card is as it was on main, including its words after a failed Create Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Correction to the note of 2026-12-23T17:51Z: that change was taken out again before review. The proposal card is as it was on main, including its words after a failed Create Task.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The plan notice moved to its own file beside the plan. What Overview shows is unchanged since the last note.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The plan notice moved to its own file beside the plan. What Overview shows is unchanged since the last note.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The plan notice moved to its own file beside the plan. What Overview shows is unchanged since the last note.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The plan notice moved to its own file beside the plan. What the Plan page shows is unchanged since the last note.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The plan notice moved to its own file beside the plan. What the Plan page shows is unchanged since the last note.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The plan notice moved to its own file beside the plan. What the Plan page shows is unchanged since the last note.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The plan notice moved to its own file beside the plan. What the Plan page shows is unchanged since the last note.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The plan notice moved to its own file beside the plan. What the Plan page shows is unchanged since the last note.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]}
+  ]
+}

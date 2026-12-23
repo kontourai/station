@@ -8,6 +8,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 const feedbackAppend = vi.hoisted(() => vi.fn());
 const historyRead = vi.hoisted(() => vi.fn());
+const discover = vi.hoisted(() => vi.fn());
 
 let resolveDocument: ((value: unknown) => void) | undefined;
 let documentSignal: AbortSignal | undefined;
@@ -68,7 +69,7 @@ vi.mock('../client/project-task-rooms', () => ({
   appendProjectTaskRoomHumanMessage: vi.fn(),
   appendProjectTaskRoomOutputFeedback: feedbackAppend,
   commandProjectTaskRoomLive: vi.fn(),
-  discoverProjectTaskRoom: vi.fn(),
+  discoverProjectTaskRoom: discover,
   fetchProjectTaskRoomHistory: historyRead,
   planProjectTaskRoomEdit: vi.fn(),
   submitProjectTaskRoomBatch: vi.fn(),
@@ -82,6 +83,7 @@ import {
   refetchAuthoritativeProjectTaskRoomDocument,
   useAppendProjectTaskRoomOutputFeedbackMutation,
   useCommandProjectTaskRoomLiveMutation,
+  useProjectTaskRoomDiscoveryQuery,
   useProjectTaskRoomDocumentQuery,
   useProjectTaskRoomHistoryQuery,
   useProjectTaskRoomStream,
@@ -1122,3 +1124,87 @@ test('feedback loses delivery authority without adopting an old connection settl
   hook.unmount();
   client.clear();
 });
+
+/** What the real client throws when Station refuses with this status. */
+async function refusal(status: number, read: 'document' | 'room') {
+  const client = await vi.importActual<
+    typeof import('../client/project-task-rooms')
+  >('../client/project-task-rooms');
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response(JSON.stringify({ success: false, error: 'Refused' }), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+  );
+  try {
+    return await (read === 'document'
+      ? client.fetchProjectTaskRoomDocument('https://station.test', 't')
+      : client.discoverProjectTaskRoom('https://station.test', 't')
+    ).then(
+      () => Promise.reject(new Error('expected a refusal')),
+      (error: unknown) => error,
+    );
+  } finally {
+    vi.unstubAllGlobals();
+  }
+}
+
+test.each([
+  { read: 'document', status: 503, reads: 2 },
+  { read: 'document', status: 404, reads: 1 },
+  { read: 'room', status: 503, reads: 2 },
+  { read: 'room', status: 404, reads: 1 },
+] as const)(
+  'after a $status, the $read is read $reads time(s) in ten seconds',
+  async ({ read, status, reads }) => {
+    const error = await refusal(status, read);
+    expect(error).toMatchObject({ status });
+    let asked = 0;
+    const answer = async () => {
+      asked += 1;
+      if (asked === 1) throw error;
+      return read === 'document'
+        ? { kind: 'snapshot', revision: 'r', text: 'back' }
+        : { kind: 'existing' };
+    };
+    discover.mockImplementation(answer);
+    const useRead: (taskId: string) => { isError: boolean } =
+      read === 'document'
+        ? useProjectTaskRoomDocumentQuery
+        : useProjectTaskRoomDiscoveryQuery;
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    try {
+      const rendered = renderHook(() => useRead('t'), {
+        wrapper: ({ children }: { children: ReactNode }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      });
+      if (read === 'document') {
+        await waitFor(() => expect(documentRequests).toHaveLength(1));
+        documentRequests[0]!.resolve(answer());
+      }
+      await waitFor(() => expect(rendered.result.current.isError).toBe(true));
+      await act(() => vi.advanceTimersByTimeAsync(10_500));
+      if (read === 'document' && reads === 2) {
+        expect(documentRequests).toHaveLength(2);
+        documentRequests[1]!.resolve(answer());
+      }
+      expect(asked).toBe(reads);
+      if (reads === 1) return;
+      await waitFor(() => expect(rendered.result.current.isError).toBe(false));
+      // Read again only while it is failing.
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(asked).toBe(2);
+      if (read === 'document') expect(documentRequests).toHaveLength(2);
+      rendered.unmount();
+    } finally {
+      client.clear();
+      vi.useRealTimers();
+    }
+  },
+);

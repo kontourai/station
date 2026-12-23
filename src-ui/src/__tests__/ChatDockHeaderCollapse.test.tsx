@@ -116,6 +116,32 @@ describe('collapsed dock New chat action (#800)', () => {
     expect(onNewChat).toHaveBeenCalledTimes(1);
   });
 
+  // A layout's centre Chat (the Coding layout) is a full-screen placement
+  // while the dock region it suspended reports itself hidden. It is on
+  // screen, so it is not the collapsed bar: with Chats open beside it, the
+  // list's New chat is the only one.
+  test('a full-screen Chat with Chats beside it is not the collapsed bar and draws no New chat', () => {
+    isDockOpen = false;
+    renderHeader({
+      fullscreen: true,
+      chatIdentity: <span>Release notes</span>,
+      workspaceControls: {
+        showInboxToggle: true,
+        isInboxOpen: true,
+        onToggleInbox: vi.fn(),
+        backgroundTasksTriggerRef: { current: null },
+        backgroundTasksRunningCount: 0,
+        isBackgroundTasksOpen: false,
+        onToggleBackgroundTasks: vi.fn(),
+        onOpenConversation: vi.fn(),
+        onNewChat,
+      },
+    });
+
+    expect(screen.getByRole('button', { name: /^Hide chats/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+  });
+
   // archive#800: the header renders unconditionally; without an open-state
   // guard an open, empty dock showed the bar's action beside the pane's own.
   test('yields to the open pane: the collapsed action is gone once the dock is open', () => {

@@ -4,6 +4,7 @@ import type { EngineId } from './agent-identity.js';
 export type { EngineId } from './agent-identity.js';
 
 import type { ChatAttachmentInput } from './chat-attachment.js';
+import type { ChatStationToolsReceipt } from './chat-station-tools.js';
 import {
   type ConfinementPlan,
   STATION_CONFINEMENT_RECORD_METADATA_KEY,
@@ -1645,6 +1646,13 @@ export interface SessionCapabilityDeliveryMetadata {
   systemPrompt?: CapabilityDeliveryChannelReport;
   /** Receipt for Station-owned orchestration instructions (see `StationInstructionsReceipt`). */
   stationInstructions?: StationInstructionsReceipt;
+  /**
+   * #6067: the Station tools the resolver handed this start, or the one
+   * reason it handed none. Recorded only while the Station-wide switch is on,
+   * or for a conversation whose start recorded Station tools; otherwise
+   * absent, so a start with the switch off carries what it did before.
+   */
+  stationTools?: ChatStationToolsReceipt;
   /** Server-owned statement of the pre-tool seam actually reached by this session. */
   toolPolicy?: {
     coverage: 'partial';
