@@ -1091,6 +1091,16 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/components/__tests__/Keycap.test.tsx',
 ]);
 
+/**
+ * The scans of `REPO_SCAN_SUITES` that every push runs too
+ * (`scripts/quick-repo-scans.mjs`). Only a suite that reads files, takes under
+ * a second and starts no program or browser belongs here; the subset is
+ * pinned in `quick-repo-scans.test.ts`.
+ */
+export const QUICK_REPO_SCAN_SUITES = Object.freeze([
+  'src-ui/src/__tests__/has-invalidation-scope.test.ts',
+]);
+
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([
   Object.freeze({
     pattern: 'scripts/build-desktop.mjs',

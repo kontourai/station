@@ -114,6 +114,9 @@ export const PREPUSH_STATIC_GATES = Object.freeze([
   // only on growth. Also in `verification:policy:gate` (ci:fast); listed here
   // so the push that adds a launch without windowsHide is the one refused.
   'windows-hide-ratchet',
+  // The quick ones of the whole-tree source scans, which otherwise only the
+  // `repo-scans` job runs. The first, the `:has()` rule, cost a second push.
+  'quick-repo-scans',
   'a11y-ratchet',
 ]);
 
