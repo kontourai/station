@@ -2063,9 +2063,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ? inboxMaxWidth
       : undefined;
   useFoldSplit(conversationSurfaceRef);
-  // The dock as it was before a phone draft forced it to full height, so a
-  // dismissed draft puts it back and a started one opens its chat at that
-  // size. Includes the maximize memory the forcing overwrote.
   // #5592: a draft the dock opened on its own because it had no chat to
   // show (no "No chat open" card). Dismissing it has nothing to go back to,
   // so the dock folds to its toolbar instead of reopening the same draft.
@@ -2089,26 +2086,29 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // Set when that draft is dismissed: the dock is folding, so the pane must
   // not open another one before it has. Cleared once the pane is closed.
   const restingSuppressed = useRef(false);
+  // The dock as it was before a draft unfolded it, or a phone draft forced it
+  // to full height, so a dismissed draft puts it back and a started one opens
+  // its chat at that size. Includes the maximize memory the forcing overwrote.
   const dockBeforeDraft = useRef<{
     open: boolean;
     maximized: boolean;
     remembered: boolean;
+    forced: boolean;
   } | null>(null);
   const revealDockForDraft = useCallback(() => {
     if (isFullscreenPlacement) return;
     dismissPhoneLayer();
     // A phone shows the draft full height, as a chat: a half sheet cannot
     // hold the composer above the keyboard (it pushed Start off-screen).
-    if (isMobile) {
-      if (!isDockOpen || !isDockMaximized) {
-        dockBeforeDraft.current ??= {
-          open: isDockOpen,
-          maximized: isDockMaximized,
-          remembered: lastDockMaximized,
-        };
-        setDockState(true, true);
-      }
-    } else if (!isDockOpen) setDockState(true, lastDockMaximized);
+    if (!isDockOpen || (isMobile && !isDockMaximized)) {
+      dockBeforeDraft.current ??= {
+        open: isDockOpen,
+        maximized: isDockMaximized,
+        remembered: lastDockMaximized,
+        forced: isMobile,
+      };
+      setDockState(true, isMobile || lastDockMaximized);
+    }
   }, [
     isFullscreenPlacement,
     dismissPhoneLayer,
@@ -2162,7 +2162,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ),
       );
     const before = dockBeforeDraft.current;
-    if (before) {
+    if (before && !before.forced) {
+      // Left open with no chat behind the draft, the dock would put up its own
+      // draft at once, and Escape would seem to do nothing.
+      if (!isMobile) {
+        restingSuppressed.current = true;
+        setDockState(false, lastDockMaximized);
+      }
+    } else if (before) {
       if (!before.open) setDockState(false, before.remembered);
       else if (before.remembered) collapseMaximizedDock();
       else setDockState(true, false);
@@ -2171,6 +2178,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [
     closeNewChatDraft,
     isFullscreenPlacement,
+    isMobile,
     setDockState,
     collapseMaximizedDock,
     lastDockMaximized,
@@ -2185,11 +2193,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const before = dockBeforeDraft.current;
     dockBeforeDraft.current = null;
     if (isMobile) return;
-    if (before && !before.maximized) setDockState(true, false);
+    if (before?.forced && !before.maximized) setDockState(true, false);
   }, [isMobile, setDockState]);
   useEffect(() => {
     if (!showNewChatModal) dockBeforeDraft.current = null;
   }, [showNewChatModal]);
+  // Folded by hand while the draft is open, the dock is the person's again:
+  // reopening it is their choice, which Escape must not undo. Keyed on the dock
+  // alone, because the draft appears a render before the dock it asks for opens.
+  useEffect(() => {
+    if (!isDockOpen && !dockBeforeDraft.current?.forced)
+      dockBeforeDraft.current = null;
+  }, [isDockOpen]);
   // Home's start composer steps aside for the ambient dock's draft, as it
   // does for a chat the dock shows; a full-screen pane's draft is its own.
   useEffect(() => {
