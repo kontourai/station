@@ -1,0 +1,133 @@
+{
+  "revision": "5cfe307398a21f315beaef86e0c505401179c408",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"#6937: says a tab hidden for about 30 seconds leaves Task presence, and what keeps it there. Checked against ProjectTaskRoomContext and hiddenTabStreams.","inputs":["docs/design/shared-task-channels.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"#6937: says a hidden tab closes the room stream and leaves. The frame cap paragraph still holds; it counts frame streams.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6937: fetchSSE can be released by its host and resumes from Last-Event-ID. Retry, stall, credential and terminal behavior are unchanged. sdk.md describes the new control. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["packages/sdk/src/client/http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6937: adds the stream release exports to the client entry only. No route or request changed; sdk.md lists them.","inputs":["packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"#6937: installs the hidden-tab stream policy at startup. Startup order, plugin runtime, insets and fold readers are unchanged, so no cited claim changes.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"#6937: passes the API base to the list update probe so Home says it is updating while a returning tab catches up. Home role, grants and plugin fallback are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/README.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/glossary.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"#6937: an open pane keeps its tab's event streams. Frame streams still suspend while hidden, and leases, input and admission are unchanged.","inputs":["src-ui/src/live-surface/useLiveSurface.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"#6937: marks the main stream primary, and a returning tab reads as catching up until caught-up. Cursor, snapshot and credential handling are unchanged. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: marks the main stream primary, and a returning tab reads as catching up until caught-up. Cursor, snapshot and credential handling are unchanged. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"#6937: marks the main stream primary, and a returning tab reads as catching up until caught-up. Cursor, snapshot and credential handling are unchanged. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"#6937: marks the main stream primary, and a returning tab reads as catching up until caught-up. Cursor, snapshot and credential handling are unchanged. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6937: marks the main stream primary, and a returning tab reads as catching up until caught-up. Cursor, snapshot and credential handling are unchanged. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"#6937: marks the main stream primary, and a returning tab reads as catching up until caught-up. Cursor, snapshot and credential handling are unchanged. Searched every citing page for claims about hidden or background tabs, reconnecting and live updates; none says a hidden tab stays connected.","inputs":["src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6937: a released tab leaves the Task room and joins again when shown. workspace-surfaces.md and shared-task-channels.md now say so.","inputs":["src-ui/src/workspace-panes/ProjectTaskRoomContext.tsx"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"#6937: active dictation keeps the tab's streams. Provider registration is unchanged.","inputs":["src-ui/src/providers/voice/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6937: a running upload keeps the tab's streams. Staging, limits, grants and errors are unchanged.","inputs":["src-ui/src/lib/attachment-staging-queue.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6937: a queued follow-up keeps the tab's streams, because the page sends it when the turn ends. Stored chats are unchanged.","inputs":["src-ui/src/contexts/active-chats-store.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#6937: regenerated from the reviewed pages.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"#6937: adds the hidden-tab amendment. The transport decision and the 2026-11-02 cap that citing pages rely on still stand.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"#6937: corrects one claim. Browsers count WebSockets apart from the per-origin HTTP/1.1 connections; measured with all six in use. The same-origin decision does not depend on it.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6937: describes setSseRelease, primary and the released error, checked against sse-release.ts and fetchSSE.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"#6937: describes setSseRelease, primary and the released error, checked against sse-release.ts and fetchSSE.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/user/concepts.md","note":"#6937: exposes the API base the model already reads, so Home can say it is updating while a returning tab catches up. Work items, ordering, failures and remote reads are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"#6937: exposes the API base the model already reads, so Home can say it is updating while a returning tab catches up. Work items, ordering, failures and remote reads are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}
