@@ -11,6 +11,7 @@ const fixture = `
   import {createRoot} from 'react-dom/client';
   import {flushSync} from 'react-dom';
   import {Button} from './src-ui/src/components/Button';
+  import {ConfirmModal} from './src-ui/src/components/modals/ConfirmModal';
   import './packages/sdk/src/components/ActionControl.css';
   window.calls = {press: 0, row: 0, submit: 0};
   function Case({title, busyProps, idle = {}, after = idle, children = 'Save'}) {
@@ -35,7 +36,16 @@ const fixture = `
       <Button type="submit" pending={busy}>Save</Button>
     </form>;
   }
+  function Confirm() {
+    const [open, setOpen] = useState(true);
+    const [busy, setBusy] = useState(false);
+    window.finish = () => setBusy(false);
+    return <ConfirmModal isOpen={open} title="Remove this?" message="It will be gone."
+      confirmLabel="Remove" variant="danger" pending={busy}
+      onConfirm={() => { window.calls.press += 1; setBusy(true); }} onCancel={() => setOpen(false)} />;
+  }
   const cases = {
+    confirm: <Confirm />,
     pending: <Case title="pending" busyProps={{pending: true, pendingLabel: 'Saving…'}} />,
     both: <Case title="both" busyProps={{pending: true, disabled: true}} />,
     label: <Case title="label" busyProps={{disabled: true, label: 'Saving…'}} />,
@@ -236,6 +246,41 @@ test('nothing is left in the page once nobody needs to be told anything', async 
   await finish();
   await expect.poll(announced).toEqual(['Save, done']);
   await expect.poll(regions, { timeout: 8_000 }).toBe(0);
+}, 20_000);
+
+test('Tab goes round a real dialog in order, before, during and after its action', async () => {
+  await page.evaluate(() => (window as unknown as Fixture).show('confirm'));
+  await page.getByRole('alertdialog').waitFor();
+  const press = async (key: string, times: number) => {
+    const names: string[] = [];
+    for (let i = 0; i < times; i++) {
+      await page.keyboard.press(key);
+      await focused();
+      names.push(
+        await page.evaluate(() => {
+          const el = document.activeElement!;
+          return el.getAttribute('role') === 'alertdialog'
+            ? 'the dialog itself'
+            : (el.getAttribute('aria-label') ?? el.textContent!.trim());
+        }),
+      );
+    }
+    return names;
+  };
+  const close = 'Close Remove this?';
+  await page.getByRole('button', { name: 'Cancel', exact: true }).focus();
+  expect(await press('Tab', 4)).toEqual(['Remove', close, 'Cancel', 'Remove']);
+  expect(await press('Shift+Tab', 3)).toEqual(['Cancel', close, 'Remove']);
+
+  await page.keyboard.press('Enter');
+  expect((await calls()).press).toBe(1);
+  // Leaving the busy action either way lands on a neighbour, not the dialog.
+  expect(await press('Shift+Tab', 1)).toEqual(['Cancel']);
+  expect(await press('Tab', 2)).toEqual([close, 'Cancel']);
+  await finish();
+  expect(await press('Tab', 2)).toEqual(['Remove', close]);
+  await page.keyboard.press('Escape');
+  await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
 }, 20_000);
 
 test('work a person did not start is not announced', async () => {
