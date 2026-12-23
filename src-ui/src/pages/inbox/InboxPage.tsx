@@ -151,6 +151,7 @@ function Inbox({
   // In one column the page scrolls as a whole; side by side each part does.
   const needsColumn = useRef<HTMLDivElement>(null);
   const finishedColumn = useRef<HTMLDivElement>(null);
+  const middle = useRef<HTMLDivElement>(null);
   const { namespace, observation } = useAuthorityPersistence();
   const [params, setParams] = useState(readParams);
   useEffect(() => {
@@ -200,12 +201,14 @@ function Inbox({
   );
   const onNeeds = useOnList(columns === 1 ? ref : needsColumn);
   const onFinished = useOnList(columns === 1 ? ref : finishedColumn);
+  // Reading the entry in the middle: it must not be swapped for another.
+  const onMiddle = useOnList(middle);
   const nothingShown = useRef(true);
   const needs = useHeldRows(
     lists.needsYou,
     inbox.attentionComplete && !jobs.isPending,
     // An empty column of its own has nothing below it that could move.
-    () => !(columns > 1 && nothingShown.current) && onNeeds(),
+    () => !(columns > 1 && nothingShown.current) && (onNeeds() || onMiddle()),
   );
   useEffect(() => {
     nothingShown.current = needs.rows.length === 0;
@@ -213,7 +216,7 @@ function Inbox({
   const done = useHeldRows(
     lists.finished,
     inbox.notificationsComplete,
-    onFinished,
+    () => onFinished() || onMiddle(),
   );
 
   const slugs = new Set([
@@ -365,10 +368,10 @@ function Inbox({
       )}
       {needsRows.length > 0 ? (
         <div className="inbox-page__card inbox-page__card--needs">
-          {needsRows.map(({ key, item: entry }) => {
+          {needsRows.map(({ key, item: entry, gone }) => {
             if (entry.kind !== 'request') return null;
             const { item } = entry;
-            const receipt = inbox.receiptFor(item);
+            const receipt = inbox.receiptFor(item) ?? overNotice(item, gone);
             // Its card is in the middle; one request never has two of them.
             if (key === selected)
               return (
@@ -514,12 +517,11 @@ function Inbox({
         <Mentions />
       </div>
       {selected && chosen && (
-        <div className="inbox-page__middle">
+        <div className="inbox-page__middle" ref={middle}>
           <AttentionDraftContext.Provider value={setEdit}>
             <InboxDetail
               entryKey={selected}
               entry={chosen}
-              inbox={inbox}
               authority={authority}
               completion={completion}
               context={
@@ -534,6 +536,17 @@ function Inbox({
               }
               pendingPairingCount={pendingPairingCount}
               focused={selected === linked}
+              receipt={
+                chosen.kind === 'request'
+                  ? (inbox.receiptFor(chosen.item) ??
+                    overNotice(
+                      chosen.item,
+                      needsRows.some(
+                        ({ key, gone }) => gone && key === selected,
+                      ),
+                    ))
+                  : undefined
+              }
               requestMenu={
                 chosen.kind === 'request' ? requestMenu(chosen.item) : []
               }
@@ -563,6 +576,19 @@ function Inbox({
       </div>
     </div>
   );
+}
+
+/**
+ * What a held card says once nothing waits any more, instead of buttons that
+ * can only be refused. A question or an approval reads its own exact state.
+ */
+function overNotice(item: AttentionItem, gone: boolean): string | undefined {
+  return gone &&
+    item.kind !== 'approval' &&
+    item.kind !== 'needs_input' &&
+    item.kind !== 'review_pending'
+    ? 'This no longer waits for you.'
+    : undefined;
 }
 
 function Section({

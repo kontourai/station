@@ -1654,8 +1654,9 @@ Station remembers the choice on this device. The search in the top bar finds
 entries by title, text and Project.
 
 If something new arrives while you are on a list, its rows stay where they are
-and the heading offers **Show 1 new**. On a large screen the entry you choose
-opens between the two lists.
+and the heading offers **Show 1 new**. An entry that is over, for example because
+you answered it elsewhere, leaves once you are no longer on the list. On a large
+screen the entry you choose opens between the two lists.
 
 **Notification settings** are behind the gear, on a phone in the **⋯** menu.
 

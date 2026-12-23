@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { useHeldRows } from '../held-rows';
+import { useHeldRows, useOnList } from '../held-rows';
 
 const row = (key: string, text = key) => ({ key, item: text });
 
@@ -42,7 +42,7 @@ test('a new row is counted, not inserted, until the person asks for it', () => {
   expect(view.result.current.waiting).toBe(0);
 });
 
-test('a row its source drops keeps its place until the new rows are shown', () => {
+test('a row its source drops keeps its place while somebody is on the list', () => {
   const view = mount([row('a'), row('b'), row('c')]);
   view.rerender({ rows: [row('c'), row('a')], settled: true });
   expect(view.result.current.rows).toEqual([
@@ -74,18 +74,41 @@ test('rows of the first reads all show, however they arrive', () => {
   expect(keys(view)).toEqual(['a', 'b']);
 });
 
-test('a new row simply appears when nobody is on the list; an answered one stays', () => {
+test('with nobody on the list a new row simply appears and one that is over leaves', () => {
   const view = mount([row('a'), row('b'), row('c')]);
-  view.rerender({ rows: [row('a'), row('c')], settled: true });
   onList = false;
   view.rerender({ rows: [row('new'), row('a'), row('c')], settled: true });
   expect(view.result.current.rows).toEqual([
     { key: 'new', item: 'new', gone: false },
     { key: 'a', item: 'a', gone: false },
-    { key: 'b', item: 'b', gone: true },
     { key: 'c', item: 'c', gone: false },
   ]);
   expect(view.result.current.waiting).toBe(0);
+});
+
+test('a row that is over leaves by itself once the person has left the list', () => {
+  vi.useFakeTimers();
+  try {
+    const view = mount([row('a'), row('b')]);
+    view.rerender({ rows: [row('b')], settled: true });
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(keys(view)).toEqual(['a', 'b']);
+    onList = false;
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(keys(view)).toEqual(['b']);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('an answer that was typed keeps the person on the list', () => {
+  const list = document.createElement('div');
+  const field = list.appendChild(document.createElement('textarea'));
+  const { result } = renderHook(() => useOnList({ current: list }));
+  vi.spyOn(performance, 'now').mockReturnValue(60_000);
+  expect(result.current()).toBe(false);
+  field.value = 'Only the EU';
+  expect(result.current()).toBe(true);
 });
 
 test('a waiting row comes in by itself once the person has left the list', () => {

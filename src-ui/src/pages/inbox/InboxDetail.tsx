@@ -85,24 +85,25 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 export function InboxDetail({
   entryKey,
   entry,
-  inbox,
   authority,
   completion,
   context,
   pendingPairingCount,
   focused,
+  receipt,
   requestMenu,
   unsentRow,
   ownStepRow,
 }: {
   entryKey: string;
   entry: DetailEntry;
-  inbox: AttentionInboxController;
   authority: Authority;
   completion: ReturnType<typeof useInboxUpdateCompletion>;
   context: readonly InboxContextPart[];
   pendingPairingCount: number;
   focused: boolean;
+  /** What was decided about the request, or that it is over. */
+  receipt?: string;
   requestMenu: readonly RowMenuItem[];
   /** The page's own rows for kinds whose controls live on the row. */
   unsentRow: ReactNode;
@@ -124,7 +125,7 @@ export function InboxDetail({
             context={context}
             pendingPairingCount={pendingPairingCount}
             focused={focused}
-            confirmedDecision={inbox.receiptFor(entry.item)}
+            confirmedDecision={receipt}
             menuItems={requestMenu}
           />
         </div>

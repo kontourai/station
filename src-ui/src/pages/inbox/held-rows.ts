@@ -31,25 +31,6 @@ export function holdRows<T>(
   return { rows, waiting: next.size };
 }
 
-/**
- * The same rows with the new ones in their places. A row its source dropped,
- * such as an answered request, still follows the row it stood under.
- */
-export function admitRows<T>(
-  shown: readonly HeldRow<T>[],
-  incoming: readonly KeyedRow<T>[],
-): HeldRow<T>[] {
-  const rows: HeldRow<T>[] = incoming.map((row) => ({ ...row, gone: false }));
-  const listed = new Set(incoming.map(({ key }) => key));
-  shown.forEach((row, index) => {
-    if (listed.has(row.key)) return;
-    const above = shown[index - 1]?.key;
-    const at = rows.findIndex(({ key }) => key === above) + 1;
-    rows.splice(at, 0, { ...row, gone: true });
-  });
-  return rows;
-}
-
 const pageHidden = () => document.visibilityState === 'hidden';
 
 /** How long after a touch or a scroll a finger is still likely to come back. */
@@ -61,7 +42,8 @@ const RECHECK_MS = 1_000;
  * Whether somebody is on the list right now, so that moving a row could put
  * another button under their finger or lose their place: they press, point at
  * or have focus in one of its rows, have scrolled down, or touched it a moment
- * ago. Someone who only waits at the top is not.
+ * ago, or an answer they typed is still in it. Someone who only waits at the
+ * top is not.
  */
 export function useOnList(ref: RefObject<HTMLElement | null>) {
   const touched = useRef(Number.NEGATIVE_INFINITY);
@@ -85,6 +67,9 @@ export function useOnList(ref: RefObject<HTMLElement | null>) {
       list.scrollTop > 0 ||
       performance.now() - touched.current < RECENT_TOUCH_MS ||
       list.contains(document.activeElement) ||
+      [...list.querySelectorAll('textarea')].some(({ value }) =>
+        value.trim(),
+      ) ||
       list.querySelector(':is(article, li, a, button):hover') !== null
     );
   }, [ref]);
@@ -93,7 +78,7 @@ export function useOnList(ref: RefObject<HTMLElement | null>) {
 /**
  * Holds a list still while the person is on it (`holdRows`). Until `settled`,
  * the first reads are still coming in and every row shows. After that a new
- * row waits only while `onList` says so, and comes in once they have left.
+ * row waits, and one that is over stays, only while `onList` says so.
  */
 export function useHeldRows<T>(
   incoming: readonly KeyedRow<T>[],
@@ -113,26 +98,22 @@ export function useHeldRows<T>(
     shown.current?.release === release && !pageHidden()
       ? holdRows(shown.current.rows, incoming)
       : all;
-  // Asked only when something new is there: a row that merely left its source
-  // keeps its place either way.
-  const held =
-    kept.waiting > 0 && shown.current && !onList()
-      ? { rows: admitRows(shown.current.rows, incoming), waiting: 0 }
-      : kept;
+  const stale = kept.waiting > 0 || kept.rows.some(({ gone }) => gone);
+  const held = stale && !onList() ? all : kept;
 
   useEffect(() => {
     shown.current = settled ? { rows: held.rows, release } : null;
   });
-  const waiting = held.waiting > 0;
+  const behind = held.waiting > 0 || held.rows.some(({ gone }) => gone);
   const latestOnList = useRef(onList);
   latestOnList.current = onList;
   useEffect(() => {
-    if (!waiting) return;
+    if (!behind) return;
     const timer = window.setInterval(() => {
       if (!latestOnList.current()) recheck((count) => count + 1);
     }, RECHECK_MS);
     return () => window.clearInterval(timer);
-  }, [waiting]);
+  }, [behind]);
   useEffect(() => {
     const onChange = () => {
       if (pageHidden()) showNew();
