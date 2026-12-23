@@ -2224,6 +2224,19 @@ interface Screen {
   expectSkeleton?: boolean;
 }
 
+/**
+ * Put a screen in its theme before its interactions, so their checks run in
+ * that theme. Pair with `expectedTheme`, which fails the capture if the app
+ * reapplied the saved appearance before the photo.
+ */
+async function applyScreenTheme(page: Page, theme: 'dark' | 'light') {
+  await page.evaluate(
+    (mode) => document.documentElement.setAttribute('data-theme', mode),
+    theme,
+  );
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+}
+
 async function assertSharingRowRhythm(surface: Locator) {
   const labels = surface.locator(
     '.usage-telemetry-disclosure__choices > label',
@@ -2872,6 +2885,7 @@ function inventoryDrilldownScreens(): Screen[] {
           title: `Chat inventory drill-down — ${state}, ${theme} (${device})`,
           path: `/?dock=open&chat=${INVENTORY_CONVERSATION}`,
           viewport,
+          expectedTheme: theme,
           beforeGoto: async (page) => {
             await clearDockGalleryStorage(page);
             // The live server's event stream does not know this fixture
@@ -2960,10 +2974,7 @@ function inventoryDrilldownScreens(): Screen[] {
             );
           },
           afterGoto: async (page) => {
-            if (theme === 'light')
-              await page.evaluate(() =>
-                document.documentElement.setAttribute('data-theme', 'light'),
-              );
+            await applyScreenTheme(page, theme);
             // The chat behind the reader has read its transcript from the
             // fixture window, so its status is settled and the same every run.
             await expect(
@@ -3056,6 +3067,7 @@ function stationSwitcherScreens(): Screen[] {
       title: `Station menu, ${theme} (${device})`,
       path: '/?gallery=station-switcher',
       viewport,
+      expectedTheme: theme,
       beforeGoto: async (page) => {
         const answer = (route: Route) =>
           new URL(route.request().url()).pathname ===
@@ -3116,10 +3128,7 @@ function stationSwitcherScreens(): Screen[] {
         );
       },
       afterGoto: async (page) => {
-        if (theme === 'light')
-          await page.evaluate(() =>
-            document.documentElement.setAttribute('data-theme', 'light'),
-          );
+        await applyScreenTheme(page, theme);
         await page.getByTestId('app-toolbar-connection').click();
         const menu = page.getByRole('menu', { name: 'Choose Station' });
         await expect(

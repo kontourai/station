@@ -1,0 +1,21 @@
+{
+  "revision": "4d3b80f0026b4e03bd022115217d041af2115b04",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The testing guide only gained one sentence: the first-run, Starter clean-install and screenshot suites ignore engines installed on the host. The sections these pages link to keep their headings and meaning.","inputs":["docs/guides/testing.md"]}
+  ]
+}

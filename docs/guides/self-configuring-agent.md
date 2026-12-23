@@ -356,8 +356,8 @@ which a later agent rename or any person's rename replaces. A title a person set
 (`titleSource: 'user'`) is never replaced: the tool answers `person_title`, and
 the check is made in the same step as the write, so a person's rename racing
 the agent's still wins. A native Claude or Codex conversation answers
-`runtime_title_unsupported`: the runtime owns that title, and the person's own
-rename refuses it too. Unless the caller is a bound operator, it reaches only a
+`runtime_title_unsupported`: only a person can name a chat an engine runs.
+Unless the caller is a bound operator, it reaches only a
 conversation its Session's owner owns (another person's reads as not found); a
 bound operator caller is not limited to one owner's conversations, as with
 `delete_conversation`, and the `person_title` guard still applies to it. A

@@ -1011,6 +1011,15 @@ time; a history row without a provider session remains intentionally unmapped.
 The unique predecessor index means concurrent continuation attempts receive the
 same reserved child instead of creating sibling execution sessions.
 
+The name a person gives a conversation is its own row
+([migration](../../../src-server/domain/migrations/034-conversation-names.ts)),
+keyed by conversation id, beside the automatic title in the history row. Every
+title read prefers it (`conversationNamesForThreads`, the history page's join
+and the `conversationName` option of the Session summary), and no title writer
+touches it: prompts, title generation and prefix renames keep working on the
+automatic title underneath, which is what a cleared name returns to.
+`canUserRenameConversation` is the one rule for who may set it.
+
 A conversation keeps one live execution session (#2540). A turn's outcome
 is independent of a provider handoff: handoffs append execution Sessions to
 the same Conversation, while explicit forks create separate Conversations.

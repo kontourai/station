@@ -1673,6 +1673,10 @@ export interface OrchestrationSessionSummary extends ProviderSession {
    * replaces the durable event transcript.
    */
   displayTitle?: string;
+  /** `'user'` when `displayTitle` is a name a person gave the conversation. */
+  titleSource?: 'user';
+  /** See {@link ConversationListItem.canRename}. Absent means no. */
+  canRename?: boolean;
   delegation?: OrchestrationDelegationContext;
   /**
    * #2456: this session's child work — `children` (what its engine reports
@@ -2475,6 +2479,12 @@ export interface ConversationListItem {
   messageCount: number;
   /** False when the transcript is owned by an external runtime event store. */
   mutable: boolean;
+  /**
+   * Whether the caller can rename this conversation, by the rule its rename
+   * route applies. Separate from `mutable`, which also covers deletion. Absent
+   * from an older Station: treat that as no.
+   */
+  canRename?: boolean;
   /**
    * Durable title provenance. A UI must ask before replacing a human-owned
    * title on a mutable store conversation. A runtime conversation carries
