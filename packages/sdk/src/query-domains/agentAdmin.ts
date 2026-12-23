@@ -11,10 +11,14 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
-import type { ApiRequestScope } from '../client/http';
+import {
+  type ApiRequestScope,
+  StationRequestAuthorityError,
+} from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   captureConnectionReadTarget,
+  captureConnectionWriteScope,
   connectionQueryKey,
 } from '../connection-read-target';
 
@@ -74,9 +78,10 @@ export async function createAgent(
  */
 export async function createAgentDetailed(
   agent: Record<string, unknown>,
+  requestScope?: ApiRequestScope,
 ): Promise<AgentCreateResult> {
-  const apiBase = await _getApiBase();
-  return createAgentDetailedRaw(apiBase, agent);
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return createAgentDetailedRaw(apiBase, agent, { requestScope });
 }
 
 /**
@@ -86,9 +91,9 @@ export async function createAgentDetailed(
  */
 export async function materializeEngineAgent(
   engineId: string,
-  options?: { explicitAdd?: true },
+  options?: { explicitAdd?: true; requestScope?: ApiRequestScope },
 ): Promise<{ data: unknown; created: boolean; warnings?: string[] }> {
-  const apiBase = await _getApiBase();
+  const apiBase = options?.requestScope?.apiBase ?? (await _getApiBase());
   return materializeEngineAgentRaw(apiBase, engineId, options);
 }
 
@@ -101,9 +106,12 @@ export async function updateAgent(
   return updateAgentRaw(apiBase, slug, agent, { requestScope });
 }
 
-export async function deleteAgent(slug: string): Promise<unknown> {
-  const apiBase = await _getApiBase();
-  return deleteAgentRaw(apiBase, slug);
+export async function deleteAgent(
+  slug: string,
+  requestScope?: ApiRequestScope,
+): Promise<unknown> {
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return deleteAgentRaw(apiBase, slug, { requestScope });
 }
 
 export async function submitToolApproval(
@@ -189,14 +197,20 @@ export function useCreateAgentMutation(
   });
 }
 
+type AgentWriteOptions<Data, Input> = MutationOptions<Data, Input> & {
+  requestScope?: ApiRequestScope;
+};
+
 /** `useCreateAgentMutation` resolving `AgentCreateResult` (see `createAgentDetailed`). */
 export function useCreateAgentDetailedMutation(
-  options?: MutationOptions<AgentCreateResult, Record<string, unknown>>,
+  options?: AgentWriteOptions<AgentCreateResult, Record<string, unknown>>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['agent-create', requestScope],
     mutationFn: async (agent: Record<string, unknown>) =>
-      createAgentDetailed(agent),
+      createAgentDetailed(agent, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       options?.onSuccess?.(data, variables);
@@ -212,20 +226,23 @@ export function useCreateAgentDetailedMutation(
  * the newly-materialized row appears without a reload.
  */
 export function useMaterializeEngineAgentMutation(
-  options?: MutationOptions<
+  options?: AgentWriteOptions<
     { data: unknown; created: boolean; warnings?: string[] },
     string | { engineId: string; explicitAdd: true }
   >,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['agent-enable', requestScope],
     mutationFn: async (
       input: string | { engineId: string; explicitAdd: true },
     ) =>
       typeof input === 'string'
-        ? materializeEngineAgent(input)
+        ? materializeEngineAgent(input, { requestScope })
         : materializeEngineAgent(input.engineId, {
             explicitAdd: input.explicitAdd,
+            requestScope,
           }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
@@ -246,12 +263,13 @@ export function useMaterializeEngineAgentMutation(
  * know the saved record is there.
  */
 export function useConnectAndMaterializeEngineMutation(
-  options?: MutationOptions<
+  options?: AgentWriteOptions<
     { data: unknown; created: boolean; warnings?: string[] },
     string
   >,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   const refreshInventory = () => {
     for (const key of [
       'agents',
@@ -263,13 +281,16 @@ export function useConnectAndMaterializeEngineMutation(
       void queryClient.invalidateQueries({ queryKey: [key] });
   };
   return useMutation({
-    mutationFn: connectAndMaterializeACPRegistryEngine,
+    mutationKey: ['agent-connect', requestScope],
+    mutationFn: (id: string) =>
+      connectAndMaterializeACPRegistryEngine(id, requestScope),
     onSuccess: (data, variables) => {
       refreshInventory();
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
-      refreshInventory();
+      if (!requestScope || !(error instanceof StationRequestAuthorityError))
+        refreshInventory();
       options?.onError?.(error as Error, variables);
     },
   });
@@ -311,11 +332,13 @@ export function useUpdateAgentMutation(
 }
 
 export function useDeleteAgentMutation(
-  options?: MutationOptions<unknown, string>,
+  options?: AgentWriteOptions<unknown, string>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
-    mutationFn: async (slug: string) => deleteAgent(slug),
+    mutationKey: ['agent-delete', requestScope],
+    mutationFn: async (slug: string) => deleteAgent(slug, requestScope),
     onSuccess: (data, slug) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({ queryKey: ['agent', slug] });
@@ -529,11 +552,15 @@ export function useModelCapabilitiesQuery(config?: QueryConfig<any>) {
 }
 
 export function useConfigQuery(config?: QueryConfig<any>) {
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['config'],
+    connectionQueryKey('config', readTarget),
     async () => {
-      const apiBase = await _getApiBase();
-      const response = await authenticatedFetch(`${apiBase}/config/app`);
+      const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
+      const response = await authenticatedFetch(
+        `${apiBase}/config/app`,
+        ...(readTarget ? [{ requestScope: readTarget.requestScope }] : []),
+      );
       const result = await response.json();
       if (!result.success) {
         throw new Error(result.error);
@@ -616,9 +643,11 @@ export interface UpdateAppConfigResult {
  */
 export async function updateAppConfig(
   config: Partial<AppConfig>,
+  requestScope?: ApiRequestScope,
 ): Promise<UpdateAppConfigResult> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(`${apiBase}/config/app`, {
+    requestScope,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
@@ -638,16 +667,23 @@ export async function updateAppConfig(
 }
 
 export function useUpdateConfigMutation(
-  options?: MutationOptions<UpdateAppConfigResult, Partial<AppConfig>>,
+  options?: AgentWriteOptions<UpdateAppConfigResult, Partial<AppConfig>>,
 ) {
-  return useApiMutation<UpdateAppConfigResult, Partial<AppConfig>>(
-    (config) => updateAppConfig(config),
-    {
-      invalidateKeys: [['config']],
-      onSuccess: options?.onSuccess,
-      onError: options?.onError,
+  const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
+  return useMutation({
+    mutationKey: ['config-update', requestScope],
+    mutationFn: (config: Partial<AppConfig>) =>
+      updateAppConfig(config, requestScope),
+    onSuccess: (data, variables) => {
+      try {
+        options?.onSuccess?.(data, variables);
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: ['config'] });
+      }
     },
-  );
+    onError: (error, variables) => options?.onError?.(error, variables),
+  });
 }
 
 /**

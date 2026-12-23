@@ -544,28 +544,9 @@ export async function createAgentConfig(
 /**
  * Merge a partial agent update onto a stored record, the ONE way it is done.
  *
- * Exported because two paths now merge an update: `updateAgentConfig` below,
- * and `station doctor --migrate-playbooks`, which has to write the record
- * WHOLE in order to drop the legacy binding field and so cannot go through the
- * merge itself. Copying
- * these rules into the second path let response-only fields through — a client
- * that round-trips a `GET /agents/:slug` response back into `PUT` carries
- * `slug`, `updatedAt` and `workflowWarnings`, which the schema then rejects
- * (`additionalProperties: false`), while the ordinary path had always dropped
- * them (review delta-2 MEDIUM).
- *
- * Four rules, all load-bearing:
- * - `slug`/`updatedAt`/`workflowWarnings` are RESPONSE shape, never input.
- * - `undefined` means "no change", so it must not overwrite a stored value.
- * - `project: null` is the ownership-clearing signal (archive#1004 §4). The
- *   schema types `project` as a bare string, so `null` is never persisted; it
- *   deletes the key from the merged record instead.
- * - `execution: null` is the same shape for the engine binding (archive#3662).
- *   An Agent moved to Station's own engine must LOSE `execution`, and an
- *   omitted block cannot say that — `undefined` is "leave it alone", which
- *   kept the old binding across a save that visibly changed the engine. The
- *   schema does accept `execution: null`, but a persisted `null` would be a
- *   second spelling of "unbound", so the key is deleted just as `project`'s is.
+ * Ignore response metadata and omitted fields. The editor clears Region
+ * with an empty string (the route takes a string) and other overrides with
+ * null (archive#1004, archive#3662). Delete those keys under the same lock as the rest of the edit.
  */
 /**
  * Whether a submitted `tools` object names only the Agent's Station flags
@@ -611,17 +592,13 @@ function mergeAgentConfigUpdate(
     }
   }
 
-  const clearsProject = cleanUpdates.project === null;
-  if (clearsProject) {
-    delete filteredUpdates.project;
-  }
-
-  const clearsExecution = cleanUpdates.execution === null;
-  if (clearsExecution) {
-    delete filteredUpdates.execution;
-  }
-
   const updated: AgentSpec = { ...existing, ...filteredUpdates };
+  if (cleanUpdates.project === null) delete updated.project;
+  if (cleanUpdates.execution === null) delete updated.execution;
+  if (cleanUpdates.guardrails === null) delete updated.guardrails;
+  if (cleanUpdates.maxSteps === null) delete updated.maxSteps;
+  if (cleanUpdates.region === '') delete updated.region;
+
   const submittedTools = cleanUpdates.tools;
   if (submittedTools) {
     if (isStationFlagsOnlyToolsUpdate(submittedTools)) {
@@ -657,12 +634,6 @@ function mergeAgentConfigUpdate(
         ? { mcpServerInstances: existing.tools.mcpServerInstances }
         : {}),
     };
-  }
-  if (clearsProject) {
-    delete updated.project;
-  }
-  if (clearsExecution) {
-    delete updated.execution;
   }
   return updated;
 }

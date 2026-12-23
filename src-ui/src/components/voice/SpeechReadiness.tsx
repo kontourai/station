@@ -86,7 +86,7 @@ export function SpeechReadiness({
     return <PageRow label="Incomplete speech information" control={again} />;
 
   const list = (
-    <PageGroupList>
+    <PageGroupList as="ul">
       {readiness.tools.map((tool) => (
         <PageRow
           as="li"
