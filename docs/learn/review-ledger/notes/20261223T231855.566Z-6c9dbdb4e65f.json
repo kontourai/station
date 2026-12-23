@@ -1,0 +1,11 @@
+{
+  "revision": "ae04834c01818429c0b12b304261d4d2ffb3ce59",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Compared the shortened pattern table with the pages that point to it. Each row still names the same owner; only wording was cut to fit the size budget. No page repeats the cut words.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the shortened pattern table with the pages that point to it. Each row still names the same owner; only wording was cut to fit the size budget. No page repeats the cut words.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Compared the shortened pattern table with the pages that point to it. Each row still names the same owner; only wording was cut to fit the size budget. No page repeats the cut words.","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

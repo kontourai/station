@@ -1,0 +1,15 @@
+{
+  "revision": "ae04834c01818429c0b12b304261d4d2ffb3ce59",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read what each page says about the manifest: ownership, execution classes, the nine smoke specs and refused paths. This change only puts tests/appearing-messages.spec.ts in the class for specs that use the Station alone, so every claim still holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Read what each page says about the manifest: ownership, execution classes, the nine smoke specs and refused paths. This change only puts tests/appearing-messages.spec.ts in the class for specs that use the Station alone, so every claim still holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read what each page says about the manifest: ownership, execution classes, the nine smoke specs and refused paths. This change only puts tests/appearing-messages.spec.ts in the class for specs that use the Station alone, so every claim still holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Read what each page says about the manifest: ownership, execution classes, the nine smoke specs and refused paths. This change only puts tests/appearing-messages.spec.ts in the class for specs that use the Station alone, so every claim still holds.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Read what each page says about the manifest: ownership, execution classes, the nine smoke specs and refused paths. This change only puts tests/appearing-messages.spec.ts in the class for specs that use the Station alone, so every claim still holds.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}
