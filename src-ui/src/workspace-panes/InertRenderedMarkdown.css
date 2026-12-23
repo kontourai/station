@@ -7,7 +7,7 @@
   font-size: var(--k-text-lg);
 }
 .task-markdown.rendered-document h2 {
-  font-size: calc((var(--k-text-md) + var(--k-text-lg)) / 2);
+  font-size: var(--st-heading);
 }
 .task-markdown.rendered-document > :is(h1, h2, h3):not(:first-child) {
   margin-block-start: var(--k-space-4);
