@@ -51,8 +51,10 @@ does not establish those live journeys or provider-backed run creation.
 
 The browser receives the review URL only after Station calls the Fieldwork
 application facade. The embedded frame is titled, sandboxed, and uses a
-no-referrer policy; Fieldwork retains its own review UI and theme inside that
-separate loopback origin.
+no-referrer policy; Fieldwork retains its own review UI inside that
+separate loopback origin. Station names its light or dark theme when it opens a
+review, and posts a `FieldworkHostTheme` message to that origin when it changes.
+Fieldwork 0.15.1 uses the first and ignores the second.
 
 Run storage rejects symlinked owned-path components and corrupt indexes fail
 closed without being replaced. Request bodies are limited to 8 KiB. Before

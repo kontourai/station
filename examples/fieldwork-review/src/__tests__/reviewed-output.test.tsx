@@ -214,3 +214,56 @@ test('one outcome shows at a time, and a refused read gives its reason', async (
   expect(screen.queryByRole('alert')).toBeNull();
   client.clear();
 });
+
+test('a review opens in the current theme and an open one follows a change', async () => {
+  document.documentElement.dataset.theme = 'light';
+  const opened: unknown[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (input.endsWith('/open')) {
+      opened.push(JSON.parse(String(init?.body)));
+      return Response.json({
+        review: { url: 'http://127.0.0.1:53122/#cap=fixture' },
+      });
+    }
+    return Response.json({
+      runs: [
+        {
+          id: 'run-1',
+          proposalCount: 1,
+          createdAt: '2026-01-01T00:00:00Z',
+          open: false,
+        },
+      ],
+    });
+  });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FieldworkReview />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Open review' }));
+  const frame = await screen.findByTitle<HTMLIFrameElement>('Fieldwork review');
+  expect(opened).toEqual([{ theme: 'light' }]);
+
+  const sent = vi.fn();
+  Object.defineProperty(frame, 'contentWindow', {
+    value: { postMessage: sent },
+  });
+  // Nothing is posted into a frame that has not loaded the review yet.
+  await act(async () => {
+    document.documentElement.dataset.theme = 'dark';
+  });
+  expect(sent).not.toHaveBeenCalled();
+  fireEvent.load(frame);
+  await act(async () => {
+    document.documentElement.dataset.theme = 'light';
+  });
+  expect(sent.mock.calls).toEqual(
+    ['dark', 'light'].map((theme) => [
+      { kind: 'FieldworkHostTheme', theme },
+      'http://127.0.0.1:53122',
+    ]),
+  );
+  expect(screen.getByTitle('Fieldwork review')).toBe(frame);
+  delete document.documentElement.dataset.theme;
+});

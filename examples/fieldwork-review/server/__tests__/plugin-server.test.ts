@@ -434,6 +434,37 @@ describe('fieldwork-review server module', () => {
     ]);
   });
 
+  it.each([
+    [{ theme: 'light' }, 'light'],
+    [{ theme: 'dark' }, 'dark'],
+    [{ theme: 'sepia' }, 'dark'],
+    [undefined, 'dark'],
+  ])(
+    'opens a review asked for with %j in the %s theme',
+    async (body, theme) => {
+      const launched = await launchRun();
+      const opened = await harness.app.request(
+        `/projects/${PROJECT}/runs/${launched.run.id}/open`,
+        {
+          method: 'POST',
+          headers: { Origin: 'http://station.example.test' },
+          body: body && JSON.stringify(body),
+        },
+      );
+      expect(opened.status).toBe(200);
+      const url = new URL((await opened.json()).review.url);
+      const capability = new URLSearchParams(url.hash.slice(1)).get('cap');
+      const host = await fetch(new URL('/api/v1/host', url), {
+        headers: { 'x-fieldwork-capability': String(capability) },
+      });
+      expect(await host.json()).toMatchObject({ theme });
+      await harness.app.request(
+        `/projects/${PROJECT}/runs/${launched.run.id}/close`,
+        { method: 'POST' },
+      );
+    },
+  );
+
   it('opens, checks reviewed-output availability, and closes through the Fieldwork facade', async () => {
     const launched = await launchRun();
     const missingOrigin = await harness.app.request(

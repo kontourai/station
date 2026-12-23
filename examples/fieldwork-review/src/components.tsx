@@ -1,5 +1,6 @@
-import type { FormEvent } from 'react';
+import { type FormEvent, useCallback, useEffect, useRef } from 'react';
 import { errorText, type RunSummary, refusalText } from './api';
+import { useHostTheme } from './theme';
 
 export function LaunchCard({
   pending,
@@ -130,8 +131,25 @@ export function RunsCard({
 }
 
 function ReviewFrame({ reviewUrl }: { reviewUrl: string | null }) {
+  const loaded = useRef<HTMLIFrameElement | null>(null);
+  const theme = useHostTheme();
+  // The review opens in the current theme. This keeps an open one in step,
+  // without reloading it over a decision in progress.
+  const sendTheme = useCallback(() => {
+    if (reviewUrl)
+      loaded.current?.contentWindow?.postMessage(
+        { kind: 'FieldworkHostTheme', theme },
+        new URL(reviewUrl).origin,
+      );
+  }, [reviewUrl, theme]);
+  useEffect(sendTheme, [sendTheme]);
   return reviewUrl ? (
     <iframe
+      key={reviewUrl}
+      onLoad={(event) => {
+        loaded.current = event.currentTarget;
+        sendTheme();
+      }}
       className="fieldwork-review__frame"
       data-testid="fieldwork-review-frame"
       src={reviewUrl}

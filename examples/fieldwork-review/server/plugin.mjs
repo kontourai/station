@@ -646,13 +646,14 @@ export const reviewedSources = {
   },
 };
 
-function presentation() {
+/** An unnamed theme stays dark, as before a caller could choose. */
+function presentation(theme) {
   return {
     apiVersion: 'fieldwork.kontourai.io/v1',
     kind: 'FieldworkHostPresentation',
     eyebrow: 'Station',
     title: 'Fieldwork review',
-    theme: 'dark',
+    theme: theme === 'light' ? 'light' : 'dark',
     navigation: [],
   };
 }
@@ -969,7 +970,7 @@ function installLaunchRoute(app, context) {
   });
 }
 
-async function openStoredRun(context, projectSlug, runId, hostOrigin) {
+async function openStoredRun(context, projectSlug, runId, hostOrigin, theme) {
   const runRoot = await ensureRunsDirectory(
     context.projectHomeDir,
     projectSlug,
@@ -983,7 +984,7 @@ async function openStoredRun(context, projectSlug, runId, hostOrigin) {
   const opened = await fieldwork
     .open({
       runDirectory: record.runDirectory,
-      presentation: presentation(),
+      presentation: presentation(theme),
       embeddingOrigin: hostOrigin,
     })
     .catch(async (error) => {
@@ -1005,12 +1006,14 @@ function installOpenRoute(app, context) {
       const hostOrigin = embeddingOrigin(c.req);
       guardProject(projectSlug);
       guardRun(runId);
+      const theme = (await requestBody(c))?.theme;
       return await serializeProjectMutation(projectSlug, async () => {
         const { opened, record } = await openStoredRun(
           context,
           projectSlug,
           runId,
           hostOrigin,
+          theme,
         );
         return c.json({
           success: true,

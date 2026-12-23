@@ -218,6 +218,11 @@ test.describe('Fieldwork Review plugin', () => {
     ).toBeVisible({
       timeout: 20_000,
     });
+    const theme = await page.locator('html').getAttribute('data-theme');
+    await expect(fieldwork.getByRole('main')).toHaveAttribute(
+      'data-theme',
+      String(theme),
+    );
     const candidate = fieldwork.getByRole('button', {
       name: /record\.status .*fieldwork-/u,
     });
