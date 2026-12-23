@@ -278,11 +278,11 @@
 }
 
 .sidebar__project-row-main:has(.sidebar__project-actions) {
-  --row-buttons: 60px;
+  --row-buttons: 56px;
 }
 
 .sidebar__project-row-main:has(.sidebar__reorder-handle) {
-  --row-buttons: 88px;
+  --row-buttons: 80px;
 }
 
 .sidebar__project-row-main:not(:hover, :has(:focus-visible, .is-active))
@@ -836,6 +836,8 @@
 .sidebar__project-actions {
   grid-area: 1 / 3;
   flex: none;
+  padding: 0;
+  line-height: 1;
   min-inline-size: 32px;
   min-block-size: 32px;
   color: var(--st-text);

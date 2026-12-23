@@ -257,6 +257,8 @@ describe.skipIf(!chromiumIsInstalled(REPO_ROOT))(
           if (shares) {
             // The row's own 8px padding is all that is left of the name's right.
             expect(rest.row.right - rest.name.right).toBeLessThanOrEqual(10);
+            // As tall as every other row of the sidebar.
+            expect(rest.row.height).toBe(32);
             expect(rest.actions).toBe(0);
             expect(rest.faded).toBe(false);
             expect(hover.faded).toBe(true);
