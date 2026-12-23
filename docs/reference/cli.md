@@ -3811,7 +3811,9 @@ station environment peers remove <environment-id>
 ```
 
 - `environment show` prints the schema version, stable environment ID, and the
-  non-secret marker `"credential":"configured"`.
+  non-secret marker `"credential":"configured"`. It only reads, as does
+  `environment credential show`: a Station that has never started has no
+  identity yet, and both commands then say to start it first.
 - `environment credential show` prints the raw
   credential so it can be entered in Station Connect's masked field. Do not
   redirect, log, screenshot, or paste this output into a URL.
