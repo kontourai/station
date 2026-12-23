@@ -100,6 +100,8 @@ mod startup_readiness;
 #[cfg(not(mobile))]
 mod tray;
 #[cfg(not(mobile))]
+mod unsettled_update;
+#[cfg(not(mobile))]
 mod update_recovery;
 #[cfg(target_os = "windows")]
 mod windows_frame;
@@ -10542,14 +10544,15 @@ fn wait_for_registry_bridge_child(
     child: &mut Child,
     _operation: &str,
     timeout: Duration,
+    heard: &Mutex<std::time::Instant>,
 ) -> Result<ExitStatus, RegistryBridgeFailure> {
-    let started = std::time::Instant::now();
     loop {
         let poll = child.try_wait();
         if let Some(status) = registry_bridge_poll_result(child, poll)? {
             return Ok(status);
         }
-        if started.elapsed() >= timeout {
+        let quiet = heard.lock().unwrap_or_else(|e| e.into_inner()).elapsed();
+        if quiet >= timeout {
             terminate_registry_bridge_child(child);
             return Err(RegistryBridgeFailure::Timeout);
         }
@@ -10575,9 +10578,26 @@ fn execute_registry_bridge_command(
     operation: &str,
     input: serde_json::Value,
 ) -> Result<Vec<u8>, RegistryBridgeFailure> {
+    // A home can be of any size, so copying one is limited by the time without
+    // a sign of progress, which arrives on stderr (station-home-progress.ts).
+    let reports_progress = operation == update_recovery::SETTLE_OPERATION;
+    if reports_progress {
+        command.stderr(Stdio::piped());
+    }
     let mut child = command
         .spawn()
         .map_err(|_| RegistryBridgeFailure::Invocation)?;
+    let heard = Arc::new(Mutex::new(std::time::Instant::now()));
+    if let Some(mut stderr) = child.stderr.take().filter(|_| reports_progress) {
+        let heard = Arc::clone(&heard);
+        // Ends with the child, whose end closes the pipe.
+        thread::spawn(move || {
+            let mut chunk = [0_u8; 1024];
+            while std::io::Read::read(&mut stderr, &mut chunk).is_ok_and(|read| read > 0) {
+                *heard.lock().unwrap_or_else(|e| e.into_inner()) = std::time::Instant::now();
+            }
+        });
+    }
     let stdout = match child.stdout.take() {
         Some(stdout) => stdout,
         None => {
@@ -10604,12 +10624,11 @@ fn execute_registry_bridge_command(
         ) {
         Duration::from_secs(35)
     } else if operation == update_recovery::SETTLE_OPERATION {
-        // Stops a service and copies a whole home; nothing else waits on it.
-        update_recovery::SETTLE_TIMEOUT
+        update_recovery::SETTLE_QUIET_LIMIT
     } else {
         Duration::from_secs(10)
     };
-    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout) {
+    let status = match wait_for_registry_bridge_child(&mut child, operation, timeout, &heard) {
         Ok(status) => status,
         Err(error) => {
             // The waiter reaps on every error path. Keep this explicit before
@@ -18943,6 +18962,7 @@ mod tests {
                 &mut preparation,
                 "prepareRuntime",
                 Duration::from_millis(1),
+                &Mutex::new(std::time::Instant::now())
             ),
             Err(RegistryBridgeFailure::Timeout)
         ));
@@ -18953,7 +18973,12 @@ mod tests {
             .expect("ordinary bridge child starts");
         assert!(
             matches!(
-                wait_for_registry_bridge_child(&mut ordinary, "read", Duration::from_millis(1)),
+                wait_for_registry_bridge_child(
+                    &mut ordinary,
+                    "read",
+                    Duration::from_millis(1),
+                    &Mutex::new(std::time::Instant::now())
+                ),
                 Err(RegistryBridgeFailure::Timeout)
             ),
             "ordinary bridge operations retain their bounded kill watchdog"

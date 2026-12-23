@@ -4814,6 +4814,31 @@ describe('clean', () => {
   );
 });
 
+describe('clean of a home with kept copies', () => {
+  it('says that it deleted them, also when it does not ask', async () => {
+    ensureDir(TEST_CWD);
+    ensureOwnerControlledStationHome(TEST_ALT_HOME);
+    const kept = join(TEST_ALT_HOME, 'service', 'kept-data', 'id');
+    mkdirSync(kept, { recursive: true });
+    writeFileSync(join(kept, 'earlier'), 'x'.repeat(2_000));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const { lifecycle } = await loadLifecycleModule();
+    await lifecycle.clean({
+      allowDefaultHomeClean: false,
+      force: true,
+      homeSource: '--base',
+      instanceName: 'smoke-a',
+      projectHome: TEST_ALT_HOME,
+      serverPort: 3242,
+      uiPort: 5274,
+    });
+    expect(log.mock.calls.flat().join('\n')).toContain(
+      'Also deleted the copies of your data kept after a failed update (2.0 KB)',
+    );
+    expect(existsSync(TEST_ALT_HOME)).toBe(false);
+  });
+});
+
 describe('a home whose last update is unfinished', () => {
   it('is neither cleaned nor reset, since its earlier data would be put into whatever comes next', async () => {
     ensureDir(TEST_CWD);
@@ -4841,6 +4866,16 @@ describe('a home whose last update is unfinished', () => {
         projectHome: TEST_ALT_HOME,
       }),
     ).toThrow('Cannot reset Station home');
+    // A restored backup takes the service manifest along, and with it the
+    // only sign that this home waits: the launcher then deletes what follows.
+    expect(() =>
+      lifecycle.homeRestore({
+        backupDir: join(TEST_ROOT, 'saved'),
+        confirm: true,
+        homeSource: '--base',
+        projectHome: TEST_ALT_HOME,
+      }),
+    ).toThrow('Cannot restore Station home');
     expect(existsSync(TEST_ALT_HOME)).toBe(true);
     // Settled, the same reset goes through.
     rmSync(backup, { recursive: true });

@@ -33,9 +33,13 @@ import {
 } from './process-identity.mjs';
 import {
   SERVICE_LAUNCHER_PROTOCOL,
+  SERVICE_LAUNCHER_SETTLING,
   serviceUpdatePaths,
 } from './service-launcher-protocol.js';
-import { keptHomeDataDirectory } from './station-home-kept-data.js';
+import {
+  keptHomeDataDirectory,
+  readKeptHomeDataRecord,
+} from './station-home-kept-data.js';
 import { STATION_HOME_SCHEMA_VERSION } from './station-home-schema.js';
 import {
   readStationHomeUpdateHold,
@@ -60,7 +64,9 @@ export type StationHomeUpdateChoiceProblem =
   /** The Station that would open the current data cannot read its format. */
   | 'current-too-new'
   /** The current data has lost the file that says what it is. */
-  | 'current-incomplete';
+  | 'current-incomplete'
+  /** The home's disk is too full for it (`missingBytes`). */
+  | 'no-room';
 
 export interface StationHomeUpdateChoices extends StationHomeUpdateCopies {
   hold: StationHomeUpdateHold;
@@ -92,6 +98,8 @@ export function readStationHomeUpdateChoices(
   const format = copies.current.homeSchemaVersion;
   if (format === null) problems.current = 'current-incomplete';
   else if (format > readable) problems.current = 'current-too-new';
+  for (const choice of ['earlier', 'current'] as const)
+    if (copies.missingBytes[choice] > 0) problems[choice] ??= 'no-room';
   return {
     ...copies,
     hold,
@@ -268,6 +276,7 @@ function closeLauncherRecord(
   }
   writeJsonDurably(path, {
     ...state,
+    protocol: SERVICE_LAUNCHER_PROTOCOL,
     activeVersion: update.fromVersion,
     update: {
       id: update.id,
@@ -286,6 +295,36 @@ function closeLauncherRecord(
 }
 
 /**
+ * Writes the launcher's record in a form that no launcher acts on, for as
+ * long as the person's data is in two places. One that starts then, say after
+ * a power cut, would run its restore, and an earlier version's deletes what
+ * it finds in the home. Everything else in the record stays readable, so the
+ * home stays held. Returns how to put it back.
+ */
+function parkLauncherRecord(hold: StationHomeUpdateHold): () => void {
+  // Already one that launchers refuse.
+  if (hold.state === 'unreadable') return () => undefined;
+  const { state: path } = serviceUpdatePaths(hold.installRoot);
+  const state: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isObjectRecord(state)) throw new Error(`${path} is not a record`);
+  writeJsonDurably(path, { ...state, protocol: SERVICE_LAUNCHER_SETTLING });
+  return () =>
+    writeJsonDurably(path, { ...state, protocol: SERVICE_LAUNCHER_PROTOCOL });
+}
+
+/** The person's data may be in two places: a restore stopped partway. */
+function dataIsSplit(hold: StationHomeUpdateHold): boolean {
+  const record = readKeptHomeDataRecord(
+    keptHomeDataDirectory(hold.homeDir, hold.backupDir),
+  );
+  return (
+    record === 'damaged' ||
+    record?.phase === 'moving' ||
+    record?.phase === 'copying'
+  );
+}
+
+/**
  * Applies the choice. The caller has stopped the service through its service
  * manager. Returns where the copy that was not chosen is kept.
  */
@@ -298,14 +337,13 @@ export function settleStationHomeUpdate(
     if (readStationHomeUpdateHold(hold.homeDir)?.updateId !== hold.updateId)
       throw new StationHomeUpdateAlreadySettledError();
     let keptCopy: string;
-    if (choice === 'earlier') {
-      keptCopy = restoreStationHomeUpdateBackup({
-        homeDir: hold.homeDir,
-        backupDir: hold.backupDir,
-        chosenByPerson: true,
-      }).replacedDir;
-      keepRestoredBackup(hold.homeDir, hold.backupDir);
-    } else keptCopy = keepCurrentStationHomeData(hold);
+    const unpark = parkLauncherRecord(hold);
+    try {
+      keptCopy = applyChoice(hold, choice);
+    } catch (error) {
+      if (!dataIsSplit(hold)) unpark();
+      throw error;
+    }
     // The launcher sweeps every backup its record does not name.
     if (hold.state === 'unreadable')
       for (const other of updateBackups(hold.installRoot))
@@ -320,6 +358,20 @@ export function settleStationHomeUpdate(
   } finally {
     release();
   }
+}
+
+function applyChoice(
+  hold: StationHomeUpdateHold,
+  choice: StationHomeUpdateChoice,
+): string {
+  if (choice === 'current') return keepCurrentStationHomeData(hold);
+  const { replacedDir, wholeBackup } = restoreStationHomeUpdateBackup({
+    homeDir: hold.homeDir,
+    backupDir: hold.backupDir,
+    chosenByPerson: true,
+  });
+  if (!wholeBackup) keepRestoredBackup(hold.homeDir, hold.backupDir);
+  return replacedDir;
 }
 
 /** The same, once a service that was just stopped has let go of the update. */

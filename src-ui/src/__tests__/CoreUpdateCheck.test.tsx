@@ -1437,6 +1437,20 @@ describe('a prebuilt release archive (#2675 D3)', () => {
     ).toBeNull();
   });
 
+  test('says what the copies kept from failed updates take up, and where they are', () => {
+    renderWith(
+      archiveService({
+        keptHomeData: {
+          path: '/srv/station/service/kept-data',
+          bytes: 35_000_000,
+        },
+      }),
+    );
+    const line = screen.getByText(/Copies of your data from failed updates/);
+    expect(line.textContent).toContain('33.4 MB');
+    expect(line.textContent).toContain('/srv/station/service/kept-data');
+  });
+
   test('following an update expires on a timer whatever the last state, and says where to look', () => {
     vi.useFakeTimers({ now: new Date('2026-09-27T12:00:00.000Z') });
     const view = renderWith(archiveService());

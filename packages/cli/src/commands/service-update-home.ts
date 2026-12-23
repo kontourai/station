@@ -1,9 +1,7 @@
 import { isAbsolute } from 'node:path';
 import { createStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-archive';
-import {
-  keepRestoredBackup,
-  restoreStationHomeUpdateBackup,
-} from '@kontourai/station-shared/station-home-update-restore';
+import { reportStationHomeProgressOnStderr } from '@kontourai/station-shared/station-home-progress';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { reserveHomeForLauncher } from './service-liveness.js';
 
 /**
@@ -68,6 +66,8 @@ function runUpdateHome(args: string[], homeDir: string): void {
   if (!isAbsolute(backupDir)) {
     throw new Error('--backup-dir must be an absolute path');
   }
+  // Whoever runs this waits for as long as it gets somewhere.
+  reportStationHomeProgressOnStderr();
   if (verb === 'backup') {
     const { manifest, reused } = createStationHomeUpdateBackup({
       homeDir,
@@ -78,8 +78,10 @@ function runUpdateHome(args: string[], homeDir: string): void {
     );
     return;
   }
+  // The backup is left where it is: what ran this may stop before it notes the
+  // result and ask again. It deletes it then, which loses nothing, since the
+  // home now holds all of it.
   const { manifest } = restoreStationHomeUpdateBackup({ homeDir, backupDir });
-  keepRestoredBackup(homeDir, backupDir);
   process.stdout.write(
     `${JSON.stringify({ ok: true, verb, files: manifest.files.length })}\n`,
   );

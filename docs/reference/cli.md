@@ -3203,7 +3203,10 @@ A restore never deletes the data it replaces. It moves that data to
 `<home>/service/kept-data/<update id>/` before it copies the backup in, and
 moves it back if the copy fails. It refuses, and changes nothing, when the
 backup would not fit or when the home was used after the first restore failed.
-The backup is kept there too, and Station deletes neither copy itself.
+Station never deletes what it moved there. The backup itself is not kept: the
+restored home was checked, file by file, to hold all of it. A backup or
+restore has no total time limit, however large the home is. It is ended only
+after 30 minutes without progress.
 
 On Windows the launcher supervises itself, because Task Scheduler does
 neither of the things the other two managers do for it: it does not run a task
@@ -3250,7 +3253,8 @@ that home: the server exits with code 78 and `STATION_HOME_UPDATE_UNFINISHED`,
 and the desktop app asks instead of starting. Both offer the same two choices:
 
 - **Restore earlier data** puts back the copy from before the update. What the
-  home held is kept.
+  home held is kept. The copy itself is not, once the restored home was checked
+  to hold all of it.
 - **Use current data** leaves the home as it is. The earlier copy is kept.
 
 ```bash
@@ -3263,9 +3267,10 @@ station service recover --base="<home>" --remove-kept=<id> --confirm  # delete i
 Without `--use` it prints each copy's date and size, names data that is known
 to be missing, and exits 1. A choice that cannot work is explained and not
 offered: for example, when the update changed the data's format and the version
-the service goes back to cannot read it. With `--use` it stops the service
-through its service manager, applies the choice, says where the other copy is,
-and starts the service again. While the update is still running it only says so.
+the service goes back to cannot read it, or when the disk is too full, with
+how much to free. With `--use` it stops the service through its service
+manager, applies the choice, says where the other copy is, and starts the
+service again. While the update is still running it only says so.
 `--json` prints the choices as JSON.
 
 An unreadable launcher record holds the home only while a backup is still
@@ -3274,18 +3279,20 @@ the data.
 
 Station never deletes a kept copy itself. Copies are in
 `<home>/service/kept-data/<update id>/`, readable only by your account:
-`earlier` is the data from before the update, `replaced-<n>` what a restore
-replaced and `damaged-<n>` a copy that failed its check. `service status` lists
-them with their place and size. They move with the home, but
-`station home backup` does not include them. Deleting one shows its date and
+`earlier` is the data from before an update whose current data was chosen,
+`replaced-<n>` what a restore replaced and `damaged-<n>` a copy that failed its
+check. `service status` lists them with their place and size. The server's card
+in **Updates** shows what they take up in all, and where. They move with the
+home, but `station home backup` does not include them. Deleting one shows its date and
 size beside those of the data Station uses now, needs `--confirm`, and is
 refused while a choice is open. `clean` deletes them with the home, and
 `uninstall --purge-data` refuses while there are any unless you add
 `--include-kept-data` (`-IncludeKeptData` on Windows).
 
-Until a choice is made, `service uninstall`, `clean` and `home reset` refuse.
-The installer switches nothing: it unpacks the new version beside the old one
-and prints the command to run.
+Until a choice is made, `service start`, `service install`, `service uninstall`,
+`clean`, `home reset` and `home restore` refuse, and so does **Start installed
+service** in the desktop app's menu. The installer switches nothing: it unpacks
+the new version beside the old one and prints the command to run.
 
 A device connected to such a server can start the same update. Open
 **Updates** in the sidebar or go to **Settings → Advanced → System**.

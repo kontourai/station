@@ -8,8 +8,8 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
-  rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -555,6 +555,15 @@ describe('a service updates itself across two real archives (#2675 D)', {
           },
         }),
       );
+      mkdirSync(
+        join(
+          install.installRoot,
+          'runtime',
+          'update-backups',
+          '00000000-0000-4000-8000-000000000000',
+        ),
+        { recursive: true },
+      );
       const before = readFileSync(state, 'utf8');
       const upgraded = spawnSync('sh', [installScript], {
         encoding: 'utf8',
@@ -601,17 +610,23 @@ describe('a service updates itself across two real archives (#2675 D)', {
       }).stderr;
     const state = join(runtime, 'service-state.json');
     const lock = join(runtime, 'service-state.lock');
-    writeFileSync(state, '{"protocol":1,"update":{"status":"pending"}}');
+    const id = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    writeFileSync(
+      state,
+      JSON.stringify({ protocol: 1, update: { id, status: 'pending' } }),
+    );
     writeFileSync(lock, JSON.stringify({ pid: process.pid }));
     expect(upgrade()).toContain('is still finishing its last update');
-    rmSync(lock);
-    writeFileSync(state, '{"protocol":1,"act');
+    // Taken long before the process that has this id now was started.
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(upgrade()).toContain('left no earlier data to put back');
+    writeFileSync(state, '{}');
     expect(upgrade()).toContain('launcher state is unreadable');
-    mkdirSync(
-      join(runtime, 'update-backups', '7c9e6679-7425-40de-944b-e07fc1f90ae7'),
-      { recursive: true },
-    );
-    expect(upgrade()).toContain('service recover --base=');
+    mkdirSync(join(runtime, 'update-backups', id), { recursive: true });
+    for (const damaged of ['{}', '{"protocol":1,"act']) {
+      writeFileSync(state, damaged);
+      expect(upgrade()).toContain('service recover --base=');
+    }
     expect(realpathSync(join(install.installRoot, 'current'))).toBe(
       realpathSync(join(install.installRoot, 'versions', '1.0.0')),
     );

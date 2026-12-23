@@ -38,6 +38,7 @@ import {
   comparisonMetadata,
   deriveComparisonView,
   formatCheckTime,
+  keptHomeDataLine,
   serverUpdateBadge,
   serviceProgressIsHistory,
   serviceUpdateDownload,
@@ -767,6 +768,11 @@ export function CoreUpdateCheck({
           role="status"
         >
           {serviceProgressLine.text}
+        </div>
+      )}
+      {status?.keptHomeData && (
+        <div className="settings__update-msg">
+          {keptHomeDataLine(status.keptHomeData)}
         </div>
       )}
       {serviceUpdateInFlight &&

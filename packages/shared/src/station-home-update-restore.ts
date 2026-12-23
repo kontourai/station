@@ -29,9 +29,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
-  constants,
-  copyFileSync,
-  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -64,10 +61,12 @@ import {
   newKeptHomeDataRecord,
   nextKeptName,
   readKeptHomeDataRecord,
+  replaceDamagedRecord,
   StationHomeNewerDataError,
   writeKeptHomeDataRecord,
 } from './station-home-kept-data.js';
 import { acquireStationHomeMaintenanceLease } from './station-home-lifecycle.js';
+import { copyHomeFile, stationHomeProgress } from './station-home-progress.js';
 import {
   canonicalStationHome,
   STATION_HOME_SCHEMA_FILE,
@@ -145,6 +144,7 @@ function visitLeaves(
   segments: string[],
   visit: (path: string, segments: string[]) => void,
 ): void {
+  stationHomeProgress();
   if (!isRealDirectory(path)) {
     visit(path, segments);
     return;
@@ -358,19 +358,32 @@ function copyBackupIntoHome(plan: RestorePlan): void {
   for (const file of plan.files) {
     const path = target(file.path);
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    copyFileSync(
-      archive.pathFor(plan.contentRoot, file.path),
-      path,
-      constants.COPYFILE_EXCL,
-    );
+    copyHomeFile(archive.pathFor(plan.contentRoot, file.path), path);
     if (process.platform !== 'win32') chmodSync(path, file.mode);
     fsyncFileSync(path);
+    stationHomeProgress();
   }
   for (const link of plan.links) {
     const path = target(link.path);
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     symlinkSync(link.target, path, archive.symlinkType(link));
   }
+}
+
+/** The record, with a damaged one replaced: somebody is about to act on it. */
+function readRecordForAct(
+  homeDir: string,
+  keptDir: string,
+  earlierDataFrom: string,
+): KeptHomeDataRecord | null {
+  const record = readKeptHomeDataRecord(keptDir);
+  return record === 'damaged'
+    ? replaceDamagedRecord(
+        keptDir,
+        stationHomeStateFingerprint(homeDir),
+        earlierDataFrom,
+      )
+    : record;
 }
 
 /**
@@ -385,7 +398,7 @@ function undoRestore(
   { homeDir, keptDir, contentRoot, manifest }: RestorePlan,
   ours: boolean,
 ): KeptHomeDataRecord | null {
-  let record = readKeptHomeDataRecord(keptDir);
+  let record = readRecordForAct(homeDir, keptDir, manifest.createdAt);
   const write = (change: Partial<KeptHomeDataRecord>) => {
     if (!record) return;
     record = { ...record, ...change };
@@ -450,6 +463,18 @@ function replaceState(plan: RestorePlan, before: KeptHomeDataRecord): string {
   return join(keptDir, record.replaced);
 }
 
+export interface StationHomeUpdateRestoreResult {
+  manifest: StationHomeBackupManifest;
+  /** Where what the home held is kept. */
+  replacedDir: string;
+  /**
+   * The home now holds, checked by hash, everything the backup does, so the
+   * backup is not worth keeping. False when the backup has an entry that this
+   * Station leaves alone (`live` or `external` in its registry).
+   */
+  wholeBackup: boolean;
+}
+
 /**
  * The restore a rollback runs, and the one a person chooses. The first
  * attempt records what the home held, so a later automatic one can tell that
@@ -457,9 +482,13 @@ function replaceState(plan: RestorePlan, before: KeptHomeDataRecord): string {
  */
 export function restoreStationHomeUpdateBackup(
   options: StationHomeUpdateRestoreOptions,
-): { manifest: StationHomeBackupManifest; replacedDir: string } {
+): StationHomeUpdateRestoreResult {
   const plan = planRestore(options);
   const { homeDir, backupDir, keptDir, manifest } = plan;
+  const wholeBackup =
+    manifest.files.every(
+      ({ path }) => archive.recoveryPath(path) || !archive.outsideUpdate(path),
+    ) && plan.links.length === (manifest.symlinks ?? []).length;
   return underLease(options, homeDir, 'restore', () => {
     let record = undoRestore(plan, false);
     const fingerprint = stationHomeStateFingerprint(homeDir);
@@ -468,7 +497,11 @@ export function restoreStationHomeUpdateBackup(
       record.restoredFingerprint === fingerprint
     )
       // Done before; only the caller's note of it was lost.
-      return { manifest, replacedDir: join(keptDir, record.replaced) };
+      return {
+        manifest,
+        replacedDir: join(keptDir, record.replaced),
+        wholeBackup,
+      };
     if (record && !options.chosenByPerson) {
       if (record.fingerprint !== fingerprint && !record.newerData) {
         record = { ...record, newerData: true };
@@ -482,8 +515,21 @@ export function restoreStationHomeUpdateBackup(
       writeKeptHomeDataRecord(keptDir, record);
     }
     assertRestorable(plan);
-    return { manifest, replacedDir: replaceState(plan, record) };
+    return { manifest, replacedDir: replaceState(plan, record), wholeBackup };
   });
+}
+
+/**
+ * What a power cut leaves of publishing the recovery record. It is Station's
+ * own, so it must not make the home look used since.
+ */
+function removeOwnLeftovers(homeDir: string): void {
+  for (const name of readdirSync(homeDir))
+    if (
+      name.startsWith(`${STATION_HOME_RECOVERY_RECORD}.`) &&
+      name.endsWith('.tmp')
+    )
+      rmSync(join(homeDir, name), { force: true });
 }
 
 function underLease<T>(
@@ -505,6 +551,7 @@ function underLease<T>(
     );
   }
   try {
+    removeOwnLeftovers(homeDir);
     return act();
   } catch (error) {
     if (
@@ -537,6 +584,17 @@ function isWholeCopy(copy: string, backupDir: string): boolean {
   }
 }
 
+function copyTree(from: string, to: string): void {
+  if (lstatSync(from).isSymbolicLink())
+    // Never followed, so on Windows any type it was made with will do.
+    symlinkSync(readlinkSync(from), to);
+  else if (isRealDirectory(from)) {
+    mkdirSync(to, { mode: 0o700 });
+    for (const name of readdirSync(from))
+      copyTree(join(from, name), join(to, name));
+  } else copyHomeFile(from, to);
+}
+
 /**
  * Copies the backup to another volume. The original stays until the copy is
  * on disk and every byte of it has been read back; a copy that fails is
@@ -554,7 +612,7 @@ function copyAcrossVolumes(backupDir: string, earlier: string): void {
     RESTORE_FREE_SPACE_MARGIN_BYTES,
   );
   try {
-    cpSync(backupDir, partial, { recursive: true, verbatimSymlinks: true });
+    copyTree(backupDir, partial);
     visitLeaves(partial, [], (leaf) => {
       if (!lstatSync(leaf).isSymbolicLink()) fsyncFileSync(leaf);
     });
@@ -604,9 +662,9 @@ export function keepEarlierStationHomeData(
 }
 
 /**
- * Keeps the backup a finished restore was made from. The home itself is now
- * the earlier data, proven by hash, so when a second copy does not fit on its
- * disk that is no reason to fail; the backup stays where it was.
+ * Keeps a backup that holds more than a finished restore put back
+ * (`wholeBackup`). The restore itself is done, so when the copy does not fit
+ * that is no reason to fail; the backup stays where it was.
  */
 export function keepRestoredBackup(homeDir: string, backupDir: string): void {
   try {
@@ -633,10 +691,10 @@ export function keepCurrentStationHomeData(
   const backupDir = realpathSync(resolve(options.backupDir));
   const keptDir = keptHomeDataDirectory(homeDir, backupDir);
   return underLease(options, homeDir, 'this', () => {
-    const phase = readKeptHomeDataRecord(keptDir)?.phase;
-    if (phase === 'moving' || phase === 'copying')
+    const record = readRecordForAct(homeDir, keptDir, '');
+    if (record?.phase === 'moving' || record?.phase === 'copying')
       undoRestore(planRestore(options), false);
-    if (!readKeptHomeDataRecord(keptDir))
+    if (!record)
       writeKeptHomeDataRecord(
         keptDir,
         newKeptHomeDataRecord(stationHomeStateFingerprint(homeDir), ''),
@@ -659,7 +717,11 @@ export interface StationHomeUpdateCopies {
     homeSchemaVersion: number | null;
     /** Files of the earlier copy that are gone, or cut short. */
     missing: { files: number; bytes: number };
+    /** An earlier attempt left part of it with the kept copies. */
+    partlyKeptAside: boolean;
   };
+  /** What has to be freed on the home's disk first; 0 when it fits. */
+  missingBytes: { earlier: number; current: number };
 }
 
 function readManifest(backupDir: string): StationHomeBackupManifest | null {
@@ -676,22 +738,87 @@ function readManifest(backupDir: string): StationHomeBackupManifest | null {
   }
 }
 
-/** Where the current data is, home first: a stopped restore splits it. */
-function currentDataRoots(
+/** Whether undoing would leave an entry where it was moved to. */
+function moveBackConflicts(
+  source: string,
+  homeDir: string,
+  parentSegments: string[] = [],
+): boolean {
+  return readdirSync(source).some((name) => {
+    const segments = [...parentSegments, name];
+    const from = join(source, name);
+    const to = join(homeDir, name);
+    if (!existsLink(to)) return false;
+    return containsExternalStationHomePath(segments) &&
+      isRealDirectory(from) &&
+      isRealDirectory(to)
+      ? moveBackConflicts(from, to, segments)
+      : true;
+  });
+}
+
+/**
+ * Where the current data is, home first: a stopped restore splits it. And
+ * whether some of it stays with the kept copies when it is chosen.
+ */
+function findCurrentData(
   homeDir: string,
   backupDir: string,
   manifest: StationHomeBackupManifest | null,
-): string[] {
+): { roots: string[]; partlyKeptAside: boolean } {
   const keptDir = keptHomeDataDirectory(homeDir, backupDir);
   const record = readKeptHomeDataRecord(keptDir);
-  if (record?.phase !== 'moving' && record?.phase !== 'copying')
-    return [homeDir];
-  const moved = join(keptDir, record.replaced);
-  if (!existsSync(moved)) return [homeDir];
-  if (record.phase === 'moving') return [homeDir, moved];
-  return manifest && holdsOnlyCopies(homeDir, join(backupDir, 'home'), manifest)
-    ? [moved]
-    : [homeDir];
+  if (record === 'damaged')
+    return {
+      roots: [homeDir],
+      partlyKeptAside: existsSync(join(keptDir, 'replaced-1')),
+    };
+  const moved = record?.replaced ? join(keptDir, record.replaced) : '';
+  if (!moved || !existsSync(moved))
+    return { roots: [homeDir], partlyKeptAside: false };
+  if (record?.phase === 'moving')
+    return {
+      roots: [homeDir, moved],
+      partlyKeptAside: moveBackConflicts(moved, homeDir),
+    };
+  if (
+    record?.phase === 'copying' &&
+    manifest &&
+    holdsOnlyCopies(homeDir, join(backupDir, 'home'), manifest)
+  )
+    return { roots: [moved], partlyKeptAside: false };
+  return { roots: [homeDir], partlyKeptAside: true };
+}
+
+/** What each choice needs on the home's disk that is not free there. */
+function measureMissingSpace(
+  homeDir: string,
+  backupDir: string,
+  manifest: StationHomeBackupManifest | null,
+  partialCopyBytes: number,
+): StationHomeUpdateCopies['missingBytes'] {
+  const missing = (sizes: number[]) => {
+    const short = archive.missingSpace(
+      homeDir,
+      sizes,
+      RESTORE_FREE_SPACE_MARGIN_BYTES,
+    );
+    return short ? short.needed - short.available : 0;
+  };
+  // On one disk the earlier copy is only renamed.
+  const crossesDisks = lstatSync(homeDir).dev !== lstatSync(backupDir).dev;
+  const sizes: number[] = [];
+  if (crossesDisks)
+    visitLeaves(backupDir, [], (leaf) => sizes.push(lstatSync(leaf).size));
+  return {
+    earlier: Math.max(
+      0,
+      // Undoing a stopped restore frees what it had copied.
+      missing((manifest?.files ?? []).map((file) => file.size)) -
+        partialCopyBytes,
+    ),
+    current: crossesDisks ? missing(sizes) : 0,
+  };
 }
 
 function schemaVersionIn(roots: string[]): number | null {
@@ -739,8 +866,15 @@ export function inspectStationHomeUpdateCopies(
   backupDir: string,
 ): StationHomeUpdateCopies {
   const manifest = readManifest(backupDir);
-  const roots = currentDataRoots(homeDir, backupDir, manifest);
+  const { roots, partlyKeptAside } = findCurrentData(
+    homeDir,
+    backupDir,
+    manifest,
+  );
   const state = measureState(roots);
+  const partialCopyBytes = roots.includes(homeDir)
+    ? 0
+    : measureState([homeDir]).bytes;
   const isThere = (file: StationHomeBackupFile) =>
     roots.some((root) => {
       const path = archive.pathFor(root, file.path);
@@ -775,6 +909,13 @@ export function inspectStationHomeUpdateCopies(
         files: missing.length,
         bytes: missing.reduce((total, file) => total + file.size, 0),
       },
+      partlyKeptAside,
     },
+    missingBytes: measureMissingSpace(
+      homeDir,
+      backupDir,
+      manifest,
+      partialCopyBytes,
+    ),
   };
 }

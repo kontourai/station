@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import { createStationHomeUpdateBackup } from '../station-home-archive.js';
-import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 import {
   consumeStationHomeRestoreMarker,
   readStationHomeRestoreMarker,
@@ -26,6 +25,7 @@ import {
 } from '../station-home-restore-marker.js';
 import { ensureStationHomeSchemaSync } from '../station-home-schema.js';
 import { classifyStationHomeRoot } from '../station-home-store-registry.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 
 const makeTempDir = trackTempDirs();
 

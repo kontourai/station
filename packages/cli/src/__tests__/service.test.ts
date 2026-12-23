@@ -3160,34 +3160,43 @@ describe('station service dispatch', () => {
     });
   });
 
-  test('refuses to uninstall while its last update is unfinished', async () => {
-    const { runServiceCommand } = await import('../commands/service.js');
-    const baseDir = makeTempDir('station-service-test-');
-    const registration = {
-      darwin: launchdRegistration,
-      win32: windowsRegistration,
-    }[process.platform as string];
-    const backup = leaveUpdateUnfinished(
-      baseDir,
-      makeTempDir('station-service-install-'),
-      (registration ?? systemdRegistration)('service-test'),
-    );
-    await expect(
-      runServiceCommand(['uninstall'], lifecycle(baseDir), {
-        platform: process.platform,
-      }),
-    ).rejects.toThrow('Refusing to uninstall Station user service');
-    expect(existsSync(join(baseDir, 'service', 'service-test.json'))).toBe(
-      true,
-    );
-    expect(existsSync(backup)).toBe(true);
-    for (const uninstall of [
-      uninstallLaunchd,
-      uninstallSystemd,
-      uninstallWindowsService,
-    ])
-      expect(uninstall).not.toHaveBeenCalled();
-  });
+  test.each(['uninstall', 'start', 'install'])(
+    'refuses to %s while its last update is unfinished',
+    async (action) => {
+      const { runServiceCommand } = await import('../commands/service.js');
+      const baseDir = makeTempDir('station-service-test-');
+      const registration = {
+        darwin: launchdRegistration,
+        win32: windowsRegistration,
+      }[process.platform as string];
+      const backup = leaveUpdateUnfinished(
+        baseDir,
+        makeTempDir('station-service-install-'),
+        (registration ?? systemdRegistration)('service-test'),
+      );
+      await expect(
+        runServiceCommand([action], lifecycle(baseDir), {
+          platform: process.platform,
+        }),
+      ).rejects.toThrow(`Refusing to ${action} Station user service`);
+      expect(existsSync(join(baseDir, 'service', 'service-test.json'))).toBe(
+        true,
+      );
+      expect(existsSync(backup)).toBe(true);
+      for (const backend of [
+        uninstallLaunchd,
+        uninstallSystemd,
+        uninstallWindowsService,
+        startLaunchd,
+        startSystemd,
+        startWindowsService,
+        installLaunchd,
+        installSystemd,
+        installWindowsService,
+      ])
+        expect(backend).not.toHaveBeenCalled();
+    },
+  );
 
   test('uninstall converges when no manifest exists', async () => {
     const { runServiceCommand } = await import('../commands/service.js');

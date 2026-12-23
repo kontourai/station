@@ -66,6 +66,12 @@ const write = (path: string, text: string) => {
 const read = (...path: string[]) => readFileSync(join(home, ...path), 'utf8');
 const restore = (options: Partial<StationHomeUpdateRestoreOptions> = {}) =>
   restoreStationHomeUpdateBackup({ homeDir: home, backupDir, ...options });
+/** The record, which has to be there and readable. */
+const readRecord = () => {
+  const record = readKeptHomeDataRecord(keptDir);
+  if (!record || record === 'damaged') throw new Error('no record');
+  return record;
+};
 const fails = () => {
   throw new Error('the disk filled');
 };
@@ -109,7 +115,7 @@ describe('restoring the earlier data', () => {
     // The browser's own bytes never move.
     expect(read('browser', 'profiles', 'p1', 'cookies')).toBe('external');
     expect(existsSync(join(replacedDir, 'browser', 'profiles'))).toBe(false);
-    expect(readKeptHomeDataRecord(keptDir)?.phase).toBe('replaced');
+    expect(readRecord().phase).toBe('replaced');
   });
 
   it('is not repeated, nor mistaken for later work, when only its note was lost', () => {
@@ -202,11 +208,33 @@ describe('restoring the earlier data', () => {
     },
   );
 
+  it('says how much to free before either choice, when the disk is too full', () => {
+    expect(
+      inspectStationHomeUpdateCopies(home, backupDir).missingBytes,
+    ).toEqual({ earlier: 0, current: 0 });
+    otherVolume.free = 1_000;
+    const { missingBytes } = inspectStationHomeUpdateCopies(home, backupDir);
+    // The data and a margin; the earlier copy is only renamed on one disk.
+    expect(missingBytes.earlier).toBeGreaterThan(200_000);
+    expect(missingBytes.current).toBe(0);
+  });
+
+  it('can be repeated when what ran it stopped before noting the result', () => {
+    const { wholeBackup } = restore();
+    // Everything in it is in the home, so whoever made the backup drops it.
+    expect(wholeBackup).toBe(true);
+    expect(existsSync(backupDir)).toBe(true);
+    expect(restore().replacedDir).toBe(join(keptDir, 'replaced-1'));
+    expect(readdirSync(keptDir).sort()).toEqual(['record.json', 'replaced-1']);
+  });
+
   it('moves nothing when the earlier data would not fit', () => {
     const before = stationHomeStateFingerprint(home);
     expect(() =>
       restore({ statfs: () => ({ bavail: 1, bsize: 4096 }) }),
-    ).toThrow('not enough free space for the earlier data');
+    ).toThrow(
+      /not enough free space for the earlier data.*: free at least \d+(\.\d)? [KMG]B on the disk/,
+    );
     expect(stationHomeStateFingerprint(home)).toBe(before);
     expect(readdirSync(keptDir)).toEqual(['record.json']);
   });
@@ -240,8 +268,7 @@ describe('a restore that stopped partway', () => {
   function interruptWhileCopying(): string {
     const trial = stationHomeStateFingerprint(home);
     restore();
-    const record = readKeptHomeDataRecord(keptDir);
-    if (!record) throw new Error('no record');
+    const record = readRecord();
     writeKeptHomeDataRecord(keptDir, { ...record, phase: 'copying' });
     truncateSync(join(home, 'zz-store.bin'), 70_000);
     rmSync(join(home, 'browser', 'sessions.json'));
@@ -266,6 +293,10 @@ describe('a restore that stopped partway', () => {
     expect(existsSync(join(keptDir, 'replaced-1', 'trial-only.json'))).toBe(
       true,
     );
+    // The choice says that part of the data is only with the kept copies.
+    expect(
+      inspectStationHomeUpdateCopies(home, backupDir).current.partlyKeptAside,
+    ).toBe(true);
     // Chosen anyway: both the trial's data and the later work are kept.
     const { replacedDir } = restore({ chosenByPerson: true });
     expect(replacedDir).toBe(join(keptDir, 'replaced-2'));
@@ -278,8 +309,7 @@ describe('a restore that stopped partway', () => {
   it('puts back data that was only partly moved aside', () => {
     const trial = stationHomeStateFingerprint(home);
     expect(() => restore({ afterRemove: fails })).toThrow();
-    const record = readKeptHomeDataRecord(keptDir);
-    if (!record) throw new Error('no record');
+    const record = readRecord();
     writeKeptHomeDataRecord(keptDir, { ...record, phase: 'moving' });
     mkdirSync(join(keptDir, record.replaced), { recursive: true });
     renameSync(
@@ -292,8 +322,7 @@ describe('a restore that stopped partway', () => {
 
   it('never puts moved data back over what the home has since', () => {
     interruptWhileCopying();
-    const record = readKeptHomeDataRecord(keptDir);
-    if (!record) throw new Error('no record');
+    const record = readRecord();
     // It stopped while moving: this had been moved out, and is there again.
     writeKeptHomeDataRecord(keptDir, { ...record, phase: 'moving' });
     write(join(home, 'trial-only.json'), '"mine"');
@@ -314,7 +343,7 @@ describe('a restore that stopped partway', () => {
     } finally {
       chmodSync(stuck, 0o700);
     }
-    expect(readKeptHomeDataRecord(keptDir)?.phase).toBe('moving');
+    expect(readRecord().phase).toBe('moving');
     keepCurrentStationHomeData({ homeDir: home, backupDir });
     expect(stationHomeStateFingerprint(home)).toBe(trial);
   });
@@ -333,12 +362,59 @@ describe('a restore that stopped partway', () => {
     expect(read('trial-only.json')).toBe('"trial"');
   });
 
-  it('acts on nothing when its record cannot be read', () => {
+  it('lets a person choose when its record cannot be read', () => {
     interruptWhileCopying();
     writeFileSync(join(keptDir, 'record.json'), '{"phase":');
     const before = stationHomeStateFingerprint(home);
-    expect(() => restore({ chosenByPerson: true })).toThrow();
+    // Showing the choices works, changes nothing, and says where the rest is.
+    expect(
+      inspectStationHomeUpdateCopies(home, backupDir).current.partlyKeptAside,
+    ).toBe(true);
+    // Nothing automatic acts on a home nobody can tell the state of.
+    expect(() => restore()).toThrow(StationHomeNewerDataError);
     expect(stationHomeStateFingerprint(home)).toBe(before);
+    const { replacedDir } = restore({ chosenByPerson: true });
+    expect(read('zz-store.bin')).toHaveLength(200_000);
+    expect(replacedDir).toBe(join(keptDir, 'replaced-2'));
+    expect(existsSync(join(keptDir, 'replaced-1', 'trial-only.json'))).toBe(
+      true,
+    );
+    expect(existsSync(join(keptDir, 'record.damaged-1.json'))).toBe(true);
+    const [kept] = listKeptHomeData(home);
+    expect(kept?.copies.map(({ name }) => name)).toEqual([
+      'replaced-1',
+      'replaced-2',
+    ]);
+  });
+
+  it('lets a person keep the current data when its record cannot be read', () => {
+    writeKeptHomeDataRecord(keptDir, {
+      schemaVersion: 'station.kept-home-data/v1',
+      phase: 'attempted',
+      fingerprint: '',
+      newerData: false,
+      replaced: '',
+      earlierDataFrom: '',
+      startedAt: '',
+    });
+    writeFileSync(join(keptDir, 'record.json'), '');
+    keepCurrentStationHomeData({ homeDir: home, backupDir });
+    expect(read('trial-only.json')).toBe('"trial"');
+    expect(existsSync(join(keptDir, 'earlier'))).toBe(true);
+  });
+
+  it("is not stopped by Station's own leftover file", () => {
+    expect(() => restore({ afterRemove: fails })).toThrow();
+    // A power cut while the recovery record was being published.
+    write(
+      join(
+        home,
+        'station-home-recovery.json.7c9e6679-7425-40de-944b-e07fc1f90ae7.tmp',
+      ),
+      '{',
+    );
+    restore();
+    expect(read('projects', 'before', 'project.json')).toBe('"before"');
   });
 });
 
@@ -404,8 +480,7 @@ describe('the earlier copy', () => {
 describe('deleting kept copies', () => {
   it('refuses while a stopped restore needs them', () => {
     restore();
-    const record = readKeptHomeDataRecord(keptDir);
-    if (!record) throw new Error('no record');
+    const record = readRecord();
     writeKeptHomeDataRecord(keptDir, { ...record, phase: 'copying' });
     const [kept] = listKeptHomeData(home);
     expect(kept?.inUse).toBe(true);

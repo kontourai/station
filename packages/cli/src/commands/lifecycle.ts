@@ -112,13 +112,17 @@ import {
   type StationHomeBackupResult,
   type StationHomeRestoreResult,
 } from '@kontourai/station-shared/station-home-archive';
-import { listKeptHomeData } from '@kontourai/station-shared/station-home-kept-data';
+import {
+  type KeptHomeData,
+  listKeptHomeData,
+} from '@kontourai/station-shared/station-home-kept-data';
 import { acquireStationHomeMaintenanceLease } from '@kontourai/station-shared/station-home-lifecycle';
 import { inspectStationHomeRecovery } from '@kontourai/station-shared/station-home-recovery-preflight';
 import {
   ensureStationHomeSchemaSync,
   stationHomeSchemaNeedsReset,
 } from '@kontourai/station-shared/station-home-schema';
+import { describeBytes } from '@kontourai/station-shared/station-home-update-copy';
 import {
   describeStationHomeUpdateRecovery,
   readStationHomeUpdateHold,
@@ -6374,15 +6378,21 @@ export async function clean(
 
   stop({ instanceId, serverPort, uiPort, baseDir: projectHome });
   const maintenance = acquireStationHomeMaintenanceLease(projectHome);
+  let keptCopies: KeptHomeData[] = [];
   try {
     assertStationHomeInactive(projectHome, 'clean');
     assertUpdateSettledBefore(projectHome, 'clean');
+    keptCopies = listKeptHomeData(projectHome);
     rmSync(projectHome, { recursive: true, force: true });
     removeOwnedBuildOutputs(resolveBuildPaths(instanceId));
   } finally {
     maintenance.release();
   }
   console.log('  ✓ Cleaned');
+  if (keptCopies.length > 0)
+    console.log(
+      `  Also deleted the copies of your data kept after a failed update (${describeBytes(keptCopies.reduce((total, kept) => total + kept.bytes, 0))})`,
+    );
 }
 
 /**
@@ -6437,11 +6447,12 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
 
 /**
  * The service's launcher would put the earlier data into whatever is at this
- * path next, so an unfinished update is settled before the home goes.
+ * path next, so an unfinished update is settled before the home goes. A
+ * restored backup would also take the manifest along that holds the home.
  */
 function assertUpdateSettledBefore(
   projectHome: string,
-  operation: 'clean' | 'reset',
+  operation: 'clean' | 'reset' | 'restore',
 ): void {
   const hold = readStationHomeUpdateHold(projectHome);
   if (hold)
@@ -6579,6 +6590,7 @@ export function homeRestore(
 ): StationHomeRestoreResult {
   const projectHome = resolveHomeCommandTarget(options);
   assertStationHomeInactive(projectHome, 'restore');
+  assertUpdateSettledBefore(projectHome, 'restore');
   return restoreStationHomeBackup({
     backupDir: resolve(options.backupDir),
     homeDir: projectHome,

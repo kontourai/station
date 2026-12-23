@@ -18,13 +18,14 @@ import { FileStorageAdapter } from '../../../../src-server/domain/file-storage-a
 import { ProjectCreationService } from '../../../../src-server/services/projects/project-creation-service.js';
 import { RepositoryAcquisitionService } from '../../../../src-server/services/projects/repository-acquisition-service.js';
 import { execGitSync } from '../../../../src-server/utils/git-exec.js';
-import { createStationHomeBackup,
+import {
+  createStationHomeBackup,
   createStationHomeUpdateBackup,
   STATION_HOME_BACKUP_MANIFEST,
   STATION_HOME_RECOVERY_RECORD,
   STATION_HOME_UPDATE_BACKUP_SCHEMA,
-  StationHomeArchiveError } from '../station-home-archive.js';
-import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
+  StationHomeArchiveError,
+} from '../station-home-archive.js';
 import { acquireStationHomeRuntimeLease } from '../station-home-lifecycle.js';
 import {
   consumeStationHomeRestoreMarker,
@@ -37,6 +38,7 @@ import {
   ensureStationHomeSchemaSync,
   STATION_HOME_SCHEMA_FILE,
 } from '../station-home-schema.js';
+import { restoreStationHomeUpdateBackup } from '../station-home-update-restore.js';
 
 const makeTempDir = trackTempDirs();
 

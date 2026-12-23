@@ -4,6 +4,7 @@
  * the records it writes: an installed launcher is never replaced by an
  * update, so everything here has to work with the one that is there.
  */
+import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   cpSync,
@@ -14,7 +15,8 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   readServiceRecovery,
@@ -84,8 +86,18 @@ function launch(install: LauncherInstall, env = {}): RunningLauncher {
   return launcher;
 }
 
-/** The launcher has given up: every restore failed, and it waits, alive. */
-async function gaveUp(trial: FixtureBehavior = { trial: 'exit' }) {
+const settleModule = pathToFileURL(
+  resolve(
+    import.meta.dirname,
+    '../../packages/shared/src/station-home-update-settle.ts',
+  ),
+).href;
+
+/** An update is requested whose trial fails; each launcher exit is restarted. */
+async function updating(
+  env: Record<string, string>,
+  trial: FixtureBehavior = { trial: 'exit' },
+) {
   const install = makeLauncherInstall(
     realpathSync(makeTempDir('station-update-recovery-')),
   );
@@ -103,14 +115,34 @@ async function gaveUp(trial: FixtureBehavior = { trial: 'exit' }) {
   addVersion(install, cli, '1.0.0');
   addVersion(install, cli, '1.1.0', trial);
   pointCurrent(install, '1.0.0');
-  const env = { STATION_FIXTURE_RESTORE_FAIL: '1' };
   let launcher = launch(install, env);
   await waitFor('v1', () => fixtureLog(install).includes('1.0.0 ready'));
   writeServiceUpdateRequest(install.installRoot, '1.1.0');
+  // As a service manager does, until the update is finished or given up.
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    await launcher.exited;
+    const ended = await Promise.race([
+      launcher.exited,
+      waitFor(
+        'the update',
+        () => {
+          const status = readState(install)?.update?.status;
+          return status !== undefined && status !== 'pending';
+        },
+        60_000,
+      ).then(() => null),
+    ]);
+    if (!ended) break;
     launcher = launch(install, env);
   }
+  return { install, launcher };
+}
+
+/** The launcher has given up: every restore failed, and it waits, alive. */
+async function gaveUp(trial?: FixtureBehavior) {
+  const { install, launcher } = await updating(
+    { STATION_FIXTURE_RESTORE_FAIL: '1' },
+    trial,
+  );
   await waitFor(
     'needs-operator',
     () => readState(install)?.update?.status === 'needs-operator',
@@ -152,10 +184,9 @@ describe('settling a failed update', () => {
       reason: 'earlier-data-chosen',
     });
     expect(existsSync(join(keptCopy, 'config', 'mine.json'))).toBe(true);
-    // Station never deletes either copy itself.
+    // The earlier copy is all in the home again; the other is kept for good.
     const [kept] = listKeptHomeData(install.home);
     expect(readdirSync(kept?.path ?? '').sort()).toEqual([
-      'earlier',
       'record.json',
       'replaced-1',
     ]);
@@ -266,6 +297,78 @@ describe('settling a failed update', () => {
   );
 });
 
+describe('a home that takes long to restore', () => {
+  it.each([
+    ['is not cut off while it progresses', 'progress', 'rolled-back'],
+    ['is ended when it makes no progress', 'quiet', 'needs-operator'],
+  ])('%s', async (_, slow, status) => {
+    const { install } = await updating({
+      STATION_FIXTURE_RESTORE_SLOW: `${slow}:2500`,
+      STATION_LAUNCHER_TEST_TIMINGS: JSON.stringify({
+        ...TEST_TIMINGS,
+        homeSnapshotTimeoutMs: 1_000,
+      }),
+    });
+    await waitFor(
+      'the outcome',
+      () => readState(install)?.update?.status !== 'pending',
+      60_000,
+    );
+    expect(readState(install)?.update?.status).toBe(status);
+  });
+});
+
+describe('a choice that a power cut stops halfway', () => {
+  it('leaves nothing for a launcher to act on, and can be finished', async () => {
+    const { install, launcher, hold } = await gaveUp();
+    workInOlderApp(install);
+    await stop(launcher);
+    // Ends the way a power cut does, between two of the moves.
+    const cut = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        import.meta.resolve('tsx'),
+        '--input-type=module',
+        '--eval',
+        `import fs from 'node:fs';
+         import { syncBuiltinESMExports } from 'node:module';
+         const rename = fs.renameSync;
+         let moved = 0;
+         fs.renameSync = (from, to) => {
+           if (String(to).includes('replaced-1') && (moved += 1) === 2)
+             process.kill(process.pid, 'SIGKILL');
+           return rename(from, to);
+         };
+         syncBuiltinESMExports();
+         const { settleStationHomeUpdate } = await import(${JSON.stringify(settleModule)});
+         settleStationHomeUpdate(${JSON.stringify(hold)}, 'earlier');`,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    expect(cut.signal, cut.stderr).toBe('SIGKILL');
+    const [kept] = listKeptHomeData(install.home);
+    expect(kept?.inUse).toBe(true);
+
+    const restores = () =>
+      fixtureLog(install).filter((line) => line.endsWith('update-home restore'))
+        .length;
+    const before = restores();
+    const next = launch(install);
+    expect((await next.exited).code).toBe(1);
+    expect(next.output()).toContain('is invalid or unsupported');
+    expect(restores()).toBe(before);
+    // Still held, and either choice still has everything.
+    expect(readStationHomeUpdateHold(install.home)).toMatchObject({
+      updateId: hold.updateId,
+      state: 'needs-operator',
+    });
+    settleStationHomeUpdate(hold, 'current');
+    expect(readFileSync(mine(install), 'utf8')).toBe('"my afternoon"');
+    await serviceRunsAgain(install);
+  });
+});
+
 describe('a launcher that starts again while its update is unfinished', () => {
   const sidecar = 'desktop-sidecar-1';
   const openApp = (install: LauncherInstall) =>
@@ -327,7 +430,6 @@ describe('a launcher that starts again while its update is unfinished', () => {
     );
     const [kept] = listKeptHomeData(install.home);
     expect(readdirSync(kept?.path ?? '').sort()).toEqual([
-      'earlier',
       'record.json',
       'replaced-1',
     ]);

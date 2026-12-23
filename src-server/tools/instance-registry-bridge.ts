@@ -19,6 +19,7 @@ import {
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
+import { reportStationHomeProgressOnStderr } from '@kontourai/station-shared/station-home-progress';
 import {
   ensureStationHomeSchemaSync,
   StationHomeResetRequiredError,
@@ -461,6 +462,8 @@ export async function runInstanceRegistryBridge(): Promise<void> {
   }
   if (operation === 'settleUpdate') {
     const { choice } = inputValue;
+    // The app waits for as long as this gets somewhere.
+    reportStationHomeProgressOnStderr();
     if (choice !== 'earlier' && choice !== 'current') fail('invalid input');
     const hold = readStationHomeUpdateHold(stationHome!);
     // The dialog showed one update; act on that one only.

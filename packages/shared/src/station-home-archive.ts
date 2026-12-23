@@ -36,6 +36,7 @@ import {
   acquireStationHomeMaintenanceLease,
   type StationHomeLifecycleHooks,
 } from './station-home-lifecycle.js';
+import { copyHomeFile, stationHomeProgress } from './station-home-progress.js';
 import {
   type DetachedRecoveryRecord,
   prepareDetachedRecoveryCandidate,
@@ -54,6 +55,7 @@ import {
   isLiveStationHomeRoot,
   STATION_HOME_SQLITE_STORES,
 } from './station-home-store-registry.js';
+import { describeBytesToFree } from './station-home-update-copy.js';
 import { isWithin } from './workspace-package-io.js';
 
 export const STATION_HOME_BACKUP_SCHEMA = 'station.home-backup/v2' as const;
@@ -535,6 +537,7 @@ function hashFile(path: string): string {
       const count = readSync(descriptor, buffer, 0, buffer.length, null);
       if (count === 0) break;
       hash.update(buffer.subarray(0, count));
+      stationHomeProgress();
     }
     const digest = hash.digest('hex');
     const after = lstatSync(path);
@@ -557,6 +560,7 @@ function syncDirectoryTree(
   skip?: (segments: readonly string[]) => boolean,
   parentSegments: readonly string[] = [],
 ): void {
+  stationHomeProgress();
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     if (entry.isSymbolicLink()) fail('archive staging contains a symlink');
@@ -1068,14 +1072,13 @@ export function createStationHomeBackup(
  * occupies whole blocks, so its size is rounded up to the block size: a home
  * of many small files needs far more than the sum of their bytes.
  */
-function assertFreeSpace(
+function missingSpace(
   directory: string,
   sizes: readonly number[],
+  margin: number,
   statfs: (directory: string) => { bavail: number; bsize: number } = (path) =>
     statfsSync(path),
-  purpose = 'the update backup',
-  margin = UPDATE_BACKUP_FREE_SPACE_MARGIN_BYTES,
-): void {
+): { needed: number; available: number } | null {
   let available: number;
   let block: number;
   try {
@@ -1084,16 +1087,27 @@ function assertFreeSpace(
     block = stats.bsize > 0 ? stats.bsize : 1;
   } catch {
     // No statfs here: the copy's own ENOSPC is the check.
-    return;
+    return null;
   }
   const bytes = sizes.reduce(
     (total, size) => total + Math.ceil(size / block) * block,
     0,
   );
   const needed = bytes + margin;
-  if (available < needed)
+  return available < needed ? { needed, available } : null;
+}
+
+function assertFreeSpace(
+  directory: string,
+  sizes: readonly number[],
+  statfs?: (directory: string) => { bavail: number; bsize: number },
+  purpose = 'the update backup',
+  margin = UPDATE_BACKUP_FREE_SPACE_MARGIN_BYTES,
+): void {
+  const short = missingSpace(directory, sizes, margin, statfs);
+  if (short)
     fail(
-      `not enough free space for ${purpose}: it needs ${needed} bytes and ${available} are free`,
+      `not enough free space for ${purpose}: free at least ${describeBytesToFree(short.needed - short.available)} on the disk of ${directory}`,
     );
 }
 
@@ -1155,10 +1169,7 @@ function createBackup(
       const source = pathFor(homeDir, file.path);
       const target = pathFor(contentRoot, file.path);
       mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-      (
-        options.copyFile ??
-        ((from, to) => copyFileSync(from, to, constants.COPYFILE_EXCL))
-      )(source, target);
+      (options.copyFile ?? copyHomeFile)(source, target);
       if (process.platform !== 'win32') chmodSync(target, file.mode);
       const copied = lstatSync(target);
       if (
@@ -1592,6 +1603,7 @@ export const archiveInternals = {
   assertRestored,
   assertRestoreTargets,
   canonicalLimits,
+  missingSpace,
   outsideUpdate,
   pathFor,
   publishRecoveryRecord,

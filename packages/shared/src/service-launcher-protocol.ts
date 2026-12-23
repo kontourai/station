@@ -48,6 +48,11 @@ import type {
  */
 export const SERVICE_LAUNCHER_ENV = 'STATION_SERVICE_LAUNCHER';
 export const SERVICE_LAUNCHER_PROTOCOL = 1;
+/**
+ * The record's protocol while a person's choice is applied: every launcher
+ * refuses it (`parseServiceState`), so none restores in between.
+ */
+export const SERVICE_LAUNCHER_SETTLING = 0;
 
 export interface ServiceLauncherContext {
   protocol: typeof SERVICE_LAUNCHER_PROTOCOL;
@@ -423,7 +428,12 @@ function launcherUpdateProgress(
   value: unknown,
 ): ServiceUpdateProgress | null | undefined {
   const state = record(value);
-  if (!state || state.protocol !== SERVICE_LAUNCHER_PROTOCOL) return null;
+  if (
+    !state ||
+    (state.protocol !== SERVICE_LAUNCHER_PROTOCOL &&
+      state.protocol !== SERVICE_LAUNCHER_SETTLING)
+  )
+    return null;
   if (!isVersion(state.activeVersion)) return null;
   if (state.update === undefined) return undefined;
   const update = record(state.update);

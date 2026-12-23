@@ -54,6 +54,7 @@ import {
   resolveSelfUpdateEligibility,
   type SelfUpdateEligibility,
 } from './install-provenance.js';
+import { keptHomeDataSummary } from './kept-home-data.js';
 import { managedUpdateRefusalFor } from './managed-update-policy.js';
 import {
   emitRestartDiagnostic,
@@ -944,6 +945,7 @@ export function createSystemUpdateRoutes(
       const status = await desktopBundleUpdateStatus(provenance);
       return c.json({
         ...status,
+        keptHomeData: await keptHomeDataSummary(resolveHomeDir()),
         serverIdentity,
         provenanceIssue,
       });
@@ -964,7 +966,12 @@ export function createSystemUpdateRoutes(
           error: status.technicalDetail,
         });
       }
-      return c.json({ ...status, serverIdentity, provenanceIssue });
+      return c.json({
+        ...status,
+        keptHomeData: await keptHomeDataSummary(resolveHomeDir()),
+        serverIdentity,
+        provenanceIssue,
+      });
     }
 
     if (provenance.installKind === 'unknown') {

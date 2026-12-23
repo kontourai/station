@@ -402,6 +402,14 @@ function stagingLine(
   return 'Downloading and verifying the release…';
 }
 
+/** Station deletes none of these itself, so it says what they take up. */
+export function keptHomeDataLine({
+  path,
+  bytes,
+}: NonNullable<CoreUpdateStatus['keptHomeData']>): string {
+  return `Copies of your data from failed updates take up ${formatBytes(bytes)}. When you no longer need them, delete ${path} on the computer running Station.`;
+}
+
 /**
  * One line for the service launcher's update progress (#2675 D3): what the
  * runtime files say, in the tone of the outcome. Finished outcomes carry
