@@ -1,0 +1,11 @@
+{
+  "revision": "1ff5e800d1e13542ff09ce123df9948efdeef44e",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"A Windows-only expectation in terminal-sessions.process.test.ts now asks for 5,000 to 5,700 rows after a burst instead of at most 5,001. That is the floor and segment size this page already describes.","inputs":["docs/design/terminal.md","src-server/services/terminal/__tests__/terminal-sessions.process.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A Windows-only expectation in terminal-sessions.process.test.ts now asks for 5,000 to 5,700 rows after a burst instead of at most 5,001. The map names owners and interfaces only; none changed.","inputs":["docs/architecture/module-map.md","src-server/services/terminal/__tests__/terminal-sessions.process.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A Windows-only expectation in terminal-sessions.process.test.ts now asks for 5,000 to 5,700 rows after a burst instead of at most 5,001. The page states no line count and no route or response changed.","inputs":["docs/reference/api.md","src-server/services/terminal/__tests__/terminal-sessions.process.test.ts"]}
+  ]
+}

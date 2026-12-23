@@ -16,6 +16,9 @@
 .allowance-meter--low {
   --meter-fill: var(--k-caution);
 }
+.allowance-meter--critical {
+  accent-color: var(--k-negative);
+}
 
 /* Remove Chromium's inset rows without changing WebKit's native display. */
 .allowance-meter::-webkit-meter-inner-element {
@@ -33,4 +36,12 @@
 }
 .allowance-meter::-moz-meter-bar {
   background: var(--meter-fill);
+}
+.allowance-meter--critical::-webkit-meter-optimum-value,
+.allowance-meter--critical::-webkit-meter-suboptimum-value,
+.allowance-meter--critical::-webkit-meter-even-less-good-value {
+  background: var(--k-negative);
+}
+.allowance-meter--critical::-moz-meter-bar {
+  background: var(--k-negative);
 }

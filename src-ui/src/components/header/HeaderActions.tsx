@@ -9,7 +9,14 @@ import {
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry } from '@kontourai/station-sdk';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import {
@@ -20,6 +27,7 @@ import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
 import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
@@ -159,6 +167,21 @@ function HelpMenuPending() {
     <HelpMenuSurface>
       <SkeletonBlock count={1} label="Loading help" />
     </HelpMenuSurface>
+  );
+}
+
+/** A header menu whose code did not load, where the menu would have opened. */
+function HeaderLoadFailure({
+  onClose,
+  ...failure
+}: { onClose: () => void } & ComponentProps<typeof LazyBoundaryError>) {
+  const panel = useMenuFocus<HTMLDivElement>(true, onClose, undefined, {
+    dismissOnOutsidePress: true,
+  });
+  return (
+    <div ref={panel} tabIndex={-1} className="app-toolbar__load-failure">
+      <LazyBoundaryError {...failure} />
+    </div>
   );
 }
 
@@ -555,6 +578,12 @@ export function HeaderActions({
               : undefined,
           }}
           pending={null}
+          unavailable={(onRetry) => (
+            <HeaderLoadFailure
+              onClose={() => setConnectionMenuOpen(false)}
+              onRetry={onRetry}
+            />
+          )}
         />
       )}
       {connectionNameAnchor && (
@@ -596,19 +625,29 @@ export function HeaderActions({
             />
           )}
         </button>
-        {(showNotifications || hasOpenedNotifications) && (
-          <LazyBoundary
-            load={loadNotificationHistory}
-            componentProps={{
-              isOpen: showNotifications,
-              onClose: onCloseNotifications,
-              onViewAll: onViewAllNotifications,
-              anchorRef: bellRef,
-            }}
-            pending={null}
-          />
-        )}
       </div>
+      {(showNotifications || hasOpenedNotifications) && (
+        <LazyBoundary
+          load={loadNotificationHistory}
+          componentProps={{
+            isOpen: showNotifications,
+            onClose: onCloseNotifications,
+            onViewAll: onViewAllNotifications,
+            anchorRef: bellRef,
+          }}
+          pending={null}
+          // Kept mounted after closing, so a failure shows only while open.
+          unavailable={(onRetry) =>
+            showNotifications ? (
+              <HeaderLoadFailure
+                onClose={onCloseNotifications}
+                onRetry={onRetry}
+                surface={{ id: 'inbox', label: 'the inbox' }}
+              />
+            ) : null
+          }
+        />
+      )}
 
       {(showHelp || keepHelpMounted) && (
         <LazyBoundary
@@ -655,22 +694,25 @@ export function HeaderActions({
             '⋯'
           )}
         </button>
-        {showOverflow && (
-          <LazyBoundary
-            load={loadOverflowMenu}
-            componentProps={{
-              isOpen: showOverflow,
-              connStatus,
-              userInitials,
-              onClose: onCloseOverflow,
-              onOpenConnections,
-              onOpenHelp,
-              onOpenProfile,
-            }}
-            pending={null}
-          />
-        )}
       </div>
+      {showOverflow && (
+        <LazyBoundary
+          load={loadOverflowMenu}
+          componentProps={{
+            isOpen: showOverflow,
+            connStatus,
+            userInitials,
+            onClose: onCloseOverflow,
+            onOpenConnections,
+            onOpenHelp,
+            onOpenProfile,
+          }}
+          pending={null}
+          unavailable={(onRetry) => (
+            <HeaderLoadFailure onClose={onCloseOverflow} onRetry={onRetry} />
+          )}
+        />
+      )}
 
       {/* No phone-only Settings gear: Settings is the "Open settings" row of
           the account menu in the sidebar drawer's footer

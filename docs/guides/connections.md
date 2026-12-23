@@ -490,7 +490,8 @@ To end a task connection, check both Stations.
 - On the **receiver**, open **Manage Station → Devices with access**. Find
   the **Incoming Station** entry and choose **Change access → Revoke access**.
   This stops future use of that grant. If you see a message to ask the
-  operator, have them revoke it on this Station.
+  operator, have them revoke it on this Station. To keep the connection but
+  hide how busy this computer is, turn off **Share machine load** there.
 - On the **sender**, the operator can choose **Manage Station → Other
   Stations → Remove** with **Local task connections** enabled. Check the name
   and address before confirming. This forgets the stored credential here.

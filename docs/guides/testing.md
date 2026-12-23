@@ -1821,7 +1821,8 @@ a handoff of built supervisor and workload host bundles. The command-session
 suite runs there as well: output caps, exits and ACP engine terminals without a
 PTY (its PTY restart cases are POSIX-only). So do the terminal session,
 real-socket and retention suites, typing into cmd.exe on ConPTY, their cases
-built on POSIX job control POSIX-only; and the agent-run and script-runner
+built on POSIX job control POSIX-only; the history file privacy suite, which
+reads the permissions Windows reports; and the agent-run and script-runner
 suite with the launch builder's cases: package managers' batch shims run
 through cmd.exe, and an approved command reaches cmd with its quotes as shown
 (#3994). The floor also runs `release.yml`'s Windows Authenticode observation
@@ -2559,6 +2560,16 @@ loader's original promise separate from the tracing promise React receives.
 This lets a caller reuse its settled promise across mounts. A rejected import
 can be retried through the boundary, which creates a fresh lazy attempt.
 
+When the Station answers again after an outage or a restart, each failed import
+is requested once more, one at a time
+([recoverLazyBoundaries](../../src-ui/src/components/recoverLazyBoundaries.ts)).
+The failure row stays until its import succeeds, and one that fails again keeps
+Retry. A surface that loaded and then threw is not retried. The build asks for
+a stylesheet only once, so every retry, by hand or automatic, first fetches the
+ones that failed. The
+[reconnect spec](../../tests/connect-reconnect-banner.spec.ts) covers this with
+text half typed in another field.
+
 The live first-run journey observes **Chat actions** and **Chats** by their
 stable `data-lazy-surface` IDs on visible failure rows. An unrelated failure
 can appear, clear, or coexist without changing that observation. The displayed
@@ -2575,7 +2586,7 @@ cover those contracts with controlled loaders and saved failure markup.
 #### Gallery app error states and the after-photo control record
 
 When a lazily loaded part of the product fails, it shows an error surface and
-does not retry on its own. Photographed and audited, that state produced
+does not retry on its own unless the Station connection drops and returns. Photographed and audited, that state produced
 hit-target findings that attribution, which re-captures only on `main`, blamed
 on the pull request: 7 certain and 3 probable of 312 finished runs between
 2026-11-13 and 2026-11-15. `tests/screenshots.spec.ts` therefore checks every

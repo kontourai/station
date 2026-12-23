@@ -70,6 +70,11 @@ vi.mock('../lib/serverHealth', () => ({
   probeServerConnection: vi.fn(),
 }));
 
+const recoverLazyBoundaries = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('../components/recoverLazyBoundaries', () => ({
+  recoverLazyBoundaries,
+}));
+
 import { useQueryCacheReconnectSync } from '../hooks/useQueryCacheReconnectSync';
 
 function wrapper(queryClient: QueryClient) {
@@ -87,6 +92,33 @@ beforeEach(() => {
 });
 
 describe('useQueryCacheReconnectSync', () => {
+  it('recovers failed parts once per reconnect or new boot, and not on mount', async () => {
+    recoverLazyBoundaries.mockClear();
+    connectionStatus.status = 'connected';
+    const { rerender } = renderHook(() => useQueryCacheReconnectSync(), {
+      wrapper: wrapper(new QueryClient()),
+    });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
+    expect(recoverLazyBoundaries).not.toHaveBeenCalled();
+
+    connectionStatus.status = 'error';
+    rerender();
+    await settle();
+    expect(recoverLazyBoundaries).not.toHaveBeenCalled();
+    connectionStatus.status = 'connected';
+    rerender();
+    rerender();
+    await waitFor(() => expect(recoverLazyBoundaries).toHaveBeenCalled());
+    await settle();
+    expect(recoverLazyBoundaries).toHaveBeenCalledTimes(1);
+
+    // Down and up again between two checks: only the boot id shows it.
+    connectionStatus.bootId = 'boot-b';
+    rerender();
+    await waitFor(() => expect(recoverLazyBoundaries).toHaveBeenCalledTimes(2));
+  });
+
   it.each(['reconnect', 'new boot'])(
     'refreshes held scheduler rows, forecasts and history after %s',
     async (transition) => {

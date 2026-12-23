@@ -2974,6 +2974,15 @@ sample. The optional `storage` field reports total and available bytes on
 the Station home volume for the personal operator in Station Fleet. Absence
 means unknown. These readings are display-only and carry no execution authority.
 
+`HostResourceSnapshot.load` is a `MachineLoad`: a `fine`, `elevated` or
+`severe` level with the numbers behind it for `cpu`, `memory` and `storage`.
+Any resource can be absent. `worstMachineLoadLevel` gives the overall level.
+Use `parseMachineLoad` on a reading from another Station. It drops a resource
+it cannot read. `PeerMachineLoad` is the sending Station's answer about a
+paired one: `shared`, `not-shared`, `unsupported` or `unavailable`. Judge
+freshness by when you received a reading, because `sampledAt` is the other
+machine's clock.
+
 `StationMachineFacts` (also `system-status`) is the `GET /api/system/machine`
 answer: platform, architecture, total memory and logical CPU count. Read another
 host's answer through `parseStationMachineFacts`, which keeps only known values.
