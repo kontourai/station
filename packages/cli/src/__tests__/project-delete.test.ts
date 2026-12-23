@@ -104,3 +104,26 @@ test('a failed count deletes nothing', async () => {
   expect(confirm).not.toHaveBeenCalled();
   expect(requests).toEqual([asked]);
 });
+
+test('says why it is refused instead of asking', async () => {
+  const answer = await preview().json();
+  preview = () =>
+    Response.json({
+      ...answer,
+      data: {
+        ...answer.data,
+        channels: {
+          messages: 2,
+          byOtherPeople: 1,
+          agentChats: 0,
+          copies: [{ station: 'Studio', goesOn: true }],
+          blocked: 'moving',
+          losingAccess: 0,
+        },
+      },
+    });
+  const confirm = vi.fn(async () => true);
+  await expect(remove(confirm)).rejects.toThrow('being moved');
+  expect(confirm).not.toHaveBeenCalled();
+  expect(requests).toEqual([asked]);
+});

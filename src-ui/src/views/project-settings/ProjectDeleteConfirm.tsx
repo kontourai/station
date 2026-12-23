@@ -2,6 +2,7 @@ import {
   describeProjectDeletion,
   type ProjectDeletionLine,
   projectDeletionHasContent,
+  projectDeletionRefusal,
 } from '@kontourai/station-contracts/project-lifecycle';
 import {
   useDeleteProjectMutation,
@@ -148,8 +149,10 @@ export function ProjectDeleteConfirm({
   const shown = preview.data ? JSON.stringify(preview.data) : 'uncounted';
   const [accepted, setAccepted] = useState<string | null>(null);
   const counting = !preview.data && !preview.isError;
+  const refusal = projectDeletionRefusal(preview.data?.channels);
   const needsTick =
     !counting &&
+    !refusal &&
     (!preview.data ||
       projectDeletionHasContent(describeProjectDeletion(preview.data)));
   async function deleteProject() {
@@ -169,10 +172,16 @@ export function ProjectDeleteConfirm({
       title={`Delete “${name}”?`}
       size="lg"
       overlayClassName="responsive-sheet"
-      message="This can’t be undone."
+      message={refusal ? 'It can’t be deleted now.' : 'This can’t be undone.'}
       details={
         <>
-          <ProjectDeletionSummary preview={preview} />
+          {refusal ? (
+            <p className="station-dialog__message" role="status">
+              {refusal}
+            </p>
+          ) : (
+            <ProjectDeletionSummary preview={preview} />
+          )}
           {needsTick && (
             <div className="project-lifecycle__accept">
               <Checkbox
@@ -187,7 +196,9 @@ export function ProjectDeleteConfirm({
         </>
       }
       confirmLabel="Delete Project"
-      confirmDisabled={counting || (needsTick && accepted !== shown)}
+      confirmDisabled={
+        counting || Boolean(refusal) || (needsTick && accepted !== shown)
+      }
       variant="danger"
       pending={deleteMutation.isPending}
       error={deleteError}

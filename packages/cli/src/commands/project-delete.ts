@@ -1,6 +1,7 @@
 import {
   describeProjectDeletion,
   type ProjectDeletionLine,
+  projectDeletionRefusal,
 } from '@kontourai/station-contracts/project-lifecycle';
 import { getProjectDeletionPreview } from '@kontourai/station-sdk/client';
 import type { ParsedCoreArgs } from './core-api.js';
@@ -37,10 +38,11 @@ export async function approveProjectDelete(
       `Not deleted: there is no terminal to ask. Add --yes to delete "${slug}" without a question. Nothing was changed.`,
     );
   const say = (line: string) => console.error(line);
+  let refusal: string | undefined;
   try {
-    const facts = describeProjectDeletion(
-      await getProjectDeletionPreview(apiBase, slug),
-    );
+    const preview = await getProjectDeletionPreview(apiBase, slug);
+    refusal = projectDeletionRefusal(preview.channels);
+    const facts = describeProjectDeletion(preview);
     for (const line of [
       ...section('Gone for good', facts.gone),
       ...section('Stays', facts.stays),
@@ -54,6 +56,7 @@ export async function approveProjectDelete(
       'This Station can’t list what goes. Everything saved with the Project is removed.',
     );
   }
+  if (refusal) throw new Error(`Not deleted: ${refusal}`);
   if (!(await confirm(`Delete Project "${slug}"? This can’t be undone.`)))
     throw new Error('Not deleted. Nothing was changed.');
 }

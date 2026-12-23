@@ -288,7 +288,6 @@ import {
   readProjectChatWorktreeBase,
 } from '../../services/projects/project-chat-defaults.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
-import { ProjectDeletionCleanup } from '../../services/projects/project-deletion-cleanup.js';
 import type {
   ProjectMembershipAuthority,
   ProjectMembershipService,
@@ -379,6 +378,7 @@ import {
   runWithRequestHoldFilter,
   runWithRequestReadAuthority,
 } from '../request-read-authority-context.js';
+import { composeProjectDeletion } from './project-deletion-runtime.js';
 import { createProjectRoomAccess } from './project-room-access.js';
 import { projectRoomAgentExecution } from './project-room-agent-runtime.js';
 import {
@@ -12758,20 +12758,6 @@ export function configureRuntimeRoutes(
   });
   // Bound once the notification service is composed below (#4799).
   let roomMentionNotifications: NotificationService | undefined;
-  const projectDeletions = new ProjectDeletionCleanup(
-    roomHome,
-    [
-      {
-        name: 'notifications',
-        run: ({ id }) => {
-          if (!roomMentionNotifications)
-            throw new Error('Notifications are not ready yet');
-          return roomMentionNotifications.forgetForProject(id);
-        },
-      },
-    ],
-    (message, meta) => context.logger.warn(message, meta),
-  );
   const projectRoomService = new ProjectRoomService(
     roomStore.store,
     roomAccess,
@@ -12853,6 +12839,20 @@ export function configureRuntimeRoutes(
   let roomAgentRuntime:
     | ReturnType<typeof createProjectRoomAgentRuntime>
     | undefined;
+  const projectDeletion = composeProjectDeletion({
+    home: roomHome,
+    stationId: () =>
+      context.environmentSecurityService.devicePairing.environmentId(),
+    ...(mirrorPath ? { mirrorPath } : {}),
+    rooms: roomStore.store,
+    roomService: projectRoomService,
+    roomAgents: () => roomAgentRuntime?.module,
+    coordinator: () => roomCoordinator?.store ?? null,
+    notifications: () => roomMentionNotifications,
+    membership: context.projectMembership,
+    stationName: (stationId) => peerCredentialStore.get(stationId)?.label,
+    report: (message, meta) => context.logger.warn(message, meta),
+  });
   let roomPublication:
     | ReturnType<typeof createProjectRoomAgentPublication>
     | undefined;
@@ -13761,7 +13761,7 @@ export function configureRuntimeRoutes(
           remove: (job) => projectScheduler!.removeJob(job.name, job),
         },
         knowledge: context.knowledgeService,
-        deletionCleanup: projectDeletions,
+        deletionCleanup: projectDeletion.cleanup,
         countProjectTasks: ({ id, slug }) => {
           // A different Project's exact ID takes precedence over this slug.
           const refs =
@@ -13770,12 +13770,11 @@ export function configureRuntimeRoutes(
               : [id];
           return context.taskGraphService.countProjectTasks(refs);
         },
-        countProjectChannelMessages: ({ id }) =>
-          roomStore.store.countProjectMessages({
-            stationId:
-              context.environmentSecurityService.devicePairing.environmentId(),
-            localProjectId: id,
-          }),
+        projectChannels: ({ id }, request) => {
+          const person = roomRequestPrincipals.get(request);
+          if (!person) throw new Error('The person asking is unknown');
+          return projectDeletion.describe(id, person.id);
+        },
         countProjectAutomations: ({ id, slug }) => {
           if (!projectAutomations)
             throw new Error('Automations are not ready yet');
@@ -17056,7 +17055,7 @@ export function configureRuntimeRoutes(
   });
   roomMentionNotifications = notificationService;
   // A deletion that Station didn't finish before it stopped.
-  void projectDeletions.finish().catch((error: unknown) =>
+  void projectDeletion.cleanup.finish().catch((error: unknown) =>
     context.logger.warn('Finishing earlier Project deletions failed', {
       error,
     }),

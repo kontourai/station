@@ -372,29 +372,6 @@ export class ProjectRoomStore extends ProjectRoomReplicas {
     const { scope: _, ...value } = channel;
     return { ...value, isDefault: value.channelId === defaultRoomId };
   }
-  /** Every message stored for a Project, whichever name it had at the time. */
-  countProjectMessages(
-    scope: Pick<ProjectMembershipScope, 'stationId' | 'localProjectId'>,
-  ): number {
-    return this.transaction(() => {
-      const rooms = this.db
-        .prepare('SELECT * FROM project_room_channels')
-        .all()
-        .map(storedChannel)
-        .filter(
-          (channel) =>
-            channel.scope.stationId === scope.stationId &&
-            channel.scope.localProjectId === scope.localProjectId,
-        );
-      const count = this.db.prepare(
-        'SELECT COUNT(*) AS n FROM project_room_messages WHERE room_id=?',
-      );
-      return rooms.reduce(
-        (total, room) => total + Number(count.get(room.channelId)?.n ?? 0),
-        0,
-      );
-    }, true);
-  }
   /** The Project's channels, default first, then by name; empty before the room opens. */
   listChannels(scope: ProjectMembershipScope): ProjectRoomChannel[] {
     scopeValue(scope);

@@ -18,11 +18,10 @@ function setup(run: () => unknown = () => true) {
   const step = vi.fn(run);
   const reported = vi.fn();
   const start = () =>
-    new ProjectDeletionCleanup(
-      home,
-      [{ name: 'channels', run: step }],
-      reported,
-    );
+    new ProjectDeletionCleanup(home, {
+      steps: [{ name: 'channels', run: step }],
+      report: reported,
+    });
   const put = (slug: string, id: string) => {
     mkdirSync(join(home, 'projects', slug), { recursive: true });
     writeFileSync(
@@ -135,5 +134,58 @@ test('a deletion under way is left to itself', async () => {
   f.remove();
   await cleanup.finish(pier.id);
   expect(f.step).toHaveBeenCalledExactlyOnceWith(pier);
+  expect(f.notes()).toEqual([]);
+});
+
+test('people are forgotten last, and slow work waits for the next start', async () => {
+  const f = setup();
+  const ran: string[] = [];
+  let filesFree = false;
+  let fileFree = false;
+  const start = () =>
+    new ProjectDeletionCleanup(f.home, {
+      steps: [
+        {
+          name: 'channels',
+          run: () => {
+            ran.push('channels');
+            return filesFree;
+          },
+        },
+        {
+          name: 'members',
+          afterAll: true,
+          run: () => {
+            ran.push('members');
+          },
+        },
+      ],
+      atNextStart: [
+        {
+          name: 'rebuild',
+          run: () => {
+            ran.push('rebuild');
+            return fileFree;
+          },
+        },
+      ],
+      report: f.reported,
+    });
+  const deleting = start();
+  await deleting.begin(pier);
+  f.remove();
+  await deleting.finish(pier.id);
+  expect(ran).toEqual(['channels']);
+  filesFree = true;
+  await deleting.finish(pier.id);
+  // Nobody waits for the rebuild while Delete is answered.
+  expect(ran).toEqual(['channels', 'channels', 'members']);
+  expect(f.notes()).toEqual([{ ...pier, erase: true }]);
+  await start().finish();
+  expect(ran.slice(3)).toEqual(['rebuild']);
+  expect(f.notes()).toEqual([{ ...pier, erase: true }]);
+  fileFree = true;
+  await start().finish();
+  expect(ran.slice(4)).toEqual(['rebuild']);
   expect(f.notes()).toEqual([]);
 });

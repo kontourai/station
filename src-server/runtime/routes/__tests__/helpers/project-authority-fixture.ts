@@ -71,6 +71,9 @@ const authority = {
   operator: async () => {},
 };
 
+/** The Station's operator, for the membership service itself. */
+export const operatorAuthority = authority;
+
 export async function projectAuthorityFixture() {
   const root = realpathSync(makeTempDir('project-operator-boundary-'));
   const home = join(root, 'data');
@@ -322,6 +325,7 @@ export async function projectAuthorityFixture() {
   return {
     app,
     membership,
+    scope,
     security,
     storage,
     projects,

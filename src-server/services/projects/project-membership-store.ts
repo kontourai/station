@@ -129,6 +129,17 @@ export class ProjectMembershipStore {
       .all(localProjectId)
       .map((row) => String(row.principal_id));
   }
+  /** How many people besides `ownerId` can open this Project now. */
+  countMembers(localProjectId: string, ownerId: string): number {
+    return this.db
+      .prepare('SELECT record FROM project_members WHERE project_id=?')
+      .all(localProjectId)
+      .map((row) => this.parseMember(row.record))
+      .filter(
+        ({ status, principal }) =>
+          status === 'active' && principal.id !== ownerId,
+      ).length;
+  }
   /**
    * Removes a deleted Project's invitations, members and shared Tasks. An open
    * invitation keeps its fingerprint until it would have run out, so that

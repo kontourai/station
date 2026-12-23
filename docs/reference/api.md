@@ -680,11 +680,13 @@ refuse a body naming `lifecycle` (400).
 notes, recordings, Project skills, app data, Library uploads, the Project's
 schedules, a knowledge library stored inside the Project's folder, and any
 other file there. It also counts the running chats Delete stops and what it
-keeps: Tasks, chats, agents, automations, channel messages, and the names of
-registered knowledge libraries. Channel messages stay stored but can't be
-opened without the Project. Documents of a category kept in a repository or a
-chosen folder stay and are not counted. A count that can't be read is `null`,
-never 0. The Task count includes records saved with the Project's
+keeps: Tasks, chats, agents, automations, and the names of registered
+knowledge libraries. `channels` counts the channel messages Delete removes, how
+many of them other people wrote, the chats of agents that were asked in a
+channel (they stay), and the people who lose access. It names copies on other
+Stations, which can't be deleted from here. Documents of a category kept in a
+repository or a chosen folder stay and are not counted. A count that can't be
+read is `null`, never 0. The Task count includes records saved with the Project's
 ID or slug. If a slug matches another Project's ID, the ID takes precedence.
 `DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
@@ -696,6 +698,12 @@ the retired Library folder, clear the search index of its knowledge
 documents, remove each listed job by its recorded ID and end the Project's
 terminals. A Library cleanup failure does not skip the other steps. A folder
 that changed identity is left untouched.
+Delete answers 409 and changes nothing while this Station holds the safety copy
+of the Project's channels (`blocked: 'standby'`), while the channels are being
+moved (`'moving'`), and when they can't be read. Before it removes anything,
+Delete writes down the Project. Mentions in notifications, channels with their
+files, and members with their invitations are removed after the Project itself,
+and again at the next start until nothing is left.
 Deletion still succeeds if cleanup fails. Station logs the failure and
 holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard

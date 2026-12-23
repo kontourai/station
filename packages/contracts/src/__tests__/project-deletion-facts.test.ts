@@ -3,6 +3,7 @@ import {
   describeProjectDeletion,
   type ProjectDeletionPreview,
   projectDeletionHasContent,
+  projectDeletionRefusal,
 } from '../project-lifecycle.js';
 
 const empty: ProjectDeletionPreview = {
@@ -33,14 +34,21 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     keeps: {
       tasks: 14,
       sessions: null,
-      channelMessages: 126,
       automations: 1,
       knowledgeLibraries: ['Pier library'],
+    },
+    channels: {
+      messages: 126,
+      byOtherPeople: 80,
+      agentChats: 3,
+      copies: [{ station: 'Studio', goesOn: true }],
+      losingAccess: 4,
     },
   });
   expect(facts.gone).toEqual([
     { count: null, label: 'knowledge documents' },
     { count: 3, label: 'memory notes' },
+    { count: 126, label: 'channel messages', note: 'Also from other people' },
     { count: 1, label: 'recording' },
     { count: 8, label: 'Library files' },
     { count: 1, label: 'saved view' },
@@ -51,6 +59,12 @@ test('the most precious goes first, and an unknown count stays an unknown count'
     { count: 14, label: 'Tasks', note: 'Find them with Search' },
     { count: null, label: 'chats' },
     {
+      count: 3,
+      label: 'chats with agents that were asked in a channel',
+      note: 'With what they were told, also from other people',
+    },
+    { label: 'The channels stay on Studio and go on there' },
+    {
       label: 'Library “Pier library”',
       note: 'Disconnect it under Customize > Knowledge',
     },
@@ -58,7 +72,7 @@ test('the most precious goes first, and an unknown count stays an unknown count'
   ]);
   expect(facts.stops.map(({ count, label }) => [count, label])).toEqual([
     [1, 'running chat'],
-    [126, 'channel messages'],
+    [4, 'people lose access'],
     [1, 'automation'],
   ]);
   expect(projectDeletionHasContent(facts)).toBe(true);
@@ -73,4 +87,23 @@ test('something unknown counts as content', () => {
       }),
     ),
   ).toBe(true);
+});
+
+test('says why Delete is refused, and only then', () => {
+  const channels = {
+    messages: 1,
+    byOtherPeople: 0,
+    agentChats: 0,
+    copies: [{ station: null, goesOn: true }],
+    losingAccess: 0,
+  };
+  expect(projectDeletionRefusal(undefined)).toBeUndefined();
+  expect(projectDeletionRefusal(channels)).toBeUndefined();
+  expect(projectDeletionRefusal(null)).toContain('can’t read');
+  expect(projectDeletionRefusal({ ...channels, blocked: 'standby' })).toBe(
+    'This is the safety copy for the Project on another Station. This mirror can’t be turned off yet.',
+  );
+  expect(projectDeletionRefusal({ ...channels, blocked: 'moving' })).toContain(
+    'when that is done',
+  );
 });

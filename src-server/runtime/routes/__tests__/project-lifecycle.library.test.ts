@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { expect, test } from 'vitest';
 import { ProjectMemoryStore } from '../../../services/projects/project-memory-store.js';
-import { projectAuthorityFixture } from './helpers/project-authority-fixture.js';
+import {
+  operatorAuthority,
+  projectAuthorityFixture,
+} from './helpers/project-authority-fixture.js';
+import { tracesInHome } from './helpers/traces-in-home.js';
 
 test('Delete counts Tasks by slug and ID, keeps them and removes only the selected Library', async () => {
   const f = await projectAuthorityFixture();
@@ -140,7 +144,14 @@ test('the question before Delete names everything that Delete takes away', async
   await f.storage.saveKnowledgeStoreRoot(root('Pier library', kept));
 
   const response = await send(`${route}/deletion-preview`, {}, 200);
-  const { removes, keeps } = (await response.json()).data;
+  const { removes, keeps, channels } = (await response.json()).data;
+  expect(channels).toEqual({
+    messages: 0,
+    byOtherPeople: 0,
+    agentChats: 0,
+    copies: [],
+    losingAccess: f.people.length,
+  });
   expect(removes).toEqual({
     layouts: 1,
     knowledgeDocuments: 3,
@@ -155,7 +166,6 @@ test('the question before Delete names everything that Delete takes away', async
     otherFiles: 1,
   });
   expect(keeps).toMatchObject({
-    channelMessages: 0,
     automations: null,
     knowledgeLibraries: ['Pier library'],
   });
@@ -179,4 +189,129 @@ test('the question before Delete names everything that Delete takes away', async
   expect(readdirSync(join(f.home, 'vectordb'))).toEqual([]);
   expect(existsSync(join(chosen, 'files', 'stays.md'))).toBe(true);
   expect(existsSync(kept)).toBe(true);
+});
+
+/**
+ * Places that may still name a deleted Project or hold its words. Anything
+ * else is a place Delete was never told about. The question before Delete
+ * names what is kept on purpose.
+ */
+const KEPT_ON_PURPOSE = [
+  // Its Tasks and chats.
+  /^task-graph\.json(\.previous)?$/,
+  /^orchestration\.sqlite#/,
+  // Its knowledge libraries, and where they are registered.
+  /^knowledge\/projects\//,
+  /^config\/knowledge-store-roots\.json(\.previous)?$/,
+  // Until every rebuilt file is free of it, at the next start.
+  /^config\/project-deletions\.json(\.previous)?$/,
+];
+/**
+ * Settings that no part of Delete removes yet. They hold no content and are
+ * keyed by the Project's ID, so a new Project never inherits them. Remove a
+ * line here together with the fault, and never add one.
+ */
+const KNOWN_LEFTOVERS = [
+  /^config\/project-bindings\.json/,
+  /^project-s3-sources\.json/,
+  /^browser\/(project-settings|local-targets|sessions)\.json/,
+  /^devices\/shares\.json/,
+  /^security\/agent-stewardship\.json/,
+  /^pull-request-feedback\/pull-request-feedback\.sqlite#/,
+  /^project-creation-requests\//,
+];
+
+test('after Delete nothing else in the home still knows the Project', async () => {
+  const f = await projectAuthorityFixture();
+  const word = 'zimtlaterne';
+  const { id } = f.project;
+  const slug = f.project.slug;
+  const route = `/api/projects/${slug}`;
+  const json = (body: unknown, method = 'POST') => ({
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const send = async (
+    path: string,
+    init: RequestInit,
+    as: typeof f.operatorRequest = f.operatorRequest,
+  ) => {
+    const response = await as(path, init);
+    expect(
+      response.ok,
+      `${path}: ${response.status} ${await response.clone().text()}`,
+    ).toBe(true);
+    return response.json();
+  };
+  await send(
+    `${route}/knowledge/upload`,
+    json({ filename: `${word}.md`, content: `${word} opens at six` }),
+  );
+  await new ProjectMemoryStore(f.home).createNote(
+    slug,
+    { title: word, body: word },
+    { kind: 'person', label: 'Operator' },
+  );
+  await send(`${route}/library/uploads?path=${word}.md`, {
+    method: 'PUT',
+    body: word,
+  });
+  await f.graph.createTask({ projectId: id, title: `${word} repair` });
+  await f.membership.service.invite(
+    f.scope,
+    {
+      email: `${word}@example.test`,
+      role: 'viewer',
+      expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+    },
+    operatorAuthority,
+  );
+
+  const [member] = f.people;
+  const asMember: typeof f.operatorRequest = (path, init) =>
+    f.request(member!, path, init);
+  const { data: room } = await send(
+    `${route}/room/init`,
+    json({ expectedProjectId: id }),
+  );
+  for (const as of [f.operatorRequest, asMember]) {
+    const { data } = await send(`${route}/room`, {}, as);
+    await send(
+      `${route}/room/messages`,
+      json({
+        expectedRoomId: room.roomId,
+        expectedProjectId: id,
+        expectedActorId: data.actor.id,
+        intentId: crypto.randomUUID(),
+        text: `${word} is cracked`,
+      }),
+      as,
+    );
+  }
+  const preview = await send(`${route}/deletion-preview`, {});
+  expect(preview.data.channels).toMatchObject({
+    messages: 2,
+    byOtherPeople: 1,
+    losingAccess: f.people.length,
+  });
+  const words = [word, id, slug];
+  // The search does see these places while the Project is there.
+  const before = tracesInHome(f.home, words);
+  for (const place of [
+    'security/project-rooms.sqlite#project_room_messages',
+    'security/project-membership.sqlite#project_invitations',
+    `vectordb/project-${slug}/vectors.json`,
+  ])
+    expect(before).toContain(place);
+
+  await send(route, { method: 'DELETE' });
+
+  const unexplained = tracesInHome(f.home, words).filter(
+    (place) =>
+      ![...KEPT_ON_PURPOSE, ...KNOWN_LEFTOVERS].some((known) =>
+        known.test(place),
+      ),
+  );
+  expect(unexplained).toEqual([]);
 });

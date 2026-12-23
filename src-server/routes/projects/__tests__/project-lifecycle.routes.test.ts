@@ -5,6 +5,7 @@
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import type { ProjectDeletionChannels } from '@kontourai/station-contracts/project-lifecycle';
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -26,6 +27,7 @@ async function harness(
     duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
     failedRemoval?: string;
     library?: boolean;
+    channels?: () => ProjectDeletionChannels;
   } = {},
 ) {
   const previewOn = options.previewOn ?? true;
@@ -95,6 +97,7 @@ async function harness(
     countProjectTasks: () => 7,
     countProjectSessions: () => 12,
     ...(library ? { libraryUploads: library } : {}),
+    ...(options.channels ? { projectChannels: options.channels } : {}),
   });
   return {
     app,
@@ -296,6 +299,44 @@ describe('Delete', () => {
     expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
   });
 
+  test.each([
+    ['holds the safety copy', 'standby' as const, /safety copy .* on Studio/],
+    ['is moving its channels', 'moving' as const, /being moved/],
+  ])(
+    'Delete is refused while this Station %s, and nothing changes',
+    async (_name, blocked, says) => {
+      const { app, storage, running, jobs } = await harness({
+        channels: () => ({
+          messages: 3,
+          byOtherPeople: 1,
+          agentChats: 0,
+          copies: [{ station: 'Studio', goesOn: true }],
+          blocked,
+          losingAccess: 0,
+        }),
+      });
+      const response = await app.request('/atlas', { method: 'DELETE' });
+      expect(response.status).toBe(409);
+      expect((await json(response)).error).toMatch(says);
+      expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+      expect(running.size).toBe(3);
+      expect(jobs.size).toBe(3);
+    },
+  );
+
+  test('channels that cannot be read are neither counted as none nor deleted', async () => {
+    const { app, storage } = await harness({
+      channels: () => {
+        throw new Error('Damaged');
+      },
+    });
+    const preview = await app.request('/atlas/deletion-preview');
+    expect((await json(preview)).data.channels).toBeNull();
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').name).toBe('Atlas');
+  });
+
   test('a count that fails is unknown, and the others are still told', async () => {
     const { app, storage, library } = await harness({ library: true });
     vi.spyOn(storage, 'listLayouts').mockImplementation(() => {
@@ -422,7 +463,6 @@ describe('Delete', () => {
       keeps: {
         tasks: 7,
         sessions: 12,
-        channelMessages: null,
         automations: null,
         agents: 0,
         knowledgeLibraries: [],

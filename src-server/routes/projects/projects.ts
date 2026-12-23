@@ -40,7 +40,11 @@ import {
   type ProjectCheckoutFreshness,
 } from '@kontourai/station-contracts/project-checkout-freshness';
 import type { ProjectResourceBindOutcome } from '@kontourai/station-contracts/project-identity';
-import { PROJECT_LIFECYCLE_ACTIONS } from '@kontourai/station-contracts/project-lifecycle';
+import {
+  PROJECT_LIFECYCLE_ACTIONS,
+  type ProjectDeletionChannels,
+  projectDeletionRefusal,
+} from '@kontourai/station-contracts/project-lifecycle';
 import type {
   ProjectMemberAction,
   ProjectMembershipScope,
@@ -390,7 +394,11 @@ interface ProjectRouteDeps {
   /** #5069: what Delete keeps, for its confirmation. */
   countProjectTasks?: (project: Pick<ProjectConfig, 'id' | 'slug'>) => number;
   countProjectSessions?: (slug: string) => number;
-  countProjectChannelMessages?: (project: Pick<ProjectConfig, 'id'>) => number;
+  /** Channels and people, for the question before Delete and its refusal. */
+  projectChannels?: (
+    project: Pick<ProjectConfig, 'id'>,
+    request: Request,
+  ) => ProjectDeletionChannels;
   countProjectAutomations?: (
     project: Pick<ProjectConfig, 'id' | 'slug'>,
   ) => number;
@@ -1790,7 +1798,9 @@ export function createProjectRoutes(
           (() => projectLifecycle.runningThreadIds(slug).length),
         tasks: bound(deps.countProjectTasks, project),
         sessions: bound(deps.countProjectSessions, slug),
-        channelMessages: bound(deps.countProjectChannelMessages, project),
+        channels:
+          deps.projectChannels &&
+          (() => deps.projectChannels!(project, c.req.raw)),
         automations: bound(deps.countProjectAutomations, project),
         agents:
           deps.listAgents &&
@@ -1823,6 +1833,22 @@ export function createProjectRoutes(
       const slug = param(c, 'slug');
       if ((await deps.memberProjectAdmission?.(c, slug)) !== undefined)
         return c.json({ success: false, error: 'Project not found' }, 404);
+      // Before the hold: a refused Delete leaves the Project as it was.
+      if (deps.projectChannels) {
+        let channels: ProjectDeletionChannels | null = null;
+        try {
+          channels = deps.projectChannels(
+            storageAdapter.getProject(slug),
+            c.req.raw,
+          );
+        } catch (error) {
+          logger.warn("A Project's channels can't be read", {
+            error: errorMessage(error),
+          });
+        }
+        const refusal = projectDeletionRefusal(channels);
+        if (refusal) return c.json({ success: false, error: refusal }, 409);
+      }
       const held = deps.projectLifecycle
         ? await deps.projectLifecycle.hold(slug, 'paused')
         : undefined;

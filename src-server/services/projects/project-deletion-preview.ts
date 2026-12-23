@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type {
+  ProjectDeletionChannels,
   ProjectDeletionCount,
   ProjectDeletionPreview,
 } from '@kontourai/station-contracts/project-lifecycle';
@@ -38,7 +39,8 @@ export interface ProjectDeletionSources {
   runningSessions?: Count;
   tasks?: Count;
   sessions?: Count;
-  channelMessages?: Count;
+  /** Absent when this Station has no channels. */
+  channels?: () => ProjectDeletionChannels;
   automations?: Count;
   agents?: Count;
   /** A count that could not be read is reported as unknown, never as 0. */
@@ -148,10 +150,12 @@ export async function readProjectDeletion(
     keeps: {
       tasks: await count('Tasks', sources.tasks),
       sessions: await count('chats', sources.sessions),
-      channelMessages: await count('channel messages', sources.channelMessages),
       automations: await count('automations', sources.automations),
       agents: await count('agents', sources.agents),
       knowledgeLibraries: libraries?.kept ?? null,
     },
+    ...(sources.channels
+      ? { channels: await known('channels', sources.channels) }
+      : {}),
   };
 }

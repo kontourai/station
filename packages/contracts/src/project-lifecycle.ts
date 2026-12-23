@@ -97,6 +97,28 @@ export function projectHeldRefusalMessage(
 /** How many there are, or `null` when that could not be read. Never 0 for unknown. */
 export type ProjectDeletionCount = number | null;
 
+/** What Delete means for a Project's channels, and for the people in it. */
+export interface ProjectDeletionChannels {
+  readonly messages: number;
+  readonly byOtherPeople: number;
+  /** Chats with agents asked in a channel. They stay, with what they were told. */
+  readonly agentChats: number;
+  /** Copies on other Stations, which can't be deleted from here. */
+  readonly copies: readonly {
+    /** The other Station's name, when this one knows it. */
+    readonly station: string | null;
+    /** The channels are used on there, and not only kept. */
+    readonly goesOn: boolean;
+  }[];
+  /**
+   * Why Delete is refused now. `standby`: this Station holds the safety copy.
+   * `moving`: the channels are being moved to another Station.
+   */
+  readonly blocked?: 'standby' | 'moving';
+  /** People besides the operator who can open the Project now. */
+  readonly losingAccess: number;
+}
+
 /**
  * `GET /api/projects/:slug/deletion-preview`: what Delete removes and what it
  * keeps, counted from the same records the delete acts on. An optional field
@@ -133,8 +155,6 @@ export interface ProjectDeletionPreview {
   readonly keeps: {
     readonly tasks: ProjectDeletionCount;
     readonly sessions: ProjectDeletionCount;
-    /** Stored, but nobody can open a channel without its Project. */
-    readonly channelMessages?: ProjectDeletionCount;
     /** Automations that start work in the Project. They no longer start. */
     readonly automations?: ProjectDeletionCount;
     /** Agents that belong to the Project. */
@@ -142,6 +162,8 @@ export interface ProjectDeletionPreview {
     /** Names of the Project's knowledge libraries. Their files stay. */
     readonly knowledgeLibraries?: readonly string[] | null;
   };
+  /** `null` when it could not be read; Delete is refused then. */
+  readonly channels?: ProjectDeletionChannels | null;
 }
 
 /** One line of the question before Delete. */
@@ -166,7 +188,7 @@ export interface ProjectDeletionFacts {
 export function describeProjectDeletion(
   preview: ProjectDeletionPreview,
 ): ProjectDeletionFacts {
-  const { removes, stops, keeps } = preview;
+  const { removes, stops, keeps, channels } = preview;
   const line = (
     count: ProjectDeletionCount | undefined,
     one: string,
@@ -181,6 +203,14 @@ export function describeProjectDeletion(
     gone: [
       ...line(removes.knowledgeDocuments, 'knowledge document'),
       ...line(removes.memoryNotes, 'memory note'),
+      ...(channels === null
+        ? [{ count: null, label: 'channel messages' }]
+        : line(
+            channels?.messages,
+            'channel message',
+            'channel messages',
+            channels?.byOtherPeople ? 'Also from other people' : undefined,
+          )),
       ...line(removes.recordings, 'recording'),
       ...line(removes.libraryFiles, 'Library file'),
       ...line(
@@ -198,6 +228,20 @@ export function describeProjectDeletion(
     stays: [
       ...line(keeps.tasks, 'Task', 'Tasks', 'Find them with Search'),
       ...line(keeps.sessions, 'chat'),
+      ...line(
+        channels?.agentChats,
+        'chat with an agent that was asked in a channel',
+        'chats with agents that were asked in a channel',
+        'With what they were told, also from other people',
+      ),
+      ...(channels?.copies ?? []).map(({ station, goesOn }) => {
+        const where = station ?? 'another Station';
+        return {
+          label: goesOn
+            ? `The channels stay on ${where} and go on there`
+            : `The copy of the channels on ${where} stays there`,
+        };
+      }),
       ...line(keeps.agents, 'agent'),
       ...(libraries === null
         ? [{ count: null, label: 'knowledge libraries' }]
@@ -210,10 +254,9 @@ export function describeProjectDeletion(
     stops: [
       ...line(stops.runningSessions, 'running chat'),
       ...line(
-        keeps.channelMessages,
-        'channel message',
-        'channel messages',
-        'Stored, but nobody can open them',
+        channels?.losingAccess,
+        'person loses access',
+        'people lose access',
       ),
       ...line(
         keeps.automations,
@@ -223,6 +266,19 @@ export function describeProjectDeletion(
       ),
     ],
   };
+}
+
+/** Why the Project can't be deleted now, or `undefined`. */
+export function projectDeletionRefusal(
+  channels: ProjectDeletionPreview['channels'],
+): string | undefined {
+  if (channels === null)
+    return 'Station can’t read this Project’s channels now, so it can’t delete them.';
+  if (!channels?.blocked) return undefined;
+  const station = channels.copies[0]?.station ?? 'another Station';
+  return channels.blocked === 'standby'
+    ? `This is the safety copy for the Project on ${station}. This mirror can’t be turned off yet.`
+    : `The channels are being moved between this Station and ${station}. Delete the Project when that is done.`;
 }
 
 /** Whether Delete takes more with it than the Project's own settings. */

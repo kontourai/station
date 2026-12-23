@@ -10,12 +10,17 @@ export interface DeletionNote {
   slug: string;
 }
 
+/** `erase`: every step is complete, and only what waits for a start is left. */
+type StoredNote = DeletionNote & { erase?: true };
+
 /**
  * Something of a Project that is stored outside its folder. It runs once the
  * folder is gone, and again until it doesn't answer `false` or throw.
  */
 export interface DeletionStep {
   name: string;
+  /** Only once every step before it is complete. */
+  afterAll?: boolean;
   run(project: DeletionNote): unknown | Promise<unknown>;
 }
 
@@ -27,17 +32,21 @@ export interface DeletionStep {
  */
 export class ProjectDeletionCleanup {
   private readonly path: string;
-  private readonly notes: JsonFileStore<DeletionNote[]>;
+  private readonly notes: JsonFileStore<StoredNote[]>;
   /** Being deleted right now: only their own `finish` may settle these. */
   private readonly active = new Set<string>();
 
   constructor(
     private readonly homeDir: string,
-    private readonly steps: readonly DeletionStep[],
-    private readonly report: (message: string, meta: object) => void,
+    private readonly work: {
+      steps: readonly DeletionStep[];
+      /** Slow work that nobody should wait for, such as rebuilding a file. */
+      atNextStart?: readonly DeletionStep[];
+      report: (message: string, meta: object) => void;
+    },
   ) {
     this.path = join(homeDir, 'config', 'project-deletions.json');
-    this.notes = new JsonFileStore<DeletionNote[]>(this.path, [], {
+    this.notes = new JsonFileStore<StoredNote[]>(this.path, [], {
       onCorruption: 'throw',
       durableAtomicWrite: true,
     });
@@ -55,33 +64,61 @@ export class ProjectDeletionCleanup {
   /** After Delete with its Project, whether it worked or not; at start, all. */
   async finish(only?: string): Promise<void> {
     if (only !== undefined) this.active.delete(only);
-    for (const note of this.notes.read()) {
-      if (only === undefined ? this.active.has(note.id) : note.id !== only)
+    const starting = only === undefined;
+    const { steps, atNextStart = [], report } = this.work;
+    for (const { erase, ...note } of this.notes.read()) {
+      if (starting ? this.active.has(note.id) : note.id !== only) continue;
+      if (erase) {
+        if (starting && (await this.run(atNextStart, note)))
+          await this.settle(note);
         continue;
+      }
       let state: 'there' | 'gone';
       try {
         state = await this.stateOf(note);
       } catch (error) {
-        this.report('A deleted Project could not be checked', { error });
+        report('A deleted Project could not be checked', { error });
         continue;
       }
-      if (state === 'gone' && !(await this.runSteps(note))) continue;
-      await this.change((notes) => notes.filter(({ id }) => id !== note.id));
+      if (state === 'there') {
+        await this.settle(note);
+        continue;
+      }
+      if (!(await this.run(steps, note))) continue;
+      if (
+        atNextStart.length &&
+        !(starting && (await this.run(atNextStart, note)))
+      )
+        await this.change((notes) =>
+          notes.map((stored) =>
+            stored.id === note.id ? { ...note, erase: true } : stored,
+          ),
+        );
+      else await this.settle(note);
     }
   }
 
-  private async runSteps(note: DeletionNote): Promise<boolean> {
+  private settle({ id }: DeletionNote): Promise<void> {
+    return this.change((notes) => notes.filter((note) => note.id !== id));
+  }
+
+  private async run(
+    steps: readonly DeletionStep[],
+    note: DeletionNote,
+  ): Promise<boolean> {
     let complete = true;
-    for (const step of this.steps)
+    for (const step of steps) {
+      if (step.afterAll && !complete) continue;
       try {
         if ((await step.run(note)) === false) complete = false;
       } catch (error) {
         complete = false;
-        this.report('Part of a deleted Project is still stored', {
+        this.work.report('Part of a deleted Project is still stored', {
           step: step.name,
           error,
         });
       }
+    }
     return complete;
   }
 
@@ -105,7 +142,7 @@ export class ProjectDeletionCleanup {
   }
 
   private async change(
-    edit: (notes: DeletionNote[]) => DeletionNote[],
+    edit: (notes: StoredNote[]) => StoredNote[],
   ): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
     const release = await acquireFileMutationLockAsync(`${this.path}.mutation`);

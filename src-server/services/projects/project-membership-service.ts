@@ -118,6 +118,11 @@ export class ProjectMembershipService {
       this.emitChange(localProjectId, principalId, Number.MAX_SAFE_INTEGER);
   }
 
+  /** For the question before Delete, which only the operator is asked. */
+  countMembers(localProjectId: string, ownerId: string): number {
+    return this.members.countMembers(localProjectId, ownerId);
+  }
+
   eraseLeftovers(): boolean {
     return this.members.eraseLeftovers();
   }
